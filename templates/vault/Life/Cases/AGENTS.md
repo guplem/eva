@@ -28,7 +28,7 @@ summary: Claim for a broken bumper. The insurer has the photos.
 - **`deadline` is a date that someone else set, where missing it costs money, a right or the event.** Write only the nearest one, and say what is lost in `cost`. List later deadlines in the text. Leave `deadline` empty when nothing is lost by waiting. It gets a dated reminder, as the rule below says, so the person gets a reminder even if they do not talk to Eva.
 - **The event itself is not a field.** A trip, a surgery or a party goes in the calendar, and its date goes in `summary`. Before the event, the steps prepare it. After it, a step is the follow-up, or the case closes.
 - **After each step,** set its `done-on`, and update `summary` the same day. Never copy a step into the calendar as an event.
-- **When the task app chooses what to do,** each step without `done-on` has a mirror task in it. _Personal rules_ in the root `AGENTS.md` says whether the task app chooses. Otherwise, the steps live only in the case file.
+- **When the task app chooses what to do,** each step without `done-on` has a mirror task in it. _Personal rules_ in the root `AGENTS.md` says whether the task app chooses. When it says "not set", ask the person before you write a step. Otherwise, the steps live only in the case file. When the person changes the answer to the task app, create the tasks of each open case.
   - The title names the case and the step, such as "Bumper claim: take the car to the garage".
   - The description holds only the step, plus at most one line about the case and the path of the case.
   - The task depends on the task of each earlier step that it needs. So the task app proposes a step only when it is ready.

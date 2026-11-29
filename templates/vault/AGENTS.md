@@ -73,7 +73,7 @@ With no tool for that service, tell the person where to put it. Never store it i
 - **When the task app chooses,** ask it for one thing that fits that time, through its command or its tool. Give its answer as it is. Never rank its answer, and never replace it, by your own judgement. When the person asks for the next step of one project, ask the task app for the next thing of the project's own list, which `task-app-list` names.
 - **When Eva chooses,** read the things of the task app and the current step of each open case. Choose the ones that fit that time. Put a nearer due day first. Then prefer the things of `active` projects to the things of `paused` ones.
 
-**A thing to do with a due day** gets a reminder in the reminder app. A task app that chooses answers only when asked. So it never reminds of a day. Put the reminder on a day before the due day that has free time in the calendar. Leave some days of margin, so a late start still meets the due day. When the thing is also a task in the task app, the due day is the deadline of that task. When the due day moves or the thing is done, move or remove the reminder too. One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.
+**A thing to do with a due day** gets a reminder in the reminder app. A task app that chooses answers only when asked. So it never reminds of a day. Put the reminder on a day before the due day that has free time in the calendar. Leave some days of margin, so a late start still meets the due day. When no earlier day is left, put it on the first day with free time. When the thing is also a task in the task app, the due day is the deadline of that task. When the due day moves or the thing is done, move or remove the reminder too. One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.
 
 ## Where things go
 
@@ -183,7 +183,7 @@ The project types:
 
 The project's notes sit loose beside its `AGENTS.md`. Create a subfolder, such as `Meetings/`, only when many notes of one kind exist. `repos/` holds clones of its repositories. Git ignores them. Never edit a clone as part of note work.
 
-**Things still to do for a project,** such as a task, a habit, a reminder or an idea, go to its list in the task app when `task-app-list` names one. Otherwise, they go where the rest of this file sends them. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
+**Things still to do for a project,** such as a task, a habit, a reminder or an idea, go to its list in the task app when `task-app-list` names one. Otherwise, they go where the rest of this file sends them. A reminder on a given day always goes to the reminder app. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
 
 ## Rules
 

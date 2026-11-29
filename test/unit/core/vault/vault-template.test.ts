@@ -425,6 +425,8 @@ describe("the vault template", () => {
     // With a plain list app, a step lives only in the case file, so the rule must not send it to the task app.
     expect(map).toContain("When the thing is also a task in the task app, the due day is the deadline of that task.");
     expect(map).toContain('It gets a dated reminder, as the rule "A thing to do with a due day" says.');
+    // A project's list in the task app holds its things to do, but not a reminder on a day.
+    expect(map).toContain("A reminder on a given day always goes to the reminder app.");
     // No rule still sends a dated reminder to the task app.
     expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
     expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");
@@ -435,6 +437,9 @@ describe("the vault template", () => {
     expect(cases).toContain(
       "**When the task app chooses what to do,** each step without `done-on` has a mirror task in it.",
     );
+    // A step written before the person answers would never get its task.
+    expect(cases).toContain('When it says "not set", ask the person before you write a step.');
+    expect(cases).toContain("When the person changes the answer to the task app, create the tasks of each open case.");
     // With a plain list app or none, nothing changes for the steps.
     expect(cases).toContain("Otherwise, the steps live only in the case file.");
     expect(cases).toContain("The title names the case and the step");

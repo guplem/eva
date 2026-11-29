@@ -156,6 +156,9 @@ describe("the CHANGELOG", () => {
       "**A thing to do with a due day**",
       "- **When the task app chooses,**",
       "| A reminder on a given day | The reminder app |",
+      "A reminder on a given day always goes to the reminder app.",
+      "| The reminder app | not set |",
+      "| What chooses the next thing to do | not set |",
     ]) {
       expect(entry).toContain(line);
       expect(files["AGENTS.md"]).toContain(line);

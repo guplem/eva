@@ -480,3 +480,44 @@ The root `AGENTS.md` says "**`task-app-list`** is the web link". No front matter
 1. Each line of _Personal rules_ that names `task-app`. The default is "keep it as it is", because the upgrade never changes _Personal rules_. Tell the person the new key name, so they can change the line themselves.
 2. Each other note that names `task-app`, such as the text of a project's `AGENTS.md` or a method in `Methods/`. The default is "update it to `task-app-list`".
 3. Each project that has both keys with different values. The default is "keep `task-app-list`, and move the `task-app` link to the project's `## Links` section, with a short label".
+
+## v18
+
+- **Version:** 18
+- **Date:** 2026-11-29
+- **Pull request:** https://github.com/guplem/eva/pull/1148
+- **Summary:** You say whether your task app chooses what to do, or Eva does. When the task app chooses, each step of an open case gets a task in it, so the app can propose the step when it is ready. A due day also gets a reminder in your reminder app, some days before, because a task app that chooses never reminds of a day.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **The root `AGENTS.md` separates a task from a reminder on a day, and says what chooses.** Make these four edits, and leave the rest of the file as it is:
+   - In the `Life/Cases/` row of the _Their life_ table, replace "One reminder with a date and nothing else to keep → the task app." with the sentence of `template/`, which names the reminder app.
+   - In the table of _Outside the vault_, add the row `| A reminder on a given day | The reminder app |` after the row `| A task | The task app |`.
+   - Find the paragraph "**When the person asks what to do now,**". Replace it with the paragraph of `template/` and the two bullets under it: "- **When the task app chooses,**" and "- **When Eva chooses,**".
+   - Add the paragraph "**A thing to do with a due day**" of `template/` after those two bullets.
+
+   Why: one app rarely does both jobs well. A task app that chooses answers only when asked, so a due day needs a reminder elsewhere. The person knows whether their task app can choose, so they say it once. When the task app chooses, Eva gives its answer as it is. The preference for `active` projects is a ranking, so it now holds only when Eva chooses.
+
+2. **The apps table of _Personal rules_ gets two rows** after its last row: `| The reminder app | not set |` and `| What chooses the next thing to do | not set |`. Write the answers to questions 2 and 3 in place of "not set". Add each row only when the section has that table and no such row. When the table is missing, add nothing, and write it in the report. Change no other line of the section.
+3. **`Life/Cases/AGENTS.md` gives each step a mirror task when the task app chooses.** Make these three edits, and leave the rest of the file as it is:
+   - In the rule "**`deadline` is a date that someone else set,**", replace the sentences from "Add one task for it in the task app" to "A step never does." with the sentence "It gets a dated reminder" of `template/`.
+   - In the rule "**After each step,**", replace "Never copy a step into the calendar or the task app." with "Never copy a step into the calendar."
+   - Add the two rules "**When the task app chooses what to do,**", with its six bullets, and "**A due day gets a dated reminder:**" of `template/` after the rule "**After each step,**".
+
+   Why: a step never reached the app that tells the person what to do next. v15 kept the rule "Only a `deadline` gets a task." This entry replaces it. With a task app that does not choose, or with none, the steps stay only in the case file, as before.
+
+4. **`Life/Inventory/AGENTS.md` sends a payment reminder to the reminder app.** Replace the line "A single payment reminder → the task app." with "A single payment reminder → the reminder app." Leave the rest of the file as it is.
+5. **Nothing moves.** The upgrade creates no task and no reminder. An app outside the vault is in no commit, so `undo` cannot take a task back. No case file changes. Each other file stays as it is.
+6. **After `finish`, ask one question:** "Do you want the tasks and the reminders of your open cases now?" The default is "create none". Then Eva creates them the next time that she changes each case. On a yes, follow `Life/Cases/AGENTS.md` for each open case: the mirror tasks only when the task app chooses, and the reminders in the reminder app. Ask first for each app that is still "not set". Tell the person each task and each reminder that you created.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "- **When the task app chooses,**" and "**A thing to do with a due day**", and its table of _Outside the vault_ has the row `| A reminder on a given day | The reminder app |`. `Life/Cases/AGENTS.md` says "**When the task app chooses what to do,**" and "**A due day gets a dated reminder:**". `Life/Inventory/AGENTS.md` says "A single payment reminder → the reminder app." The apps table of _Personal rules_ has a row for the reminder app and a row for what chooses the next thing to do, or there is no apps table. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that says where a task, a reminder or a step of a case goes, or how to pick what to do next. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rules. Name the new rule that each line overrides, so the person can remove a line that the template now says.
+2. Which app reminds on a given day. It can be the same app as the task app. The default is "not set": then Eva asks the first time that a reminder matters.
+3. What chooses the next thing to do: the task app, when it has a command or a tool that returns the next thing, or Eva. The default is "not set": then Eva asks the first time that the person asks what to do.
+4. Each other note that says that a step of a case never gets a task, such as a method in `Methods/`. The default is "update it to the new rule".

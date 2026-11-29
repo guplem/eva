@@ -1,0 +1,97 @@
+/**
+ * The contract path of the person's task app (#1144). The instance owner sets a command in the
+ * home's `config.json`. Eva runs it on demand and serves the one JSON document that it prints, as
+ * it is. A widget gets the path only when its approval holds an `eva-task-app` input. Without it,
+ * the path answers 404, so the widget gets nothing.
+ */
+import { GoogleAnswerCache } from "../google/google-reads.ts";
+import type { ProcessRunner } from "../../shared/process-runner.ts";
+import { jsonAnswer, type WidgetAnswer } from "./widget-data.ts";
+
+const taskAppPath = "eva/task-app.json";
+/** A command that reads a remote service gets time for a slow network, but a widget does not wait for ever. */
+const timeoutMs = 20_000;
+/** Far above a list of tasks, and far below what would harm Eva's memory. */
+const maxOutputBytes = 1_000_000;
+
+/** What the task app gives: no command set, the JSON that the command printed, or a failed run. */
+export type TaskAppRead =
+  { readonly kind: "none" } | { readonly kind: "data"; readonly value: unknown } | { readonly kind: "failed" };
+
+export interface TaskAppSource {
+  read(): Promise<TaskAppRead>;
+}
+
+/** The source of an Eva with no task app, such as a test. */
+export const noTaskApp: TaskAppSource = { read: () => Promise.resolve({ kind: "none" }) };
+
+export interface TaskAppOptions {
+  /** Read at each call, so a new command applies at once. Null: no task app. */
+  readonly command: () => readonly string[] | null;
+  readonly runner: ProcessRunner;
+  /** The base environment and `EVA_HOME`, never the environment of an engine. */
+  readonly environment: () => Readonly<Record<string, string>>;
+  /** The folder where the command runs: the home of the instance. */
+  readonly folder: string;
+  readonly now: () => Date;
+  /** Gets the reason of a failed run, never its output: the output can hold the person's tasks. */
+  readonly log: (reason: string) => void;
+}
+
+export class TaskApp implements TaskAppSource {
+  private readonly options: TaskAppOptions;
+  private readonly cache: GoogleAnswerCache;
+
+  constructor(options: TaskAppOptions) {
+    this.options = options;
+    // The cache of the Google inputs: one shared run, and its answer kept for a minute.
+    this.cache = new GoogleAnswerCache(options.now);
+  }
+
+  read(): Promise<TaskAppRead> {
+    const command = this.options.command();
+    if (command === null) return Promise.resolve({ kind: "none" });
+    // A failure comes back as a value, not a throw, so the cache keeps it: a broken command runs once a minute.
+    return this.cache.cached(JSON.stringify(command), () => this.run(command));
+  }
+
+  private async run(command: readonly string[]): Promise<TaskAppRead> {
+    const problem = (reason: string): TaskAppRead => {
+      this.options.log(reason);
+      return { kind: "failed" };
+    };
+    let result;
+    try {
+      result = await this.options.runner.run(command, {
+        cwd: this.options.folder,
+        environment: this.options.environment(),
+        timeoutMs,
+        maxOutputBytes,
+      });
+    } catch (error) {
+      // The runner's reasons name the program, never its output.
+      return problem(error instanceof Error ? error.message : String(error));
+    }
+    if (result.exitCode !== 0) return problem(`The task app command ended with exit code ${String(result.exitCode)}.`);
+    try {
+      return { kind: "data", value: JSON.parse(result.stdout) as unknown };
+    } catch {
+      return problem("The task app command did not print one JSON document.");
+    }
+  }
+}
+
+/** The answer to the task app path, or null when the path is another one. */
+export async function taskAppAnswer(
+  path: string,
+  granted: boolean,
+  source: TaskAppSource,
+): Promise<WidgetAnswer | null> {
+  if (path !== taskAppPath) return null;
+  if (!granted) return { status: 404 };
+  const read = await source.read();
+  if (read.kind === "none") return jsonAnswer(null);
+  // As for Google: the widget shows that the tasks are not there now, and tries again later.
+  if (read.kind === "failed") return { status: 502 };
+  return jsonAnswer(read.value);
+}

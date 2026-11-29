@@ -115,7 +115,7 @@ export class LiveSettings {
     if (named.some((key) => ownerOnlySettingKeys.some((owner) => key === owner || key.startsWith(`${owner}.`))))
       throw new EvaError("config_invalid", "Only the instance owner sets taskApp, in the config.json of the instance.");
     // From the file: a fallback to memory would write back a command that the owner removed.
-    const changed = { ...applySettingsChange(this.savedSettings(), patch), taskApp: this.savedTaskApp() };
+    const changed = { ...applySettingsChange(this.savedSettings(), patch), taskApp: this.savedTaskAppOrNone() };
     saveSettings(this.options.paths, changed);
     this.settings = changed;
     const restartNeeded = keys.some(
@@ -167,13 +167,11 @@ export class LiveSettings {
   /**
    * The task app command as `config.json` holds it now (#1144). The vault never holds it, so a
    * broken vault file, or a broken `secrets.json`, does not keep the owner's change from applying.
+   * Throws `config_invalid` for an invalid `config.json`: the command in memory could be one that
+   * the owner removed, so it never runs instead.
    */
   savedTaskApp(): EvaConfig["taskApp"] {
-    try {
-      return loadSettings(this.options.paths).config.taskApp;
-    } catch {
-      return this.settings.taskApp;
-    }
+    return loadSettings(this.options.paths).config.taskApp;
   }
 
   /**
@@ -181,6 +179,14 @@ export class LiveSettings {
    * runs, so a change built on memory would undo it. A missing or bad file falls back to memory:
    * with a broken vault file, the loaded copy holds defaults, and a save would sync them everywhere.
    */
+  private savedTaskAppOrNone(): EvaConfig["taskApp"] {
+    try {
+      return this.savedTaskApp();
+    } catch {
+      return { command: null };
+    }
+  }
+
   private savedSettings(): EvaConfig {
     if (!existsSync(this.options.paths.config)) return this.settings;
     try {

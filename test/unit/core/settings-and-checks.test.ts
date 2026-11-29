@@ -497,6 +497,27 @@ describe("settings", () => {
     expect(defaultConfig.taskApp).toEqual({ command: null });
   });
 
+  test("an invalid config.json never keeps a task app command from memory (#1144)", () => {
+    const running = new Eva({
+      paths: homePaths(home),
+      config: { ...defaultConfig, vaultPath: vault, timeZone: "UTC", taskApp: { command: ["old-feed"] } },
+      secrets: {},
+      engines: [new FakeEngine()],
+      runner: fakeGh(systemProcessRunner),
+      processEnvironment: gitEnvironment,
+      now: () => new Date(),
+      basePrompt: "Base.",
+    });
+    try {
+      writeFileSync(homePaths(home).config, "{ broken");
+      running.updateSettings({ telegram: { setupDismissed: true } });
+      const saved = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { taskApp: unknown };
+      expect(saved.taskApp).toEqual({ command: null });
+    } finally {
+      running.stop();
+    }
+  });
+
   test("a chat keeps working when the files lose the token that the running engine holds", () => {
     const running = new Eva({
       paths: homePaths(home),

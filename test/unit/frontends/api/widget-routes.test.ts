@@ -603,6 +603,11 @@ describe("the widget files", () => {
     expect(refused.status).toBeGreaterThanOrEqual(400);
     const saved = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { taskApp: { command: string[] } };
     expect(saved.taskApp.command[0]).toBe(process.execPath);
+
+    // An invalid config.json fails closed: the old command does not run, and the widget gets 502.
+    writeFileSync(homePaths(home).config, "{ broken");
+    expect((await frameCall(`${base}eva/task-app.json`)).status).toBe(502);
+    expect(readFileSync(join(home, "runs.txt"), "utf-8")).toBe("run\n");
   });
 
   test("a calendar widget with write access adds, changes and deletes an event, and only it (#974)", async () => {

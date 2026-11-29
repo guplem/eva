@@ -132,6 +132,7 @@ A widget can show your tasks from the task app that you use, through the input `
 - Write a small program that reads your task app and prints one JSON document on its output. Keep its own login in Eva's home folder: the program finds the folder in the variable `EVA_HOME`.
 - Write the command in `config.json` in Eva's home folder, such as `"taskApp": { "command": ["/usr/local/bin/task-feed", "--today"] }`. Or run `eva settings set taskApp.command '["/usr/local/bin/task-feed","--today"]'` while Eva is stopped.
 - Eva reads the command at each run, so a change applies with no restart.
+- When `config.json` is not valid, Eva runs no command. The widget shows that the tasks are not there now, and Eva's log names the reason.
 - **The command runs with Eva's rights.** So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it. Set it yourself, in Eva's home folder. An Assistant chat asks you before it changes `config.json`, by a file tool or by a shell command that names the file and Eva's home folder.
 - **Put no secret in the arguments.** The Settings page can read this computer's settings.
 - Eva runs the command with no shell, in her home folder, with a short list of variables and `EVA_HOME`. She stops it after 20 seconds, or when it prints more than 1 MB. She keeps its answer, or its failure, for 1 minute.

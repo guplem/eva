@@ -117,6 +117,23 @@ describe("TaskApp", () => {
     }
   });
 
+  test("fails, with no throw, when the command cannot be read", async () => {
+    const { app, calls, logs } = taskApp([], {
+      command: () => {
+        throw new Error("config.json cannot be read.");
+      },
+    });
+    expect(await app.read()).toEqual({ kind: "failed" });
+    expect(calls).toHaveLength(0);
+    expect(logs).toEqual(["config.json cannot be read."]);
+  });
+
+  test("fails when a run never ends, even when its pipes stay open after the stop", async () => {
+    const { app, logs } = taskApp([], { runner: { run: () => new Promise(() => undefined) }, deadlineMs: 50 });
+    expect(await app.read()).toEqual({ kind: "failed" });
+    expect(logs).toEqual([expect.stringContaining("did not end") as string]);
+  });
+
   test("keeps a failure for a minute too, so a broken command does not run at each draw", async () => {
     const { app, calls, clock } = taskApp([{ exitCode: 1, stdout: "", stderr: "" }, ok("[3]")]);
     expect(await app.read()).toEqual({ kind: "failed" });

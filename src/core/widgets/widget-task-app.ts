@@ -11,6 +11,12 @@ import { jsonAnswer, type WidgetAnswer } from "./widget-data.ts";
 const taskAppPath = "eva/task-app.json";
 /** A command that reads a remote service gets time for a slow network, but a widget does not wait for ever. */
 const timeoutMs = 20_000;
+/**
+ * The runner stops the command at its timeout, but waits for its pipes to close. A child that left
+ * the process group can hold them open, so Eva stops waiting a little later. Otherwise the cache
+ * would drop the hung run after a minute, and start a second one.
+ */
+const deadlineMs = timeoutMs + 5_000;
 /** Far above a list of tasks, and far below what would harm Eva's memory. */
 const maxOutputBytes = 1_000_000;
 
@@ -36,6 +42,8 @@ export interface TaskAppOptions {
   readonly now: () => Date;
   /** Gets the reason of a failed run, never its output: the output can hold the person's tasks. */
   readonly log: (reason: string) => void;
+  /** How long Eva waits for a run at most. A test makes it short. */
+  readonly deadlineMs?: number;
 }
 
 export class TaskApp implements TaskAppSource {
@@ -49,7 +57,13 @@ export class TaskApp implements TaskAppSource {
   }
 
   read(): Promise<TaskAppRead> {
-    const command = this.options.command();
+    let command: readonly string[] | null;
+    try {
+      command = this.options.command();
+    } catch (error) {
+      this.options.log(error instanceof Error ? error.message : String(error));
+      return Promise.resolve({ kind: "failed" });
+    }
     if (command === null) return Promise.resolve({ kind: "none" });
     // A failure comes back as a value, not a throw, so the cache keeps it: a broken command runs once a minute.
     return this.cache.cached(JSON.stringify(command), () => this.run(command));
@@ -61,17 +75,27 @@ export class TaskApp implements TaskAppSource {
       return { kind: "failed" };
     };
     let result;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      result = await this.options.runner.run(command, {
+      const run = this.options.runner.run(command, {
         cwd: this.options.folder,
         environment: this.options.environment(),
         timeoutMs,
         maxOutputBytes,
       });
+      const late = new Promise<null>((resolve) => {
+        timer = setTimeout(() => {
+          resolve(null);
+        }, this.options.deadlineMs ?? deadlineMs);
+      });
+      result = await Promise.race([run, late]);
     } catch (error) {
       // The runner's reasons name the program, never its output.
       return problem(error instanceof Error ? error.message : String(error));
+    } finally {
+      clearTimeout(timer);
     }
+    if (result === null) return problem("The task app command did not end after its stop.");
     if (result.exitCode !== 0) return problem(`The task app command ended with exit code ${String(result.exitCode)}.`);
     try {
       return { kind: "data", value: JSON.parse(result.stdout) as unknown };

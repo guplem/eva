@@ -1026,7 +1026,7 @@ export class Eva {
             tasks: new GoogleTasks(googleFeed),
             taskApp: new TaskApp({
               // From the file at each run, so the owner's edit of config.json applies with no restart.
-              command: () => this.settings.saved().config.taskApp.command,
+              command: () => this.settings.savedConfig().taskApp.command,
               runner: options.runner,
               environment: () => taskAppEnvironment(this.facts),
               folder: options.paths.root,

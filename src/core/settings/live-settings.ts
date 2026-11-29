@@ -168,6 +168,11 @@ export class LiveSettings {
    * runs, so a change built on memory would undo it. A missing or bad file falls back to memory:
    * with a broken vault file, the loaded copy holds defaults, and a save would sync them everywhere.
    */
+  /** The settings as saved now, without the secrets, so a broken `secrets.json` does not matter. */
+  savedConfig(): EvaConfig {
+    return this.savedSettings();
+  }
+
   private savedSettings(): EvaConfig {
     if (!existsSync(this.options.paths.config)) return this.settings;
     try {
@@ -179,10 +184,10 @@ export class LiveSettings {
   }
 }
 
-/** The dotted keys that a settings change touches, such as `updates.frequency`. */
 /** The settings that only the instance owner sets, in the home's `config.json`. */
 const ownerOnlySettingKeys: readonly string[] = ["taskApp"];
 
+/** The dotted keys that a settings change touches, such as `updates.frequency`. */
 function changedKeys(change: unknown, prefix: string): string[] {
   if (change === null || typeof change !== "object" || Array.isArray(change)) return [prefix];
   return Object.entries(change).flatMap(([key, value]) => changedKeys(value, prefix === "" ? key : `${prefix}.${key}`));

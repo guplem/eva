@@ -580,6 +580,8 @@ describe("the widget files", () => {
     sandbox.git(work, "commit", "-q", "-am", "feat: task app");
     sandbox.git(work, "push", "-q", "origin", "main");
     const base = (await approvedSrc()).replace(/index\.html$/, "");
+    // A broken file of tokens does not concern the task app.
+    writeFileSync(homePaths(home).secrets, "{ broken");
 
     const answers = await Promise.all([frameCall(`${base}eva/task-app.json`), frameCall(`${base}eva/task-app.json`)]);
     for (const answer of answers) {

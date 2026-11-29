@@ -104,6 +104,8 @@ machine config.json sync
 machine config.json sync.enabled
 machine config.json sync.pullIntervalMinutes
 machine config.json sync.sweepSeconds
+machine config.json taskApp
+machine config.json taskApp.command
 machine config.json telegram
 machine config.json telegram.allowedChatId
 machine config.json telegram.allowedUserId

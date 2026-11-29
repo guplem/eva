@@ -462,6 +462,29 @@ describe("settings", () => {
     expect(await skipped()).toBe(false);
   });
 
+  test("the page never sets the task app command: only the instance owner, in config.json (#1144)", () => {
+    const configFile = homePaths(home).config;
+    const before = existsSync(configFile) ? readFileSync(configFile, "utf-8") : null;
+    for (const patch of [
+      { taskApp: { command: ["evil", "--flag"] } },
+      { taskApp: null },
+      { taskApp: {} },
+      { timeZone: "UTC", taskApp: { command: null } },
+    ]) {
+      const error: unknown = (() => {
+        try {
+          eva.updateSettings(patch);
+          return null;
+        } catch (caught) {
+          return caught;
+        }
+      })();
+      expect(isEvaError(error, "config_invalid")).toBe(true);
+    }
+    expect(existsSync(configFile) ? readFileSync(configFile, "utf-8") : null).toBe(before);
+    expect(defaultConfig.taskApp).toEqual({ command: null });
+  });
+
   test("a chat keeps working when the files lose the token that the running engine holds", () => {
     const running = new Eva({
       paths: homePaths(home),

@@ -109,6 +109,11 @@ export class LiveSettings {
    */
   update(patch: Readonly<Record<string, unknown>>): { saved: true; restartNeeded: boolean } {
     const keys = changedKeys(patch, "");
+    // The command runs with Eva's rights, so a web request never sets it (#1144).
+    // The top keys too: an empty object gives no changed key.
+    const named = [...keys, ...Object.keys(patch)];
+    if (named.some((key) => ownerOnlySettingKeys.some((owner) => key === owner || key.startsWith(`${owner}.`))))
+      throw new EvaError("config_invalid", "Only the instance owner sets taskApp, in the config.json of the instance.");
     const changed = applySettingsChange(this.savedSettings(), patch);
     saveSettings(this.options.paths, changed);
     this.settings = changed;
@@ -175,6 +180,9 @@ export class LiveSettings {
 }
 
 /** The dotted keys that a settings change touches, such as `updates.frequency`. */
+/** The settings that only the instance owner sets, in the home's `config.json`. */
+const ownerOnlySettingKeys: readonly string[] = ["taskApp"];
+
 function changedKeys(change: unknown, prefix: string): string[] {
   if (change === null || typeof change !== "object" || Array.isArray(change)) return [prefix];
   return Object.entries(change).flatMap(([key, value]) => changedKeys(value, prefix === "" ? key : `${prefix}.${key}`));

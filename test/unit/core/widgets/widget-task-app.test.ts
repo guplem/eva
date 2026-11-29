@@ -134,6 +134,35 @@ describe("TaskApp", () => {
     expect(logs).toEqual([expect.stringContaining("did not end") as string]);
   });
 
+  test("starts no second run while the last one has not ended, also for a new command", async () => {
+    let calls = 0;
+    let finish: (result: ProcessResult) => void = () => undefined;
+    const runner: ProcessRunner = {
+      run: () => {
+        calls += 1;
+        if (calls > 1) return Promise.resolve(ok("[1]"));
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    };
+    let command = ["first-feed"];
+    const { app, clock, logs } = taskApp([], { runner, deadlineMs: 20, command: () => command });
+    expect(await app.read()).toEqual({ kind: "failed" });
+    clock.now += 61_000;
+    expect(await app.read()).toEqual({ kind: "failed" });
+    command = ["second-feed"];
+    expect(await app.read()).toEqual({ kind: "failed" });
+    expect(calls).toBe(1);
+    expect(logs.at(-1)).toContain("has not ended");
+    finish(ok("[0]"));
+    // The slot frees after a few promise steps.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    clock.now += 61_000;
+    expect(await app.read()).toEqual({ kind: "data", value: [1] });
+    expect(calls).toBe(2);
+  });
+
   test("keeps a failure for a minute too, so a broken command does not run at each draw", async () => {
     const { app, calls, clock } = taskApp([{ exitCode: 1, stdout: "", stderr: "" }, ok("[3]")]);
     expect(await app.read()).toEqual({ kind: "failed" });

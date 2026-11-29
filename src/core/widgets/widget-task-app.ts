@@ -49,11 +49,14 @@ export interface TaskAppOptions {
 export class TaskApp implements TaskAppSource {
   private readonly options: TaskAppOptions;
   private readonly cache: GoogleAnswerCache;
+  /** The run that has not ended yet, also after Eva stopped waiting for it. */
+  private running: Promise<unknown> | null;
 
   constructor(options: TaskAppOptions) {
     this.options = options;
     // The cache of the Google inputs: one shared run, and its answer kept for a minute.
     this.cache = new GoogleAnswerCache(options.now);
+    this.running = null;
   }
 
   read(): Promise<TaskAppRead> {
@@ -74,6 +77,8 @@ export class TaskApp implements TaskAppSource {
       this.options.log(reason);
       return { kind: "failed" };
     };
+    // Never two runs at once: a run that outlived its wait still holds the slot, also for a new command.
+    if (this.running !== null) return problem("The last run of the task app command has not ended.");
     let result;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -82,6 +87,14 @@ export class TaskApp implements TaskAppSource {
         environment: this.options.environment(),
         timeoutMs,
         maxOutputBytes,
+      });
+      const settled = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      this.running = settled;
+      void settled.then(() => {
+        if (this.running === settled) this.running = null;
       });
       const late = new Promise<null>((resolve) => {
         timer = setTimeout(() => {

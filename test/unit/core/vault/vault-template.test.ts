@@ -409,6 +409,9 @@ describe("the vault template", () => {
     // The preference is a ranking, so it holds only when Eva chooses (it held in both cases since #1093).
     expect(map).toContain("prefer the things of `active` projects to the things of `paused` ones.");
     expect(map).not.toContain("In both cases, prefer");
+    // A general question uses only the personal lists. A project's list counts only when the person asks about it (#1147).
+    expect(map).toContain("Leave out each list that a project's `task-app-list` links.");
+    expect(map).toContain("A project's list counts only when the person asks about that project.");
   });
 
   test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {
@@ -437,6 +440,11 @@ describe("the vault template", () => {
     expect(cases).toContain(
       "**When the task app chooses what to do,** each step without `done-on` has a mirror task in it.",
     );
+    // A title can change, and two steps can have similar titles, so the step keeps the task's reference (#1147).
+    expect(cases).toContain("  - `task` is the reference of the step's mirror task in the task app");
+    expect(cases).toContain("Write `task` in the same change that creates the task.");
+    expect(cases).toContain("Find the task by its `task` reference");
+    expect(cases).not.toContain("holds no link to a task");
     // A step written before the person answers would never get its task.
     expect(cases).toContain('When it says "not set", ask the person before you write a step.');
     expect(cases).toContain("When the person changes the answer to the task app, create the tasks of each open case.");

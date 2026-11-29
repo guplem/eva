@@ -10,9 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   checkMentions,
+  clearFolderMentions,
+  copyGivenFiles,
   copyVaultFileToClone,
   mentionsFolderName,
   removeFolderMentions,
@@ -236,5 +238,92 @@ describe("withFolderMentions (#753)", () => {
     // A removal that fails never throws: the turn must still save the vault.
     write(join(coach(), mentionsFolderName), "A note of the person's, named like the folder.");
     expect(() => removeFolderMentions(coach(), "s1")).not.toThrow();
+  });
+});
+
+describe("a mention folder that is not a plain folder (#1150)", () => {
+  const coach = (): string => join(vault, "Projects", "2026-01-02-0000-coach");
+  const outside = (): string => join(vault, "Notes", "kept");
+
+  /** A link that a system without the right cannot make, such as Windows with no developer mode, skips its test. */
+  function link(target: string, path: string, kind: "junction" | "file" = "junction"): boolean {
+    try {
+      symlinkSync(target, path, kind);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  beforeEach(() => {
+    write(join(coach(), "AGENTS.md"), "# Coach");
+    write(join(vault, "Notes", "plan.md"), "Run three times a week.");
+    write(join(outside(), "s1", "own.md"), "The person's note.");
+  });
+
+  const outsideFiles = (): string[] => readdirSync(outside(), { recursive: true }).map(String).sort();
+
+  test("a clone chat writes nothing through a link at the mention folder", () => {
+    if (!link(outside(), join(clone, mentionsFolderName))) return;
+    const text = withCloneMentions("Read @file:Notes/plan.md", vault, clone);
+    expect(text).toContain("Eva could not give this file to the chat.");
+    expect(text).not.toContain(vault);
+    expect(errorOf(() => saveInClone(clone, "photo.jpg", new Uint8Array([1])))).toBe("file_not_writable");
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
+  });
+
+  test("a clone chat writes nothing through a link at the copy's own name", () => {
+    const name = basename(saveInClone(clone, "photo.jpg", new Uint8Array([1])));
+    const target = join(outside(), "s1", "own.md");
+    rmSync(join(clone, mentionsFolderName, name));
+    if (!link(target, join(clone, mentionsFolderName, name), "file")) return;
+    saveInClone(clone, "photo.jpg", new Uint8Array([1]));
+    expect(readFileSync(target, "utf8")).toBe("The person's note.");
+    expect(new Uint8Array(readFileSync(join(clone, mentionsFolderName, name)))).toEqual(new Uint8Array([1]));
+  });
+
+  test("a project-folder chat writes and removes nothing through a link at the mention folder", () => {
+    if (!link(outside(), join(coach(), mentionsFolderName))) return;
+    const text = withFolderMentions("Use @file:Notes/plan.md", vault, coach(), "s2");
+    expect(text).toContain("Eva could not give this file to the chat.");
+    removeFolderMentions(coach(), "s1");
+    clearFolderMentions(coach());
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
+  });
+
+  test("a project-folder chat writes and removes nothing through a link at its own subfolder", () => {
+    mkdirSync(join(coach(), mentionsFolderName));
+    if (!link(join(outside(), "s1"), join(coach(), mentionsFolderName, "s1"))) return;
+    const text = withFolderMentions("Use @file:Notes/plan.md", vault, coach(), "s1");
+    expect(text).toContain("Eva could not give this file to the chat.");
+    removeFolderMentions(coach(), "s1");
+    clearFolderMentions(coach());
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
+  });
+
+  test("the removals do not follow a link inside the chat's subfolder", () => {
+    mkdirSync(join(coach(), mentionsFolderName, "s1"), { recursive: true });
+    if (!link(outside(), join(coach(), mentionsFolderName, "s1", "link"))) return;
+    removeFolderMentions(coach(), "s1");
+    mkdirSync(join(coach(), mentionsFolderName, "s1"), { recursive: true });
+    if (!link(outside(), join(coach(), mentionsFolderName, "s1", "link"))) return;
+    clearFolderMentions(coach());
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
+  });
+
+  test("a file at the chat's subfolder gets no copy", () => {
+    write(join(coach(), mentionsFolderName, "s1"), "A file, not a folder.");
+    const text = withFolderMentions("Use @file:Notes/plan.md", vault, coach(), "s1");
+    expect(text).toContain("Eva could not give this file to the chat.");
+    expect(readFileSync(join(coach(), mentionsFolderName, "s1"), "utf8")).toBe("A file, not a folder.");
+  });
+
+  test("a copy into another clone writes nothing through a link at its mention folder", () => {
+    saveInClone(clone, "photo.jpg", new Uint8Array([1]));
+    const other = join(folder, "clone-1");
+    mkdirSync(other);
+    if (!link(outside(), join(other, mentionsFolderName))) return;
+    copyGivenFiles(clone, other);
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
   });
 });

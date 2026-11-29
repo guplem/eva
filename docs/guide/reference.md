@@ -121,6 +121,9 @@ Change a setting on the web Settings page, or with `eva settings set`. The updat
 - **Tokens:** log in to GitHub and Claude Code on the Settings page, or paste their tokens there. Paste the Telegram token there too. The page never shows a saved token again. Press **Test** to check it. Then press **Restart Eva**, so that chats and the vault sync use it too. A card with a done login shows a green panel. Its **Log out** button removes the login, after a warning. Its **Log in again** button shows the steps again. A paired Telegram bot shows **Disconnect** and **Set up again** instead.
 - **Test buttons:** each one makes a small, real check. The engine Test sends one tiny prompt, so it uses a little of your subscription.
 - **A device that you allowed** has the same control as the terminal of Eva's computer: it can change every setting and token, apart from the task app command. If you lose a phone, tap "Log out every device" on the Settings page.
+- **The guide:** **Settings > Guide** shows this page, the setup guide and [How Eva works inside](how-eva-works.md), with a search. A **?** beside a setting or an alert opens the guide at the part that explains it.
+- **The choice of navigation entries** stays in each browser too, so a phone and a computer can differ. See the **Life pages** item under Optional features.
+- **Theme, density and long file names** stay in each browser, so a phone and a computer can differ. A file name that does not fit on one line loses its middle, unless you pick its start or its end in **Settings > Personalize**.
 
 ### The task app command
 
@@ -129,13 +132,10 @@ A widget can show your tasks from the task app that you use, through the input `
 - Write a small program that reads your task app and prints one JSON document on its output. Keep its own login in Eva's home folder: the program finds the folder in the variable `EVA_HOME`.
 - Write the command in `config.json` in Eva's home folder, such as `"taskApp": { "command": ["/usr/local/bin/task-feed", "--today"] }`. Or run `eva settings set taskApp.command '["/usr/local/bin/task-feed","--today"]'` while Eva is stopped.
 - Eva reads the command at each run, so a change applies with no restart.
-- **Only you set the command.** It runs with Eva's rights. So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it.
+- **The command runs with Eva's rights.** So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it. Set it yourself, in Eva's home folder.
 - **Put no secret in the arguments.** The Settings page can read this computer's settings.
-- Eva runs the command with no shell, in her home folder, with a short list of variables and `EVA_HOME`. She stops it after 20 seconds, or when it prints more than 1 MB. She keeps its answer for 1 minute.
+- Eva runs the command with no shell, in her home folder, with a short list of variables and `EVA_HOME`. She stops it after 20 seconds, or when it prints more than 1 MB. She keeps its answer, or its failure, for 1 minute.
 - When the command fails, the widget shows that the tasks are not there now. Eva's log names the reason, but never what the command printed.
-- **The guide:** **Settings > Guide** shows this page, the setup guide and [How Eva works inside](how-eva-works.md), with a search. A **?** beside a setting or an alert opens the guide at the part that explains it.
-- **The choice of navigation entries** stays in each browser too, so a phone and a computer can differ. See the **Life pages** item under Optional features.
-- **Theme, density and long file names** stay in each browser, so a phone and a computer can differ. A file name that does not fit on one line loses its middle, unless you pick its start or its end in **Settings > Personalize**.
 
 ## Several computers
 

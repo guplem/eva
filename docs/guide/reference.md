@@ -132,7 +132,7 @@ A widget can show your tasks from the task app that you use, through the input `
 - Write a small program that reads your task app and prints one JSON document on its output. Keep its own login in Eva's home folder: the program finds the folder in the variable `EVA_HOME`.
 - Write the command in `config.json` in Eva's home folder, such as `"taskApp": { "command": ["/usr/local/bin/task-feed", "--today"] }`. Or run `eva settings set taskApp.command '["/usr/local/bin/task-feed","--today"]'` while Eva is stopped.
 - Eva reads the command at each run, so a change applies with no restart.
-- **The command runs with Eva's rights.** So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it. Set it yourself, in Eva's home folder.
+- **The command runs with Eva's rights.** So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it. Set it yourself, in Eva's home folder. An Assistant chat asks you before it changes `config.json`, by a file tool or by a shell command that names the file and Eva's home folder.
 - **Put no secret in the arguments.** The Settings page can read this computer's settings.
 - Eva runs the command with no shell, in her home folder, with a short list of variables and `EVA_HOME`. She stops it after 20 seconds, or when it prints more than 1 MB. She keeps its answer, or its failure, for 1 minute.
 - When the command fails, the widget shows that the tasks are not there now. Eva's log names the reason, but never what the command printed.
@@ -468,7 +468,7 @@ Some actions reach other people, or change what Eva does later. Each action has 
 - **Allow:** the action runs with no question.
 - **Ask:** Eva asks you first. This is the default.
 - **Deny:** the action never runs. Eva tells the AI that you chose this, and that it must not try another way.
-- **A preference, not a protection against an agent that follows hidden instructions.** The levels live in your vault, in the setting `outwardActions`. An agent can edit the vault. So Eva asks you before an agent changes the levels. This one question has no level and no "Do not ask again".
+- **A preference, not a protection against an agent that follows hidden instructions.** The levels live in your vault, in the setting `outwardActions`. An agent can edit the vault. So Eva asks you before an agent changes the levels. She also asks before an agent changes the `config.json` of this Eva, which sets the [task app command](#the-task-app-command). These two questions have no level and no "Do not ask again".
 - **Where they apply.** The levels apply in Assistant chats, in every permission mode, also in Bypass permissions. A Project chat runs the engine as you run it, so it keeps the engine's own rules.
 - **When a change applies.** A change applies from the next action, also in a chat that is open. The AI reads the levels at the start of a chat. After a change, start a new chat to tell it.
 - **A call with several kinds.** A command such as `git push && curl -d @file` has two kinds. The strictest level wins: Deny, then Ask, then Allow.

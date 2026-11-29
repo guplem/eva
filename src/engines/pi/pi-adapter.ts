@@ -837,7 +837,12 @@ function decide(request: TurnRequest, toolName: string, input: Record<string, un
   if (wall !== null && wallRefusesCall(wall, request.startFolder, input, options)) return Promise.resolve("deny");
   // Project mode is pi exactly as the person runs it, and pi itself asks nothing.
   if (request.mode === "project") return Promise.resolve("allow");
-  const decision = decideOutwardAction(toolName, input, request.outwardActionLevels());
+  const decision = decideOutwardAction(
+    toolName,
+    input,
+    request.outwardActionLevels(),
+    request.environment["EVA_HOME"] ?? null,
+  );
   if (decision.level === "deny") return Promise.resolve("deny");
   if (decision.level === "allow") return Promise.resolve("allow");
   return request.requestApproval({
@@ -854,7 +859,12 @@ function decide(request: TurnRequest, toolName: string, input: Record<string, un
  */
 function denyReason(request: TurnRequest, toolName: string, input: Record<string, unknown>): string {
   if (request.mode !== "assistant") return "";
-  const decision = decideOutwardAction(toolName, input, request.outwardActionLevels());
+  const decision = decideOutwardAction(
+    toolName,
+    input,
+    request.outwardActionLevels(),
+    request.environment["EVA_HOME"] ?? null,
+  );
   return decision.level === "deny" ? outwardDenyMessage(decision.categories) : "";
 }
 

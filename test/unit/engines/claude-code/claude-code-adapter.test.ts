@@ -1277,6 +1277,52 @@ describe("ClaudeCodeEngine", () => {
     expect(asked).toEqual([{ requestId: "", toolName: "Write", summary: "Write .eva/settings/settings.json" }]);
   });
 
+  test("Assistant mode asks before a file tool writes the config.json of the instance (#1144)", () => {
+    const linux = buildQueryOptions(
+      request({ environment: { EVA_HOME: "/home/example/.config/eva-demo" } }),
+      "/bin/claude",
+    );
+    expect(linux.settings).toMatchObject({
+      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//home/example/.config/eva-demo/config.json)"] },
+    });
+    // Claude Code matches a Windows path in its POSIX form.
+    const windows = { EVA_HOME: "C:\\Users\\example\\AppData\\Roaming\\eva-demo" };
+    expect(buildQueryOptions(request({ environment: windows }), "/bin/claude").settings).toMatchObject({
+      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//c/Users/example/AppData/Roaming/eva-demo/config.json)"] },
+    });
+  });
+
+  test("a change to the config.json of the instance asks with no category, even when every level is Allow", async () => {
+    let canUseTool: ((name: string, input: Record<string, unknown>) => Promise<unknown>) | undefined;
+    const engine = new ClaudeCodeEngine({
+      executable: "/bin/claude",
+      query: ({ options }) => {
+        canUseTool = (options as { canUseTool: typeof canUseTool }).canUseTool;
+        return (async function* () {
+          await Promise.resolve();
+          yield resultOf("resumed-turn");
+        })();
+      },
+    });
+    const asked: unknown[] = [];
+    const allAllowed = Object.fromEntries(outwardActionCategories.map((category) => [category, "allow"]));
+    await drain(
+      engine.runTurn(
+        request({
+          environment: { EVA_HOME: "/home/example/.config/eva-demo" },
+          outwardActionLevels: () => allAllowed as OutwardActionLevels,
+          requestApproval: (approval) => {
+            asked.push(approval);
+            return Promise.resolve("deny");
+          },
+        }),
+      ),
+    );
+    const command = { command: "echo '{}' > $EVA_HOME/config.json" };
+    expect(await canUseTool?.("Bash", command)).toMatchObject({ behavior: "deny" });
+    expect(asked).toHaveLength(1);
+  });
+
   test("Project mode ignores the levels and sends every permission ask to the person", async () => {
     let canUseTool: ((name: string, input: Record<string, unknown>) => Promise<unknown>) | undefined;
     const engine = new ClaudeCodeEngine({

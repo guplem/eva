@@ -21,7 +21,7 @@ An Eva update never changes the structure of a vault. This skill does, with the 
 - Never decrypt a file because of a move. A secret file stays encrypted when `git mv` moves it.
 - Never edit `.eva/vault-structure.json`. `finish` records the version.
 - Never delete a folder before you list its git-ignored files: `git status --ignored -- <folder>`.
-- Ask nothing after the up-front message, except the final review. Write what you cannot decide in the report instead.
+- Ask nothing after the up-front message, except the final review, and a question that a pending entry gives for after `finish`. Write what you cannot decide in the report instead.
 - Do only the work that the pending entries list. Skip each step below that no pending entry needs. For example, when no entry moves a note, do not plan moves, and when an entry replaces only part of a file, leave the rest of the file as it is.
 
 ## 1. Read and plan, with no change
@@ -89,7 +89,7 @@ Write the report to the path that `start` printed: each file and what happened t
 
 Show the person a short summary, the report path, and `git log --stat <default branch>..HEAD`. Ask for their yes. Then:
 
-- On a yes, run `eva vault-upgrade finish`. It commits the notes written meanwhile and names them, merges the branch, records the version, syncs again and pushes. When two versions of a file met, it keeps both, the other one in a copy beside the file, and names each copy. Merge each copy with the person, then delete it.
+- On a yes, run `eva vault-upgrade finish`. It commits the notes written meanwhile and names them, merges the branch, records the version, syncs again and pushes. When two versions of a file met, it keeps both, the other one in a copy beside the file, and names each copy. Merge each copy with the person, then delete it. Then ask each question that a pending entry gives for after `finish`.
 - To leave the upgrade, run `eva vault-upgrade drop`. The vault is as it was, plus the notes written meanwhile. The backup tag stays. A copy works as for `finish`.
 
 ## Later

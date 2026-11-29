@@ -11,7 +11,7 @@ The vault has three parts: the person's life, what they build, and what they kno
 | Folder | What goes here | Not here |
 | --- | --- | --- |
 | `Life/About me.md` | The basics only: name, birthday, their own phone and email, region, home address, current jobs and studies, languages. | Anything else about them → the folders below. |
-| `Life/Cases/` | Matters the person deals with. A case has a goal and some steps, and it closes when the goal is reached or dropped. It lasts days or months. To tell a case from a project, ask: does something built remain after the work ends? No, it only resolves a matter → a case. A claim, a refund, a dispute, a fine, this year's tax return, a trip (also a work trip), a party, a move, a surgery, a therapy, a job application, buying or selling a home or a car, a short paid job, buying or organizing a gift. | One reminder with a date and nothing else to keep → the task app. Something that already happened and needs no follow-up → one dated line in the note of what it was about, such as a repair in the item's note. |
+| `Life/Cases/` | Matters the person deals with. A case has a goal and some steps, and it closes when the goal is reached or dropped. It lasts days or months. To tell a case from a project, ask: does something built remain after the work ends? No, it only resolves a matter → a case. A claim, a refund, a dispute, a fine, this year's tax return, a trip (also a work trip), a party, a move, a surgery, a therapy, a job application, buying or selling a home or a car, a short paid job, buying or organizing a gift. | One reminder with a date and nothing else to keep → the reminder app. Something that already happened and needs no follow-up → one dated line in the note of what it was about, such as a repair in the item's note. |
 | `Life/Inventory/` | Everything the person has or uses, even when someone else owns it: physical or digital, a product or a service. Ask: "do I have it or use it?" A car, a home (also one they left), a phone, a borrowed bike, a passport, a will, a software licence, a streaming subscription, a gym membership, the phone line, a bank account, a card, an investment or pension plan, a loan, health insurance. Each thing's contracts and insurance go in its folder: the car insurance, the rent, the mortgage, electricity, internet at home. | A thing of someone else that the person does not use → a line in its owner's `Person.md`. A plan with steps, such as an investment plan to carry out → `Life/Cases/`. |
 | `Life/People/` | One folder for each person who matters. What the person knows about them: who they are to them, tastes, allergies, gift ideas, history, agreements made with them, such as a rule a couple sets. | Their phone, email and birthday → the contacts app. A day spent together → `Diary/`. The service of a business or a self-employed person → `Life/Providers/`. |
 | `Life/Providers/` | The businesses and self-employed people that serve the person: the car workshop, the plumber, the dentist's clinic, the hair salon, the tax adviser, the vet. What the person knows about the service: how to book, who to ask for, prices paid and whether it went well. | A place to visit some day → the maps app. A company that the person deals with only through a contract, such as the car insurer, the electricity company, the bank, the phone operator or a streaming service → the `provider` key of its item in `Life/Inventory/`. An employer → `Life/Periods/`. A client → the project. |
@@ -53,6 +53,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | --- | --- |
 | An event at a fixed time | The calendar |
 | A task | The task app |
+| A reminder on a given day | The reminder app |
 | A list read on the phone many times a week, such as shopping | The notes app |
 | Someone else's phone, email, address or birthday | The contacts app |
 | A big file, or a group of files that holds one, such as a book, a long PDF, a video or the files of one video project | The cloud drive |
@@ -67,7 +68,12 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 
 With no tool for that service, tell the person where to put it. Never store it in the vault instead. A secret is the exception: _Where a secret goes_ says where it goes.
 
-**When the person asks what to do now,** find in the calendar the free time before their next event. Ask the person how much time they have only when the calendar leaves it unclear. Then, when the task app can choose the next thing to do, ask it for one that fits that time. When it cannot choose, list the things of the task app that fit that time. In both cases, prefer the things of `active` projects to the things of `paused` ones.
+**When the person asks what to do now,** find in the calendar the free time before their next event. Ask the person how much time they have only when the calendar leaves it unclear. _Personal rules_ says what chooses the next thing to do: the task app or Eva.
+
+- **When the task app chooses,** ask it for one thing that fits that time, through its command or its tool. Give its answer as it is. Never rank its answer, and never replace it, by your own judgement. When the person asks for the next step of one project, ask the task app for the next thing of the project's own list, which `task-app-list` names.
+- **When Eva chooses,** read the things of the task app and the current step of each open case. Choose the ones that fit that time. Put a nearer due day first. Then prefer the things of `active` projects to the things of `paused` ones.
+
+**A thing to do with a due day** gets a reminder in the reminder app. A task app that chooses answers only when asked. So it never reminds of a day. Put the reminder on a day before the due day that has free time in the calendar. Leave some days of margin, so a late start still meets the due day. When no earlier day is left, put it on the first day with free time. When the thing is also a task in the task app, the due day is the deadline of that task. When the due day moves or the thing is done, move or remove the reminder too. One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.
 
 ## Where things go
 
@@ -159,7 +165,7 @@ task-app-list: https://example.com/lists/example-app # optional: the project's l
 - **`created`** is the moment when the project was created, and the work started. It has the same date and time as the folder name. When only the day is known, it is that day, such as `2013-07-31`. When the work started much later, say so in the text.
 - **`closed`** is the day the work ended. Set it in the same change that sets `status: closed`. Leave it out when nobody knows the day. Remove it when the work starts again. A closed project can still be in use.
 - **`objective`** says in one line when the project is done. Leave it out for a project that never ends, such as a tool in use. When the objective is reached, propose to close the project, and ask whether the person keeps using it.
-- **`deadline`** has the same shape and meaning as in `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. Leave it out when nothing is lost by waiting.
+- **`deadline`** has the same shape and meaning as in `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. Leave it out when nothing is lost by waiting. It gets a dated reminder, as the rule "A thing to do with a due day" says.
 - **`repos`** lists the address of each repository that `git clone` accepts, such as `https://github.com/example/example-app`. Never list a link to a folder or a branch, such as `.../tree/main/web`: Eva cannot clone it. When the code is one folder of a shared repository, list the repository, and name the folder in the text.
 - **`result`** is the one address where the person uses the result: a website, a download or a page in an app store. Leave it out when the result has no address. Put other addresses in the _Links_ section.
 - **`task-app-list`** is the web link to the project's own list in the task app, such as a list or a group. Leave it out when the project has none.
@@ -177,7 +183,7 @@ The project types:
 
 The project's notes sit loose beside its `AGENTS.md`. Create a subfolder, such as `Meetings/`, only when many notes of one kind exist. `repos/` holds clones of its repositories. Git ignores them. Never edit a clone as part of note work.
 
-**Things still to do for a project,** such as a task, a habit, a reminder or an idea, go to its list in the task app when `task-app-list` names one. Otherwise, they go where the rest of this file sends them. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
+**Things still to do for a project,** such as a task, a habit, a reminder or an idea, go to its list in the task app when `task-app-list` names one. Otherwise, they go where the rest of this file sends them. A reminder on a given day always goes to the reminder app. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
 
 ## Rules
 
@@ -233,3 +239,5 @@ Each role of _Outside the vault_ uses this app. When a cell says "not set", ask 
 | The photos app | not set |
 | The password manager | not set |
 | The maps app | not set |
+| The reminder app | not set |
+| What chooses the next thing to do | not set |

@@ -148,15 +148,13 @@ describe("outwardActionsOf", () => {
 });
 
 describe("changesInstanceConfig (#1144)", () => {
-  const home = "/home/example/.config/eva-demo";
+  const home = "/srv/eva-homes/eva-demo";
 
   test("a file tool that writes the config.json of the instance changes it, on Linux and on Windows", () => {
-    expect(changesInstanceConfig("Write", { file_path: "/home/example/.config/eva-demo/config.json" }, home)).toBe(
-      true,
-    );
+    expect(changesInstanceConfig("Write", { file_path: "/srv/eva-homes/eva-demo/config.json" }, home)).toBe(true);
     expect(changesInstanceConfig("Edit", { file_path: "../../.config/eva-demo/config.json" }, home)).toBe(true);
-    expect(changesInstanceConfig("write", { path: "~/.config/eva-demo/config.json" }, home)).toBe(true);
-    const windows = "C:\\Users\\example\\AppData\\Roaming\\eva-demo";
+    expect(changesInstanceConfig("write", { path: "~/eva-homes/eva-demo/config.json" }, home)).toBe(true);
+    const windows = "D:\\eva-homes\\eva-demo";
     expect(changesInstanceConfig("MultiEdit", { file_path: `${windows}\\CONFIG.JSON` }, windows)).toBe(true);
     expect(changesInstanceConfig("Read", { file_path: `${home}/config.json` }, home)).toBe(false);
     expect(changesInstanceConfig("Write", { file_path: "Projects/example-app/config.json" }, home)).toBe(false);
@@ -165,7 +163,9 @@ describe("changesInstanceConfig (#1144)", () => {
 
   test("a shell command that names the config.json of the instance changes it", () => {
     expect(changesInstanceConfig("Bash", { command: 'echo {} > "$EVA_HOME/config.json"' }, home)).toBe(true);
-    expect(changesInstanceConfig("bash", { command: "sed -i s/a/b/ ~/.config/eva-demo/config.json" }, home)).toBe(true);
+    expect(changesInstanceConfig("bash", { command: "sed -i s/a/b/ ~/eva-homes/eva-demo/config.json" }, home)).toBe(
+      true,
+    );
     expect(changesInstanceConfig("Bash", { command: "cd $EVA_HOME && cat config.json" }, home)).toBe(true);
     expect(changesInstanceConfig("Bash", { command: "cat Projects/example-app/config.json" }, home)).toBe(false);
     expect(changesInstanceConfig("Bash", { command: "ls $EVA_HOME/logs" }, home)).toBe(false);

@@ -1278,17 +1278,14 @@ describe("ClaudeCodeEngine", () => {
   });
 
   test("Assistant mode asks before a file tool writes the config.json of the instance (#1144)", () => {
-    const linux = buildQueryOptions(
-      request({ environment: { EVA_HOME: "/home/example/.config/eva-demo" } }),
-      "/bin/claude",
-    );
+    const linux = buildQueryOptions(request({ environment: { EVA_HOME: "/srv/eva-homes/eva-demo" } }), "/bin/claude");
     expect(linux.settings).toMatchObject({
-      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//home/example/.config/eva-demo/config.json)"] },
+      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//srv/eva-homes/eva-demo/config.json)"] },
     });
     // Claude Code matches a Windows path in its POSIX form.
-    const windows = { EVA_HOME: "C:\\Users\\example\\AppData\\Roaming\\eva-demo" };
+    const windows = { EVA_HOME: "D:\\eva-homes\\eva-demo" };
     expect(buildQueryOptions(request({ environment: windows }), "/bin/claude").settings).toMatchObject({
-      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//c/Users/example/AppData/Roaming/eva-demo/config.json)"] },
+      permissions: { ask: ["Bash", "Edit(./.eva/**)", "Edit(//d/eva-homes/eva-demo/config.json)"] },
     });
   });
 
@@ -1309,7 +1306,7 @@ describe("ClaudeCodeEngine", () => {
     await drain(
       engine.runTurn(
         request({
-          environment: { EVA_HOME: "/home/example/.config/eva-demo" },
+          environment: { EVA_HOME: "/srv/eva-homes/eva-demo" },
           outwardActionLevels: () => allAllowed as OutwardActionLevels,
           requestApproval: (approval) => {
             asked.push(approval);

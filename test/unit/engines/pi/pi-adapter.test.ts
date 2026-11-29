@@ -1424,7 +1424,7 @@ describe("the subagents of a pi Assistant chat (#824)", () => {
       "echo {} > $EVA_HOME/config.json",
     );
     const fake = new FakePi([{ records: write }]);
-    const home = { PATH: "/bin", EVA_HOME: "/home/example/.config/eva-demo" };
+    const home = { PATH: "/bin", EVA_HOME: "/srv/eva-homes/eva-demo" };
     await drain(
       engine(fake).runTurn(request({ requestApproval: ask, outwardActionLevels: () => levels, environment: home })),
     );

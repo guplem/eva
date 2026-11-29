@@ -134,6 +134,21 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
     }
   });
 
+  test("a cache folder that Eva cannot make costs the caches, not the turn or the wall (#1149)", () => {
+    // A file where the cache root must go: no folder can be made inside it.
+    writeFileSync(join(vault, "tool-caches"), "");
+    const fileWall = {
+      area: clone,
+      closed: [vault],
+      readable: [],
+      socketFilter: true,
+      cacheRoot: join(vault, "tool-caches"),
+    };
+    const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+    expect(options.env?.["CLAUDE_ENV_FILE"]).toBeUndefined();
+    expect(options.settings).toMatchObject({ sandbox: { enabled: true, filesystem: { denyRead: [vault] } } });
+  });
+
   test("a specialist chat, which turns off the hooks of its settings, keeps Eva's own wall", () => {
     const folder = join(vault, "Projects", "2025-03-02-1015-coach");
     const options = buildQueryOptions(

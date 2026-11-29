@@ -468,7 +468,7 @@ The root `AGENTS.md` says "**Where a secret goes.**" and "Does it open or recove
 
    Why: `task-app` alone reads as "which app". The value is the link to the project's own list or group inside the task app.
 
-3. **Each project file changes,** in `Projects/*/AGENTS.md`: in the front matter, rename `task-app:` to `task-app-list:`, and keep its value. Keep the place of the line, and each other key. When a project has both keys, keep `task-app-list` and list the project in the report. Commit the projects in their own group, such as "Rename task-app to task-app-list in each project".
+3. **Each project file changes,** in `Projects/*/AGENTS.md`: in the front matter, rename `task-app:` to `task-app-list:`, and keep its value. Keep the place of the line, and each other key. When a project has both keys with the same value, remove `task-app`. When the values differ, do what the person answered to question 3. Commit the projects in their own group, such as "Rename task-app to task-app-list in each project".
 4. **Nothing else moves.** _Personal rules_ stays as it is. Each other file stays as it is.
 
 ### How to detect a vault that has it
@@ -477,5 +477,6 @@ The root `AGENTS.md` says "**`task-app-list`** is the web link". No front matter
 
 ### What to ask, all in the one message up front
 
-1. Each line of _Personal rules_ that names `task-app`. It stays as it is. Tell the person the new key name, so they can change it themselves.
+1. Each line of _Personal rules_ that names `task-app`. The default is "keep it as it is", because the upgrade never changes _Personal rules_. Tell the person the new key name, so they can change the line themselves.
 2. Each other note that names `task-app`, such as the text of a project's `AGENTS.md` or a method in `Methods/`. The default is "update it to `task-app-list`".
+3. Each project that has both keys with different values. The default is "keep `task-app-list`, and move the `task-app` link to the project's `## Links` section, with a short label".

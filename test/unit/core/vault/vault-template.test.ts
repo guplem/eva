@@ -382,8 +382,11 @@ describe("the vault template", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
     // The key names the role, not the kind of item: a list can hold habits or ideas too.
-    expect(map).toContain("task-app: https://example.com/lists/example-app # optional");
-    expect(map).toContain("- **`task-app`** is the web link to the project's own list in the task app");
+    // The key names the list, not the app: `task-app` alone read as "which app" (#1143).
+    expect(map).toContain("task-app-list: https://example.com/lists/example-app # optional");
+    expect(map).toContain("- **`task-app-list`** is the web link to the project's own list in the task app");
+    expect(map).toContain("go to its list in the task app when `task-app-list` names one.");
+    expect(map).not.toMatch(/task-app(?!-list)/);
     expect(map).toContain("**Things still to do for a project,**");
     // A repository keeps its own place for code work, such as its GitHub issues.
     expect(map).toContain("The work on a repository's code goes where that repository's own `AGENTS.md` says");

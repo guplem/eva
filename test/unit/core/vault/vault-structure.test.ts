@@ -124,6 +124,19 @@ describe("the CHANGELOG", () => {
     expect(files["Life/Inventory/AGENTS.md"]).toContain("**The password manager is an item too.**");
   });
 
+  test("v17 renames the project key task-app to task-app-list, and keeps its value (#1143)", () => {
+    const v17 = structureChanges.find((change) => change.version === 17);
+    expect(v17?.summary).toStartWith("The project key task-app is now task-app-list");
+    expect(v17?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBeGreaterThanOrEqual(17);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    // Each project keeps the link: only the key name changes.
+    expect(changelog).toContain("rename `task-app:` to `task-app-list:`, and keep its value");
+  });
+
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

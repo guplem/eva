@@ -171,6 +171,26 @@ describe("the CHANGELOG", () => {
     expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment reminder → the reminder app.");
   });
 
+  test("v19 keeps the task reference on each step and leaves project lists out of a general question (#1147)", () => {
+    const v19 = structureChanges.find((change) => change.version === 19);
+    expect(v19?.summary).toStartWith("Each step of a case keeps the reference of its task");
+    expect(v19?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBeGreaterThanOrEqual(19);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    const entry = changelog.slice(changelog.indexOf("\n## v19\n"));
+    // A reworded line would make the upgrade miss a vault that already has v19.
+    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    const map = "Leave out each list that a project's `task-app-list` links.";
+    expect(entry).toContain(map);
+    expect(files["AGENTS.md"]).toContain(map);
+    const cases = "`task` is the reference of the step's mirror task in the task app";
+    expect(entry).toContain(cases);
+    expect(files["Life/Cases/AGENTS.md"]).toContain(cases);
+  });
+
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

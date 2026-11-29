@@ -11,7 +11,7 @@ closed: # YYYY-MM-DD, the day the case ended
 steps: # while the case is open
   - { step: Send the photos to the insurer, done-on: 2026-05-15 }
   - { step: Get the insurer's answer, waiting-for: The insurer, due-by: 2026-06-01 }
-  - { step: "Take the car to the garage, and ask for the invoice" }
+  - { step: "Take the car to the garage, and ask for the invoice", task: personal/8f3a2c }
 deadline: { date: 2026-06-15, cost: The right to claim expires } # only when missing a date loses something
 aliases: [the bumper claim] # optional: other names that the person uses for the case
 summary: Claim for a broken bumper. The insurer has the photos.
@@ -19,10 +19,11 @@ summary: Claim for a broken bumper. The insurer has the photos.
 ```
 
 - **A case is open until `closed` has a date.** There is no status key.
-- **`steps` lists the steps of the case, in order.** Each step says what to do in `step`. Put a text of a step, such as `step` or `waiting-for`, in double quotes when it holds a comma, a colon or a `#`, or YAML breaks it. A step can have three more keys:
+- **`steps` lists the steps of the case, in order.** Each step says what to do in `step`. Put a text of a step, such as `step` or `waiting-for`, in double quotes when it holds a comma, a colon or a `#`, or YAML breaks it. A step can have four more keys:
   - `done-on` is the day when the step was done. A step without it is still to do.
   - `waiting-for` names who or what the person waits for, such as the insurer. A step without it is for the person to do.
   - `due-by` is the day to do the step. When the step waits for someone, it is the day to chase them: the day after their answer is due, or two weeks away if nobody gave a date. A blocked step gets a check one to three months away.
+  - `task` is the reference of the step's mirror task in the task app, such as `<list id>/<task id>`. Only a step with a mirror task has it.
 - **The current step is the first step without `done-on`.** Every open case has one, and it always has `due-by`. When it has `waiting-for`, the case waits for someone. A later step can have no date: the list gives the order. `due-by` is never later than `deadline.date`.
 - **Write the steps that are known.** Add a step when it becomes known. The done steps over all the steps show how far the case is.
 - **`deadline` is a date that someone else set, where missing it costs money, a right or the event.** Write only the nearest one, and say what is lost in `cost`. List later deadlines in the text. Leave `deadline` empty when nothing is lost by waiting. It gets a dated reminder, as the rule below says, so the person gets a reminder even if they do not talk to Eva.
@@ -34,7 +35,7 @@ summary: Claim for a broken bumper. The insurer has the photos.
   - The task depends on the task of each earlier step that it needs. So the task app proposes a step only when it is ready.
   - `due-by` is the deadline of the task.
   - The case file is the source of truth. Change a task in the same turn as its step. Complete the task when the step gets `done-on`. Update the task when the step or its `due-by` changes. Delete the task when the step is removed. When the case closes, complete or delete each task that is still open.
-  - The case file holds no link to a task or to a reminder. Find one by its title.
+  - Write `task` in the same change that creates the task. Find the task by its `task` reference, never by its title: a title can change, and two steps can have similar titles. The case file holds no link to a reminder. Find a reminder by its title.
 - **A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do. A step with `waiting-for` gets none. The rule "A thing to do with a due day" in the root `AGENTS.md` says where the reminder goes and on which day.
 - **The text under the front matter** links each note that the case is about by its path, such as `Life/Inventory/Car - Example Model - 1234ABC`. Then it holds what happened, one dated line for each event: a call, an email, an answer.
 - **Beside `Case.md`:** the evidence, such as photos, emails, forms and receipts.

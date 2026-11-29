@@ -39,6 +39,8 @@ export const approvalSchema = z.object({
   googleCalendar: z.enum(["read", "write"]).nullable().default(null),
   /** The access of an `eva-google-tasks` input (contract 4), or null. A record from before the field reads as "no tasks". */
   googleTasks: z.enum(["read", "write"]).nullable().default(null),
+  /** True for an `eva-task-app` input (contract 6). A record from before the field reads as "no task app". */
+  taskApp: z.boolean().default(false),
   /** True for an `eva-cases` input. A record from before the field reads as "no cases". */
   cases: z.boolean().default(false),
   /** The approved asks of contract 3, such as `chat`. A record from before the field reads as "no asks". */

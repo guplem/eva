@@ -80,7 +80,7 @@ describe("openCases", () => {
       ],
       "Fix the bathroom leak",
     );
-    expect(openCases(vault)[0]).toMatchObject({
+    expect(openCases(vault)?.[0]).toMatchObject({
       nextStep: { text: "Confirm the date", waitingFor: "plumber", dueDate: "2026-11-17" },
       stepsDone: 1,
       stepsTotal: 2,

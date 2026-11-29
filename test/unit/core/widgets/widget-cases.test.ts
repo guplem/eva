@@ -68,6 +68,25 @@ describe("openCases", () => {
     ]);
   });
 
+  test("reads a step that keeps the reference of its mirror task, as any other step (#1147)", () => {
+    caseFile(
+      "2026-11-01-bathroom-leak",
+      [
+        "opened: 2026-11-01",
+        "closed:",
+        "steps:",
+        "  - { step: Call the plumber, done-on: 2026-11-02, task: personal/1a2b }",
+        "  - { step: Confirm the date, waiting-for: plumber, due-by: 2026-11-17, task: personal/3c4d }",
+      ],
+      "Fix the bathroom leak",
+    );
+    expect(openCases(vault)[0]).toMatchObject({
+      nextStep: { text: "Confirm the date", waitingFor: "plumber", dueDate: "2026-11-17" },
+      stepsDone: 1,
+      stepsTotal: 2,
+    });
+  });
+
   test("gives null for each missing part, and reads an old-form case", () => {
     caseFile("2026-03-04-move-flat", ["next: Book the van", "deadline: 2026-12-20"]);
     caseFile("2026-03-05-refund", ["steps:", "  - { step: Ask for it, done-on: 2026-03-05 }"], "Refund");

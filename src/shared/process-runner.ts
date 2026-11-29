@@ -10,6 +10,11 @@ export interface ProcessRunOptions {
   readonly environment: Readonly<Record<string, string>>;
   readonly timeoutMs: number;
   readonly stdin?: string;
+  /**
+   * The most bytes that stdout and stderr may hold together. Past it, Eva stops the process and
+   * throws `process_failed`. Absent: no limit.
+   */
+  readonly maxOutputBytes?: number;
 }
 
 export interface ProcessResult {
@@ -59,6 +64,8 @@ export const systemProcessRunner: ProcessRunner = {
 
     // The timer starts before the stdin write: a child that never reads a large stdin blocks the write.
     const timeout = { reached: false };
+    const output = { bytes: 0, over: false };
+    const limit = options.maxOutputBytes;
     const timer = setTimeout(() => {
       timeout.reached = true;
       stopProcessTree(child.pid);
@@ -69,11 +76,20 @@ export const systemProcessRunner: ProcessRunner = {
     void writeStdin(child, options.stdin).catch(() => undefined);
 
     try {
+      const onOver = (): void => {
+        if (output.over) return;
+        output.over = true;
+        stopProcessTree(child.pid);
+      };
       const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
+        limit === undefined ? new Response(child.stdout).text() : readLimited(child.stdout, output, limit, onOver),
+        limit === undefined ? new Response(child.stderr).text() : readLimited(child.stderr, output, limit, onOver),
         child.exited,
       ]);
+      // Never the output in the reason: the caller may not log it.
+      if (output.over) {
+        throw new EvaError("process_failed", `${command[0] ?? "A process"} printed more than ${String(limit)} bytes.`);
+      }
       if (timeout.reached) {
         throw new EvaError("process_timeout", `${command[0] ?? "A process"} ran past ${options.timeoutMs} ms.`);
       }
@@ -83,6 +99,26 @@ export const systemProcessRunner: ProcessRunner = {
     }
   },
 };
+
+/**
+ * Reads a stream as text while the shared count stays within the limit. Past it, the reader drops
+ * the rest, so a huge output never fills the memory, and calls `onOver` to stop the process.
+ */
+async function readLimited(
+  stream: ReadableStream<Uint8Array>,
+  output: { bytes: number; over: boolean },
+  limit: number,
+  onOver: () => void,
+): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of stream) {
+    if (output.over) continue;
+    output.bytes += chunk.byteLength;
+    if (output.bytes > limit) onOver();
+    else chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
 
 async function writeStdin(child: Bun.Subprocess<"pipe", "pipe", "pipe">, stdin: string | undefined): Promise<void> {
   if (stdin !== undefined) await child.stdin.write(stdin);

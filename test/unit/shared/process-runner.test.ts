@@ -69,6 +69,42 @@ describe("systemProcessRunner", () => {
     expect(Date.now() - started).toBeLessThan(15_000);
   });
 
+  test("stops a process that prints more than its output limit, and keeps the output out of the reason", async () => {
+    const started = Date.now();
+    const run = systemProcessRunner.run(
+      [bun, "-e", "setInterval(() => process.stdout.write('x'.repeat(1000) + 'SECRET'), 1)"],
+      { cwd: process.cwd(), environment, timeoutMs: 20_000, maxOutputBytes: 10_000 },
+    );
+    const error: unknown = await run.catch((caught: unknown) => caught);
+    expect(isEvaError(error, "process_failed")).toBe(true);
+    expect((error as Error).message).toContain("10000 bytes");
+    expect((error as Error).message).not.toContain("SECRET");
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  test("counts the error output in the output limit", async () => {
+    const run = systemProcessRunner.run(
+      [bun, "-e", "process.stderr.write('e'.repeat(5000)); process.stdout.write('{}')"],
+      {
+        cwd: process.cwd(),
+        environment,
+        timeoutMs: 10_000,
+        maxOutputBytes: 1000,
+      },
+    );
+    expect(isEvaError(await run.catch((caught: unknown) => caught), "process_failed")).toBe(true);
+  });
+
+  test("gives the whole result of a process under its output limit", async () => {
+    const result = await systemProcessRunner.run([bun, "-e", "process.stdout.write('é'.repeat(10))"], {
+      cwd: process.cwd(),
+      environment,
+      timeoutMs: 10_000,
+      maxOutputBytes: 20,
+    });
+    expect(result).toEqual({ exitCode: 0, stdout: "é".repeat(10), stderr: "" });
+  });
+
   test("reports a program that cannot start", async () => {
     const error: unknown = await systemProcessRunner
       .run(["eva-program-that-does-not-exist"], { cwd: process.cwd(), environment, timeoutMs: 5_000 })

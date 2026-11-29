@@ -524,3 +524,35 @@ The root `AGENTS.md` says "- **When the task app chooses,**", "**A thing to do w
 2. Which app reminds on a given day. It can be the same app as the task app. The default is "not set": then Eva asks the first time that a reminder matters.
 3. What chooses the next thing to do: the task app, when it has a command or a tool that returns the next thing, or Eva. The default is "not set": then Eva asks the first time that the person asks what to do, or before she writes a step of a case.
 4. Each other note that says that a step of a case never gets a task, such as a method in `Methods/`. The default is "update it to the new rule".
+
+## v19
+
+- **Version:** 19
+- **Date:** 2026-11-29
+- **Pull request:** https://github.com/guplem/eva/pulls?q=head%3A1147-task-ids-personal-lists
+- **Summary:** Each step of a case keeps the reference of its task in your task app, so Eva always finds the right task. When you ask what to do now, Eva uses only your own lists, not the lists of your projects.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **A vault below version 18 does nothing more for v19.** It takes v18 with the texts of `template/`, which hold the v19 texts. Only do item 4 for it.
+2. **The root `AGENTS.md` leaves the project lists out of a general question.** In the paragraph "**When the person asks what to do now,**", add the three sentences of `template/` after the sentence that ends "the task app or Eva.": "Use only the person's own lists of the task app.", "Leave out each list that a project's `task-app-list` links." and "A project's list counts only when the person asks about that project." Leave the rest of the file as it is. Why: a project's list holds the work of that project. In a general question, it pushed out the person's own things.
+3. **`Life/Cases/AGENTS.md` gives each step the key `task`.** Make these four edits, and leave the rest of the file as it is:
+   - In the front matter example, replace the line of the step "Take the car to the garage" with the line of `template/`, which has `task: personal/8f3a2c`.
+   - Replace "A step can have three more keys:" with "A step can have four more keys:".
+   - Add the bullet "`task` is the reference of the step's mirror task in the task app" of `template/` after the bullet "`due-by` is the day to do the step".
+   - Replace the bullet "The case file holds no link to a task or to a reminder." with the bullet "Write `task` in the same change that creates the task." of `template/`.
+
+   Why: a title can change, and two steps can have similar titles. So a search by title can find the wrong task, or none.
+
+4. **Each open case that has mirror tasks gets their references,** after the person approves. For each step without `done-on`, find its task in the task app by its title, and write its reference in `task`. Keep each other key. Commit the cases in their own group, such as "Give each step the reference of its task". When you find no task, or more than one, write nothing for that step, and name it in the report. Skip this item when the task app does not choose, or when you cannot read the task app.
+5. **Nothing else moves.** _Personal rules_ stays as it is. Each other file stays as it is.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "Leave out each list that a project's `task-app-list` links." `Life/Cases/AGENTS.md` says "`task` is the reference of the step's mirror task in the task app". Then do only item 4, and record the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that says which lists Eva uses when the person asks what to do now. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rule.
+2. Whether Eva writes the reference of each mirror task in the open cases (item 4). The default is "yes". It changes only the case files, and `undo` takes it back.

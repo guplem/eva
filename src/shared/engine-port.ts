@@ -89,6 +89,11 @@ export interface FileWall {
    * sandbox of its own, such as pi, runs each shell command in it (#759). Absent means false.
    */
   readonly shellSandbox?: boolean;
+  /**
+   * The folder that holds one package cache folder per area, inside a closed folder (#1149). Only
+   * the shell of that area writes its folder. Absent means that the shell gets no package cache.
+   */
+  readonly cacheRoot?: string;
 }
 
 export interface TurnRequest {
@@ -175,7 +180,10 @@ export interface CarryHistoryInput {
 }
 
 /** The closed folders of every Project chat's wall, and the folders inside them that a shell may read (#711). */
-export type WallRoots = Pick<FileWall, "closed" | "readable" | "readOnly" | "socketFilter" | "shellSandbox">;
+export type WallRoots = Pick<
+  FileWall,
+  "closed" | "readable" | "readOnly" | "socketFilter" | "shellSandbox" | "cacheRoot"
+>;
 
 /**
  * The line before the message of a turn whose engine lost the chat's history (lesson 46). Each

@@ -95,9 +95,9 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
       .allowWrite;
     expect(writes).toContain(clone);
     expect(writes).toContain(tmpdir());
-    // npm checks each package of its cache. A build outside the sandbox reuses the other caches with no check.
-    expect(writes).toEqual([clone, tmpdir(), join(homedir(), ".npm", "_cacache")]);
-    expect(options.env).toMatchObject({ UV_CACHE_DIR: join(tmpdir(), "eva-tool-caches", "uv") });
+    // A process outside the sandbox reuses a home cache with no real check, so the shell writes none (#1149).
+    expect(writes).toEqual([clone, tmpdir()]);
+    expect(options.env?.["UV_CACHE_DIR"]).toBeUndefined();
     expect(options.settings).toMatchObject({ sandbox: { network: { allowLocalBinding: true } } });
     // In auto mode, a host that no rule names goes to Claude Code's classifier: the common ones are named.
     const hosts = (options.settings as { sandbox: { network: { allowedDomains: string[] } } }).sandbox.network

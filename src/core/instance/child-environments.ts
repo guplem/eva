@@ -165,7 +165,7 @@ export function projectWallRoots(
   paths: HomePaths,
   vaultPath: string | null,
   projectRoots: readonly string[],
-): Pick<WallRoots, "closed" | "readable"> {
+): Pick<WallRoots, "closed" | "readable"> & { readonly cacheRoot: string } {
   const folders = engineFolders(paths);
   return {
     // Eva's own Tailscale keeps its key and its control socket in the home folder: a command
@@ -177,5 +177,7 @@ export function projectWallRoots(
       userspaceFolders(homedir()).state,
     ],
     readable: [folders.git, folders.gh, join(paths.root, "bin")],
+    // Inside the closed instance folder: no sandbox but the area's own writes its caches (#1149).
+    cacheRoot: join(paths.stateFolder, "tool-caches"),
   };
 }

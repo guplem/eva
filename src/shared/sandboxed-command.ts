@@ -9,6 +9,12 @@
  */
 import { EvaError } from "./errors.ts";
 
+/**
+ * The key of the wall file that holds the variables of the chat's package caches (#1149). Only the
+ * wrapped command gets them. The wrapper takes the key out before it gives the config to the library.
+ */
+export const wallEnvironmentKey = "environment";
+
 export interface SandboxedCommandOptions {
   readonly cwd: string;
   readonly environment: Readonly<Record<string, string>>;

@@ -13,7 +13,7 @@
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { SandboxedCommandStarter } from "../../shared/sandboxed-command.ts";
+import { wallEnvironmentKey, type SandboxedCommandStarter } from "../../shared/sandboxed-command.ts";
 
 /** What the model reads when the sandbox cannot start. It names no path: the chat must not know of a vault. */
 export const sandboxFailedMessage =
@@ -56,8 +56,11 @@ export interface ShellSandboxRun {
 
 /** Runs the command in the sandbox and gives its exit code. Never throws. */
 export async function runShellSandbox(run: ShellSandboxRun): Promise<number> {
-  const config = wallConfig(run.readText(run.wallFile));
-  if (config === null) return failed(run);
+  const wall = wallConfig(run.readText(run.wallFile));
+  if (wall === null) return failed(run);
+  // The library knows no such key. The variables go to the boxed command only (#1149).
+  const { [wallEnvironmentKey]: variables, ...config } = wall;
+  const environment = { ...run.environment, ...stringRecord(variables) };
   // The library gives each command a TMPDIR that Claude Code makes for it, and git writes there.
   // A new folder for each command, inside the temporary folder that the wall keeps writable.
   let temporaryFolder: string;
@@ -82,7 +85,7 @@ export async function runShellSandbox(run: ShellSandboxRun): Promise<number> {
       return failed(run);
     }
     try {
-      return await run.start(command, { cwd: run.cwd, environment: run.environment });
+      return await run.start(command, { cwd: run.cwd, environment });
     } catch {
       return failed(run);
     } finally {
@@ -103,6 +106,13 @@ function wallConfig(text: string | null): Readonly<Record<string, unknown>> | nu
   } catch {
     return null;
   }
+}
+
+function stringRecord(value: unknown): Record<string, string> {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
 }
 
 function failed(run: ShellSandboxRun): number {

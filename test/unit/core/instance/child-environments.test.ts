@@ -146,6 +146,12 @@ describe("projectWallRoots (#711)", () => {
     expect(readable(join(environment["CLAUDE_CONFIG_DIR"] ?? "", ".credentials.json"))).toBe(false);
     expect(readable(join(environment["CLAUDE_CONFIG_DIR"] ?? "", "projects"))).toBe(false);
   });
+
+  test("keeps the package caches inside Eva's closed folder, not in the temporary folder (#1149)", () => {
+    const wall = projectWallRoots(paths, "/srv/vault", ["/srv/projects"]);
+    expect(wall.cacheRoot).toBe(join(paths.stateFolder, "tool-caches"));
+    expect(wall.cacheRoot.startsWith(join(paths.root, ""))).toBe(true);
+  });
 });
 
 describe("Eva's own git in a vault with a nested repository (#1131)", () => {

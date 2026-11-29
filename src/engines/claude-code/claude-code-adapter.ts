@@ -34,7 +34,7 @@ import type { EngineEventPayload, TaskState, TurnUsage, UsageWindow } from "../.
 import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";
 import { describeClaudePermissions, type ClaudePermissionMode } from "./claude-code-permissions.ts";
 import { claudeShellFolders, fileWallHooks, fileWallSandbox } from "./claude-code-file-wall.ts";
-import { toolCacheVariables } from "../../shared/shell-wall-settings.ts";
+import { prepareToolCaches } from "../../shared/shell-wall-settings.ts";
 
 /** The SDK's query, with the one control request that Eva uses. */
 type QueryRun = AsyncIterable<SDKMessage> & { mcpServerStatus?: () => Promise<McpServerStatus[]> };
@@ -247,7 +247,10 @@ export function buildQueryOptions(
         }),
       };
       options.hooks = fileWallHooks(request.fileWall, request.startFolder, configFolder);
-      options.env = { ...options.env, ...toolCacheVariables() };
+      // Claude Code puts this script ahead of each Bash command, inside the sandbox. The engine and
+      // its MCP servers run outside, so they must not get the variables of a cache that the shell writes (#1149).
+      const caches = prepareToolCaches(request.fileWall);
+      if (caches !== null) options.env = { ...options.env, CLAUDE_ENV_FILE: caches.script };
     }
   }
   return options;

@@ -1,7 +1,13 @@
-import { describe, expect, test } from "bun:test";
-import { homedir, tmpdir } from "node:os";
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { shellWallSettings, toolCacheVariables } from "../../../src/shared/shell-wall-settings.ts";
+import {
+  chatCacheFolder,
+  prepareToolCaches,
+  shellWallSettings,
+  toolCacheVariables,
+} from "../../../src/shared/shell-wall-settings.ts";
 
 const wall = {
   area: "/srv/vault/Projects/2025-03-02-1015-example-app/repos/clone-0",
@@ -11,6 +17,15 @@ const wall = {
   socketFilter: true,
 };
 
+const cacheRoot = "/srv/eva/state/tool-caches";
+const otherWall = { ...wall, area: "/srv/vault/Projects/2025-03-02-1015-example-app/repos/clone-1", cacheRoot };
+
+let folder: string | null = null;
+afterEach(() => {
+  if (folder !== null) rmSync(folder, { recursive: true, force: true });
+  folder = null;
+});
+
 describe("the shell wall settings that each engine's sandbox uses (#759)", () => {
   test("hold only the network and the folders, with no option of one engine", () => {
     const settings = shellWallSettings(wall, { runtimeFolder: null, platform: "linux" });
@@ -18,13 +33,53 @@ describe("the shell wall settings that each engine's sandbox uses (#759)", () =>
     expect(settings.filesystem).toEqual({
       denyRead: wall.closed,
       allowRead: [wall.area, ...wall.readOnly, ...wall.readable],
-      allowWrite: [wall.area, tmpdir(), join(homedir(), ".npm", "_cacache")],
+      // No package cache of the home folder: a process outside the sandbox reads it (#1149).
+      allowWrite: [wall.area, tmpdir()],
     });
     expect(settings.network.allowedDomains).toContain("github.com");
     expect(settings.network.deniedDomains).toContain("*.ts.net");
   });
+});
 
-  test("move the package caches out of the home folder, which a command may not write", () => {
-    expect(toolCacheVariables()["npm_config_store_dir"]).toBe(join(tmpdir(), "eva-tool-caches", "pnpm"));
+describe("the package caches of a chat's shell (#1149)", () => {
+  test("live in a folder of the chat's own area, which only its sandbox writes", () => {
+    const own = chatCacheFolder({ ...wall, cacheRoot });
+    const other = chatCacheFolder(otherWall);
+    expect(own).not.toBeNull();
+    expect(own).not.toBe(other);
+    expect(own?.startsWith(join(cacheRoot, ""))).toBe(true);
+    const settings = shellWallSettings({ ...wall, cacheRoot }, { runtimeFolder: null, platform: "linux" });
+    expect(settings.filesystem.allowWrite).toEqual([wall.area, tmpdir(), own ?? ""]);
+    expect(settings.filesystem.allowRead).toContain(own ?? "");
+    // Another chat's sandbox may not write this chat's caches, nor the temporary folder hold them.
+    const others = shellWallSettings(otherWall, { runtimeFolder: null, platform: "linux" }).filesystem.allowWrite;
+    expect(others.some((place) => own?.startsWith(join(place, "")) === true || place === own)).toBe(false);
+    expect(own?.startsWith(join(tmpdir(), ""))).toBe(false);
+  });
+
+  test("point npm and the other tools into that folder", () => {
+    const own = join(cacheRoot, "abc");
+    const variables = toolCacheVariables(own);
+    expect(variables["npm_config_cache"]).toBe(join(own, "npm"));
+    expect(variables["UV_CACHE_DIR"]).toBe(join(own, "uv"));
+    expect(variables["PIP_CACHE_DIR"]).toBe(join(own, "pip"));
+    expect(variables["BUN_INSTALL_CACHE_DIR"]).toBe(join(own, "bun"));
+  });
+
+  test("a wall with no cache root has no cache folder", () => {
+    expect(chatCacheFolder(wall)).toBeNull();
+    expect(prepareToolCaches(wall)).toBeNull();
+  });
+
+  test("Eva makes the folder and a script of the variables beside it, which the sandbox cannot write", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-tool-caches-test-"));
+    const root = join(folder, "tool-caches");
+    const prepared = prepareToolCaches({ ...wall, cacheRoot: root });
+    const own = chatCacheFolder({ ...wall, cacheRoot: root }) ?? "";
+    expect(prepared?.variables).toEqual(toolCacheVariables(own));
+    expect(existsSync(own)).toBe(true);
+    expect(prepared?.script).toBe(`${own}.sh`);
+    const script = readFileSync(prepared?.script ?? "", "utf-8");
+    expect(script).toContain(`export npm_config_cache='${join(own, "npm")}'\n`);
   });
 });

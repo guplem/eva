@@ -2,6 +2,7 @@
  * Contract tests for the pi adapter on records captured from pi 0.73.1 against a fake model
  * server (test/fixtures/pi/). A live run with a real login is issue #59.
  */
+import { isInside } from "../../../../src/shared/path-area.ts";
 import {
   defaultOutwardActionLevels,
   outwardActionCategories,
@@ -464,7 +465,7 @@ describe("PiEngine", () => {
       expect(fake.runs[0]?.environment["UV_CACHE_DIR"]).toBeUndefined();
       expect(fake.runs[0]?.environment["npm_config_cache"]).toBeUndefined();
       const uv = seen.config?.environment?.["UV_CACHE_DIR"] ?? "";
-      expect(uv.startsWith(join(cacheRoot, ""))).toBe(true);
+      expect(isInside(cacheRoot, uv) && uv !== cacheRoot).toBe(true);
       expect(seen.config?.filesystem.allowWrite).toContain(dirname(uv));
       expect(existsSync(dirname(uv))).toBe(true);
     });

@@ -172,7 +172,8 @@ export function shellWallSettings(wall: FileWall, machine: SandboxMachine): Shel
         ...(wall.readOnly ?? []),
         ...wall.readable,
         ...(noFilter ? nameServerPlaces : []),
-        ...(caches === null ? [] : [caches]),
+        // The script of the cache variables too, in case Claude Code reads it inside the sandbox. Never writable.
+        ...(caches === null ? [] : [caches, `${caches}.sh`]),
       ],
       allowWrite: [wall.area, tmpdir(), ...(caches === null ? [] : [caches])],
     },

@@ -1,3 +1,4 @@
+import { isInside } from "../../../../src/shared/path-area.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -150,7 +151,7 @@ describe("projectWallRoots (#711)", () => {
   test("keeps the package caches inside Eva's closed folder, not in the temporary folder (#1149)", () => {
     const wall = projectWallRoots(paths, "/srv/vault", ["/srv/projects"]);
     expect(wall.cacheRoot).toBe(join(paths.stateFolder, "tool-caches"));
-    expect(wall.cacheRoot.startsWith(join(paths.root, ""))).toBe(true);
+    expect(isInside(paths.root, wall.cacheRoot)).toBe(true);
   });
 });
 

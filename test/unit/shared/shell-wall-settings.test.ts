@@ -8,6 +8,7 @@ import {
   shellWallSettings,
   toolCacheVariables,
 } from "../../../src/shared/shell-wall-settings.ts";
+import { isInside } from "../../../src/shared/path-area.ts";
 
 const wall = {
   area: "/srv/vault/Projects/2025-03-02-1015-example-app/repos/clone-0",
@@ -47,14 +48,17 @@ describe("the package caches of a chat's shell (#1149)", () => {
     const other = chatCacheFolder(otherWall);
     expect(own).not.toBeNull();
     expect(own).not.toBe(other);
-    expect(own?.startsWith(join(cacheRoot, ""))).toBe(true);
+    expect(isInside(cacheRoot, own ?? "")).toBe(true);
     const settings = shellWallSettings({ ...wall, cacheRoot }, { runtimeFolder: null, platform: "linux" });
     expect(settings.filesystem.allowWrite).toEqual([wall.area, tmpdir(), own ?? ""]);
     expect(settings.filesystem.allowRead).toContain(own ?? "");
+    // The script of the variables is readable, never writable: it sits beside the folder, not in it.
+    expect(settings.filesystem.allowRead).toContain(`${own ?? ""}.sh`);
+    expect(settings.filesystem.allowWrite.some((place) => isInside(place, `${own ?? ""}.sh`))).toBe(false);
     // Another chat's sandbox may not write this chat's caches, nor the temporary folder hold them.
     const others = shellWallSettings(otherWall, { runtimeFolder: null, platform: "linux" }).filesystem.allowWrite;
-    expect(others.some((place) => own?.startsWith(join(place, "")) === true || place === own)).toBe(false);
-    expect(own?.startsWith(join(tmpdir(), ""))).toBe(false);
+    expect(others.some((place) => isInside(place, own ?? ""))).toBe(false);
+    expect(isInside(tmpdir(), own ?? "")).toBe(false);
   });
 
   test("point npm and the other tools into that folder", () => {

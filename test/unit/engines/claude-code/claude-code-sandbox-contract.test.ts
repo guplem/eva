@@ -1,11 +1,12 @@
 /**
- * Pins the sandbox of a Claude Code Project chat and its package cache variables, byte for byte,
+ * Pins the sandbox of a Claude Code Project chat and its package cache script, byte for byte,
  * from the core's wall roots to the `settings` and `env` options (#759). The wall settings move
  * between the core, `src/shared/` and the adapter, and none of these moves may change what Claude
  * Code gets.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
@@ -76,6 +77,11 @@ function optionsOf(fileWall: FileWall): Options {
   return buildQueryOptions(request, "/bin/claude", "auto");
 }
 
+/** The package cache folder of an area, written out here as Eva names it (#1149). */
+function cacheOf(area: string): string {
+  return join(paths.stateFolder, "tool-caches", createHash("sha256").update(area).digest("hex").slice(0, 16));
+}
+
 /** Every list is written out here, so a move of a constant cannot change both sides at once. */
 function expectedSandbox(socketFilter: boolean): unknown {
   const folders = engineFolders(paths);
@@ -131,8 +137,10 @@ function expectedSandbox(socketFilter: boolean): unknown {
         join(folders.claude, "skills"),
         join(folders.claude, "plugins"),
         ...(noFilter ? ["/run/systemd/resolve", "/run/resolvconf"] : []),
+        cacheOf(clone),
+        `${cacheOf(clone)}.sh`,
       ],
-      allowWrite: [clone, tmpdir(), join(homedir(), ".npm", "_cacache")],
+      allowWrite: [clone, tmpdir(), cacheOf(clone)],
     },
   };
 }
@@ -165,22 +173,33 @@ describe("the sandbox of a Claude Code Project chat stays the same (#759)", () =
           join(folders.claude, "session-env"),
           join(folders.claude, "skills"),
           join(folders.claude, "plugins"),
+          cacheOf(project),
+          `${cacheOf(project)}.sh`,
         ],
-        allowWrite: [project, tmpdir(), join(homedir(), ".npm", "_cacache")],
+        allowWrite: [project, tmpdir(), cacheOf(project)],
       }),
     );
   });
 
-  test("the package caches move to the temporary folder", () => {
-    const folder = join(tmpdir(), "eva-tool-caches");
-    expect(optionsOf(cloneWall(true)).env).toMatchObject({
-      PIP_CACHE_DIR: join(folder, "pip"),
-      UV_CACHE_DIR: join(folder, "uv"),
-      YARN_CACHE_FOLDER: join(folder, "yarn"),
-      npm_config_store_dir: join(folder, "pnpm"),
-      BUN_INSTALL_CACHE_DIR: join(folder, "bun"),
-      GOCACHE: join(folder, "go-build"),
-      GOMODCACHE: join(folder, "go-mod"),
-    });
+  test("the package caches move to the chat's own folder, and only its shell commands get them (#1149)", () => {
+    const env = optionsOf(cloneWall(true)).env ?? {};
+    const folder = cacheOf(clone);
+    // The engine and its MCP servers run outside the sandbox: no cache variable reaches them.
+    expect(Object.keys(env).filter((name) => /CACHE|npm_config|GOMOD/i.test(name))).toEqual([]);
+    expect(env["CLAUDE_ENV_FILE"]).toBe(`${folder}.sh`);
+    expect(readFileSync(`${folder}.sh`, "utf-8")).toBe(
+      [
+        ["npm_config_cache", join(folder, "npm")],
+        ["PIP_CACHE_DIR", join(folder, "pip")],
+        ["UV_CACHE_DIR", join(folder, "uv")],
+        ["YARN_CACHE_FOLDER", join(folder, "yarn")],
+        ["npm_config_store_dir", join(folder, "pnpm")],
+        ["BUN_INSTALL_CACHE_DIR", join(folder, "bun")],
+        ["GOCACHE", join(folder, "go-build")],
+        ["GOMODCACHE", join(folder, "go-mod")],
+      ]
+        .map(([name, value]) => `export ${name ?? ""}='${value ?? ""}'\n`)
+        .join(""),
+    );
   });
 });

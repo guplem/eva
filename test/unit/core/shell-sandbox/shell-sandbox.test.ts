@@ -97,6 +97,14 @@ describe("eva shell-sandbox, the wrapper of a pi Project chat's shell (#759)", (
     expect(recorded.errors).toEqual([]);
   });
 
+  test("gives the wall file's cache variables to the boxed command only, and not to the library (#1149)", async () => {
+    const environment = { npm_config_cache: "/srv/eva/state/tool-caches/abc/npm" };
+    const { run, recorded } = fakeRun({ wallText: JSON.stringify({ ...wallConfig, environment }) });
+    expect(await runShellSandbox(run)).toBe(7);
+    expect(recorded.steps[1]).toBe(`initialize ${JSON.stringify(wallConfig)}`);
+    expect(recorded.started[0]?.environment).toEqual({ PATH: "/usr/bin", ...environment });
+  });
+
   test("a missing or broken wall file runs nothing: the wall fails closed", async () => {
     for (const wallText of [null, "not json", "[]", "null", '"text"']) {
       const { run, recorded } = fakeRun({ wallText });

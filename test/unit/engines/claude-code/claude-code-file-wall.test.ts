@@ -95,9 +95,9 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
       .allowWrite;
     expect(writes).toContain(clone);
     expect(writes).toContain(tmpdir());
-    // npm checks each package of its cache. A build outside the sandbox reuses the other caches with no check.
-    expect(writes).toEqual([clone, tmpdir(), join(homedir(), ".npm", "_cacache")]);
-    expect(options.env).toMatchObject({ UV_CACHE_DIR: join(tmpdir(), "eva-tool-caches", "uv") });
+    // A process outside the sandbox reuses a home cache with no real check, so the shell writes none (#1149).
+    expect(writes).toEqual([clone, tmpdir()]);
+    expect(options.env?.["UV_CACHE_DIR"]).toBeUndefined();
     expect(options.settings).toMatchObject({ sandbox: { network: { allowLocalBinding: true } } });
     // In auto mode, a host that no rule names goes to Claude Code's classifier: the common ones are named.
     const hosts = (options.settings as { sandbox: { network: { allowedDomains: string[] } } }).sandbox.network
@@ -132,6 +132,21 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
       // A shell command is the sandbox's, and any other tool keeps its path.
       expect(await decide(options, "Bash", { command: "cat ../../../../AGENTS.md" })).toBeUndefined();
     }
+  });
+
+  test("a cache folder that Eva cannot make costs the caches, not the turn or the wall (#1149)", () => {
+    // A file where the cache root must go: no folder can be made inside it.
+    writeFileSync(join(vault, "tool-caches"), "");
+    const fileWall = {
+      area: clone,
+      closed: [vault],
+      readable: [],
+      socketFilter: true,
+      cacheRoot: join(vault, "tool-caches"),
+    };
+    const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+    expect(options.env?.["CLAUDE_ENV_FILE"]).toBeUndefined();
+    expect(options.settings).toMatchObject({ sandbox: { enabled: true, filesystem: { denyRead: [vault] } } });
   });
 
   test("a specialist chat, which turns off the hooks of its settings, keeps Eva's own wall", () => {

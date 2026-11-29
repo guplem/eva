@@ -5,19 +5,29 @@
  * own folder for reads, and opens the chat's folder again. A sandboxed command writes only to the
  * chat's folder and the temporary folder.
  */
+import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FileWall } from "./engine-port.ts";
+import { writeFileAtomic } from "./files.ts";
 import { isInside } from "./path-area.ts";
 
 /**
- * The cache folders of the package tools, moved to the temporary folder. A sandboxed command may
- * not write to the home folder, and a build outside the sandbox reuses a home cache with no check:
- * a planted package there would run later with every right. npm checks each package of its cache.
+ * The package caches of a chat's shell, one folder per area (#1149). A process outside the sandbox
+ * reuses a cache with no real check, so a cache that a command writes must serve only that area's
+ * commands. Every sandbox writes the temporary folder, so the caches live in Eva's closed folder.
+ * Two chats of one area already write each other's files, so they share it. Null with no cache root.
  */
-export function toolCacheVariables(): Record<string, string> {
-  const folder = join(tmpdir(), "eva-tool-caches");
+export function chatCacheFolder(wall: FileWall): string | null {
+  if (wall.cacheRoot === undefined) return null;
+  return join(wall.cacheRoot, createHash("sha256").update(wall.area).digest("hex").slice(0, 16));
+}
+
+/** The variables that point each package tool into the chat's cache folder. */
+export function toolCacheVariables(folder: string): Record<string, string> {
   return {
+    npm_config_cache: join(folder, "npm"),
     PIP_CACHE_DIR: join(folder, "pip"),
     UV_CACHE_DIR: join(folder, "uv"),
     YARN_CACHE_FOLDER: join(folder, "yarn"),
@@ -26,6 +36,29 @@ export function toolCacheVariables(): Record<string, string> {
     GOCACHE: join(folder, "go-build"),
     GOMODCACHE: join(folder, "go-mod"),
   };
+}
+
+/**
+ * Makes the chat's cache folder, which the sandbox must find, and a script of its variables beside
+ * it, where no sandbox writes. Only the sandboxed commands get the variables: the engine and the
+ * servers that it starts run outside the sandbox and keep their own caches. Null with no cache root.
+ */
+export function prepareToolCaches(
+  wall: FileWall,
+): { readonly variables: Record<string, string>; readonly script: string } | null {
+  const folder = chatCacheFolder(wall);
+  if (folder === null) return null;
+  mkdirSync(folder, { recursive: true });
+  const variables = toolCacheVariables(folder);
+  const script = `${folder}.sh`;
+  const quote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
+  writeFileAtomic(
+    script,
+    Object.entries(variables)
+      .map(([name, value]) => `export ${name}=${quote(value)}\n`)
+      .join(""),
+  );
+  return { variables, script };
 }
 
 /** The names of this computer and of the tailnet, where Eva's own API listens. */
@@ -112,6 +145,7 @@ export interface ShellWallSettings {
 export function shellWallSettings(wall: FileWall, machine: SandboxMachine): ShellWallSettings {
   // macOS filters sockets with no nested sandbox, so only Linux may need the filter off (#760).
   const noFilter = !wall.socketFilter && machine.platform !== "darwin";
+  const caches = chatCacheFolder(wall);
   const socketFolders = noFilter
     ? [
         ...userSocketPlaces(machine.runtimeFolder),
@@ -133,9 +167,15 @@ export function shellWallSettings(wall: FileWall, machine: SandboxMachine): Shel
     filesystem: {
       denyRead: [...wall.closed.map((folder) => deniedFolder(wall, folder, machine.platform)), ...socketFolders],
       // The chat's folder, its read-only folders, and the parts of Eva's folder that its git and its shell need.
-      allowRead: [wall.area, ...(wall.readOnly ?? []), ...wall.readable, ...(noFilter ? nameServerPlaces : [])],
-      // npm checks each package of its cache. The other tools use the temporary folder.
-      allowWrite: [wall.area, tmpdir(), join(homedir(), ".npm", "_cacache")],
+      allowRead: [
+        wall.area,
+        ...(wall.readOnly ?? []),
+        ...wall.readable,
+        ...(noFilter ? nameServerPlaces : []),
+        // The script of the cache variables too, in case Claude Code reads it inside the sandbox. Never writable.
+        ...(caches === null ? [] : [caches, `${caches}.sh`]),
+      ],
+      allowWrite: [wall.area, tmpdir(), ...(caches === null ? [] : [caches])],
     },
   };
 }

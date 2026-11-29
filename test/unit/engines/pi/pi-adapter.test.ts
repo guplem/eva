@@ -2,6 +2,7 @@
  * Contract tests for the pi adapter on records captured from pi 0.73.1 against a fake model
  * server (test/fixtures/pi/). A live run with a real login is issue #59.
  */
+import { isInside } from "../../../../src/shared/path-area.ts";
 import {
   defaultOutwardActionLevels,
   outwardActionCategories,
@@ -10,7 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   approvalExtensionSource,
   approvalReasonTitle,
@@ -443,8 +444,30 @@ describe("PiEngine", () => {
         seccomp: { applyPath: "/eva/bin/apply-seccomp" },
       });
       expect(existsSync(value.wallFile)).toBe(false);
-      // A sandboxed command may not write to the home folder, so the package caches move.
-      expect(fake.runs[0]?.environment).toMatchObject({ UV_CACHE_DIR: join(tmpdir(), "eva-tool-caches", "uv") });
+    });
+
+    test("gives the package cache variables only to the sandboxed commands, not to pi (#1149)", async () => {
+      const seen: { config: { environment?: Record<string, string>; filesystem: { allowWrite: string[] } } | null } = {
+        config: null,
+      };
+      const fake = new FakePi([
+        {
+          records: loadPiFixture("plain"),
+          onClose: (run) => {
+            const value = JSON.parse(run.environment[shellWallVariable] ?? "") as { wallFile: string };
+            seen.config = JSON.parse(readFileSync(value.wallFile, "utf8")) as typeof seen.config;
+          },
+        },
+      ]);
+      const cacheRoot = join(folder, "tool-caches");
+      await drain(engine(fake, { shellSandbox }).runTurn(walled({ cacheRoot })));
+      // pi and the MCP servers that it starts run outside the sandbox.
+      expect(fake.runs[0]?.environment["UV_CACHE_DIR"]).toBeUndefined();
+      expect(fake.runs[0]?.environment["npm_config_cache"]).toBeUndefined();
+      const uv = seen.config?.environment?.["UV_CACHE_DIR"] ?? "";
+      expect(isInside(cacheRoot, uv) && uv !== cacheRoot).toBe(true);
+      expect(seen.config?.filesystem.allowWrite).toContain(dirname(uv));
+      expect(existsSync(dirname(uv))).toBe(true);
     });
 
     test("wraps nothing where the start check found no sandbox, in an Assistant chat, or with no wrapper", async () => {

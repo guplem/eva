@@ -137,6 +137,40 @@ describe("the CHANGELOG", () => {
     expect(changelog).toContain("rename `task-app:` to `task-app-list:`, and keep its value");
   });
 
+  test("v18 offers the mirror tasks of case steps and the reminder app, and creates nothing outside alone (#1147)", () => {
+    const v18 = structureChanges.find((change) => change.version === 18);
+    expect(v18?.summary).toStartWith("You say whether your task app chooses what to do");
+    expect(v18?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBeGreaterThanOrEqual(18);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    const entry = changelog.slice(changelog.indexOf("\n## v18\n"));
+    // A write to an outside app is in no commit, so `undo` cannot take it back.
+    expect(entry).toContain("The upgrade creates no task and no reminder.");
+    expect(entry).toContain('The default is "create none"');
+    // A reworded line would make the upgrade miss a vault that already has v18.
+    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    for (const line of [
+      "**A thing to do with a due day**",
+      "- **When the task app chooses,**",
+      "| A reminder on a given day | The reminder app |",
+      "A reminder on a given day always goes to the reminder app.",
+      "| The reminder app | not set |",
+      "| What chooses the next thing to do | not set |",
+    ]) {
+      expect(entry).toContain(line);
+      expect(files["AGENTS.md"]).toContain(line);
+    }
+    for (const line of ["**When the task app chooses what to do,**", "**A due day gets a dated reminder:**"]) {
+      expect(entry).toContain(line);
+      expect(files["Life/Cases/AGENTS.md"]).toContain(line);
+    }
+    expect(entry).toContain("A single payment reminder → the reminder app.");
+    expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment reminder → the reminder app.");
+  });
+
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

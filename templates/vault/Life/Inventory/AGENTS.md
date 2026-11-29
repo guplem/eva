@@ -71,6 +71,6 @@ summary: Streaming service, shared with Life/People/Sam Example. Cancel in the a
 - A business that the person deals with in person, such as the workshop, the gym or the shop that serves the thing → `Life/Providers/`. The item names it by its path in `provider`, and the provider's text links the item.
 - A thing of someone else that the person does not use → a line in its owner's `Person.md`.
 - How the person decides money matters, such as an investing method → `Methods/`.
-- A single payment reminder → the task app.
+- A single payment reminder → the reminder app.
 
 **Closing:** when the person sells it, loses it, throws it away or ends its contract, set `status: sold`, `gone` or `ended`, and put the date in `summary`. Never move or delete the folder.

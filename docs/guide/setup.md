@@ -165,6 +165,26 @@ You can also set up Tailscale later, from your phone: send `/link` to your bot, 
 
 Some features need one more program on Eva's computer. For example, voice notes need ffmpeg and whisper.cpp, and PDFs need typst. **Settings > Updates** installs everything that voice notes need with one button. Run `eva doctor`: it lists each missing tool, the feature that needs it, and how to install it. [Optional features](reference.md#optional-features) tells how to turn on each feature. For Google, you can do most of [Set up Google](reference.md#set-up-google) before you install Eva.
 
+## Recommended task app: Things
+
+Eva works with any task app, but we recommend [Things](https://github.com/guplem/Things). Things is a web app for the things that you want to do: a task, a habit, a reminder, an idea, or something to enjoy. It picks the next one from the time that you have. Eva does not pick: she asks Things.
+
+Each person needs their own Things instance. The author's instance is personal and gives no guarantees. To deploy your own, follow [Deploy your own instance](https://github.com/guplem/Things#deploy-your-own-instance) in the Things README.
+
+To connect one Eva to Things, do these steps. The [README of the Things CLI](https://github.com/guplem/Things/blob/main/packages/things_cli/README.md) gives the details.
+
+1. Install the `things` command-line program with the install script of the Things repository.
+2. Log in once for each Eva. Type your own password: Eva never sees it.
+   `things login --config-dir <Eva's home folder>/things --instance <the address of your Things site>`
+3. Write the Things skill into the vault of that Eva. Do this again after each update of the program.
+   `things agent-skill --out <vault>/.eva/skills/things`
+4. In _Personal rules_ of the vault's `AGENTS.md`, say that Things is the task app. Say which group each kind of thing goes to. Each project links its own group with `task-app-list` ([Projects](reference.md#projects)).
+5. Each call that reads a time needs `--tz <zone>`, such as `--tz America/Chicago`. The skill tells Eva to pass your time zone.
+6. Optional: show your tasks on the dashboard. Add the widget repository [`guplem/eva-widget-things`](https://github.com/guplem/eva-widget-things). Then set [the task app command](reference.md#the-task-app-command) in `config.json`:
+   `["<path to things>", "snapshot", "--out", "-", "--tz", "<zone>", "--config-dir", "<Eva's home folder>/things"]`
+
+Another task app works too, through the same parts: the vault's rules, `task-app-list` and the task app command.
+
 ## More than one Eva on a computer
 
 Each Eva has a name, such as `ana` or `ana-1`, and her own vault, bot, settings, logins and port. The port is the number of her web page on the computer, such as `7421`. Two people can share a computer, each with their own Eva. All Evas on a computer share the same programs: git, Claude Code, pi, uv, gh and Tailscale.

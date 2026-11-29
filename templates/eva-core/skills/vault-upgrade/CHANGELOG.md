@@ -454,7 +454,7 @@ The root `AGENTS.md` says "**Where a secret goes.**" and "Does it open or recove
 
 - **Version:** 17
 - **Date:** 2026-11-29
-- **Pull request:**
+- **Pull request:** https://github.com/guplem/eva/pull/1145
 - **Summary:** The project key task-app is now task-app-list, because it holds the link to the project's own list in your task app, not the name of the app. Each project that has the key keeps its link.
 - **Migrations first:**
 

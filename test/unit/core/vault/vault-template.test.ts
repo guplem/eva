@@ -419,7 +419,12 @@ describe("the vault template", () => {
     // A task app that chooses answers only when asked, so it never reminds of a day.
     expect(map).toContain("**A thing to do with a due day**");
     expect(map).toContain("that has free time in the calendar");
-    expect(map).toContain("One app can have both roles. Then one task with its day is enough.");
+    expect(map).toContain(
+      "One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.",
+    );
+    // With a plain list app, a step lives only in the case file, so the rule must not send it to the task app.
+    expect(map).toContain("When the thing is also a task in the task app, the due day is the deadline of that task.");
+    expect(map).toContain('It gets a dated reminder, as the rule "A thing to do with a due day" says.');
     // No rule still sends a dated reminder to the task app.
     expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
     expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");
@@ -450,7 +455,7 @@ describe("the vault template", () => {
     // The old rules forbade a task for a step (#1093 kept them).
     expect(cases).not.toContain("A step never does.");
     expect(cases).not.toContain("or the task app.");
-    expect(cases).toContain("Never copy a step into the calendar.");
+    expect(cases).toContain("Never copy a step into the calendar as an event.");
   });
 
   test("a period files its records by topic and keeps the work of a short job (#949)", () => {

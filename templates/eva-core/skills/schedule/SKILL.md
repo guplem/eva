@@ -17,7 +17,7 @@ A schedule is not the only place for a reminder. Pick the place by the kind of r
 - **A message that the person asks Eva herself to send**, such as "message me at 9": write a schedule.
 - **A reminder only for the person**, such as "remind me to call the bank on 24 November": follow the vault's rules for reminders and tasks.
   - Read `AGENTS.md` at the vault root, and the `AGENTS.md` of the folder that the reminder is about.
-  - When these files name a place, such as the task app, put the reminder there. Do not write a schedule.
+  - When these files name a place, such as the reminder app, put the reminder there. Do not write a schedule.
   - When the app of that place is "not set", do what the vault says: ask the person which app to use. Offer an Eva schedule as one answer.
   - When the vault names no place for reminders, write a schedule. Tell the person that the vault names no place for reminders.
 

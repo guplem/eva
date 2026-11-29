@@ -159,6 +159,20 @@ describe("the activation form", () => {
     ]);
   });
 
+  test("shows the task app as a permission, not as a field (#1144)", () => {
+    const tasks: WidgetManifest = {
+      ...manifest,
+      contract: 6,
+      hosts: [],
+      inputs: [
+        { ...base, id: "taskApp", type: "eva-task-app", label: "Task app", required: true, why: "Shows tasks." },
+      ],
+    };
+    expect(formInputs(tasks)).toEqual([]);
+    expect(missingInputs(tasks, {})).toEqual([]);
+    expect(permissionLines(tasks, {})).toEqual([{ icon: "check", text: "Reads your task app", why: "Shows tasks." }]);
+  });
+
   test("shows each ask of contract 3 as a permission with its reason", () => {
     const asking: WidgetManifest = {
       ...manifest,

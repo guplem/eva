@@ -2,7 +2,11 @@
  * Contract tests for the pi adapter on records captured from pi 0.73.1 against a fake model
  * server (test/fixtures/pi/). A live run with a real login is issue #59.
  */
-import { defaultOutwardActionLevels } from "../../../../src/shared/outward-actions.ts";
+import {
+  defaultOutwardActionLevels,
+  outwardActionCategories,
+  type OutwardActionLevels,
+} from "../../../../src/shared/outward-actions.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1403,6 +1407,28 @@ describe("the subagents of a pi Assistant chat (#824)", () => {
     await drain(engine(fake).runTurn(request({ requestApproval: ask, outwardActionLevels: () => levels })));
     expect(asked).toEqual([]);
     expect(fake.runs[1]?.sent[1]).toMatchObject({ type: "extension_ui_response", confirmed: true });
+  });
+
+  test("a change to the config.json of the instance asks, even when every level is Allow (#1144)", async () => {
+    const asked: ApprovalRequest[] = [];
+    const ask = (approval: ApprovalRequest): Promise<ApprovalAnswer> => {
+      asked.push(approval);
+      return Promise.resolve("deny");
+    };
+    const levels = Object.fromEntries(
+      outwardActionCategories.map((category) => [category, "allow"]),
+    ) as OutwardActionLevels;
+    const write = withCommand(
+      loadPiFixture("approval-denied"),
+      "rm -rf ./scratch-dir",
+      "echo {} > $EVA_HOME/config.json",
+    );
+    const fake = new FakePi([{ records: write }]);
+    const home = { PATH: "/bin", EVA_HOME: "/srv/eva-homes/eva-demo" };
+    await drain(
+      engine(fake).runTurn(request({ requestApproval: ask, outwardActionLevels: () => levels, environment: home })),
+    );
+    expect(asked).toHaveLength(1);
   });
 
   test("a failed subagent tells the model why, and its task shows as failed", async () => {

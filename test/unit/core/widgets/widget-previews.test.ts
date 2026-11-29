@@ -318,6 +318,29 @@ describe("the preview of a clone", () => {
     });
   });
 
+  test("the task app answers 404 with example data, and the owner's command with My data", async () => {
+    widgets = new Widgets({ ...options, taskApp: { read: () => Promise.resolve({ kind: "data", value: [] }) } });
+    const taskApp = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows your tasks.",
+      required: false,
+    };
+    write(clone, "eva-widget.json", JSON.stringify({ ...manifest, contract: 6, inputs: [habits, taskApp] }));
+    write(clone, "example/task-app.json", '{"example":true}');
+    const example = (await widgets.preview(place, "example", theme, ownHosts)).token ?? "";
+    expect((await get(example, "eva/task-app.json")).status).toBe(404);
+    expect((await get(example, "example/task-app.json")).body).toBe('{"example":true}');
+    const asked = await widgets.preview(place, "mine", theme, ownHosts);
+    expect(asked.ask?.added).toEqual(["Read your task app."]);
+    const mine =
+      (await widgets.approvePreview(place, asked.ask?.digest ?? "", { habits: "Life/Habits" }, theme, ownHosts))
+        .token ?? "";
+    expect(await get(mine, "eva/task-app.json")).toEqual({ status: 200, body: "[]" });
+  });
+
   test("My data keeps the widget's own state in the vault, and Example data answers 404", async () => {
     const example = (await widgets.preview(place, "example", theme, ownHosts)).token ?? "";
     expect((await get(example, "eva/state.json")).status).toBe(404);

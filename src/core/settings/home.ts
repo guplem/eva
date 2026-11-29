@@ -448,6 +448,12 @@ export const configSchema = z.object({
       ffmpegExecutable: "ffmpeg",
       language: null,
     }),
+  /**
+   * The command that prints the data of the person's task app, for the widget input `eva-task-app`
+   * (#1144), as a program and its arguments, with no shell. Null: no task app. It runs with Eva's
+   * rights, so only the instance owner sets it, in this file: the settings API refuses it.
+   */
+  taskApp: z.object({ command: z.array(z.string().min(1)).min(1).nullable().default(null) }).default({ command: null }),
   remoteAccess: z
     .object({
       /** Host names that reach this instance through `tailscale serve`, such as eva.example-tailnet.ts.net. */

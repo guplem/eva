@@ -194,7 +194,14 @@ export function buildQueryOptions(
     // Eva's own tools reaches canUseTool, which lets local actions through at once (issue #51).
     // Auto mode's classifier can skip a write in `.eva/`, Eva's own files, and auto mode then fails
     // it with no question. So such a write also reaches canUseTool (issue #428). An Edit rule also covers Write.
-    const ask = ["Bash", "Edit(./.eva/**)", ...Object.keys(request.mcpServers).map((name) => `mcp__${name}`)];
+    // The instance's config.json sets the task app command, which runs on its own (#1144).
+    const home = request.environment["EVA_HOME"];
+    const ask = [
+      "Bash",
+      "Edit(./.eva/**)",
+      ...(home === undefined ? [] : [`Edit(${absoluteRulePath(home)}/config.json)`]),
+      ...Object.keys(request.mcpServers).map((name) => `mcp__${name}`),
+    ];
     // Claude Code's memory folder stays on one machine, outside the vault, so a fact stored there
     // never reaches the person's other machines (issue #68).
     options.settings = { disableAllHooks: true, autoMemoryEnabled: false, permissions: { ask } };
@@ -642,7 +649,12 @@ async function decidePermission(
   if (request.mode === "project") {
     return (await request.requestApproval({ requestId: "", toolName, summary })) === "allow" ? allowed : refused;
   }
-  const decision = decideOutwardAction(toolName, input, request.outwardActionLevels());
+  const decision = decideOutwardAction(
+    toolName,
+    input,
+    request.outwardActionLevels(),
+    request.environment["EVA_HOME"] ?? null,
+  );
   if (decision.level === "deny") return { behavior: "deny", message: outwardDenyMessage(decision.categories) };
   if (decision.level === "allow") return allowed;
   const answer = await request.requestApproval({
@@ -652,6 +664,17 @@ async function decidePermission(
     ...(decision.categories.length === 0 ? {} : { categories: decision.categories }),
   });
   return answer === "allow" ? allowed : refused;
+}
+
+/**
+ * A folder as an absolute path of a Claude Code permission rule: `//` then the path. Claude Code
+ * matches a Windows path in its POSIX form, such as `/c/Users/...`.
+ */
+function absoluteRulePath(folder: string): string {
+  const posix = folder
+    .replace(/\\/g, "/")
+    .replace(/^([A-Za-z]):/, (_drive, letter: string) => `/${letter.toLowerCase()}`);
+  return `/${posix.startsWith("/") ? posix : `/${posix}`}`.replace(/\/+$/, "");
 }
 
 export function abortControllerFor(signal: AbortSignal): AbortController {

@@ -126,9 +126,13 @@ export const outwardActionWords: Readonly<Record<OutwardActionCategory, { title:
   },
 };
 
-/** The one fixed question that has no level: a change by the agent to the levels themselves. */
+/** A fixed question that has no level: a change by the agent to the levels themselves. */
 export const outwardLevelChangeWords =
   "A change to these levels in the vault settings file, by a shell command or a file tool";
+
+/** The other fixed question: a change to the file that sets the task app command (#1144). */
+export const instanceConfigChangeWords =
+  "A change to the config.json of this Eva, which sets the task app command, by a shell command or a file tool";
 
 /**
  * The categories of one tool call, in the order of `outwardActionCategories`. A schedule with a
@@ -165,6 +169,41 @@ export function changesActionLevels(toolName: string, input: Readonly<Record<str
   return settingsFilePattern.test(stringField(input, "file_path") || stringField(input, "path"));
 }
 
+/**
+ * True when a call changes the `config.json` of the instance (#1144): a file tool that writes it, or
+ * a shell command that names it with the folder of the instance. That file sets the task app
+ * command, which runs with Eva's rights on its own, every minute. So a hidden instruction must not
+ * set it without the person. `homeFolder` is the instance's `EVA_HOME`. Null: no such check.
+ */
+export function changesInstanceConfig(
+  toolName: string,
+  input: Readonly<Record<string, unknown>>,
+  homeFolder: string | null,
+): boolean {
+  if (homeFolder === null || homeFolder === "") return false;
+  const homeName = lastPart(homeFolder).toLowerCase();
+  if (isShellTool(toolName)) {
+    const command = stringField(input, "command").toLowerCase();
+    const namesHome = command.includes("eva_home") || (homeName !== "" && command.includes(homeName));
+    return namesHome && command.includes(instanceConfigName);
+  }
+  if (!fileChangeToolPattern.test(toolName)) return false;
+  // The last two parts, so a relative path or a `~` path counts too.
+  const parts = (stringField(input, "file_path") || stringField(input, "path")).toLowerCase().split(/[\\/]+/);
+  return parts.at(-1) === instanceConfigName && parts.at(-2) === homeName;
+}
+
+const instanceConfigName = "config.json";
+
+function lastPart(path: string): string {
+  return (
+    path
+      .split(/[\\/]+/)
+      .filter((part) => part !== "")
+      .at(-1) ?? ""
+  );
+}
+
 export interface OutwardActionDecision {
   readonly level: OutwardActionLevel;
   /** On `deny`: the categories on Deny. On `ask`: the categories on Ask. Empty for a change to the levels. */
@@ -176,13 +215,15 @@ export function decideOutwardAction(
   toolName: string,
   input: Readonly<Record<string, unknown>>,
   levels: OutwardActionLevels,
+  homeFolder: string | null = null,
 ): OutwardActionDecision {
   const found = outwardActionsOf(toolName, input);
   const denied = found.filter((category) => levels[category] === "deny");
   if (denied.length > 0) return { level: "deny", categories: denied };
   // The fixed question comes first and names no category: "Do not ask again" there could let a
   // hidden instruction allow the levels away, and Decision 1 gives that question no such button.
-  if (changesActionLevels(toolName, input)) return { level: "ask", categories: [] };
+  if (changesActionLevels(toolName, input) || changesInstanceConfig(toolName, input, homeFolder))
+    return { level: "ask", categories: [] };
   const asked = found.filter((category) => levels[category] === "ask");
   if (asked.length > 0) return { level: "ask", categories: asked };
   return { level: "allow", categories: [] };
@@ -197,7 +238,11 @@ export function outwardActionWordsByLevel(levels: OutwardActionLevels): Record<O
     outwardActionCategories
       .filter((category) => levels[category] === level)
       .map((category) => `${outwardActionWords[category].title}: ${outwardActionWords[category].covers}`);
-  return { allow: lines("allow"), ask: [...lines("ask"), outwardLevelChangeWords], deny: lines("deny") };
+  return {
+    allow: lines("allow"),
+    ask: [...lines("ask"), outwardLevelChangeWords, instanceConfigChangeWords],
+    deny: lines("deny"),
+  };
 }
 
 /**

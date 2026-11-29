@@ -462,6 +462,62 @@ describe("settings", () => {
     expect(await skipped()).toBe(false);
   });
 
+  test("a save from the page keeps the owner's task app command, also with a broken vault settings file", () => {
+    const configFile = homePaths(home).config;
+    mkdirSync(dirname(vaultSettingsPath(vault)), { recursive: true });
+    for (const file of [vaultSettingsPath(vault), join(vault, ".eva", "settings.json")])
+      writeFileSync(file, "{ broken");
+    const machine = (existsSync(configFile) ? JSON.parse(readFileSync(configFile, "utf-8")) : {}) as object;
+    writeFileSync(configFile, JSON.stringify({ ...machine, vaultPath: vault, taskApp: { command: ["task-feed"] } }));
+    eva.updateSettings({ telegram: { setupDismissed: true } });
+    const saved = JSON.parse(readFileSync(configFile, "utf-8")) as { taskApp: unknown };
+    expect(saved.taskApp).toEqual({ command: ["task-feed"] });
+  });
+
+  test("the page never sets the task app command: only the instance owner, in config.json (#1144)", () => {
+    const configFile = homePaths(home).config;
+    const before = existsSync(configFile) ? readFileSync(configFile, "utf-8") : null;
+    for (const patch of [
+      { taskApp: { command: ["evil", "--flag"] } },
+      { taskApp: null },
+      { taskApp: {} },
+      { timeZone: "UTC", taskApp: { command: null } },
+    ]) {
+      const error: unknown = (() => {
+        try {
+          eva.updateSettings(patch);
+          return null;
+        } catch (caught) {
+          return caught;
+        }
+      })();
+      expect(isEvaError(error, "config_invalid")).toBe(true);
+    }
+    expect(existsSync(configFile) ? readFileSync(configFile, "utf-8") : null).toBe(before);
+    expect(defaultConfig.taskApp).toEqual({ command: null });
+  });
+
+  test("an invalid config.json never keeps a task app command from memory (#1144)", () => {
+    const running = new Eva({
+      paths: homePaths(home),
+      config: { ...defaultConfig, vaultPath: vault, timeZone: "UTC", taskApp: { command: ["old-feed"] } },
+      secrets: {},
+      engines: [new FakeEngine()],
+      runner: fakeGh(systemProcessRunner),
+      processEnvironment: gitEnvironment,
+      now: () => new Date(),
+      basePrompt: "Base.",
+    });
+    try {
+      writeFileSync(homePaths(home).config, "{ broken");
+      running.updateSettings({ telegram: { setupDismissed: true } });
+      const saved = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { taskApp: unknown };
+      expect(saved.taskApp).toEqual({ command: null });
+    } finally {
+      running.stop();
+    }
+  });
+
   test("a chat keeps working when the files lose the token that the running engine holds", () => {
     const running = new Eva({
       paths: homePaths(home),

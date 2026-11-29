@@ -32,6 +32,7 @@ const approved: WidgetGrant = {
   location: false,
   googleCalendar: null,
   googleTasks: null,
+  taskApp: false,
   cases: false,
   asks: [],
   hosts: [],
@@ -161,6 +162,23 @@ describe("grantChange", () => {
     expect(grantChange(approved, writing, values, none, none).added).toEqual(["Read and change your Google Tasks."]);
     expect(grantChange({ ...change.grant, googleTasks: "write" }, reading, values, none, none).added).toEqual([]);
     expect(grantChange(approved, manifest(), values, none, none).grant.googleTasks).toBeNull();
+  });
+
+  test("the task app is a new permission", () => {
+    const taskApp: WidgetInput = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows your tasks.",
+      required: false,
+    };
+    const reading = manifest({ contract: 6, inputs: [habits, taskApp] });
+    const change = grantChange(approved, reading, values, none, none);
+    expect(change.added).toEqual(["Read your task app."]);
+    expect(change.grant).toMatchObject({ taskApp: true });
+    expect(grantChange(change.grant, reading, values, none, none).added).toEqual([]);
+    expect(grantChange(approved, manifest(), values, none, none).grant.taskApp).toBe(false);
   });
 
   test("each new ask of contract 3 is a new permission, and a removed one asks for nothing", () => {

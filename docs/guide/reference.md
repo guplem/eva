@@ -107,6 +107,7 @@ On this computer:
 | `trust.trustedRepositoryOwners` (security)           | `[]`                                       | More GitHub owners whose repositories Eva trusts at once. Their own agent settings then apply. Eva trusts her own GitHub login without it.                                                                                                                                                                                               |
 | `google.services` (security)                         | `calendar`, `drive`, `contacts`, `tasks`   | The Google services that Eva may use. `gmail` is the fifth choice. Tick them on the Google card.                                                                                                                                                                                                                                         |
 | `google.access.<service>` (security)                 | `readonly`                                 | The access level of each service. Calendar, Drive and Contacts take `readonly` or `full`. Tasks also takes `manage`, which cannot delete. Gmail takes `readonly`, `organize`, `drafts`, `send` or `full`. Log in to Google again after a change.                                                                                         |
+| `taskApp.command` (security)                         | `null`                                     | The command that prints the data of your task app, for the widget input `eva-task-app`: a program and its arguments, such as `["/usr/local/bin/task-feed", "--today"]`. `null`: no task app. See [The task app command](#the-task-app-command).                                                                                          |
 | `voice.modelPath`                                    | `voice/ggml-base.bin` in Eva's home folder | The whisper.cpp model. Voice notes stay off without it.                                                                                                                                                                                                                                                                                  |
 | `voice.vadModelPath`                                 | `null`                                     | A whisper.cpp model that finds the silence, so that whisper skips it.                                                                                                                                                                                                                                                                    |
 | `voice.whisperExecutable`                            | `whisper-cli`                              | The whisper.cpp program.                                                                                                                                                                                                                                                                                                                 |
@@ -119,10 +120,23 @@ Change a setting on the web Settings page, or with `eva settings set`. The updat
 
 - **Tokens:** log in to GitHub and Claude Code on the Settings page, or paste their tokens there. Paste the Telegram token there too. The page never shows a saved token again. Press **Test** to check it. Then press **Restart Eva**, so that chats and the vault sync use it too. A card with a done login shows a green panel. Its **Log out** button removes the login, after a warning. Its **Log in again** button shows the steps again. A paired Telegram bot shows **Disconnect** and **Set up again** instead.
 - **Test buttons:** each one makes a small, real check. The engine Test sends one tiny prompt, so it uses a little of your subscription.
-- **A device that you allowed** has the same control as the terminal of Eva's computer: it can change every setting and token. If you lose a phone, tap "Log out every device" on the Settings page.
+- **A device that you allowed** has the same control as the terminal of Eva's computer: it can change every setting and token, apart from the task app command. If you lose a phone, tap "Log out every device" on the Settings page.
 - **The guide:** **Settings > Guide** shows this page, the setup guide and [How Eva works inside](how-eva-works.md), with a search. A **?** beside a setting or an alert opens the guide at the part that explains it.
 - **The choice of navigation entries** stays in each browser too, so a phone and a computer can differ. See the **Life pages** item under Optional features.
 - **Theme, density and long file names** stay in each browser, so a phone and a computer can differ. A file name that does not fit on one line loses its middle, unless you pick its start or its end in **Settings > Personalize**.
+
+### The task app command
+
+A widget can show your tasks from the task app that you use, through the input `eva-task-app` ([the widget contract](../widgets.md#the-task-app)). Eva does not know the task app. You give her a command that prints its data:
+
+- Write a small program that reads your task app and prints one JSON document on its output. Keep its own login in Eva's home folder: the program finds the folder in the variable `EVA_HOME`.
+- Write the command in `config.json` in Eva's home folder, such as `"taskApp": { "command": ["/usr/local/bin/task-feed", "--today"] }`. Or run `eva settings set taskApp.command '["/usr/local/bin/task-feed","--today"]'` while Eva is stopped.
+- Eva reads the command at each run, so a change applies with no restart.
+- When `config.json` is not valid, Eva runs no command. The widget shows that the tasks are not there now, and Eva's log names the reason.
+- **The command runs with Eva's rights.** So the Settings page, a web request and a widget cannot set or change it, and the vault never holds it. Set it yourself, in Eva's home folder. An Assistant chat asks you before it changes `config.json`, by a file tool or by a shell command that names the file and Eva's home folder.
+- **Put no secret in the arguments.** The Settings page can read this computer's settings.
+- Eva runs the command with no shell, in her home folder, with `EVA_HOME`, the variables that each program needs to run, such as `PATH` and `HOME`, and the proxy variables, such as `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE`. It gets no other variable of Eva, and no token. She stops it after 20 seconds, or when it prints more than 1 MB. She keeps its answer, or its failure, for 1 minute. She never starts a run while the last one has not ended.
+- When the command fails, the widget shows that the tasks are not there now. Eva's log names the reason, but never what the command printed.
 
 ## Several computers
 
@@ -455,7 +469,7 @@ Some actions reach other people, or change what Eva does later. Each action has 
 - **Allow:** the action runs with no question.
 - **Ask:** Eva asks you first. This is the default.
 - **Deny:** the action never runs. Eva tells the AI that you chose this, and that it must not try another way.
-- **A preference, not a protection against an agent that follows hidden instructions.** The levels live in your vault, in the setting `outwardActions`. An agent can edit the vault. So Eva asks you before an agent changes the levels. This one question has no level and no "Do not ask again".
+- **A preference, not a protection against an agent that follows hidden instructions.** The levels live in your vault, in the setting `outwardActions`. An agent can edit the vault. So Eva asks you before an agent changes the levels. She also asks before an agent changes the `config.json` of this Eva, which sets the [task app command](#the-task-app-command). These two questions have no level and no "Do not ask again".
 - **Where they apply.** The levels apply in Assistant chats, in every permission mode, also in Bypass permissions. A Project chat runs the engine as you run it, so it keeps the engine's own rules.
 - **When a change applies.** A change applies from the next action, also in a chat that is open. The AI reads the levels at the start of a chat. After a change, start a new chat to tell it.
 - **A call with several kinds.** A command such as `git push && curl -d @file` has two kinds. The strictest level wins: Deny, then Ask, then Allow.

@@ -4,6 +4,7 @@ import { modelAliases, modelTierName, takesEffort } from "../../../src/shared/en
 import { EvaError, isEvaError } from "../../../src/shared/errors.ts";
 import {
   changesActionLevels,
+  changesInstanceConfig,
   decideOutwardAction,
   defaultOutwardActionLevels,
   outwardActionCategories,
@@ -146,6 +147,40 @@ describe("outwardActionsOf", () => {
   });
 });
 
+describe("changesInstanceConfig (#1144)", () => {
+  const home = "/srv/eva-homes/eva-demo";
+
+  test("a file tool that writes the config.json of the instance changes it, on Linux and on Windows", () => {
+    expect(changesInstanceConfig("Write", { file_path: "/srv/eva-homes/eva-demo/config.json" }, home)).toBe(true);
+    expect(changesInstanceConfig("Edit", { file_path: "../../.config/eva-demo/config.json" }, home)).toBe(true);
+    expect(changesInstanceConfig("write", { path: "~/eva-homes/eva-demo/config.json" }, home)).toBe(true);
+    const windows = "D:\\eva-homes\\eva-demo";
+    expect(changesInstanceConfig("MultiEdit", { file_path: `${windows}\\CONFIG.JSON` }, windows)).toBe(true);
+    expect(changesInstanceConfig("Read", { file_path: `${home}/config.json` }, home)).toBe(false);
+    expect(changesInstanceConfig("Write", { file_path: "Projects/example-app/config.json" }, home)).toBe(false);
+    expect(changesInstanceConfig("Write", { file_path: `${home}/config.json` }, null)).toBe(false);
+  });
+
+  test("a shell command that names the config.json of the instance changes it", () => {
+    expect(changesInstanceConfig("Bash", { command: 'echo {} > "$EVA_HOME/config.json"' }, home)).toBe(true);
+    expect(changesInstanceConfig("bash", { command: "sed -i s/a/b/ ~/eva-homes/eva-demo/config.json" }, home)).toBe(
+      true,
+    );
+    expect(changesInstanceConfig("Bash", { command: "cd $EVA_HOME && cat config.json" }, home)).toBe(true);
+    expect(changesInstanceConfig("Bash", { command: "cat Projects/example-app/config.json" }, home)).toBe(false);
+    expect(changesInstanceConfig("Bash", { command: "ls $EVA_HOME/logs" }, home)).toBe(false);
+  });
+
+  test("asks with no category, even when every level is Allow", () => {
+    const allowed = Object.fromEntries(
+      outwardActionCategories.map((category) => [category, "allow"]),
+    ) as OutwardActionLevels;
+    const write = { file_path: `${home}/config.json` };
+    expect(decideOutwardAction("Write", write, allowed, home)).toEqual({ level: "ask", categories: [] });
+    expect(decideOutwardAction("Write", write, allowed)).toEqual({ level: "allow", categories: [] });
+  });
+});
+
 describe("changesActionLevels", () => {
   test("a shell command that names the vault settings file, or sets a level, changes the levels", () => {
     expect(changesActionLevels("Bash", { command: "sed -i s/ask/allow/ .eva/settings/settings.json" })).toBe(true);
@@ -237,8 +272,9 @@ describe("outwardActionWords", () => {
     expect(words.allow).toEqual(["Push code: git push"]);
     expect(words.deny).toHaveLength(1);
     expect(words.deny[0]).toContain("Send data over the network");
-    // The fixed question about the levels is always an ask.
-    expect(words.ask).toHaveLength(outwardActionCategories.length - 2 + 1);
+    // The fixed questions about the levels and the config.json of the instance are always asks.
+    expect(words.ask).toHaveLength(outwardActionCategories.length - 2 + 2);
+    expect(words.ask.at(-1)).toContain("config.json");
   });
 });
 

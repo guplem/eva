@@ -7,6 +7,7 @@ import {
   gitEnvironment,
   gitEnvironmentWithToken,
   projectWallRoots,
+  taskAppEnvironment,
 } from "../../../../src/core/instance/child-environments.ts";
 import { homePaths, type HomePaths } from "../../../../src/core/settings/home.ts";
 import { userspaceFolders } from "../../../../src/core/remote-access/tailscale.ts";
@@ -68,6 +69,26 @@ describe("the commit identity of an instance's git", () => {
     expect(config).toContain('email = "1234+example-user@users.noreply.github.com"');
     // A variable would beat a name that the person sets in one clone with `git config user.name`.
     expect(environment["GIT_AUTHOR_NAME"]).toBeUndefined();
+  });
+});
+
+describe("the environment of the task app command (#1144)", () => {
+  test("gives the allowlist, the proxy and EVA_HOME, and no token, engine folder or other variable of Eva", () => {
+    const environment = taskAppEnvironment({
+      paths,
+      processEnvironment: {
+        PATH: "/usr/bin",
+        HOME: "/home/example",
+        HTTPS_PROXY: "http://proxy.example:3128",
+        EVA_PRIVATE_PROBE: "private",
+      },
+    });
+    expect(environment).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/example",
+      HTTPS_PROXY: "http://proxy.example:3128",
+      EVA_HOME: home,
+    });
   });
 });
 

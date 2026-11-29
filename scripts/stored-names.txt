@@ -104,6 +104,8 @@ machine config.json sync
 machine config.json sync.enabled
 machine config.json sync.pullIntervalMinutes
 machine config.json sync.sweepSeconds
+machine config.json taskApp
+machine config.json taskApp.command
 machine config.json telegram
 machine config.json telegram.allowedChatId
 machine config.json telegram.allowedUserId
@@ -327,6 +329,7 @@ machine state/widget-approvals.json approvals[].size=medium
 machine state/widget-approvals.json approvals[].size=small
 machine state/widget-approvals.json approvals[].size=tall
 machine state/widget-approvals.json approvals[].size=xlarge
+machine state/widget-approvals.json approvals[].taskApp
 machine state/widget-approvals.json version
 machine state/widget-approvals.json version=1
 machine state/widget-previews.json previews
@@ -358,6 +361,7 @@ machine state/widget-previews.json previews[].paths[].type=folder
 machine state/widget-previews.json previews[].prompt
 machine state/widget-previews.json previews[].repository
 machine state/widget-previews.json previews[].schemas
+machine state/widget-previews.json previews[].taskApp
 machine state/widget-previews.json previews[].values
 machine state/widget-previews.json version
 machine state/widget-previews.json version=1

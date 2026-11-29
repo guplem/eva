@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 import { Eva } from "../../../../src/core/eva.ts";
 import { googleCredentialsFolder } from "../../../../src/core/google/google-login.ts";
 import { googleScopes } from "../../../../src/core/google/google-scopes.ts";
-import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
+import { defaultConfig, homePaths, saveConfig } from "../../../../src/core/settings/home.ts";
+import { vaultSettingsPath } from "../../../../src/core/settings/settings.ts";
 import { startLocalApi, type LocalApi } from "../../../../src/frontends/api/local-api.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
@@ -553,6 +554,60 @@ describe("the widget files", () => {
     } finally {
       google.stop();
     }
+  });
+
+  test("a task app widget reads what the owner's command prints, and the page cannot change the command (#1144)", async () => {
+    // The owner's own file: Eva reads the command from it at each run.
+    const script = [
+      "const fs = require('node:fs');",
+      "fs.appendFileSync(process.env.EVA_HOME + '/runs.txt', 'run\\n');",
+      "console.log(JSON.stringify({ home: process.env.EVA_HOME === process.cwd(), tasks: [{ title: 'Call the plumber' }] }));",
+    ].join(" ");
+    saveConfig(homePaths(home), {
+      ...defaultConfig,
+      vaultPath: vault,
+      taskApp: { command: [process.execPath, "-e", script] },
+    });
+    const work = sandbox.clone("task-app");
+    const taskApp = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows your tasks.",
+      required: false,
+    };
+    sandbox.write(
+      work,
+      "eva-widget.json",
+      JSON.stringify({ ...manifest, contract: 6, inputs: [...manifest.inputs, taskApp] }),
+    );
+    sandbox.git(work, "commit", "-q", "-am", "feat: task app");
+    sandbox.git(work, "push", "-q", "origin", "main");
+    const base = (await approvedSrc()).replace(/index\.html$/, "");
+    // A broken file of tokens does not concern the task app.
+    writeFileSync(homePaths(home).secrets, "{ broken");
+    // Nor does a broken settings file in the vault: the vault never holds the command.
+    mkdirSync(dirname(vaultSettingsPath(vault)), { recursive: true });
+    for (const file of [vaultSettingsPath(vault), join(vault, ".eva", "settings.json")])
+      writeFileSync(file, "{ broken");
+
+    const answers = await Promise.all([frameCall(`${base}eva/task-app.json`), frameCall(`${base}eva/task-app.json`)]);
+    for (const answer of answers) {
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toEqual({ home: true, tasks: [{ title: "Call the plumber" }] });
+    }
+    expect(readFileSync(join(home, "runs.txt"), "utf-8")).toBe("run\n");
+
+    const refused = await call("/api/settings", { method: "PUT", body: { taskApp: { command: ["other-program"] } } });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    const saved = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { taskApp: { command: string[] } };
+    expect(saved.taskApp.command[0]).toBe(process.execPath);
+
+    // An invalid config.json fails closed: the old command does not run, and the widget gets 502.
+    writeFileSync(homePaths(home).config, "{ broken");
+    expect((await frameCall(`${base}eva/task-app.json`)).status).toBe(502);
+    expect(readFileSync(join(home, "runs.txt"), "utf-8")).toBe("run\n");
   });
 
   test("a calendar widget with write access adds, changes and deletes an event, and only it (#974)", async () => {

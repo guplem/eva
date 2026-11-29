@@ -68,7 +68,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 
 With no tool for that service, tell the person where to put it. Never store it in the vault instead. A secret is the exception: _Where a secret goes_ says where it goes.
 
-**When the person asks what to do now,** find in the calendar the free time before their next event. Ask the person how much time they have only when the calendar leaves it unclear. _Personal rules_ says what chooses the next thing to do: the task app or Eva. Use only the person's own lists of the task app. Leave out each list that a project's `task-app-list` links. A project's list counts only when the person asks about that project.
+**When the person asks what to do now,** find in the calendar the free time before their next event. Ask the person how much time they have only when the calendar leaves it unclear. _Personal rules_ says what chooses the next thing to do: the task app or Eva. Leave out each list that a project's `task-app-list` links. A project's list counts only when the person asks about that project.
 
 - **When the task app chooses,** ask it for one thing that fits that time, through its command or its tool. Give its answer as it is. Never rank its answer, and never replace it, by your own judgement. When the person asks for the next step of one project, ask the task app for the next thing of the project's own list, which `task-app-list` names.
 - **When Eva chooses,** read the things of the task app and the current step of each open case. Choose the ones that fit that time. Put a nearer due day first. Then prefer the things of `active` projects to the things of `paused` ones.

@@ -59,6 +59,9 @@ function saveIn(chatFolder: string, subfolder: string, originalName: string, byt
  * True when each part of `subfolder` below the chat's folder is a plain folder, or absent. The
  * chat can write its own folder, so a link or a file there could send Eva's write or removal out
  * of the folder (#1150). `lstat` sees the link itself, and a Windows junction is a link too.
+ * A process of the chat that swaps a folder for a link at the right moment can still win: Node
+ * cannot open a path relative to a held folder. Such a write only puts a copy of the person's own
+ * file, with a name from its content, where the link points.
  */
 function plainFoldersBelow(chatFolder: string, subfolder: string): boolean {
   let path = chatFolder;

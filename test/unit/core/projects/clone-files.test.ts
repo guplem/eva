@@ -301,6 +301,16 @@ describe("a mention folder that is not a plain folder (#1150)", () => {
     expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
   });
 
+  test("the removals do not follow a link inside the chat's subfolder", () => {
+    mkdirSync(join(coach(), mentionsFolderName, "s1"), { recursive: true });
+    if (!link(outside(), join(coach(), mentionsFolderName, "s1", "link"))) return;
+    removeFolderMentions(coach(), "s1");
+    mkdirSync(join(coach(), mentionsFolderName, "s1"), { recursive: true });
+    if (!link(outside(), join(coach(), mentionsFolderName, "s1", "link"))) return;
+    clearFolderMentions(coach());
+    expect(outsideFiles()).toEqual(["s1", join("s1", "own.md")]);
+  });
+
   test("a file at the chat's subfolder gets no copy", () => {
     write(join(coach(), mentionsFolderName, "s1"), "A file, not a folder.");
     const text = withFolderMentions("Use @file:Notes/plan.md", vault, coach(), "s1");

@@ -114,7 +114,8 @@ export class LiveSettings {
     const named = [...keys, ...Object.keys(patch)];
     if (named.some((key) => ownerOnlySettingKeys.some((owner) => key === owner || key.startsWith(`${owner}.`))))
       throw new EvaError("config_invalid", "Only the instance owner sets taskApp, in the config.json of the instance.");
-    const changed = applySettingsChange(this.savedSettings(), patch);
+    // From the file: a fallback to memory would write back a command that the owner removed.
+    const changed = { ...applySettingsChange(this.savedSettings(), patch), taskApp: this.savedTaskApp() };
     saveSettings(this.options.paths, changed);
     this.settings = changed;
     const restartNeeded = keys.some(
@@ -163,9 +164,16 @@ export class LiveSettings {
     return { config: this.savedSettings(), secrets: loadSecrets(this.options.paths) };
   }
 
-  /** The settings as saved now, without the secrets, so a broken `secrets.json` does not matter. */
-  savedConfig(): EvaConfig {
-    return this.savedSettings();
+  /**
+   * The task app command as `config.json` holds it now (#1144). The vault never holds it, so a
+   * broken vault file, or a broken `secrets.json`, does not keep the owner's change from applying.
+   */
+  savedTaskApp(): EvaConfig["taskApp"] {
+    try {
+      return loadSettings(this.options.paths).config.taskApp;
+    } catch {
+      return this.settings.taskApp;
+    }
   }
 
   /**

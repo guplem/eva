@@ -8,19 +8,20 @@
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   rmdirSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { isInside } from "../../shared/path-area.ts";
 import { EvaError, isEvaError } from "../../shared/errors.ts";
 import { mentionsIn, mentionToken } from "../../shared/mentions.ts";
 import { containsSecretPattern } from "../../shared/redaction.ts";
+import { writeFileAtomic } from "../../shared/files.ts";
 import { contentName, resolveSendableFile } from "../files/vault-files.ts";
 
 /** The folder of a clone that holds the copies. A dot name, so no tool takes it for a repository. */
@@ -43,12 +44,34 @@ function saveIn(chatFolder: string, subfolder: string, originalName: string, byt
   const name = contentName(originalName, bytes);
   const folder = join(chatFolder, subfolder);
   try {
+    if (!plainFoldersBelow(chatFolder, subfolder)) throw new Error("not a plain folder");
     mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, name), bytes);
+    // A second check after the folder exists makes the time for a swap short.
+    if (!plainFoldersBelow(chatFolder, subfolder)) throw new Error("not a plain folder");
+    writeFileAtomic(join(folder, name), bytes);
   } catch {
     throw new EvaError("file_not_writable", `Eva could not save ${basename(originalName)} for the chat.`);
   }
   return `${subfolder}/${name}`;
+}
+
+/**
+ * True when each part of `subfolder` below the chat's folder is a plain folder, or absent. The
+ * chat can write its own folder, so a link or a file there could send Eva's write or removal out
+ * of the folder (#1150). `lstat` sees the link itself, and a Windows junction is a link too.
+ */
+function plainFoldersBelow(chatFolder: string, subfolder: string): boolean {
+  let path = chatFolder;
+  for (const part of subfolder.split("/")) {
+    path = join(path, part);
+    try {
+      if (!lstatSync(path).isDirectory()) return false;
+    } catch (error) {
+      // An absent part has no parts below it.
+      return (error as NodeJS.ErrnoException).code === "ENOENT";
+    }
+  }
+  return true;
 }
 
 /**
@@ -78,6 +101,7 @@ function checkedMention(vaultPath: string, requested: string): { readonly path: 
  */
 export function copyGivenFiles(fromClone: string, toClone: string): void {
   const from = join(fromClone, mentionsFolderName);
+  if (!plainFoldersBelow(fromClone, mentionsFolderName) || !plainFoldersBelow(toClone, mentionsFolderName)) return;
   if (existsSync(from)) cpSync(from, join(toClone, mentionsFolderName), { recursive: true });
 }
 
@@ -153,6 +177,7 @@ export function withFolderMentions(text: string, vaultPath: string, projectFolde
  */
 export function removeFolderMentions(projectFolder: string, sessionId: string): void {
   const folder = join(projectFolder, mentionsFolderName);
+  if (!plainFoldersBelow(projectFolder, `${mentionsFolderName}/${sessionId}`)) return;
   try {
     rmSync(join(folder, sessionId), { recursive: true, force: true });
     rmdirSync(folder);
@@ -167,6 +192,7 @@ export function removeFolderMentions(projectFolder: string, sessionId: string): 
  * the turn holds the folder, so no other chat's turn reads a copy there.
  */
 export function clearFolderMentions(projectFolder: string): void {
+  if (!plainFoldersBelow(projectFolder, mentionsFolderName)) return;
   try {
     rmSync(join(projectFolder, mentionsFolderName), { recursive: true, force: true });
   } catch {

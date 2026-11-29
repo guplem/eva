@@ -5,7 +5,12 @@
 import { chmodSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } from "../../shared/environment.ts";
+import {
+  baseEnvironmentAllowlist,
+  buildChildEnvironment,
+  proxyEnvironmentAllowlist,
+  type EnvironmentMap,
+} from "../../shared/environment.ts";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { ownGitConfig, ownGitVariables, withGitConfig } from "../../shared/git-config.ts";
 import {
@@ -122,11 +127,14 @@ export function engineToolEnvironment(facts: InstanceFacts): Record<string, stri
 }
 
 /**
- * The environment of the task app command of a widget input (#1144): the allowlist and `EVA_HOME`,
- * where the owner can keep the command's own login. Never a token of Eva or an engine folder.
+ * The environment of the task app command of a widget input (#1144): the allowlist, the proxy, as
+ * the command usually reads a remote service, and `EVA_HOME`, where the owner can keep the
+ * command's own login. Never a token of Eva or an engine folder.
  */
 export function taskAppEnvironment(facts: InstanceFacts): Record<string, string> {
-  return buildChildEnvironment(facts.processEnvironment, baseEnvironmentAllowlist, { EVA_HOME: facts.paths.root });
+  return buildChildEnvironment(facts.processEnvironment, [...baseEnvironmentAllowlist, ...proxyEnvironmentAllowlist], {
+    EVA_HOME: facts.paths.root,
+  });
 }
 
 /** The folder of the `eva` scripts for agents, or null when Eva does not know her own command. */

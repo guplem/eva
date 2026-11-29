@@ -73,12 +73,22 @@ describe("the commit identity of an instance's git", () => {
 });
 
 describe("the environment of the task app command (#1144)", () => {
-  test("gives the allowlist and EVA_HOME, and no token, engine folder or other variable of Eva", () => {
+  test("gives the allowlist, the proxy and EVA_HOME, and no token, engine folder or other variable of Eva", () => {
     const environment = taskAppEnvironment({
       paths,
-      processEnvironment: { PATH: "/usr/bin", HOME: "/home/example", EVA_PRIVATE_PROBE: "private" },
+      processEnvironment: {
+        PATH: "/usr/bin",
+        HOME: "/home/example",
+        HTTPS_PROXY: "http://proxy.example:3128",
+        EVA_PRIVATE_PROBE: "private",
+      },
     });
-    expect(environment).toEqual({ PATH: "/usr/bin", HOME: "/home/example", EVA_HOME: home });
+    expect(environment).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/example",
+      HTTPS_PROXY: "http://proxy.example:3128",
+      EVA_HOME: home,
+    });
   });
 });
 

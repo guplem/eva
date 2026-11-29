@@ -25,9 +25,17 @@ summary: Claim for a broken bumper. The insurer has the photos.
   - `due-by` is the day to do the step. When the step waits for someone, it is the day to chase them: the day after their answer is due, or two weeks away if nobody gave a date. A blocked step gets a check one to three months away.
 - **The current step is the first step without `done-on`.** Every open case has one, and it always has `due-by`. When it has `waiting-for`, the case waits for someone. A later step can have no date: the list gives the order. `due-by` is never later than `deadline.date`.
 - **Write the steps that are known.** Add a step when it becomes known. The done steps over all the steps show how far the case is.
-- **`deadline` is a date that someone else set, where missing it costs money, a right or the event.** Write only the nearest one, and say what is lost in `cost`. List later deadlines in the text. Leave `deadline` empty when nothing is lost by waiting. Add one task for it in the task app, so the person gets a reminder even if they do not talk to Eva. Only a `deadline` gets a task. A step never does.
+- **`deadline` is a date that someone else set, where missing it costs money, a right or the event.** Write only the nearest one, and say what is lost in `cost`. List later deadlines in the text. Leave `deadline` empty when nothing is lost by waiting. It gets a dated reminder, as the rule below says, so the person gets a reminder even if they do not talk to Eva.
 - **The event itself is not a field.** A trip, a surgery or a party goes in the calendar, and its date goes in `summary`. Before the event, the steps prepare it. After it, a step is the follow-up, or the case closes.
-- **After each step,** set its `done-on`, and update `summary` the same day. Never copy a step into the calendar or the task app.
+- **After each step,** set its `done-on`, and update `summary` the same day. Never copy a step into the calendar.
+- **When the task app chooses what to do,** each step without `done-on` has a mirror task in it. _Personal rules_ in the root `AGENTS.md` says whether the task app chooses. Otherwise, the steps live only in the case file.
+  - The title names the case and the step, such as "Bumper claim: take the car to the garage".
+  - The description holds only the step, plus at most one line about the case and the path of the case.
+  - The task depends on the task of each earlier step that it needs. So the task app proposes a step only when it is ready.
+  - `due-by` is the deadline of the task.
+  - The case file is the source of truth. Change a task in the same turn as its step. Complete the task when the step gets `done-on`. Update the task when the step or its `due-by` changes. Delete the task when the step is removed. When the case closes, complete or delete each task that is still open.
+  - The case file holds no link to a task. Find a task by its title.
+- **A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do. A step with `waiting-for` gets none. The rule "A thing to do with a due day" in the root `AGENTS.md` says where the reminder goes and on which day.
 - **The text under the front matter** links each note that the case is about by its path, such as `Life/Inventory/Car - Example Model - 1234ABC`. Then it holds what happened, one dated line for each event: a call, an email, an answer.
 - **Beside `Case.md`:** the evidence, such as photos, emails, forms and receipts.
 

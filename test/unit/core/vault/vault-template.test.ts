@@ -391,9 +391,66 @@ describe("the vault template", () => {
     // A repository keeps its own place for code work, such as its GitHub issues.
     expect(map).toContain("The work on a repository's code goes where that repository's own `AGENTS.md` says");
     expect(map).toContain("**When the person asks what to do now,**");
-    expect(map).toContain("In both cases, prefer the things of `active` projects to the things of `paused` ones.");
-    // The cases rule stays: only a deadline gets a task.
-    expect(files["Life/Cases/AGENTS.md"]).toContain("Only a `deadline` gets a task. A step never does.");
+  });
+
+  test("the person says who chooses what to do, and the task app's choice is never ranked again (#1147)", () => {
+    const map = vaultTemplateFiles(answers)["AGENTS.md"] ?? "";
+    // The person knows their app: a picking app, a plain list, or none.
+    expect(map).toContain("| What chooses the next thing to do | not set |");
+    expect(map).toContain("_Personal rules_ says what chooses the next thing to do: the task app or Eva.");
+    expect(map).toContain("- **When the task app chooses,** ask it for one thing that fits that time");
+    expect(map).toContain("Never rank its answer, and never replace it, by your own judgement.");
+    // A project's next step comes from the project's own list.
+    expect(map).toContain("ask the task app for the next thing of the project's own list, which `task-app-list` names");
+    // Without a picking app, the steps of a case live only in the case file, so Eva reads them there.
+    expect(map).toContain(
+      "- **When Eva chooses,** read the things of the task app and the current step of each open case",
+    );
+    // The preference is a ranking, so it holds only when Eva chooses (it held in both cases since #1093).
+    expect(map).toContain("prefer the things of `active` projects to the things of `paused` ones.");
+    expect(map).not.toContain("In both cases, prefer");
+  });
+
+  test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {
+    const files = vaultTemplateFiles(answers);
+    const map = files["AGENTS.md"] ?? "";
+    expect(map).toContain("| A reminder on a given day | The reminder app |");
+    expect(map).toContain("| The reminder app | not set |");
+    // A task app that chooses answers only when asked, so it never reminds of a day.
+    expect(map).toContain("**A thing to do with a due day**");
+    expect(map).toContain("that has free time in the calendar");
+    expect(map).toContain("One app can have both roles. Then one task with its day is enough.");
+    // No rule still sends a dated reminder to the task app.
+    expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
+    expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");
+  });
+
+  test("each step of an open case has a mirror task when the task app chooses (#1147)", () => {
+    const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
+    expect(cases).toContain(
+      "**When the task app chooses what to do,** each step without `done-on` has a mirror task in it.",
+    );
+    // With a plain list app or none, nothing changes for the steps.
+    expect(cases).toContain("Otherwise, the steps live only in the case file.");
+    expect(cases).toContain("The title names the case and the step");
+    expect(cases).toContain(
+      "The description holds only the step, plus at most one line about the case and the path of the case.",
+    );
+    // The app proposes a step only when it is ready.
+    expect(cases).toContain("The task depends on the task of each earlier step that it needs");
+    expect(cases).toContain("`due-by` is the deadline of the task.");
+    expect(cases).toContain("The case file is the source of truth.");
+    expect(cases).toContain("Complete the task when the step gets `done-on`.");
+    expect(cases).toContain("When the case closes, complete or delete each task that is still open.");
+    // The owner chose which days remind: a day that Eva estimated for a chase is only noise.
+    expect(cases).toContain(
+      "**A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do.",
+    );
+    expect(cases).toContain("A step with `waiting-for` gets none.");
+    // The old rules forbade a task for a step (#1093 kept them).
+    expect(cases).not.toContain("A step never does.");
+    expect(cases).not.toContain("or the task app.");
+    expect(cases).toContain("Never copy a step into the calendar.");
   });
 
   test("a period files its records by topic and keeps the work of a short job (#949)", () => {

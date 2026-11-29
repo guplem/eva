@@ -6,7 +6,8 @@ import { dirname } from "node:path";
 export function writeFileAtomic(path: string, content: string | Uint8Array): void {
   mkdirSync(dirname(path), { recursive: true });
   const temporaryPath = `${path}.${String(process.pid)}.${String(Date.now())}.tmp`;
-  writeFileSync(temporaryPath, content, { encoding: "utf-8", mode: 0o600 });
+  // "wx" never follows a link that waits at the temporary name. The rename replaces a link at `path`, and never follows it.
+  writeFileSync(temporaryPath, content, { encoding: "utf-8", mode: 0o600, flag: "wx" });
   try {
     renameSync(temporaryPath, path);
   } catch (error) {

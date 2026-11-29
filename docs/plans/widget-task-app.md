@@ -14,8 +14,12 @@ A widget of contract 6 with an `eva-task-app` input reads `GET eva/task-app.json
 6. `ProcessRunner` gets an optional `maxOutputBytes`: past it, the runner stops the process tree and throws `process_failed`.
 7. Docs: `docs/widgets.md` (input, path, contract 6, demo mock `example/task-app.json`), `docs/guide/reference.md` (the setting), `how-eva-works.md` if it lists the inputs.
 
-## Gaps
+## Decisions
 
-- **Where the command lives.** Decision: `config.json`, the home of the machine's settings, with the API refusing a change. A separate file was the other choice.
-- **The output limit.** Decision: extend `ProcessRunner` with an optional limit, rather than a second runner.
-- **The error code.** Decision: a new `EvaErrorCode` `task_app_failed`, like `google_failed`.
+Three sub-agents checked the gaps. They agree with each decision.
+
+- **Where the command lives:** `config.json`, as `taskApp: { command: null }` by default. The vault never sets it (`withVaultSettings` reads only the vault keys). `LiveSettings.update` refuses any changed key that is `taskApp` or starts with `taskApp.`, with `config_invalid`. So the page and a running Eva's `eva settings set` cannot set it. The owner edits `config.json`, or runs `eva settings set` while Eva is stopped.
+- **The output limit:** an optional `maxOutputBytes` in `ProcessRunOptions`. It counts stdout and stderr together. The real runner gets its own test.
+- **The error code:** `task_app_failed`, added with `scripts/check-stored-names.ts --write`. A failed run stays in the cache for its life too, so a broken command runs at most once a minute.
+- **No secret in the arguments:** `publicSettings` sends the machine config to the page. The docs say so.
+- **The environment:** the base allowlist plus `EVA_HOME`, never the engine's environment.

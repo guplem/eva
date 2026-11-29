@@ -56,11 +56,11 @@ describe("checkManifest", () => {
   });
 
   test("refuses a contract that Eva does not know, and asks for an update", () => {
-    const result = checkManifest(JSON.stringify({ ...manifest, contract: 6 }));
+    const result = checkManifest(JSON.stringify({ ...manifest, contract: 7 }));
     expect(result.manifest).toBeNull();
-    expect(result.problems).toEqual(["This widget follows contract 6. Update Eva to use this widget."]);
+    expect(result.problems).toEqual(["This widget follows contract 7. Update Eva to use this widget."]);
     expect(result.newerContract).toBe(true);
-    expect(checkWidget(() => JSON.stringify({ ...manifest, contract: 6 })).newerContract).toBe(true);
+    expect(checkWidget(() => JSON.stringify({ ...manifest, contract: 7 })).newerContract).toBe(true);
   });
 
   test("accepts contract 2, with its sizes and its inputs of Eva's data", () => {
@@ -189,6 +189,39 @@ describe("checkManifest", () => {
       return { ...rest, properties: others };
     };
     expect(await rules(5)).toEqual(await rules(4));
+  });
+
+  test("accepts contract 6, with the task app input, and keeps everything of contract 5 (#1144)", () => {
+    const taskApp = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows what you have to do today.",
+      required: false,
+    } as const;
+    const result = checkManifest(JSON.stringify({ ...manifest, contract: 6, inputs: [...manifest.inputs, taskApp] }));
+    expect(result.problems).toEqual([]);
+    expect(result.manifest?.inputs.at(-1)).toEqual(taskApp);
+  });
+
+  test("keeps the rules of the task app input, and keeps it out of contract 5", () => {
+    const taskApp = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows your tasks.",
+      required: true,
+    };
+    const fails = (input: object, contract = 6): boolean =>
+      checkManifest(JSON.stringify({ ...manifest, contract, inputs: [input] })).problems.length > 0;
+    expect(fails(taskApp)).toBe(false);
+    // Eva serves only a read, and the command, not the widget, decides what comes.
+    expect(fails({ ...taskApp, access: "read" })).toBe(true);
+    expect(fails({ ...taskApp, default: "x" })).toBe(true);
+    expect(fails({ ...taskApp, schema: "schemas/tasks.json" })).toBe(true);
+    expect(fails(taskApp, 5)).toBe(true);
   });
 
   test("keeps the rules of the Google Tasks input, and keeps it out of contract 3", () => {
@@ -401,5 +434,6 @@ describe("the meta-schemas", () => {
     expect(await rules(3)).toEqual(await rules(1));
     expect(await rules(4)).toEqual(await rules(1));
     expect(await rules(5)).toEqual(await rules(1));
+    expect(await rules(6)).toEqual(await rules(1));
   });
 });

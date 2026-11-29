@@ -22,7 +22,8 @@ export type WidgetInputType =
   | "eva-location"
   | "eva-google-calendar"
   | "eva-google-tasks"
-  | "eva-cases";
+  | "eva-cases"
+  | "eva-task-app";
 
 /** The input types that give a permission to Eva's own data, not a value: the form shows no field for them. */
 export const evaDataInputTypes: ReadonlySet<WidgetInputType> = new Set([
@@ -30,6 +31,7 @@ export const evaDataInputTypes: ReadonlySet<WidgetInputType> = new Set([
   "eva-google-calendar",
   "eva-google-tasks",
   "eva-cases",
+  "eva-task-app",
 ]);
 
 /**

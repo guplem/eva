@@ -396,10 +396,10 @@ The root `AGENTS.md` says "Some files go to the cloud drive at any size" and "A 
 
 ### What changes, and why
 
-1. **The root `AGENTS.md` gets the optional project key `task-app`.** Add the line `task-app: ...` of `template/` after the line `result: ...` in the front matter example of _Projects_. Add the bullet "**`task-app`** is the web link" of `template/` after the bullet "**`result`**". Leave the rest of the file as it is. Why: a person or Eva can open a project's list in the task app in one step. The project card in the web app shows the key as a link with no code change.
+1. **The root `AGENTS.md` gets the optional project key `task-app`.** Since v17, `template/` names it `task-app-list`: copy the key with the name that `template/` gives. Add the key line of `template/` after the line `result: ...` in the front matter example of _Projects_. Add the bullet "is the web link to the project's own list in the task app" of `template/` after the bullet "**`result`**". Leave the rest of the file as it is. Why: a person or Eva can open a project's list in the task app in one step. The project card in the web app shows the key as a link with no code change.
 2. **The root `AGENTS.md` says where a project's things still to do go.** Add the paragraph "**Things still to do for a project,**" of `template/` after the paragraph that ends "Never edit a clone as part of note work." Why: the vault had no rule for a project's backlog, so each chat chose its own place.
 3. **The root `AGENTS.md` says how to answer "what should I do now?".** Add the paragraph "**When the person asks what to do now,**" of `template/` after the line "With no tool for that service" of _Outside the vault_. Why: the answer needs both the calendar and the task app, so it fits only when one rule names both.
-4. **Nothing moves.** No project gets a `task-app` key by the upgrade. The `Life/Cases/` rule that only a `deadline` gets a task stays as it is. Each other file stays as it is.
+4. **Nothing moves.** No project gets the key by the upgrade. The `Life/Cases/` rule that only a `deadline` gets a task stays as it is. Each other file stays as it is.
 
 ### How to detect a vault that has it
 
@@ -449,3 +449,33 @@ The root `AGENTS.md` says "**Where a secret goes.**" and "Does it open or recove
 1. Each line of _Personal rules_ that says where a password, a key, a PIN or a code goes. The default is "keep it as an exception", with the rule that it overrides.
 2. Each `.secrets` file of item 3, as one list, by path only. The default is "keep it in the vault", so "yes to all" moves nothing. To move one, the person puts all of its content in the password manager first, and names the file in the answer.
 3. Where the master password and the recovery kit of the password manager are. The default is "the person keeps them as they are", so no answer changes nothing.
+
+## v17
+
+- **Version:** 17
+- **Date:** 2026-11-29
+- **Pull request:**
+- **Summary:** The project key task-app is now task-app-list, because it holds the link to the project's own list in your task app, not the name of the app. Each project that has the key keeps its link.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **A vault below version 15 does nothing more for v17.** It takes v15 with the texts of `template/`, which name `task-app-list`. Only record the version.
+2. **The root `AGENTS.md` names `task-app-list`.** Make these three edits, and leave the rest of the file as it is:
+   - In the front matter example of _Projects_, replace the line `task-app: ...` with the line `task-app-list: ...` of `template/`.
+   - Replace the bullet "**`task-app`** is the web link" with the bullet "**`task-app-list`** is the web link" of `template/`.
+   - In the paragraph "**Things still to do for a project,**", replace `task-app` with `task-app-list`.
+
+   Why: `task-app` alone reads as "which app". The value is the link to the project's own list or group inside the task app.
+
+3. **Each project file changes,** in `Projects/*/AGENTS.md`: in the front matter, rename `task-app:` to `task-app-list:`, and keep its value. Keep the place of the line, and each other key. When a project has both keys, keep `task-app-list` and list the project in the report. Commit the projects in their own group, such as "Rename task-app to task-app-list in each project".
+4. **Nothing else moves.** _Personal rules_ stays as it is. Each other file stays as it is.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "**`task-app-list`** is the web link". No front matter of a `Projects/*/AGENTS.md` has a `task-app:` key. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that names `task-app`. It stays as it is. Tell the person the new key name, so they can change it themselves.
+2. Each other note that names `task-app`, such as the text of a project's `AGENTS.md` or a method in `Methods/`. The default is "update it to `task-app-list`".

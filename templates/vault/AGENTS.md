@@ -219,7 +219,7 @@ The person can read this prose in a second language. An agent reads it as instru
 - **Explain a term the first time you use it,** or pick a simpler word.
 - **One line for each paragraph.** A fixed line width reads badly on a phone.
 
-These rules hold for notes, for agent files and for messages to the person, such as a chat reply or a commit message.
+These rules hold for notes, for agent files and for commit messages. The style of a message to the person, such as a chat reply, is in `.eva/assistant.md`.
 
 ## Personal rules
 

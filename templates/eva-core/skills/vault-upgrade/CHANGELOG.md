@@ -555,3 +555,28 @@ The root `AGENTS.md` says "Leave out each list that a project's `task-app-list` 
 ### What to ask, all in the one message up front
 
 1. Each line of _Personal rules_ that says which lists Eva uses when the person asks what to do now. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rule.
+
+## v20
+
+- **Version:** 20
+- **Date:** 2026-11-30
+- **Pull request:** to fill when the pull request opens
+- **Summary:** The map of your vault gets shorter and easier to read, with the same rules. The rules for projects get their own file in Projects/. Eva's default style for chat replies gets warmer and shorter, with fewer follow-up questions.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **The root `AGENTS.md` above _Personal rules_ becomes the exact text of `template/`.** This entry replaces that whole part, so skip each edit of an older entry to the root `AGENTS.md`. Fill each placeholder with the vault's own value. Keep the `## Personal rules` section byte for byte. Why: the map went to every chat with 5,100 words, and it said many rules twice. The new map keeps each rule with fewer words. Its _Writing_ rules now cover notes, agent files and commit messages, and leave the style of a chat reply to `.eva/assistant.md`.
+2. **`Projects/AGENTS.md` is new.** Write it with the exact text of `template/`. It holds the project fields, the types, the sections and the rule for things still to do, which the root `AGENTS.md` held before. When the vault has a file at that path, it is the person's own: ask the person, and merge its lines into the new file. Why: Eva reads the project rules only when she works in `Projects/`, as each `Life/` folder has its own rules.
+3. **`.eva/assistant.md` gets the new default style,** after the person approves. Add each line of `template/` that the file lacks to its section: the eight lines of `## Style`, and the two lines of `## Behaviour` about questions. Replace an old shipped line that a new line changes, such as "**Keep answers chat-sized:**" or the old "**Fill gaps when something comes up.**". Keep each line that the person wrote. When a line of the person contradicts a new line, keep the person's line, and do not add the new one. Why: replies read like a trusted friend, lead with the answer, and end with a question only when Eva needs the answer.
+4. **Nothing else moves.** Each `Life/` folder keeps its rules. Each note stays as it is.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "Each folder in `Life/` and `Projects/` has its own `AGENTS.md`". `Projects/AGENTS.md` exists and says "**`task-app-list`** is the web link". `.eva/assistant.md` says "Text like a trusted friend, not a company." or the person removed it on purpose. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each of the person's own lines in the root `AGENTS.md` outside _Personal rules_, as in step 6 of the skill. The default is "keep it in _Personal rules_".
+2. Each line of `.eva/assistant.md` that the new style adds or replaces, as one diff. The default is "yes to each", except a line that contradicts a line of the person: then the default is "keep the person's line".
+3. A file that already exists at `Projects/AGENTS.md`, if any. The default is "merge its lines into the new file".

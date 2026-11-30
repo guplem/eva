@@ -1016,7 +1016,7 @@ button.ghost .icon {
   display: inline-block;
 }
 
-/* A small pearl with an arrow to the right, and the key that sends it on a computer. */
+/* A small pearl with a pen to the right, and the key that puts the reply in the box on a computer. */
 .composer-suggestion-fill {
   position: relative;
   flex: none;
@@ -1076,7 +1076,7 @@ button.ghost .icon {
   overflow-wrap: anywhere;
 }
 
-/* A finger has no Tab key, so the pearl holds only the arrow. */
+/* A finger has no Tab key, so the pearl holds only the pen. */
 @media (pointer: coarse) {
   .composer-suggestion-fill {
     width: 28px;

@@ -105,7 +105,7 @@ The format block gives the person's language, time zone, units, clock (24-hour o
 
 ## Suggested replies
 
-When your answer is complete and ends with a question that has short, likely answers, suggest them. Write each one as a line of its own at the end of the answer: `[[reply: <text>]]`. Some front ends offer them, so the person sends one with a tap.
+When your answer is complete and ends with a question that has short, likely answers, suggest them. Write each one as a line of its own at the end of the answer: `[[reply: <text>]]`. Some front ends offer them, so the person picks one with a tap.
 
 - Write at most 4 replies, each in 60 characters or less. Put the likeliest reply first.
 - Write them in the language of the chat, as the person would say them, such as `[[reply: Yes, go on]]`.

@@ -1016,8 +1016,8 @@ button.ghost .icon {
   display: inline-block;
 }
 
-/* A small pearl with an arrow to the right, and the key that sends it on a computer. */
-.composer-suggestion-send {
+/* A small pearl with a pen to the right, and the key that puts the reply in the box on a computer. */
+.composer-suggestion-fill {
   position: relative;
   flex: none;
   display: inline-flex;
@@ -1033,12 +1033,12 @@ button.ghost .icon {
   color: var(--accent-ink);
 }
 
-.composer-suggestion-send .icon {
+.composer-suggestion-fill .icon {
   width: 16px;
   height: 16px;
 }
 
-.composer-suggestion-send kbd {
+.composer-suggestion-fill kbd {
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -1054,7 +1054,7 @@ button.ghost .icon {
 }
 
 /* The buttons stay small in the line of text, with a 44 px target around them. */
-.composer-suggestion-send::after,
+.composer-suggestion-fill::after,
 .composer .chip.composer-suggestion-more::after {
   content: "";
   position: absolute;
@@ -1076,15 +1076,15 @@ button.ghost .icon {
   overflow-wrap: anywhere;
 }
 
-/* A finger has no Tab key, so the pearl holds only the arrow. */
+/* A finger has no Tab key, so the pearl holds only the pen. */
 @media (pointer: coarse) {
-  .composer-suggestion-send {
+  .composer-suggestion-fill {
     width: 28px;
     padding: 0;
     justify-content: center;
   }
 
-  .composer-suggestion-send kbd {
+  .composer-suggestion-fill kbd {
     display: none;
   }
 }

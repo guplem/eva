@@ -1895,7 +1895,7 @@ test("a file that an answer sends shows as a download button, not as a marker (#
   expect((await download).suggestedFilename()).toBe("2027-trips.md");
 });
 
-test("an answer that suggests replies offers the first one, and Tab sends it (#1127)", async ({ page }) => {
+test("an answer that suggests replies offers the first one, and Tab puts it in the box (#1161)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
@@ -1907,12 +1907,12 @@ test("an answer that suggests replies offers the first one, and Tab sends it (#1
   const suggestion = page.locator(".composer-suggestion-text");
   await expect(suggestion).toHaveText("Yes, add them");
   await expect(composer).toHaveAttribute("placeholder", "");
-  await expect(composer).toHaveAccessibleDescription("Suggested reply: Yes, add them. Press Tab to send it.");
+  await expect(composer).toHaveAccessibleDescription("Suggested reply: Yes, add them. Press Tab to put it in the box.");
   await expect(page.getByRole("button", { name: /voice note/ }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "2 more suggested replies" })).toBeVisible();
-  // A small arrow to the right of the reply, the "forward" icon, with the key that sends it.
-  const arrow = page.getByRole("button", { name: "Send the suggested reply: Yes, add them" });
-  await expect(arrow.locator("svg path")).toHaveAttribute("d", "M5 12h14M13 6l6 6-6 6");
+  // A small pen to the right of the reply, with the key that puts it in the box.
+  const arrow = page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" });
+  await expect(arrow.locator("svg path")).toHaveAttribute("d", "M4 20h4L19 9l-4-4L4 16z");
   await expect(arrow.locator("kbd")).toHaveText("Tab");
 
   // A typed character hides the suggestion, and Tab then leaves the box as before.
@@ -1929,14 +1929,22 @@ test("an answer that suggests replies offers the first one, and Tab sends it (#1
 
   await composer.focus();
   await composer.press("Tab");
-  await expect(page.locator(".message.user").last()).toHaveText("YouYes, add them");
+  // The reply waits in the box, so the person can polish it. The cursor is at its end.
+  await expect(composer).toHaveValue("Yes, add them");
+  await expect(composer).toBeFocused();
+  await expect(suggestion).toBeHidden();
+  await expect(page.locator(".message.user")).toHaveCount(1);
+  await composer.press("End");
+  await page.keyboard.type(", please");
+  await composer.press("Control+Enter");
+  await expect(page.locator(".message.user").last()).toHaveText("YouYes, add them, please");
   await expect(page.locator(".message.answer").last()).toContainText("Echo");
   // The newer answer suggests nothing, so the old replies are gone.
   await expect(suggestion).toBeHidden();
   await expect(composer).toHaveAttribute("placeholder", "Message Eva");
 });
 
-test("the list of suggested replies sends the one that the person picks (#1127)", async ({ page }) => {
+test("the list of suggested replies puts the one that the person picks in the box (#1161)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
@@ -1946,7 +1954,8 @@ test("the list of suggested replies sends the one that the person picks (#1127)"
   const menu = page.getByRole("menu", { name: "Suggested replies" });
   await expect(menu.getByRole("menuitem")).toHaveText(["Yes, add them", "Only the first one", "Maybe later"]);
   await menu.getByRole("menuitem", { name: "Maybe later" }).click();
-  await expect(page.locator(".message.user").last()).toHaveText("YouMaybe later");
+  await expect(composer).toHaveValue("Maybe later");
+  await expect(page.locator(".message.user")).toHaveCount(1);
   await expect(page.locator(".composer-suggestion")).toBeHidden();
 });
 
@@ -1973,7 +1982,7 @@ test("a long suggested reply shows whole in the box and in the list, never cut (
   expect(await item.evaluate(cut)).toBe(false);
 });
 
-test("a keyboard send of a suggested reply puts the focus back in the message box (#1127)", async ({ page }) => {
+test("a suggested reply that the keyboard picks puts the focus back in the message box (#1161)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
@@ -1987,19 +1996,18 @@ test("a keyboard send of a suggested reply puts the focus back in the message bo
   await expect(page.getByRole("menuitem", { name: "Yes, add them" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".message.user").last()).toHaveText("YouOnly the first one");
+  await expect(composer).toHaveValue("Only the first one");
   await expect(composer).toBeFocused();
 
-  await expect(page.locator(".message.answer").last()).toContainText("Echo");
-  await composer.fill("one more weekend plan by keyboard");
-  await composer.press("Control+Enter");
+  await composer.fill("");
   await expect(page.locator(".composer-suggestion-text")).toHaveText("Yes, add them");
   await composer.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Send the suggested reply: Yes, add them" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" })).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(page.locator(".message.user").last()).toHaveText("YouYes, add them");
+  await expect(composer).toHaveValue("Yes, add them");
   await expect(composer).toBeFocused();
+  await expect(page.locator(".message.user")).toHaveCount(1);
 });
 
 test("an answer links a vault path that exists, and leaves a missing one as code (#932)", async ({ page }) => {
@@ -7336,7 +7344,7 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".message.answer").first()).toContainText("second line");
   });
 
-  test("a tap on the arrow sends the suggested reply, and the keyboard stays up (#1127)", async ({ page }) => {
+  test("a tap on the pen puts the suggested reply in the box, and the keyboard stays up (#1161)", async ({ page }) => {
     await logIn(page);
     await newChat(page);
     const composer = page.getByLabel("Message").first();
@@ -7344,8 +7352,9 @@ test.describe("on a touch screen", () => {
     await page.getByRole("button", { name: "Send" }).first().click();
     await expect(page.locator(".composer-suggestion-text")).toHaveText("Yes, add them");
     await composer.focus();
-    await page.getByRole("button", { name: "Send the suggested reply: Yes, add them" }).tap();
-    await expect(page.locator(".message.user").last()).toHaveText("YouYes, add them");
+    await page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" }).tap();
+    await expect(composer).toHaveValue("Yes, add them");
+    await expect(page.locator(".message.user")).toHaveCount(1);
     await expect(composer).toBeFocused();
   });
 

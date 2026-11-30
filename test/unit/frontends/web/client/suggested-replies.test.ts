@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   chatReplies,
   moreRepliesLabel,
-  sendsSuggestion,
+  fillsSuggestion,
   shownReplies,
   suggestionHint,
 } from "../../../../../src/frontends/web/client/suggested-replies.ts";
@@ -53,35 +53,35 @@ describe("shownReplies", () => {
   });
 });
 
-describe("sendsSuggestion", () => {
+describe("fillsSuggestion", () => {
   const tab = { key: "Tab", shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
   const press = { ...tab, isComposing: false, keyCode: 9 };
   const state = { shown: true, mentionOpen: false };
 
-  test("a plain Tab sends the shown suggestion", () => {
-    expect(sendsSuggestion(press, state)).toBe(true);
+  test("a plain Tab puts the shown suggestion in the box", () => {
+    expect(fillsSuggestion(press, state)).toBe(true);
   });
 
   test("Tab does what it does today with no suggestion or with the mention list open", () => {
-    expect(sendsSuggestion(press, { ...state, shown: false })).toBe(false);
-    expect(sendsSuggestion(press, { ...state, mentionOpen: true })).toBe(false);
+    expect(fillsSuggestion(press, { ...state, shown: false })).toBe(false);
+    expect(fillsSuggestion(press, { ...state, mentionOpen: true })).toBe(false);
   });
 
   test("Shift+Tab and Tab with another modifier key leave the box", () => {
     for (const modifier of ["shiftKey", "ctrlKey", "metaKey", "altKey"] as const)
-      expect(sendsSuggestion({ ...press, [modifier]: true }, state)).toBe(false);
+      expect(fillsSuggestion({ ...press, [modifier]: true }, state)).toBe(false);
   });
 
   test("a key of an input method and another key send nothing", () => {
-    expect(sendsSuggestion({ ...press, isComposing: true }, state)).toBe(false);
-    expect(sendsSuggestion({ ...press, keyCode: 229 }, state)).toBe(false);
-    expect(sendsSuggestion({ ...press, key: "Enter" }, state)).toBe(false);
+    expect(fillsSuggestion({ ...press, isComposing: true }, state)).toBe(false);
+    expect(fillsSuggestion({ ...press, keyCode: 229 }, state)).toBe(false);
+    expect(fillsSuggestion({ ...press, key: "Enter" }, state)).toBe(false);
   });
 });
 
 describe("the words of a suggestion", () => {
   test("a hint for a screen reader names the reply and the key", () => {
-    expect(suggestionHint("Yes")).toBe("Suggested reply: Yes. Press Tab to send it.");
+    expect(suggestionHint("Yes")).toBe("Suggested reply: Yes. Press Tab to put it in the box.");
   });
 
   test("the more button counts the other replies", () => {

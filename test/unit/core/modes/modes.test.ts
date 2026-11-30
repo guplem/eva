@@ -427,7 +427,14 @@ describe("Assistant mode", () => {
     expect(copy).toStartWith(join(engines(), "eva-core-without-schedule-"));
     expect(prepared.pluginFolders).toEqual([copy, join(vault, ".eva")]);
     expect((await preparer.describe(session())).engine.pluginFolders).toEqual([copy, join(vault, ".eva")]);
-    expect(readdirSync(join(copy, "skills")).sort()).toEqual(["about-me", "eva-issue", "eva-rules", "vault-upgrade"]);
+    expect(readdirSync(join(copy, "skills")).sort()).toEqual([
+      "about-me",
+      "eva-help",
+      "eva-issue",
+      "eva-rules",
+      "show-page",
+      "vault-upgrade",
+    ]);
     // A chat whose vault skill is gone again gets Eva's whole plugin; the copy stays for a running turn.
     rmSync(join(vault, ".eva", "skills", "schedule"), { recursive: true });
     expect((await preparer.prepare(session({ id: "s2" }))).pluginFolders[0]).toBe(join(engines(), "eva-core"));

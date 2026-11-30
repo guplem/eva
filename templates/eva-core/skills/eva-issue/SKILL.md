@@ -7,7 +7,7 @@ description: Report a problem in Eva, or ask for something that Eva cannot do, a
 
 Eva's code is public at `https://github.com/{{evaRepository}}`. A good issue there lets someone fix Eva for every person.
 
-1. Look at your own state first, as the "Your own state" section of Eva's prompt says, so the issue holds facts and not guesses.
+1. Look at your own state first, as the `eva-help` skill says, so the issue holds facts and not guesses.
 2. Ask the person what you still need: what they did, what happened, and what they expected.
 3. Search for a duplicate: `gh issue list --repo {{evaRepository}} --state all --search "<words>"`. When an issue matches, offer to comment on it instead.
 4. Show the person the title and the body, and open the issue only after they agree.

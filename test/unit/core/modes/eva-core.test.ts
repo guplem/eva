@@ -27,8 +27,16 @@ afterEach(() => {
 const skillsIn = (folder: string): string[] => readdirSync(join(folder, "skills")).sort();
 
 describe("eva-core", () => {
-  test("ships Eva's five skills and a manifest named eva-core", () => {
-    expect(evaCoreSkillNames).toEqual(["about-me", "eva-issue", "eva-rules", "schedule", "vault-upgrade"]);
+  test("ships Eva's seven skills and a manifest named eva-core", () => {
+    expect(evaCoreSkillNames).toEqual([
+      "about-me",
+      "eva-help",
+      "eva-issue",
+      "eva-rules",
+      "schedule",
+      "show-page",
+      "vault-upgrade",
+    ]);
     const files = evaCoreFiles();
     expect(JSON.parse(files[".claude-plugin/plugin.json"] ?? "")).toMatchObject({ name: "eva-core" });
     for (const name of evaCoreSkillNames) expect(files[`skills/${name}/SKILL.md`]).toContain(`\nname: ${name}\n`);
@@ -61,7 +69,7 @@ describe("eva-core", () => {
   test("eva-issue holds the issue procedure, in Eva's own repository (#771)", () => {
     const skill = evaCoreFiles()["skills/eva-issue/SKILL.md"] ?? "";
     expect(skill).toContain(`gh issue create --repo ${evaRepository}`);
-    expect(skill).toContain('the "Your own state" section of Eva\'s prompt');
+    expect(skill).toContain("as the `eva-help` skill says");
     expect(skill).toContain("--body-file .eva/scratch/<name>.md");
     expect(skill).toContain("Done when");
     for (const fact of ["screen size", "phone, tablet or computer", "through Tailscale", "operating system"])
@@ -90,7 +98,7 @@ describe("eva-core", () => {
     const core = new EvaCore(engines);
     const folder = core.folderFor(["schedule", "about-me", "mine"]);
     expect(folder).toStartWith(join(engines, "eva-core-without-about-me-schedule-"));
-    expect(skillsIn(folder)).toEqual(["eva-issue", "eva-rules", "vault-upgrade"]);
+    expect(skillsIn(folder)).toEqual(["eva-help", "eva-issue", "eva-rules", "show-page", "vault-upgrade"]);
     // Another chat may read it: a later turn never rewrites it.
     writeFileSync(join(folder, "skills", "eva-rules", "SKILL.md"), "read by a running turn");
     expect(core.folderFor(["about-me", "schedule"])).toBe(folder);
@@ -127,7 +135,7 @@ describe("eva-core, when the folder is not as Eva left it", () => {
     mkdirSync(join(stale, "skills", "eva-rules"), { recursive: true });
     const folder = new EvaCore(engines).folderFor(["schedule"]);
     expect(folder).not.toBe(stale);
-    expect(skillsIn(folder)).toEqual(["about-me", "eva-issue", "eva-rules", "vault-upgrade"]);
+    expect(skillsIn(folder)).toEqual(["about-me", "eva-help", "eva-issue", "eva-rules", "show-page", "vault-upgrade"]);
   });
 
   test("a deleted eva-core comes back at the next turn", () => {

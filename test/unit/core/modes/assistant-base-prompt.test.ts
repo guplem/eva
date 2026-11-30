@@ -4,31 +4,33 @@ import { projectStatuses } from "../../../../src/shared/project-statuses.ts";
 import { projectTypes } from "../../../../src/shared/project-types.ts";
 import { defaultAssistantRules } from "../../../../src/core/vault/vault-template.ts";
 import { evaRepository } from "../../../../src/shared/version.ts";
-import { evaCoreSkillNames } from "../../../../src/core/modes/eva-core.ts";
+import { evaCoreFiles, evaCoreSkillNames } from "../../../../src/core/modes/eva-core.ts";
+
+const skill = (name: string): string => evaCoreFiles()[`skills/${name}/SKILL.md`] ?? "";
 
 describe("assistantBasePrompt", () => {
   test("holds the rules every person needs", () => {
     expect(assistantBasePrompt).toStartWith("# You are Eva");
     for (const section of [
-      "## Acting in the world",
-      "## Projects",
-      "## Your own state",
-      "## Your files in the vault",
-      "## Sending files",
+      "## The vault and its rules",
       "## Answering from the notes",
       "## Learning",
-      "## Limits",
+      "## Safety",
+      "## Acting in the world",
       "## Pinned files",
+      "## Projects",
       "## Format settings",
+      "## Markers in your answer",
+      "## Eva's files",
       "## Eva's skills",
+      "## Eva herself",
     ]) {
       expect(assistantBasePrompt).toContain(section);
     }
   });
 
   test("teaches the reply marker, its limits, and when the question form fits better (#1127)", () => {
-    expect(assistantBasePrompt).toContain("## Suggested replies");
-    expect(assistantBasePrompt).toContain("`[[reply: <text>]]`");
+    expect(assistantBasePrompt).toContain("**`[[reply: <text>]]`**");
     expect(assistantBasePrompt).toContain("at most 4 replies");
     expect(assistantBasePrompt).toContain("60 characters");
     expect(assistantBasePrompt).toContain("`AskUserQuestion`");
@@ -130,7 +132,7 @@ describe("assistantBasePrompt", () => {
   });
 
   test("offers the eva-issue skill when the person reports a problem with Eva, and leaves the procedure to it (#771)", () => {
-    expect(assistantBasePrompt).toContain("## Problems with Eva herself");
+    expect(assistantBasePrompt).toContain("## Eva herself");
     expect(assistantBasePrompt).toContain(`https://github.com/${evaRepository}`);
     expect(assistantBasePrompt).toContain("offer to report it with the `eva-issue` skill");
     expect(assistantBasePrompt).not.toContain("gh issue create");
@@ -142,9 +144,18 @@ describe("assistantBasePrompt", () => {
   });
 
   test("installs missing programs without administrator rights: a service has no terminal for a sudo password", () => {
-    expect(assistantBasePrompt).toContain("## Installing programs");
-    expect(assistantBasePrompt).toContain("sudo");
-    expect(assistantBasePrompt).toContain("uv run --with");
+    expect(assistantBasePrompt).toContain("install a missing program");
+    expect(skill("eva-help")).toContain("## Install a missing program");
+    expect(skill("eva-help")).toContain("sudo");
+    expect(skill("eva-help")).toContain("uv run --with");
+  });
+
+  test("leaves the checks of Eva's own state to the eva-help skill, which the prompt names (#771)", () => {
+    expect(assistantBasePrompt).toContain("use the `eva-help` skill");
+    for (const command of ["eva status", "eva sync", "eva update", "eva hub", "eva link", "$EVA_HOME/logs/"])
+      expect(skill("eva-help")).toContain(command);
+    expect(skill("eva-help")).toContain(`https://github.com/${evaRepository}/tree/main/docs/guide`);
+    expect(skill("eva-help")).not.toContain("{{");
   });
 
   test("names no person: the person's rules come from their vault", () => {
@@ -167,16 +178,18 @@ describe("assistantBasePrompt and the outward actions (#914)", () => {
 describe("assistantBasePrompt and the pages of an answer (#1129)", () => {
   test("teaches the show marker, the scratch folder and the page rules", () => {
     expect(assistantBasePrompt).toContain("[[show: .eva/scratch/<name>.html]]");
-    expect(assistantBasePrompt).toContain("The page has no network.");
-    expect(assistantBasePrompt).toContain('<link rel="stylesheet" href="eva/theme.css">');
-    expect(assistantBasePrompt).toContain("about 300 px wide and 320 px high");
+    expect(assistantBasePrompt).toContain("follow the `show-page` skill");
+    expect(skill("show-page")).toContain("[[show: .eva/scratch/<name>.html]]");
+    expect(skill("show-page")).toContain("The page has no network.");
+    expect(skill("show-page")).toContain('<link rel="stylesheet" href="eva/theme.css">');
+    expect(skill("show-page")).toContain("about 300 px wide and 320 px high");
   });
 
   test("says where a saved page lives, that Eva edits it there, and that a new page needs a free name (#1130)", () => {
-    expect(assistantBasePrompt).toContain("**`.eva/pages/`** holds the pages that the person saved");
-    expect(assistantBasePrompt).toContain(
+    expect(skill("show-page")).toContain("Look for `.eva/pages/<name>.html` first.");
+    expect(skill("show-page")).toContain(
       "When it exists, edit it there, and never write a new copy in `.eva/scratch/`.",
     );
-    expect(assistantBasePrompt).toContain("free in both `.eva/scratch/` and `.eva/pages/`");
+    expect(skill("show-page")).toContain("free in both `.eva/scratch/` and `.eva/pages/`");
   });
 });

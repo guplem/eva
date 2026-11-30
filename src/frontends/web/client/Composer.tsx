@@ -53,7 +53,7 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
-import { moreRepliesLabel, sendsSuggestion, shownReplies, suggestionHint } from "./suggested-replies.ts";
+import { fillsSuggestion, moreRepliesLabel, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "./new-chat.ts";
 import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
@@ -139,7 +139,7 @@ interface ComposerProps {
   readonly placeholder?: string;
   /** The chat whose unsent text the box keeps, so a switch of branch and back does not lose it. */
   readonly draftKey?: string;
-  /** The replies that Eva suggests (#1127). The empty box offers the first, and Tab or a tap sends it. */
+  /** The replies that Eva suggests (#1127). The empty box offers the first, and Tab or a tap puts it in the box. */
   readonly suggestions?: readonly string[];
   /** A bar that stays above the box, such as the pinned page on a phone (#1130). */
   readonly above?: ReactNode;
@@ -293,9 +293,9 @@ export function Composer({
   /** The card of the box, which the send morph copies. */
   const shell = useRef<HTMLDivElement>(null);
 
-  /** Sends the text of the box, or a suggested reply through the same path, so the outbox and the morph stay the same. */
-  const send = async (reply?: string): Promise<void> => {
-    const message = reply ?? messageWithFiles(text, [...mentions.notes(text), ...notes]);
+  /** Sends the text of the box. */
+  const send = async (): Promise<void> => {
+    const message = messageWithFiles(text, [...mentions.notes(text), ...notes]);
     if (message === "" || uploading || sending || rewriting !== null || blocker !== null) return;
     const attached = files.attachments;
     // The picture of the box is taken before it clears, so the morph starts from what the person saw (#943).
@@ -310,8 +310,7 @@ export function Composer({
     // The person must not type the message again, nor pick the files again.
     if (!(await onSend(message))) {
       morph?.cancel();
-      // A reply that did not go comes back as text, so the person can send it again.
-      restore(reply ?? text);
+      restore(text);
       files.set(attached);
     }
     setSending(false);
@@ -414,14 +413,18 @@ export function Composer({
     event.preventDefault();
   };
   /**
-   * Sends a reply from the arrow or the list. The send removes the control that the keyboard used, and the focus
-   * would fall to the page, so it goes to the text. A tap kept the focus where it was, so the keyboard stays as it is.
+   * Puts a suggested reply in the empty box, so the person can polish it before the send (#1161). The text removes the
+   * control that the keyboard used, so the focus goes to the text, with the cursor at its end.
    */
-  const sendReply = (reply: string): void => {
-    const focused = document.activeElement;
-    const fromControl = focused !== box.current && shell.current?.contains(focused) === true;
-    void send(reply);
-    if (fromControl) requestAnimationFrame(() => box.current?.focus({ preventScroll: true }));
+  const fillReply = (reply: string): void => {
+    setText(reply);
+    setUndoText(null);
+    caret.current = { start: reply.length, end: reply.length };
+    touched.current = true;
+    requestAnimationFrame(() => {
+      box.current?.focus({ preventScroll: true });
+      box.current?.setSelectionRange(reply.length, reply.length);
+    });
   };
   const textActions =
     block === null
@@ -598,15 +601,13 @@ export function Composer({
                 </span>
                 <button
                   type="button"
-                  className="composer-suggestion-send"
-                  aria-label={`Send the suggested reply: ${suggestion}`}
-                  data-tooltip="Send this reply (Tab)"
-                  // The send itself plays its cue.
-                  data-cue="none"
+                  className="composer-suggestion-fill"
+                  aria-label={`Edit the suggested reply: ${suggestion}`}
+                  data-tooltip="Edit this reply (Tab)"
                   onPointerDown={keepFocus}
-                  onClick={() => sendReply(suggestion)}
+                  onClick={() => fillReply(suggestion)}
                 >
-                  <Icon name="forward" />
+                  <Icon name="pen" />
                   <kbd aria-hidden="true">Tab</kbd>
                 </button>
                 {replies.length > 1 && (
@@ -617,7 +618,7 @@ export function Composer({
                     fromStart
                     above
                     keepFocus
-                    items={replies.map((reply) => ({ label: reply, onChoose: () => sendReply(reply) }))}
+                    items={replies.map((reply) => ({ label: reply, onChoose: () => fillReply(reply) }))}
                   >
                     +{replies.length - 1}
                   </MenuButton>
@@ -683,9 +684,9 @@ export function Composer({
                 };
                 const mentionOpen = mentions.boxProps["aria-controls"] !== undefined;
                 const shown = suggestion !== undefined;
-                if (shown && sendsSuggestion({ ...press, altKey: event.altKey }, { shown, mentionOpen })) {
+                if (shown && fillsSuggestion({ ...press, altKey: event.altKey }, { shown, mentionOpen })) {
                   event.preventDefault();
-                  void send(suggestion);
+                  fillReply(suggestion);
                   return;
                 }
                 // Read at each press, so a choice in Settings applies in an open chat too.

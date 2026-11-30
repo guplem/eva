@@ -1,6 +1,6 @@
 /**
  * The suggested replies of the message box (#1127). Eva ends an answer with `[[reply: <text>]]` lines,
- * and the empty box offers the first one in grey. Tab or a tap sends it at once.
+ * and the empty box offers the first one in grey. Tab or a tap puts it in the box, so the person can polish it (#1161).
  */
 import type { ChatKind } from "../../../shared/chat-kind.ts";
 import { extractFileMarkers } from "../../../shared/file-markers.ts";
@@ -23,8 +23,8 @@ export function chatReplies(chat: {
 }
 
 /**
- * The replies that the box shows now. Any typed character hides them, also a space: Tab would otherwise send the reply
- * and drop it. A file hides them too, and a cleared box brings them back.
+ * The replies that the box shows now. Any typed character hides them, also a space: Tab would otherwise replace the text
+ * with the reply. A file hides them too, and a cleared box brings them back.
  */
 export function shownReplies(
   replies: readonly string[],
@@ -40,7 +40,7 @@ export function shownReplies(
   return box.text === "" && box.files === 0 && !box.locked && !box.busy ? replies : [];
 }
 
-/** The parts of a key press in the message box that decide whether Tab sends the suggestion. */
+/** The parts of a key press in the message box that decide whether Tab takes the suggestion. */
 export interface SuggestionKey {
   readonly key: string;
   readonly shiftKey: boolean;
@@ -55,11 +55,11 @@ export interface SuggestionKey {
 const inputMethodKeyCode = 229;
 
 /**
- * True when the key sends the suggestion: a plain Tab while the box shows one and the mention list
+ * True when the key puts the suggestion in the box: a plain Tab while the box shows one and the mention list
  * is closed. Every other Tab moves the focus as before, so a keyboard user leaves the box with
  * Shift+Tab, or with Tab after one typed character.
  */
-export function sendsSuggestion(
+export function fillsSuggestion(
   press: SuggestionKey,
   state: { readonly shown: boolean; readonly mentionOpen: boolean },
 ): boolean {
@@ -70,7 +70,7 @@ export function sendsSuggestion(
 
 /** The box shows the reply as a picture of text, so a screen reader gets it from this line. */
 export function suggestionHint(reply: string): string {
-  return `Suggested reply: ${reply}. Press Tab to send it.`;
+  return `Suggested reply: ${reply}. Press Tab to put it in the box.`;
 }
 
 export function moreRepliesLabel(count: number): string {

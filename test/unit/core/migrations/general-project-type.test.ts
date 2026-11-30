@@ -137,15 +137,14 @@ describe("typeSoftwareProjects (vault, #768)", () => {
   });
 
   test("a new vault's map already has the new text, so the migration changes nothing in it", () => {
-    const map = vaultTemplateFiles({
-      name: "Alex",
-      notesLanguage: "English",
-      topics: [],
-    })["AGENTS.md"];
+    const files = vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] });
+    const map = files["AGENTS.md"];
     writeFileSync(join(vault, "AGENTS.md"), map ?? "");
     migrate();
     expect(readFileSync(join(vault, "AGENTS.md"), "utf-8")).toBe(map ?? "");
-    expect(map).toContain(generalBullet);
-    expect(map).toContain("type: software # general, software or specialist. No type means general");
+    // The project types live in the rules of `Projects/` now, which the migration never reads.
+    const projects = files["Projects/AGENTS.md"];
+    expect(projects).toContain("- **General:** a folder of notes and files, such as plans, reference photos or drafts");
+    expect(projects).toContain("type: software # general, software or specialist. No type means general");
   });
 });

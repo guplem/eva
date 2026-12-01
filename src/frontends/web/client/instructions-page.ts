@@ -52,7 +52,7 @@ const groups: readonly Group[] = [
     moment: "always",
     heading: "In every Assistant chat",
     intro:
-      "These texts reach Eva in every Assistant chat. A chat reads them at its first message and keeps them, so a change shows in the next new chat. When two rules disagree, your rules win over the base prompt.",
+      "These texts reach Eva in every Assistant chat. When two rules disagree, your rules win over the base prompt.",
   },
   {
     moment: "folder",
@@ -100,21 +100,21 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
     moment: "always",
     path: "src/core/modes/assistant-base-prompt.md",
     title: "Eva's base prompt",
-    when: "Eva's code sends it with every Assistant chat, as the chat's main instructions.",
+    when: "Eva's code sends it with every Assistant chat, as the chat's main instructions. A chat keeps the text of its first message until Eva restarts.",
     markdown: assistantBasePrompt,
   },
   {
     moment: "always",
     path: `${vaultTemplate}/.eva/assistant.md`,
     title: "Your rules for Eva",
-    when: "Comes right after the base prompt. You change it in Settings or by asking Eva.",
+    when: "Comes right after the base prompt. You change it in Settings or by asking Eva. A change reaches the next new chat.",
     markdown: withoutTitle(assistantRules).text,
   },
   {
     moment: "always",
     path: `${vaultTemplate}/AGENTS.md`,
     title: "The vault map",
-    when: "The engine loads it from the root of the vault. Claude Code reads it only when the vault has no `CLAUDE.md`. It says where each thing goes, and holds your personal rules.",
+    when: "The engine reads it from the root of the vault at each message. Claude Code reads it only when no folder from the vault up holds a `CLAUDE.md`. It says where each thing goes, and holds your personal rules.",
     markdown: vaultMap,
   },
   folderText(".eva", "Eva's folder", evaFolderRules),

@@ -20,6 +20,10 @@ describe("inlineHtml", () => {
     );
   });
 
+  test("a held marker in the text itself never loops", () => {
+    expect(() => inlineHtml("`\u{E000}0\u{E000}` and [`c`](https://example.com)")).not.toThrow();
+  });
+
   test("a link keeps one level of parentheses in its URL, and stops at the closing one", () => {
     expect(inlineHtml("[Foo](https://example.com/wiki/Foo_(bar)) and (more)")).toBe(
       '<a href="https://example.com/wiki/Foo_(bar)">Foo</a> and (more)',

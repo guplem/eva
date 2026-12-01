@@ -65,7 +65,7 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain(
       "`in-use: true` says that the person uses the project now, whatever its status",
     );
-    expect(assistantBasePrompt).toContain("The `active` projects and the projects in use are in the pinned block");
+    expect(assistantBasePrompt).toContain("Eva pins a summary line for each `active` project, each project in use");
   });
 
   test("names no old status: every vault uses the three statuses now, and Eva's code still reads an old one (#859)", () => {

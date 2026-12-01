@@ -52,7 +52,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | What it is | Where it goes |
 | --- | --- |
 | An event at a fixed time | The calendar |
-| A task | The task app |
+| A task, or something to watch, read or try some day | The task app |
 | A reminder on a given day | The reminder app |
 | A list read on the phone many times a week, such as shopping | The notes app |
 | Someone else's phone, email, address or birthday | The contacts app |
@@ -63,8 +63,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | A photo of daily life | The photos app |
 | Code with its own repository | GitHub |
 | A place to visit some day, such as a restaurant to try or a city to see | The maps app |
-| Something else to watch, read or try some day | Its app, or the task app |
-| A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN | The password manager, if the person has one |
+| A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN | The password manager |
 
 **Link what lives outside.** When something outside belongs to a note, put its link in that note, such as the cloud drive folder of a case. Never copy its content. A note must lead to everything about its subject.
 

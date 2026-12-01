@@ -122,11 +122,14 @@ export function MenuList({
 export function MenuItems({
   items,
   itemRole,
+  divided = false,
   onChosen,
 }: {
   readonly items: readonly MenuItem[];
   /** "menuitem" inside a menu. A list of buttons inside a dialog gives none. */
   readonly itemRole?: "menuitem";
+  /** True draws a line between each run of items, as the + menu of the message box does (#1164). */
+  readonly divided?: boolean;
   /** Runs before the chosen item, so the list closes first. */
   readonly onChosen: () => void;
 }): ReactElement {
@@ -149,19 +152,22 @@ export function MenuItems({
   );
   return (
     <>
-      {menuGroups(items).map((group, index) =>
-        group.name === undefined ? (
-          <Fragment key={`items-${String(index)}`}>{group.items.map(button)}</Fragment>
-        ) : (
-          <div key={`group-${String(index)}`} role="group" aria-labelledby={`${groupId}-${String(index)}`}>
-            <span className="menu-group" id={`${groupId}-${String(index)}`}>
-              {group.items[0]?.groupIcon !== undefined && <Icon name={group.items[0].groupIcon} />}
-              {group.name}
-            </span>
-            {group.items.map(button)}
-          </div>
-        ),
-      )}
+      {menuGroups(items).map((group, index) => (
+        <Fragment key={String(index)}>
+          {divided && index > 0 && <hr className="menu-divider" />}
+          {group.name === undefined ? (
+            group.items.map(button)
+          ) : (
+            <div role="group" aria-labelledby={`${groupId}-${String(index)}`}>
+              <span className="menu-group" id={`${groupId}-${String(index)}`}>
+                {group.items[0]?.groupIcon !== undefined && <Icon name={group.items[0].groupIcon} />}
+                {group.name}
+              </span>
+              {group.items.map(button)}
+            </div>
+          )}
+        </Fragment>
+      ))}
     </>
   );
 }

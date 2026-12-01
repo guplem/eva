@@ -15,6 +15,7 @@ import {
   useId,
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
@@ -211,6 +212,8 @@ export function Composer({
   // A chat in a clone keeps its files in the clone, so the core needs the chat with each upload (#706).
   const files = useAttachments(session.mode === "project" ? (session.id ?? null) : null);
   const picker = useRef<HTMLInputElement>(null);
+  const cameraPicker = useRef<HTMLInputElement>(null);
+  const photoPicker = useRef<HTMLInputElement>(null);
   const heardText = useRef(false);
   // The box can show another chat when Eva hears the note, so the text goes to the chat of the newest render.
   const hear = useRef((_heard: string): void => undefined);
@@ -434,16 +437,30 @@ export function Composer({
           onPrompt: insertPrompt,
         })
       : [];
+  const pickFiles = (event: ChangeEvent<HTMLInputElement>): void => {
+    files.add([...(event.target.files ?? [])]);
+    // The same file can be picked again after the person removes it.
+    event.target.value = "";
+  };
   // The + menu holds every setting of the row, so a folded box loses none of them.
   const plusActions: MenuItem[] = [
     ...(canAttach
       ? [
+          // A file input with no type shows Android's own chooser, which has no gallery. So each source opens
+          // its own input, as in the phone's own apps (#1164).
           {
-            label: "Attach a file",
-            icon: "clip" as const,
+            label: "Camera",
+            icon: "camera" as const,
             disabled: !takesFiles,
-            onChoose: () => picker.current?.click(),
+            onChoose: () => cameraPicker.current?.click(),
           },
+          {
+            label: "Photos",
+            icon: "image" as const,
+            disabled: !takesFiles,
+            onChoose: () => photoPicker.current?.click(),
+          },
+          { label: "Files", icon: "file" as const, disabled: !takesFiles, onChoose: () => picker.current?.click() },
         ]
       : []),
     ...textActions.map((item) => (rewriting === null ? item : { ...item, disabled: true })),
@@ -569,17 +586,9 @@ export function Composer({
             <Icon name={expanded ? "shrink" : "expand"} />
           </button>
         )}
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            files.add([...(event.target.files ?? [])]);
-            // The same file can be picked again after the person removes it.
-            event.target.value = "";
-          }}
-        />
+        <input ref={picker} type="file" multiple hidden onChange={pickFiles} />
+        <input ref={cameraPicker} type="file" accept="image/*" capture="environment" hidden onChange={pickFiles} />
+        <input ref={photoPicker} type="file" accept="image/*,video/*" multiple hidden onChange={pickFiles} />
         <div className="composer-line">
           {folded && (
             <EngineChip
@@ -941,9 +950,12 @@ function EngineChip({
           }}
         >
           {actions.length > 0 && (
-            <div className="menu composer-actions" role="group" aria-label="Actions">
-              <MenuItems items={actions} onChosen={() => setOpen(false)} />
-            </div>
+            <>
+              <div className="menu composer-actions" role="group" aria-label="Actions">
+                <MenuItems items={actions} divided onChosen={() => setOpen(false)} />
+              </div>
+              <hr className="menu-divider" />
+            </>
           )}
           {lock !== null ? (
             <p>{lock}</p>

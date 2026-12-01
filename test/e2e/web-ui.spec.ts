@@ -622,7 +622,21 @@ test("a short window folds the message box to one row, and + opens every setting
   await box.focus();
   await page.getByRole("button", { name: "Attach and settings" }).click();
   const menu = page.getByRole("dialog", { name: "Attach and settings" });
-  await expect(menu.getByRole("button", { name: "Attach a file" })).toBeVisible();
+  // Each source opens its own picker, so a phone opens the camera or the gallery directly (#1164).
+  for (const [name, accept, capture] of [
+    ["Camera", "image/*", "environment"],
+    ["Photos", "image/*,video/*", null],
+    ["Files", null, null],
+  ] as const) {
+    const chooser = page.waitForEvent("filechooser");
+    await menu.getByRole("button", { name }).click();
+    const input = (await chooser).element();
+    expect(await input.getAttribute("accept")).toBe(accept);
+    expect(await input.getAttribute("capture")).toBe(capture);
+    await page.getByRole("button", { name: "Attach and settings" }).click();
+  }
+  // A line separates each part of the menu: the sources, the text actions, the saved prompts and the engine.
+  await expect(menu.locator(".menu-divider")).not.toHaveCount(0);
   await expect(menu.getByRole("button", { name: "Polish" })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Model" })).toBeVisible();
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();

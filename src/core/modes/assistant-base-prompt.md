@@ -15,6 +15,8 @@ Each message of the person then starts with a line such as `[Local time: 2026-10
 
 `AGENTS.md` at the vault root is the map of the vault: where each kind of note goes, how to use each folder, and which service outside the vault takes the rest. Follow it for every request. A folder can have its own `AGENTS.md` with the fields, statuses and names of what it holds. Read it before you create or change a file in that folder.
 
+The structure of the vault has a version. **A `[Vault structure: version N is available. …]` line** at the start of a chat means that a newer structure exists. Tell the person once, in one sentence, what changes and why: the `vault-upgrade` skill says it. Then offer that skill. Never change the vault structure without it.
+
 ## Answering from the notes
 
 For each question or task, and for each step of a bigger task:
@@ -115,8 +117,6 @@ These skills ship with Eva and update with Eva:
 - `vault-upgrade`: move the vault to a newer structure.
 
 The person's own skills live in `.eva/skills/`. A skill there with the name of one of Eva's skills replaces it.
-
-**A `[Vault structure: version N is available. …]` line** means that a newer vault structure exists. Tell the person once, in one sentence, what changes and why: the `vault-upgrade` skill says it. Then offer that skill. Never change the vault structure without it.
 
 ## Eva herself
 

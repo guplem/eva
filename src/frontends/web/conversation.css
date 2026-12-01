@@ -1012,8 +1012,10 @@ button.ghost .icon {
   box-shadow: var(--shadow);
 }
 
-.composer .chip.composer-reply:hover {
-  background: var(--soft);
+@media (hover: hover) and (pointer: fine) {
+  .composer .chip.composer-reply:hover {
+    background: var(--soft);
+  }
 }
 
 /* On a computer, the first reply holds the key that puts it in the box. */
@@ -1037,8 +1039,12 @@ button.ghost .icon {
   color: var(--muted);
 }
 
-/* A finger has no Tab key, so the first chip looks like the others. */
+/* A finger needs a tall target, also on a wide tablet. It has no Tab key, so the first chip looks like the others. */
 @media (pointer: coarse) {
+  .composer .chip.composer-reply {
+    min-height: var(--touch-target);
+  }
+
   .composer-reply kbd {
     display: none;
   }

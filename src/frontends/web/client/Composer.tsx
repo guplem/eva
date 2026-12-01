@@ -525,10 +525,13 @@ export function Composer({
               {index === 0 && <kbd aria-hidden="true">Tab</kbd>}
             </button>
           ))}
-          <span id={hintId} className="visually-hidden">
-            {suggestionHint(suggestion)}
-          </span>
         </div>
+      )}
+      {suggestion !== undefined && (
+        // Only the message box reads this hint, so it stays out of the group of chips.
+        <span id={hintId} className="visually-hidden">
+          {suggestionHint(suggestion)}
+        </span>
       )}
       <div
         ref={shell}

@@ -7333,6 +7333,8 @@ test.describe("on a touch screen", () => {
     const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Yes, add them" });
     // A finger has no Tab key, so no chip shows one.
     await expect(chip.locator("kbd")).toBeHidden();
+    // A finger needs a tall target, also on a screen wider than a phone.
+    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await composer.focus();
     await chip.tap();
     await expect(composer).toHaveValue("Yes, add them");

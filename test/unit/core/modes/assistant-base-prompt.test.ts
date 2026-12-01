@@ -153,7 +153,7 @@ describe("assistantBasePrompt", () => {
   });
 
   test("says where the rules for chat names go, so the person can change them in a chat (issue 50)", () => {
-    expect(assistantBasePrompt).toContain("`.eva/settings/chat-names.md`");
+    expect(skill("eva-rules")).toContain("`.eva/settings/chat-names.md`");
   });
 
   test("sends a question about how Eva works to her docs (#832)", () => {

@@ -130,6 +130,8 @@
   --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
   /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
   --shadow-room: 36px;
+  /* For a card in a box that scrolls with little padding: it needs about 10 px of room below. */
+  --shadow-small: 0 1px 8px oklch(0.4 0.05 var(--h) / 0.14);
   /* A menu floats over cards of the same white, so a faint ring and a close shadow draw its edge. */
   --menu-shadow:
     0 0 0 1px oklch(0.4 0.05 var(--h) / 0.08), 0 2px 6px oklch(0.4 0.05 var(--h) / 0.08),
@@ -334,7 +336,8 @@ samp {
 
     .main-nav-scroll,
     .files-favorites ul,
-    .files-trail {
+    .files-trail,
+    .composer-replies {
       scrollbar-width: none;
     }
   }
@@ -1103,7 +1106,7 @@ textarea {
   background: var(--panel);
   border-color: transparent;
   /* Smaller than --shadow: the list clips a shadow that is wider than its padding. */
-  box-shadow: 0 2px 8px oklch(0.4 0.05 var(--h) / 0.14);
+  box-shadow: var(--shadow-small);
 }
 
 .status-pill {

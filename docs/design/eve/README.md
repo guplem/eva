@@ -86,7 +86,7 @@ The file kinds of the Files page have their own fixed colours, `--type-red` to `
 
 `styles.css` gives a name to each shared value of this guide. Use the name, not the value:
 
-- Shadows: `--shadow`, `--menu-shadow`, `--dialog-shadow`, `--sheet-shadow` and `--send-shadow`.
+- Shadows: `--shadow`, `--shadow-small`, `--menu-shadow`, `--dialog-shadow`, `--sheet-shadow` and `--send-shadow`. Use `--shadow-small` for a card in a box that scrolls and has little padding.
 - Glows: `--button-glow` and `--send-icon-glow`.
 - Fills: `--main-gradient`, `--send-fill` and `--scrim`.
 - Radii: `--radius-*`. Fonts: `--font` and `--mono`.

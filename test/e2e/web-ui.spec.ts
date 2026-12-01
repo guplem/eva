@@ -1988,6 +1988,36 @@ test("a long suggested reply shows whole in its chip, never cut (#1127)", async 
   expect(await chip.locator("span").first().evaluate(cut)).toBe(false);
 });
 
+test("the row of suggested replies fades only an edge with more chips past it (#1172)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  const row = page.getByRole("group", { name: "Suggested replies" });
+  await expect(row.getByRole("button").first()).toBeVisible();
+  // A row as narrow as a phone, so the chips do not fit on every screen of the test.
+  await row.evaluate((element) => {
+    element.style.maxWidth = "240px";
+  });
+  // Headless Chromium draws no scroll bar, so test/unit/frontends/web/scrollbars.test.ts checks that the row hides it.
+  const state = (): Promise<{ readonly start: number; readonly end: number }> =>
+    row.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        start: parseFloat(style.getPropertyValue("--replies-fade-start")),
+        end: parseFloat(style.getPropertyValue("--replies-fade-end")),
+      };
+    });
+  await expect.poll(async () => (await state()).end).toBeGreaterThan(0);
+  expect((await state()).start).toBe(0);
+  await row.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect.poll(async () => (await state()).start).toBeGreaterThan(0);
+  expect((await state()).end).toBe(0);
+});
+
 test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
@@ -7354,6 +7384,27 @@ test.describe("on a touch screen", () => {
     await expect(composer).toHaveValue("Yes, add them");
     await expect(page.locator(".message.user")).toHaveCount(1);
     await expect(composer).toBeFocused();
+  });
+
+  test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan in little chips");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await expect(chip).toBeVisible();
+    // Smaller than the 14 px text of the message box.
+    expect(await chip.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(14);
+    await page.evaluate(() => {
+      document.documentElement.dataset["density"] = "compact";
+    });
+    // WCAG 2.2 AA asks for 24 px. The chips stand alone in their row, so no other target is close.
+    const height = (await chip.boundingBox())?.height ?? 0;
+    expect(height).toBeLessThanOrEqual(32);
+    expect(height).toBeGreaterThanOrEqual(24);
   });
 
   test("a chat that opens leaves the message box without the focus, so the keyboard stays down", async ({ page }) => {

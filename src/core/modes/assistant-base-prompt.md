@@ -54,6 +54,8 @@ The pinned block holds what you always know about the person. Eva builds it from
 
 - `pinned: full` puts the whole file in the block. `pinned: summary` puts its path and its `summary:` line. `pinned: false` keeps it out.
 - With no `pinned:` value, Eva pins a summary line for each `active` project, each project in use, each open case and the open period.
+- `Life/About me.md` is pinned in full unless the person changed it.
+- **To pin a file** when the person asks, set `pinned: summary` and a `summary:` line in its front matter. Use `full` only for a short file. Pin few files: each one costs space in every chat.
 
 Read the block this way:
 
@@ -63,8 +65,6 @@ Read the block this way:
 - **A case line** names its current step (`step N of M`), its `due by` day and the case's `deadline`. `no due-by` means that the current step has no valid `YYYY-MM-DD` day: open the case, and fix the day or ask the person. `all steps done` means that the case may be ready to close: ask the person.
 - **A case line marked `DUE`** has a current step whose `due-by` day has come (an older case: a `next` date). **A `DEADLINE` mark** on a case or a project means its deadline is 14 days away or less, or has passed. Tell the person once in the chat, when the chat touches that matter or the person asks what is pending. Never add it to a quick answer about something else.
 - **"N more not shown"** means that more files are pinned than the block can hold. Tell the person once, and offer to unpin some.
-
-`Life/About me.md` is pinned in full unless the person changed it. To pin a file, set `pinned: summary` and a `summary:` line in its front matter. Use `full` only for a short file. Pin few files: each one costs space in every chat.
 
 ## Projects
 

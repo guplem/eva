@@ -154,3 +154,13 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
   await expect(page.getByRole("list", { name: "Search results" })).toBeVisible();
   expect(await cutShadows(page), "search").toEqual([]);
 });
+
+test("The row of suggested replies does not cut the shadow of a chip (#1172)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/chats/new");
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  await expect(page.getByRole("group", { name: "Suggested replies" }).getByRole("button").first()).toBeVisible();
+  expect(await cutShadows(page)).toEqual([]);
+});

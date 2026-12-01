@@ -980,16 +980,76 @@ button.ghost .icon {
 }
 
 /*
- * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit,
- * with the pearl scrollbar, so a mouse can reach the last chip too.
+ * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit.
+ * A scroll bar showed as soon as a chat opened (#1172), so the row has none. A mouse scrolls it with Shift and the
+ * wheel, and Tab moves along the chips.
  * The negative margin and the padding keep the shadow of a chip uncut by the scroll.
  */
 .composer-replies {
+  --replies-fade: var(--space-8);
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
-  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) var(--space-1);
-  padding: var(--space-1);
+  scrollbar-width: none;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  padding: var(--space-2);
+  /* An edge fades only while more chips wait past it. The mask reads only the alpha of --ink. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ink) var(--replies-fade-start),
+    var(--ink) calc(100% - var(--replies-fade-end)),
+    transparent
+  );
+}
+
+.composer-replies::-webkit-scrollbar {
+  display: none;
+}
+
+@property --replies-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --replies-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The scroll moves each fade. A row with nothing to scroll has no timeline, so it keeps both edges sharp. */
+@supports (animation-timeline: scroll()) {
+  .composer-replies {
+    animation:
+      replies-fade-start linear both,
+      replies-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range:
+      0 var(--replies-fade),
+      calc(100% - var(--replies-fade)) 100%;
+  }
+}
+
+@keyframes replies-fade-start {
+  from {
+    --replies-fade-start: 0px;
+  }
+
+  to {
+    --replies-fade-start: var(--replies-fade);
+  }
+}
+
+@keyframes replies-fade-end {
+  from {
+    --replies-fade-end: var(--replies-fade);
+  }
+
+  to {
+    --replies-fade-end: 0px;
+  }
 }
 
 /* A long reply wraps inside its chip, so it never shows cut (#1127). */
@@ -1005,7 +1065,8 @@ button.ghost .icon {
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
-  box-shadow: var(--shadow);
+  /* Not --shadow: the row would need 36 px of room above and below for it (#1172). */
+  box-shadow: var(--shadow-small);
 }
 
 @media (hover: hover) and (pointer: fine) {

@@ -1988,6 +1988,40 @@ test("a long suggested reply shows whole in its chip, never cut (#1127)", async 
   expect(await chip.locator("span").first().evaluate(cut)).toBe(false);
 });
 
+test("the row of suggested replies has no scroll bar, and fades only an edge with more chips past it (#1172)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  const row = page.getByRole("group", { name: "Suggested replies" });
+  await expect(row.getByRole("button").first()).toBeVisible();
+  // A row as narrow as a phone, so the chips do not fit on every screen of the test.
+  await row.evaluate((element) => {
+    element.style.maxWidth = "240px";
+  });
+  const state = (): Promise<{ readonly bar: string; readonly start: number; readonly end: number }> =>
+    row.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        // The headless browser draws no scroll bar, so only the style shows that the row hides it.
+        bar: style.scrollbarWidth,
+        start: parseFloat(style.getPropertyValue("--replies-fade-start")),
+        end: parseFloat(style.getPropertyValue("--replies-fade-end")),
+      };
+    });
+  expect((await state()).bar).toBe("none");
+  await expect.poll(async () => (await state()).end).toBeGreaterThan(0);
+  expect((await state()).start).toBe(0);
+  await row.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect.poll(async () => (await state()).start).toBeGreaterThan(0);
+  expect((await state()).end).toBe(0);
+});
+
 test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

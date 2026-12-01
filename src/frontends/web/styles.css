@@ -130,6 +130,8 @@
   --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
   /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
   --shadow-room: 36px;
+  /* For a card in a box that scrolls with little padding: it needs about 10 px of room below. */
+  --shadow-small: 0 1px 8px oklch(0.4 0.05 var(--h) / 0.14);
   --scrim: oklch(0.25 0.03 var(--h) / 0.32);
   --main-gradient: radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%);
   --button-glow: 0 6px 18px -6px var(--glow);
@@ -1096,7 +1098,7 @@ textarea {
   background: var(--panel);
   border-color: transparent;
   /* Smaller than --shadow: the list clips a shadow that is wider than its padding. */
-  box-shadow: 0 2px 8px oklch(0.4 0.05 var(--h) / 0.14);
+  box-shadow: var(--shadow-small);
 }
 
 .status-pill {

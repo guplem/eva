@@ -188,7 +188,7 @@ describe("the CHANGELOG", () => {
     // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks.
     expect(entry).toContain("Leave out each list that a project's `task-app-list` links.");
     expect(changelog.slice(changelog.indexOf("\n## v20\n"))).toContain(
-      'each check of an older entry\'s "How to detect" that reads the root `AGENTS.md`',
+      'Also skip each check of an older entry\'s "How to detect" that reads that part',
     );
     const cases = "`task` is the reference of the step's mirror task in the task app";
     expect(entry).toContain(cases);

@@ -223,9 +223,9 @@ describe("the vault template", () => {
     expect(files["Life/Inventory/AGENTS.md"]).toContain(
       "**Closing:** when the person sells it, loses it, throws it away or ends its contract",
     );
-    expect(files["AGENTS.md"]).toContain(
-      "in the person's password manager, or on paper. _Where a secret goes_ says which.",
-    );
+    // The secret rules live once, in _Where a secret goes_, and no other bullet repeats them.
+    expect(files["AGENTS.md"]).toContain("**Where a secret goes.**");
+    expect(files["AGENTS.md"]).not.toContain("- **Secrets** live only in encrypted secret files");
   });
 
   test("a provider has its own folder, apart from the people behind it, and a place to visit goes to the maps app (#934)", () => {

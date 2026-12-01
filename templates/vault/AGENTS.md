@@ -92,7 +92,6 @@ Go down this list in order. Stop at the first yes.
 
 Then:
 
-- **Search by name and by alias before you create anything.**
 - **When it fits two places,** put it where the person will open it, and link to it from the other. Never copy it.
 - **When the meaning is unclear, ask.** Never guess.
 - **Judge the rigor of a source before you file it as a fact.** The person's own word about their life, such as their diet or a symptom, needs no other source. A diagnosis that they make for themselves, such as "I have ADHD", still needs one. `Life/Health/` needs the strongest source: a clinic, a doctor, a lab, a measuring device or a validated test, each used as designed. File the result that the source gives, never a diagnosis that it does not make. A result from a weaker source goes in `Life/Diary/`, on the day of the test, and says that the source is not validated: an online IQ quiz goes to the diary, and an IQ test at a clinic goes to `Life/Health/`. In a knowledge folder, write a weak claim as what its source says. When you cannot judge, ask the person.
@@ -143,8 +142,6 @@ Each project, case, item, person, pet, provider and period is a folder with one 
 - **Decide by group, not by file.** A group of files of one kind stays together, such as the files of one video or a set of photos. When a group holds a file over about 10 MB, the whole group goes to the cloud drive, and the note links it.
 - **Some files go to the cloud drive at any size,** with their link in their note: a scan needed in a hurry on a device without Eva, such as an ID, and a file that other people open or edit. A copy that the person only sent to someone, such as a contract emailed to a landlord, stays in the vault.
 - **A spreadsheet becomes a note, plus its export.** The note has one section for each tab: a table of the values, and under it each formula as text, with its cell. The exported `.xlsx` (ISO/IEC 29500) sits beside the note. Before you delete the original, check the export: a Google-only function, such as `GOOGLEFINANCE`, keeps only its last value inside `__xludf.DUMMYFUNCTION`. Write each such formula as text in the note, and name what else the export lost.
-- **Secrets** live only in encrypted secret files, such as `Licence.secrets` or `.env.local`, in the person's password manager, or on paper. _Where a secret goes_ says which. Never copy a secret into a note, a chat or any other service.
-- **`.eva/` is Eva's configuration, not notes.** `.eva/AGENTS.md` says what each part holds.
 - **This file is the map of the vault. Keep it true.** When a folder in the root or in `Life/` is created, renamed or removed, update _What is where_ in the same turn.
 - **Agent files** are this file, each other `AGENTS.md` and each skill in `.eva/skills/`. Fix one yourself when it is simply wrong, such as a path that moved. Propose and wait when you only prefer it different. When the person asks for a change, make it. Never add an `@` import to one.
 - **No `CLAUDE.md` anywhere in this vault.** One would hide every `AGENTS.md` from Claude Code.

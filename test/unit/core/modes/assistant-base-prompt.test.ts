@@ -82,7 +82,7 @@ describe("assistantBasePrompt", () => {
     ])
       expect(assistantBasePrompt).toContain(word);
     expect(assistantBasePrompt).toContain(
-      "**A case line marked `DUE`** has a current step whose `due-by` day has come (an older case: a `next` date). **A `DEADLINE` mark** on a case or a project means its deadline is 14 days away or less, or has passed. Tell the person once in the chat, when it fits.",
+      "**A case line marked `DUE`** has a current step whose `due-by` day has come (an older case: a `next` date). **A `DEADLINE` mark** on a case or a project means its deadline is 14 days away or less, or has passed. Tell the person once in the chat, when the chat touches that matter or the person asks what is pending. Never add it to a quick answer about something else.",
     );
   });
 

@@ -69,7 +69,7 @@ This is one turn of an Assistant chat:
 1. **A front end sends your text** to the core. Telegram calls the core directly. The web page and the terminal call the local API. The web page gives each message an id. On a bad connection it sends the message again with the same id. The core keeps the recent ids of each chat in memory, and runs each id once while it runs. The page keeps its unsent messages in the session storage of the tab. After a reload, it sends each waiting message again with the same id.
 2. **The core finds the chat.** A chat runs one turn at a time. A message that you send during a turn waits in line, and joins the next turn.
 3. **Eva pulls the vault,** and takes a snapshot of it. The snapshot lets you undo the turn later.
-4. **Eva builds the prompt:** her own prompt, your rules in `.eva/assistant.md`, your pinned files, your format settings and your widgets. A running chat keeps the prompt of its first turn.
+4. **Eva builds the prompt:** her own prompt, your rules in `.eva/assistant.md`, your pinned files, your format settings and your widgets. A running chat keeps the prompt of its first turn. **Settings > Guide > What Eva reads** shows each text of her instructions in full, with the moment she reads it.
 5. **The engine starts the harness** in the vault folder, with the model and the effort of the chat.
 6. **The harness works.** The engine turns each step of the harness into an event, such as a tool call, a text part or a question to you. The core gives each event a sequence number, removes each secret from its text, and sends it to every front end.
 7. **The turn ends** with exactly one end event: finished or failed.

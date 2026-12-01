@@ -44,7 +44,14 @@ export function inlineHtml(source: string): string {
   text = text.replace(strikePattern, "<s>$1</s>");
   text = text.replace(starItalicPattern, "<i>$1</i>");
   text = text.replace(underscoreItalicPattern, "<i>$1</i>");
-  return text.replace(heldPattern, (_match, position: string) => held[Number(position)] ?? "");
+  // A link's label can hold a code span, so a held piece can hold an earlier one. Only an earlier
+  // one: a marker that the text itself carries must never point back, or the restore never ends.
+  const restore = (markup: string, below: number): string =>
+    markup.replace(heldPattern, (match, position: string) => {
+      const index = Number(position);
+      return index < below ? restore(held[index] ?? "", index) : match;
+    });
+  return restore(text, held.length);
 }
 
 function link(url: string, label: string): string {

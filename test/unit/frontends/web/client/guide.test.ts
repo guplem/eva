@@ -140,12 +140,13 @@ describe("renderGuide", () => {
 });
 
 describe("the guide pages", () => {
-  test("hold the docs for people, and only those", () => {
+  test("hold the docs for people and the page of what Eva reads, and only those", () => {
     expect(guidePages.map((page) => page.path)).toEqual([
       "README.md",
       "docs/guide/setup.md",
       "docs/guide/reference.md",
       "docs/guide/how-eva-works.md",
+      "src/frontends/web/client/instructions-page.ts",
     ]);
   });
 

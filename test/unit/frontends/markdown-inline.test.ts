@@ -14,6 +14,12 @@ describe("inlineHtml", () => {
     );
   });
 
+  test("a link whose label is code shows the code, not a held marker", () => {
+    expect(inlineHtml("See [`a/b.md`](https://example.com/a).")).toBe(
+      'See <a href="https://example.com/a"><code>a/b.md</code></a>.',
+    );
+  });
+
   test("a link keeps one level of parentheses in its URL, and stops at the closing one", () => {
     expect(inlineHtml("[Foo](https://example.com/wiki/Foo_(bar)) and (more)")).toBe(
       '<a href="https://example.com/wiki/Foo_(bar)">Foo</a> and (more)',

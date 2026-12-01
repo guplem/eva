@@ -698,6 +698,16 @@ describe("deleteVaultEntry (#1117)", () => {
     expect(existsSync(join(vault, "Methods"))).toBe(false);
   });
 
+  test("a note right in Projects/, such as its AGENTS.md, is the person's file, not a project", () => {
+    expect(createVaultEntry(vault, "Projects", "AGENTS.md", "file")).toBe("Projects/AGENTS.md");
+    expect(duplicateVaultFile(vault, "Projects/AGENTS.md")).toBe("Projects/AGENTS copy.md");
+    expect(renameVaultEntry(vault, "Projects/AGENTS copy.md", "Rules.md")).toBe("Projects/Rules.md");
+    deleteVaultEntry(vault, "Projects/Rules.md");
+    expect(existsSync(join(vault, "Projects/Rules.md"))).toBe(false);
+    // A folder right in Projects/ is still a project, which Eva makes herself.
+    expect(codeOf(() => createVaultEntry(vault, "Projects", "rules", "folder"))).toBe("file_not_writable");
+  });
+
   test("the vault root, the layout, git data, a missing entry and a secret file are refused", () => {
     write(".env", "TOKEN=abc\n");
     const project = "Projects/2025-03-02-1015-example-app";

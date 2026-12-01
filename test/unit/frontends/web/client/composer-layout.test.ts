@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   autoTextHeight,
   foldsToOneRow,
+  plusMenuHeight,
   shortTouchWindow,
   shortWindow,
 } from "../../../../../src/frontends/web/client/composer-layout.ts";
@@ -54,5 +55,23 @@ describe("autoTextHeight", () => {
 describe("autoTextHeight with no window height", () => {
   test("a window height that the browser did not give still shows 3 lines", () => {
     expect(autoTextHeight(Number.NaN, 21)).toBe(3 * 21);
+  });
+});
+
+describe("plusMenuHeight", () => {
+  test("a tall window gives the menu 70 % of the visible window", () => {
+    expect(plusMenuHeight({ visibleHeight: 800, roomAbove: 700 })).toBe(560);
+  });
+
+  test("a low window keeps the menu below the top of the chat, so the header never hides an item (#1164)", () => {
+    expect(plusMenuHeight({ visibleHeight: 440, roomAbove: 220 })).toBe(220);
+  });
+
+  test("a room that the browser did not measure leaves the share of the window", () => {
+    expect(plusMenuHeight({ visibleHeight: 800, roomAbove: Number.NaN })).toBe(560);
+  });
+
+  test("the menu always shows a few items", () => {
+    expect(plusMenuHeight({ visibleHeight: 440, roomAbove: 20 })).toBe(120);
   });
 });

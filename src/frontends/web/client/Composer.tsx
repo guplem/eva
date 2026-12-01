@@ -13,6 +13,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -47,7 +48,8 @@ import {
 } from "./conversation-parts.ts";
 import { ColumnDivider } from "./ColumnDivider.tsx";
 import { composerHeightRange, heightShare, readComposerHeight, saveComposerHeight } from "./composer-height.ts";
-import { autoTextHeight, foldsToOneRow } from "./composer-layout.ts";
+import { autoTextHeight, foldsToOneRow, plusMenuHeight } from "./composer-layout.ts";
+import { menuMargin } from "./menu-place.ts";
 import { playCue } from "./cues.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
@@ -817,6 +819,16 @@ function EngineChip({
   const [savingCount, setSaving] = useState(0);
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
+  const [menuHeight, setMenuHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || trigger !== "plus" || root.current === null) return;
+    setMenuHeight(
+      plusMenuHeight({
+        visibleHeight: window.visualViewport?.height ?? window.innerHeight,
+        roomAbove: root.current.getBoundingClientRect().top - menuMargin - clipTop(root.current) - menuMargin,
+      }),
+    );
+  }, [open, trigger]);
   const showError = useShowError();
   const lock = engineLock(session, running);
   const note = modelNote(session, running);
@@ -941,6 +953,7 @@ function EngineChip({
       {open && (
         <div
           className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
+          style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
           role="dialog"
           aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}
           onPointerDown={(event) => {
@@ -995,6 +1008,14 @@ function EngineChip({
       )}
     </div>
   );
+}
+
+/** The top of the nearest part of the page that cuts what passes its edge, such as the scrolling chat. */
+function clipTop(element: HTMLElement): number {
+  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+    if (getComputedStyle(parent).overflow !== "visible") return Math.max(0, parent.getBoundingClientRect().top);
+  }
+  return 0;
 }
 
 /**

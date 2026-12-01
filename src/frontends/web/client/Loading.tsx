@@ -649,9 +649,10 @@ function FilesSkeleton(): ReactElement {
               <Icon name="search" />
               <input disabled placeholder="Search the vault" />
             </label>
-            <button className="choice-chip files-search-inside" disabled>
-              Inside files
-            </button>
+            <span className="files-search-inside">
+              <span>Inside files</span>
+              <button className="toggle" role="switch" aria-checked={false} disabled />
+            </span>
           </div>
         </div>
         <div className="files-columns">

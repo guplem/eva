@@ -8702,16 +8702,18 @@ test("Files: the search finds a name, then the text inside a file, and a match o
   await expect(results.getByRole("link").filter({ hasText: "Journal" })).toHaveCount(1);
   await field.fill("Shopping");
   await expect(page.getByText("No file or folder has this name.")).toBeVisible();
-  const inside = page.getByRole("button", { name: "Search inside files" });
-  await expect(inside).toHaveAttribute("aria-pressed", "false");
+  // A switch shows its state by its shape, so the option reads as one that turns on (#1165).
+  const inside = page.getByRole("switch", { name: "Search inside files" });
+  await expect(inside).toHaveAttribute("aria-checked", "false");
   // The option sits in the search pill, on the line of the text, also on a phone.
   const fieldBox = await field.boundingBox();
   const insideBox = await inside.boundingBox();
   expect(insideBox?.y ?? 0).toBeLessThan((fieldBox?.y ?? 0) + (fieldBox?.height ?? 0));
   expect(insideBox?.y ?? 0).toBeGreaterThanOrEqual((fieldBox?.y ?? 0) - (insideBox?.height ?? 0));
-  await inside.click();
-  await expect(inside).toHaveAttribute("aria-pressed", "true");
-  // The ring of the pill means "you can type": a click on the chip does not light it.
+  // A tap on the words turns the switch on too.
+  await page.locator(".files-search").getByText("Inside files", { exact: true }).click();
+  await expect(inside).toHaveAttribute("aria-checked", "true");
+  // The ring of the pill means "you can type": a click on the switch does not light it.
   await expect(page.locator(".files-search .search-field")).toHaveCSS("outline-style", "none");
   const match = results.getByRole("link").filter({ hasText: "# Shopping" }).first();
   await expect(match).toContainText("Line 1:");
@@ -8941,6 +8943,43 @@ test("Files: on a phone, the buttons leave the folder name room for whole words"
   const parent = path.getByRole("link", { name: "Vault" });
   const parentBox = await parent.boundingBox();
   expect(parentBox?.height ?? 0).toBeLessThan(lineHeight * 1.5);
+});
+
+test("Files: on a phone, the parent folders take one line that shows the nearest parent (#1165)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "A wide screen has room for the whole path.");
+  await logIn(page);
+  await page.goto("/#/files/Life/Periods/2019-09-01-example-university-study/Period.md");
+  const path = page.getByRole("navigation", { name: "Folder path" });
+  const name = path.getByRole("heading", { name: "Period.md" });
+  await expect(name).toBeVisible();
+  const parents = path.getByRole("link");
+  await expect(parents).toHaveCount(4);
+  const tops = await parents.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  // The open name takes the next line, under the parents.
+  const nameBox = await name.boundingBox();
+  expect(nameBox?.y ?? 0).toBeGreaterThan(tops[0] ?? 0);
+  // The line starts at its end, so the nearest parent shows in full without a scroll.
+  const trail = path.locator(".files-trail");
+  const trailBox = await trail.boundingBox();
+  const nearestBox = await parents.last().boundingBox();
+  expect(nearestBox?.x ?? 0).toBeGreaterThanOrEqual((trailBox?.x ?? 0) - 1);
+  expect((nearestBox?.x ?? 0) + (nearestBox?.width ?? 0)).toBeLessThanOrEqual(
+    (trailBox?.x ?? 0) + (trailBox?.width ?? 0) + 1,
+  );
+});
+
+test("Files: the row of favorites shows no scroll bar at the edge of the page (#1165)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/files/Projects");
+  // The row reaches under the list for the shadows (issue 625), so the list would hide most of a bar.
+  await page.getByRole("button", { name: "Add to favorites" }).click();
+  const row = page.getByRole("navigation", { name: "Favorites" }).getByRole("list");
+  await expect(row).toBeVisible();
+  await expect(row).toHaveCSS("scrollbar-width", "none");
+  await page.getByRole("button", { name: "Remove from favorites" }).click();
 });
 
 test("Files: the person edits a note, saves it in the vault, and sees it formatted again (issue 308)", async ({

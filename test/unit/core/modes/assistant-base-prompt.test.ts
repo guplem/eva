@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { assistantBasePrompt } from "../../../../src/core/modes/assistant-base-prompt.ts";
 import { projectStatuses } from "../../../../src/shared/project-statuses.ts";
 import { projectTypes } from "../../../../src/shared/project-types.ts";
-import { defaultAssistantRules } from "../../../../src/core/vault/vault-template.ts";
+import { defaultAssistantRules, vaultTemplateFiles } from "../../../../src/core/vault/vault-template.ts";
+import { vaultFolders } from "../../../../src/core/vault/vault-folders.ts";
+import { aboutMeFile } from "../../../../src/core/vault/about-me.ts";
+import { lifeKindPlaces } from "../../../../src/shared/life-kinds.ts";
 import { evaRepository } from "../../../../src/shared/version.ts";
 import { evaCoreFiles, evaCoreSkillNames } from "../../../../src/core/modes/eva-core.ts";
 
@@ -111,19 +114,41 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("Start the Google login");
   });
 
-  test("leaves the rules of each vault folder to the vault's AGENTS.md, which the person can change (#851)", () => {
-    for (const folder of [
-      "Principles/",
-      "Methods/",
-      "Toolbox/",
-      "Library/",
-      "Cases/",
-      "Inventory/",
-      "People/",
-      "Pets/",
-      "Periods/",
-    ])
-      expect(assistantBasePrompt).not.toContain(`\`${folder}\``);
+  test("names a vault folder only when Eva's code reads it there, and leaves each other folder to AGENTS.md (#851)", () => {
+    // The places that Eva's code reads at a fixed path. A new one shows up here by itself.
+    const fixed = new Set<string>([
+      "Projects",
+      ".eva",
+      aboutMeFile,
+      ...Object.values(lifeKindPlaces).map((place) => place.folder),
+    ]);
+    // Every other folder of a new vault belongs to the vault's map, which the person can change.
+    const files = Object.keys(vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] }));
+    const places = new Set<string>([
+      ...vaultFolders.map((folder) => folder.path),
+      ...files.filter((file) => file.startsWith("Life/")).map((file) => file.split("/").slice(0, 2).join("/")),
+    ]);
+    const vaultOnly = [...places].filter((place) => place !== "Life" && !fixed.has(place));
+    expect(vaultOnly).toContain("Life/Health");
+    expect(vaultOnly).toContain("Toolbox");
+    // The vault upgrade moves the structure itself, so it names any folder.
+    const texts: [string, string][] = [
+      ["the prompt", assistantBasePrompt],
+      ...evaCoreSkillNames
+        .filter((name) => name !== "vault-upgrade")
+        .map((name): [string, string] => [name, skill(name)]),
+    ];
+    for (const [name, text] of texts)
+      for (const place of vaultOnly)
+        expect({ name, place, named: text.includes(`${place}/`) || text.includes(`\`${place}\``) }).toEqual({
+          name,
+          place,
+          named: false,
+        });
+    for (const place of fixed) expect(assistantBasePrompt).toContain(`\`${place}`);
+    const map = vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] })["AGENTS.md"] ?? "";
+    const keep = map.split("\n").find((line) => line.startsWith("- **Keep `")) ?? "";
+    for (const place of fixed) expect(keep).toContain(`\`${place}`);
     expect(assistantBasePrompt).toContain("how to use each folder");
   });
 

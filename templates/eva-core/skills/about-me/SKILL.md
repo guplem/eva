@@ -15,11 +15,9 @@ description: Save or fix a basic fact about the person in the header of Life/Abo
 - **A fact with a field in the table below** goes in the header.
 - **Every other fact has its own place:**
   - The answer language, the time zone, the units, the clock and the first day of the week are Eva settings. The person sets them in Eva's Settings, under Personalize, or with `eva settings set`, such as `eva settings set clock 12h`. Never write them in the note.
-  - Diet and allergies go to `Life/Health/Allergies and Diet.md`.
-  - Sleep goes to a note in `Life/Health/`.
-  - A person close to them goes to `Life/People/<Full Name>/Person.md`. A birthday lives in the contacts app, linked from that note.
-  - A long story goes in a note under `Life/`, where `AGENTS.md` says.
-- **When that note does not exist yet,** create it. A new `Life/Health/Allergies and Diet.md` starts with a header that holds `pinned: full` and a `summary:` line of the allergies and the diet, so Eva sees them in every Assistant chat.
+  - Diet, allergies, sleep, a person close to them and a long story each go where `AGENTS.md` says.
+  - A birthday of another person lives in the contacts app, linked from that person's note.
+- **When that note does not exist yet,** create it. A new note of allergies and diet starts with a header that holds `pinned: full` and a `summary:` line of the allergies and the diet, so Eva sees them in every Assistant chat.
 
 ## 2. Write the field
 

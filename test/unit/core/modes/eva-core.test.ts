@@ -80,11 +80,12 @@ describe("eva-core", () => {
     expect(skill).toContain("Report a bug");
   });
 
-  test("eva-rules adds a missing Personal rules section at the end of AGENTS.md (#771)", () => {
+  test("eva-rules knows the home of each kind of rule, and keeps one rule in one place (#771)", () => {
     const skill = evaCoreFiles()["skills/eva-rules/SKILL.md"] ?? "";
     expect(skill).toContain("`.eva/assistant.md`");
     expect(skill).toContain("`## Personal rules`");
-    expect(skill).toContain("add that section at the end of the file");
+    expect(skill).toContain("`.eva/settings/chat-names.md`");
+    expect(skill).toContain("When the new rule contradicts an old one, replace the old one.");
     expect(skill).toContain("`eva settings set <key> <value>`");
   });
 

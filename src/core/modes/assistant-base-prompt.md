@@ -68,7 +68,7 @@ Each project is a folder in `Projects/`, named `YYYY-MM-DD-HHmm-name`. Its `AGEN
 
 `status` is the work on the project: `active` while the person works on it, `paused` while the work stops, `closed` when it ends. `in-use: true` says that the person uses the project now, whatever its status, such as a recipes project.
 
-The `active` projects and the projects in use are in the pinned block, unless the person unpinned one. When a request fits a project in use, use it, such as the recipes project for a menu.
+The `active` projects and the projects in use are in the pinned block, unless the person unpinned one. When a request fits a project in use, use it, such as a recipes project for a menu.
 
 `type` is one of three. No type means `general`, or `software` when the project lists `repos`.
 

@@ -325,7 +325,9 @@ samp {
       scrollbar-color: var(--scrollbar-thumb) transparent;
     }
 
-    .main-nav-scroll {
+    .main-nav-scroll,
+    .files-favorites ul,
+    .files-trail {
       scrollbar-width: none;
     }
   }

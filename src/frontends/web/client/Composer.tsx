@@ -819,15 +819,23 @@ function EngineChip({
   const [savingCount, setSaving] = useState(0);
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [menuHeight, setMenuHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (!open || trigger !== "plus" || root.current === null) return;
-    setMenuHeight(
-      plusMenuHeight({
-        visibleHeight: window.visualViewport?.height ?? window.innerHeight,
-        roomAbove: root.current.getBoundingClientRect().top - menuMargin - clipTop(root.current) - menuMargin,
-      }),
-    );
+    if (!open || trigger !== "plus") return;
+    const measure = (): void => {
+      // The lower edge of the menu, not the + button: a folded box puts the menu above its row of files.
+      const edge = menu.current;
+      if (edge === null) return;
+      const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+      const roomAbove = edge.getBoundingClientRect().bottom - clipTop(edge) - menuMargin;
+      setMenuHeight(plusMenuHeight({ visibleHeight, roomAbove }));
+    };
+    measure();
+    // A phone keyboard that opens or closes moves the box, so the room changes.
+    const viewport = window.visualViewport ?? window;
+    viewport.addEventListener("resize", measure);
+    return () => viewport.removeEventListener("resize", measure);
   }, [open, trigger]);
   const showError = useShowError();
   const lock = engineLock(session, running);
@@ -953,6 +961,7 @@ function EngineChip({
       {open && (
         <div
           className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
+          ref={menu}
           style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
           role="dialog"
           aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}

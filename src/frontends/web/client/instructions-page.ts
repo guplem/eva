@@ -52,7 +52,7 @@ const groups: readonly Group[] = [
     moment: "always",
     heading: "In every Assistant chat",
     intro:
-      "These texts reach Eva before every message of an Assistant chat. When two rules disagree, your rules win over the base prompt.",
+      "These texts reach Eva in every Assistant chat. A chat reads them at its first message and keeps them, so a change shows in the next new chat. When two rules disagree, your rules win over the base prompt.",
   },
   {
     moment: "folder",
@@ -76,7 +76,7 @@ function folderText(folder: string, title: string, markdown: string): Instructio
     path: `${vaultTemplate}/${folder}/AGENTS.md`,
     title,
     when: `Eva reads it before she creates or changes a file in \`${folder}/\`.`,
-    markdown,
+    markdown: withoutTitle(markdown).text,
   };
 }
 
@@ -85,12 +85,13 @@ function skillText(name: string, file: string): InstructionText & { moment: Mome
   const text = file.replaceAll("\r\n", "\n").replaceAll("{{evaRepository}}", evaRepository);
   const frontMatter = /^---\n([\s\S]*?)\n---\n*/.exec(text);
   const description = /^description:\s*(.*)$/m.exec(frontMatter?.[1] ?? "")?.[1]?.trim() ?? "";
+  const { title, text: body } = withoutTitle(text.slice(frontMatter?.[0].length ?? 0));
   return {
     moment: "skill",
     path: `templates/eva-core/skills/${name}/SKILL.md`,
-    title: name,
-    when: `Used when the request fits its description: ${description}`,
-    markdown: text.slice(frontMatter?.[0].length ?? 0),
+    title: title ?? name,
+    when: `Eva uses the skill \`${name}\` when a request fits its description: ${description}`,
+    markdown: body,
   };
 }
 
@@ -99,7 +100,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
     moment: "always",
     path: "src/core/modes/assistant-base-prompt.md",
     title: "Eva's base prompt",
-    when: "Eva's code sends it with every chat, as the chat's main instructions.",
+    when: "Eva's code sends it with every Assistant chat, as the chat's main instructions.",
     markdown: assistantBasePrompt,
   },
   {
@@ -107,25 +108,25 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
     path: `${vaultTemplate}/.eva/assistant.md`,
     title: "Your rules for Eva",
     when: "Comes right after the base prompt. You change it in Settings or by asking Eva.",
-    markdown: assistantRules,
+    markdown: withoutTitle(assistantRules).text,
   },
   {
     moment: "always",
     path: `${vaultTemplate}/AGENTS.md`,
     title: "The vault map",
-    when: "The engine loads it from the root of the vault. It says where each thing goes, and holds your personal rules.",
+    when: "The engine loads it from the root of the vault. Claude Code reads it only when the vault has no `CLAUDE.md`. It says where each thing goes, and holds your personal rules.",
     markdown: vaultMap,
   },
   folderText(".eva", "Eva's folder", evaFolderRules),
-  folderText("Projects", "Projects", projectsRules),
-  folderText("Life/Cases", "Cases", casesRules),
-  folderText("Life/Diary", "Diary", diaryRules),
-  folderText("Life/Health", "Health", healthRules),
-  folderText("Life/Inventory", "Inventory", inventoryRules),
-  folderText("Life/People", "People", peopleRules),
-  folderText("Life/Periods", "Periods", periodsRules),
-  folderText("Life/Pets", "Pets", petsRules),
-  folderText("Life/Providers", "Providers", providersRules),
+  folderText("Projects", "The Projects folder", projectsRules),
+  folderText("Life/Cases", "The Cases folder", casesRules),
+  folderText("Life/Diary", "The Diary folder", diaryRules),
+  folderText("Life/Health", "The Health folder", healthRules),
+  folderText("Life/Inventory", "The Inventory folder", inventoryRules),
+  folderText("Life/People", "The People folder", peopleRules),
+  folderText("Life/Periods", "The Periods folder", periodsRules),
+  folderText("Life/Pets", "The Pets folder", petsRules),
+  folderText("Life/Providers", "The Providers folder", providersRules),
   skillText("about-me", aboutMeSkill),
   skillText("eva-help", evaHelpSkill),
   skillText("eva-issue", evaIssueSkill),
@@ -141,10 +142,24 @@ export const instructionTexts: readonly InstructionText[] = texts;
 /** Levels 2 and 3 hold the page's tree. A text's own headings go below them, so the list of parts shows only the tree. */
 const textLevelShift = 3;
 
+/** A heading as `toWebHtml` reads it: up to three spaces of indent, then one to six hashes. */
+const headingLinePattern = /^(\s{0,3})(#{1,6})(\s.*|)$/;
+
+/**
+ * The text without its title, the `#` heading on its first line, which the page shows as the text's
+ * own heading. A text with no such line keeps all of it.
+ */
+function withoutTitle(markdown: string): { title: string | null; text: string } {
+  const [first = "", ...rest] = markdown.replaceAll("\r\n", "\n").trimStart().split("\n");
+  const title = /^#\s+(.*?)\s*$/.exec(first)?.[1] ?? null;
+  return title === null ? { title, text: markdown } : { title, text: rest.join("\n") };
+}
+
 /** Moves each heading down by `by` levels, at most to level six. A line in a code block stays as it is. */
 export function lowerHeadings(markdown: string, by: number): string {
   let openFence: string | null = null;
   return markdown
+    .replaceAll("\r\n", "\n")
     .split("\n")
     .map((line) => {
       if (openFence !== null) {
@@ -157,10 +172,10 @@ export function lowerHeadings(markdown: string, by: number): string {
         openFence = fence[2] ?? "```";
         return line;
       }
-      const heading = /^(#{1,6})(\s.*)$/.exec(line);
+      const heading = headingLinePattern.exec(line);
       if (heading === null) return line;
-      const level = Math.min(6, (heading[1] ?? "").length + by);
-      return `${"#".repeat(level)}${heading[2] ?? ""}`;
+      const level = Math.min(6, (heading[2] ?? "").length + by);
+      return `${heading[1] ?? ""}${"#".repeat(level)}${heading[3] ?? ""}`;
     })
     .join("\n");
 }
@@ -169,9 +184,9 @@ const intro = `# What Eva reads
 
 This page shows each text that tells Eva how to work, in full, as this version of Eva ships it. Your vault starts with the same texts. When you or Eva change \`AGENTS.md\` or \`.eva/assistant.md\` in your vault, Eva reads your version. Setup puts your notes language in place of \`{{notesLanguage}}\` in the vault map.
 
-Eva's code also adds short parts to the prompt of each chat, after your rules: your pinned files, your format settings, the outward actions that need your approval or that are off, the widgets that are on, and, in the first new chat after a vault upgrade becomes available, a line about it. Each message starts with your local time. To see the exact texts that one chat read, with your vault's own versions, open the details of that chat.
+Eva's code also adds short parts to the prompt of each Assistant chat, after your rules: your pinned files, your format settings, the outward actions that need your approval or that are off, the widgets that are on, and, in the first new chat after a vault upgrade becomes available, a line about it. Each of your messages starts with your local time, and with a note when \`Life/About me.md\` has a problem. To see the exact texts that one chat read, with your vault's own versions, open the details of that chat.
 
-A Project chat reads none of these texts. It sees only the project's own instruction files, and, in a clone, one line that says where the project's notes are, as [How Eva works inside](https://github.com/${evaRepository}/blob/main/docs/guide/how-eva-works.md#the-kinds-of-chat) explains.`;
+A Project chat reads none of these texts. It reads only what the harness finds in the project folder, as if you opened the folder yourself. A chat in a clone also gets one line that says where the project's notes are. [How Eva works inside](https://github.com/${evaRepository}/blob/main/docs/guide/how-eva-works.md#the-kinds-of-chat) explains the kinds of chat.`;
 
 function textSection(text: InstructionText): string {
   const link = `https://github.com/${evaRepository}/blob/main/${text.path}`;

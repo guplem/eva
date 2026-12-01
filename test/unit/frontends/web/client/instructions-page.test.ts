@@ -4,7 +4,7 @@ import {
   instructionsMarkdown,
   lowerHeadings,
 } from "../../../../../src/frontends/web/client/instructions-page.ts";
-import { guidePageOf, renderedGuide, searchGuide } from "../../../../../src/frontends/web/client/guide.ts";
+import { guidePageOf, headingSlug, renderedGuide, searchGuide } from "../../../../../src/frontends/web/client/guide.ts";
 import { vaultTemplateFiles } from "../../../../../src/core/vault/vault-template.ts";
 import { evaCoreSkillNames } from "../../../../../src/core/modes/eva-core.ts";
 import { evaRepository } from "../../../../../src/shared/version.ts";
@@ -39,10 +39,25 @@ describe("the page of what Eva reads", () => {
     }
   });
 
-  test("shows a skill's description as the moment it is used, not as front matter", () => {
-    const skill = instructionTexts.find((text) => text.path.endsWith("/schedule/SKILL.md"));
-    expect(skill?.markdown.startsWith("---")).toBe(false);
-    expect(skill?.when).toMatch(/^Used when/);
+  test("shows each skill's description as the moment it is used, and its title as its heading", () => {
+    const skills = instructionTexts.filter((text) => text.path.includes("/skills/"));
+    expect(skills.length).toBe(evaCoreSkillNames.length);
+    for (const skill of skills) {
+      expect(skill.markdown.startsWith("---"), skill.path).toBe(false);
+      // A folded or quoted YAML value would show its marker, not the description.
+      expect(skill.when, skill.path).toMatch(/when a request fits its description: [A-Z]/);
+      expect(skill.title, skill.path).not.toMatch(/^[a-z-]+$/);
+    }
+  });
+
+  test("shows each text's title once, as its heading", () => {
+    const cases = instructionTexts.find((text) => text.path.endsWith("Life/Cases/AGENTS.md"));
+    expect(cases?.title).toBe("The Cases folder");
+    expect(cases?.markdown).not.toMatch(/^# Cases/m);
+  });
+
+  test("holds no relative link, which would point at the wrong file on GitHub", () => {
+    for (const text of instructionTexts) expect(text.markdown, text.path).not.toMatch(/\]\((?!https?:|mailto:|#)/);
   });
 
   test("gives the skills the name of this Eva's repository, as Eva does", () => {
@@ -58,6 +73,13 @@ describe("the page of what Eva reads", () => {
     const titles = sections.map((section) => section.title);
     for (const text of instructionTexts) expect(titles).toContain(text.title);
     expect(titles).not.toContain("You are Eva");
+  });
+
+  test("gives each part of the tree the plain id of its title, whatever the texts hold", () => {
+    const page = guidePageOf("instructions");
+    if (page === undefined) throw new Error("no page");
+    const tree = renderedGuide(page).sections.filter((section) => section.slug !== null);
+    for (const section of tree) expect(section.slug, section.title).toBe(headingSlug(section.title));
   });
 
   test("the search finds a word of a text, in that text's part", () => {
@@ -77,6 +99,14 @@ describe("lowerHeadings", () => {
 
   test("leaves a code block that opens on a list item as it is", () => {
     expect(lowerHeadings("- ```\n# a comment\n```", 3)).toBe("- ```\n# a comment\n```");
+  });
+
+  test("moves an indented heading too, as the renderer reads it", () => {
+    expect(lowerHeadings("  # A", 3)).toBe("  #### A");
+  });
+
+  test("reads a text with Windows line ends", () => {
+    expect(lowerHeadings("# A\r\n## B", 3)).toBe("#### A\n##### B");
   });
 
   test("leaves a line that only starts with a hash, such as a tag", () => {

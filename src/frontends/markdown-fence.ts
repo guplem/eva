@@ -17,3 +17,6 @@ export function closesFence(line: string, opening: string): boolean {
  * The "(?!`)" takes the whole run first; without it, a long run backtracks in quadratic time.
  */
 export const openingFencePattern = /^(\s*)(`{3,}(?!`)(?!.*`)|~{3,})\s*([\w+#.-]*)/;
+
+/** The marker of a list item. A fence can open on a list item's own line, after it. */
+export const listMarkerPattern = /^\s*([-*+]|\d{1,9}[.)])\s+/;

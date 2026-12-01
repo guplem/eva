@@ -7,13 +7,14 @@ import readmeFile from "../../../../README.md" with { type: "text" };
 import referenceFile from "../../../../docs/guide/reference.md" with { type: "text" };
 import setupFile from "../../../../docs/guide/setup.md" with { type: "text" };
 import internalsFile from "../../../../docs/guide/how-eva-works.md" with { type: "text" };
-import { closesFence, openingFencePattern } from "../../markdown-fence.ts";
+import { instructionsMarkdown } from "./instructions-page.ts";
+import { closesFence, listMarkerPattern, openingFencePattern } from "../../markdown-fence.ts";
 import { inlineHtml, unescapeHtml } from "../../markdown-inline.ts";
 import { evaRepository } from "../../../shared/version.ts";
 import { settingsHash } from "./settings-routes.ts";
 import { toWebHtml } from "./web-format.ts";
 
-export type GuidePageId = "overview" | "setup" | "reference" | "internals";
+export type GuidePageId = "overview" | "setup" | "reference" | "internals" | "instructions";
 
 export interface GuideSource {
   readonly id: GuidePageId;
@@ -25,7 +26,10 @@ export interface GuideSource {
   readonly markdown: string;
 }
 
-/** Only the docs for people (AGENTS.md): the other docs are for the people who change Eva. */
+/**
+ * The docs for people (AGENTS.md), and the page of what Eva reads. The other docs are for the
+ * people who change Eva.
+ */
 export const guidePages: readonly GuideSource[] = [
   {
     id: "overview",
@@ -54,6 +58,14 @@ export const guidePages: readonly GuideSource[] = [
     summary: "Her parts, one turn step by step, the vault sync, the safety rules and the updates.",
     path: "docs/guide/how-eva-works.md",
     markdown: internalsFile,
+  },
+  {
+    id: "instructions",
+    title: "What Eva reads",
+    summary: "Each text that tells Eva how to work, in full, and when she reads it.",
+    // The page is made from many files. This file lists them, so the GitHub button opens it.
+    path: "src/frontends/web/client/instructions-page.ts",
+    markdown: instructionsMarkdown,
   },
 ];
 
@@ -91,7 +103,6 @@ const repositoryFiles = `https://github.com/${evaRepository}/blob/main/`;
 const codeOrRelativeLinkPattern = /(`+).+?\1|\[([^\]\n]+)\]\((?!https?:|mailto:)([^()\s]+)\)/g;
 /** Only the block tags that a doc uses for a picture: a line such as `<code> must` is text. */
 const rawHtmlPattern = /^\s*<\/?(p|div|img|picture|source|br)\b[^>]*>/i;
-const listMarkerPattern = /^\s*([-*+]|\d{1,9}[.)])\s+/;
 const titlePattern = /^#\s+(.*)$/;
 const headingTagPattern = /<h([1-6])>(.*?)<\/h\1>/g;
 const sectionHeadingPattern = /<h([23]) id="guide-([^"]*)">(.*?)<\/h\1>/g;

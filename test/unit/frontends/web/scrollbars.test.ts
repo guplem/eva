@@ -68,6 +68,12 @@ describe("the pearl scrollbar (issue 741)", () => {
     expect(firefox).toContain("scrollbar-width: none;");
   });
 
+  test("the row of suggested replies shows no scroll bar (#1172)", () => {
+    const conversation = readFileSync(join(web, "conversation.css"), "utf8");
+    expect(block(conversation, ".composer-replies::-webkit-scrollbar {")).toContain("display: none;");
+    expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".composer-replies");
+  });
+
   test("no style sheet sets a standard scrollbar property outside the Firefox query", () => {
     // Chromium 121 and later ignore every ::-webkit-scrollbar rule on a box with one of these properties.
     for (const file of readdirSync(web).filter((name) => name.endsWith(".css"))) {

@@ -1988,9 +1988,7 @@ test("a long suggested reply shows whole in its chip, never cut (#1127)", async 
   expect(await chip.locator("span").first().evaluate(cut)).toBe(false);
 });
 
-test("the row of suggested replies has no scroll bar, and fades only an edge with more chips past it (#1172)", async ({
-  page,
-}) => {
+test("the row of suggested replies fades only an edge with more chips past it (#1172)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
@@ -2002,17 +2000,15 @@ test("the row of suggested replies has no scroll bar, and fades only an edge wit
   await row.evaluate((element) => {
     element.style.maxWidth = "240px";
   });
-  const state = (): Promise<{ readonly bar: string; readonly start: number; readonly end: number }> =>
+  // Headless Chromium draws no scroll bar, so test/unit/frontends/web/scrollbars.test.ts checks that the row hides it.
+  const state = (): Promise<{ readonly start: number; readonly end: number }> =>
     row.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
-        // The headless browser draws no scroll bar, so only the style shows that the row hides it.
-        bar: style.scrollbarWidth,
         start: parseFloat(style.getPropertyValue("--replies-fade-start")),
         end: parseFloat(style.getPropertyValue("--replies-fade-end")),
       };
     });
-  expect((await state()).bar).toBe("none");
   await expect.poll(async () => (await state()).end).toBeGreaterThan(0);
   expect((await state()).start).toBe(0);
   await row.evaluate((element) => {

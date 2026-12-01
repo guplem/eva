@@ -329,7 +329,8 @@ samp {
 
     .main-nav-scroll,
     .files-favorites ul,
-    .files-trail {
+    .files-trail,
+    .composer-replies {
       scrollbar-width: none;
     }
   }

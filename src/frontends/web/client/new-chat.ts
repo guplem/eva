@@ -4,7 +4,10 @@
  */
 import type { ChatBlocker } from "./api.ts";
 import type { IconName } from "./icons.tsx";
+import type { NavVisorState } from "./nav-visor.ts";
 import { settingsHash } from "./settings-routes.ts";
+import type { SpecialDay, SpecialDayId } from "./special-days.ts";
+import { stateFaces, type Face } from "./visor-faces.ts";
 
 export interface Suggestion {
   /** The request that a tap sends. */
@@ -19,6 +22,34 @@ export function greeting(hour: number): string {
   if (hour >= 5 && hour < 12) return "Good morning.";
   if (hour >= 12 && hour < 18) return "Good afternoon.";
   return "Good evening.";
+}
+
+/** What the greeting shows: EVE's face, the festive eyes of a special day, the title and the line under it. */
+export interface GreetingView {
+  readonly face: Face;
+  readonly festive: SpecialDayId | null;
+  readonly title: string;
+  readonly line: string;
+}
+
+/**
+ * The greeting of an empty chat. A state of Eva, such as work on a chat, shows the same face as the
+ * nav visor and says it in the line (#1178). It comes before a special day, as on the nav visor.
+ */
+export function greetingView(
+  hour: number,
+  day: SpecialDay | null,
+  status: Pick<NavVisorState, "face" | "line"> | undefined,
+): GreetingView {
+  if (status !== undefined && status.line !== null) {
+    return { face: status.face, festive: null, title: greeting(hour), line: status.line };
+  }
+  return {
+    face: stateFaces.greeting,
+    festive: day?.id ?? null,
+    title: day?.greeting ?? greeting(hour),
+    line: day?.line ?? "How can I help today?",
+  };
 }
 
 const notes: Suggestion = {

@@ -18,6 +18,7 @@ import { goTo } from "./back-layers.ts";
 import { withFixRequest, withProjectMention } from "./mentions.ts";
 import { fillNewChat, newChatTextKey } from "./new-chat-text.ts";
 import type { WidgetFrames } from "./WidgetGrid.tsx";
+import type { NavVisorState } from "./nav-visor.ts";
 import { Icon } from "./icons.tsx";
 import { settingsHash } from "./settings-routes.ts";
 
@@ -51,6 +52,8 @@ export type DraftPage =
       readonly menu: ReactNode;
       /** The bell and, on a phone, the gear. */
       readonly buttons: ReactNode;
+      /** The state of the nav visor, which the greeting shows and says (#1178). */
+      readonly status: NavVisorState;
     }
   | {
       /** The blank New chat page of Chats (#1037). */
@@ -203,7 +206,9 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
             blocker !== null ? (
               <NewChatSetup blocker={blocker} widgets={page.widgets} />
             ) : (
-              !sending && <NewChatGreeting onPick={(text) => void send(text)} widgets={page.widgets} />
+              !sending && (
+                <NewChatGreeting onPick={(text) => void send(text)} widgets={page.widgets} status={page.status} />
+              )
             )
           ) : (
             // The New chat page stays blank, ready to type. Only a missing setup step, which stops every chat, shows.

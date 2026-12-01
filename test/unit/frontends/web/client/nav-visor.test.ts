@@ -23,19 +23,28 @@ const calm: NavVisorInput = {
 };
 
 describe("navVisorState", () => {
-  test("with nothing going on, EVE rests at the idle face", () => {
-    expect(navVisorState(calm)).toEqual({ face: stateFaces.idle, words: "Eva is online, and nothing runs" });
+  test("with nothing going on, EVE rests at the idle face, and the home greeting adds no line", () => {
+    expect(navVisorState(calm)).toEqual({
+      face: stateFaces.idle,
+      words: "Eva is online, and nothing runs",
+      line: null,
+    });
   });
 
   test("offline comes before everything else", () => {
     const state = navVisorState({ ...calm, isConnected: false, approvals: 2, assistantTurns: 1 });
-    expect(state).toEqual({ face: stateFaces.offline, words: "Eva does not answer" });
+    expect(state).toEqual({
+      face: stateFaces.offline,
+      words: "Eva does not answer",
+      line: "I do not answer right now.",
+    });
   });
 
   test("an approval that waits comes before a running turn", () => {
     expect(navVisorState({ ...calm, approvals: 1, assistantTurns: 1 })).toEqual({
       face: stateFaces.asksPermission,
       words: "1 approval waits for you",
+      line: "1 approval waits for you.",
     });
     expect(navVisorState({ ...calm, approvals: 3 }).words).toBe("3 approvals wait for you");
   });
@@ -44,12 +53,17 @@ describe("navVisorState", () => {
     expect(navVisorState({ ...calm, problems: 1, unreadProblems: 1, projectTurns: 1 })).toEqual({
       face: stateFaces.broken,
       words: "1 problem needs you",
+      line: "1 problem needs you.",
     });
     expect(navVisorState({ ...calm, problems: 2, unreadProblems: 2 }).words).toBe("2 problems need you");
   });
 
   test("a problem that the person read keeps the face, and the words say it is open (#566)", () => {
-    expect(navVisorState({ ...calm, problems: 1 })).toEqual({ face: stateFaces.broken, words: "1 open problem" });
+    expect(navVisorState({ ...calm, problems: 1 })).toEqual({
+      face: stateFaces.broken,
+      words: "1 open problem",
+      line: "1 problem is still open.",
+    });
     expect(navVisorState({ ...calm, problems: 3, unreadProblems: 1 }).words).toBe("1 problem needs you");
   });
 
@@ -57,14 +71,17 @@ describe("navVisorState", () => {
     expect(navVisorState({ ...calm, projectTurns: 1 })).toEqual({
       face: stateFaces.projectWork,
       words: "Eva works on 1 chat",
+      line: "I am working on 1 chat.",
     });
     expect(navVisorState({ ...calm, assistantTurns: 2 })).toEqual({
       face: stateFaces.thinking,
       words: "Eva works on 2 chats",
+      line: "I am working on 2 chats.",
     });
     expect(navVisorState({ ...calm, assistantTurns: 1, projectTurns: 1 })).toEqual({
       face: stateFaces.projectWork,
       words: "Eva works on 2 chats",
+      line: "I am working on 2 chats.",
     });
   });
 
@@ -72,6 +89,7 @@ describe("navVisorState", () => {
     expect(navVisorState({ ...calm, chatBlocked: true, assistantTurns: 1 })).toEqual({
       face: stateFaces.notSetUp,
       words: "A setup step stops the chats",
+      line: "A setup step stops the chats.",
     });
     expect(navVisorState({ ...calm, chatBlocked: true, problems: 1 }).face).toBe(stateFaces.broken);
   });

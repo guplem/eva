@@ -44,7 +44,7 @@ import {
 } from "./live-state.ts";
 import { AccountRefusedView, LoginView } from "./LoginView.tsx";
 import { HomeButtons, MainNav } from "./MainNav.tsx";
-import { hiddenUnreadChats, visorSignal } from "./nav-visor.ts";
+import { hiddenUnreadChats, navVisorState, visorSignal } from "./nav-visor.ts";
 import { navChoice, onNavChoiceChange, shownDestinations } from "./nav-choice.ts";
 import {
   addressOf,
@@ -717,6 +717,16 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     shown: shownEntries,
   });
   const signal = visorSignal({ ...signalInput, hiddenUnread });
+  // The nav visor and the greeting of the home page show the same state (#1178).
+  const visorInput = {
+    isConnected,
+    approvals: approvals.length,
+    problems: problems.length,
+    unreadProblems: unreadProblems.length,
+    assistantTurns: runningTurns.assistant,
+    projectTurns: runningTurns.project,
+    chatBlocked: chatBlocker !== null,
+  };
   /** A pick changes the sync state, and the problem list follows. The dialog closes with the conflict. */
   const onConflictState = (state: VaultSyncState): void => {
     setSyncState(state);
@@ -731,19 +741,13 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
         isPhone={isPhone}
         onOpen={openFromNav}
         onHome={openHome}
-        approvals={approvals.length}
+        {...visorInput}
         setupMissing={setupMissing}
-        isConnected={isConnected}
-        problems={problems.length}
-        unreadProblems={unreadProblems.length}
         unreadError={unreadError}
         signal={signal}
         unreadChats={unreadAssistantChats}
         unreadProjectChats={unreadProjectChats}
         hiddenUnread={hiddenUnread}
-        chatBlocked={chatBlocker !== null}
-        assistantTurns={runningTurns.assistant}
-        projectTurns={runningTurns.project}
       />
       <div className="app-body">
         <ApprovalNotice entries={elsewhere} />
@@ -768,6 +772,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
             blocker={chatBlocker}
             voiceNotes={voiceNotes}
             isPhone={isPhone}
+            status={navVisorState(visorInput)}
             buttons={
               <HomeButtons
                 signal={bellSignal}

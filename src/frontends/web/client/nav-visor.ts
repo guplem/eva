@@ -24,6 +24,11 @@ export interface NavVisorInput {
 export interface NavVisorState {
   readonly face: Face;
   readonly words: string;
+  /**
+   * The same state in Eva's own words, under the greeting of the home page, so the big face says
+   * why it looks as it does (#1178). Null at rest: the greeting then keeps its own line.
+   */
+  readonly line: string | null;
 }
 
 function count(amount: number, one: string, many: string): string {
@@ -35,29 +40,38 @@ function count(amount: number, one: string, many: string): string {
  * the person comes before work that runs by itself.
  */
 export function navVisorState(input: NavVisorInput): NavVisorState {
-  if (!input.isConnected) return { face: stateFaces.offline, words: "Eva does not answer" };
+  if (!input.isConnected) {
+    return { face: stateFaces.offline, words: "Eva does not answer", line: "I do not answer right now." };
+  }
   if (input.approvals > 0) {
-    return {
-      face: stateFaces.asksPermission,
-      words: `${count(input.approvals, "approval waits", "approvals wait")} for you`,
-    };
+    const words = `${count(input.approvals, "approval waits", "approvals wait")} for you`;
+    return { face: stateFaces.asksPermission, words, line: `${words}.` };
   }
   if (input.unreadProblems > 0) {
-    return { face: stateFaces.broken, words: count(input.unreadProblems, "problem needs you", "problems need you") };
+    const words = count(input.unreadProblems, "problem needs you", "problems need you");
+    return { face: stateFaces.broken, words, line: `${words}.` };
   }
   // A read problem is still open, so the face stays, but nothing new waits.
   if (input.problems > 0) {
-    return { face: stateFaces.broken, words: count(input.problems, "open problem", "open problems") };
-  }
-  if (input.chatBlocked) return { face: stateFaces.notSetUp, words: "A setup step stops the chats" };
-  const turns = input.assistantTurns + input.projectTurns;
-  if (turns > 0) {
     return {
-      face: input.projectTurns > 0 ? stateFaces.projectWork : stateFaces.thinking,
-      words: `Eva works on ${count(turns, "chat", "chats")}`,
+      face: stateFaces.broken,
+      words: count(input.problems, "open problem", "open problems"),
+      line: `${count(input.problems, "problem is", "problems are")} still open.`,
     };
   }
-  return { face: stateFaces.idle, words: "Eva is online, and nothing runs" };
+  if (input.chatBlocked) {
+    return { face: stateFaces.notSetUp, words: "A setup step stops the chats", line: "A setup step stops the chats." };
+  }
+  const turns = input.assistantTurns + input.projectTurns;
+  if (turns > 0) {
+    const chats = count(turns, "chat", "chats");
+    return {
+      face: input.projectTurns > 0 ? stateFaces.projectWork : stateFaces.thinking,
+      words: `Eva works on ${chats}`,
+      line: `I am working on ${chats}.`,
+    };
+  }
+  return { face: stateFaces.idle, words: "Eva is online, and nothing runs", line: null };
 }
 
 export interface VisorSignalInput {

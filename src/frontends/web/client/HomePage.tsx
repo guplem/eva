@@ -7,6 +7,7 @@ import type { ChatBlocker, SessionRecord } from "./api.ts";
 import { Icon } from "./icons.tsx";
 import { MenuButton } from "./Menu.tsx";
 import { menuDestinations, navChoice, onNavChoiceChange } from "./nav-choice.ts";
+import type { NavVisorState } from "./nav-visor.ts";
 import type { Destination } from "./navigation.ts";
 import { NewChatDraft } from "./NewChatDraft.tsx";
 import { useWidgetFrames } from "./WidgetGrid.tsx";
@@ -17,12 +18,22 @@ interface HomePageProps {
   readonly isPhone: boolean;
   /** The bell and, on a phone, the gear. */
   readonly buttons: ReactNode;
+  /** The state of the nav visor, which the greeting shows and says (#1178). */
+  readonly status: NavVisorState;
   readonly onOpen: (destination: Destination) => void;
   /** Opens the chat that the first message made. */
   readonly onStarted: (chat: SessionRecord) => Promise<void>;
 }
 
-export function HomePage({ blocker, voiceNotes, isPhone, buttons, onOpen, onStarted }: HomePageProps): ReactElement {
+export function HomePage({
+  blocker,
+  voiceNotes,
+  isPhone,
+  buttons,
+  status,
+  onOpen,
+  onStarted,
+}: HomePageProps): ReactElement {
   // The setup step and the greeting both show the widgets, so the page asks for them once.
   const widgets = useWidgetFrames();
   return (
@@ -34,6 +45,7 @@ export function HomePage({ blocker, voiceNotes, isPhone, buttons, onOpen, onStar
           // A computer's rail shows every page by default, so only a phone needs the menu (#1037).
           menu: isPhone ? <PagesMenu onOpen={onOpen} /> : null,
           buttons,
+          status,
         }}
         blocker={blocker}
         voiceNotes={voiceNotes}

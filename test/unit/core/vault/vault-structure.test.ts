@@ -152,9 +152,11 @@ describe("the CHANGELOG", () => {
     expect(entry).toContain('The default is "create none"');
     // A reworded line would make the upgrade miss a vault that already has v18.
     const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks, so the
+    // template may word "When the task app chooses" in another way.
+    expect(entry).toContain("- **When the task app chooses,**");
     for (const line of [
       "**A thing to do with a due day**",
-      "- **When the task app chooses,**",
       "| A reminder on a given day | The reminder app |",
       "A reminder on a given day always goes to the reminder app.",
       "| The reminder app | not set |",
@@ -183,9 +185,11 @@ describe("the CHANGELOG", () => {
     const entry = changelog.slice(changelog.indexOf("\n## v19\n"));
     // A reworded line would make the upgrade miss a vault that already has v19.
     const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
-    const map = "Leave out each list that a project's `task-app-list` links.";
-    expect(entry).toContain(map);
-    expect(files["AGENTS.md"]).toContain(map);
+    // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks.
+    expect(entry).toContain("Leave out each list that a project's `task-app-list` links.");
+    expect(changelog.slice(changelog.indexOf("\n## v20\n"))).toContain(
+      'each check of an older entry\'s "How to detect" that reads the root `AGENTS.md`',
+    );
     const cases = "`task` is the reference of the step's mirror task in the task app";
     expect(entry).toContain(cases);
     expect(files["Life/Cases/AGENTS.md"]).toContain(cases);

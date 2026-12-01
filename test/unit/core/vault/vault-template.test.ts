@@ -401,21 +401,17 @@ describe("the vault template", () => {
     const map = vaultTemplateFiles(answers)["AGENTS.md"] ?? "";
     // The person knows their app: a picking app, a plain list, or none.
     expect(map).toContain("| What chooses the next thing to do | not set |");
-    expect(map).toContain("_Personal rules_ says what chooses the next thing to do: the task app or Eva.");
-    expect(map).toContain("- **When the task app chooses,** ask it for one thing that fits that time");
+    // One goal for every app: the thing that fits best now, with the tools at hand.
+    expect(map).toContain("find the one thing that fits best right now, with the tools at hand");
+    // Few apps can pick a thing for a stretch of time, so Eva uses that only when the app has it.
+    expect(map).toContain("When _Personal rules_ says that the task app chooses, and the app has its own way to pick");
     expect(map).toContain("Never rank its answer, and never replace it, by your own judgement.");
-    // A project's next step comes from the project's own list.
-    expect(map).toContain("ask the task app for the next thing of the project's own list, which `task-app-list` names");
     // Without a picking app, the steps of a case live only in the case file, so Eva reads them there.
-    expect(map).toContain(
-      "- **When Eva chooses,** read the things of the task app and the current step of each open case",
-    );
-    // The preference is a ranking, so it holds only when Eva chooses (it held in both cases since #1093).
-    expect(map).toContain("prefer the things of `active` projects to the things of `paused` ones.");
-    expect(map).not.toContain("In both cases, prefer");
-    // A general question uses only the personal lists. A project's list counts only when the person asks about it (#1147).
-    expect(map).toContain("Leave out each list that a project's `task-app-list` links.");
-    expect(map).toContain("A project's list counts only when the person asks about that project.");
+    expect(map).toContain("read the things of those lists and the current step of each open case");
+    expect(map).toContain("then the things of `active` projects before the things of `paused` ones.");
+    // The context of the moment decides which lists count, such as a project's list when the chat is about it.
+    expect(map).toContain("Look only in the lists of the task app that fit the moment");
+    expect(map).toContain("fits when the chat or the calendar is about that project");
   });
 
   test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {

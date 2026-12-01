@@ -36,6 +36,11 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("`AskUserQuestion`");
   });
 
+  test("says when a file goes with the answer and when it waits behind a button", () => {
+    expect(assistantBasePrompt).toContain("Use it when the person asked for the file, or when the answer needs it");
+    expect(assistantBasePrompt).toContain("Use it for a file that can help but that the person did not ask for");
+  });
+
   test("teaches the project tag of a calendar event, which the Calendar widget reads (#1012)", () => {
     expect(assistantBasePrompt).toContain("[eva-project:<project-id>]");
   });

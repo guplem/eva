@@ -23,7 +23,6 @@ describe("assistantBasePrompt", () => {
       "## Markers in your answer",
       "## Eva's files",
       "## Eva's skills",
-      "## Eva herself",
     ]) {
       expect(assistantBasePrompt).toContain(section);
     }
@@ -133,13 +132,13 @@ describe("assistantBasePrompt", () => {
   });
 
   test("sends a question about how Eva works to her docs (#832)", () => {
-    expect(assistantBasePrompt).toContain(`https://github.com/${evaRepository}/tree/main/docs/guide`);
-    expect(assistantBasePrompt).toContain("how-eva-works.md");
+    expect(assistantBasePrompt).toContain("explain how Eva works");
+    expect(skill("eva-help")).toContain(`https://github.com/${evaRepository}/tree/main/docs/guide`);
+    expect(skill("eva-help")).toContain("how-eva-works.md");
   });
 
   test("offers the eva-issue skill when the person reports a problem with Eva, and leaves the procedure to it (#771)", () => {
-    expect(assistantBasePrompt).toContain("## Eva herself");
-    expect(assistantBasePrompt).toContain(`https://github.com/${evaRepository}`);
+    expect(skill("eva-help")).toContain(`https://github.com/${evaRepository}`);
     expect(assistantBasePrompt).toContain("offer to report it with the `eva-issue` skill");
     expect(assistantBasePrompt).not.toContain("gh issue create");
     expect(assistantBasePrompt).not.toContain("{{");
@@ -157,7 +156,7 @@ describe("assistantBasePrompt", () => {
   });
 
   test("leaves the checks of Eva's own state to the eva-help skill, which the prompt names (#771)", () => {
-    expect(assistantBasePrompt).toContain("use the `eva-help` skill");
+    expect(assistantBasePrompt).toContain("- `eva-help`: check Eva's own state");
     for (const command of ["eva status", "eva sync", "eva update", "eva hub", "eva link", "$EVA_HOME/logs/"])
       expect(skill("eva-help")).toContain(command);
     expect(skill("eva-help")).toContain(`https://github.com/${evaRepository}/tree/main/docs/guide`);

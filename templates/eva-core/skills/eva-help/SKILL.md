@@ -38,6 +38,6 @@ Say what you installed and where. Only when every way needs administrator rights
 
 ## Explain how Eva works
 
-Read Eva's docs at `https://github.com/{{evaRepository}}/tree/main/docs/guide` before you answer. `how-eva-works.md` explains the parts of Eva, and `reference.md` explains each command and setting. The docs follow the `main` branch, so a feature there can be newer than this Eva.
+Eva's code is public at `https://github.com/{{evaRepository}}`. Read Eva's docs at `https://github.com/{{evaRepository}}/tree/main/docs/guide` before you answer. `how-eva-works.md` explains the parts of Eva, and `reference.md` explains each command and setting. The docs follow the `main` branch, so a feature there can be newer than this Eva.
 
 When something in Eva does not work, could work better, or is missing, offer to report it with the `eva-issue` skill.

@@ -5391,7 +5391,7 @@ test("an attached file reaches the agent as its vault path, and a removed one do
 }) => {
   await logIn(page);
   await newChat(page);
-  const picker = page.locator(".composer input[type=file]");
+  const picker = page.locator(".composer input[type=file]:not([accept])");
   await picker.setInputFiles([
     { name: "receipt.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") },
     { name: "extra.txt", mimeType: "text/plain", buffer: Buffer.from("not this one") },
@@ -5526,7 +5526,7 @@ test("a refused file leaves the box and says why (issue 409)", async ({ page }) 
   await logIn(page);
   await newChat(page);
   await page
-    .locator(".composer input[type=file]")
+    .locator(".composer input[type=file]:not([accept])")
     .setInputFiles({ name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.from("too big") });
   await expect(page.getByRole("alert")).toContainText("Eva takes files up to 25 MB only.");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);

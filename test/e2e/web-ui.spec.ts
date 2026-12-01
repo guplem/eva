@@ -1895,7 +1895,9 @@ test("a file that an answer sends shows as a download button, not as a marker (#
   expect((await download).suggestedFilename()).toBe("2027-trips.md");
 });
 
-test("an answer that suggests replies offers the first one, and Tab puts it in the box (#1161)", async ({ page }) => {
+test("an answer that suggests replies shows them as chips, and Tab puts the first in the box (#1166)", async ({
+  page,
+}) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
@@ -1904,35 +1906,37 @@ test("an answer that suggests replies offers the first one, and Tab puts it in t
   const answer = page.locator(".message.answer").first();
   await expect(answer).toContainText("Shall I add them to the calendar?");
   await expect(answer).not.toContainText("[[");
-  const suggestion = page.locator(".composer-suggestion-text");
-  await expect(suggestion).toHaveText("Yes, add them");
-  await expect(composer).toHaveAttribute("placeholder", "");
+  const chips = page.getByRole("group", { name: "Suggested replies" });
+  await expect(chips.getByRole("button")).toHaveText(["Yes, add themTab", "Only the first one", "Maybe later"]);
+  // The box keeps its usual placeholder: the replies stand above it.
+  await expect(composer).toHaveAttribute("placeholder", "Message Eva");
   await expect(composer).toHaveAccessibleDescription("Suggested reply: Yes, add them. Press Tab to put it in the box.");
   await expect(page.getByRole("button", { name: /voice note/ }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "2 more suggested replies" })).toBeVisible();
-  // A small pen to the right of the reply, with the key that puts it in the box.
-  const arrow = page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" });
-  await expect(arrow.locator("svg path")).toHaveAttribute("d", "M4 20h4L19 9l-4-4L4 16z");
-  await expect(arrow.locator("kbd")).toHaveText("Tab");
+  // On a computer, the first chip holds the key that puts it in the box.
+  await expect(chips.getByRole("button", { name: "Yes, add them", exact: true }).locator("kbd")).toBeVisible();
+  await expect(chips.getByRole("button", { name: "Maybe later" }).locator("kbd")).toHaveCount(0);
+  const row = await chips.boundingBox();
+  const box = await page.locator(".composer-box").first().boundingBox();
+  expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(box?.y ?? 0);
 
-  // A typed character hides the suggestion, and Tab then leaves the box as before.
+  // A typed character hides the chips, and Tab then leaves the box as before.
   await composer.fill("x");
-  await expect(suggestion).toBeHidden();
+  await expect(chips).toBeHidden();
   // A space counts as a typed character too, so Tab keeps it and sends nothing.
   await composer.fill(" ");
-  await expect(suggestion).toBeHidden();
+  await expect(chips).toBeHidden();
   await composer.press("Tab");
   await expect(page.locator(".message.user")).toHaveCount(1);
   await expect(composer).toHaveValue(" ");
   await composer.fill("");
-  await expect(suggestion).toHaveText("Yes, add them");
+  await expect(chips).toBeVisible();
 
   await composer.focus();
   await composer.press("Tab");
   // The reply waits in the box, so the person can polish it. The cursor is at its end.
   await expect(composer).toHaveValue("Yes, add them");
   await expect(composer).toBeFocused();
-  await expect(suggestion).toBeHidden();
+  await expect(chips).toBeHidden();
   await expect(page.locator(".message.user")).toHaveCount(1);
   await composer.press("End");
   await page.keyboard.type(", please");
@@ -1940,72 +1944,48 @@ test("an answer that suggests replies offers the first one, and Tab puts it in t
   await expect(page.locator(".message.user").last()).toHaveText("YouYes, add them, please");
   await expect(page.locator(".message.answer").last()).toContainText("Echo");
   // The newer answer suggests nothing, so the old replies are gone.
-  await expect(suggestion).toBeHidden();
-  await expect(composer).toHaveAttribute("placeholder", "Message Eva");
+  await expect(chips).toBeHidden();
 });
 
-test("the list of suggested replies puts the one that the person picks in the box (#1161)", async ({ page }) => {
+test("a click on a suggested reply puts it in the box (#1166)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
   await composer.fill("one more weekend plan");
   await composer.press("Control+Enter");
-  await page.getByRole("button", { name: "2 more suggested replies" }).click();
-  const menu = page.getByRole("menu", { name: "Suggested replies" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Yes, add them", "Only the first one", "Maybe later"]);
-  await menu.getByRole("menuitem", { name: "Maybe later" }).click();
+  await page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" }).click();
   await expect(composer).toHaveValue("Maybe later");
+  await expect(composer).toBeFocused();
   await expect(page.locator(".message.user")).toHaveCount(1);
-  await expect(page.locator(".composer-suggestion")).toBeHidden();
+  await expect(page.getByRole("group", { name: "Suggested replies" })).toBeHidden();
 });
 
-test("a long suggested reply shows whole in the box and in the list, never cut (#1127)", async ({ page }) => {
+test("a long suggested reply shows whole in its chip, never cut (#1127)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
   await composer.fill("my garden question");
   await composer.press("Control+Enter");
   const longest = "Water the roses, the tomatoes and the basil before lunch, ok";
-  const suggestion = page.locator(".composer-suggestion-text");
-  await expect(suggestion).toHaveText(longest);
+  const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: longest });
+  await expect(chip).toBeVisible();
   const cut = (element: Element): boolean =>
     element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1;
-  expect(await suggestion.evaluate(cut)).toBe(false);
-  // The box grows with the reply, so the reply and its buttons stay inside it.
-  const box = await page.locator(".composer-box").first().boundingBox();
-  const shown = await page.locator(".composer-suggestion").boundingBox();
-  expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0));
-  expect(shown?.y ?? 0).toBeGreaterThanOrEqual(box?.y ?? 0);
-  await page.getByRole("button", { name: "1 more suggested reply" }).click();
-  const item = page.getByRole("menu", { name: "Suggested replies" }).getByRole("menuitem").first();
-  await expect(item).toHaveText(longest);
-  expect(await item.evaluate(cut)).toBe(false);
+  expect(await chip.locator("span").first().evaluate(cut)).toBe(false);
 });
 
-test("a suggested reply that the keyboard picks puts the focus back in the message box (#1161)", async ({ page }) => {
+test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
   const composer = page.getByLabel("Message").first();
   await composer.fill("a weekend plan by keyboard");
   await composer.press("Control+Enter");
-  await expect(page.locator(".composer-suggestion-text")).toHaveText("Yes, add them");
-  // Shift+Tab leaves the box backwards, to the button of the list.
-  await composer.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "2 more suggested replies" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Yes, add them" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
+  const chip = page
+    .getByRole("group", { name: "Suggested replies" })
+    .getByRole("button", { name: "Only the first one" });
+  await chip.focus();
   await page.keyboard.press("Enter");
   await expect(composer).toHaveValue("Only the first one");
-  await expect(composer).toBeFocused();
-
-  await composer.fill("");
-  await expect(page.locator(".composer-suggestion-text")).toHaveText("Yes, add them");
-  await composer.press("Shift+Tab");
-  await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" })).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(composer).toHaveValue("Yes, add them");
   await expect(composer).toBeFocused();
   await expect(page.locator(".message.user")).toHaveCount(1);
 });
@@ -7344,15 +7324,17 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".message.answer").first()).toContainText("second line");
   });
 
-  test("a tap on the pen puts the suggested reply in the box, and the keyboard stays up (#1161)", async ({ page }) => {
+  test("a tap on a suggested reply puts it in the box, and the keyboard stays up (#1166)", async ({ page }) => {
     await logIn(page);
     await newChat(page);
     const composer = page.getByLabel("Message").first();
     await composer.fill("a weekend plan, please");
     await page.getByRole("button", { name: "Send" }).first().click();
-    await expect(page.locator(".composer-suggestion-text")).toHaveText("Yes, add them");
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Yes, add them" });
+    // A finger has no Tab key, so no chip shows one.
+    await expect(chip.locator("kbd")).toBeHidden();
     await composer.focus();
-    await page.getByRole("button", { name: "Edit the suggested reply: Yes, add them" }).tap();
+    await chip.tap();
     await expect(composer).toHaveValue("Yes, add them");
     await expect(page.locator(".message.user")).toHaveCount(1);
     await expect(composer).toBeFocused();

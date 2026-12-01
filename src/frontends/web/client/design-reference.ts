@@ -277,7 +277,7 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   check: "Done, setup",
   x: "Close, remove",
   file: "A file, a note",
-  pen: "Edit, rename, or edit a suggested reply in the message box",
+  pen: "Edit, rename",
   term: "A terminal, an engine",
   fork: "Fork a chat",
   branch: "A git branch",

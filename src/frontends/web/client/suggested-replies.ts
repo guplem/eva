@@ -1,6 +1,7 @@
 /**
- * The suggested replies of the message box (#1127). Eva ends an answer with `[[reply: <text>]]` lines,
- * and the empty box offers the first one in grey. Tab or a tap puts it in the box, so the person can polish it (#1161).
+ * The suggested replies of the message box (#1127). Eva ends an answer with `[[reply: <text>]]` lines, and the
+ * empty box shows them as chips above it (#1166). A tap on a chip, or Tab for the first one, puts the reply in the box,
+ * so the person can polish it (#1161).
  */
 import type { ChatKind } from "../../../shared/chat-kind.ts";
 import { extractFileMarkers } from "../../../shared/file-markers.ts";
@@ -68,11 +69,7 @@ export function fillsSuggestion(
   return state.shown && !state.mentionOpen;
 }
 
-/** The box shows the reply as a picture of text, so a screen reader gets it from this line. */
+/** The message box names the first reply and its key, so a screen reader user knows that Tab takes it. */
 export function suggestionHint(reply: string): string {
   return `Suggested reply: ${reply}. Press Tab to put it in the box.`;
-}
-
-export function moreRepliesLabel(count: number): string {
-  return `${String(count)} more suggested ${count === 1 ? "reply" : "replies"}`;
 }

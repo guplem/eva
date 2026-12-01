@@ -81,7 +81,7 @@ describe("the vault template", () => {
       "Life/Providers/AGENTS.md",
       "Methods/.gitkeep",
       "Principles/.gitkeep",
-      "Projects/.gitkeep",
+      "Projects/AGENTS.md",
       "README.md",
       "Toolbox/.gitkeep",
     ]);
@@ -178,12 +178,15 @@ describe("the vault template", () => {
     expect(map).not.toContain("pinned:");
   });
 
-  test("the agent map says apart whether the person works on a project and whether they use it (#859)", () => {
-    const map = vaultTemplateFiles(answers)["AGENTS.md"] ?? "";
-    expect(map).toContain("status: active # active, paused or closed\nin-use: true # optional");
-    expect(map).toContain("`in-use: true` says that the person uses the project now, whatever its status");
-    expect(map).not.toContain("Never add a second status field.");
-    expect(map).not.toContain("status `idea`");
+  test("the project rules say apart whether the person works on a project and whether they use it (#859)", () => {
+    const files = vaultTemplateFiles(answers);
+    const projects = files["Projects/AGENTS.md"] ?? "";
+    expect(projects).toContain("status: active # active, paused or closed\nin-use: true # optional");
+    expect(projects).toContain("**`in-use: true`** says that the person uses the project now, whatever its status");
+    for (const text of [files["AGENTS.md"] ?? "", projects]) {
+      expect(text).not.toContain("Never add a second status field.");
+      expect(text).not.toContain("status `idea`");
+    }
   });
 
   test("the agent map tells the agent to list Principles/ and Methods/ before it acts, never to grep them (#851)", () => {
@@ -220,9 +223,9 @@ describe("the vault template", () => {
     expect(files["Life/Inventory/AGENTS.md"]).toContain(
       "**Closing:** when the person sells it, loses it, throws it away or ends its contract",
     );
-    expect(files["AGENTS.md"]).toContain(
-      "in the person's password manager, or on paper. _Where a secret goes_ says which.",
-    );
+    // The secret rules live once, in _Where a secret goes_, and no other bullet repeats them.
+    expect(files["AGENTS.md"]).toContain("**Where a secret goes.**");
+    expect(files["AGENTS.md"]).not.toContain("- **Secrets** live only in encrypted secret files");
   });
 
   test("a provider has its own folder, apart from the people behind it, and a place to visit goes to the maps app (#934)", () => {
@@ -381,15 +384,16 @@ describe("the vault template", () => {
   test("a project links its list in the task app, and the task app picks what to do now (#1093)", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
+    const projects = files["Projects/AGENTS.md"] ?? "";
     // The key names the role, not the kind of item: a list can hold habits or ideas too.
     // The key names the list, not the app: `task-app` alone read as "which app" (#1143).
-    expect(map).toContain("task-app-list: https://example.com/lists/example-app # optional");
-    expect(map).toContain("- **`task-app-list`** is the web link to the project's own list in the task app");
-    expect(map).toContain("go to its list in the task app when `task-app-list` names one.");
-    expect(map).not.toMatch(/task-app(?!-list)/);
-    expect(map).toContain("**Things still to do for a project,**");
+    expect(projects).toContain("task-app-list: https://example.com/lists/example-app # optional");
+    expect(projects).toContain("- **`task-app-list`** is the web link to the project's own list in the task app");
+    expect(projects).toContain("go to its list in the task app when `task-app-list` names one.");
+    for (const text of [map, projects]) expect(text).not.toMatch(/task-app(?!-list)/);
+    expect(projects).toContain("**Things still to do for a project,**");
     // A repository keeps its own place for code work, such as its GitHub issues.
-    expect(map).toContain("The work on a repository's code goes where that repository's own `AGENTS.md` says");
+    expect(projects).toContain("The work on a repository's code goes where that repository's own `AGENTS.md` says");
     expect(map).toContain("**When the person asks what to do now,**");
   });
 
@@ -397,27 +401,26 @@ describe("the vault template", () => {
     const map = vaultTemplateFiles(answers)["AGENTS.md"] ?? "";
     // The person knows their app: a picking app, a plain list, or none.
     expect(map).toContain("| What chooses the next thing to do | not set |");
-    expect(map).toContain("_Personal rules_ says what chooses the next thing to do: the task app or Eva.");
-    expect(map).toContain("- **When the task app chooses,** ask it for one thing that fits that time");
+    // One goal for every app: the thing that fits best now, with the tools at hand.
+    expect(map).toContain("find the one thing that fits best right now, with the tools at hand");
+    // Few apps can pick a thing for a stretch of time, so Eva uses that only when the app has it.
+    expect(map).toContain("When _Personal rules_ says that the task app chooses, and the app has its own way to pick");
     expect(map).toContain("Never rank its answer, and never replace it, by your own judgement.");
-    // A project's next step comes from the project's own list.
-    expect(map).toContain("ask the task app for the next thing of the project's own list, which `task-app-list` names");
     // Without a picking app, the steps of a case live only in the case file, so Eva reads them there.
-    expect(map).toContain(
-      "- **When Eva chooses,** read the things of the task app and the current step of each open case",
-    );
-    // The preference is a ranking, so it holds only when Eva chooses (it held in both cases since #1093).
-    expect(map).toContain("prefer the things of `active` projects to the things of `paused` ones.");
-    expect(map).not.toContain("In both cases, prefer");
-    // A general question uses only the personal lists. A project's list counts only when the person asks about it (#1147).
-    expect(map).toContain("Leave out each list that a project's `task-app-list` links.");
-    expect(map).toContain("A project's list counts only when the person asks about that project.");
+    expect(map).toContain("read the things of those lists and the current step of each open case");
+    expect(map).toContain("then the things of `active` projects before the things of `paused` ones.");
+    // The context of the moment decides which lists count, such as a project's list when the chat is about it.
+    expect(map).toContain("Look only in the lists of the task app that fit the moment");
+    expect(map).toContain("fits when the chat or the calendar is about that project");
   });
 
   test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
     expect(map).toContain("| A reminder on a given day | The reminder app |");
+    // Each word names one kind of thing, so the agent never puts a dated reminder in the task app.
+    expect(map).toContain("**A task** is something to do when there is time, at no set moment.");
+    expect(map).toContain("**A reminder** is something to remember or to do on a given day or at a given time.");
     expect(map).toContain("| The reminder app | not set |");
     // A task app that chooses answers only when asked, so it never reminds of a day.
     expect(map).toContain("**A thing to do with a due day**");
@@ -427,9 +430,12 @@ describe("the vault template", () => {
     );
     // With a plain list app, a step lives only in the case file, so the rule must not send it to the task app.
     expect(map).toContain("When the thing is also a task in the task app, the due day is the deadline of that task.");
-    expect(map).toContain('It gets a dated reminder, as the rule "A thing to do with a due day" says.');
+    expect(files["Projects/AGENTS.md"]).toContain(
+      'It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.',
+    );
     // A project's list in the task app holds its things to do, but not a reminder on a day.
     expect(map).toContain("A reminder on a given day always goes to the reminder app.");
+    expect(files["Projects/AGENTS.md"]).toContain("A reminder on a given day always goes to the reminder app.");
     // No rule still sends a dated reminder to the task app.
     expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
     expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");

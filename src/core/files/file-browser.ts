@@ -535,7 +535,9 @@ function isLayoutEntry(parts: readonly string[]): boolean {
   const lower = parts.map((part) => part.toLowerCase());
   if (lower.length === 1) return lower[0] === ".eva" || lower[0] === "projects";
   if (lower[0] !== "projects") return false;
-  return lower.length === 2 || (lower[2] === "repos" && lower.length <= 4);
+  // A note right in `Projects/`, such as its `AGENTS.md`, is the person's file, not a project folder.
+  if (lower.length === 2) return !(lower[1] ?? "").endsWith(".md");
+  return lower[2] === "repos" && lower.length <= 4;
 }
 
 /** True for any entry at `path`, a broken link too. */

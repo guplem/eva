@@ -32,6 +32,7 @@ import providersRulesFile from "../../../templates/vault/Life/Providers/AGENTS.m
 import periodsRulesFile from "../../../templates/vault/Life/Periods/AGENTS.md" with { type: "text" };
 import healthRulesFile from "../../../templates/vault/Life/Health/AGENTS.md" with { type: "text" };
 import diaryRulesFile from "../../../templates/vault/Life/Diary/AGENTS.md" with { type: "text" };
+import projectsRulesFile from "../../../templates/vault/Projects/AGENTS.md" with { type: "text" };
 
 /**
  * The person's rules for Eva as a new vault gets them. They hold no setup answer, so the settings
@@ -52,10 +53,11 @@ export const templateParts: Readonly<Record<string, string>> = {
 };
 
 /**
- * The rules of each folder in `Life/`. Only a new vault gets them: they are no template parts, so an
+ * The rules of `Projects/` and of each folder in `Life/`. Only a new vault gets them: they are no template parts, so an
  * Eva update never adds a `Life/` folder to an old vault. The vault upgrade carries later changes (#773).
  */
-const lifeRules: Readonly<Record<string, string>> = {
+const folderRules: Readonly<Record<string, string>> = {
+  "Projects/AGENTS.md": projectsRulesFile,
   "Life/Cases/AGENTS.md": casesRulesFile,
   "Life/Inventory/AGENTS.md": inventoryRulesFile,
   "Life/People/AGENTS.md": peopleRulesFile,
@@ -76,7 +78,7 @@ export const upgradeTemplateTexts: Readonly<Record<string, string>> = {
   ".eva/assistant.md": assistantFile,
   "Life/About me.md": aboutFile,
   "Life/Health/Allergies and Diet.md": allergiesFile,
-  ...lifeRules,
+  ...folderRules,
 };
 
 export interface VaultTemplateAnswers {
@@ -122,7 +124,7 @@ export function vaultTemplateFiles(answers: VaultTemplateAnswers, now: Date = ne
     ".eva/assistant.md": defaultAssistantRules,
     "Life/About me.md": fill(aboutFile),
     "Life/Health/Allergies and Diet.md": allergiesFile,
-    ...lifeRules,
+    ...folderRules,
     // The newest version of the vault-upgrade CHANGELOG, so a new vault shows no upgrade (#773).
     ".eva/vault-structure.json": newVaultStructureFile(),
     ".eva/schedules.json": JSON.stringify({ version: 1, schedules: [] }, null, 2) + "\n",

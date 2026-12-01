@@ -43,7 +43,7 @@ Each schedule is one object in `schedules`:
   "at": "07:30",
   "days": ["mon", "tue", "wed", "thu", "fri"],
   "text": "Drink water. Check the calendar.",
-  "file": "Toolbox/morning-checklist.md",
+  "file": "Projects/2025-03-02-1015-example-app/checklist.md",
   "prompt": "Summarize my calendar for today.",
   "model": "haiku"
 }

@@ -15,11 +15,9 @@ description: Save or fix a basic fact about the person in the header of Life/Abo
 - **A fact with a field in the table below** goes in the header.
 - **Every other fact has its own place:**
   - The answer language, the time zone, the units, the clock and the first day of the week are Eva settings. The person sets them in Eva's Settings, under Personalize, or with `eva settings set`, such as `eva settings set clock 12h`. Never write them in the note.
-  - Diet and allergies go to `Life/Health/Allergies and Diet.md`.
-  - Sleep goes to a note in `Life/Health/`.
-  - A person close to them goes to `Life/People/<Full Name>/Person.md`. A birthday lives in the contacts app, linked from that note.
-  - A long story goes in a note under `Life/`, where `AGENTS.md` says.
-- **When that note does not exist yet,** create it. A new `Life/Health/Allergies and Diet.md` starts with a header that holds `pinned: full` and a `summary:` line of the allergies and the diet, so Eva sees them in every Assistant chat.
+  - Diet, allergies, sleep, a person close to them and a long story each go where `AGENTS.md` says.
+  - A birthday of another person lives in the contacts app, linked from that person's note.
+- **When that note does not exist yet,** create it. A new note of allergies and diet starts with a header that holds `pinned: full` and a `summary:` line of the allergies and the diet, so Eva sees them in every Assistant chat.
 
 ## 2. Write the field
 
@@ -76,24 +74,10 @@ lastLocation:
 
 Put a time in quotes, such as `"07:30"`, so YAML keeps it as text.
 
-## 4. Old fields
-
-An older header can still hold `sleep`, `people`, `dates`, `diet` and `allergies`. The vault upgrade moves them with the person. Until then:
-
-- Keep them and their values. Never add one, and never fill an empty one: a new fact goes to its own place (step 1).
-- When one already holds a value and the person changes it or adds to it, write the change in that field, so the topic keeps one home. Such as a partner's birthday in `people`, an allergy that is gone, or one more allergy beside the listed ones.
-- Their forms: `sleep` has `from` and `to` as `HH:mm`. `people` is a list, each with `name`, `relation` and maybe `birthDate`. `dates` is a list, each with `name` and `date` as `YYYY-MM-DD`. `diet` and `allergies` are lists of text.
-
-An older header can also hold `nickname`, a top-level `region` and `hemisphere`, and `work` as one map with no list. Eva's code still reads them until the vault upgrade. When the person changes one of these facts, write it in its new form, and remove the old field:
-
-- Write a new name in `aliases`, and move the `nickname` into that list.
-- Write a new home in `places.home` with its `region`. Remove the top-level `region`. Remove `hemisphere` once `places.home` has `lat`: an old `hemisphere` wins over the one that Eva finds from `lat`.
-- Write a change of job as a `work` list, with the old map as its first item when that job is still open.
-
-## 5. Tell the person
+## 4. Tell the person
 
 Say in one line what you saved and where, such as "Saved: your birthday is 14 May." Eva's autosave commits the note, so never commit it yourself.
 
-## 6. Fix a problem
+## 5. Fix a problem
 
-Before the person's text, a message can have a line that starts with `[Life/About me.md has problems:`. Fix each field that the line names to the form in the table, or to its old form (step 4). When the line says that a field is an Eva setting now, read the setting with `eva settings get`. When it is not set, set it with `eva settings set`. When it holds another value, tell the person where the field belongs now, and ask which value is right before you change the setting. Then remove the field. When you cannot tell the right value, ask the person, and leave the field empty until they answer.
+Before the person's text, a message can have a line that starts with `[Life/About me.md has problems:`. Fix each field that the line names to the form in the table. When the line says that a field is an Eva setting now, read the setting with `eva settings get`. When it is not set, set it with `eva settings set`. When it holds another value, tell the person where the field belongs now, and ask which value is right before you change the setting. Then remove the field. When you cannot tell the right value, ask the person, and leave the field empty until they answer.

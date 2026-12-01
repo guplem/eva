@@ -10,14 +10,15 @@ Each kind of rule has one home. Pick the home, write the rule there, and tell th
 ## 1. Pick the home
 
 - **How Eva behaves and talks,** such as the length of an answer, the tone, or when to ask a question: `.eva/assistant.md`. Put the rule in the section that fits it, such as `## Style` or `## Behaviour`.
-- **Where things go,** such as a folder for a kind of note, a name form, or the app that takes a kind of item: the `## Personal rules` section of the root `AGENTS.md`. A rule there wins over every `AGENTS.md` in the vault, the rules of each `Life/` folder too. A vault upgrade never changes that section, so the rule stays.
+- **Where things go,** such as a folder for a kind of note, a name form, or the app that takes a kind of item: the `## Personal rules` section of the root `AGENTS.md`. A rule there wins over every `AGENTS.md` in the vault, the rules of each folder too. A vault upgrade never changes that section, so the rule stays.
 - **A rule for one project:** that project's `AGENTS.md`, in `Projects/<id>/`.
+- **How chats are named:** `.eva/settings/chat-names.md`.
 - **The answer language, the time zone, the units, the clock or the first day of the week:** a setting, never a rule in a file. See step 3.
 
 ## 2. Write the rule
 
+- Before you write, search for the rule. When the new rule contradicts an old one, replace the old one. Never keep both.
 - Write it as one short, plain sentence.
-- When the root `AGENTS.md` has no `## Personal rules` section, as in an older vault, add that section at the end of the file. Then write the rule there.
 - Keep every other line of the file as it is.
 
 ## 3. Change a format setting

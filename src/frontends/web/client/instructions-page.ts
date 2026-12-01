@@ -4,7 +4,7 @@
  * The client cannot read the core's lists of these files, which use the file system, so a test
  * checks that this list holds each rule file of the vault template and each of Eva's skills.
  */
-import basePrompt from "../../../core/modes/assistant-base-prompt.md" with { type: "text" };
+import { assistantBasePrompt } from "../../../core/modes/assistant-base-prompt.ts";
 import vaultMap from "../../../../templates/vault/AGENTS.md" with { type: "text" };
 import assistantRules from "../../../../templates/vault/.eva/assistant.md" with { type: "text" };
 import evaFolderRules from "../../../../templates/vault/.eva/AGENTS.md" with { type: "text" };
@@ -100,8 +100,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
     path: "src/core/modes/assistant-base-prompt.md",
     title: "Eva's base prompt",
     when: "Eva's code sends it with every chat, as the chat's main instructions.",
-    // As the core does, so a fork names its own repository.
-    markdown: basePrompt.replaceAll("{{evaRepository}}", evaRepository),
+    markdown: assistantBasePrompt,
   },
   {
     moment: "always",

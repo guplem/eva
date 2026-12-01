@@ -4646,6 +4646,22 @@ test("the nav visor names the approval that waits, and a tap opens the home page
   await expect(visor).toHaveClass(/e-firm/, { timeout: 5000 });
 });
 
+test("the home greeting shows the face of the nav visor and says its state (#1178)", async ({ page }) => {
+  await page.clock.setFixedTime(ordinaryDay);
+  await showNoWidgets(page);
+  await page.route("**/api/approvals", (route) =>
+    route.fulfill({ json: [{ requestId: "r1", sessionId: "s1", toolName: "Bash", summary: "ls" }] }),
+  );
+  await logIn(page);
+  await page.getByRole("navigation", { name: "Main" }).locator(".main-nav-visor").click();
+  await expect(page).toHaveURL(/#\/home$/);
+  const greeting = page.locator(".new-chat");
+  await expect(greeting.getByRole("heading", { level: 2 })).toHaveText(/^Good (morning|afternoon|evening)\.$/);
+  await expect(greeting).toContainText("1 approval waits for you.");
+  await expect(greeting).not.toContainText("How can I help today?");
+  await expect(greeting.locator(".mk.e-firm")).toBeVisible();
+});
+
 test("the visor opens the home page from a chat, and the home page has a bell and, on a phone, a gear (#761)", async ({
   page,
 }) => {

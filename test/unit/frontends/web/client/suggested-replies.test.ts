@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   chatReplies,
-  moreRepliesLabel,
   fillsSuggestion,
   shownReplies,
   suggestionHint,
@@ -82,10 +81,5 @@ describe("fillsSuggestion", () => {
 describe("the words of a suggestion", () => {
   test("a hint for a screen reader names the reply and the key", () => {
     expect(suggestionHint("Yes")).toBe("Suggested reply: Yes. Press Tab to put it in the box.");
-  });
-
-  test("the more button counts the other replies", () => {
-    expect(moreRepliesLabel(1)).toBe("1 more suggested reply");
-    expect(moreRepliesLabel(3)).toBe("3 more suggested replies");
   });
 });

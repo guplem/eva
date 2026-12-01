@@ -56,7 +56,7 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
-import { fillsSuggestion, moreRepliesLabel, shownReplies, suggestionHint } from "./suggested-replies.ts";
+import { fillsSuggestion, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "./new-chat.ts";
 import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
@@ -529,6 +529,29 @@ export function Composer({
     <div className="composer">
       {mentions.menu}
       {above}
+      {suggestion !== undefined && (
+        <div className="composer-replies" role="group" aria-label="Suggested replies">
+          {replies.map((reply, index) => (
+            <button
+              key={reply}
+              type="button"
+              className={index === 0 ? "chip composer-reply first" : "chip composer-reply"}
+              onPointerDown={keepFocus}
+              onClick={() => fillReply(reply)}
+            >
+              <span>{reply}</span>
+              {/* The first reply is the most likely one, so Tab in the empty box takes it. */}
+              {index === 0 && <kbd aria-hidden="true">Tab</kbd>}
+            </button>
+          ))}
+        </div>
+      )}
+      {suggestion !== undefined && (
+        // Only the message box reads this hint, so it stays out of the group of chips.
+        <span id={hintId} className="visually-hidden">
+          {suggestionHint(suggestion)}
+        </span>
+      )}
       <div
         ref={shell}
         className={[
@@ -604,49 +627,13 @@ export function Composer({
             />
           )}
           <div className="composer-field">
-            {suggestion !== undefined && (
-              // Before the text in the page order, so Shift+Tab from the box reaches these buttons.
-              <div className="composer-suggestion">
-                <span className="composer-suggestion-text" aria-hidden="true">
-                  {suggestion}
-                </span>
-                <button
-                  type="button"
-                  className="composer-suggestion-fill"
-                  aria-label={`Edit the suggested reply: ${suggestion}`}
-                  data-tooltip="Edit this reply (Tab)"
-                  onPointerDown={keepFocus}
-                  onClick={() => fillReply(suggestion)}
-                >
-                  <Icon name="pen" />
-                  <kbd aria-hidden="true">Tab</kbd>
-                </button>
-                {replies.length > 1 && (
-                  <MenuButton
-                    className="chip composer-suggestion-more"
-                    name={moreRepliesLabel(replies.length - 1)}
-                    label="Suggested replies"
-                    fromStart
-                    above
-                    keepFocus
-                    items={replies.map((reply) => ({ label: reply, onChoose: () => fillReply(reply) }))}
-                  >
-                    +{replies.length - 1}
-                  </MenuButton>
-                )}
-                <span id={hintId} className="visually-hidden">
-                  {suggestionHint(suggestion)}
-                </span>
-              </div>
-            )}
             <textarea
               ref={box}
               className={height.share === null ? undefined : "resized"}
               style={textStyle}
               aria-label="Message"
               aria-describedby={block !== null ? lineId : suggestion === undefined ? undefined : hintId}
-              // The suggestion takes the place of the placeholder, in the same grey.
-              placeholder={block !== null ? "Eva cannot answer yet" : suggestion === undefined ? placeholder : ""}
+              placeholder={block !== null ? "Eva cannot answer yet" : placeholder}
               rows={1}
               disabled={block !== null}
               // The answer of a text action takes the place of the text, so an edit meanwhile would be lost.

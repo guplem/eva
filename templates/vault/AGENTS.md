@@ -65,6 +65,8 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | A place to visit some day, such as a restaurant to try or a city to see | The maps app |
 | A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN | The password manager |
 
+**A task** is something to do when there is time, at no set moment. **A reminder** is something to remember or to do on a given day or at a given time.
+
 **Link what lives outside.** When something outside belongs to a note, put its link in that note, such as the cloud drive folder of a case. Never copy its content. A note must lead to everything about its subject.
 
 **When the person asks what to do now,** find in the calendar the free time before their next event. Ask how much time they have only when the calendar leaves it unclear. _Personal rules_ says what chooses the next thing to do: the task app or Eva. Leave out each list that a project's `task-app-list` links. A project's list counts only when the person asks about that project.

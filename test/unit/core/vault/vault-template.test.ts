@@ -422,6 +422,9 @@ describe("the vault template", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
     expect(map).toContain("| A reminder on a given day | The reminder app |");
+    // Each word names one kind of thing, so the agent never puts a dated reminder in the task app.
+    expect(map).toContain("**A task** is something to do when there is time, at no set moment.");
+    expect(map).toContain("**A reminder** is something to remember or to do on a given day or at a given time.");
     expect(map).toContain("| The reminder app | not set |");
     // A task app that chooses answers only when asked, so it never reminds of a day.
     expect(map).toContain("**A thing to do with a due day**");

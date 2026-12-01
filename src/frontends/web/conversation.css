@@ -1259,7 +1259,7 @@ button.ghost .icon {
   padding: 14px;
   border-radius: var(--radius-card);
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--menu-shadow);
   font-size: 13px;
 }
 

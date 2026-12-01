@@ -130,6 +130,10 @@
   --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
   /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
   --shadow-room: 36px;
+  /* A menu floats over cards of the same white, so a faint ring and a close shadow draw its edge. */
+  --menu-shadow:
+    0 0 0 1px oklch(0.4 0.05 var(--h) / 0.08), 0 2px 6px oklch(0.4 0.05 var(--h) / 0.08),
+    0 14px 36px -6px oklch(0.4 0.05 var(--h) / 0.2);
   --scrim: oklch(0.25 0.03 var(--h) / 0.32);
   --main-gradient: radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%);
   --button-glow: 0 6px 18px -6px var(--glow);
@@ -203,6 +207,8 @@
     --type-pink: oklch(0.78 0.15 350);
     /* A shadow does not show on a dark ground, so dark surfaces get a ring too. */
     --shadow: 0 0 0 1px var(--line), 0 12px 30px oklch(0 0 0 / 0.4);
+    /* A menu floats over cards in --panel, so its ring is a step lighter than --line. */
+    --menu-shadow: 0 0 0 1px oklch(0.36 0.025 var(--h)), 0 16px 40px -8px oklch(0 0 0 / 0.55);
     --scrim: oklch(0.05 0.01 var(--h) / 0.55);
     /* A dark pearl: a white one would glare on the dark box. Its icon glows a little, as the eyes do. */
     --send-fill: radial-gradient(circle at 50% 28%, oklch(0.4 0.025 var(--h)), oklch(0.3 0.022 var(--h)) 85%);
@@ -245,6 +251,7 @@
   --type-violet: oklch(0.76 0.15 300);
   --type-pink: oklch(0.78 0.15 350);
   --shadow: 0 0 0 1px var(--line), 0 12px 30px oklch(0 0 0 / 0.4);
+  --menu-shadow: 0 0 0 1px oklch(0.36 0.025 var(--h)), 0 16px 40px -8px oklch(0 0 0 / 0.55);
   --scrim: oklch(0.05 0.01 var(--h) / 0.55);
   --send-fill: radial-gradient(circle at 50% 28%, oklch(0.4 0.025 var(--h)), oklch(0.3 0.022 var(--h)) 85%);
   --send-shadow: inset 0 0 0 1px oklch(0.5 0.03 var(--h) / 0.6), 0 6px 14px -6px oklch(0 0 0 / 0.6);
@@ -3708,7 +3715,7 @@ button.small {
   padding: var(--space-1);
   border-radius: var(--radius-input);
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--menu-shadow);
   /* A fade only. menu-place.ts measures the menu, and a move would also delay a click on it. */
   animation: fade-in var(--dur-fast) var(--ease-out);
 }

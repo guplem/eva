@@ -121,7 +121,11 @@
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
-  scrollbar-width: none;
+}
+
+/* Firefox reads its own rule in the pearl scrollbar rules of styles.css. */
+.files-favorites ul::-webkit-scrollbar {
+  display: none;
 }
 
 .files-favorites li {
@@ -655,8 +659,11 @@ a.files-entry[aria-current="true"] {
     min-width: 0;
     display: flex;
     overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
+  }
+
+  .files-trail::-webkit-scrollbar {
+    display: none;
   }
 
   .files-trail .files-crumb {

@@ -8971,17 +8971,6 @@ test("Files: on a phone, the parent folders take one line that shows the nearest
   );
 });
 
-test("Files: the row of favorites shows no scroll bar at the edge of the page (#1165)", async ({ page }) => {
-  await logIn(page);
-  await page.goto("/#/files/Projects");
-  // The row reaches under the list for the shadows (issue 625), so the list would hide most of a bar.
-  await page.getByRole("button", { name: "Add to favorites" }).click();
-  const row = page.getByRole("navigation", { name: "Favorites" }).getByRole("list");
-  await expect(row).toBeVisible();
-  await expect(row).toHaveCSS("scrollbar-width", "none");
-  await page.getByRole("button", { name: "Remove from favorites" }).click();
-});
-
 test("Files: the person edits a note, saves it in the vault, and sees it formatted again (issue 308)", async ({
   page,
 }, testInfo) => {

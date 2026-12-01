@@ -242,6 +242,8 @@ This needs git 2.38 or newer on the computer with the conflict. With an older gi
 
 The vault structure is how the folders and notes of your vault are organized. `.eva/vault-structure.json` records its version. A vault with no record follows version 2. An Eva update never changes the structure of your vault: it only tells you that a new one exists. The notification center shows a warning until you mark it as read or update the vault, and your phone gets one message. Its **Open Settings** button opens the card below. The first new Assistant chat after it can mention it too.
 
+Eva reads a few places at fixed paths: `.eva/`, `Projects/`, `Life/About me.md`, `Life/Cases/`, `Life/Periods/`, `Life/People/`, `Life/Inventory/` and `Life/Pets/`. Keep them where they are. You can move or rename any other folder: the vault's `AGENTS.md` says where each one is, and Eva follows it.
+
 **Settings > Vault and sync > Vault structure** shows your version, the newest one, and what changes. To upgrade, press **Update the vault** there or under the Telegram message, or ask the Assistant. Only the hub upgrades the vault, and only with the automatic sync on. Eva's `vault-upgrade` skill then works with you, in one chat:
 
 1. It reads your vault and plans each move, with no change yet.

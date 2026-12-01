@@ -136,7 +136,7 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - Never loses a change. On a conflict, Eva stops the pushes and asks you to pick a version. See [Vault conflicts](reference.md#vault-conflicts).
 - Leaves out a file that looks like a secret, and tells you. See [Encrypted files](reference.md#encrypted-files).
 
-**The vault layout is a contract.** A project is `Projects/YYYY-MM-DD-HHmm-name/`. Its clones are in `repos/clone-<n>/<repo>/`. Eva's own files are in `.eva/`, such as the hub claim, the schedules and the vault settings.
+**The vault layout is a contract.** A project is `Projects/YYYY-MM-DD-HHmm-name/`. Its clones are in `repos/clone-<n>/<repo>/`. Eva's own files are in `.eva/`, such as the hub claim, the schedules and the vault settings. The code also reads `Life/About me.md` and the folders of `lifeKindPlaces` (`src/shared/life-kinds.ts`) at fixed paths. Every other folder belongs to the vault's map, `AGENTS.md`. So Eva's prompt and skills name only these fixed places, and a test checks it.
 
 **The Start menu on Windows.** Windows Search reads no `.gitignore`, so Eva gives it one exclude rule for each entry that git ignores, each `.git` folder and each secret file. A PowerShell script, `src/core/files/windows-search.ps1`, changes the rules with no administrator rights. Its save can hang for hours, so it runs in a child process with a one-minute timeout, and saves only after a change. When git cannot list the ignored files, Eva keeps the old rules, so a secret file never enters the index.
 

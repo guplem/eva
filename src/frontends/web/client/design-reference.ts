@@ -274,6 +274,8 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   search: "Search",
   send: "Send a message",
   clip: "Attach a file",
+  camera: "Take a photo to attach",
+  image: "A photo or a video from the gallery",
   check: "Done, setup",
   x: "Close, remove",
   file: "A file, a note",

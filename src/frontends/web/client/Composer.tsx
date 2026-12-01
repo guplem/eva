@@ -13,8 +13,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
@@ -46,7 +48,8 @@ import {
 } from "./conversation-parts.ts";
 import { ColumnDivider } from "./ColumnDivider.tsx";
 import { composerHeightRange, heightShare, readComposerHeight, saveComposerHeight } from "./composer-height.ts";
-import { autoTextHeight, foldsToOneRow } from "./composer-layout.ts";
+import { autoTextHeight, foldsToOneRow, plusMenuHeight } from "./composer-layout.ts";
+import { menuMargin } from "./menu-place.ts";
 import { playCue } from "./cues.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
@@ -211,6 +214,8 @@ export function Composer({
   // A chat in a clone keeps its files in the clone, so the core needs the chat with each upload (#706).
   const files = useAttachments(session.mode === "project" ? (session.id ?? null) : null);
   const picker = useRef<HTMLInputElement>(null);
+  const cameraPicker = useRef<HTMLInputElement>(null);
+  const photoPicker = useRef<HTMLInputElement>(null);
   const heardText = useRef(false);
   // The box can show another chat when Eva hears the note, so the text goes to the chat of the newest render.
   const hear = useRef((_heard: string): void => undefined);
@@ -434,16 +439,30 @@ export function Composer({
           onPrompt: insertPrompt,
         })
       : [];
+  const pickFiles = (event: ChangeEvent<HTMLInputElement>): void => {
+    files.add([...(event.target.files ?? [])]);
+    // The same file can be picked again after the person removes it.
+    event.target.value = "";
+  };
   // The + menu holds every setting of the row, so a folded box loses none of them.
   const plusActions: MenuItem[] = [
     ...(canAttach
       ? [
+          // A file input with no type shows Android's own chooser, which has no gallery. So each source opens
+          // its own input, as in the phone's own apps (#1164).
           {
-            label: "Attach a file",
-            icon: "clip" as const,
+            label: "Camera",
+            icon: "camera" as const,
             disabled: !takesFiles,
-            onChoose: () => picker.current?.click(),
+            onChoose: () => cameraPicker.current?.click(),
           },
+          {
+            label: "Photos",
+            icon: "image" as const,
+            disabled: !takesFiles,
+            onChoose: () => photoPicker.current?.click(),
+          },
+          { label: "Files", icon: "file" as const, disabled: !takesFiles, onChoose: () => picker.current?.click() },
         ]
       : []),
     ...textActions.map((item) => (rewriting === null ? item : { ...item, disabled: true })),
@@ -569,17 +588,9 @@ export function Composer({
             <Icon name={expanded ? "shrink" : "expand"} />
           </button>
         )}
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            files.add([...(event.target.files ?? [])]);
-            // The same file can be picked again after the person removes it.
-            event.target.value = "";
-          }}
-        />
+        <input ref={picker} type="file" multiple hidden onChange={pickFiles} />
+        <input ref={cameraPicker} type="file" accept="image/*" capture="environment" hidden onChange={pickFiles} />
+        <input ref={photoPicker} type="file" accept="image/*,video/*" multiple hidden onChange={pickFiles} />
         <div className="composer-line">
           {folded && (
             <EngineChip
@@ -808,6 +819,24 @@ function EngineChip({
   const [savingCount, setSaving] = useState(0);
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [menuHeight, setMenuHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || trigger !== "plus") return;
+    const measure = (): void => {
+      // The lower edge of the menu, not the + button: a folded box puts the menu above its row of files.
+      const edge = menu.current;
+      if (edge === null) return;
+      const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+      const roomAbove = edge.getBoundingClientRect().bottom - clipTop(edge) - menuMargin;
+      setMenuHeight(plusMenuHeight({ visibleHeight, roomAbove }));
+    };
+    measure();
+    // A phone keyboard that opens or closes moves the box, so the room changes.
+    const viewport = window.visualViewport ?? window;
+    viewport.addEventListener("resize", measure);
+    return () => viewport.removeEventListener("resize", measure);
+  }, [open, trigger]);
   const showError = useShowError();
   const lock = engineLock(session, running);
   const note = modelNote(session, running);
@@ -932,6 +961,8 @@ function EngineChip({
       {open && (
         <div
           className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
+          ref={menu}
+          style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
           role="dialog"
           aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}
           onPointerDown={(event) => {
@@ -941,9 +972,12 @@ function EngineChip({
           }}
         >
           {actions.length > 0 && (
-            <div className="menu composer-actions" role="group" aria-label="Actions">
-              <MenuItems items={actions} onChosen={() => setOpen(false)} />
-            </div>
+            <>
+              <div className="menu composer-actions" role="group" aria-label="Actions">
+                <MenuItems items={actions} divided onChosen={() => setOpen(false)} />
+              </div>
+              <hr className="menu-divider" />
+            </>
           )}
           {lock !== null ? (
             <p>{lock}</p>
@@ -983,6 +1017,14 @@ function EngineChip({
       )}
     </div>
   );
+}
+
+/** The top of the nearest part of the page that cuts what passes its edge, such as the scrolling chat. */
+function clipTop(element: HTMLElement): number {
+  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+    if (getComputedStyle(parent).overflow !== "visible") return Math.max(0, parent.getBoundingClientRect().top);
+  }
+  return 0;
 }
 
 /**

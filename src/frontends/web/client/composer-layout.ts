@@ -39,3 +39,18 @@ export function autoTextHeight(visibleHeight: number, lineHeight: number): numbe
   const lines = Number.isFinite(fit) ? Math.min(mostLines, Math.max(fewestLines, fit)) : fewestLines;
   return lines * line;
 }
+
+/** The share of the visible window that the + menu takes at most. */
+const plusMenuShare = 0.7;
+/** The + menu shows a few items even when the chat leaves less room above the box. */
+const plusMenuFewest = 120;
+
+/**
+ * The height of the + menu. The chat cuts what passes its top, so the menu stays inside `roomAbove`: the room between
+ * the top of the chat and the menu's lower edge. On a low phone window the header would hide the first items (#1164).
+ */
+export function plusMenuHeight(space: { visibleHeight: number; roomAbove: number }): number {
+  const share = Math.round(space.visibleHeight * plusMenuShare);
+  if (!Number.isFinite(space.roomAbove)) return share;
+  return Math.max(plusMenuFewest, Math.min(share, Math.floor(space.roomAbove)));
+}

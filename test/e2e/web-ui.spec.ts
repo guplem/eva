@@ -622,7 +622,21 @@ test("a short window folds the message box to one row, and + opens every setting
   await box.focus();
   await page.getByRole("button", { name: "Attach and settings" }).click();
   const menu = page.getByRole("dialog", { name: "Attach and settings" });
-  await expect(menu.getByRole("button", { name: "Attach a file" })).toBeVisible();
+  // Each source opens its own picker, so a phone opens the camera or the gallery directly (#1164).
+  for (const [name, accept, capture] of [
+    ["Camera", "image/*", "environment"],
+    ["Photos", "image/*,video/*", null],
+    ["Files", null, null],
+  ] as const) {
+    const chooser = page.waitForEvent("filechooser");
+    await menu.getByRole("button", { name }).click();
+    const input = (await chooser).element();
+    expect(await input.getAttribute("accept")).toBe(accept);
+    expect(await input.getAttribute("capture")).toBe(capture);
+    await page.getByRole("button", { name: "Attach and settings" }).click();
+  }
+  // A line separates each part of the menu: the sources, the text actions, the saved prompts and the engine.
+  await expect(menu.locator(".menu-divider")).not.toHaveCount(0);
   await expect(menu.getByRole("button", { name: "Polish" })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Model" })).toBeVisible();
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();
@@ -5377,7 +5391,7 @@ test("an attached file reaches the agent as its vault path, and a removed one do
 }) => {
   await logIn(page);
   await newChat(page);
-  const picker = page.locator(".composer input[type=file]");
+  const picker = page.locator(".composer input[type=file]:not([accept])");
   await picker.setInputFiles([
     { name: "receipt.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") },
     { name: "extra.txt", mimeType: "text/plain", buffer: Buffer.from("not this one") },
@@ -5512,7 +5526,7 @@ test("a refused file leaves the box and says why (issue 409)", async ({ page }) 
   await logIn(page);
   await newChat(page);
   await page
-    .locator(".composer input[type=file]")
+    .locator(".composer input[type=file]:not([accept])")
     .setInputFiles({ name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.from("too big") });
   await expect(page.getByRole("alert")).toContainText("Eva takes files up to 25 MB only.");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);

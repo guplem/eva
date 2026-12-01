@@ -64,10 +64,8 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("The `active` projects and the projects in use are in the pinned block");
   });
 
-  test("tells the agent of an older vault map never to write the old statuses (#859)", () => {
-    expect(assistantBasePrompt).toContain(
-      "An older vault map can still name the statuses `idea` and `in-use`. Never write them.",
-    );
+  test("names no old status: every vault uses the three statuses now, and Eva's code still reads an old one (#859)", () => {
+    expect(assistantBasePrompt).not.toContain("`idea`");
     expect(assistantBasePrompt).not.toContain("Never add a second status field.");
   });
 

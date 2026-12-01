@@ -980,7 +980,8 @@ button.ghost .icon {
 }
 
 /*
- * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit.
+ * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit,
+ * with the pearl scrollbar, so a mouse can reach the last chip too.
  * The negative margin and the padding keep the shadow of a chip uncut by the scroll.
  */
 .composer-replies {
@@ -989,11 +990,6 @@ button.ghost .icon {
   overflow-x: auto;
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) var(--space-1);
   padding: var(--space-1);
-  scrollbar-width: none;
-}
-
-.composer-replies::-webkit-scrollbar {
-  display: none;
 }
 
 /* A long reply wraps inside its chip, so it never shows cut (#1127). */

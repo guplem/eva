@@ -54,7 +54,6 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | An event at a fixed time | The calendar |
 | A task, or something to watch, read or try some day | The task app |
 | A reminder on a given day | The reminder app |
-| A list read on the phone many times a week, such as shopping | The notes app |
 | Someone else's phone, email, address or birthday | The contacts app |
 | A big file, or a group of files that holds one, such as a book, a long PDF, a video or the files of one video project | The cloud drive |
 | A scan of a document or a card needed in a hurry on a device without Eva, such as an ID or an insurance card | The cloud drive |
@@ -99,7 +98,7 @@ Then:
   2. Does the person use it to log in, to pay, or in a hurry away from Eva? This covers a login, the recovery codes of an account, a card PIN, a full card number, the Wi-Fi password and a door code. It goes to the password manager. With no password manager, it goes in a secret file, as question 3 says.
   3. Otherwise, it goes in a secret file beside its item or project, such as `Licence.secrets`: a licence key, a certificate, a wallet's seed phrase. A key that code reads goes in `.env.local`, never in a plain `.env`. With no item or project, ask the person where it goes.
 
-  Eva encrypts each secret file. Eva's vault password opens every secret file, so it never goes in one. It goes on paper with the recovery kit, and in the password manager. The note of the item or the project says where its secret is, such as "The Wi-Fi password is in the password manager." Never write the secret itself in a note or a notes app.
+  Eva encrypts each secret file. Eva's vault password opens every secret file, so it never goes in one. It goes on paper with the recovery kit, and in the password manager. The note of the item or the project says where its secret is, such as "The Wi-Fi password is in the password manager." Never write the secret itself in a note.
 - **When the person asks for something that breaks a rule,** name the rule and ask once. Their answer wins.
 - **Before deleting anything, confirm,** and offer to close it instead.
 
@@ -170,7 +169,6 @@ Each role of _Outside the vault_ uses this app. When a cell says "not set", ask 
 | --- | --- |
 | The calendar | not set |
 | The task app | not set |
-| The notes app | not set |
 | The contacts app | not set |
 | The cloud drive | not set |
 | The photos app | not set |

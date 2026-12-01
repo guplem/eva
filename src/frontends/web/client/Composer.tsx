@@ -13,8 +13,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
@@ -46,14 +48,15 @@ import {
 } from "./conversation-parts.ts";
 import { ColumnDivider } from "./ColumnDivider.tsx";
 import { composerHeightRange, heightShare, readComposerHeight, saveComposerHeight } from "./composer-height.ts";
-import { autoTextHeight, foldsToOneRow } from "./composer-layout.ts";
+import { autoTextHeight, foldsToOneRow, plusMenuHeight } from "./composer-layout.ts";
+import { menuMargin } from "./menu-place.ts";
 import { playCue } from "./cues.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
-import { fillsSuggestion, moreRepliesLabel, shownReplies, suggestionHint } from "./suggested-replies.ts";
+import { fillsSuggestion, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "./new-chat.ts";
 import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
@@ -211,6 +214,8 @@ export function Composer({
   // A chat in a clone keeps its files in the clone, so the core needs the chat with each upload (#706).
   const files = useAttachments(session.mode === "project" ? (session.id ?? null) : null);
   const picker = useRef<HTMLInputElement>(null);
+  const cameraPicker = useRef<HTMLInputElement>(null);
+  const photoPicker = useRef<HTMLInputElement>(null);
   const heardText = useRef(false);
   // The box can show another chat when Eva hears the note, so the text goes to the chat of the newest render.
   const hear = useRef((_heard: string): void => undefined);
@@ -434,16 +439,30 @@ export function Composer({
           onPrompt: insertPrompt,
         })
       : [];
+  const pickFiles = (event: ChangeEvent<HTMLInputElement>): void => {
+    files.add([...(event.target.files ?? [])]);
+    // The same file can be picked again after the person removes it.
+    event.target.value = "";
+  };
   // The + menu holds every setting of the row, so a folded box loses none of them.
   const plusActions: MenuItem[] = [
     ...(canAttach
       ? [
+          // A file input with no type shows Android's own chooser, which has no gallery. So each source opens
+          // its own input, as in the phone's own apps (#1164).
           {
-            label: "Attach a file",
-            icon: "clip" as const,
+            label: "Camera",
+            icon: "camera" as const,
             disabled: !takesFiles,
-            onChoose: () => picker.current?.click(),
+            onChoose: () => cameraPicker.current?.click(),
           },
+          {
+            label: "Photos",
+            icon: "image" as const,
+            disabled: !takesFiles,
+            onChoose: () => photoPicker.current?.click(),
+          },
+          { label: "Files", icon: "file" as const, disabled: !takesFiles, onChoose: () => picker.current?.click() },
         ]
       : []),
     ...textActions.map((item) => (rewriting === null ? item : { ...item, disabled: true })),
@@ -510,6 +529,29 @@ export function Composer({
     <div className="composer">
       {mentions.menu}
       {above}
+      {suggestion !== undefined && (
+        <div className="composer-replies" role="group" aria-label="Suggested replies">
+          {replies.map((reply, index) => (
+            <button
+              key={reply}
+              type="button"
+              className={index === 0 ? "chip composer-reply first" : "chip composer-reply"}
+              onPointerDown={keepFocus}
+              onClick={() => fillReply(reply)}
+            >
+              <span>{reply}</span>
+              {/* The first reply is the most likely one, so Tab in the empty box takes it. */}
+              {index === 0 && <kbd aria-hidden="true">Tab</kbd>}
+            </button>
+          ))}
+        </div>
+      )}
+      {suggestion !== undefined && (
+        // Only the message box reads this hint, so it stays out of the group of chips.
+        <span id={hintId} className="visually-hidden">
+          {suggestionHint(suggestion)}
+        </span>
+      )}
       <div
         ref={shell}
         className={[
@@ -569,17 +611,9 @@ export function Composer({
             <Icon name={expanded ? "shrink" : "expand"} />
           </button>
         )}
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            files.add([...(event.target.files ?? [])]);
-            // The same file can be picked again after the person removes it.
-            event.target.value = "";
-          }}
-        />
+        <input ref={picker} type="file" multiple hidden onChange={pickFiles} />
+        <input ref={cameraPicker} type="file" accept="image/*" capture="environment" hidden onChange={pickFiles} />
+        <input ref={photoPicker} type="file" accept="image/*,video/*" multiple hidden onChange={pickFiles} />
         <div className="composer-line">
           {folded && (
             <EngineChip
@@ -593,49 +627,13 @@ export function Composer({
             />
           )}
           <div className="composer-field">
-            {suggestion !== undefined && (
-              // Before the text in the page order, so Shift+Tab from the box reaches these buttons.
-              <div className="composer-suggestion">
-                <span className="composer-suggestion-text" aria-hidden="true">
-                  {suggestion}
-                </span>
-                <button
-                  type="button"
-                  className="composer-suggestion-fill"
-                  aria-label={`Edit the suggested reply: ${suggestion}`}
-                  data-tooltip="Edit this reply (Tab)"
-                  onPointerDown={keepFocus}
-                  onClick={() => fillReply(suggestion)}
-                >
-                  <Icon name="pen" />
-                  <kbd aria-hidden="true">Tab</kbd>
-                </button>
-                {replies.length > 1 && (
-                  <MenuButton
-                    className="chip composer-suggestion-more"
-                    name={moreRepliesLabel(replies.length - 1)}
-                    label="Suggested replies"
-                    fromStart
-                    above
-                    keepFocus
-                    items={replies.map((reply) => ({ label: reply, onChoose: () => fillReply(reply) }))}
-                  >
-                    +{replies.length - 1}
-                  </MenuButton>
-                )}
-                <span id={hintId} className="visually-hidden">
-                  {suggestionHint(suggestion)}
-                </span>
-              </div>
-            )}
             <textarea
               ref={box}
               className={height.share === null ? undefined : "resized"}
               style={textStyle}
               aria-label="Message"
               aria-describedby={block !== null ? lineId : suggestion === undefined ? undefined : hintId}
-              // The suggestion takes the place of the placeholder, in the same grey.
-              placeholder={block !== null ? "Eva cannot answer yet" : suggestion === undefined ? placeholder : ""}
+              placeholder={block !== null ? "Eva cannot answer yet" : placeholder}
               rows={1}
               disabled={block !== null}
               // The answer of a text action takes the place of the text, so an edit meanwhile would be lost.
@@ -808,6 +806,24 @@ function EngineChip({
   const [savingCount, setSaving] = useState(0);
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [menuHeight, setMenuHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || trigger !== "plus") return;
+    const measure = (): void => {
+      // The lower edge of the menu, not the + button: a folded box puts the menu above its row of files.
+      const edge = menu.current;
+      if (edge === null) return;
+      const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+      const roomAbove = edge.getBoundingClientRect().bottom - clipTop(edge) - menuMargin;
+      setMenuHeight(plusMenuHeight({ visibleHeight, roomAbove }));
+    };
+    measure();
+    // A phone keyboard that opens or closes moves the box, so the room changes.
+    const viewport = window.visualViewport ?? window;
+    viewport.addEventListener("resize", measure);
+    return () => viewport.removeEventListener("resize", measure);
+  }, [open, trigger]);
   const showError = useShowError();
   const lock = engineLock(session, running);
   const note = modelNote(session, running);
@@ -932,6 +948,8 @@ function EngineChip({
       {open && (
         <div
           className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
+          ref={menu}
+          style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
           role="dialog"
           aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}
           onPointerDown={(event) => {
@@ -941,9 +959,12 @@ function EngineChip({
           }}
         >
           {actions.length > 0 && (
-            <div className="menu composer-actions" role="group" aria-label="Actions">
-              <MenuItems items={actions} onChosen={() => setOpen(false)} />
-            </div>
+            <>
+              <div className="menu composer-actions" role="group" aria-label="Actions">
+                <MenuItems items={actions} divided onChosen={() => setOpen(false)} />
+              </div>
+              <hr className="menu-divider" />
+            </>
           )}
           {lock !== null ? (
             <p>{lock}</p>
@@ -983,6 +1004,14 @@ function EngineChip({
       )}
     </div>
   );
+}
+
+/** The top of the nearest part of the page that cuts what passes its edge, such as the scrolling chat. */
+function clipTop(element: HTMLElement): number {
+  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+    if (getComputedStyle(parent).overflow !== "visible") return Math.max(0, parent.getBoundingClientRect().top);
+  }
+  return 0;
 }
 
 /**

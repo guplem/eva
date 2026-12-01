@@ -972,120 +972,153 @@ button.ghost .icon {
   min-width: 0;
 }
 
-/*
- * The field of the text. A suggested reply (#1127) shares its one grid cell with the text, so a long reply makes the
- * box taller and never shows cut: Tab sends all of it.
- */
+/* The field of the text, beside the + button and Send. */
 .composer-field {
   flex: 1;
   display: grid;
   min-width: 0;
 }
 
-.composer-field > * {
-  grid-area: 1 / 1;
-  min-width: 0;
+/*
+ * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit.
+ * A scroll bar showed as soon as a chat opened (#1172), so the row has none. A mouse scrolls it with Shift and the
+ * wheel, and Tab moves along the chips.
+ * The negative margin and the padding keep the shadow of a chip uncut by the scroll.
+ */
+.composer-replies {
+  --replies-fade: var(--space-8);
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  padding: var(--space-2);
+  /* An edge fades only while more chips wait past it. The mask reads only the alpha of --ink. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ink) var(--replies-fade-start),
+    var(--ink) calc(100% - var(--replies-fade-end)),
+    transparent
+  );
 }
 
-/* The grey reply takes the place of the placeholder. A tap on the reply itself goes to the text below it. */
-.composer-suggestion {
-  position: relative;
-  z-index: 1;
-  align-self: start;
-  pointer-events: none;
+/* Firefox reads its own rule in the pearl scrollbar rules of styles.css. */
+.composer-replies::-webkit-scrollbar {
+  display: none;
 }
 
-.composer-box.folded .composer-suggestion {
-  margin-block: var(--space-2);
+@property --replies-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-.composer-suggestion-text {
-  overflow-wrap: anywhere;
-  color: var(--muted);
+@property --replies-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-/* The buttons follow the last word of the reply, on its line when it has room. */
-.composer-suggestion > button,
-.composer-suggestion > .more-picker {
-  margin-inline-start: var(--space-2);
-  vertical-align: middle;
-  pointer-events: auto;
+/* The scroll moves each fade. A row with nothing to scroll has no timeline, so it keeps both edges sharp. */
+@supports (animation-timeline: scroll()) {
+  .composer-replies {
+    animation:
+      replies-fade-start linear both,
+      replies-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range:
+      0 var(--replies-fade),
+      calc(100% - var(--replies-fade)) 100%;
+  }
 }
 
-.composer-suggestion > .more-picker {
-  display: inline-block;
+@keyframes replies-fade-start {
+  from {
+    --replies-fade-start: 0px;
+  }
+
+  to {
+    --replies-fade-start: var(--replies-fade);
+  }
 }
 
-/* A small pearl with a pen to the right, and the key that puts the reply in the box on a computer. */
-.composer-suggestion-fill {
-  position: relative;
+@keyframes replies-fade-end {
+  from {
+    --replies-fade-end: var(--replies-fade);
+  }
+
+  to {
+    --replies-fade-end: 0px;
+  }
+}
+
+/* A long reply wraps inside its chip, so it never shows cut (#1127). */
+.composer .chip.composer-reply {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 28px;
-  /* A narrow window asks for tall buttons. The 44 px target comes from the ::after below instead. */
-  min-height: 0;
-  padding: 0 var(--space-2) 0 6px;
-  border: 0;
-  background: var(--send-fill);
-  box-shadow: var(--send-shadow);
+  max-width: min(320px, 85%);
+  /* Smaller than the text of the box, so the replies stay a hint and not the main thing (#1172). */
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--panel);
   color: var(--accent-ink);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* Not --shadow: the row would need 36 px of room above and below for it (#1172). */
+  box-shadow: var(--shadow-small);
 }
 
-.composer-suggestion-fill .icon {
-  width: 16px;
-  height: 16px;
+@media (hover: hover) and (pointer: fine) {
+  .composer .chip.composer-reply:hover {
+    background: var(--soft);
+  }
 }
 
-.composer-suggestion-fill kbd {
+/* On a computer, the first reply holds the key that puts it in the box. */
+.composer .chip.composer-reply.first {
+  padding-inline-end: var(--space-2);
+  border-color: color-mix(in oklch, var(--accent) 35%, var(--line));
+  background: var(--soft);
+}
+
+.composer-reply kbd {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--panel);
+  font-family: var(--font);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   color: var(--muted);
 }
 
-.composer .chip.composer-suggestion-more {
-  position: relative;
-  height: 28px;
-  min-height: 0;
-  padding: 0 var(--space-2);
-  color: var(--accent-ink);
-}
-
-/* The buttons stay small in the line of text, with a 44 px target around them. */
-.composer-suggestion-fill::after,
-.composer .chip.composer-suggestion-more::after {
-  content: "";
-  position: absolute;
-  inset: calc((28px - var(--touch-target)) / 2) -4px;
-}
-
-/* The menu of the other replies opens above the box, from the start of the reply, so it stays on a narrow screen. */
-.composer-suggestion > .more-picker {
-  position: static;
-}
-
-.composer-suggestion .more-menu {
-  max-width: min(360px, calc(100vw - 32px));
-}
-
-/* Each item shows its whole reply, on more lines when it needs them. */
-.composer-suggestion .more-menu button {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* A finger has no Tab key, so the pearl holds only the pen. */
+/* A finger needs a tall target, also on a wide tablet. It has no Tab key, so the first chip looks like the others. */
 @media (pointer: coarse) {
-  .composer-suggestion-fill {
-    width: 28px;
-    padding: 0;
-    justify-content: center;
+  .composer .chip.composer-reply {
+    min-height: var(--touch-target);
   }
 
-  .composer-suggestion-fill kbd {
+  .composer-reply kbd {
     display: none;
+  }
+
+  /*
+   * The person picked compact to fit more on a phone. The chips stand alone in their row, so 32 px stays far
+   * above the 24 px of WCAG 2.2 AA (#1172).
+   */
+  :root[data-density="compact"] .composer .chip.composer-reply {
+    min-height: 32px;
+  }
+
+  .composer .chip.composer-reply.first {
+    padding-inline-end: var(--space-3);
+    border-color: var(--line);
+    background: var(--panel);
   }
 }
 
@@ -1296,7 +1329,7 @@ button.ghost .icon {
   padding: 14px;
   border-radius: var(--radius-card);
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--menu-shadow);
   font-size: 13px;
 }
 
@@ -2000,4 +2033,9 @@ button.ghost .icon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The line before the engine spans as wide as the lines between the actions above it. */
+.chip-menu > .menu-divider {
+  margin-inline: calc(-1 * var(--space-2));
 }

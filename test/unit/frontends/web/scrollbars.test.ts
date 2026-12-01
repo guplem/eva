@@ -57,6 +57,23 @@ describe("the pearl scrollbar (issue 741)", () => {
     expect(firefox).toContain("scrollbar-color: var(--scrollbar-thumb) transparent;");
   });
 
+  // Headless Chromium hides every scroll bar, so a browser test cannot see these bars.
+  test("the favorites row and the folder path in Files show no scroll bar (#1165)", () => {
+    const files = readFileSync(join(web, "files.css"), "utf8");
+    const firefox = block(block(styles, firefoxQuery), ".main-nav-scroll,");
+    for (const box of [".files-favorites ul", ".files-trail"]) {
+      expect(block(files, `${box}::-webkit-scrollbar {`)).toContain("display: none;");
+      expect(firefox).toContain(box);
+    }
+    expect(firefox).toContain("scrollbar-width: none;");
+  });
+
+  test("the row of suggested replies shows no scroll bar (#1172)", () => {
+    const conversation = readFileSync(join(web, "conversation.css"), "utf8");
+    expect(block(conversation, ".composer-replies::-webkit-scrollbar {")).toContain("display: none;");
+    expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".composer-replies");
+  });
+
   test("no style sheet sets a standard scrollbar property outside the Firefox query", () => {
     // Chromium 121 and later ignore every ::-webkit-scrollbar rule on a box with one of these properties.
     for (const file of readdirSync(web).filter((name) => name.endsWith(".css"))) {

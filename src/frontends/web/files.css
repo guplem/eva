@@ -57,6 +57,11 @@
   color: var(--muted);
 }
 
+/* A wide screen has room for the parents on the line of the name. */
+.files-trail {
+  display: contents;
+}
+
 .files-crumb {
   display: inline-flex;
   align-items: center;
@@ -106,12 +111,21 @@
   fill: currentColor;
 }
 
-/* One row of chips that scrolls sideways, so the favorites never push the folders off a phone screen. */
+/*
+ * One row of chips that scrolls sideways, so the favorites never push the folders off a phone screen.
+ * The row reaches under the list for the shadows, so the list hid most of a scroll bar and the rest
+ * showed as a stray line in the margin (#1165). A chip cut at the edge shows that the row scrolls.
+ */
 .files-favorites ul {
   list-style: none;
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
+}
+
+/* Firefox reads its own rule in the pearl scrollbar rules of styles.css. */
+.files-favorites ul::-webkit-scrollbar {
+  display: none;
 }
 
 .files-favorites li {
@@ -636,6 +650,24 @@ a.files-entry[aria-current="true"] {
 
   .files-crumbs {
     font-size: var(--text-sm);
+    row-gap: 0;
+  }
+
+  /* A deep path wrapped to a line for each parent (#1165). The parents now share one line that scrolls. */
+  .files-trail {
+    flex-basis: 100%;
+    min-width: 0;
+    display: flex;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .files-trail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .files-trail .files-crumb {
+    flex: none;
   }
 
   /* The label takes the room of the path, which then breaks after each letter. */
@@ -712,7 +744,7 @@ a.files-entry[aria-current="true"] {
   padding: 0 var(--space-1) 0 0;
 }
 
-/* The chip also sits in the pill, so the ring shows only while the person can type. */
+/* The switch also sits in the pill, so the ring shows only while the person can type. */
 .files-search .search-field:not(:has(input:focus)) {
   outline: none;
   box-shadow: var(--shadow);
@@ -732,9 +764,15 @@ a.files-entry[aria-current="true"] {
 /* The option sits in the pill, so it never takes a row of its own on a phone. */
 .files-search-inside {
   flex-shrink: 0;
-  padding: var(--space-1) var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The right padding keeps the switch off the round end of the pill. */
+  padding: 0 var(--space-1) 0 var(--space-2);
   font-size: var(--text-sm);
+  color: var(--muted);
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .files-search-results {

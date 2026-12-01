@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { factQuestion, greeting, setupBlock, suggestions } from "../../../../../src/frontends/web/client/new-chat.ts";
+import {
+  factQuestion,
+  greeting,
+  greetingView,
+  setupBlock,
+  suggestions,
+} from "../../../../../src/frontends/web/client/new-chat.ts";
+import { stateFaces } from "../../../../../src/frontends/web/client/visor-faces.ts";
 
 describe("greeting", () => {
   test("follows the time of day", () => {
@@ -82,5 +89,38 @@ describe("factQuestion", () => {
     expect(message).toContain("I live in Sydney, Australia");
     expect(message).toContain("home place with its region");
     expect(message).not.toContain("hemisphere");
+  });
+});
+
+describe("greetingView (#1178)", () => {
+  const fullMoon = { id: "fullMoon", greeting: "Full moon tonight.", line: "A good night to look up." } as const;
+  const working = { face: stateFaces.projectWork, line: "I am working on 1 chat." } as const;
+
+  test("at rest, EVE smiles and greets for the hour", () => {
+    expect(greetingView(19, null, undefined)).toEqual({
+      face: stateFaces.greeting,
+      festive: null,
+      title: "Good evening.",
+      line: "How can I help today?",
+    });
+    expect(greetingView(19, null, { face: stateFaces.idle, line: null }).face).toBe(stateFaces.greeting);
+  });
+
+  test("a special day gives its eyes, its greeting and its line", () => {
+    expect(greetingView(19, fullMoon, undefined)).toEqual({
+      face: stateFaces.greeting,
+      festive: "fullMoon",
+      title: "Full moon tonight.",
+      line: "A good night to look up.",
+    });
+  });
+
+  test("a state of Eva shows its face and says it, also on a special day", () => {
+    expect(greetingView(19, fullMoon, working)).toEqual({
+      face: stateFaces.projectWork,
+      festive: null,
+      title: "Good evening.",
+      line: "I am working on 1 chat.",
+    });
   });
 });

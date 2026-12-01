@@ -170,6 +170,24 @@ export function FilesView(): ReactElement {
   });
   const lastCrumb = shownCrumbs[shownCrumbs.length - 1];
   const lastDate = lastCrumb?.shown.date ?? null;
+  const parentCrumbs = shownCrumbs.slice(0, -1);
+  const trail = useRef<HTMLSpanElement>(null);
+  // On a phone the parents share one line that scrolls sideways (#1165). The nearest parent
+  // matters most, so the line starts at its end. A smart name, a late font or a turned screen
+  // changes the widths after the first paint, so the line goes to its end again each time.
+  const trailKey = parentCrumbs.map((crumb) => crumb.shown.name).join("/");
+  useEffect(() => {
+    const line = trail.current;
+    if (line === null) return;
+    const toEnd = (): void => {
+      line.scrollLeft = line.scrollWidth;
+    };
+    toEnd();
+    const watcher = new ResizeObserver(toEnd);
+    watcher.observe(line);
+    for (const crumb of line.children) watcher.observe(crumb);
+    return () => watcher.disconnect();
+  }, [trailKey]);
   useEffect(() => {
     setLarge(false);
     setEditOnOpen((current) => (current === path ? current : null));
@@ -357,23 +375,22 @@ export function FilesView(): ReactElement {
             </a>
           )}
           <nav className="files-crumbs" aria-label="Folder path">
-            {shownCrumbs.map((crumb, index) =>
-              index === shownCrumbs.length - 1 ? (
-                <h1 key={crumb.path} aria-current="page">
-                  {crumb.shown.name}
-                </h1>
-              ) : (
-                <span key={crumb.path} className="files-crumb">
-                  <a
-                    href={fileAddressOf(crumb.path)}
-                    data-tooltip={crumb.shown.name === crumb.name ? undefined : crumb.name}
-                  >
-                    {crumb.shown.name}
-                  </a>
-                  <span aria-hidden="true">/</span>
-                </span>
-              ),
+            {parentCrumbs.length > 0 && (
+              <span ref={trail} className="files-trail">
+                {parentCrumbs.map((crumb) => (
+                  <span key={crumb.path} className="files-crumb">
+                    <a
+                      href={fileAddressOf(crumb.path)}
+                      data-tooltip={crumb.shown.name === crumb.name ? undefined : crumb.name}
+                    >
+                      {crumb.shown.name}
+                    </a>
+                    <span aria-hidden="true">/</span>
+                  </span>
+                ))}
+              </span>
             )}
+            {lastCrumb !== undefined && <h1 aria-current="page">{lastCrumb.shown.name}</h1>}
             {lastDate !== null && <span className="pill files-date">{lastDate}</span>}
             {/* A touch screen shows no tooltip, so the real name stays in view under the smart one. */}
             {lastCrumb !== undefined && lastCrumb.shown.name !== lastCrumb.name && (
@@ -437,17 +454,21 @@ export function FilesView(): ReactElement {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </label>
-              <button
-                type="button"
-                className="choice-chip files-search-inside"
-                aria-label="Search inside files"
-                aria-pressed={inside}
-                data-tooltip="Also search the text of each file"
-                onClick={() => setInside((on) => !on)}
-              >
-                {inside && <Icon name="check" className="choice-tick" />}
-                Inside files
-              </button>
+              {/* A chip read as plain words when it was off, so the option is a switch (#1165).
+                  A tap on the words turns it on too, as on any label. */}
+              <label className="files-search-inside">
+                <span aria-hidden="true">Inside files</span>
+                {/* The tooltip sits on the button, which takes the keyboard focus. */}
+                <button
+                  type="button"
+                  className="toggle"
+                  role="switch"
+                  aria-label="Search inside files"
+                  data-tooltip="Also search the text of each file"
+                  aria-checked={inside}
+                  onClick={() => setInside((on) => !on)}
+                />
+              </label>
             </div>
           </div>
         )}

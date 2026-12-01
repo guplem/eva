@@ -14,6 +14,8 @@ const designIcons: readonly IconName[] = [
   "search",
   "send",
   "clip",
+  "camera",
+  "image",
   "check",
   "x",
   "file",

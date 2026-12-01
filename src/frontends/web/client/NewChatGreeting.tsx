@@ -17,7 +17,8 @@ import {
 import { api, type ChatBlocker } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./icons.tsx";
-import { factQuestion, greeting, setupBlock, suggestions, type FactQuestion, type Suggestion } from "./new-chat.ts";
+import { factQuestion, greetingView, setupBlock, suggestions, type FactQuestion, type Suggestion } from "./new-chat.ts";
+import type { NavVisorState } from "./nav-visor.ts";
 import { usePersonalFacts, useSpecialDay } from "./FestiveDay.tsx";
 import { Visor } from "./Visor.tsx";
 import { WidgetGrid, type WidgetFrames } from "./WidgetGrid.tsx";
@@ -29,10 +30,13 @@ import type { SpecialDayId } from "./special-days.ts";
 export function NewChatGreeting({
   onPick,
   widgets,
+  status,
 }: {
   readonly onPick: (text: string) => void;
   /** The home page's widgets. An empty chat that is not the home page shows none. */
   readonly widgets?: WidgetFrames;
+  /** The state of the nav visor. Only the home page gives it, so its big face matches the visor (#1178). */
+  readonly status?: NavVisorState;
 }): ReactElement {
   // Null until the settings answer, so the cards do not jump from three to four.
   const [shown, setShown] = useState<readonly Suggestion[] | null>(null);
@@ -58,19 +62,16 @@ export function NewChatGreeting({
     };
   }, []);
 
-  const title = day?.greeting ?? greeting(new Date().getHours());
-  const line = day?.line ?? "How can I help today?";
+  const view = greetingView(new Date().getHours(), day, status);
   if (widgets !== undefined && widgets.frames.length > 0)
-    return (
-      <DayPanel face={stateFaces.greeting} festive={day?.id ?? null} title={title} line={line} widgets={widgets} />
-    );
+    return <DayPanel face={view.face} festive={view.festive} title={view.title} line={view.line} widgets={widgets} />;
   return (
     <div className="new-chat">
-      <Visor size={128} face={stateFaces.greeting} festive={day?.id ?? null} followPointer />
+      <Visor size={128} face={view.face} festive={view.festive} followPointer={view.face === stateFaces.greeting} />
       <div>
         {/* The chat's title is the page's h1. */}
-        <h2>{title}</h2>
-        <p>{line}</p>
+        <h2>{view.title}</h2>
+        <p>{view.line}</p>
       </div>
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
       {shown !== null && (

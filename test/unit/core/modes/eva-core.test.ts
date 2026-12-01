@@ -27,12 +27,13 @@ afterEach(() => {
 const skillsIn = (folder: string): string[] => readdirSync(join(folder, "skills")).sort();
 
 describe("eva-core", () => {
-  test("ships Eva's seven skills and a manifest named eva-core", () => {
+  test("ships Eva's eight skills and a manifest named eva-core", () => {
     expect(evaCoreSkillNames).toEqual([
       "about-me",
       "eva-help",
       "eva-issue",
       "eva-rules",
+      "maps-link",
       "schedule",
       "show-page",
       "vault-upgrade",
@@ -98,7 +99,7 @@ describe("eva-core", () => {
     const core = new EvaCore(engines);
     const folder = core.folderFor(["schedule", "about-me", "mine"]);
     expect(folder).toStartWith(join(engines, "eva-core-without-about-me-schedule-"));
-    expect(skillsIn(folder)).toEqual(["eva-help", "eva-issue", "eva-rules", "show-page", "vault-upgrade"]);
+    expect(skillsIn(folder)).toEqual(["eva-help", "eva-issue", "eva-rules", "maps-link", "show-page", "vault-upgrade"]);
     // Another chat may read it: a later turn never rewrites it.
     writeFileSync(join(folder, "skills", "eva-rules", "SKILL.md"), "read by a running turn");
     expect(core.folderFor(["about-me", "schedule"])).toBe(folder);
@@ -135,7 +136,15 @@ describe("eva-core, when the folder is not as Eva left it", () => {
     mkdirSync(join(stale, "skills", "eva-rules"), { recursive: true });
     const folder = new EvaCore(engines).folderFor(["schedule"]);
     expect(folder).not.toBe(stale);
-    expect(skillsIn(folder)).toEqual(["about-me", "eva-help", "eva-issue", "eva-rules", "show-page", "vault-upgrade"]);
+    expect(skillsIn(folder)).toEqual([
+      "about-me",
+      "eva-help",
+      "eva-issue",
+      "eva-rules",
+      "maps-link",
+      "show-page",
+      "vault-upgrade",
+    ]);
   });
 
   test("a deleted eva-core comes back at the next turn", () => {

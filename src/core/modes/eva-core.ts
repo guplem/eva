@@ -16,6 +16,7 @@ import aboutMeSkill from "../../../templates/eva-core/skills/about-me/SKILL.md" 
 import evaIssueSkill from "../../../templates/eva-core/skills/eva-issue/SKILL.md" with { type: "text" };
 import evaHelpSkill from "../../../templates/eva-core/skills/eva-help/SKILL.md" with { type: "text" };
 import evaRulesSkill from "../../../templates/eva-core/skills/eva-rules/SKILL.md" with { type: "text" };
+import mapsLinkSkill from "../../../templates/eva-core/skills/maps-link/SKILL.md" with { type: "text" };
 import scheduleSkill from "../../../templates/eva-core/skills/schedule/SKILL.md" with { type: "text" };
 import showPageSkill from "../../../templates/eva-core/skills/show-page/SKILL.md" with { type: "text" };
 import vaultUpgradeSkill from "../../../templates/eva-core/skills/vault-upgrade/SKILL.md" with { type: "text" };
@@ -30,6 +31,7 @@ const evaCoreSkills: Readonly<Record<string, string>> = {
   "eva-help": evaHelpSkill.replaceAll("{{evaRepository}}", evaRepository),
   "eva-issue": evaIssueSkill.replaceAll("{{evaRepository}}", evaRepository),
   "eva-rules": evaRulesSkill,
+  "maps-link": mapsLinkSkill,
   schedule: scheduleSkill,
   "show-page": showPageSkill,
   "vault-upgrade": vaultUpgradeSkill,

@@ -432,6 +432,7 @@ describe("Assistant mode", () => {
       "eva-help",
       "eva-issue",
       "eva-rules",
+      "maps-link",
       "show-page",
       "vault-upgrade",
     ]);

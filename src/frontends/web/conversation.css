@@ -1056,11 +1056,12 @@ button.ghost .icon {
 .composer .chip.composer-reply {
   flex: none;
   max-width: min(320px, 85%);
-  padding: 6px 14px;
+  /* Smaller than the text of the box, so the replies stay a hint and not the main thing (#1172). */
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--accent-ink);
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.3;
   text-align: start;
   white-space: normal;
@@ -1106,8 +1107,16 @@ button.ghost .icon {
     display: none;
   }
 
+  /*
+   * The person picked compact to fit more on a phone. The chips stand alone in their row, so 32 px stays far
+   * above the 24 px of WCAG 2.2 AA (#1172).
+   */
+  :root[data-density="compact"] .composer .chip.composer-reply {
+    min-height: 32px;
+  }
+
   .composer .chip.composer-reply.first {
-    padding-inline-end: 14px;
+    padding-inline-end: var(--space-3);
     border-color: var(--line);
     background: var(--panel);
   }

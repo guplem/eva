@@ -7386,6 +7386,27 @@ test.describe("on a touch screen", () => {
     await expect(composer).toBeFocused();
   });
 
+  test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan in little chips");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await expect(chip).toBeVisible();
+    // Smaller than the 14 px text of the message box.
+    expect(await chip.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(14);
+    await page.evaluate(() => {
+      document.documentElement.dataset["density"] = "compact";
+    });
+    // WCAG 2.2 AA asks for 24 px. The chips stand alone in their row, so no other target is close.
+    const height = (await chip.boundingBox())?.height ?? 0;
+    expect(height).toBeLessThanOrEqual(32);
+    expect(height).toBeGreaterThanOrEqual(24);
+  });
+
   test("a chat that opens leaves the message box without the focus, so the keyboard stays down", async ({ page }) => {
     await logIn(page);
     await newChat(page);

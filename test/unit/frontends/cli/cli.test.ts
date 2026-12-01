@@ -1,3 +1,4 @@
+import { defaultLifePlaces } from "../../../../src/shared/life-places.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -2163,6 +2164,7 @@ describe("describeStatusLines", () => {
     chatBlocker: null,
     voiceNotes: false,
     format: { clock: null, weekStart: null, units: null, language: null },
+    lifePlaces: defaultLifePlaces,
   };
 
   test("eva status ends with a QR code of the phone address, as setup shows (Telegram does not)", () => {

@@ -206,7 +206,16 @@ import { SecretMatcher } from "./vault/secret-files.ts";
 import type { UndoPreview } from "./vault/vault-snapshots.ts";
 import { alignmentProblem, TemplateAlignment, templateHistory, type TemplatePart } from "./vault/template-alignment.ts";
 import { templateParts } from "./vault/vault-template.ts";
-import { firstCommitDay, installedOn, readAboutMe, readHomePlace, type AboutMe } from "./vault/about-me.ts";
+import {
+  aboutMeFileOf,
+  firstCommitDay,
+  installedOn,
+  readAboutMe,
+  readHomePlace,
+  type AboutMe,
+} from "./vault/about-me.ts";
+import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
+import { readLifePlaces } from "./settings/life-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
 import type { DisplayFormat, Units } from "../shared/time-format.ts";
 import { LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
@@ -453,6 +462,8 @@ export interface EvaStatus {
   readonly voiceNotes: boolean;
   /** The clock and the first day of the week that the screens follow, and the units (#770). */
   readonly format: StatusFormat;
+  /** Where the About me note and the Life kinds live (#1182): the web app links paths and opens widgets by them. */
+  readonly lifePlaces: LifePlaces;
 }
 
 /** The effective formats, so the Settings page shows a value that is still only in About me. */
@@ -1494,14 +1505,20 @@ export class Eva {
         if (this.vaultTurnRunning(endingTurn)) return;
         // A vault upgrade can start while the job waits in the queue.
         if (vaultPath !== null && upgradeIsOpen(vaultPath)) return;
-        const problem = lastLocationProblem(this.locations.writeIfDue());
+        const problem = lastLocationProblem(
+          this.locations.writeIfDue(),
+          vaultPath === null ? undefined : aboutMeFileOf(vaultPath),
+        );
         if (problem !== "keep") this.alerts.report("last_location", problem);
       });
     } catch (error) {
       // A locked note or a full disk must not stop the background tick or the end of a turn.
       const reason = error instanceof Error ? error.message : String(error);
       this.options.logger?.log("warn", "Eva could not save the location in the vault.", { reason });
-      this.alerts.report("last_location", lastLocationWriteProblem(reason));
+      this.alerts.report(
+        "last_location",
+        lastLocationWriteProblem(reason, vaultPath === null ? undefined : aboutMeFileOf(vaultPath)),
+      );
     } finally {
       if (queues) this.locationWriteQueued = false;
     }
@@ -2098,6 +2115,8 @@ export class Eva {
       chatBlocker: this.chatBlocker(progress),
       voiceNotes: this.transcribe !== null,
       format: this.displayFormat(),
+      lifePlaces:
+        this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
     };
   }
 

@@ -85,6 +85,7 @@ import { unreadChats } from "./chat-list.ts";
 import { announceShownChats, browserNotificationShelf, browserPresencePage } from "./PushCard.tsx";
 import { dialogBackdropClass } from "./Dialog.tsx";
 import { onDisplayFormatChange, setDisplayFormat } from "./display-format.ts";
+import { applyLifePlaces } from "./life-places-state.ts";
 
 /** Problems come with the status, not over the socket, so the page asks for them, and for the cards, again this often. */
 const problemPollMs = 60_000;
@@ -253,6 +254,8 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
       setVoiceNotes((status as Partial<EvaStatus>).voiceNotes ?? false);
       // An older Eva does not say: the page keeps the old forms.
       setDisplayFormat((status as Partial<EvaStatus>).format);
+      // An older Eva does not say: the page keeps the default places.
+      applyLifePlaces((status as Partial<EvaStatus>).lifePlaces);
     } catch {
       // The next poll or the next reconnect tries again.
     }

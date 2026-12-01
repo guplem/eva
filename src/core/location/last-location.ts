@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { readJsonTolerant, readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
 import {
-  aboutMeFile,
+  aboutMeFileOf,
   lastLocationKey,
   parseLastLocation,
   readLastLocation,
@@ -202,7 +202,7 @@ export class LocationKeeper {
     if (vaultPath === null || !existsSync(vaultPath)) return "waiting";
     const now = this.options.now().getTime();
     if (this.lastWriteAt !== null && now - this.lastWriteAt < writeEveryMs) return "waiting";
-    const path = join(vaultPath, aboutMeFile);
+    const path = join(vaultPath, aboutMeFileOf(vaultPath));
     for (let attempt = 0; attempt < writeAttempts; attempt += 1) {
       const text = readTextTolerant(path);
       if (text === null) return "no_note";

@@ -18,6 +18,7 @@ export const sharedSettingKeys: readonly string[] = [
   "units",
   "clock",
   "weekStart",
+  "lifePlaces",
   "sync.sweepSeconds",
   "sync.pullIntervalMinutes",
   "updates",

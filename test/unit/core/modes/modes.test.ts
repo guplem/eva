@@ -1,3 +1,5 @@
+import { lifePlacesBlock } from "../../../../src/core/modes/life-places-block.ts";
+import { defaultLifePlaces } from "../../../../src/shared/life-places.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ApprovalAnswer, WallRoots } from "../../../../src/shared/engine-port.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -160,6 +162,11 @@ afterEach(() => {
   sandbox.dispose();
 }, gitHookTimeoutMs);
 
+/** The block that every Assistant chat gets for the places of the About me note and the Life kinds (#1182). */
+function defaultPlacesBlock(): string {
+  return lifePlacesBlock(vault, defaultLifePlaces);
+}
+
 describe("Assistant mode", () => {
   test("the prompt stays fixed for a session, even when the rules change during it (lesson 115)", async () => {
     const preparer = assistant(silentRunner);
@@ -176,6 +183,7 @@ describe("Assistant mode", () => {
     expect(described.parts.map((part) => [part.group, part.title, part.text])).toEqual([
       ["prompt", "Eva's prompt", "Base rules."],
       ["prompt", "Your rules for Eva", "# You are Eva\n"],
+      ["prompt", "Your places", defaultPlacesBlock()],
       ["message", "Before each message", "[Local time: 2026-10-14 12:30, Europe/Madrid]"],
     ]);
     expect(described.engine).toEqual({
@@ -213,7 +221,7 @@ describe("Assistant mode", () => {
     expect(sync.calls).toEqual(["pull", "snapshot refs/eva/turns/s1/0/before"]);
     expect(prepared).toMatchObject({
       startFolder: vault,
-      appendSystemPrompt: "Base rules.\n\n# You are Eva\n",
+      appendSystemPrompt: `Base rules.\n\n# You are Eva\n\n${defaultPlacesBlock()}`,
       pluginFolders: [join(engines(), "eva-core"), join(vault, ".eva")],
       mcpServers: { google: { command: "uvx", args: ["workspace-mcp==2.1.0"], environment: {} } },
       trusted: true,
@@ -289,14 +297,16 @@ describe("Assistant mode", () => {
   test("with nothing pinned, the prompt and the details have no pinned part", async () => {
     addProject("2025-01-01-0900-someday", "idea", "# Someday\n");
     const preparer = assistant(silentRunner);
-    expect((await preparer.prepare(session())).appendSystemPrompt).toBe("Base rules.\n\n# You are Eva\n");
+    expect((await preparer.prepare(session())).appendSystemPrompt).toBe(
+      `Base rules.\n\n# You are Eva\n\n${defaultPlacesBlock()}`,
+    );
     expect((await preparer.describe(session())).parts.map((part) => part.title)).not.toContain("Your pinned files");
   });
 
   test("the prompt sends the person's rules as they are, also before the hub migrates the vault (#771)", async () => {
     rmSync(vaultMigrationRecordPath(vault));
     expect((await assistant(silentRunner).prepare(session())).appendSystemPrompt).toBe(
-      "Base rules.\n\n# You are Eva\n",
+      `Base rules.\n\n# You are Eva\n\n${defaultPlacesBlock()}`,
     );
     expect((await assistant(silentRunner).describe(session({ id: "s2" }))).parts[1]?.text).toBe("# You are Eva\n");
   });
@@ -335,6 +345,7 @@ describe("Assistant mode", () => {
         "",
         "These settings win over any older rule about the answer language, dates, times or units.",
         "",
+        defaultPlacesBlock(),
       ].join("\n"),
     );
     expect(first.messagePrefix).toBe("[Local time: 2026-10-14 12:30 PM, Europe/Madrid]");

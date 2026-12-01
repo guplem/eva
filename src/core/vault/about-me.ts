@@ -11,6 +11,8 @@ import { readJsonTolerant, readTextTolerant } from "../../shared/files.ts";
 import { frontMatterPattern } from "../projects/project-catalog.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import { isClock, isUnits, isWeekStart, type Clock, type Units, type WeekStart } from "../../shared/time-format.ts";
+import { defaultAboutMeFile } from "../../shared/life-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
 import { moveFormatSettings } from "../migrations/format-settings.ts";
 import { migrationApplied, vaultMigrationRecordPath } from "../migrations/migration-runner.ts";
 
@@ -32,7 +34,13 @@ export interface AboutMe {
   readonly problems: readonly string[];
 }
 
-export const aboutMeFile = "Life/About me.md";
+/** The default place of the About me note. The person can move it (#1182): read the place with `aboutMeFileOf`. */
+export const aboutMeFile = defaultAboutMeFile;
+
+/** Where this vault keeps the About me note, from the vault root. */
+export function aboutMeFileOf(vaultPath: string): string {
+  return readLifePlaces(vaultPath).aboutMe;
+}
 
 /** The keys of the header that the `about-me` skill describes. A rename is a change of a stored format. */
 export const aboutMeHeaderKeys = [
@@ -103,7 +111,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * failsafe schema keeps every value as text, so a date stays exactly as the person wrote it.
  */
 function readHeader(vaultPath: string): Record<string, unknown> | null | "broken" {
-  return headerOf(readTextTolerant(join(vaultPath, aboutMeFile)) ?? "");
+  return headerOf(readTextTolerant(join(vaultPath, aboutMeFileOf(vaultPath))) ?? "");
 }
 
 function headerOf(text: string): Record<string, unknown> | null | "broken" {
@@ -122,7 +130,8 @@ function headerOf(text: string): Record<string, unknown> | null | "broken" {
 export function readAboutMe(vaultPath: string): AboutMe {
   const empty: AboutMe = { name: null, birthDate: null, region: null, hemisphere: null, problems: [] };
   const header = readHeader(vaultPath);
-  if (header === "broken") return { ...empty, problems: [`The header of ${aboutMeFile} is not valid YAML.`] };
+  if (header === "broken")
+    return { ...empty, problems: [`The header of ${aboutMeFileOf(vaultPath)} is not valid YAML.`] };
   if (header === null) return empty;
 
   const problems: string[] = [];
@@ -196,7 +205,7 @@ export interface OldFormatFields {
  * to the settings yet. Remove this one release after #770.
  */
 export function readOldFormatFields(vaultPath: string): OldFormatFields {
-  const text = readTextTolerant(join(vaultPath, aboutMeFile)) ?? "";
+  const text = readTextTolerant(join(vaultPath, aboutMeFileOf(vaultPath))) ?? "";
   const header = headerOf(text);
   const field = (key: string): unknown => (isMap(header) ? header[key] : undefined);
   const units = field("units");
@@ -276,9 +285,9 @@ function checkDatedList(
 }
 
 /** The line that Eva reads before the person's message when the header has problems, or null. */
-export function aboutMeProblemNote(problems: readonly string[]): string | null {
+export function aboutMeProblemNote(problems: readonly string[], file: string = aboutMeFile): string | null {
   if (problems.length === 0) return null;
-  return `[${aboutMeFile} has problems: ${problems.join(" ")} Fix them with the about-me skill.]`;
+  return `[${file} has problems: ${problems.join(" ")} Fix them with the about-me skill.]`;
 }
 
 /**
@@ -372,7 +381,7 @@ function lastLocationOf(header: Record<string, unknown>): LastLocation | null {
 }
 
 export function readLastLocation(vaultPath: string): LastLocation | null {
-  return parseLastLocation(readTextTolerant(join(vaultPath, aboutMeFile)) ?? "");
+  return parseLastLocation(readTextTolerant(join(vaultPath, aboutMeFileOf(vaultPath))) ?? "");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { defaultLifePlaces } from "../../../../../src/shared/life-places.ts";
 import { describe, expect, test } from "bun:test";
 import type { EvaStatus } from "../../../../../src/frontends/web/client/api.ts";
 import { statusFacts } from "../../../../../src/frontends/web/client/status-overview.ts";
@@ -23,6 +24,7 @@ function status(change: Partial<EvaStatus> = {}): EvaStatus {
     chatBlocker: null,
     voiceNotes: false,
     format: { clock: null, weekStart: null, units: null, language: null },
+    lifePlaces: defaultLifePlaces,
     ...change,
   };
 }

@@ -6,7 +6,9 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { lifeKindPlaces, olderLifeKindPlaces, type LifeKind, type LifeKindPlace } from "../../shared/life-kinds.ts";
+import { type LifeKind, type LifeKindPlace } from "../../shared/life-kinds.ts";
+import { lifeKindPlacesOf, olderLifeKindPlaceOf } from "../../shared/life-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
 import {
   childFolders,
   entriesOf,
@@ -144,9 +146,11 @@ function redactValue(value: unknown, redact: (text: string) => string): unknown 
  * A linked folder could point out of the vault (lesson 72), so it is no place.
  */
 function placeOf(root: string, kind: LifeKind): LifeKindPlace | null {
-  const place = lifeKindPlaces[kind];
+  const places = readLifePlaces(root);
+  const place = lifeKindPlacesOf(places)[kind];
   if (isRealFolder(root, place.folder)) return place;
-  const older = olderLifeKindPlaces[kind];
+  // Once the person moves a kind, Eva reads only the new place (#1182).
+  const older = olderLifeKindPlaceOf(places, kind);
   return older !== undefined && isRealFolder(root, older.folder) ? older : null;
 }
 

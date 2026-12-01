@@ -7,7 +7,8 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { lifeKindPlaces } from "../../shared/life-kinds.ts";
+import { lifeKindPlacesOf } from "../../shared/life-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
 import { childFolders, entriesOf, isRealFolder, readBounded } from "../files/bounded-reading.ts";
 import { secretMatcherOf, type SecretPaths } from "../files/secret-paths.ts";
 import { frontMatterPattern, titleHeading } from "../projects/project-catalog.ts";
@@ -76,10 +77,15 @@ const maxReadBytes = 20_000_000;
 /** A larger full file cannot fit the cap of the block, so Eva never reads it whole. */
 export const maxFullBytes = 64 * 1024;
 
-const entityFolders: readonly { readonly folder: string; readonly file: string; readonly kind: EntityKind }[] = [
-  { folder: lifeKindPlaces.cases.folder, file: lifeKindPlaces.cases.mainFile, kind: "case" },
-  { folder: lifeKindPlaces.periods.folder, file: lifeKindPlaces.periods.mainFile, kind: "period" },
-];
+function entityFoldersOf(
+  vaultPath: string,
+): readonly { readonly folder: string; readonly file: string; readonly kind: EntityKind }[] {
+  const places = lifeKindPlacesOf(readLifePlaces(vaultPath));
+  return [
+    { folder: places.cases.folder, file: places.cases.mainFile, kind: "case" },
+    { folder: places.periods.folder, file: places.periods.mainFile, kind: "period" },
+  ];
+}
 
 /**
  * The pinned files of the vault. `oldForm` reads a `> Important:` line as `pinned: summary`, for a
@@ -94,7 +100,7 @@ export function findPinnedFiles(vaultPath: string, options: { readonly oldForm: 
   }
   const secrets = secretMatcherOf(root);
   const unread: string[] = [];
-  const entities = entityFolders.flatMap((entity) =>
+  const entities = entityFoldersOf(vaultPath).flatMap((entity) =>
     // A linked `Life/` or `Life/Cases/` could point out of the vault (lesson 72).
     !isRealFolder(root, entity.folder)
       ? []

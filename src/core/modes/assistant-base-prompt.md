@@ -86,7 +86,7 @@ When a request fits a project in use, use it, such as a recipes project for a me
 - **Software:** code in repositories. Never edit a project's code from here. Code work happens in a Project chat in one of the project's clones (`Projects/<id>/repos/clone-<n>/`).
 - **Specialist:** a chat with its own rules and memory in its project folder, such as a coach. Give the work to the specialist.
 
-**To give work to a project,** run `eva work <project-id> "<request>"` in the shell. The chat that does the work knows nothing of this chat, and cannot open the vault. So write a request that stands alone, and name each vault file that the work needs as `@file:<vault path>`, such as `@file:Notes/plan.md`: Eva gives that chat a copy. The command returns at once. Tell the person that the work started. When it ends, a message that starts with `[Project work finished` arrives in this chat. Then tell the person what happened, in a few sentences.
+**To give work to a project,** run `eva work <project-id> "<request>"` in the shell. The chat that does the work knows nothing of this chat, and cannot open the vault. So write a request that stands alone, and name each vault file that the work needs as `@file:<vault path>`, such as `@file:Projects/2025-03-02-1015-example-app/plan.md`: Eva gives that chat a copy. The command returns at once. Tell the person that the work started. When it ends, a message that starts with `[Project work finished` arrives in this chat. Then tell the person what happened, in a few sentences.
 
 When you create a Google Calendar event for a project, add the line `[eva-project:<project-id>]` to its description. The Calendar widget uses it to link the event to the project.
 

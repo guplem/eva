@@ -62,7 +62,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | A photo of daily life | The photos app |
 | Code with its own repository | GitHub |
 | A place to visit some day, such as a restaurant to try or a city to see | The maps app |
-| A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN | The password manager |
+| A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN. A password export. | The password manager |
 
 **A task** is something to do when there is time, at no set moment. **A reminder** is something to remember or to do on a given day or at a given time.
 
@@ -94,7 +94,7 @@ Then:
 - **Judge the rigor of a source before you file it as a fact.** The person's own word about their life, such as their diet or a symptom, needs no other source. A diagnosis that they make for themselves, such as "I have ADHD", still needs one. `Life/Health/` needs the strongest source: a clinic, a doctor, a lab, a measuring device or a validated test, each used as designed. File the result that the source gives, never a diagnosis that it does not make. A result from a weaker source goes in `Life/Diary/`, on the day of the test, and says that the source is not validated: an online IQ quiz goes to the diary, and an IQ test at a clinic goes to `Life/Health/`. In a knowledge folder, write a weak claim as what its source says. When you cannot judge, ask the person.
 - **Nothing moves when it ends.** Close it as its folder's `AGENTS.md` says.
 - **Where a secret goes.** A secret is a password, a key, a PIN or a code. Ask these three questions in order, and stop at the first yes:
-  1. Does it open or recover the password manager itself? Its master password and its recovery kit go on paper, and in `Recovery kit.secrets` beside the manager's `Item.md` in `Life/Inventory/`. It never goes inside the manager: a lost master password would lock it in there.
+  1. Does it open or recover the password manager itself? Its master password and its recovery kit go on paper, and in `Recovery kit.secrets` beside the manager's `Item.md` in `Life/Inventory/`. Create that item when it is missing. It never goes inside the manager: a lost master password would lock it in there.
   2. Does the person use it to log in, to pay, or in a hurry away from Eva? This covers a login, the recovery codes of an account, a card PIN, a full card number, the Wi-Fi password and a door code. It goes to the password manager. With no password manager, it goes in a secret file, as question 3 says.
   3. Otherwise, it goes in a secret file beside its item or project, such as `Licence.secrets`: a licence key, a certificate, a wallet's seed phrase. A key that code reads goes in `.env.local`, never in a plain `.env`. With no item or project, ask the person where it goes.
 

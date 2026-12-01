@@ -24,7 +24,7 @@ The person can also do these from Telegram: `/status`, `/logs`, `/sync`, `/updat
 
 ## Open Eva on another device
 
-Run `eva link` and share its answer. The address works on any device that is signed in to Tailscale with the person's account. The first time on each device, the page asks the person to tap Allow in Telegram. The local address in the answer works only on the machine that runs Eva, and needs the token from `secrets.json`. Never send the token itself.
+Run `eva link` and share its answer. The address works on any device that is signed in to Tailscale with the person's account. The first time on each device, the page asks the person to tap Allow in Telegram. The local address in the answer works only on the machine that runs Eva. It needs the token from `secrets.json`. Never send the token itself.
 
 ## Install a missing program
 

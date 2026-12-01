@@ -26,9 +26,9 @@ task-app-list: https://example.com/lists/example-app # optional: the project's l
 - **`in-use: true`** says that the person uses the project now, whatever its status: a tool that they still build and use every day, or a finished one. Leave the key out when the person does not use the project.
 - **`closed`** is the day the work ended. Set it in the same change that sets `status: closed`. Ask the person whether the work ended today or on another day. Remove it when the work starts again.
 - **`objective`** says in one line when the project is done. Leave it out for a project that never ends. When the objective is reached, propose to close the project, and ask whether the person keeps using it.
-- **`deadline`** has the shape and meaning of the `deadline` of `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.
+- **`deadline`** has the shape and meaning of the `deadline` of `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. Leave it out when nothing is lost by waiting. It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.
 - **`repos`** lists the address of each repository that `git clone` accepts, such as `https://github.com/example/example-app`. Never list a link to a folder or a branch, such as `.../tree/main/web`: Eva cannot clone it. When the code is one folder of a shared repository, list the repository, and name the folder in the text.
-- **`result`** is the one address where the person uses the result: a website, a download or a page in an app store. Put other addresses in the _Links_ section.
+- **`result`** is the one address where the person uses the result: a website, a download or a page in an app store. Leave it out when the result has no address. Put other addresses in the _Links_ section.
 - **`task-app-list`** is the web link to the project's own list in the task app. Leave it out when the project has none.
 
 **The text under the front matter** starts with a paragraph that describes the project. Two sections can follow it, each only when it has content:

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { applyLifePlaces } from "../../../../../src/frontends/web/client/life-places-state.ts";
 import {
   askRequestOf,
   askTextLimit,
@@ -110,5 +111,26 @@ describe("textAfterTyped", () => {
     expect(textAfterTyped("", "Hi")).toBe("Hi");
     expect(textAfterTyped("  ", "Hi")).toBe("Hi");
     expect(textAfterTyped("My note \n", "Hi")).toBe("My note\n\nHi");
+  });
+});
+
+describe("openAddressOf with moved Life places (#1182)", () => {
+  test("opens the page of an entity in the folder that the person chose", () => {
+    applyLifePlaces({ cases: "Matters" });
+    try {
+      expect(openAddressOf("Matters/2026-05-15-phone-repair")).toBe("#/cases/2026-05-15-phone-repair");
+      expect(openAddressOf("Life/Cases/2026-05-15-phone-repair")).toBe("#/files/Life/Cases/2026-05-15-phone-repair");
+    } finally {
+      applyLifePlaces(undefined);
+    }
+  });
+
+  test("never opens the About me note at its new place", () => {
+    applyLifePlaces({ aboutMe: "Me/About.md" });
+    try {
+      expect(openAddressOf("Me/About.md")).toBeNull();
+    } finally {
+      applyLifePlaces(undefined);
+    }
   });
 });

@@ -22,14 +22,20 @@ describe("life places (#1182)", () => {
   });
 
   test("keeps .eva and Projects fixed, and refuses a clash between places", () => {
-    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Projects/Cases" })).toContain(".eva or Projects");
-    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".EVA/cases" })).toContain(".eva or Projects");
-    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".git/cases" })).toContain(".eva or Projects");
-    expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: ".eva/me.md" })).toContain(".eva or Projects");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Projects/Cases" })).toContain(".eva, .git or Projects");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".EVA/cases" })).toContain(".eva, .git or Projects");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".git/cases" })).toContain(".eva, .git or Projects");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: ".eva/me.md" })).toContain(".eva, .git or Projects");
     expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: "Life/Me.txt" })).toContain("Markdown");
     expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Life/People/Cases" })).toContain("inside");
     expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Life/people" })).toContain("same as");
     expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: "Life/Cases/me.md" })).toContain("About me");
+  });
+
+  test("refuses the rules files as the About me note, and the older folder of another kind", () => {
+    expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: "AGENTS.md" })).toContain("AGENTS.md");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: "Life/readme.md" })).toContain("README.md");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, people: "Life/Objects" })).toContain("older folder");
   });
 
   test("a stored value that is bad or clashes falls back to the defaults", () => {

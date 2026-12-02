@@ -7,8 +7,9 @@ import { discoverLifeEntities } from "../../../../src/core/life/life-catalog.ts"
 import { findPinnedFiles } from "../../../../src/core/modes/pinned-files.ts";
 import { lifePlacesBlock } from "../../../../src/core/modes/life-places-block.ts";
 import { aboutMeFileOf, readAboutMe } from "../../../../src/core/vault/about-me.ts";
-import { defaultLifePlaces } from "../../../../src/shared/life-places.ts";
-import { placeOf } from "../../../../src/core/widgets/widget-data.ts";
+import { setClosedAboutMe } from "../../../../src/core/widgets/widget-places.ts";
+import { defaultAboutMeFile, defaultLifePlaces } from "../../../../src/shared/life-places.ts";
+import { answerData, placeOf, type OpenApprovedPath } from "../../../../src/core/widgets/widget-data.ts";
 import { defaultPlace } from "../../../../src/core/widgets/widget-defaults.ts";
 import { applySettingsChange, sharedSettingKeys, withVaultSettings } from "../../../../src/core/settings/settings.ts";
 import { defaultConfig } from "../../../../src/core/settings/home.ts";
@@ -28,6 +29,7 @@ beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "eva-places-"));
 });
 afterEach(() => {
+  setClosedAboutMe(defaultAboutMeFile);
   rmSync(vault, { recursive: true, force: true });
 });
 
@@ -107,5 +109,10 @@ describe("the places of the About me note and the Life kinds (#1182)", () => {
     expect(placeOf(vault, "Me/About.md")).toBeNull();
     expect(placeOf(vault, "Me")).toBe("folder");
     expect(defaultPlace(vault, "Me/about.md")).toBeNull();
+    const approved = { type: "folder", path: "Me" } as OpenApprovedPath;
+    expect(answerData(vault, approved, "About.md", "GET", null).status).toBe(404);
+    expect(
+      answerData(vault, approved, "About.md", "PUT", { body: "x", contentType: "text/plain" } as never).status,
+    ).toBe(404);
   });
 });

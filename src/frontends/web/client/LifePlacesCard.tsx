@@ -3,10 +3,10 @@
  * and `Projects/` stay fixed, so this card has no field for them.
  */
 import { useState, type ReactElement } from "react";
-import { lifeKinds } from "../../../shared/life-kinds.ts";
 import {
   cleanVaultPath,
   defaultLifePlaces,
+  lifePlaceKeys,
   lifePlacesProblem,
   type LifePlaceKey,
   type LifePlaces,
@@ -24,7 +24,7 @@ const labels: Readonly<Record<LifePlaceKey, string>> = {
   pets: "Pets folder",
 };
 
-const order: readonly LifePlaceKey[] = ["aboutMe", ...lifeKinds];
+const order = lifePlaceKeys;
 
 export function LifePlacesCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const saved = context.settings.config.lifePlaces;

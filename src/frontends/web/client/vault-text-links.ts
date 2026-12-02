@@ -32,6 +32,8 @@ interface Tables {
   readonly placeByFolder: ReadonlyMap<string, readonly [LifeKind, LifeKindPlace]>;
   readonly kindByFolder: ReadonlyMap<string, LifeKind>;
   readonly kindFolders: string;
+  /** The folders of two names or more: a path that prose seldom holds. */
+  readonly pathFolders: string;
   readonly rootPattern: RegExp;
   readonly kindPattern: RegExp;
   readonly filePattern: RegExp;
@@ -61,6 +63,10 @@ function tablesFor(lifePlaces: LifePlaces): Tables {
     placeByFolder,
     kindByFolder,
     kindFolders,
+    pathFolders: [...kindByFolder.keys()]
+      .filter((folder) => folder.includes("/"))
+      .map(escaped)
+      .join("|"),
     // The start of a vault path: a root folder after a space or a mark, never inside a word or another path.
     rootPattern: new RegExp(String.raw`(?<![\w/.-])(?:${roots})\/`, "g"),
     // The folder of a Life kind.
@@ -150,9 +156,11 @@ export function lifeKindsNamed(text: string): LifeKind[] {
  * knows no ids, so a path ends where the value or the sentence ends, as a relation or an owner does.
  */
 export function withEntityNames(text: string): string {
+  // A folder of one name, such as `Cases`, would also match ordinary prose, so only a path of two names or more counts.
+  if (tables.pathFolders === "") return text;
   return text.replace(
     new RegExp(
-      String.raw`(?<![\w/])(?:${tables.kindFolders})\/([^,;()\n/]+?)(?:\/[^,;()\n/]+\.md|\/)?(?=$|[,;()\n]|\.(?:\s|$))`,
+      String.raw`(?<![\w/])(?:${tables.pathFolders})\/([^,;()\n/]+?)(?:\/[^,;()\n/]+\.md|\/)?(?=$|[,;()\n]|\.(?:\s|$))`,
       "g",
     ),
     (_path, id: string) => id.trim(),

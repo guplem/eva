@@ -70,13 +70,20 @@ export function lifePlacesProblem(places: LifePlaces): string | null {
   if (about === null || about !== places.aboutMe)
     return "The About me note must be a path inside the vault, such as Life/About me.md.";
   if (!/\.md$/i.test(about)) return "The About me note must be a Markdown file, with the name ending in .md.";
-  if (insideFixedRoot(about)) return "The About me note cannot be inside .eva or Projects.";
+  if (insideFixedRoot(about)) return "The About me note cannot be inside .eva, .git or Projects.";
+  // Eva writes the last location into this note, and a vault upgrade replaces the rules files.
+  if (/(^|\/)(agents|readme|claude)\.md$/i.test(about))
+    return "The About me note cannot be AGENTS.md, README.md or CLAUDE.md.";
   for (const kind of lifeKinds) {
     const folder = cleanVaultPath(places[kind]);
     if (folder === null || folder !== places[kind])
       return `The folder of ${kind} must be a folder inside the vault, such as ${defaultLifePlaces[kind]}.`;
-    if (insideFixedRoot(folder)) return `The folder of ${kind} cannot be inside .eva or Projects.`;
+    if (insideFixedRoot(folder)) return `The folder of ${kind} cannot be inside .eva, .git or Projects.`;
     if (isInside(about, folder)) return `The About me note cannot be inside the folder of ${kind}.`;
+    // A vault that waits for its upgrade keeps a kind at an older folder, such as Life/Objects. No other kind may use it.
+    for (const [older, place] of Object.entries(olderLifeKindPlaces))
+      if (older !== kind && isInside(folder, place.folder))
+        return `The folder of ${kind} cannot be inside ${place.folder}, the older folder of ${older}.`;
     for (const other of lifeKinds) {
       if (other === kind) continue;
       if (isInside(places[other], folder))

@@ -1,7 +1,8 @@
-/** One Copy button for a chat answer and for a code block. */
+/** One Copy button for a chat answer and for a code block, and the copy of a menu item. */
 import { useEffect, useState, type ReactElement } from "react";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
+import { Toast } from "./Toast.tsx";
 
 /** How long a Copy button says "Copied". */
 export const copiedMs = 2_000;
@@ -75,4 +76,18 @@ export async function copyText(text: string): Promise<void> {
   // iOS does not focus a tapped button, so the focus can be the message box: focusing it again opens the keyboard.
   if (focused instanceof HTMLButtonElement) focused.focus({ preventScroll: true });
   if (!copied) throw new Error("This browser cannot copy here. Select the text and copy it.");
+}
+
+/** Copy from a menu: it copies the text, then says "Copied.". Draw `toast` next to the menu. */
+export function useCopyToast(): { readonly copy: (text: string) => void; readonly toast: ReactElement | null } {
+  const showError = useShowError();
+  // A count, so a second copy starts the toast again.
+  const [copies, setCopies] = useState(0);
+  const copy = (text: string): void => {
+    copyText(text)
+      .then(() => setCopies((count) => count + 1))
+      .catch((caught: unknown) => showError(caught));
+  };
+  const toast = copies > 0 ? <Toast key={copies} message="Copied." onClose={() => setCopies(0)} /> : null;
+  return { copy, toast };
 }

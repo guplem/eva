@@ -5034,6 +5034,9 @@ test("a new chat shows at the top of a scrolled chat list", async ({ page }) => 
   const chats = page.locator(".sidebar .list-item");
   const before = await chats.count();
   await page.getByRole("navigation", { name: "Chats" }).getByRole("button", { name: "New chat", exact: true }).click();
+  // The open chat is empty and also named New chat. Text typed before the draft opens lands in its box and is lost.
+  await expect(page).toHaveURL(/#\/chats\/new$/);
+  await expect(page.locator(".sidebar .list-item[aria-current='true']")).toHaveCount(0);
   // The first message makes the chat. Each size names its own chat, on the shared demo server.
   const composer = page.getByLabel("Message").first();
   await composer.fill(`A chat at the top (${test.info().project.name})`);

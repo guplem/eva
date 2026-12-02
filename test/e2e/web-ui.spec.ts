@@ -2078,6 +2078,52 @@ test("an answer links a vault path that exists, and leaves a missing one as code
   await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
 });
 
+test("a vault link shows its path in the tooltip, and its menu opens it in a new tab or copies the path (#1205)", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const link = page
+    .locator(".message.answer")
+    .first()
+    .locator(".answer-body")
+    .getByRole("link", { name: "2027-trips.md" });
+  await expect(link).not.toHaveAttribute("title");
+  if (test.info().project.name === "desktop") {
+    await link.hover();
+    await expect(page.getByRole("tooltip")).toHaveText("Journal/2027-trips.md");
+  }
+
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await link.click({ button: "right" });
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Copy the path" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Journal/2027-trips.md");
+
+  // A long press on a phone opens the same menu, and its lift opens nothing.
+  const box = await link.boundingBox();
+  const at = { clientX: (box?.x ?? 0) + 5, clientY: (box?.y ?? 0) + 5, pointerType: "touch", bubbles: true };
+  await link.dispatchEvent("pointerdown", at);
+  await expect(menu).toBeVisible();
+  await link.dispatchEvent("pointerup", at);
+  await link.dispatchEvent("click", at);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  const opened = context.waitForEvent("page");
+  await menu.getByRole("menuitem", { name: "Open in a new tab" }).click();
+  await expect(await opened).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  await link.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+});
+
 test("a usage warning shows under the chat after its answer (issue #67)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

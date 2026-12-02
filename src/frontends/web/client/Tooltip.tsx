@@ -8,6 +8,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { LongPress } from "./long-press.ts";
+import { menuOwnerOf } from "./menu-owner.ts";
 import { placeTooltip, type TooltipPlace } from "./tooltip-place.ts";
 
 /** A pointer that rests this long on an element shows its tooltip, so a pass over the rail shows none. */
@@ -26,9 +27,10 @@ function tooltipAnchor(target: EventTarget | null): Element | null {
 /**
  * The element that a long press shows. An element with a context menu keeps its long press for the
  * menu. A link keeps the phone's own menu, which opens or copies it, as `keepsBrowserMenu` in `Menu.tsx` does.
+ * A vault link of an answer has Eva's menu, and that menu shows its path.
  */
 function holdAnchor(target: EventTarget | null): Element | null {
-  if (!(target instanceof Element) || target.closest("[data-context-menu], a[href]") !== null) return null;
+  if (!(target instanceof Element) || target.closest("a[href]") !== null || menuOwnerOf(target) !== null) return null;
   return tooltipAnchor(target);
 }
 

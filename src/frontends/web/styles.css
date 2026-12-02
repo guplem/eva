@@ -3811,6 +3811,8 @@ button.small {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* A heading can be a long vault path, such as in the menu of a vault link. */
+  overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-2) var(--space-1);
   font-size: var(--text-sm);
   color: var(--muted);
@@ -3847,8 +3849,8 @@ button.small {
 .context-menu {
   position: fixed;
   z-index: 35;
-  /* Two of menuMargin in menu-place.ts. */
-  max-width: calc(100vw - 2 * var(--space-2));
+  /* Two of menuMargin in menu-place.ts. A long path in a heading wraps instead of a wide menu. */
+  max-width: min(360px, calc(100vw - 2 * var(--space-2)));
   /* A long menu, such as the menu of a vault file, scrolls instead of leaving the screen. */
   max-height: calc(100dvh - 2 * var(--space-2));
   overscroll-behavior: contain;
@@ -4133,10 +4135,11 @@ a.link-chip {
 
 /*
  * A long press shows the tooltip on a phone, so the phone shows no callout and selects no text there.
- * A link keeps the phone's own menu, which opens or copies it.
+ * A link keeps the phone's own menu, which opens or copies it. A vault link of an answer has Eva's menu instead.
  */
 @media (pointer: coarse) {
-  [data-tooltip]:not(a[href], a[href] *) {
+  [data-tooltip]:not(a[href], a[href] *),
+  .vault-link {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;

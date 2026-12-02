@@ -216,7 +216,7 @@ export const componentSamples: readonly ComponentSample[] = [
     title: "Context menu",
     classes: ["menu", "context-menu"],
     part: "useContextMenu",
-    use: "The quick actions of an item, on a right click or a long press. Give it only to an item with actions, so text keeps the browser's menu. The More actions button shows the same MenuList.",
+    use: "The quick actions of an item, on a right click or a long press. Give it only to an item with actions, so text keeps the browser's menu. In HTML text, `only` gives it to some parts, such as the vault links of an answer. The More actions button shows the same MenuList.",
   },
   {
     id: "toasts",

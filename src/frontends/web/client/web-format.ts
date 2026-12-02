@@ -61,7 +61,7 @@ function linkTextPaths(html: string, known: KnownLifeIds): string {
         .map((part) =>
           part.href === undefined
             ? escapeHtml(part.text)
-            : `<a class="vault-link" href="${attribute(part.href)}" title="${attribute(part.title ?? "")}">${escapeHtml(part.text)}</a>`,
+            : `<a class="vault-link" href="${attribute(part.href)}" data-tooltip="${attribute(part.title ?? "")}">${escapeHtml(part.text)}</a>`,
         )
         .join("");
     })
@@ -70,7 +70,7 @@ function linkTextPaths(html: string, known: KnownLifeIds): string {
 
 /**
  * Wraps each inline code span that names a vault path in a link to the Files page. The link
- * shows only the name, and its title holds the full path: a path never holds a `"`. The link
+ * shows only the name, and its tooltip holds the full path: a path never holds a `"`. The link
  * stays in the tab, so the back button returns to the chat. A code block starts with `<pre>`,
  * and a code span inside a link keeps that link: HTML allows no link in a link.
  */
@@ -81,7 +81,7 @@ function linkVaultPaths(html: string): string {
     const path = vaultPathOf(text);
     if (path === null) return match;
     const label = escapeHtml(vaultPathLabel(text));
-    return `<a class="vault-link" href="${fileAddressOf(path)}" title="${escapeHtml(path)}"><code>${label}</code></a>`;
+    return `<a class="vault-link" href="${fileAddressOf(path)}" data-tooltip="${escapeHtml(path)}"><code>${label}</code></a>`;
   });
 }
 

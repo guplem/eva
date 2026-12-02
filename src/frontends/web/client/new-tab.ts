@@ -19,7 +19,7 @@ export function opensNewTab(event: TabClick): boolean {
   return event.button === 1 || (event.button === 0 && (event.ctrlKey || event.metaKey));
 }
 
-const openInBrowserTab: OpenTab = (address) => {
+export const openInBrowserTab: OpenTab = (address) => {
   window.open(new URL(address, window.location.href).href, "_blank", "noopener");
 };
 

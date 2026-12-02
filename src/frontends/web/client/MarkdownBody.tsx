@@ -1,11 +1,15 @@
 /**
  * The HTML of `toWebHtml`, with a Copy button on each code block and quote. The HTML is a string, so it cannot
  * hold a React button: a portal puts one in each empty bar that `toWebHtml` leaves in the block.
+ * A vault link has a menu with its path, on a right click or a long press. A phone shows no tooltip on a
+ * hover, and the phone's own menu of a link often has no "Open in a new tab" (#1205).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
-import { CopyButton } from "./CopyButton.tsx";
+import { CopyButton, useCopyToast } from "./CopyButton.tsx";
+import { useContextMenu, type MenuItem } from "./Menu.tsx";
+import { openInBrowserTab } from "./new-tab.ts";
 import { filePathOf } from "./file-paths.ts";
 import { missingPathsChecker } from "./vault-link-check.ts";
 
@@ -43,6 +47,30 @@ function filesLinks(root: HTMLElement | null): FilesLink[] {
   });
 }
 
+/** The path that a vault link names, from its tooltip. */
+function linkPath(link: HTMLElement): string {
+  return link.getAttribute("data-tooltip") ?? link.textContent;
+}
+
+/** The items of a vault link's menu. The path is the heading, so a phone shows it too. */
+function vaultLinkItems(link: HTMLElement, copy: (text: string) => void): readonly MenuItem[] {
+  const path = linkPath(link);
+  const address = link.getAttribute("href") ?? "";
+  const group = { group: path, groupIcon: "file" } as const;
+  return [
+    {
+      ...group,
+      label: "Open",
+      icon: "forward",
+      onChoose: () => {
+        window.location.hash = address;
+      },
+    },
+    { ...group, label: "Open in a new tab", icon: "external", onChoose: () => openInBrowserTab(address) },
+    { ...group, label: "Copy the path", icon: "copy", onChoose: () => copy(path) },
+  ];
+}
+
 /** Keeps the text of each link to a missing path, such as its code span, and drops the link. */
 function unlink(links: readonly FilesLink[], missing: ReadonlySet<string>): void {
   for (const { link, path } of links) if (missing.has(path) && link.isConnected) link.replaceWith(...link.childNodes);
@@ -61,6 +89,12 @@ export function MarkdownBody({
 }): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   const [bars, setBars] = useState<readonly CodeBar[]>([]);
+  const copyToast = useCopyToast();
+  const linkMenu = useContextMenu(
+    (link) => vaultLinkItems(link, copyToast.copy),
+    (link) => `Actions of “${linkPath(link)}”`,
+    { only: "a.vault-link" },
+  );
   // React sets the HTML again only when the string changes. A layout effect finds the new bars
   // before the browser paints, so the buttons do not flicker.
   useLayoutEffect(() => {
@@ -93,7 +127,9 @@ export function MarkdownBody({
   }, [html]);
   return (
     <>
-      <div ref={body} className={className} dangerouslySetInnerHTML={{ __html: html }} />
+      <div ref={body} className={className} dangerouslySetInnerHTML={{ __html: html }} {...linkMenu.props} />
+      {linkMenu.menu}
+      {copyToast.toast}
       {bars.map(({ bar, code, name }, index) =>
         createPortal(<CopyButton text={code} name={name} iconOnly />, bar, String(index)),
       )}

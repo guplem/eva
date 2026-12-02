@@ -2451,13 +2451,17 @@ describe("approvals", () => {
       turnTimeoutMs?: number;
       turnCapMs?: number;
       engine?: FakeEngine;
-      /** The mode waits for it before it asks, as for a vault pull. */
-      beforeAsk?: Promise<void>;
+      /**
+       * The mode waits for it before it asks, as for a vault pull. A function, so that a wait starts
+       * in the mode, after the turn clock: a wait that starts earlier can end before the time limit
+       * on a slow runner, and the open question then pauses the clock (#1160).
+       */
+      beforeAsk?: () => Promise<void>;
     } = {},
   ): SessionManager {
     const asking: TurnPreparer = {
       prepare: async (session, context) => {
-        await overrides.beforeAsk;
+        await overrides.beforeAsk?.();
         answers.push(await context.ask("Trust this repository", "example"));
         return preparer.prepare(session, context);
       },
@@ -2511,7 +2515,7 @@ describe("approvals", () => {
       pulled = resolve;
     });
     const engine = new FakeEngine();
-    const manager = askingManager(answers, { engine, beforeAsk });
+    const manager = askingManager(answers, { engine, beforeAsk: () => beforeAsk });
     const sessionId = newAssistantSession(manager);
     const turn = manager.send(sessionId, "go");
     await waitUntil(() => manager.isTurnRunning(sessionId));
@@ -2526,19 +2530,30 @@ describe("approvals", () => {
   });
 
   test("a stop and then a time-out while the mode prepares says that the person stopped the turn", async () => {
-    const manager = askingManager([], { beforeAsk: Bun.sleep(60), turnTimeoutMs: 20 });
-    const sessionId = newAssistantSession(manager);
-    const turn = manager.send(sessionId, "go");
-    await waitUntil(() => manager.isTurnRunning(sessionId));
-    manager.stop(sessionId);
-    await turn;
+    let sessionId = "";
+    // The stop comes in the tick that starts the clock, so it always comes before the time-out.
+    const beforeAsk = (): Promise<void> => {
+      manager.stop(sessionId);
+      return Bun.sleep(60);
+    };
+    const manager = askingManager([], { beforeAsk, turnTimeoutMs: 20 });
+    sessionId = newAssistantSession(manager);
+    // A slow runner: the event loop stalls before the turn clock starts.
+    manager.subscribe((event) => {
+      if (event.kind === "turn_started") Bun.sleepSync(80);
+    });
+    await manager.send(sessionId, "go");
     expect(manager.get(sessionId).turns).toMatchObject([{ failure: "The turn stopped before the engine started." }]);
   });
 
   test("a time-out while the mode prepares says so, not that someone stopped the turn", async () => {
     const answers: string[] = [];
     const engine = new FakeEngine();
-    const manager = askingManager(answers, { engine, beforeAsk: Bun.sleep(60), turnTimeoutMs: 20 });
+    const manager = askingManager(answers, { engine, beforeAsk: () => Bun.sleep(60), turnTimeoutMs: 20 });
+    // A slow runner: the event loop stalls before the turn clock starts.
+    manager.subscribe((event) => {
+      if (event.kind === "turn_started") Bun.sleepSync(80);
+    });
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "go");
     expect(answers).toEqual(["expired"]);

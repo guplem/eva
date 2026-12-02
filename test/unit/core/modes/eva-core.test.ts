@@ -27,9 +27,10 @@ afterEach(() => {
 const skillsIn = (folder: string): string[] => readdirSync(join(folder, "skills")).sort();
 
 describe("eva-core", () => {
-  test("ships Eva's eight skills and a manifest named eva-core", () => {
+  test("ships Eva's nine skills and a manifest named eva-core", () => {
     expect(evaCoreSkillNames).toEqual([
       "about-me",
+      "clarify",
       "eva-help",
       "eva-issue",
       "eva-rules",
@@ -89,6 +90,24 @@ describe("eva-core", () => {
     expect(skill).toContain("`eva settings set <key> <value>`");
   });
 
+  test("clarify finds what the person wants with one concrete yes/no question at a time (#1195)", () => {
+    const skill = evaCoreFiles()["skills/clarify/SKILL.md"] ?? "";
+    for (const rule of [
+      "one question at a time",
+      "`AskUserQuestion`",
+      "yes, no, maybe or I do not know",
+      "concrete situation",
+      "earlier answers",
+      'On "maybe"',
+      "Decide the expected answer before you ask",
+      "at least twice",
+      'On "I do not know"',
+      "no longer surprise",
+      "Act only after the person confirms",
+    ])
+      expect(skill).toContain(rule);
+  });
+
   test("writes eva-core into the engines folder at its first use", () => {
     const folder = new EvaCore(engines).folderFor([]);
     expect(folder).toBe(join(engines, "eva-core"));
@@ -100,7 +119,15 @@ describe("eva-core", () => {
     const core = new EvaCore(engines);
     const folder = core.folderFor(["schedule", "about-me", "mine"]);
     expect(folder).toStartWith(join(engines, "eva-core-without-about-me-schedule-"));
-    expect(skillsIn(folder)).toEqual(["eva-help", "eva-issue", "eva-rules", "maps-link", "show-page", "vault-upgrade"]);
+    expect(skillsIn(folder)).toEqual([
+      "clarify",
+      "eva-help",
+      "eva-issue",
+      "eva-rules",
+      "maps-link",
+      "show-page",
+      "vault-upgrade",
+    ]);
     // Another chat may read it: a later turn never rewrites it.
     writeFileSync(join(folder, "skills", "eva-rules", "SKILL.md"), "read by a running turn");
     expect(core.folderFor(["about-me", "schedule"])).toBe(folder);
@@ -139,6 +166,7 @@ describe("eva-core, when the folder is not as Eva left it", () => {
     expect(folder).not.toBe(stale);
     expect(skillsIn(folder)).toEqual([
       "about-me",
+      "clarify",
       "eva-help",
       "eva-issue",
       "eva-rules",

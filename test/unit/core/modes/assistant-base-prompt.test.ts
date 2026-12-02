@@ -167,6 +167,13 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).not.toContain("{{");
   });
 
+  test("offers the clarify skill once, with its cost, for an unclear request with lasting effects (#1195)", () => {
+    expect(assistantBasePrompt).toContain("offer the `clarify` skill once, in one line");
+    expect(assistantBasePrompt).toContain("10 to 20");
+    expect(skill("clarify")).toContain("Offer this skill only");
+    expect(skill("clarify")).toContain("Run it only after a yes");
+  });
+
   test("lists each of Eva's own skills, so the agent knows that they ship with Eva (#771)", () => {
     for (const name of evaCoreSkillNames) expect(assistantBasePrompt).toContain(`- \`${name}\`:`);
   });

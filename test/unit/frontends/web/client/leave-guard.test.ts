@@ -170,6 +170,8 @@ class FakeWindow extends EventTarget implements LeaveWindow {
   entries: { hash: string; state: unknown }[] = [{ hash: "#/projects", state: null }];
   at = 0;
   readonly seen: string[] = [];
+  /** The address that each event that reached the views says the person left. */
+  readonly left: string[] = [];
   readonly history = {
     state: null as unknown,
     replaceState: (data: unknown, _unused: string, url?: string): void => {
@@ -191,7 +193,10 @@ class FakeWindow extends EventTarget implements LeaveWindow {
     super();
     watchLeaving(this, staysOnPage);
     // A view listens after the watch, as App does.
-    this.addEventListener("hashchange", () => this.seen.push(this.address));
+    this.addEventListener("hashchange", (event) => {
+      this.seen.push(this.address);
+      this.left.push(hashOf((event as HashChangeEvent).oldURL));
+    });
   }
 
   get address(): string {
@@ -239,6 +244,8 @@ describe("watchLeaving", () => {
     expect(window.entries.map((entry) => entry.hash)).toEqual(["#/projects", "#/chats"]);
     expect(window.address).toBe("#/chats");
     expect(window.seen).toEqual(["#/chats"]);
+    // App keeps the page that the person left, so its entry opens it again (#1206).
+    expect(window.left).toEqual(["#/projects"]);
   });
 
   test("Stay after a link keeps one entry for the page, so Back leaves it at once", async () => {

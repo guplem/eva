@@ -187,7 +187,8 @@ export function watchLeaving(
       history.go(-1);
       askToLeave(() => {
         history.pushState(null, "", newURL);
-        target.dispatchEvent(new Event("hashchange"));
+        // The views read the page that the person left, as from a hashchange of the browser (#1206).
+        target.dispatchEvent(Object.assign(new Event("hashchange"), { oldURL, newURL }));
       });
       return;
     }

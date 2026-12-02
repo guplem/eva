@@ -178,7 +178,8 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   useEffect(() => {
     const onHashChange = (event: HashChangeEvent): void => {
       // The page that the person leaves, with each change that the view made in place, so its entry opens it again.
-      rememberPage(new URL(event.oldURL).hash);
+      // An event that a script made can have no old address.
+      if (typeof event.oldURL === "string" && URL.canParse(event.oldURL)) rememberPage(new URL(event.oldURL).hash);
       const destination = destinationOf(window.location.hash);
       if (destination !== null) setScreen(destination);
       setLinkedChatId(linkedChatIdOf(window.location.hash));
@@ -212,12 +213,13 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   }, []);
 
   /**
-   * A new address adds a history entry, so the back button goes to the previous destination. Another
-   * destination opens at the page that the person last saw in it. The open one opens at its top (#1206).
+   * A new address adds a history entry, so the back button goes to the previous destination. A page
+   * entry, such as a tab, opens another destination at the page that the person last saw in it (#1206).
+   * A button for a task, such as the setup badge, and a tap on the open destination open its top.
    */
-  const openDestination = (destination: Destination): void => {
+  const openDestination = (destination: Destination, at: "top" | "last" = "top"): void => {
     setSidebarOpen(false);
-    const address = destination === screen ? addressOf(destination) : lastAddressOf(destination);
+    const address = at === "last" && destination !== screen ? lastAddressOf(destination) : addressOf(destination);
     goTo(address, () => setScreen(destination));
   };
 
@@ -234,7 +236,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   /** A tap in the main navigation. A tap on Chats while Chats is open gives the person a next step. */
   const openFromNav = (destination: Destination): void => {
     if (destination !== "chats" || screen !== "chats") {
-      openDestination(destination);
+      openDestination(destination, "last");
       return;
     }
     if (chatsTapAgain(isPhone) === "show-list") setSidebarOpen(true);
@@ -794,7 +796,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
                 onSettings={() => openDestination("settings")}
               />
             }
-            onOpen={openDestination}
+            onOpen={(destination) => openDestination(destination, "last")}
             onStarted={openStartedChat}
           />
         )}

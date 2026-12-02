@@ -8,7 +8,9 @@ import { findPinnedFiles } from "../../../../src/core/modes/pinned-files.ts";
 import { lifePlacesBlock } from "../../../../src/core/modes/life-places-block.ts";
 import { aboutMeFileOf, readAboutMe } from "../../../../src/core/vault/about-me.ts";
 import { defaultLifePlaces } from "../../../../src/shared/life-places.ts";
-import { applySettingsChange, sharedSettingKeys } from "../../../../src/core/settings/settings.ts";
+import { placeOf } from "../../../../src/core/widgets/widget-data.ts";
+import { defaultPlace } from "../../../../src/core/widgets/widget-defaults.ts";
+import { applySettingsChange, sharedSettingKeys, withVaultSettings } from "../../../../src/core/settings/settings.ts";
 import { defaultConfig } from "../../../../src/core/settings/home.ts";
 
 let vault: string;
@@ -79,6 +81,31 @@ describe("the places of the About me note and the Life kinds (#1182)", () => {
     write("Life/Cases/2026-01-01-old/Case.md", "# Old\n");
     const left = lifePlacesBlock(vault, places);
     expect(left).toContain("`Life/Cases/` still holds notes. Its place is `Matters/`.");
-    expect(left).toContain("Offer to move them with `git mv`, and move them only after the person says yes.");
+    expect(left).toContain("Offer to move them with `git mv`");
+    expect(left).toContain("Move them only after the person says yes");
+  });
+
+  test("the offer ignores a child that is the new place, and counts the rules file of the old folder", () => {
+    setPlaces({ cases: "Life/Cases/Open" });
+    write("Life/Cases/Open/2026-01-01-new/Case.md", "# New\n");
+    expect(lifePlacesBlock(vault, readLifePlaces(vault))).not.toContain("still holds notes");
+    write("Life/Cases/AGENTS.md", "# Rules\n");
+    expect(lifePlacesBlock(vault, readLifePlaces(vault))).toContain("`Life/Cases/` still holds notes");
+  });
+
+  test("a set of places that clashes does not drop the other settings of the vault", () => {
+    write(".eva/settings/settings.json", JSON.stringify({ language: "Spanish", lifePlaces: { cases: "Life/People" } }));
+    const loaded = withVaultSettings({ ...defaultConfig, vaultPath: vault });
+    expect(loaded.problem).toBeNull();
+    expect(loaded.config.language).toBe("Spanish");
+    expect(loaded.config.lifePlaces).toEqual(defaultLifePlaces);
+  });
+
+  test("a widget never reaches the About me note at its new place", () => {
+    write("Me/About.md", "# About\n");
+    setPlaces({ aboutMe: "Me/About.md" });
+    expect(placeOf(vault, "Me/About.md")).toBeNull();
+    expect(placeOf(vault, "Me")).toBe("folder");
+    expect(defaultPlace(vault, "Me/about.md")).toBeNull();
   });
 });

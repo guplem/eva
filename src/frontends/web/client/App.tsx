@@ -85,7 +85,7 @@ import { unreadChats } from "./chat-list.ts";
 import { announceShownChats, browserNotificationShelf, browserPresencePage } from "./PushCard.tsx";
 import { dialogBackdropClass } from "./Dialog.tsx";
 import { onDisplayFormatChange, setDisplayFormat } from "./display-format.ts";
-import { applyLifePlaces } from "./life-places-state.ts";
+import { applyLifePlaces, onLifePlacesChange } from "./life-places-state.ts";
 
 /** Problems come with the status, not over the socket, so the page asks for them, and for the cards, again this often. */
 const problemPollMs = 60_000;
@@ -167,6 +167,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   /** Changes when the clock or the week start changes, so every time on the page renders again (#770). */
   const [, setFormatChanges] = useState(0);
   useEffect(() => onDisplayFormatChange(() => setFormatChanges((count) => count + 1)), []);
+  useEffect(() => onLifePlacesChange(() => setFormatChanges((count) => count + 1)), []);
   const [linkedChatId, setLinkedChatId] = useState(() => linkedChatIdOf(window.location.hash));
   const [lifeRoute, setLifeRoute] = useState(() => lifeRouteOf(window.location.hash));
   const showError = useShowError();

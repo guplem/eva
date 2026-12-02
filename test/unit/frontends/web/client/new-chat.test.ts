@@ -80,7 +80,7 @@ describe("factQuestion", () => {
   test("puts the answer in a message that names the note and the skill", () => {
     const message = factQuestion(["birthDate"])?.message("1990-05-14") ?? "";
     expect(message).toContain("I was born on 1990-05-14");
-    expect(message).toContain("Life/About me.md");
+    expect(message).toContain("About me note");
     expect(message).toContain("about-me skill");
   });
 

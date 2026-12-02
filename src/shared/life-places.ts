@@ -30,7 +30,7 @@ export const lifePlaceKeys = ["aboutMe", ...lifeKinds] as const satisfies readon
 export type LifePlaceKey = (typeof lifePlaceKeys)[number];
 
 /** The folders that Eva keeps at fixed paths, so no place may be inside them. */
-const fixedRoots = [".eva", "Projects"];
+const fixedRoots = [".eva", "Projects", ".git"];
 
 /** A path with `/` between names, no empty name, no `.` or `..`, and no control character. Null when it is not one. */
 export function cleanVaultPath(text: string): string | null {
@@ -38,7 +38,15 @@ export function cleanVaultPath(text: string): string | null {
   if (path === "" || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return null;
   const names = path.split("/");
   const bad = names.some(
-    (name) => name.trim() === "" || name === "." || name === ".." || /\p{Cc}/u.test(name) || /[<>:"|?*]/.test(name),
+    (name) =>
+      name.trim() === "" ||
+      name === "." ||
+      name === ".." ||
+      // Windows reads `foo.` and `foo ` as `foo`, so two places could be one folder.
+      name.endsWith(".") ||
+      name.endsWith(" ") ||
+      /\p{Cc}/u.test(name) ||
+      /[<>:"|?*]/.test(name),
   );
   return bad ? null : path;
 }

@@ -17,9 +17,17 @@ const kindWords: Readonly<Record<LifeKind, string>> = {
   periods: "periods",
 };
 
-function holdsNotes(vaultPath: string, folder: string): boolean {
+/** True when the old folder holds a note folder. A child that is, or holds, the new place is no note. */
+function holdsNotes(vaultPath: string, folder: string, newPlace: string): boolean {
   try {
-    return lstatSync(join(vaultPath, folder)).isDirectory() && childFolders(join(vaultPath, folder)).length > 0;
+    if (!lstatSync(join(vaultPath, folder)).isDirectory()) return false;
+    const target = newPlace.toLowerCase();
+    // The folder's own rules file stays behind when the notes move, so it counts as a note too.
+    if (existsSync(join(vaultPath, folder, "AGENTS.md"))) return true;
+    return childFolders(join(vaultPath, folder)).some((child) => {
+      const path = `${folder}/${child}`.toLowerCase();
+      return target !== path && !target.startsWith(`${path}/`);
+    });
   } catch {
     return false;
   }
@@ -33,7 +41,7 @@ function leftBehind(vaultPath: string, places: LifePlaces): string[] {
       `- The About me note: \`${defaultLifePlaces.aboutMe}\` still exists. Its place is \`${places.aboutMe}\`.`,
     );
   for (const kind of movedLifeKinds(places))
-    if (holdsNotes(vaultPath, defaultLifePlaces[kind]))
+    if (holdsNotes(vaultPath, defaultLifePlaces[kind], places[kind]))
       lines.push(
         `- ${kindWords[kind]}: \`${defaultLifePlaces[kind]}/\` still holds notes. Its place is \`${places[kind]}/\`.`,
       );
@@ -57,7 +65,9 @@ export function lifePlacesBlock(vaultPath: string, places: LifePlaces): string {
           "",
           ...old,
           "",
-          "Never move the notes by yourself. Offer to move them with `git mv`, and move them only after the person says yes.",
+          "Never move the notes by yourself. Offer to move them with `git mv`, with the `AGENTS.md` of the old folder, which holds its rules. Move them only after the person says yes, and never into a folder that exists: ask first.",
+          "",
+          "When the person moves a place, or you move notes to it, fix the vault's `AGENTS.md` in the same turn: the map, and its line about the places that stay fixed.",
         ]),
     "",
   ].join("\n");

@@ -59,6 +59,7 @@ export const moveFormatSettings: Migration = {
     const settings: JsonObject = read.ok ? { ...(read.value as JsonObject) } : {};
     if (!isReadable(settings)) return "later";
 
+    // The places of #1182 do not apply: a vault runs this migration once, before the person can move the note, so it is at its default path.
     const notePath = join(vaultPath, "Life", "About me.md");
     if (!existsSync(notePath)) return "done";
     const text = readFileSync(notePath, "utf-8");

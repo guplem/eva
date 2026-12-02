@@ -58,12 +58,27 @@ export function isPlainName(name: string): boolean {
  * the clones of a project, and the person's facts. Hidden names, such as `.git/` and `.eva/`, fail
  * `isPlainName` already. Eva compares without case, as the vault sync does for the scratch folders.
  */
+/**
+ * The About me note, as lower-case segments, when the person moved it (#1182). This file reads no
+ * disk, so the code that knows the place sets it before it checks a path: the core from the vault's
+ * setting, and the web app from the status. The default place stays closed either way.
+ */
+let movedAboutMe: readonly string[] | null = null;
+
+export function setClosedAboutMe(path: string): void {
+  const segments = pathSegments(path);
+  movedAboutMe = segments === null ? null : segments.map(folded);
+}
+
 export function isClosedPlace(segments: readonly string[]): boolean {
   const lower = segments.map(folded);
   if (lower.length === 0 || (lower.length === 1 && lower[0] === "")) return true;
   if (isScratchPath(lower.join("/"))) return true;
   if (lower[0] === "projects" && lower[2] === "repos") return true;
-  return lower[0] === "life" && lower[1] === "about me.md";
+  if (lower[0] === "life" && lower[1] === "about me.md") return true;
+  return (
+    movedAboutMe !== null && movedAboutMe.length === lower.length && movedAboutMe.every((part, i) => part === lower[i])
+  );
 }
 
 /** The segments of a path that a widget may reach, or null. */

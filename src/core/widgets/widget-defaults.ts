@@ -5,7 +5,8 @@
 import { lstatSync, mkdirSync, type Stats, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
-import { openPath } from "./widget-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
+import { openPath, setClosedAboutMe } from "./widget-places.ts";
 
 /**
  * Git keeps no empty folder, so a new folder gets this empty file, as each empty folder of the
@@ -21,6 +22,7 @@ export type DefaultPlace = "folder" | "file" | "missing" | null;
  * folder. Null when the way holds a link or a file, or when no widget may reach the place.
  */
 export function defaultPlace(vaultPath: string, path: string): DefaultPlace {
+  setClosedAboutMe(readLifePlaces(vaultPath).aboutMe);
   const segments = openPath(path);
   if (segments === null) return null;
   for (let index = 1; index <= segments.length; index += 1) {

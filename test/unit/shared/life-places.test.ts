@@ -17,12 +17,14 @@ describe("life places (#1182)", () => {
 
   test("cleans a typed path and refuses a path that leaves the vault", () => {
     expect(cleanVaultPath(" Matters\\Open/ ")).toBe("Matters/Open");
-    for (const bad of ["", "/abs", "C:/x", "../x", "a/../b", "a//b", "a/./b"]) expect(cleanVaultPath(bad)).toBeNull();
+    for (const bad of ["", "/abs", "C:/x", "../x", "a/../b", "a//b", "a/./b", "a./b", "a /b"])
+      expect(cleanVaultPath(bad)).toBeNull();
   });
 
   test("keeps .eva and Projects fixed, and refuses a clash between places", () => {
     expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Projects/Cases" })).toContain(".eva or Projects");
     expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".EVA/cases" })).toContain(".eva or Projects");
+    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: ".git/cases" })).toContain(".eva or Projects");
     expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: ".eva/me.md" })).toContain(".eva or Projects");
     expect(lifePlacesProblem({ ...defaultLifePlaces, aboutMe: "Life/Me.txt" })).toContain("Markdown");
     expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "Life/People/Cases" })).toContain("inside");

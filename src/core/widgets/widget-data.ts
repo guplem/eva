@@ -23,7 +23,20 @@ import { isEncryptedOnDisk, secretMatcherOf, type SecretPaths } from "../files/s
 import type { LastLocation } from "../vault/about-me.ts";
 import type { ApprovedPath } from "./widget-approvals.ts";
 import { checkData } from "./widget-contract.ts";
-import { isDataFormatFile, isPlainName, isWritableName, matchesFiles, openPath } from "./widget-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
+import {
+  isDataFormatFile,
+  isPlainName,
+  isWritableName,
+  matchesFiles,
+  openPath,
+  setClosedAboutMe,
+} from "./widget-places.ts";
+
+/** Closes the About me note at the place of this vault, so a widget never reaches the moved note (#1182). */
+function closeAboutMe(vaultPath: string): void {
+  setClosedAboutMe(readLifePlaces(vaultPath).aboutMe);
+}
 
 /** An approved path with a value: an empty input reaches nothing. */
 export type OpenApprovedPath = ApprovedPath & { readonly path: string };
@@ -133,6 +146,7 @@ export function answerData(
   method: string,
   write: DataWrite | null,
 ): WidgetAnswer {
+  closeAboutMe(vaultPath);
   const isFolder = approved.type === "folder";
   // A file input has the path `data/<input>` alone; a folder input always has a name after it.
   if (isFolder !== (rest !== null)) return notFound;
@@ -175,6 +189,7 @@ function readData(vaultPath: string, segments: readonly string[]): WidgetAnswer 
 
 /** The text of a data file at a path from the vault root, by the same rules as a widget read, or null. */
 export function readVaultData(vaultPath: string, path: string): string | null {
+  closeAboutMe(vaultPath);
   const segments = openPath(path);
   const answer = segments === null ? notFound : readData(vaultPath, segments);
   return answer.status === 200 && answer.body !== undefined ? Buffer.from(answer.body).toString("utf-8") : null;
@@ -365,6 +380,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
  * exist yet in a folder that does ("missing"), or null for a path that a widget may never reach.
  */
 export function placeOf(vaultPath: string, path: string): "folder" | "file" | "missing" | null {
+  closeAboutMe(vaultPath);
   const segments = openPath(path);
   if (segments === null) return null;
   const stats = walk(vaultPath, segments);

@@ -27,7 +27,9 @@ export function VaultSection({ context }: { readonly context: SettingsContext })
     <>
       <VaultFolderCard context={context} />
       <VaultSyncCard context={context} />
-      {context.settings.config.vaultPath !== null && <LifePlacesCard context={context} />}
+      {context.settings.config.vaultPath !== null && (
+        <LifePlacesCard key={JSON.stringify(context.settings.config.lifePlaces)} context={context} />
+      )}
       <ProjectFoldersCard context={context} />
       {context.settings.config.vaultPath !== null && <EncryptedFilesCard />}
       {context.settings.config.vaultPath !== null && <VaultStructureCard context={context} />}

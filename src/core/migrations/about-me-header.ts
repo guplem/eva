@@ -48,6 +48,7 @@ export const addAboutMeHeader: Migration = {
   run: (context) => {
     const vaultPath = context.vaultPath;
     if (vaultPath === null || !existsSync(vaultPath)) return "later";
+    // The places of #1182 do not apply: a vault runs this migration once, before the person can move the note, so it is at its default path.
     const path = join(vaultPath, "Life", "About me.md");
     // No note: the Assistant creates it when she first meets the person, and the skill adds the header.
     if (!existsSync(path)) return "done";

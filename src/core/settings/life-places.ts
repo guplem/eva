@@ -17,7 +17,8 @@ export function readLifePlaces(vaultPath: string): LifePlaces {
   let stamp: string;
   try {
     const stat = statSync(path);
-    stamp = `${path}:${String(stat.mtimeMs)}:${String(stat.size)}`;
+    // The atomic save renames a new file in, so its inode changes even when the time and size do not.
+    stamp = `${path}:${String(stat.mtimeMs)}:${String(stat.ctimeMs)}:${String(stat.ino)}:${String(stat.size)}`;
   } catch {
     return defaultLifePlaces;
   }

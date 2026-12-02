@@ -42,7 +42,7 @@ export function LifePlacesCard({ context }: { readonly context: SettingsContext 
     }
     return context.saveNow({ lifePlaces: cleaned });
   };
-  useLeaveGuard(changed && problem === null, save);
+  useLeaveGuard(changed, save);
 
   return (
     <Card

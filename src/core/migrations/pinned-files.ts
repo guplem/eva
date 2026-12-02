@@ -21,6 +21,7 @@ const maxNoteBytes = 1_000_000;
 const frontMatterPattern = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 /** A frozen copy of the project id rule of `src/core/projects/project-id.ts`: an old id can hold only a year. */
 const projectIdPattern = /^\d{4}(?:-\d{2}(?:-\d{2}(?:-\d{4})?)?)?-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// The places of #1182 do not apply here: this migration ran once, on a vault that predates the setting, so the note was at its default path.
 /** #770 owns the About me note and its `pinned: full`. */
 const aboutMePath = "Life/About me.md";
 /** The walk runs once, on the hub, at start; a vault with more entries than this is not a notes vault. */

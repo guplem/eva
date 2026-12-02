@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Project } from "../../../../../src/frontends/web/client/api.ts";
 import {
+  caretAfterPick,
   insertMention,
   mentionNotes,
   mentionProjectOf,
@@ -44,6 +45,19 @@ describe("mentionQueryAt (issue 657)", () => {
   test("a typed kind does not filter the names", () => {
     expect(mentionQueryAt("@project:exa", 12)).toEqual({ start: 0, query: "exa" });
     expect(mentionQueryAt("@file:notes", 11)).toEqual({ start: 0, query: "notes" });
+  });
+});
+
+describe("caretAfterPick", () => {
+  const placed = { text: "Plan @project:example-app ", caret: 26 };
+
+  test("moves the caret after the mention while the box shows the picked text", () => {
+    expect(caretAfterPick("Plan @project:example-app ", placed)).toBe(26);
+  });
+
+  test("leaves the caret where the person types, when they typed before the next frame", () => {
+    // A move back would put the next letters before "wi", and the next pick would replace them.
+    expect(caretAfterPick("Plan @project:example-app wi", placed)).toBeNull();
   });
 });
 

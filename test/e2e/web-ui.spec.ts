@@ -85,7 +85,12 @@ function projectCard(page: Page, name: RegExp): Locator {
  * both sizes. openList would race: the menu button of the page before can still show for a moment.
  */
 async function openProjects(page: Page): Promise<void> {
-  await page.getByRole("button", { name: projectsButton }).click();
+  const button = page.getByRole("button", { name: projectsButton });
+  await button.click();
+  // Projects reopens the page that the person left, such as a project (#1206). A tap on the open entry opens the list.
+  await expect(page).toHaveURL(/#\/projects(\/|$)/);
+  if (!page.url().endsWith("#/projects")) await button.click();
+  await expect(page).toHaveURL(/#\/projects$/);
   await expect(page.getByRole("navigation", { name: "Projects" })).toBeVisible();
 }
 
@@ -1681,7 +1686,31 @@ test("the address #/chat/<id> opens that Assistant chat, as a link from Telegram
   await openSettings(page);
   await page.getByRole("button", { name: "Chats" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(second);
-  expect(new URL(page.url()).hash).toBe("#/chats");
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, second)}$`));
+});
+
+test("each entry of the main navigation opens the page that the person last saw in it (#1206)", async ({ page }) => {
+  await logIn(page);
+  const first = await newAnsweredChat(page, "Chat to come back to");
+  await newAnsweredChat(page, "Newer chat");
+  await openList(page);
+  await page.locator(".sidebar .list-item", { hasText: first }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
+  await page.evaluate(() => (window.location.hash = "#/files/Notes"));
+
+  // Chats opens the chat that the person read, not the newest one.
+  await nav.getByRole("button", { name: /^Chats/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, first)}$`));
+
+  // Files opens the folder that the person read. A tap on the open entry goes to its top.
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
 });
 
 test("a half-written message shows on another device, live and after a reload (issue 652)", async ({
@@ -9155,8 +9184,9 @@ test("Files: an edit stays while the person goes to another folder or page, and 
   await file.getByRole("textbox").fill('{"theme":"light"}');
   await page.getByRole("navigation", { name: "Folder path" }).getByRole("link", { name: "Notes" }).click();
   await page.getByRole("button", { name: chatsButton }).click();
+  // Files opens the folder that the person left (#1206).
   await page.getByRole("button", { name: "Files", exact: true }).click();
-  await page.getByRole("list", { name: "Contents of Vault" }).getByRole("link", { name: "Notes" }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
   await page
     .getByRole("list", { name: "Contents of Notes" })
     .getByRole("link", { name: /settings/ })

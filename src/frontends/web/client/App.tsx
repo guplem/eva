@@ -86,6 +86,7 @@ import { announceShownChats, browserNotificationShelf, browserPresencePage } fro
 import { dialogBackdropClass } from "./Dialog.tsx";
 import { onDisplayFormatChange, setDisplayFormat } from "./display-format.ts";
 import { applyLifePlaces, onLifePlacesChange } from "./life-places-state.ts";
+import { lastAddressOf, rememberPage } from "./last-pages.ts";
 
 /** Problems come with the status, not over the socket, so the page asks for them, and for the cards, again this often. */
 const problemPollMs = 60_000;
@@ -175,7 +176,10 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
 
   // The back button and a typed address both come here.
   useEffect(() => {
-    const onHashChange = (): void => {
+    const onHashChange = (event: HashChangeEvent): void => {
+      // The page that the person leaves, with each change that the view made in place, so its entry opens it again.
+      // An event that a script made can have no old address.
+      if (typeof event.oldURL === "string" && URL.canParse(event.oldURL)) rememberPage(new URL(event.oldURL).hash);
       const destination = destinationOf(window.location.hash);
       if (destination !== null) setScreen(destination);
       setLinkedChatId(linkedChatIdOf(window.location.hash));
@@ -208,10 +212,15 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     replaceAddress(address ?? addressOf(screenRef.current));
   }, []);
 
-  /** A new address adds a history entry, so the back button goes to the previous destination. */
-  const openDestination = (destination: Destination): void => {
+  /**
+   * A new address adds a history entry, so the back button goes to the previous destination. A page
+   * entry, such as a tab, opens another destination at the page that the person last saw in it (#1206).
+   * A button for a task, such as the setup badge, and a tap on the open destination open its top.
+   */
+  const openDestination = (destination: Destination, at: "top" | "last" = "top"): void => {
     setSidebarOpen(false);
-    goTo(addressOf(destination), () => setScreen(destination));
+    const address = at === "last" && destination !== screen ? lastAddressOf(destination) : addressOf(destination);
+    goTo(address, () => setScreen(destination));
   };
 
   // On a phone the list covers the page, so Back closes it first. Back from a chat that the list
@@ -227,7 +236,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   /** A tap in the main navigation. A tap on Chats while Chats is open gives the person a next step. */
   const openFromNav = (destination: Destination): void => {
     if (destination !== "chats" || screen !== "chats") {
-      openDestination(destination);
+      openDestination(destination, "last");
       return;
     }
     if (chatsTapAgain(isPhone) === "show-list") setSidebarOpen(true);
@@ -787,7 +796,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
                 onSettings={() => openDestination("settings")}
               />
             }
-            onOpen={openDestination}
+            onOpen={(destination) => openDestination(destination, "last")}
             onStarted={openStartedChat}
           />
         )}

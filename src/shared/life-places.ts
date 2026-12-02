@@ -79,6 +79,9 @@ export function lifePlacesProblem(places: LifePlaces): string | null {
     if (folder === null || folder !== places[kind])
       return `The folder of ${kind} must be a folder inside the vault, such as ${defaultLifePlaces[kind]}.`;
     if (insideFixedRoot(folder)) return `The folder of ${kind} cannot be inside .eva, .git or Projects.`;
+    // Linux keeps `life/cases` and `Life/Cases` apart, but Windows and macOS do not: a vault would break on them.
+    if (same(folder, defaultLifePlaces[kind]) && folder !== defaultLifePlaces[kind])
+      return `The folder of ${kind} differs from ${defaultLifePlaces[kind]} only in letter case. Use another name, or the usual one.`;
     if (isInside(about, folder)) return `The About me note cannot be inside the folder of ${kind}.`;
     // A vault that waits for its upgrade keeps a kind at an older folder, such as Life/Objects. No other kind may use it.
     for (const [older, place] of Object.entries(olderLifeKindPlaces))

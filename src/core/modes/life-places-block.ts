@@ -66,8 +66,13 @@ export function lifePlacesBlock(vaultPath: string, places: LifePlaces): string {
           ...old,
           "",
           "Never move the notes by yourself. Offer to move them with `git mv`, with the `AGENTS.md` of the old folder, which holds its rules. Move them only after the person says yes, and never into a folder that exists: ask first.",
+        ]),
+    // The vault's own map may still name the usual places, also when the old folder is empty.
+    ...(movedLifeKinds(places).length === 0 && !aboutMeMoved(places)
+      ? []
+      : [
           "",
-          "When the person moves a place, or you move notes to it, fix the vault's `AGENTS.md` in the same turn: the map, and its line about the places that stay fixed.",
+          "The person moved a place. When the vault's `AGENTS.md` names the old one, fix the map and its line about the fixed places in the same turn.",
         ]),
     "",
   ].join("\n");

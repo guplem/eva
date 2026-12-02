@@ -80,6 +80,9 @@ describe("the places of the About me note and the Life kinds (#1182)", () => {
     expect(clean).toContain("- Life kind cases: `Matters/`");
     expect(clean).toContain("- The About me note, the person's basic facts: `Life/About me.md`");
     expect(clean).not.toContain("git mv");
+    // The map line shows also when the old folder is empty.
+    expect(clean).toContain("fix the map");
+    expect(lifePlacesBlock(vault, defaultLifePlaces)).not.toContain("fix the map");
     write("Life/Cases/2026-01-01-old/Case.md", "# Old\n");
     const left = lifePlacesBlock(vault, places);
     expect(left).toContain("`Life/Cases/` still holds notes. Its place is `Matters/`.");

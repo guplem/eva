@@ -38,6 +38,10 @@ describe("life places (#1182)", () => {
     expect(lifePlacesProblem({ ...defaultLifePlaces, people: "Life/Objects" })).toContain("older folder");
   });
 
+  test("refuses a change of letter case only", () => {
+    expect(lifePlacesProblem({ ...defaultLifePlaces, cases: "life/cases" })).toContain("letter case");
+  });
+
   test("a stored value that is bad or clashes falls back to the defaults", () => {
     expect(lifePlacesFrom(undefined)).toEqual(defaultLifePlaces);
     expect(lifePlacesFrom({ cases: "Matters" })).toEqual({ ...defaultLifePlaces, cases: "Matters" });

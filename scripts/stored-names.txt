@@ -64,6 +64,13 @@ machine config.json google.services[]=drive
 machine config.json google.services[]=gmail
 machine config.json google.services[]=tasks
 machine config.json language
+machine config.json lifePlaces
+machine config.json lifePlaces.aboutMe
+machine config.json lifePlaces.cases
+machine config.json lifePlaces.inventory
+machine config.json lifePlaces.people
+machine config.json lifePlaces.periods
+machine config.json lifePlaces.pets
 machine config.json machineName
 machine config.json outwardActions
 machine config.json outwardActions.calendarInvitations
@@ -500,6 +507,13 @@ vault .eva/settings/settings.json engines.pi.models.opus
 vault .eva/settings/settings.json engines.pi.models.sonnet
 vault .eva/settings/settings.json google.email
 vault .eva/settings/settings.json language
+vault .eva/settings/settings.json lifePlaces
+vault .eva/settings/settings.json lifePlaces.aboutMe
+vault .eva/settings/settings.json lifePlaces.cases
+vault .eva/settings/settings.json lifePlaces.inventory
+vault .eva/settings/settings.json lifePlaces.people
+vault .eva/settings/settings.json lifePlaces.periods
+vault .eva/settings/settings.json lifePlaces.pets
 vault .eva/settings/settings.json outwardActions
 vault .eva/settings/settings.json outwardActions.calendarInvitations
 vault .eva/settings/settings.json outwardActions.calendarInvitations=allow

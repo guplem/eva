@@ -1,3 +1,4 @@
+import { applyLifePlaces } from "../../../../../src/frontends/web/client/life-places-state.ts";
 import { describe, expect, test } from "bun:test";
 import {
   lifeKindsNamed,
@@ -125,5 +126,41 @@ describe("withEntityNames", () => {
     expect(withEntityNames("sister of Life/People/Alex Example")).toBe("sister of Alex Example");
     expect(withEntityNames("Life/People/Sam Example/Person.md")).toBe("Sam Example");
     expect(withEntityNames("friend")).toBe("friend");
+  });
+});
+
+describe("moved Life places (#1182)", () => {
+  test("links a path under the folder that the person chose, and no longer the default one", () => {
+    applyLifePlaces({ cases: "Matters/Open" });
+    try {
+      const text = "See Matters/Open/2026-05-15-phone-repair for it, and Life/Cases/2026-05-15-phone-repair.";
+      const parts = vaultTextParts(text, known);
+      expect(parts).toContainEqual({
+        text: "2026-05-15-phone-repair",
+        href: "#/cases/2026-05-15-phone-repair",
+        title: "Matters/Open/2026-05-15-phone-repair",
+      });
+      expect(parts.filter((part) => part.href?.startsWith("#/cases/"))).toHaveLength(1);
+      expect(lifeKindsNamed(text)).toEqual(["cases"]);
+    } finally {
+      applyLifePlaces(undefined);
+    }
+  });
+
+  test("a bad value reads as the default places", () => {
+    expect(applyLifePlaces({ cases: "../x" })).toBe(false);
+    expect(vaultTextParts("Life/People/Sam Example", known)[0]).toMatchObject({ href: "#/people/Sam%20Example" });
+  });
+});
+
+describe("a moved folder of one name (#1182)", () => {
+  test("does not change ordinary prose, but still names its kind for the ids", () => {
+    applyLifePlaces({ cases: "Cases" });
+    try {
+      expect(withEntityNames("Edit Test Cases/edge now")).toBe("Edit Test Cases/edge now");
+      expect(lifeKindsNamed("Cases/x")).toEqual(["cases"]);
+    } finally {
+      applyLifePlaces(undefined);
+    }
   });
 });

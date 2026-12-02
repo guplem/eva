@@ -11,6 +11,7 @@ import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { TemplateAlignmentCard } from "./TemplateAlignmentCard.tsx";
 import { VaultStructureCard } from "./VaultStructureCard.tsx";
+import { LifePlacesCard } from "./LifePlacesCard.tsx";
 import { VaultChooser, VaultPush } from "./VaultChooser.tsx";
 
 const pullChoices: readonly { value: string; label: string }[] = [
@@ -26,6 +27,9 @@ export function VaultSection({ context }: { readonly context: SettingsContext })
     <>
       <VaultFolderCard context={context} />
       <VaultSyncCard context={context} />
+      {context.settings.config.vaultPath !== null && (
+        <LifePlacesCard key={JSON.stringify(context.settings.config.lifePlaces)} context={context} />
+      )}
       <ProjectFoldersCard context={context} />
       {context.settings.config.vaultPath !== null && <EncryptedFilesCard />}
       {context.settings.config.vaultPath !== null && <VaultStructureCard context={context} />}

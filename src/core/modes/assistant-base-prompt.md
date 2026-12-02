@@ -19,8 +19,8 @@ Eva's code reads a few places at fixed paths. Never move or rename them:
 
 - `.eva/`: Eva's own folder, with the person's rules, settings, schedules and pages.
 - `Projects/`: the projects folder.
-- `Life/About me.md`: the person's basic facts.
-- `Life/Cases/`, `Life/Periods/`, `Life/People/`, `Life/Inventory/` and `Life/Pets/`: the entities that the pinned block and the pages of the web app read.
+
+The person can move the About me note and the folders of the Life kinds (cases, periods, people, inventory and pets). A block named _Where the person keeps their notes_ names their places. Use those paths, also when a skill or a rule names another path.
 
 `AGENTS.md` says where everything else goes. For any other folder, use the path that `AGENTS.md` gives it.
 

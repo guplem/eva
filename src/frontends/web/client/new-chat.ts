@@ -133,7 +133,7 @@ const factQuestions: Readonly<Record<"birthDate" | "region", FactQuestion>> = {
     answer: "date",
     label: "Your birthday",
     message: (answer) =>
-      `Hey Eva, I was born on ${answer}. Save it as my birthDate in Life/About me.md with the about-me skill.`,
+      `Hey Eva, I was born on ${answer}. Save it as my birthDate in my About me note with the about-me skill.`,
   },
   region: {
     title: "Hey Eva! I live in…",
@@ -141,7 +141,7 @@ const factQuestions: Readonly<Record<"birthDate" | "region", FactQuestion>> = {
     answer: "text",
     label: "Your city and country",
     message: (answer) =>
-      `Hey Eva, I live in ${answer}. Save my home place with its region in Life/About me.md with the about-me skill.`,
+      `Hey Eva, I live in ${answer}. Save my home place with its region in my About me note with the about-me skill.`,
   },
 };
 

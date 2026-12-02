@@ -210,6 +210,12 @@ export const searchEntries: readonly SearchEntry[] = [
   },
   { item: "vault-folder", section: "vault", title: "Vault folder and repository", words: "notes remote git test" },
   { item: "vault-sync", section: "vault", title: "Vault sync", words: "fetch pull push conflict interval save" },
+  {
+    item: "life-places",
+    section: "vault",
+    title: "Where your notes live",
+    words: "about me cases periods people inventory pets folder move path life",
+  },
   { item: "project-folders", section: "vault", title: "Project folders", words: "roots projects extra" },
   {
     item: "encrypted-files",
@@ -391,6 +397,12 @@ export const settingPlaces: readonly SettingPlace[] = [
     home: "vault",
     keys: ["language", "units", "clock", "weekStart"],
     link: { section: "personalize", item: "formats" },
+  },
+  {
+    title: "Places of the About me note and the Life kinds",
+    home: "vault",
+    keys: ["lifePlaces"],
+    link: { section: "vault", item: "life-places" },
   },
   {
     title: "Vault sync timing",

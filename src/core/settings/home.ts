@@ -10,6 +10,7 @@ import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { defaultOutwardActionLevels, outwardActionLevelValues } from "../../shared/outward-actions.ts";
 import { googleAccessLevels } from "../google/google-access.ts";
+import { cleanVaultPath, defaultLifePlaces, lifePlacesProblem } from "../../shared/life-places.ts";
 import { clocks, unitSystems, weekStarts } from "../../shared/time-format.ts";
 
 const outwardActionLevel = z.enum(outwardActionLevelValues).default("ask");
@@ -280,6 +281,12 @@ function withOldEngineSettings(value: unknown): unknown {
   return engines;
 }
 
+/** A vault path as text. A person may type `\` or a final `/`, so the schema keeps the clean form. */
+const lifePlaceText = z
+  .string()
+  .min(1)
+  .transform((text) => cleanVaultPath(text) ?? text);
+
 export const configSchema = z.object({
   version: z.literal(1).default(1),
   vaultPath: z.string().min(1).nullable().default(null),
@@ -293,6 +300,24 @@ export const configSchema = z.object({
   units: z.enum(unitSystems).nullable().default(null),
   clock: z.enum(clocks).nullable().default(null),
   weekStart: z.enum(weekStarts).nullable().default(null),
+  /**
+   * Where the About me note and each Life kind live in the vault, from the vault root. The person
+   * can move them; `.eva/` and `Projects/` stay fixed (#1182).
+   */
+  lifePlaces: z
+    .object({
+      aboutMe: lifePlaceText.default(defaultLifePlaces.aboutMe),
+      cases: lifePlaceText.default(defaultLifePlaces.cases),
+      people: lifePlaceText.default(defaultLifePlaces.people),
+      inventory: lifePlaceText.default(defaultLifePlaces.inventory),
+      pets: lifePlaceText.default(defaultLifePlaces.pets),
+      periods: lifePlaceText.default(defaultLifePlaces.periods),
+    })
+    .superRefine((places, context) => {
+      const problem = lifePlacesProblem(places);
+      if (problem !== null) context.addIssue({ code: "custom", message: problem });
+    })
+    .default(defaultLifePlaces),
   projectRoots: z.array(z.string().min(1)).default([]),
   sync: z
     .object({

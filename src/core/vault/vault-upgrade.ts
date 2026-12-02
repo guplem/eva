@@ -5,6 +5,7 @@
  * chats write meanwhile land on the branch, and each step keeps them. A conflict never loses a
  * version: the step keeps both, the other one in a copy beside the file, and names the copy.
  */
+import { aboutMeFileOf } from "./about-me.ts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
@@ -460,7 +461,7 @@ export class VaultUpgrade {
         await this.must(["rm", "-q", "--cached", "--ignore-unmatch", "--", path], `resolve ${path}`);
         continue;
       }
-      if (path === aboutMePath && other !== null) {
+      if (path === aboutMeFileOf(this.options.vaultPath) && other !== null) {
         const [keptText, otherText] = [await this.blob(kept), await this.blob(other)];
         writeFileSync(join(this.options.vaultPath, path), withNewerLocation(keptText, otherText));
         await this.must(["add", "--", path], `resolve ${path}`);

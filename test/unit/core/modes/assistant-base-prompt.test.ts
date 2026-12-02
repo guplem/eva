@@ -116,19 +116,16 @@ describe("assistantBasePrompt", () => {
 
   test("names a vault folder only when Eva's code reads it there, and leaves each other folder to AGENTS.md (#851)", () => {
     // The places that Eva's code reads at a fixed path. A new one shows up here by itself.
-    const fixed = new Set<string>([
-      "Projects",
-      ".eva",
-      aboutMeFile,
-      ...Object.values(lifeKindPlaces).map((place) => place.folder),
-    ]);
+    const fixed = new Set<string>(["Projects", ".eva"]);
+    // The person can move these (#1182): Eva's prompt names them in a block that she builds from the setting.
+    const movable = new Set<string>([aboutMeFile, ...Object.values(lifeKindPlaces).map((place) => place.folder)]);
     // Every other folder of a new vault belongs to the vault's map, which the person can change.
     const files = Object.keys(vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] }));
     const places = new Set<string>([
       ...vaultFolders.map((folder) => folder.path),
       ...files.filter((file) => file.startsWith("Life/")).map((file) => file.split("/").slice(0, 2).join("/")),
     ]);
-    const vaultOnly = [...places].filter((place) => place !== "Life" && !fixed.has(place));
+    const vaultOnly = [...places].filter((place) => place !== "Life" && !fixed.has(place) && !movable.has(place));
     expect(vaultOnly).toContain("Life/Health");
     expect(vaultOnly).toContain("Toolbox");
     // The vault upgrade moves the structure itself, so it names any folder.
@@ -148,7 +145,8 @@ describe("assistantBasePrompt", () => {
     for (const place of fixed) expect(assistantBasePrompt).toContain(`\`${place}`);
     const map = vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] })["AGENTS.md"] ?? "";
     const keep = map.split("\n").find((line) => line.startsWith("- **Keep `")) ?? "";
-    for (const place of fixed) expect(keep).toContain(`\`${place}`);
+    // The vault's line still names the default places. The block of the prompt wins over it (#1182).
+    for (const place of [...fixed, ...movable]) expect(keep).toContain(`\`${place}`);
     expect(assistantBasePrompt).toContain("how to use each folder");
   });
 

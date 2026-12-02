@@ -6,7 +6,13 @@
 import { parseProjectId } from "../../../core/projects/project-id.ts";
 import type { WidgetAskType } from "../../../core/widgets/widget-kinds.ts";
 import { openPath } from "../../../core/widgets/widget-places.ts";
-import { lifeKindPlaces, lifeKinds, olderLifeKindPlaces } from "../../../shared/life-kinds.ts";
+import { lifeKinds, type LifeKind, type LifeKindPlace } from "../../../shared/life-kinds.ts";
+import {
+  defaultLifePlaces,
+  lifeKindPlacesOf,
+  olderLifeKindPlaceOf,
+  type LifePlaces,
+} from "../../../shared/life-places.ts";
 import { fileAddressOf } from "./file-paths.ts";
 import { lifeAddressOf } from "./life-routes.ts";
 import { projectAddressOf } from "./navigation.ts";
@@ -62,9 +68,21 @@ export function checkAsk(request: AskRequest, context: AskContext): AskReason | 
 }
 
 /** Each place of a Life kind, the older one of a vault that waits for its upgrade too (#940). */
-const lifePlaces = lifeKinds.flatMap((kind) =>
-  [lifeKindPlaces[kind], olderLifeKindPlaces[kind]].flatMap((place) => (place === undefined ? [] : [{ kind, place }])),
-);
+function placesOf(places: LifePlaces): readonly { kind: LifeKind; place: LifeKindPlace }[] {
+  const current = lifeKindPlacesOf(places);
+  return lifeKinds.flatMap((kind) =>
+    [current[kind], olderLifeKindPlaceOf(places, kind)].flatMap((place) =>
+      place === undefined ? [] : [{ kind, place }],
+    ),
+  );
+}
+
+let lifePlaces = placesOf(defaultLifePlaces);
+
+/** Tells the module where the person keeps the Life kinds (#1182), so a widget opens the right page. */
+export function setWidgetLifePlaces(places: LifePlaces): void {
+  lifePlaces = placesOf(places);
+}
 
 /** The project's main file: its page shows it. */
 const projectFile = "AGENTS.md";

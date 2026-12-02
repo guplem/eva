@@ -15,7 +15,7 @@ import type { Project } from "../projects/project-catalog.ts";
 import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/session-manager.ts";
 import type { SessionRecord } from "../sessions/session-store.ts";
 import { migrationApplied, vaultMigrationRecordPath } from "../migrations/migration-runner.ts";
-import { aboutMeProblemNote, readAboutMe } from "../vault/about-me.ts";
+import { aboutMeFileOf, aboutMeProblemNote, readAboutMe } from "../vault/about-me.ts";
 import { pinFiles } from "../migrations/pinned-files.ts";
 import { pinnedBlock, type PinnedBlock } from "./pinned-block.ts";
 import { findPinnedFiles, readsOldImportant } from "./pinned-files.ts";
@@ -23,6 +23,8 @@ import { VaultTurns, type TurnSnapshots, type VaultSyncPort } from "./vault-turn
 import { widgetsBlock } from "./widgets-block.ts";
 import type { EvaCore } from "./eva-core.ts";
 import { formatBlock, type FormatSettings } from "./format-block.ts";
+import { lifePlacesBlock } from "./life-places-block.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
 import { outwardActionsBlock } from "./outward-actions-block.ts";
 import type { OutwardActionLevels } from "../../shared/outward-actions.ts";
 import { clockTime, type Clock } from "../../shared/time-format.ts";
@@ -90,6 +92,8 @@ interface KeptPrompt {
   readonly pinned: PinnedBlock;
   /** The format settings of the chat's first turn, and their block. Null when the preparer has none. */
   readonly format: KeptFormat | null;
+  /** Where the About me note and the Life kinds live (#1182). */
+  readonly places: string;
   /** The block of the actions on Ask and Deny. Null when the preparer has no levels, or every action is on Allow. */
   readonly outward: string | null;
   /** Null when no widget is on. */
@@ -130,6 +134,7 @@ export class AssistantPreparer implements TurnPreparer {
       rules: readFileSync(personalRulesPath, "utf-8"),
       pinned: this.pinnedBlockNow(),
       format: this.formatBlockNow(),
+      places: this.placesBlockNow(),
       outward: this.outwardBlockNow(),
       widgets: this.widgetsBlockNow(),
       // Only a new chat that a person started: a chat with turns started before the alert, and a schedule's chat has nobody to agree.
@@ -169,6 +174,7 @@ export class AssistantPreparer implements TurnPreparer {
     const rules = kept?.rules ?? onDisk;
     const pinned = kept === undefined ? this.pinnedBlockNow() : kept.pinned;
     const format = kept === undefined ? this.formatBlockNow() : kept.format;
+    const places = kept === undefined ? this.placesBlockNow() : kept.places;
     const outward = kept === undefined ? this.outwardBlockNow() : kept.outward;
     const widgets = kept === undefined ? this.widgetsBlockNow() : kept.widgets;
     const parts: ContextPart[] = [
@@ -207,6 +213,13 @@ export class AssistantPreparer implements TurnPreparer {
               note: "Eva reads the answer language, the time zone, the units, the clock and the first day of the week from Settings at the start of each chat. A change shows in the next chat.",
             },
           ]),
+      {
+        group: "prompt" as const,
+        title: "Your places",
+        source: null,
+        text: places,
+        note: "Eva names where your About me note and your Life folders live at the start of each chat. A change shows in the next chat.",
+      },
       ...(outward === null
         ? []
         : [
@@ -268,7 +281,14 @@ export class AssistantPreparer implements TurnPreparer {
    */
   private appendedPrompt(kept: KeptPrompt): string {
     let prompt = `${this.options.basePrompt}\n\n${kept.rules}`;
-    for (const block of [kept.pinned.text, kept.format?.text ?? null, kept.outward, kept.widgets, kept.structureLine])
+    for (const block of [
+      kept.pinned.text,
+      kept.format?.text ?? null,
+      kept.places,
+      kept.outward,
+      kept.widgets,
+      kept.structureLine,
+    ])
       if (block !== null) prompt = `${prompt.trimEnd()}\n\n${block}`;
     return prompt;
   }
@@ -291,6 +311,10 @@ export class AssistantPreparer implements TurnPreparer {
   private formatBlockNow(): KeptFormat | null {
     const settings = this.options.formatSettings?.();
     return settings === undefined ? null : { settings, text: formatBlock(settings) };
+  }
+
+  private placesBlockNow(): string {
+    return lifePlacesBlock(this.options.vaultPath, readLifePlaces(this.options.vaultPath));
   }
 
   private outwardBlockNow(): string | null {
@@ -328,7 +352,10 @@ export class AssistantPreparer implements TurnPreparer {
   private messagePrefix(format: KeptFormat | null): string {
     const zone = format?.settings.timeZone ?? this.options.timeZone;
     const time = `[Local time: ${formatLocalTime(this.options.now(), zone, format?.settings.clock ?? null)}, ${zone}]`;
-    const note = aboutMeProblemNote(readAboutMe(this.options.vaultPath).problems);
+    const note = aboutMeProblemNote(
+      readAboutMe(this.options.vaultPath).problems,
+      aboutMeFileOf(this.options.vaultPath),
+    );
     return note === null ? time : `${time}\n${note}`;
   }
 

@@ -5,6 +5,7 @@
  *
  * A path here is a forward-slash path from the vault root, such as `Life/Habits/walk.json`.
  */
+import { defaultAboutMeFile } from "../../shared/life-places.ts";
 import { isScratchPath } from "../files/scratch-folders.ts";
 import type { WidgetInput } from "./widget-contract.ts";
 
@@ -54,6 +55,18 @@ export function isPlainName(name: string): boolean {
 }
 
 /**
+ * The About me note, as lower-case segments, when the person moved it (#1182). This file reads no
+ * disk, so the code that knows the place sets it before it checks a path: the core from the vault's
+ * setting, and the web app from the status. The default place stays closed either way.
+ */
+let movedAboutMe: readonly string[] | null = null;
+
+export function setClosedAboutMe(path: string): void {
+  const segments = path === defaultAboutMeFile ? null : pathSegments(path);
+  movedAboutMe = segments === null ? null : segments.map(folded);
+}
+
+/**
  * True for a place that no widget ever reaches, at any depth: the vault root, the scratch folders,
  * the clones of a project, and the person's facts. Hidden names, such as `.git/` and `.eva/`, fail
  * `isPlainName` already. Eva compares without case, as the vault sync does for the scratch folders.
@@ -63,7 +76,10 @@ export function isClosedPlace(segments: readonly string[]): boolean {
   if (lower.length === 0 || (lower.length === 1 && lower[0] === "")) return true;
   if (isScratchPath(lower.join("/"))) return true;
   if (lower[0] === "projects" && lower[2] === "repos") return true;
-  return lower[0] === "life" && lower[1] === "about me.md";
+  if (lower[0] === "life" && lower[1] === "about me.md") return true;
+  return (
+    movedAboutMe !== null && movedAboutMe.length === lower.length && movedAboutMe.every((part, i) => part === lower[i])
+  );
 }
 
 /** The segments of a path that a widget may reach, or null. */

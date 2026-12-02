@@ -63,6 +63,8 @@ const liveSettingKeys: readonly string[] = [
   "units",
   "clock",
   "weekStart",
+  // Every reader reads the vault file at each call.
+  "lifePlaces",
   // The setup progress reads the files at each request.
   "telegram.setupDismissed",
 ];

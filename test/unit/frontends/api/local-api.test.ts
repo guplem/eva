@@ -1119,6 +1119,8 @@ describe("routes", () => {
       ["prompt", "Your pinned files"],
       // The format settings follow the pinned files (#770).
       ["prompt", "Your format settings"],
+      // The places of the About me note and the Life kinds (#1182).
+      ["prompt", "Your places"],
       // The default levels ask for every outward action, so their block is a part too (#914).
       ["prompt", "Your action levels"],
       ["message", "Before each message"],

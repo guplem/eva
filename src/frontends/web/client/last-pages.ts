@@ -14,19 +14,16 @@ export interface PageStore {
 
 const storeKey = "eva.lastPages";
 
-function browserStore(): PageStore {
-  return sessionStorage;
-}
-
 /** The page of an entry belongs to it only under its own address, so a stale record opens the top. */
 function belongsTo(destination: Destination, address: string): boolean {
   const top = addressOf(destination);
   return destinationOf(address) === destination && (address === top || address.startsWith(`${top}/`));
 }
 
-function readPages(store: PageStore): Record<string, unknown> {
+/** Blocked storage, or a bad record, gives no pages. A browser can throw on the first read of `sessionStorage`. */
+function readPages(store?: PageStore): Record<string, unknown> {
   try {
-    const stored: unknown = JSON.parse(store.getItem(storeKey) ?? "{}");
+    const stored: unknown = JSON.parse((store ?? sessionStorage).getItem(storeKey) ?? "{}");
     return typeof stored === "object" && stored !== null && !Array.isArray(stored)
       ? (stored as Record<string, unknown>)
       : {};
@@ -40,7 +37,7 @@ export function rememberPage(address: string, store?: PageStore): void {
   const destination = destinationOf(address);
   if (destination === null || !belongsTo(destination, address)) return;
   try {
-    const used = store ?? browserStore();
+    const used = store ?? sessionStorage;
     used.setItem(storeKey, JSON.stringify({ ...readPages(used), [destination]: address }));
   } catch {
     // Blocked storage: each entry opens its top page, as before.
@@ -49,11 +46,6 @@ export function rememberPage(address: string, store?: PageStore): void {
 
 /** The address that a tap on the entry opens: its last page, or its top page. */
 export function lastAddressOf(destination: Destination, store?: PageStore): string {
-  try {
-    const kept = readPages(store ?? browserStore())[destination];
-    if (typeof kept === "string" && belongsTo(destination, kept)) return kept;
-  } catch {
-    // Blocked storage: the top page.
-  }
-  return addressOf(destination);
+  const kept = readPages(store)[destination];
+  return typeof kept === "string" && belongsTo(destination, kept) ? kept : addressOf(destination);
 }

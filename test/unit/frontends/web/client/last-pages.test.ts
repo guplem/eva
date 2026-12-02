@@ -51,10 +51,22 @@ describe("last pages", () => {
     store.setItem("eva.lastPages", JSON.stringify({ files: "#/chats/chat-1", chats: 7 }));
     expect(lastAddressOf("files", store)).toBe("#/files");
     expect(lastAddressOf("chats", store)).toBe("#/chats");
+    store.setItem("eva.lastPages", "[]");
+    expect(lastAddressOf("files", store)).toBe("#/files");
     store.setItem("eva.lastPages", "not json");
     expect(lastAddressOf("files", store)).toBe("#/files");
     rememberPage("#/files/Notes", store);
     expect(lastAddressOf("files", store)).toBe("#/files/Notes");
+  });
+
+  test("the browser tab's own storage keeps the pages", () => {
+    Object.defineProperty(globalThis, "sessionStorage", { value: memoryStore(), configurable: true });
+    try {
+      rememberPage("#/schedules/daily-review");
+      expect(lastAddressOf("schedules")).toBe("#/schedules/daily-review");
+    } finally {
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
   });
 
   test("blocked storage gives the top address and does not throw", () => {
@@ -68,5 +80,8 @@ describe("last pages", () => {
     };
     expect(() => rememberPage("#/files/Notes", blocked)).not.toThrow();
     expect(lastAddressOf("files", blocked)).toBe("#/files");
+    // A browser with no storage at all.
+    expect(() => rememberPage("#/files/Notes")).not.toThrow();
+    expect(lastAddressOf("files")).toBe("#/files");
   });
 });

@@ -25,7 +25,7 @@ import { useContextMenu, type ContextMenuProps, type MenuItem } from "./Menu.tsx
 import { useMarkUnreadItem } from "./mark-unread.ts";
 import { branchRowActions, type BranchRowAction } from "./answer-actions.ts";
 import type { AnswerActions } from "./AnswerActions.tsx";
-import { useCopyToast } from "./MessageMenu.tsx";
+import { useCopyToast } from "./CopyButton.tsx";
 import { personWords } from "../../../shared/project-report.ts";
 
 /** The branch that the page shows, and the turn to bring into view after a pick. */

@@ -1974,6 +1974,37 @@ test("a click on a suggested reply puts it in the box (#1166)", async ({ page })
   await expect(page.getByRole("group", { name: "Suggested replies" })).toBeHidden();
 });
 
+test("kept suggested replies stay while the person types, and a tap replaces the text (#1191)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/settings/personalize/suggested-replies");
+  const choices = page
+    .getByRole("region", { name: "Suggested replies", exact: true })
+    .getByRole("group", { name: "While you type" });
+  await expect(choices.getByRole("button", { name: "Hide when you type" })).toHaveAttribute("aria-pressed", "true");
+  await choices.getByRole("button", { name: "Keep while you type" }).click();
+  await expect(page.getByText("A tap on a reply replaces your text.", { exact: false })).toBeVisible();
+  await newChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a kept weekend plan");
+  await composer.press("Control+Enter");
+  const chips = page.getByRole("group", { name: "Suggested replies" });
+  await expect(chips.getByRole("button")).toHaveCount(3);
+  await composer.fill("Not sure");
+  await expect(chips).toBeVisible();
+  // Tab only takes a reply in the empty box, so it never drops the typed text.
+  await expect(chips.locator("kbd")).toHaveCount(0);
+  await composer.press("Tab");
+  await expect(composer).not.toBeFocused();
+  await expect(composer).toHaveValue("Not sure");
+  await chips.getByRole("button", { name: "Maybe later" }).click();
+  await expect(composer).toHaveValue("Maybe later");
+  // A second tap keeps the typed text for Undo.
+  await chips.getByRole("button", { name: "Only the first one" }).click();
+  await expect(composer).toHaveValue("Only the first one");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(composer).toHaveValue("Not sure");
+});
+
 test("a long suggested reply shows whole in its chip, never cut (#1127)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
@@ -5003,6 +5034,9 @@ test("a new chat shows at the top of a scrolled chat list", async ({ page }) => 
   const chats = page.locator(".sidebar .list-item");
   const before = await chats.count();
   await page.getByRole("navigation", { name: "Chats" }).getByRole("button", { name: "New chat", exact: true }).click();
+  // The open chat is empty and also named New chat. Text typed before the draft opens lands in its box and is lost.
+  await expect(page).toHaveURL(/#\/chats\/new$/);
+  await expect(page.locator(".sidebar .list-item[aria-current='true']")).toHaveCount(0);
   // The first message makes the chat. Each size names its own chat, on the shared demo server.
   const composer = page.getByLabel("Message").first();
   await composer.fill(`A chat at the top (${test.info().project.name})`);

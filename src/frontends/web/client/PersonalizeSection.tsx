@@ -11,6 +11,7 @@ import { LocationCard } from "./LocationCard.tsx";
 import { WidgetsCard } from "./WidgetsCard.tsx";
 import { readAppearance, saveAppearance, type Appearance } from "./appearance.ts";
 import { readSendKeys, saveSendKeys, sendKeyHint, sendKeyLabels, sendKeyOrder, type SendKey } from "./send-key.ts";
+import { readRepliesWhileTyping, saveRepliesWhileTyping, type RepliesWhileTyping } from "./suggested-replies.ts";
 import {
   canVibrate,
   cues,
@@ -111,6 +112,7 @@ export function PersonalizeSection({ context }: { readonly context: SettingsCont
       <NavigationCard />
       <CuesCard />
       <SendKeyCard />
+      <SuggestedRepliesCard />
       <AssistantRulesCard context={context} />
       <ComposerMenuCard context={context} />
       <WidgetsCard context={context} />
@@ -585,6 +587,38 @@ function CuesCard(): ReactElement {
           ))}
         </div>
       </div>
+    </Card>
+  );
+}
+
+const repliesWhileTypingChoices: readonly { value: RepliesWhileTyping; label: string }[] = [
+  { value: "hide", label: "Hide when you type" },
+  { value: "keep", label: "Keep while you type" },
+];
+
+/** Kept replies let a person take a reply after they start to type (#1191). */
+function SuggestedRepliesCard(): ReactElement {
+  const [choice, setChoice] = useState<RepliesWhileTyping>(readRepliesWhileTyping);
+  return (
+    <Card
+      item="suggested-replies"
+      title="Suggested replies"
+      description="Eva can suggest replies above the message box. Choose if they hide when you start to type. This browser keeps its own choice."
+    >
+      <ChoiceChips
+        label="While you type"
+        value={choice}
+        choices={repliesWhileTypingChoices}
+        hint={
+          choice === "keep"
+            ? "A tap on a reply replaces your text. Undo brings your text back. Tab takes a reply only in an empty box."
+            : "The replies come back when you clear the box."
+        }
+        onChange={(next) => {
+          setChoice(next);
+          saveRepliesWhileTyping(next);
+        }}
+      />
     </Card>
   );
 }

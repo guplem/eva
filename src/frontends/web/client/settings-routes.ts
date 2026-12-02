@@ -308,6 +308,12 @@ export const searchEntries: readonly SearchEntry[] = [
     words: "keyboard enter ctrl control cmd command shift new line newline return send message box chat shortcut",
   },
   {
+    item: "suggested-replies",
+    section: "personalize",
+    title: "Suggested replies",
+    words: "suggestions chips reply replies answers type typing hide keep tab message box chat",
+  },
+  {
     item: "assistant-rules",
     section: "personalize",
     title: "Eva's rules",
@@ -530,6 +536,12 @@ export const settingPlaces: readonly SettingPlace[] = [
   { title: "Sounds and vibration", home: "browser", keys: [], link: { section: "personalize", item: "sounds" } },
   { title: "Navigation", home: "browser", keys: [], link: { section: "personalize", item: "navigation" } },
   { title: "Send key", home: "browser", keys: [], link: { section: "personalize", item: "send-key" } },
+  {
+    title: "Suggested replies",
+    home: "browser",
+    keys: [],
+    link: { section: "personalize", item: "suggested-replies" },
+  },
 ];
 
 /** Every typed word must appear in the entry's title, its words or its section's title. */

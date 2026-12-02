@@ -1,7 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import {
   chatReplies,
+  defaultRepliesWhileTyping,
   fillsSuggestion,
+  readRepliesWhileTyping,
+  saveRepliesWhileTyping,
   shownReplies,
   suggestionHint,
 } from "../../../../../src/frontends/web/client/suggested-replies.ts";
@@ -35,7 +38,7 @@ describe("chatReplies (#1127)", () => {
 });
 
 describe("shownReplies", () => {
-  const box = { text: "", files: 0, locked: false, busy: false };
+  const box = { text: "", files: 0, locked: false, busy: false, keep: false };
 
   test("shows the replies in an empty free box", () => {
     expect(shownReplies(["Yes", "No"], box)).toEqual(["Yes", "No"]);
@@ -50,12 +53,66 @@ describe("shownReplies", () => {
     expect(shownReplies(["Yes"], { ...box, locked: true })).toEqual([]);
     expect(shownReplies(["Yes"], { ...box, busy: true })).toEqual([]);
   });
+
+  test("keeps them while the person types when the person chose to keep them (#1191)", () => {
+    expect(shownReplies(["Yes", "No"], { ...box, keep: true, text: "Maybe" })).toEqual(["Yes", "No"]);
+  });
+
+  test("still hides kept replies with an attached file, or while the box is locked or busy", () => {
+    const kept = { ...box, keep: true, text: "Maybe" };
+    expect(shownReplies(["Yes"], { ...kept, files: 1 })).toEqual([]);
+    expect(shownReplies(["Yes"], { ...kept, locked: true })).toEqual([]);
+    expect(shownReplies(["Yes"], { ...kept, busy: true })).toEqual([]);
+  });
+});
+
+describe("the choice of replies while typing (#1191)", () => {
+  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+
+  function useStorage(storage: unknown): void {
+    Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  }
+
+  function mapStorage(): Storage {
+    const items = new Map<string, string>();
+    return {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+    } as unknown as Storage;
+  }
+
+  test("a new browser hides the replies when the person types, as before", () => {
+    useStorage(mapStorage());
+    expect(defaultRepliesWhileTyping).toBe("hide");
+    expect(readRepliesWhileTyping()).toBe("hide");
+  });
+
+  test("a browser keeps the choice of the person", () => {
+    useStorage(mapStorage());
+    saveRepliesWhileTyping("keep");
+    expect(readRepliesWhileTyping()).toBe("keep");
+    saveRepliesWhileTyping("hide");
+    expect(readRepliesWhileTyping()).toBe("hide");
+  });
+
+  test("a broken value or blocked storage gives the default", () => {
+    const storage = mapStorage();
+    storage.setItem("eva.replies-while-typing", "toString");
+    useStorage(storage);
+    expect(readRepliesWhileTyping()).toBe("hide");
+    const blocked = (): never => {
+      throw new Error("blocked");
+    };
+    useStorage({ getItem: blocked, setItem: blocked });
+    expect(readRepliesWhileTyping()).toBe("hide");
+    expect(() => saveRepliesWhileTyping("keep")).not.toThrow();
+  });
 });
 
 describe("fillsSuggestion", () => {
   const tab = { key: "Tab", shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
   const press = { ...tab, isComposing: false, keyCode: 9 };
-  const state = { shown: true, mentionOpen: false };
+  const state = { shown: true, mentionOpen: false, typed: false };
 
   test("a plain Tab puts the shown suggestion in the box", () => {
     expect(fillsSuggestion(press, state)).toBe(true);
@@ -64,6 +121,10 @@ describe("fillsSuggestion", () => {
   test("Tab does what it does today with no suggestion or with the mention list open", () => {
     expect(fillsSuggestion(press, { ...state, shown: false })).toBe(false);
     expect(fillsSuggestion(press, { ...state, mentionOpen: true })).toBe(false);
+  });
+
+  test("Tab moves the focus as before in a box with text, so it never drops the typed text (#1191)", () => {
+    expect(fillsSuggestion(press, { ...state, typed: true })).toBe(false);
   });
 
   test("Shift+Tab and Tab with another modifier key leave the box", () => {

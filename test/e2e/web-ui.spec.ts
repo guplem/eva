@@ -85,7 +85,12 @@ function projectCard(page: Page, name: RegExp): Locator {
  * both sizes. openList would race: the menu button of the page before can still show for a moment.
  */
 async function openProjects(page: Page): Promise<void> {
-  await page.getByRole("button", { name: projectsButton }).click();
+  const button = page.getByRole("button", { name: projectsButton });
+  await button.click();
+  // Projects reopens the page that the person left, such as a project (#1206). A tap on the open entry opens the list.
+  await expect(page).toHaveURL(/#\/projects(\/|$)/);
+  if (!page.url().endsWith("#/projects")) await button.click();
+  await expect(page).toHaveURL(/#\/projects$/);
   await expect(page.getByRole("navigation", { name: "Projects" })).toBeVisible();
 }
 

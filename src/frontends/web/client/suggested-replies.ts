@@ -24,8 +24,8 @@ export function chatReplies(chat: {
 }
 
 /**
- * The replies that the box shows now. Any typed character hides them, also a space: Tab would otherwise replace the text
- * with the reply. A file hides them too, and a cleared box brings them back.
+ * The replies that the box shows now. By default, any typed character hides them, also a space. A person can choose to
+ * keep them while they type (#1191). A file hides them too, and a cleared box brings them back.
  */
 export function shownReplies(
   replies: readonly string[],
@@ -36,9 +36,39 @@ export function shownReplies(
     readonly locked: boolean;
     /** The box sends, uploads a file or runs a text action. */
     readonly busy: boolean;
+    /** True when the person chose to keep the replies while they type. */
+    readonly keep: boolean;
   },
 ): readonly string[] {
-  return box.text === "" && box.files === 0 && !box.locked && !box.busy ? replies : [];
+  const typedAway = box.text !== "" && !box.keep;
+  return !typedAway && box.files === 0 && !box.locked && !box.busy ? replies : [];
+}
+
+/** What the replies do when the person types in the box. */
+export type RepliesWhileTyping = "hide" | "keep";
+
+/** The behavior from before #1191. */
+export const defaultRepliesWhileTyping: RepliesWhileTyping = "hide";
+
+/** Each browser keeps its own choice, as with the send keys. */
+const storageKey = "eva.replies-while-typing";
+
+/** A private window, blocked storage or a broken value gives the default. */
+export function readRepliesWhileTyping(): RepliesWhileTyping {
+  try {
+    const stored = localStorage.getItem(storageKey);
+    return stored === "keep" || stored === "hide" ? stored : defaultRepliesWhileTyping;
+  } catch {
+    return defaultRepliesWhileTyping;
+  }
+}
+
+export function saveRepliesWhileTyping(choice: RepliesWhileTyping): void {
+  try {
+    localStorage.setItem(storageKey, choice);
+  } catch {
+    // With blocked storage, the box keeps the default.
+  }
 }
 
 /** The parts of a key press in the message box that decide whether Tab takes the suggestion. */
@@ -56,17 +86,18 @@ export interface SuggestionKey {
 const inputMethodKeyCode = 229;
 
 /**
- * True when the key puts the suggestion in the box: a plain Tab while the box shows one and the mention list
+ * True when the key puts the suggestion in the box: a plain Tab while the empty box shows one and the mention list
  * is closed. Every other Tab moves the focus as before, so a keyboard user leaves the box with
  * Shift+Tab, or with Tab after one typed character.
  */
 export function fillsSuggestion(
   press: SuggestionKey,
-  state: { readonly shown: boolean; readonly mentionOpen: boolean },
+  /** `typed` is true when the box holds text. Tab then never replaces it with a kept reply (#1191). */
+  state: { readonly shown: boolean; readonly mentionOpen: boolean; readonly typed: boolean },
 ): boolean {
   if (press.key !== "Tab" || press.isComposing || press.keyCode === inputMethodKeyCode) return false;
   if (press.shiftKey || press.ctrlKey || press.metaKey || press.altKey) return false;
-  return state.shown && !state.mentionOpen;
+  return state.shown && !state.mentionOpen && !state.typed;
 }
 
 /** The message box names the first reply and its key, so a screen reader user knows that Tab takes it. */

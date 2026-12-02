@@ -1974,6 +1974,28 @@ test("a click on a suggested reply puts it in the box (#1166)", async ({ page })
   await expect(page.getByRole("group", { name: "Suggested replies" })).toBeHidden();
 });
 
+test("kept suggested replies stay while the person types, and a tap replaces the text (#1191)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("eva.replies-while-typing", "keep"));
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a kept weekend plan");
+  await composer.press("Control+Enter");
+  const chips = page.getByRole("group", { name: "Suggested replies" });
+  await expect(chips.getByRole("button")).toHaveCount(3);
+  await composer.fill("Not sure");
+  await expect(chips).toBeVisible();
+  // Tab only takes a reply in the empty box, so it never drops the typed text.
+  await expect(chips.locator("kbd")).toHaveCount(0);
+  await composer.press("Tab");
+  await expect(composer).not.toBeFocused();
+  await expect(composer).toHaveValue("Not sure");
+  await chips.getByRole("button", { name: "Maybe later" }).click();
+  await expect(composer).toHaveValue("Maybe later");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(composer).toHaveValue("Not sure");
+});
+
 test("a long suggested reply shows whole in its chip, never cut (#1127)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

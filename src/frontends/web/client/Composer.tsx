@@ -56,7 +56,7 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
-import { fillsSuggestion, shownReplies, suggestionHint } from "./suggested-replies.ts";
+import { fillsSuggestion, readRepliesWhileTyping, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "./new-chat.ts";
 import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
@@ -228,7 +228,7 @@ export function Composer({
   const menu = useComposerMenu();
   /** The text action that runs now, or null. */
   const [rewriting, setRewriting] = useState<string | null>(null);
-  /** The typed text before the last text action, until the person types again. */
+  /** The typed text before the last text action or tapped reply, until the person types again. */
   const [undoText, setUndoText] = useState<string | null>(null);
   /** The number of the newest text action run. A run whose number is old ends with no change. */
   const actionRun = useRef(0);
@@ -381,8 +381,12 @@ export function Composer({
     files: files.attachments.length,
     locked: block !== null,
     busy: sending || uploading || rewriting !== null,
+    // Read at each render, so a choice in Settings applies in an open chat too.
+    keep: readRepliesWhileTyping() === "keep",
   });
   const suggestion = replies[0];
+  // A kept reply stays while the person types, but Tab only takes it in the empty box (#1191).
+  const tabSuggestion = text === "" ? suggestion : undefined;
   if (voice.state.phase !== "idle") {
     return (
       <div className="composer">
@@ -423,7 +427,8 @@ export function Composer({
    */
   const fillReply = (reply: string): void => {
     setText(reply);
-    setUndoText(null);
+    // A kept reply can replace typed text, so Undo brings that text back.
+    setUndoText(text === "" ? null : text);
     caret.current = { start: reply.length, end: reply.length };
     touched.current = true;
     requestAnimationFrame(() => {
@@ -471,7 +476,7 @@ export function Composer({
     undoText !== null && rewriting === null ? (
       <button
         className="ghost"
-        data-tooltip="Bring back the text from before the text action"
+        data-tooltip="Bring back the text from before the change"
         onClick={() => {
           setText(undoText);
           setUndoText(null);
@@ -541,15 +546,15 @@ export function Composer({
             >
               <span>{reply}</span>
               {/* The first reply is the most likely one, so Tab in the empty box takes it. */}
-              {index === 0 && <kbd aria-hidden="true">Tab</kbd>}
+              {index === 0 && tabSuggestion !== undefined && <kbd aria-hidden="true">Tab</kbd>}
             </button>
           ))}
         </div>
       )}
-      {suggestion !== undefined && (
+      {tabSuggestion !== undefined && (
         // Only the message box reads this hint, so it stays out of the group of chips.
         <span id={hintId} className="visually-hidden">
-          {suggestionHint(suggestion)}
+          {suggestionHint(tabSuggestion)}
         </span>
       )}
       <div
@@ -632,7 +637,7 @@ export function Composer({
               className={height.share === null ? undefined : "resized"}
               style={textStyle}
               aria-label="Message"
-              aria-describedby={block !== null ? lineId : suggestion === undefined ? undefined : hintId}
+              aria-describedby={block !== null ? lineId : tabSuggestion === undefined ? undefined : hintId}
               placeholder={block !== null ? "Eva cannot answer yet" : placeholder}
               rows={1}
               disabled={block !== null}
@@ -681,10 +686,13 @@ export function Composer({
                   keyCode: event.keyCode,
                 };
                 const mentionOpen = mentions.boxProps["aria-controls"] !== undefined;
-                const shown = suggestion !== undefined;
-                if (shown && fillsSuggestion({ ...press, altKey: event.altKey }, { shown, mentionOpen })) {
+                const shown = tabSuggestion !== undefined;
+                if (
+                  shown &&
+                  fillsSuggestion({ ...press, altKey: event.altKey }, { shown, mentionOpen, typed: text !== "" })
+                ) {
                   event.preventDefault();
-                  fillReply(suggestion);
+                  fillReply(tabSuggestion);
                   return;
                 }
                 // Read at each press, so a choice in Settings applies in an open chat too.

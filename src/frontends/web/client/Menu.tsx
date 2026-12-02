@@ -484,7 +484,7 @@ function inInnerDialog(event: ReactMouseEvent<HTMLElement> | ReactPointerEvent<H
 
 /**
  * A link or a selected text inside the element keeps the browser's menu, so the person can open the
- * link or copy a part of a chat message (#863).
+ * link or copy a part of its text.
  */
 function keepsBrowserMenu(event: ReactMouseEvent<HTMLElement>): boolean {
   const opener = event.currentTarget;

@@ -1601,7 +1601,8 @@ function FileText({
 }): ReactElement {
   const view = viewOf(path);
   const textClass = wrap ? "files-text wrap" : "files-text";
-  if (table !== null && !plain) return <TableView table={table} wrap={wrap} />;
+  // A new text is a new table: a filter of the old one could name a column that is gone.
+  if (table !== null && !plain) return <TableView key={text} table={table} wrap={wrap} />;
   if (view === "image")
     return plain ? (
       <CodeText path={path} text={text} className={textClass} />

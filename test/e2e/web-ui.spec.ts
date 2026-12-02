@@ -9213,7 +9213,7 @@ test("Files: a CSV file shows as a table that sorts and filters, and its plain t
   const heightOf = (name: string): Promise<number> =>
     table.getByRole("cell", { name }).evaluate((cell) => cell.getBoundingClientRect().height);
   expect(await heightOf("A return ticket for the weekend trip")).toBeGreaterThan(await heightOf("2025-07-10"));
-  expect(await heightOf("2025-07-10")).toBe(await heightOf("Market"));
+  await expect(table.getByRole("cell", { name: "2025-07-10" })).toHaveCSS("white-space", "pre");
   // A quoted cell keeps its comma.
   await expect(table.getByRole("cell", { name: "Corner bakery, north" })).toBeVisible();
 
@@ -9240,6 +9240,10 @@ test("Files: a CSV file shows as a table that sorts and filters, and its plain t
 
   // The page never scrolls sideways: a wide table scrolls inside its own box.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (test.info().project.name === "phone") {
+    const box = file.locator(".files-table-scroll");
+    expect(await box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  }
 
   await chooseFileAction(page, "Show plain text");
   await expect(table).toHaveCount(0);

@@ -19,24 +19,29 @@ function isTsv(path: string): boolean {
   return path.toLowerCase().endsWith(".tsv");
 }
 
-/** The separator that the first line holds most often outside quotes. */
+/** A bank export can start with a title line, so the first row alone does not choose the separator. */
+const sampledRecords = 5;
+
+/**
+ * The separator that splits the first rows into the most cells. The rows come from `recordsOf`, so
+ * the choice and the table read each quote the same way.
+ */
 function separatorOf(text: string): Separator {
-  const counts = new Map<string, number>();
-  let quoted = false;
-  for (const letter of text) {
-    if (letter === '"') quoted = !quoted;
-    else if (!quoted && (letter === "\n" || letter === "\r")) break;
-    else if (!quoted) counts.set(letter, (counts.get(letter) ?? 0) + 1);
-  }
   let best: Separator = ",";
+  let most = 0;
   for (const separator of separators) {
-    if ((counts.get(separator) ?? 0) > (counts.get(best) ?? 0)) best = separator;
+    const records = recordsOf(text, separator, sampledRecords) ?? [];
+    const splits = records.reduce((count, record) => count + record.length - 1, 0);
+    if (splits > most) [best, most] = [separator, splits];
   }
   return best;
 }
 
-/** The records of the text as RFC 4180 writes them, or null when a quote never closes. */
-function recordsOf(text: string, separator: Separator): string[][] | null {
+/**
+ * The records of the text as RFC 4180 writes them, or null when a quote never closes. With a
+ * `limit`, the read stops after that count of records.
+ */
+function recordsOf(text: string, separator: Separator, limit = Infinity): string[][] | null {
   const records: string[][] = [];
   let record: string[] = [];
   let cell = "";
@@ -67,10 +72,11 @@ function recordsOf(text: string, separator: Separator): string[][] | null {
       record.push(cell);
       cell = "";
       hadQuotes = false;
-    } else if (letter === "\n") endRecord();
-    else if (letter === "\r" && text[index + 1] === "\n") {
+    } else if (letter === "\n" || letter === "\r") {
+      // An old Mac export ends each line with a lone carriage return.
+      if (letter === "\r" && text[index + 1] === "\n") index += 1;
       endRecord();
-      index += 1;
+      if (records.length >= limit) return records;
     } else cell += letter;
   }
   if (quoted) return null;
@@ -113,6 +119,31 @@ const textKind: ColumnKind = { kind: "text", valueOf: () => null };
 /** A sign, then digits with points and commas. */
 const numberForm = /^[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)$/;
 
+/** A float holds 15 digits exactly. A longer number, such as an account number, would lose its last digits. */
+const mostDigits = 15;
+
+/**
+ * The value of a number with this decimal mark, or null when the cell is no such number. Groups of
+ * thousands have 3 digits each, so a version such as `1.10.0` and an address are no numbers. A whole
+ * number that starts with a zero, such as `0012`, is an identifier.
+ */
+function numberValue(bare: string, decimal: Mark): number | null {
+  const group = otherMark(decimal);
+  const [whole = "", fraction, ...rest] = bare.replace(/^[+-]/, "").split(decimal);
+  if (rest.length > 0 || fraction === "") return null;
+  const groups = whole.split(group);
+  const first = groups[0] ?? "";
+  const grouped = groups.length > 1;
+  if (grouped && (first.length < 1 || first.length > 3 || groups.slice(1).some((part) => part.length !== 3)))
+    return null;
+  const digits = groups.join("");
+  if (digits.length > 1 && digits.startsWith("0")) return null;
+  if (digits.length + (fraction?.length ?? 0) > mostDigits) return null;
+  if (digits === "" && fraction === undefined) return null;
+  const value = Number(`${bare.startsWith("-") ? "-" : ""}${digits === "" ? "0" : digits}.${fraction ?? "0"}`);
+  return Number.isNaN(value) ? null : value;
+}
+
 /** The digits and marks of a number cell: no spaces, no currency sign and no percent sign. */
 function bareNumber(cell: string): string {
   return cell.replace(/[\s\p{Sc}%]/gu, "").replace("−", "-");
@@ -153,11 +184,8 @@ function numberKind(cells: readonly string[]): ColumnKind | null {
   const mark = decimal ?? ".";
   const valueOf = (cell: string): number | null => {
     const bare = bareNumber(cell);
-    if (bare === "") return null;
-    const value = Number(bare.replaceAll(otherMark(mark), "").replace(mark, "."));
-    return Number.isNaN(value) ? null : value;
+    return bare === "" ? null : numberValue(bare, mark);
   };
-  // A cell such as `1.2.3,4.5` passes the form, but no reading makes it a number.
   return cells.every((cell) => valueOf(cell) !== null) ? { kind: "number", valueOf } : null;
 }
 
@@ -169,7 +197,9 @@ const localDate = new RegExp(String.raw`^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})${tim
 
 /** The time of a date in milliseconds, or null for a date that no calendar has, such as 31 February. */
 function timeOf(year: number, month: number, day: number, clock: readonly (string | undefined)[]): number | null {
-  const [hours, minutes, seconds] = clock.map((part) => Number(part ?? 0));
+  const [hours = 0, minutes = 0, seconds = 0] = clock.map((part) => Number(part ?? 0));
+  // `Date.UTC` turns 10:99 into 11:39, so the clock gets its own check.
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
   const value = Date.UTC(year, month - 1, day, hours, minutes, seconds);
   const date = new Date(value);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;

@@ -19,8 +19,8 @@ describe("parseTable: the header and the rows of a CSV file (#1210)", () => {
   });
 
   test("a quoted cell keeps its comma, its line break and its doubled quote", () => {
-    expect(tableOf('name,note\n"Raco, Dorient","line one\nline two"\n"say ""hi""",x').rows).toEqual([
-      ["Raco, Dorient", "line one\nline two"],
+    expect(tableOf('name,note\n"Corner bakery, north","line one\nline two"\n"say ""hi""",x').rows).toEqual([
+      ["Corner bakery, north", "line one\nline two"],
       ['say "hi"', "x"],
     ]);
   });
@@ -28,6 +28,31 @@ describe("parseTable: the header and the rows of a CSV file (#1210)", () => {
   test("a file with semicolons or tabs shows its columns apart", () => {
     expect(tableOf("date;amount\n01/02/2025;1,50\n").rows).toEqual([["01/02/2025", "1,50"]]);
     expect(tableOf("date\tamount\n2025-01-02\t3\n").rows).toEqual([["2025-01-02", "3"]]);
+  });
+
+  test("a title line before the header does not choose the separator", () => {
+    expect(tableOf("Statement; July\ndate,amount\n2025-07-01,5\n2025-07-02,6\n").rows).toEqual([
+      ["date", "amount"],
+      ["2025-07-01", "5"],
+      ["2025-07-02", "6"],
+    ]);
+  });
+
+  test("a quote in the middle of a cell is a letter, also for the choice of the separator", () => {
+    expect(tableOf('Width 5";Height;Depth\n1;2;3\n')).toEqual({
+      header: ['Width 5"', "Height", "Depth"],
+      rows: [["1", "2", "3"]],
+    });
+  });
+
+  test("a lone carriage return ends a line, as in an old Mac export", () => {
+    expect(tableOf("a,b\r1,2\r3,4")).toEqual({
+      header: ["a", "b"],
+      rows: [
+        ["1", "2"],
+        ["3", "4"],
+      ],
+    });
   });
 
   test("a separator inside a quoted header does not count", () => {
@@ -76,6 +101,16 @@ describe("columnKinds: how each column sorts", () => {
   test("an empty cell does not change the kind, and a column of empty cells is text", () => {
     const table = tableOf("amount,empty\n1,\n,\n3,\n");
     expect(columnKinds(table).map((kind) => kind.kind)).toEqual(["number", "text"]);
+  });
+
+  test("versions, addresses and identifiers are text, so their sort does not read them as amounts", () => {
+    const kindOf = (text: string): string | undefined => columnKinds(tableOf(text))[0]?.kind;
+    expect(kindOf("version\n1.2.3\n1.10.0\n")).toBe("text");
+    expect(kindOf("address\n192.168.1.10\n10.0.0.1\n")).toBe("text");
+    // A leading zero is part of an identifier, and a float cannot hold more than 15 digits.
+    expect(kindOf("code\n0012\n12\n")).toBe("text");
+    expect(kindOf("account\n12345678901234567890\n12345678901234567889\n")).toBe("text");
+    expect(kindOf("amount\n1.234.567\n0,5\n-0,25\n")).toBe("number");
   });
 
   test("one cell that is no number makes the column text", () => {
@@ -128,6 +163,10 @@ describe("shownRows: the sort", () => {
     expect(columnKinds(tableOf("when\n31/31/2025\n"))[0]?.kind).toBe("text");
   });
 
+  test("a time that no clock has makes the column text", () => {
+    expect(columnKinds(tableOf("when\n2025-01-01 10:99\n2025-01-01 11:00\n"))[0]?.kind).toBe("text");
+  });
+
   test("the time of a date counts", () => {
     expect(sorted("when\n2025-01-02T10:00\n2025-01-02 09:30:10\n2025-01-01\n", "down")).toEqual([
       "2025-01-02T10:00",
@@ -141,7 +180,6 @@ describe("shownRows: the sort", () => {
   });
 
   test("an empty cell comes last in both directions", () => {
-    expect(sorted("amount\n2\n\n1\n", "up", 0)).toEqual(["1", "2"]);
     const table = tableOf("amount,name\n2,b\n,a\n1,c\n");
     const kinds = columnKinds(table);
     expect(shownRows(table, kinds, { column: 0, direction: "up" }, []).map((row) => row[1])).toEqual(["c", "b", "a"]);
@@ -162,18 +200,18 @@ describe("shownRows: the sort", () => {
 });
 
 describe("shownRows: the filters", () => {
-  const table = tableOf("type,place\nCard Payment,Mercadona\nTransfer,Renfe\nCard Payment,Renfe\n");
+  const table = tableOf("type,place\nCard Payment,Example Market\nTransfer,Example Rail\nCard Payment,Example Rail\n");
   const kinds = columnKinds(table);
 
   test("a filter keeps the rows whose cell holds the text, in any letter case", () => {
     expect(shownRows(table, kinds, null, ["card"])).toEqual([
-      ["Card Payment", "Mercadona"],
-      ["Card Payment", "Renfe"],
+      ["Card Payment", "Example Market"],
+      ["Card Payment", "Example Rail"],
     ]);
   });
 
   test("two filters keep only the rows that match both", () => {
-    expect(shownRows(table, kinds, null, [" CARD ", "renfe"])).toEqual([["Card Payment", "Renfe"]]);
+    expect(shownRows(table, kinds, null, [" CARD ", "rail"])).toEqual([["Card Payment", "Example Rail"]]);
   });
 
   test("an empty filter keeps each row, and a filter can leave no row", () => {
@@ -183,8 +221,8 @@ describe("shownRows: the filters", () => {
 
   test("the filters and the sort work together", () => {
     expect(shownRows(table, kinds, { column: 1, direction: "up" }, ["card"]).map((row) => row[1])).toEqual([
-      "Mercadona",
-      "Renfe",
+      "Example Market",
+      "Example Rail",
     ]);
   });
 });

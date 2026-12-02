@@ -923,8 +923,10 @@ a.files-entry[aria-current="true"] {
   font-variant-numeric: tabular-nums;
 }
 
-.files-table tbody tr:hover {
-  background: var(--soft);
+@media (hover: hover) and (pointer: fine) {
+  .files-table tbody tr:hover {
+    background: var(--soft);
+  }
 }
 
 .files-table th {

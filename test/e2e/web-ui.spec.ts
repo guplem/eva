@@ -9199,6 +9199,97 @@ test("Files: an edit stays while the person goes to another folder or page, and 
   await expect(file.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 });
 
+test("Files: a CSV file shows as a table that sorts and filters, and its plain text stays one choice away (#1210)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/expenses.csv");
+  const file = page.getByRole("region", { name: "File text" });
+  const table = file.getByRole("table");
+  const column = (index: number): Promise<string[]> => table.locator(`tbody tr td:nth-child(${index})`).allInnerTexts();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(file.getByRole("status")).toHaveText("4 rows");
+  // A short cell stays on one line, and only a long cell wraps.
+  const heightOf = (name: string): Promise<number> =>
+    table.getByRole("cell", { name }).evaluate((cell) => cell.getBoundingClientRect().height);
+  expect(await heightOf("A return ticket for the weekend trip")).toBeGreaterThan(await heightOf("2025-07-10"));
+  await expect(table.getByRole("cell", { name: "2025-07-10" })).toHaveCSS("white-space", "pre");
+  // A quoted cell keeps its comma.
+  await expect(table.getByRole("cell", { name: "Corner bakery, north" })).toBeVisible();
+
+  // The amounts sort by value, and the header says the direction.
+  const amount = table.getByRole("columnheader", { name: "amount" });
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "ascending");
+  expect(await column(3)).toEqual(["-33.50", "-9", "-6.50", "474.00"]);
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "descending");
+  expect(await column(3)).toEqual(["474.00", "-6.50", "-9", "-33.50"]);
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "none");
+  expect(await column(3)).toEqual(["-6.50", "474.00", "-33.50", "-9"]);
+
+  // A filter keeps the rows that match, in any letter case.
+  await table.getByRole("searchbox", { name: "Filter category" }).fill("FOOD");
+  await expect(file.getByRole("status")).toHaveText("2 of 4 rows");
+  expect(await column(2)).toEqual(["Corner bakery, north", "Market"]);
+  await table.getByRole("searchbox", { name: "Filter shop" }).fill("train");
+  await expect(file.getByText("No row matches the filters.")).toBeVisible();
+  await file.getByRole("button", { name: "Clear the filters" }).click();
+  await expect(file.getByRole("status")).toHaveText("4 rows");
+
+  // The page never scrolls sideways: a wide table scrolls inside its own box.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (test.info().project.name === "phone") {
+    const box = file.locator(".files-table-scroll");
+    expect(await box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  }
+
+  await chooseFileAction(page, "Show plain text");
+  await expect(table).toHaveCount(0);
+  await expect(file.locator("pre")).toContainText('2025-07-01,"Corner bakery, north",-6.50,food');
+  await chooseFileAction(page, "Show formatted");
+  await expect(table).toBeVisible();
+
+  // Edit opens the text of the file, not the table. A sort never changes it: the rows keep the order of the file.
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "ascending");
+  await file.getByRole("button", { name: "Edit" }).click();
+  await expect(file.getByRole("textbox")).toHaveValue(
+    /^date,shop,amount,category,note\n2025-07-01,.*\n2025-07-03,.*\n2025-07-06,.*\n2025-07-10,.*\n$/,
+  );
+});
+
+test("Files: a long CSV table shows 200 rows and a button for more, and a broken one shows as plain text (#1210)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/readings.csv");
+  const file = page.getByRole("region", { name: "File text" });
+  const rows = file.getByRole("table").locator("tbody tr");
+  // The semicolon is the separator, and the comma is the decimal mark.
+  await expect(file.getByRole("table").getByRole("columnheader")).toHaveCount(2);
+  await expect(rows).toHaveCount(200);
+  await file.getByRole("button", { name: "Show 50 more rows" }).click();
+  await expect(rows).toHaveCount(250);
+  await expect(file.getByRole("button", { name: /more rows/ })).toHaveCount(0);
+  const reading = file.getByRole("table").getByRole("columnheader", { name: "reading" });
+  await reading.getByRole("button", { name: "reading" }).click();
+  await expect(rows.first().locator("td").nth(1)).toHaveText("0,5");
+
+  await page.goto("/#/files/Notes/broken.csv");
+  await expect(file.locator("pre")).toContainText('Milk,"no end');
+  await expect(file.getByRole("table")).toHaveCount(0);
+  await file.getByRole("button", { name: "More actions" }).click();
+  const menu = page.getByRole("menu", { name: "File actions" });
+  await expect(
+    menu
+      .getByRole("menuitem", { name: "Wrap long lines" })
+      .or(menu.getByRole("menuitem", { name: "Do not wrap long lines" })),
+  ).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Show plain text" })).toHaveCount(0);
+});
+
 test("Files: long lines wrap, and the More actions menu turns the wrap off and on (issue 484)", async ({ page }) => {
   const text = `${"word ".repeat(400)}\nshort line\n`;
   await page.route("**/api/files?path=Notes%2Flong.txt", (route) =>

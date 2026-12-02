@@ -85,6 +85,20 @@ for (const run of ["desktop", "phone"]) {
   sandbox.write(vault, `Notes/${run}-draft.md`, "# Draft\n");
 }
 sandbox.write(vault, "Notes/settings.json", '{"theme":"dark","size":2}');
+// A CSV file shows as a table (#1210): a quoted cell, a column of amounts and a long cell.
+sandbox.write(
+  vault,
+  "Notes/expenses.csv",
+  'date,shop,amount,category,note\n2025-07-01,"Corner bakery, north",-6.50,food,\n2025-07-03,Example salary,474.00,income,\n2025-07-06,Train,-33.50,transport,A return ticket for the weekend trip to the mountains with two friends\n2025-07-10,Market,-9,food,\n',
+);
+// More rows than the table draws at once.
+sandbox.write(
+  vault,
+  "Notes/readings.csv",
+  `day;reading\n${Array.from({ length: 250 }, (_, index) => `${index + 1};${(index * 7) % 100},5`).join("\n")}\n`,
+);
+// A quote that never closes: no table, so the plain text shows.
+sandbox.write(vault, "Notes/broken.csv", 'name,note\nMilk,"no end\n');
 // Two notes link to one, so the Files page shows its backlinks (#992).
 sandbox.write(vault, "Methods/Small steps.md", "# Small steps\n\nSplit each goal into a step that fits one day.\n");
 sandbox.write(vault, "Methods/Weekly review.md", "# Weekly review\n\nPick one of the [[Small steps]] for the week.\n");

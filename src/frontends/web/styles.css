@@ -1236,16 +1236,19 @@ textarea {
 /* The answer's Markdown, as block HTML: compact spacing that fits a chat bubble on a phone. The
    code box comes first, so the first-child and last-child rules below win over its margin. */
 .answer-body .code-box {
-  /* The side of the Copy button. A phone gets a whole touch target. */
-  --code-copy-size: 28px;
-  position: relative;
   margin: 0 0 10px;
   background: var(--chip);
   border-radius: var(--radius-input);
 }
 
+/* The side of the Copy button of a code block or a quote. A phone gets a whole touch target. */
+.answer-body :is(.code-box, .quote-box) {
+  --code-copy-size: 28px;
+  position: relative;
+}
+
 @media (max-width: 760px) {
-  .answer-body .code-box {
+  .answer-body :is(.code-box, .quote-box) {
     --code-copy-size: var(--touch-target);
   }
 }
@@ -1378,17 +1381,6 @@ textarea {
 
 /* An outer quote takes the Copy button of a code block, in its top right corner. The quote has no
    fill, so the button has none either. */
-.answer-body .quote-box {
-  --code-copy-size: 28px;
-  position: relative;
-}
-
-@media (max-width: 760px) {
-  .answer-body .quote-box {
-    --code-copy-size: var(--touch-target);
-  }
-}
-
 .answer-body .quote-box > .code-box-bar {
   top: 0;
   right: 0;

@@ -559,7 +559,7 @@ The root `AGENTS.md` says "Leave out each list that a project's `task-app-list` 
 ## v20
 
 - **Version:** 20
-- **Date:** 2026-11-30
+- **Date:** 2026-12-01
 - **Pull request:** https://github.com/guplem/eva/pull/1163
 - **Summary:** The map of your vault gets shorter and easier to read, and a few rules get clearer. The rules for projects get their own file in Projects/. Eva's default style for chat replies gets warmer and shorter, with fewer follow-up questions.
 - **Migrations first:**

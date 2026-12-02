@@ -186,6 +186,15 @@ describe("assistantBasePrompt", () => {
     expect(skill("eva-help")).not.toContain("{{");
   });
 
+  test("offers once to follow an important reply, and a watch that finds it updates the case (#1194)", () => {
+    expect(assistantBasePrompt).toContain("**Offer to follow a reply that the person waits for.**");
+    expect(assistantBasePrompt).toContain("Never create the watch without a yes.");
+    expect(assistantBasePrompt).toContain("When the person says no, never offer it again for that matter");
+    expect(assistantBasePrompt).toContain("draft it and show it before you send it");
+    expect(skill("schedule")).toContain("When the person agreed to a watch that Eva offered");
+    expect(skill("schedule")).not.toContain("Tell the prompt to only read, and to change nothing.");
+  });
+
   test("names no person: the person's rules come from their vault", () => {
     expect(assistantBasePrompt).not.toMatch(/\b(he|she|his|her)\b/i);
   });

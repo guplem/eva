@@ -75,7 +75,7 @@ Each schedule is one object in `schedules`:
 - Use `"model": "haiku"`, because the check is small and runs many times.
 - Write `until`: the last day to check. Pick it from the request, or about one month after the `[Local time: ...]` line.
 - Write each fact of the check in the prompt, such as the sender, the subject, and "sent after 2026-11-03". Each run starts with no memory.
-- Tell the prompt to only read, and to change nothing.
+- Tell the prompt to change nothing, with one exception. When the reply belongs to a matter in the vault, such as a case, tell the prompt to record the reply in that file, and to mark the step done. Name the file in the prompt.
 - Each scheduled run gets a note that teaches two markers:
   - A line `[[quiet]]` ends a run that has nothing to tell. Nobody gets a message, and Eva deletes the run's chat. A run with a file still goes out, and so does a run in which the person wrote.
   - A line `[[done]]` ends the watch. The run's message, if any, goes out. Then Eva turns the schedule off.
@@ -96,6 +96,13 @@ Example:
   "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Only read. If one came, summarize it in two sentences and add a line [[done]]. If none came, answer only [[quiet]]."
 }
 ```
+
+**When the person agreed to a watch that Eva offered** for a reply (_Following a reply_ in Eva's prompt), prefer one check on a date. Write `from` alone, with a `prompt`. Tell the prompt what to say in each case:
+
+- When the reply came: what changed, and the next step.
+- When no reply came: that no reply came, and an offer of the next action, such as a reminder. Never end this run with `[[quiet]]`: the person must get the message.
+
+For a promised call, write a `text` that asks the person, such as "Did the workshop call?". Use a watch that repeats only when the reply is urgent.
 
 Keep every other entry and key as it is. Write the file as JSON with two spaces of indent.
 

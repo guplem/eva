@@ -67,6 +67,17 @@ export function insertMention(
   return { text: text.slice(0, start) + spaced + after, caret: start + token.length + skip };
 }
 
+/**
+ * Where the caret goes on the frame after a pick: after the mention, or nowhere new when the box
+ * shows other text. A person who types before that frame already moved the caret to the end.
+ */
+export function caretAfterPick(
+  shown: string,
+  placed: { readonly text: string; readonly caret: number },
+): number | null {
+  return shown === placed.text ? placed.caret : null;
+}
+
 /** The order after the active projects and the projects in use (#859). */
 const statusOrder: readonly MentionProject["status"][] = ["paused", "closed", null];
 

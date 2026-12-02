@@ -497,6 +497,9 @@ describe("the writes", () => {
     allowWrites();
     google.calendarWriteDropped = true;
     expect(await failure(calendar.create(meeting, false))).toContain("could not reach Google");
+    // Bun reports the error of the broken body when the server ends its stream. In a parallel run that can
+    // fall after the last test of the file, and Bun then fails the run. Waiting keeps it inside this test.
+    await Bun.sleep(100);
   });
 
   test("keep the event text, Google's text and the token out of a failure", async () => {

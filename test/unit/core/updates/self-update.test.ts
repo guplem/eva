@@ -339,6 +339,9 @@ describe("updateExecutable", () => {
     expect(isEvaError(error, "update_failed")).toBe(true);
     expect(String(error)).toContain("eva-linux-x64 could not be downloaded");
     expect(readFileSync(executable, "utf8")).toBe("old build");
+    // Bun reports the error of the broken body when the server ends its stream. In a parallel run that can
+    // fall after the last test of the file, and Bun then fails the run. Waiting keeps it inside this test.
+    await Bun.sleep(100);
   });
 
   test("as an update channel, apply passes the share on", async () => {

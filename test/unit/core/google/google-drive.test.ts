@@ -92,6 +92,9 @@ describe("createDriveFolder", () => {
     expect(await failure(createDriveFolder(inputs, "Example app"))).toContain("could not reach Google");
     google.driveFailure = "unreadable";
     expect(await failure(createDriveFolder(inputs, "Example app"))).toContain("cannot read");
+    // Bun reports the error of the broken body when the server ends its stream. In a parallel run that can
+    // fall after the last test of the file, and Bun then fails the run. Waiting keeps it inside this test.
+    await Bun.sleep(100);
   });
 
   test("a refusal from Google says so", async () => {

@@ -1,0 +1,248 @@
+/**
+ * The table of a CSV or TSV file on the Files page (#1210): its header and rows, how each column
+ * sorts, and the rows that the filters keep. Eva reads the text with this small parser of her own,
+ * so the page needs no table library.
+ */
+
+export interface Table {
+  readonly header: readonly string[];
+  /** Each row has one cell for each column of the header. */
+  readonly rows: readonly (readonly string[])[];
+}
+
+type Separator = "," | ";" | "\t";
+
+/** A comma comes first, so it wins when two separators are as frequent. */
+const separators: readonly Separator[] = [",", ";", "\t"];
+
+function isTsv(path: string): boolean {
+  return path.toLowerCase().endsWith(".tsv");
+}
+
+/** The separator that the first line holds most often outside quotes. */
+function separatorOf(text: string): Separator {
+  const counts = new Map<string, number>();
+  let quoted = false;
+  for (const letter of text) {
+    if (letter === '"') quoted = !quoted;
+    else if (!quoted && (letter === "\n" || letter === "\r")) break;
+    else if (!quoted) counts.set(letter, (counts.get(letter) ?? 0) + 1);
+  }
+  let best: Separator = ",";
+  for (const separator of separators) {
+    if ((counts.get(separator) ?? 0) > (counts.get(best) ?? 0)) best = separator;
+  }
+  return best;
+}
+
+/** The records of the text as RFC 4180 writes them, or null when a quote never closes. */
+function recordsOf(text: string, separator: Separator): string[][] | null {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let cell = "";
+  /** True from the quote that opens a cell to the quote that closes it. */
+  let quoted = false;
+  /** True when the cell had quotes, so an empty quoted cell still makes a row. */
+  let hadQuotes = false;
+  const endRecord = (): void => {
+    record.push(cell);
+    // An empty line is no row.
+    if (record.length > 1 || cell !== "" || hadQuotes) records.push(record);
+    record = [];
+    cell = "";
+    hadQuotes = false;
+  };
+  for (let index = 0; index < text.length; index += 1) {
+    const letter = text.charAt(index);
+    if (quoted) {
+      if (letter !== '"') cell += letter;
+      else if (text[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else quoted = false;
+    } else if (letter === '"' && cell === "" && !hadQuotes) {
+      quoted = true;
+      hadQuotes = true;
+    } else if (letter === separator) {
+      record.push(cell);
+      cell = "";
+      hadQuotes = false;
+    } else if (letter === "\n") endRecord();
+    else if (letter === "\r" && text[index + 1] === "\n") {
+      endRecord();
+      index += 1;
+    } else cell += letter;
+  }
+  if (quoted) return null;
+  endRecord();
+  return records;
+}
+
+/**
+ * The table of a file, or null when the text is no table: an empty file, or a quote that never
+ * closes. The page then shows the plain text.
+ */
+export function parseTable(text: string, path: string): Table | null {
+  // Excel starts a CSV file with a byte order mark, which is no part of the first name.
+  const clean = text.startsWith("﻿") ? text.slice(1) : text;
+  if (clean.trim() === "") return null;
+  const records = recordsOf(clean, isTsv(path) ? "\t" : separatorOf(clean));
+  const first = records?.[0];
+  if (records === null || first === undefined) return null;
+  const width = records.reduce((most, record) => Math.max(most, record.length), 0);
+  const header = Array.from({ length: width }, (_, index) => {
+    const name = (first[index] ?? "").trim();
+    return name === "" ? `Column ${index + 1}` : name;
+  });
+  const rows = records
+    .slice(1)
+    .map((record) =>
+      record.length === width ? record : [...record, ...Array<string>(width - record.length).fill("")],
+    );
+  return { header, rows };
+}
+
+export interface ColumnKind {
+  readonly kind: "number" | "date" | "text";
+  /** The value that a cell sorts by. Null for an empty cell, and for each cell of a text column. */
+  readonly valueOf: (cell: string) => number | null;
+}
+
+const textKind: ColumnKind = { kind: "text", valueOf: () => null };
+
+/** A sign, then digits with points and commas. */
+const numberForm = /^[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)$/;
+
+/** The digits and marks of a number cell: no spaces, no currency sign and no percent sign. */
+function bareNumber(cell: string): string {
+  return cell.replace(/[\s\p{Sc}%]/gu, "").replace("−", "-");
+}
+
+type Mark = "." | ",";
+const otherMark = (mark: Mark): Mark => (mark === "." ? "," : ".");
+
+/**
+ * The decimal mark that one number proves, or null when the number fits both readings, such as
+ * `1,234` and `12`.
+ */
+function decimalMarkOf(bare: string): Mark | null {
+  const marks = (bare.match(/[.,]/g) ?? []) as Mark[];
+  const last = marks.at(-1);
+  if (last === undefined) return null;
+  // With both marks, the last one is the decimal mark. A mark that repeats groups thousands.
+  if (marks.includes(otherMark(last))) return last;
+  if (marks.length > 1) return otherMark(last);
+  const at = bare.indexOf(last);
+  const before = bare.slice(0, at).replace(/^[+-]/, "");
+  const after = bare.length - at - 1;
+  // A group has 3 digits, after 1 to 3 digits that do not start with a zero.
+  return after !== 3 || before.length > 3 || before === "" || before.startsWith("0") ? last : null;
+}
+
+function numberKind(cells: readonly string[]): ColumnKind | null {
+  let decimal: Mark | null = null;
+  for (const cell of cells) {
+    const bare = bareNumber(cell);
+    if (!numberForm.test(bare)) return null;
+    const mark = decimalMarkOf(bare);
+    if (mark === null) continue;
+    // Two cells that need two readings: the column is no column of numbers.
+    if (decimal !== null && decimal !== mark) return null;
+    decimal = mark;
+  }
+  const mark = decimal ?? ".";
+  const valueOf = (cell: string): number | null => {
+    const bare = bareNumber(cell);
+    if (bare === "") return null;
+    const value = Number(bare.replaceAll(otherMark(mark), "").replace(mark, "."));
+    return Number.isNaN(value) ? null : value;
+  };
+  // A cell such as `1.2.3,4.5` passes the form, but no reading makes it a number.
+  return cells.every((cell) => valueOf(cell) !== null) ? { kind: "number", valueOf } : null;
+}
+
+const time = String.raw`(?:[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?)?`;
+/** `2025-12-31`, with or without a time. A time zone at the end does not change the order much, so it is ignored. */
+const isoDate = new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${time}(?:Z|[+-]\d{2}:?\d{2})?$`);
+/** `31/12/2025` or `12/31/2025`, with `/`, `-` or `.`. */
+const localDate = new RegExp(String.raw`^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})${time}$`);
+
+/** The time of a date in milliseconds, or null for a date that no calendar has, such as 31 February. */
+function timeOf(year: number, month: number, day: number, clock: readonly (string | undefined)[]): number | null {
+  const [hours, minutes, seconds] = clock.map((part) => Number(part ?? 0));
+  const value = Date.UTC(year, month - 1, day, hours, minutes, seconds);
+  const date = new Date(value);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
+}
+
+function dateValue(cell: string, monthFirst: boolean): number | null {
+  const text = cell.trim();
+  const iso = isoDate.exec(text);
+  if (iso !== null) return timeOf(Number(iso[1]), Number(iso[2]), Number(iso[3]), iso.slice(4, 7));
+  const local = localDate.exec(text);
+  if (local === null) return null;
+  const [first, second] = [Number(local[1]), Number(local[3])];
+  const [day, month] = monthFirst ? [second, first] : [first, second];
+  return timeOf(Number(local[4]), month, day, local.slice(5, 8));
+}
+
+/** Eva reads the day first, as in Europe. She reads the month first when a date cannot be day first. */
+function dateKind(cells: readonly string[]): ColumnKind | null {
+  for (const monthFirst of [false, true]) {
+    const valueOf = (cell: string): number | null => dateValue(cell, monthFirst);
+    if (cells.every((cell) => valueOf(cell) !== null)) return { kind: "date", valueOf };
+  }
+  return null;
+}
+
+/** How each column sorts. Eva decides for the whole column, so one column never mixes two readings. */
+export function columnKinds(table: Table): ColumnKind[] {
+  return table.header.map((_, column) => {
+    const cells = table.rows.map((row) => row[column] ?? "").filter((cell) => cell.trim() !== "");
+    if (cells.length === 0) return textKind;
+    return dateKind(cells) ?? numberKind(cells) ?? textKind;
+  });
+}
+
+export interface TableSort {
+  readonly column: number;
+  readonly direction: "up" | "down";
+}
+
+/** `file2` comes before `file10`, and the letter case does not count. */
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/**
+ * The rows that the filters keep, in the order of the sort. A filter keeps the rows whose cell
+ * holds its text, in any letter case. An empty cell sorts last in both directions.
+ */
+export function shownRows(
+  table: Table,
+  kinds: readonly ColumnKind[],
+  sort: TableSort | null,
+  filters: readonly string[],
+): readonly (readonly string[])[] {
+  const wanted = filters
+    .map((filter, column) => ({ column, text: filter.trim().toLowerCase() }))
+    .filter((filter) => filter.text !== "");
+  const kept =
+    wanted.length === 0
+      ? table.rows
+      : table.rows.filter((row) =>
+          wanted.every((filter) => (row[filter.column] ?? "").toLowerCase().includes(filter.text)),
+        );
+  if (sort === null) return kept;
+  const kind = kinds[sort.column] ?? textKind;
+  const sign = sort.direction === "up" ? 1 : -1;
+  // Each cell gets its value once, not once for each comparison.
+  const keyed = kept.map((row) => {
+    const cell = row[sort.column] ?? "";
+    return { row, cell, empty: cell.trim() === "", value: kind.valueOf(cell) };
+  });
+  keyed.sort((left, right) => {
+    if (left.empty || right.empty) return Number(left.empty) - Number(right.empty);
+    if (left.value !== null && right.value !== null) return sign * (left.value - right.value);
+    return sign * collator.compare(left.cell, right.cell);
+  });
+  return keyed.map((entry) => entry.row);
+}

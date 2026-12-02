@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import type { Logger } from "../../shared/logger.ts";
 import { evaRepository } from "../../shared/version.ts";
 import aboutMeSkill from "../../../templates/eva-core/skills/about-me/SKILL.md" with { type: "text" };
+import clarifySkill from "../../../templates/eva-core/skills/clarify/SKILL.md" with { type: "text" };
 import evaIssueSkill from "../../../templates/eva-core/skills/eva-issue/SKILL.md" with { type: "text" };
 import evaHelpSkill from "../../../templates/eva-core/skills/eva-help/SKILL.md" with { type: "text" };
 import evaRulesSkill from "../../../templates/eva-core/skills/eva-rules/SKILL.md" with { type: "text" };
@@ -27,6 +28,7 @@ import { upgradeTemplateTexts } from "../vault/vault-template.ts";
 /** Eva's skills, by name. Add each new skill of Eva here, not to the vault template. */
 const evaCoreSkills: Readonly<Record<string, string>> = {
   "about-me": aboutMeSkill,
+  clarify: clarifySkill,
   // A fork of Eva gets issues and docs in its own repository, as in the base prompt.
   "eva-help": evaHelpSkill.replaceAll("{{evaRepository}}", evaRepository),
   "eva-issue": evaIssueSkill.replaceAll("{{evaRepository}}", evaRepository),

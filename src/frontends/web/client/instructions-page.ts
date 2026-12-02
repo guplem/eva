@@ -18,6 +18,7 @@ import periodsRules from "../../../../templates/vault/Life/Periods/AGENTS.md" wi
 import petsRules from "../../../../templates/vault/Life/Pets/AGENTS.md" with { type: "text" };
 import providersRules from "../../../../templates/vault/Life/Providers/AGENTS.md" with { type: "text" };
 import aboutMeSkill from "../../../../templates/eva-core/skills/about-me/SKILL.md" with { type: "text" };
+import clarifySkill from "../../../../templates/eva-core/skills/clarify/SKILL.md" with { type: "text" };
 import evaHelpSkill from "../../../../templates/eva-core/skills/eva-help/SKILL.md" with { type: "text" };
 import evaIssueSkill from "../../../../templates/eva-core/skills/eva-issue/SKILL.md" with { type: "text" };
 import evaRulesSkill from "../../../../templates/eva-core/skills/eva-rules/SKILL.md" with { type: "text" };
@@ -128,6 +129,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
   folderText("Life/Pets", "The Pets folder", petsRules),
   folderText("Life/Providers", "The Providers folder", providersRules),
   skillText("about-me", aboutMeSkill),
+  skillText("clarify", clarifySkill),
   skillText("eva-help", evaHelpSkill),
   skillText("eva-issue", evaIssueSkill),
   skillText("eva-rules", evaRulesSkill),

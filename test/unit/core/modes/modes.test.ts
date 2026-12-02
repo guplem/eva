@@ -440,6 +440,7 @@ describe("Assistant mode", () => {
     expect((await preparer.describe(session())).engine.pluginFolders).toEqual([copy, join(vault, ".eva")]);
     expect(readdirSync(join(copy, "skills")).sort()).toEqual([
       "about-me",
+      "clarify",
       "eva-help",
       "eva-issue",
       "eva-rules",

@@ -86,6 +86,7 @@ import { announceShownChats, browserNotificationShelf, browserPresencePage } fro
 import { dialogBackdropClass } from "./Dialog.tsx";
 import { onDisplayFormatChange, setDisplayFormat } from "./display-format.ts";
 import { applyLifePlaces, onLifePlacesChange } from "./life-places-state.ts";
+import { lastAddressOf, rememberPage } from "./last-pages.ts";
 
 /** Problems come with the status, not over the socket, so the page asks for them, and for the cards, again this often. */
 const problemPollMs = 60_000;
@@ -175,7 +176,9 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
 
   // The back button and a typed address both come here.
   useEffect(() => {
-    const onHashChange = (): void => {
+    const onHashChange = (event: HashChangeEvent): void => {
+      // The page that the person leaves, with each change that the view made in place, so its entry opens it again.
+      rememberPage(new URL(event.oldURL).hash);
       const destination = destinationOf(window.location.hash);
       if (destination !== null) setScreen(destination);
       setLinkedChatId(linkedChatIdOf(window.location.hash));
@@ -208,10 +211,14 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     replaceAddress(address ?? addressOf(screenRef.current));
   }, []);
 
-  /** A new address adds a history entry, so the back button goes to the previous destination. */
+  /**
+   * A new address adds a history entry, so the back button goes to the previous destination. Another
+   * destination opens at the page that the person last saw in it. The open one opens at its top (#1206).
+   */
   const openDestination = (destination: Destination): void => {
     setSidebarOpen(false);
-    goTo(addressOf(destination), () => setScreen(destination));
+    const address = destination === screen ? addressOf(destination) : lastAddressOf(destination);
+    goTo(address, () => setScreen(destination));
   };
 
   // On a phone the list covers the page, so Back closes it first. Back from a chat that the list

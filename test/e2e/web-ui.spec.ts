@@ -1681,7 +1681,31 @@ test("the address #/chat/<id> opens that Assistant chat, as a link from Telegram
   await openSettings(page);
   await page.getByRole("button", { name: "Chats" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(second);
-  expect(new URL(page.url()).hash).toBe("#/chats");
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, second)}$`));
+});
+
+test("each entry of the main navigation opens the page that the person last saw in it (#1206)", async ({ page }) => {
+  await logIn(page);
+  const first = await newAnsweredChat(page, "Chat to come back to");
+  await newAnsweredChat(page, "Newer chat");
+  await openList(page);
+  await page.locator(".sidebar .list-item", { hasText: first }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
+  await page.evaluate(() => (window.location.hash = "#/files/Notes"));
+
+  // Chats opens the chat that the person read, not the newest one.
+  await nav.getByRole("button", { name: /^Chats/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, first)}$`));
+
+  // Files opens the folder that the person read. A tap on the open entry goes to its top.
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
 });
 
 test("a half-written message shows on another device, live and after a reload (issue 652)", async ({

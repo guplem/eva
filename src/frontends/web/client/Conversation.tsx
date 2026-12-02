@@ -66,8 +66,6 @@ import { answerPages } from "./page-frames.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
-import type { ContextMenuProps } from "./Menu.tsx";
-import { useMessageMenu } from "./MessageMenu.tsx";
 import { stepsWithDraft, type LiveState } from "./live-state.ts";
 import { runningCount, TasksDialog, tasksOf } from "./ChatPanel.tsx";
 import { NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
@@ -573,7 +571,6 @@ export function UserMessage({
   /** The state of a message that Eva does not have yet, or null. */
   readonly delivery?: Delivery | null;
 }): ReactElement {
-  const { props, parts } = useMessageMenu(text, fromEva ? "Actions of Eva's message" : "Actions of your message");
   // A sent message gets a new bubble up to three times: on the chat's own page, in the running turn, and in the stored
   // turn. The person saw it already, so each new bubble takes the place of the last one with no fade (#1053).
   const [settled] = useState(() => takeShown(sentKey(text)));
@@ -584,9 +581,7 @@ export function UserMessage({
   }, [waits, text]);
   return (
     <div className={`msg me${delivery === null ? "" : ` ${delivery.state}`}`} data-turn={turnKey}>
-      {parts}
-      {/* The menu key and Shift+F10 open the menu, so a keyboard reaches Copy too. */}
-      <div className={`message user${settled ? " settled" : ""}`} tabIndex={0} {...props}>
+      <div className={`message user${settled ? " settled" : ""}`}>
         <div className="who">{senderName(fromEva)}</div>
         {text}
       </div>
@@ -694,7 +689,6 @@ function EvaMessage({
   face,
   mode,
   turnKey,
-  menu,
   settled = false,
   children,
 }: {
@@ -702,8 +696,6 @@ function EvaMessage({
   readonly mode: SessionRecord["mode"];
   /** The key of its turn, so a pick in the branch map can scroll to it. */
   readonly turnKey?: string | undefined;
-  /** The context menu of a stored answer. A running answer has none. */
-  readonly menu?: ContextMenuProps;
   /** The page showed this answer already, so it does not fade in. */
   readonly settled?: boolean;
   readonly children: ReactNode;
@@ -711,14 +703,12 @@ function EvaMessage({
   return (
     <div className="msg" data-turn={turnKey}>
       <Visor size={28} face={face} projectEyes={mode === "project"} />
-      <div className={`message answer${settled ? " settled" : ""}`} {...menu}>
-        {children}
-      </div>
+      <div className={`message answer${settled ? " settled" : ""}`}>{children}</div>
     </div>
   );
 }
 
-/** A stored answer of Eva, with its actions under it and in its context menu (#863). */
+/** A stored answer of Eva, with its actions under it. */
 function StoredAnswer({
   owner,
   turn,
@@ -739,50 +729,43 @@ function StoredAnswer({
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
   // A closed chat takes no new turn, so it offers no way to start one.
   const { retry: canRetry, fork: canFork } = answerActions(owner, turn);
-  const { props, parts } = useMessageMenu(shown.body, "Actions of Eva's answer", [
-    ...(canRetry ? [{ label: "Retry", icon: "restart" as const, onChoose: onRetry }] : []),
-    ...(canFork ? [{ label: "Fork", icon: "fork" as const, onChoose: onFork }] : []),
-  ]);
   return (
-    <>
-      {parts}
-      <EvaMessage face={stateFaces.idle} mode={owner.mode} menu={props} settled={settled}>
-        <AnswerBody
-          shown={shown}
-          sessionId={owner.id}
-          omitted={turn.omittedSteps}
-          wholeAnswer={turn.answerText}
-          summary={activityOf(turn)}
-          endedWork={endedWork}
-          vaultLinks={owner.mode === "assistant"}
-          actions={
-            <div className="answer-actions">
-              {canRetry && (
-                <button className="ghost" onClick={onRetry} data-tooltip={retryHint}>
-                  <Icon name="restart" />
-                  Retry
-                </button>
-              )}
-              {canFork && (
-                <button className="ghost" onClick={onFork} data-tooltip={forkHint}>
-                  <Icon name="fork" />
-                  Fork
-                </button>
-              )}
-              {shown.body !== "" && <CopyButton text={shown.body} />}
-              {/* Information, not an action on the message, so it stands apart at the right (#864). */}
-              {turn.taskCount > 0 && (
-                <button className="ghost answer-tasks" onClick={onShowTasks}>
-                  <Icon name={tasksStillRun(tasksOfTurn(turn.steps, owner.id, endedWork)) ? "sync" : "check"} />
-                  {counted(turn.taskCount, "background task")}
-                </button>
-              )}
-            </div>
-          }
-          failure={turn.failure}
-        />
-      </EvaMessage>
-    </>
+    <EvaMessage face={stateFaces.idle} mode={owner.mode} settled={settled}>
+      <AnswerBody
+        shown={shown}
+        sessionId={owner.id}
+        omitted={turn.omittedSteps}
+        wholeAnswer={turn.answerText}
+        summary={activityOf(turn)}
+        endedWork={endedWork}
+        vaultLinks={owner.mode === "assistant"}
+        actions={
+          <div className="answer-actions">
+            {canRetry && (
+              <button className="ghost" onClick={onRetry} data-tooltip={retryHint}>
+                <Icon name="restart" />
+                Retry
+              </button>
+            )}
+            {canFork && (
+              <button className="ghost" onClick={onFork} data-tooltip={forkHint}>
+                <Icon name="fork" />
+                Fork
+              </button>
+            )}
+            {shown.body !== "" && <CopyButton text={shown.body} />}
+            {/* Information, not an action on the message, so it stands apart at the right (#864). */}
+            {turn.taskCount > 0 && (
+              <button className="ghost answer-tasks" onClick={onShowTasks}>
+                <Icon name={tasksStillRun(tasksOfTurn(turn.steps, owner.id, endedWork)) ? "sync" : "check"} />
+                {counted(turn.taskCount, "background task")}
+              </button>
+            )}
+          </div>
+        }
+        failure={turn.failure}
+      />
+    </EvaMessage>
   );
 }
 

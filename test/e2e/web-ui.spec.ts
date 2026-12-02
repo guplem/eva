@@ -9179,8 +9179,9 @@ test("Files: an edit stays while the person goes to another folder or page, and 
   await file.getByRole("textbox").fill('{"theme":"light"}');
   await page.getByRole("navigation", { name: "Folder path" }).getByRole("link", { name: "Notes" }).click();
   await page.getByRole("button", { name: chatsButton }).click();
+  // Files opens the folder that the person left (#1206).
   await page.getByRole("button", { name: "Files", exact: true }).click();
-  await page.getByRole("list", { name: "Contents of Vault" }).getByRole("link", { name: "Notes" }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
   await page
     .getByRole("list", { name: "Contents of Notes" })
     .getByRole("link", { name: /settings/ })

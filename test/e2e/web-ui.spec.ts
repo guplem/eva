@@ -2124,6 +2124,22 @@ test("a vault link shows its path in the tooltip, and its menu opens it in a new
   await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
 });
 
+test("a vault link's menu closes when its link leaves the page, as when an answer streams (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const link = page.locator(".message.answer").first().locator("a.vault-link");
+  await link.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await expect(menu).toBeVisible();
+  await link.evaluate((element) => element.remove());
+  await expect(menu).toHaveCount(0);
+});
+
 test("a usage warning shows under the chat after its answer (issue #67)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

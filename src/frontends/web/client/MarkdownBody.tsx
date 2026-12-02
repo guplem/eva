@@ -56,7 +56,8 @@ function linkPath(link: HTMLElement): string {
 function vaultLinkItems(link: HTMLElement, copy: (text: string) => void): readonly MenuItem[] {
   const path = linkPath(link);
   const address = link.getAttribute("href") ?? "";
-  const group = { group: path, groupIcon: "file" } as const;
+  // A Life page, such as `#/people/Sam Example`, is an entity, not a file.
+  const group = { group: path, groupIcon: filePathOf(address) === null ? "link" : "file" } as const;
   return [
     {
       ...group,

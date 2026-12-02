@@ -474,7 +474,7 @@ export function useContextMenu(
         opener={opened.opener}
         onClose={(refocus) => {
           setOpened(null);
-          if (refocus) opened.opener.focus();
+          if (refocus && opened.opener.isConnected) opened.opener.focus();
         }}
       />
     );
@@ -540,9 +540,16 @@ function ContextMenu({
       }
     };
     const onResize = (): void => close.current(false);
+    // A streamed answer sets its HTML again on each token, so a vault link that opened the menu can
+    // leave the page. The menu would then float at an old place and act on an old link.
+    const gone = new MutationObserver(() => {
+      if (!opener.isConnected) close.current(false);
+    });
+    gone.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
     return () => {
+      gone.disconnect();
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };

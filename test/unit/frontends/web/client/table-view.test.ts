@@ -30,6 +30,17 @@ describe("parseTable: the header and the rows of a CSV file (#1210)", () => {
     expect(tableOf("date\tamount\n2025-01-02\t3\n").rows).toEqual([["2025-01-02", "3"]]);
   });
 
+  test("the decimal commas of a file with semicolons do not choose the separator", () => {
+    expect(tableOf("price;qty\n1,50;2,5\n3,5;4,5\n")).toEqual({
+      header: ["price", "qty"],
+      rows: [
+        ["1,50", "2,5"],
+        ["3,5", "4,5"],
+      ],
+    });
+    expect(tableOf("a;b;c\n1,5;2,5;3,5\n1,5;2,5;3,5\n").header).toEqual(["a", "b", "c"]);
+  });
+
   test("a title line before the header does not choose the separator", () => {
     expect(tableOf("Statement; July\ndate,amount\n2025-07-01,5\n2025-07-02,6\n").rows).toEqual([
       ["date", "amount"],
@@ -110,7 +121,14 @@ describe("columnKinds: how each column sorts", () => {
     // A leading zero is part of an identifier, and a float cannot hold more than 15 digits.
     expect(kindOf("code\n0012\n12\n")).toBe("text");
     expect(kindOf("account\n12345678901234567890\n12345678901234567889\n")).toBe("text");
+    expect(kindOf("phone\n555 1234\n555 0199\n")).toBe("text");
+  });
+
+  test("groups of thousands, a space between them and a long fraction are numbers", () => {
+    const kindOf = (text: string): string | undefined => columnKinds(tableOf(text))[0]?.kind;
     expect(kindOf("amount\n1.234.567\n0,5\n-0,25\n")).toBe("number");
+    expect(kindOf("value\n0.30000000000000004\n10\n-6.5\n")).toBe("number");
+    expect(sorted("amount;x\n1 234,50 €;a\n- 20;b\n999;c\n", "up")).toEqual(["- 20", "999", "1 234,50 €"]);
   });
 
   test("one cell that is no number makes the column text", () => {
@@ -165,6 +183,14 @@ describe("shownRows: the sort", () => {
 
   test("a time that no clock has makes the column text", () => {
     expect(columnKinds(tableOf("when\n2025-01-01 10:99\n2025-01-01 11:00\n"))[0]?.kind).toBe("text");
+  });
+
+  test("the time zone of a date counts", () => {
+    expect(sorted("when\n2025-01-02T00:00+10:00\n2025-01-01T23:00-10:00\n2025-01-01T12:00Z\n", "up")).toEqual([
+      "2025-01-01T12:00Z",
+      "2025-01-02T00:00+10:00",
+      "2025-01-01T23:00-10:00",
+    ]);
   });
 
   test("the time of a date counts", () => {

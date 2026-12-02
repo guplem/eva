@@ -23,16 +23,23 @@ function isTsv(path: string): boolean {
 const sampledRecords = 5;
 
 /**
- * The separator that splits the first rows into the most cells. The rows come from `recordsOf`, so
- * the choice and the table read each quote the same way.
+ * The separator that gives the same count of cells in the most of the first rows. A sum of the
+ * splits would choose the decimal commas of a file with semicolons. The rows come from
+ * `recordsOf`, so the choice and the table read each quote the same way.
  */
 function separatorOf(text: string): Separator {
   let best: Separator = ",";
   let most = 0;
+  let widest = 0;
   for (const separator of separators) {
-    const records = recordsOf(text, separator, sampledRecords) ?? [];
-    const splits = records.reduce((count, record) => count + record.length - 1, 0);
-    if (splits > most) [best, most] = [separator, splits];
+    const steady = new Map<number, number>();
+    for (const record of recordsOf(text, separator, sampledRecords) ?? []) {
+      if (record.length > 1) steady.set(record.length, (steady.get(record.length) ?? 0) + 1);
+    }
+    for (const [width, count] of steady) {
+      // With as many steady rows, the separator that gives more columns wins.
+      if (count > most || (count === most && width > widest)) [best, most, widest] = [separator, count, width];
+    }
   }
   return best;
 }
@@ -119,7 +126,7 @@ const textKind: ColumnKind = { kind: "text", valueOf: () => null };
 /** A sign, then digits with points and commas. */
 const numberForm = /^[+-]?(?:\d+(?:[.,]\d+)*|[.,]\d+)$/;
 
-/** A float holds 15 digits exactly. A longer number, such as an account number, would lose its last digits. */
+/** A float holds 15 digits exactly. A longer whole number, such as an account number, would lose its last digits. */
 const mostDigits = 15;
 
 /**
@@ -138,15 +145,27 @@ function numberValue(bare: string, decimal: Mark): number | null {
     return null;
   const digits = groups.join("");
   if (digits.length > 1 && digits.startsWith("0")) return null;
-  if (digits.length + (fraction?.length ?? 0) > mostDigits) return null;
+  // Only the whole part counts: `0.30000000000000004` is a real number, and its sort needs no last digit.
+  if (digits.length > mostDigits) return null;
   if (digits === "" && fraction === undefined) return null;
   const value = Number(`${bare.startsWith("-") ? "-" : ""}${digits === "" ? "0" : digits}.${fraction ?? "0"}`);
   return Number.isNaN(value) ? null : value;
 }
 
-/** The digits and marks of a number cell: no spaces, no currency sign and no percent sign. */
+/** Digits in groups of 3 with a space between them, as France and Sweden write thousands. */
+const spacedGroups = /^([+-]?\d{1,3})((?:\s\d{3})+)((?:[.,]\d+)?)$/;
+
+/**
+ * The digits and marks of a number cell, with no currency sign and no percent sign. A space stays
+ * when it groups no thousands, so a phone number such as `555 1234` is no number.
+ */
 function bareNumber(cell: string): string {
-  return cell.replace(/[\s\p{Sc}%]/gu, "").replace("−", "-");
+  const bare = cell
+    .replace(/[\p{Sc}%]/gu, "")
+    .trim()
+    .replace("\u2212", "-")
+    .replace(/^([+-])\s+/, "$1");
+  return spacedGroups.test(bare) ? bare.replace(/\s/g, "") : bare;
 }
 
 type Mark = "." | ",";
@@ -190,8 +209,8 @@ function numberKind(cells: readonly string[]): ColumnKind | null {
 }
 
 const time = String.raw`(?:[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?)?`;
-/** `2025-12-31`, with or without a time. A time zone at the end does not change the order much, so it is ignored. */
-const isoDate = new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${time}(?:Z|[+-]\d{2}:?\d{2})?$`);
+/** `2025-12-31`, with or without a time and a time zone. */
+const isoDate = new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${time}(?:Z|([+-])(\d{2}):?(\d{2}))?$`);
 /** `31/12/2025` or `12/31/2025`, with `/`, `-` or `.`. */
 const localDate = new RegExp(String.raw`^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})${time}$`);
 
@@ -208,7 +227,12 @@ function timeOf(year: number, month: number, day: number, clock: readonly (strin
 function dateValue(cell: string, monthFirst: boolean): number | null {
   const text = cell.trim();
   const iso = isoDate.exec(text);
-  if (iso !== null) return timeOf(Number(iso[1]), Number(iso[2]), Number(iso[3]), iso.slice(4, 7));
+  if (iso !== null) {
+    const value = timeOf(Number(iso[1]), Number(iso[2]), Number(iso[3]), iso.slice(4, 7));
+    // 23:00-10:00 is later than 00:00+10:00 of the next day.
+    const offset = (Number(iso[8] ?? 0) * 60 + Number(iso[9] ?? 0)) * 60_000 * (iso[7] === "-" ? -1 : 1);
+    return value === null ? null : value - offset;
+  }
   const local = localDate.exec(text);
   if (local === null) return null;
   const [first, second] = [Number(local[1]), Number(local[3])];

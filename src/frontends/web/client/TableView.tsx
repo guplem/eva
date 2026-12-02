@@ -2,14 +2,17 @@
  * A CSV or TSV file as a table on the Files page (#1210). A press on a column name sorts the rows,
  * and the box under it filters them. The sort and the filters change only the view, never the file.
  */
-import { useMemo, useState, type ReactElement } from "react";
+import { useMemo, useRef, useState, type ReactElement } from "react";
 import { Icon } from "./icons.tsx";
 import { columnKinds, shownRows, type Table, type TableSort } from "./table-view.ts";
 
 /** A browser draws each cell: more rows at once slow a phone. The button adds this count again. */
 export const tableRowStep = 200;
 
-/** With "Wrap long lines", a cell of more letters breaks into lines. Keep it in step with `.files-table.wrap td.long` in `files.css`. */
+/**
+ * With "Wrap long lines", a cell or a column name of more than 40 letters breaks into lines.
+ * Keep it in step with `.files-table.wrap .long` in `files.css`.
+ */
 const longCell = 40;
 
 /** The classes of a cell: a number lines up at the right, and a long cell can wrap. */
@@ -36,6 +39,14 @@ export function TableView({ table, wrap }: { readonly table: Table; readonly wra
   const total = table.rows.length;
   const drawn = rows.slice(0, limit);
 
+  const box = useRef<HTMLDivElement>(null);
+  const clearFilters = (): void => {
+    setFilters([]);
+    // The button goes away with the filters, so the focus moves to the first filter box.
+    box.current?.querySelector("input")?.focus();
+  };
+  const more = Math.min(tableRowStep, rows.length - limit);
+
   const setFilter = (column: number, text: string): void => {
     const next = table.header.map((_, index) => (index === column ? text : (filters[index] ?? "")));
     setFilters(next);
@@ -50,13 +61,13 @@ export function TableView({ table, wrap }: { readonly table: Table; readonly wra
           {filtered ? `${rows.length} of ${total} rows` : total === 1 ? "1 row" : `${total} rows`}
         </span>
         {filtered && (
-          <button className="ghost" onClick={() => setFilters([])}>
+          <button className="ghost" onClick={clearFilters}>
             <Icon name="x" />
             Clear the filters
           </button>
         )}
       </div>
-      <div className="files-table-scroll">
+      <div className="files-table-scroll" ref={box}>
         <table className={wrap ? "files-table wrap" : "files-table"}>
           <thead>
             <tr>
@@ -67,7 +78,7 @@ export function TableView({ table, wrap }: { readonly table: Table; readonly wra
                     key={column}
                     scope="col"
                     aria-sort={direction === null ? "none" : sortWords[direction]}
-                    className={kinds[column]?.kind === "number" ? "number" : undefined}
+                    className={cellClass(kinds[column]?.kind === "number", name)}
                   >
                     <button className="files-table-sort" onClick={() => setSort(nextSort(sort, column))}>
                       <span>{name}</span>
@@ -108,7 +119,7 @@ export function TableView({ table, wrap }: { readonly table: Table; readonly wra
       {rows.length > limit && (
         <div className="files-table-more">
           <button onClick={() => setLimit(limit + tableRowStep)}>
-            Show {Math.min(tableRowStep, rows.length - limit)} more rows
+            {more === 1 ? "Show 1 more row" : `Show ${more} more rows`}
           </button>
           <span className="files-size">
             {limit} of {rows.length} rows show

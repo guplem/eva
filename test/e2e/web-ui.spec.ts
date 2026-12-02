@@ -9251,9 +9251,13 @@ test("Files: a CSV file shows as a table that sorts and filters, and its plain t
   await chooseFileAction(page, "Show formatted");
   await expect(table).toBeVisible();
 
-  // Edit opens the text of the file, not the table.
+  // Edit opens the text of the file, not the table. A sort never changes it: the rows keep the order of the file.
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "ascending");
   await file.getByRole("button", { name: "Edit" }).click();
-  await expect(file.getByRole("textbox")).toHaveValue(/^date,shop,amount,category,note\n/);
+  await expect(file.getByRole("textbox")).toHaveValue(
+    /^date,shop,amount,category,note\n2025-07-01,.*\n2025-07-03,.*\n2025-07-06,.*\n2025-07-10,.*\n$/,
+  );
 });
 
 test("Files: a long CSV table shows 200 rows and a button for more, and a broken one shows as plain text (#1210)", async ({

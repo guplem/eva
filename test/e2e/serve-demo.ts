@@ -375,6 +375,12 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, answer);
     return;
   }
+  if (lastLine.includes("a quote")) {
+    const answer =
+      "Send this:\n\n> Hello **team**,\n> the demo is ready.\n>\n> - first\n> - second\n>\n> > an inner quote\n\nThat is all.";
+    yield* FakeEngine.answer(request, answer);
+    return;
+  }
   // The vault upgrade request holds its turn too, so a test sees its message while the turn runs (#804).
   if (lastLine.includes("approve") || lastLine.includes("vault-upgrade skill")) {
     const answer = await request.requestApproval({

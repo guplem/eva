@@ -1,5 +1,5 @@
 /**
- * The HTML of `toWebHtml`, with a Copy button on each code block. The HTML is a string, so it cannot
+ * The HTML of `toWebHtml`, with a Copy button on each code block and quote. The HTML is a string, so it cannot
  * hold a React button: a portal puts one in each empty bar that `toWebHtml` leaves in the block.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
@@ -11,7 +11,19 @@ import { missingPathsChecker } from "./vault-link-check.ts";
 
 interface CodeBar {
   readonly bar: HTMLElement;
-  readonly code: string;
+  readonly code: string | (() => string);
+  readonly name: string;
+}
+
+/** The text that the Copy button of a bar copies: the exact code, or a quote as the person sees it. */
+function barOf(bar: HTMLElement): CodeBar {
+  const box = bar.parentElement;
+  if (box instanceof HTMLQuoteElement) {
+    // innerText keeps the line breaks and the blank line between paragraphs, which textContent drops.
+    // It needs the quote on screen, as at the tap: a folded step hides it at render.
+    return { bar, code: () => box.innerText.trim(), name: "Copy the quote" };
+  }
+  return { bar, code: box?.querySelector("code")?.textContent ?? "", name: "Copy the code" };
 }
 
 /** One check for the whole page, so each path costs one request. */
@@ -59,7 +71,7 @@ export function MarkdownBody({
       return;
     }
     const found = [...root.querySelectorAll<HTMLElement>(".code-box-bar")];
-    setBars(found.map((bar) => ({ bar, code: bar.parentElement?.querySelector("code")?.textContent ?? "" })));
+    setBars(found.map(barOf));
   }, [html, copy]);
   // A live answer sets new HTML on each token, and each link comes back. A path known as missing
   // loses its link before the browser paints, so it does not flash.
@@ -82,8 +94,8 @@ export function MarkdownBody({
   return (
     <>
       <div ref={body} className={className} dangerouslySetInnerHTML={{ __html: html }} />
-      {bars.map(({ bar, code }, index) =>
-        createPortal(<CopyButton text={code} name="Copy the code" iconOnly />, bar, String(index)),
+      {bars.map(({ bar, code, name }, index) =>
+        createPortal(<CopyButton text={code} name={name} iconOnly />, bar, String(index)),
       )}
     </>
   );

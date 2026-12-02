@@ -1236,16 +1236,19 @@ textarea {
 /* The answer's Markdown, as block HTML: compact spacing that fits a chat bubble on a phone. The
    code box comes first, so the first-child and last-child rules below win over its margin. */
 .answer-body .code-box {
-  /* The side of the Copy button. A phone gets a whole touch target. */
-  --code-copy-size: 28px;
-  position: relative;
   margin: 0 0 10px;
   background: var(--chip);
   border-radius: var(--radius-input);
 }
 
+/* The side of the Copy button of a code block or a quote. A phone gets a whole touch target. */
+.answer-body :is(.code-box, .quote-box) {
+  --code-copy-size: 28px;
+  position: relative;
+}
+
 @media (max-width: 760px) {
-  .answer-body .code-box {
+  .answer-body :is(.code-box, .quote-box) {
     --code-copy-size: var(--touch-target);
   }
 }
@@ -1374,6 +1377,35 @@ textarea {
   padding-left: 10px;
   border-left: 3px solid var(--line);
   color: var(--muted);
+}
+
+/* An outer quote takes the Copy button of a code block, in its top right corner. The quote has no
+   fill, so the button has none either. */
+.answer-body .quote-box > .code-box-bar {
+  top: 0;
+  right: 0;
+}
+
+.answer-body .quote-box > .code-box-bar button {
+  background: transparent;
+}
+
+/* A child selector, so a pointer over the quote does not light the button of a code block in it. */
+@media (hover: hover) and (pointer: fine) {
+  .answer-body .quote-box:hover > .code-box-bar button .icon {
+    opacity: 1;
+  }
+
+  /* The rule without fill above comes later than the code block's hover, so it would win. */
+  .answer-body .quote-box > .code-box-bar button:hover {
+    background: var(--line);
+  }
+}
+
+/* The quote keeps the button's room at its right and its height, so no line runs under the button. */
+.answer-body .quote-box:has(> .code-box-bar:not(:empty)) {
+  min-height: var(--code-copy-size);
+  padding-right: calc(var(--code-copy-size) + var(--space-1));
 }
 
 /* A wide table scrolls inside the bubble, so the page never scrolls sideways on a phone. The

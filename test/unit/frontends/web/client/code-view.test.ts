@@ -15,6 +15,8 @@ describe("viewOf: how the Files page shows a file (issue 308)", () => {
     expect(viewOf("main.py")).toBe("code");
     expect(viewOf("page.html")).toBe("code");
     expect(viewOf("Media/logo.SVG")).toBe("image");
+    expect(viewOf("Bank/Movements.csv")).toBe("table");
+    expect(viewOf("list.TSV")).toBe("table");
     expect(viewOf("notes.txt")).toBe("plain");
     expect(viewOf("Makefile")).toBe("plain");
   });

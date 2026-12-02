@@ -50,6 +50,8 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
 import { MoreMenu, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { parseTable, type Table } from "./table-view.ts";
+import { TableView } from "./TableView.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { opensNewTab } from "./new-tab.ts";
 import { Toast } from "./Toast.tsx";
@@ -1446,7 +1448,9 @@ function FilePreview({
 
   const download = useDownload(file.path, files.download);
   const viewItems: MenuItem[] = [];
-  if (draft === null && (view === "markdown" || view === "json" || view === "image")) {
+  // A CSV file that is no table, such as one with a quote that never closes, has only its plain text.
+  const table = useMemo(() => (view === "table" ? parseTable(file.text, file.path) : null), [view, file]);
+  if (draft === null && (view === "markdown" || view === "json" || view === "image" || table !== null)) {
     const formatted = view === "image" ? "Show image" : "Show formatted";
     viewItems.push({ label: plain ? formatted : "Show plain text", icon: "code", onChoose: () => setPlain(!plain) });
   }
@@ -1575,7 +1579,7 @@ function FilePreview({
           onChange={(event) => setDraft({ ...draft, text: event.target.value })}
         />
       ) : (
-        <FileText path={file.path} text={file.text} plain={plain} wrap={wrap} />
+        <FileText path={file.path} text={file.text} table={table} plain={plain} wrap={wrap} />
       )}
     </section>
   );
@@ -1584,16 +1588,20 @@ function FilePreview({
 function FileText({
   path,
   text,
+  table,
   plain,
   wrap,
 }: {
   readonly path: string;
   readonly text: string;
+  /** The table of a CSV file, or null for any other file. */
+  readonly table: Table | null;
   readonly plain: boolean;
   readonly wrap: boolean;
 }): ReactElement {
   const view = viewOf(path);
   const textClass = wrap ? "files-text wrap" : "files-text";
+  if (table !== null && !plain) return <TableView table={table} wrap={wrap} />;
   if (view === "image")
     return plain ? (
       <CodeText path={path} text={text} className={textClass} />

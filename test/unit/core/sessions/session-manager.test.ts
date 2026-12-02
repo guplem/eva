@@ -2530,12 +2530,19 @@ describe("approvals", () => {
   });
 
   test("a stop and then a time-out while the mode prepares says that the person stopped the turn", async () => {
-    const manager = askingManager([], { beforeAsk: () => Bun.sleep(60), turnTimeoutMs: 20 });
-    const sessionId = newAssistantSession(manager);
-    const turn = manager.send(sessionId, "go");
-    await waitUntil(() => manager.isTurnRunning(sessionId));
-    manager.stop(sessionId);
-    await turn;
+    let sessionId = "";
+    // The stop comes in the tick that starts the clock, so it always comes before the time-out.
+    const beforeAsk = (): Promise<void> => {
+      manager.stop(sessionId);
+      return Bun.sleep(60);
+    };
+    const manager = askingManager([], { beforeAsk, turnTimeoutMs: 20 });
+    sessionId = newAssistantSession(manager);
+    // A slow runner: the event loop stalls before the turn clock starts.
+    manager.subscribe((event) => {
+      if (event.kind === "turn_started") Bun.sleepSync(80);
+    });
+    await manager.send(sessionId, "go");
     expect(manager.get(sessionId).turns).toMatchObject([{ failure: "The turn stopped before the engine started." }]);
   });
 

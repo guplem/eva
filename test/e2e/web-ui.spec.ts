@@ -1975,9 +1975,15 @@ test("a click on a suggested reply puts it in the box (#1166)", async ({ page })
 });
 
 test("kept suggested replies stay while the person types, and a tap replaces the text (#1191)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("eva.replies-while-typing", "keep"));
   await logIn(page);
-  await clickNewChat(page);
+  await page.goto("/#/settings/personalize/suggested-replies");
+  const choices = page
+    .getByRole("region", { name: "Suggested replies", exact: true })
+    .getByRole("group", { name: "While you type" });
+  await expect(choices.getByRole("button", { name: "Hide when you type" })).toHaveAttribute("aria-pressed", "true");
+  await choices.getByRole("button", { name: "Keep while you type" }).click();
+  await expect(page.getByText("A tap on a reply replaces your text.", { exact: false })).toBeVisible();
+  await newChat(page);
   const composer = page.getByLabel("Message").first();
   await composer.fill("a kept weekend plan");
   await composer.press("Control+Enter");
@@ -1992,6 +1998,9 @@ test("kept suggested replies stay while the person types, and a tap replaces the
   await expect(composer).toHaveValue("Not sure");
   await chips.getByRole("button", { name: "Maybe later" }).click();
   await expect(composer).toHaveValue("Maybe later");
+  // A second tap keeps the typed text for Undo.
+  await chips.getByRole("button", { name: "Only the first one" }).click();
+  await expect(composer).toHaveValue("Only the first one");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(composer).toHaveValue("Not sure");
 });

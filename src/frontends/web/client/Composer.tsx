@@ -422,13 +422,14 @@ export function Composer({
     event.preventDefault();
   };
   /**
-   * Puts a suggested reply in the empty box, so the person can polish it before the send (#1161). The text removes the
-   * control that the keyboard used, so the focus goes to the text, with the cursor at its end.
+   * Puts a suggested reply in the box, so the person can polish it before the send (#1161). A kept reply replaces any
+   * typed text (#1191). The text removes the control that the keyboard used, so the focus goes to the text, with the
+   * cursor at its end.
    */
   const fillReply = (reply: string): void => {
     setText(reply);
-    // A kept reply can replace typed text, so Undo brings that text back.
-    setUndoText(text === "" ? null : text);
+    // Undo brings back the typed text that a kept reply replaced. A second tap keeps the text from before the first.
+    setUndoText((before) => (before !== null && replies.includes(text) ? before : text === "" ? null : text));
     caret.current = { start: reply.length, end: reply.length };
     touched.current = true;
     requestAnimationFrame(() => {
@@ -686,13 +687,13 @@ export function Composer({
                   keyCode: event.keyCode,
                 };
                 const mentionOpen = mentions.boxProps["aria-controls"] !== undefined;
-                const shown = tabSuggestion !== undefined;
+                const shown = suggestion !== undefined;
                 if (
                   shown &&
                   fillsSuggestion({ ...press, altKey: event.altKey }, { shown, mentionOpen, typed: text !== "" })
                 ) {
                   event.preventDefault();
-                  fillReply(tabSuggestion);
+                  fillReply(suggestion);
                   return;
                 }
                 // Read at each press, so a choice in Settings applies in an open chat too.

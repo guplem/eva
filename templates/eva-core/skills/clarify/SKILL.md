@@ -11,12 +11,12 @@ A broad question, such as "What do you mean by proactive?", is hard to answer. T
 
 Offer this skill only when both are true:
 
-- The request is unclear at its core, and a wrong guess costs much: a lasting rule, a change to Eva's behaviour, an issue, or the design of a project or a plan.
+- The request is unclear at its core. A wrong guess costs much, as for a lasting rule, a change to Eva's behaviour, an issue, or the design of a project or a plan.
 - The notes, the request or one simple question cannot settle it.
 
 Never offer it for a quick task, an urgent one, or a request that one short question settles.
 
-Offer it once, in one line. Say that it can take many questions, often 10 to 20. Say what they give: a full picture of how the person wants the matter solved, and what they mean by each word. Run it only after a yes. When the person asks for it by name, start at once.
+Offer it once, in one line. Say that it can take many questions, often 10 to 20. Say what they give: a full picture of how the person wants the matter solved. They also show what the person means by each word. Run it only after a yes. When the person asks for it by name, start at once.
 
 ## 2. Ask
 

@@ -2001,7 +2001,7 @@ test("kept suggested replies stay while the person types, and a tap replaces the
   // A second tap keeps the typed text for Undo.
   await chips.getByRole("button", { name: "Only the first one" }).click();
   await expect(composer).toHaveValue("Only the first one");
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(composer).toHaveValue("Not sure");
 });
 

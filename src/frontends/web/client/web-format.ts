@@ -115,8 +115,11 @@ function fenceAfter(line: string, openFence: string | null): string | null {
   return closesFence(line, openFence) ? null : openFence;
 }
 
-/** In a tight list item, a paragraph is bare text, so the item does not gain extra space. */
-function blocks(lines: readonly string[], tight: boolean): string {
+/**
+ * In a tight list item, a paragraph is bare text, so the item does not gain extra space. Only an
+ * outer quote leaves a bar for a Copy button: its copy holds every quote inside it.
+ */
+function blocks(lines: readonly string[], tight: boolean, inQuote = false): string {
   let html = "";
   let index = 0;
   while (index < lines.length) {
@@ -155,7 +158,9 @@ function blocks(lines: readonly string[], tight: boolean): string {
         index += 1;
         found = quotePattern.exec(lines[index] ?? "");
       }
-      html += `<blockquote>${blocks(quoted, false)}</blockquote>`;
+      html += inQuote
+        ? `<blockquote>${blocks(quoted, false, true)}</blockquote>`
+        : `<blockquote class="quote-box"><div class="code-box-bar"></div>${blocks(quoted, false, true)}</blockquote>`;
       continue;
     }
     const heading = headingPattern.exec(line);
@@ -172,7 +177,7 @@ function blocks(lines: readonly string[], tight: boolean): string {
     }
     const item = itemOf(line);
     if (item) {
-      const parsed = list(lines, index, item);
+      const parsed = list(lines, index, item, inQuote);
       html += parsed.html;
       index = parsed.next;
       continue;
@@ -192,7 +197,12 @@ function blocks(lines: readonly string[], tight: boolean): string {
  * code blocks stay inside their item. A blank line between items makes the list loose: each
  * item then holds real paragraphs.
  */
-function list(lines: readonly string[], start: number, first: ListItem): { html: string; next: number } {
+function list(
+  lines: readonly string[],
+  start: number,
+  first: ListItem,
+  inQuote: boolean,
+): { html: string; next: number } {
   const bodies: string[][] = [];
   let loose = false;
   let index = start;
@@ -238,7 +248,7 @@ function list(lines: readonly string[], start: number, first: ListItem): { html:
     }
     bodies.push(body);
   }
-  const items = bodies.map((body) => `<li>${blocks(body, !loose)}</li>`).join("");
+  const items = bodies.map((body) => `<li>${blocks(body, !loose, inQuote)}</li>`).join("");
   if (!first.ordered) return { html: `<ul>${items}</ul>`, next: index };
   const startAttribute = first.number === 1 ? "" : ` start="${String(first.number)}"`;
   return { html: `<ol${startAttribute}>${items}</ol>`, next: index };

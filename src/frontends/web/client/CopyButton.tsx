@@ -15,7 +15,8 @@ export function CopyButton({
   name,
   iconOnly = false,
 }: {
-  readonly text: string;
+  /** A function reads the text at the tap, when the page may show more of it than at render. */
+  readonly text: string | (() => string);
   readonly name?: string;
   readonly iconOnly?: boolean;
 }): ReactElement {
@@ -37,7 +38,7 @@ export function CopyButton({
       className="ghost"
       {...naming}
       onClick={() => {
-        copyText(text)
+        copyText(typeof text === "string" ? text : text())
           .then(() => setCopied(true))
           .catch((caught: unknown) => showError(caught));
       }}

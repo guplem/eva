@@ -86,10 +86,17 @@ describe("toWebHtml", () => {
     expect(toWebHtml("| just a line |")).toBe("<p>| just a line |</p>");
   });
 
-  test("a quote can hold any block", () => {
+  test("a quote can hold any block, and leaves an empty bar for its Copy button", () => {
     expect(toWebHtml("> first\n> second\n>\n> - item")).toBe(
-      "<blockquote><p>first<br>second</p><ul><li>item</li></ul></blockquote>",
+      '<blockquote class="quote-box"><div class="code-box-bar"></div><p>first<br>second</p><ul><li>item</li></ul></blockquote>',
     );
+  });
+
+  test("a quote inside a quote has no bar of its own, so the Copy buttons do not stack", () => {
+    expect(toWebHtml("> outer\n>\n> > inner")).toBe(
+      '<blockquote class="quote-box"><div class="code-box-bar"></div><p>outer</p><blockquote><p>inner</p></blockquote></blockquote>',
+    );
+    expect(toWebHtml("> - item\n>   > inner").match(/code-box-bar/g)).toHaveLength(1);
   });
 
   test("a rule is a horizontal line", () => {

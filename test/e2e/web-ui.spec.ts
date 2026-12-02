@@ -2471,6 +2471,26 @@ test("a code block of an answer gets its Copy button when the turn ends, and cop
   expect(selected).not.toContain("Cop");
 });
 
+test("a quote of an answer gets a Copy button that copies its text with its line breaks (#1201)", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("send me a quote");
+  await composer.press("Control+Enter");
+  const answer = page.locator(".message.answer .answer-body").first();
+  // The inner quote has no button of its own, so the buttons do not stack.
+  const copy = answer.getByRole("button", { name: "Copy the quote" });
+  await expect(copy).toHaveCount(1);
+  await copy.click();
+  await expect(answer.getByRole("button", { name: "Copied" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe("Hello team,\nthe demo is ready.\n\nfirst\nsecond\n\nan inner quote");
+});
+
 test("the composer's chip picks the engine before the first message, and the model between turns", async ({ page }) => {
   await logIn(page);
   const chatId = await newChat(page);

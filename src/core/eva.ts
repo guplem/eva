@@ -2676,12 +2676,15 @@ export class Eva {
   }
 
   async setupState(): Promise<EvaSetupState> {
-    const saved = this.settings.saved().secrets;
+    const { secrets: saved, config: savedConfig } = this.settings.saved();
     // The engines, git and Telegram read the tokens at start, so a token saved since then waits for a restart.
+    // The engines read the Claude Code provider at start too.
     // The vault folder too: sync, the schedules and the Assistant read it at start.
     // An engine program that the page installed starts with the next Eva.
     const restartNeeded =
       pageSecretNames.some((name) => saved[name] !== this.options.secrets[name]) ||
+      JSON.stringify(savedConfig.engines.claudeCode.provider) !==
+        JSON.stringify(this.options.config.engines.claudeCode.provider) ||
       this.savedVaultPath() !== this.options.config.vaultPath ||
       this.newEngines().length > 0;
     const google = this.settings.saved().config.google.email !== null;

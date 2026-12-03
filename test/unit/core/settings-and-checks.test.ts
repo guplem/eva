@@ -536,7 +536,7 @@ describe("settings", () => {
     }
   });
 
-  test("a provider saved after the start needs a restart: the running engine has none (#1215)", () => {
+  test("a provider saved after the start needs a restart: the running engine has none (#1215)", async () => {
     writeFileSync(homePaths(home).secrets, JSON.stringify({ claudeProviderKey: "sk-example-running-key" }));
     const running = new Eva({
       paths: homePaths(home),
@@ -549,6 +549,7 @@ describe("settings", () => {
       basePrompt: "Base.",
     });
     try {
+      expect((await running.setupState()).restartNeeded).toBe(false);
       expect(running.status().chatBlocker).toBe("engine");
       running.updateSettings({
         engines: {
@@ -561,6 +562,8 @@ describe("settings", () => {
         },
       });
       expect(running.status().chatBlocker).toBe("restart");
+      // The page shows its restart banner for the new provider.
+      expect((await running.setupState()).restartNeeded).toBe(true);
     } finally {
       running.stop();
     }

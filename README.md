@@ -14,14 +14,14 @@ Think of Eva as a helper who lives in one computer at your home:
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
 | **The helper's desk** | A computer that stays on, such as an old laptop. Eva runs there.                                                         | the hub                      |
 | **The vault**         | A private folder of notes. Eva reads and writes it, and keeps a copy on GitHub so that nothing gets lost.                | a git repository             |
-| **The brain**         | An AI harness that does the thinking, with your own subscription.                                                        | the engine (Claude Code, pi) |
+| **The brain**         | An AI harness that does the thinking, with your own subscription or API key.                                             | the engine (Claude Code, pi) |
 | **The phone line**    | How you talk to Eva: a Telegram chat, or her web page.                                                                   | the front ends               |
 | **The private road**  | A free app that connects your phone and computers to the helper's desk, and to nothing else. Strangers cannot reach Eva. | Tailscale                    |
 
 ## What you need
 
 1. **A computer that stays on,** with Windows or Linux: an old laptop, a desktop, or a rented server in the cloud.
-2. **An AI subscription:** Claude, or another provider through pi, such as ChatGPT.
+2. **An AI subscription or key:** Claude, a DeepSeek or OpenRouter key for Claude Code, or another provider through pi, such as ChatGPT.
 3. **A GitHub account.** Eva keeps a private copy of your notes there.
 4. **Optional:** Telegram on your phone, to chat with Eva, and Tailscale (free), to open her page from your phone or any other device.
 

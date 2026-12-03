@@ -203,6 +203,12 @@ export const searchEntries: readonly SearchEntry[] = [
   },
   { item: "claude-code", section: "engines", title: "Claude Code", words: "token login setup-token" },
   {
+    item: "claude-provider",
+    section: "engines",
+    title: "Claude Code with another provider",
+    words: "deepseek openrouter provider api key anthropic compatible base url model smart balanced fast",
+  },
+  {
     item: "pi",
     section: "engines",
     title: "pi",

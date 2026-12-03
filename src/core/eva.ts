@@ -8,6 +8,7 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import type { EngineName, EnginePort, McpServerSpec, WallRoots } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
+import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
 import {
@@ -86,7 +87,7 @@ import {
   saveGitHubAccount,
   loadGitHubAccount,
 } from "./instance/commit-identity.ts";
-import { claudeLoggedIn, githubCliAccount, piLoginState } from "./setup/logins.ts";
+import { claudeCodeLoggedIn, githubCliAccount, piLoginState } from "./setup/logins.ts";
 import {
   chatBlocker,
   missingSteps,
@@ -831,7 +832,7 @@ export class Eva {
         await this.saveSecret("githubToken", token);
       },
     });
-    const agentEnvironment = engineEnvironment(this.facts, options.secrets);
+    const agentEnvironment = engineEnvironment(this.facts, options.secrets, options.config.engines.claudeCode.provider);
     // An Assistant chat and a specialist chat both work in the vault (#703).
     const vaultSync: VaultSyncPort = {
       pull: () => this.vault.pull(),
@@ -1616,7 +1617,17 @@ export class Eva {
     // A chat that was deleted meanwhile no longer names its engine.
     const engine = this.sessions.list().find((session) => session.id === event.sessionId)?.engine;
     if (engine === undefined) return;
-    this.alerts.report(`engine_login:${engine}`, event.kind === "turn_failed" ? engineLoginProblem(engine) : null);
+    // The running engines got their provider at start.
+    const providerInUse =
+      engine === "claude-code" &&
+      claudeProviderVariables(
+        this.options.config.engines.claudeCode.provider,
+        this.options.secrets.claudeProviderKey,
+      ) !== null;
+    this.alerts.report(
+      `engine_login:${engine}`,
+      event.kind === "turn_failed" ? engineLoginProblem(engine, providerInUse) : null,
+    );
   }
 
   /** A front end reports a problem that only it can see, such as a Telegram poll that fails. */
@@ -2675,12 +2686,15 @@ export class Eva {
   }
 
   async setupState(): Promise<EvaSetupState> {
-    const saved = this.settings.saved().secrets;
+    const { secrets: saved, config: savedConfig } = this.settings.saved();
     // The engines, git and Telegram read the tokens at start, so a token saved since then waits for a restart.
+    // The engines read the Claude Code provider at start too.
     // The vault folder too: sync, the schedules and the Assistant read it at start.
     // An engine program that the page installed starts with the next Eva.
     const restartNeeded =
       pageSecretNames.some((name) => saved[name] !== this.options.secrets[name]) ||
+      JSON.stringify(savedConfig.engines.claudeCode.provider) !==
+        JSON.stringify(this.options.config.engines.claudeCode.provider) ||
       this.savedVaultPath() !== this.options.config.vaultPath ||
       this.newEngines().length > 0;
     const google = this.settings.saved().config.google.email !== null;
@@ -2760,7 +2774,8 @@ export class Eva {
 
   /** Each setup step, from the files as they are now: `eva setup` may have saved a step meanwhile. */
   setupProgress(): ProgressStep[] {
-    return this.progressWith(this.settings.saved().secrets, this.newEngines());
+    const { config, secrets } = this.settings.saved();
+    return this.progressWith(secrets, config.engines.claudeCode.provider, this.newEngines());
   }
 
   /**
@@ -2768,12 +2783,19 @@ export class Eva {
    * login decides. A token that only the files hold, or a new engine program, needs a restart first.
    */
   private chatBlocker(progress: readonly ProgressStep[]): ChatBlocker | null {
-    const running = chatBlocker(this.progressWith(this.options.secrets, []));
+    // The running engines got their provider at start too.
+    const running = chatBlocker(
+      this.progressWith(this.options.secrets, this.options.config.engines.claudeCode.provider, []),
+    );
     if (running !== "engine") return running;
     return chatBlocker(progress) === "engine" ? "engine" : "restart";
   }
 
-  private progressWith(secrets: EvaSecrets, newEngines: readonly EngineName[]): ProgressStep[] {
+  private progressWith(
+    secrets: EvaSecrets,
+    provider: ClaudeProvider | null,
+    newEngines: readonly EngineName[],
+  ): ProgressStep[] {
     const { config } = this.settings.saved();
     const secretsSet = {
       claudeOauthToken: secrets.claudeOauthToken !== undefined,
@@ -2786,7 +2808,7 @@ export class Eva {
     const folders = engineFolders(this.options.paths);
     const found = new Set([...this.options.engines.map((engine) => engine.name), ...newEngines]);
     const loggedIn = {
-      "claude-code": secretsSet.claudeOauthToken || claudeLoggedIn(folders.claude),
+      "claude-code": claudeCodeLoggedIn(secrets, provider, folders.claude),
       pi: piLoginState(folders.piAgent) === "ok",
     };
     return setupProgress({
@@ -2890,7 +2912,7 @@ export class Eva {
       environment: gitEnvironment(this.facts, secrets),
       engines: this.options.engines,
       // A real turn needs the engine's login, as a chat has it; never the GitHub token (lesson 96).
-      engineEnvironment: engineEnvironment(this.facts, secrets),
+      engineEnvironment: engineEnvironment(this.facts, secrets, this.settings.config.engines.claudeCode.provider),
       model: this.settings.config.engines.defaultModel,
       redact: (text) => this.redactor.redact(text),
       telegramToken: secrets.telegramBotToken ?? null,

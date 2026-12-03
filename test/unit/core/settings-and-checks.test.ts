@@ -356,6 +356,7 @@ describe("settings", () => {
     expect(settings.secretsSet).toEqual({
       telegramBotToken: true,
       claudeOauthToken: false,
+      claudeProviderKey: false,
       githubToken: false,
       localApiToken: false,
       googleOauthClientId: false,
@@ -395,6 +396,23 @@ describe("settings", () => {
       (error: unknown) => String(error),
     );
     expect(refused).toContain("empty");
+  });
+
+  test("the page saves a provider and its key, and the next check uses them (#1215)", async () => {
+    const provider = {
+      baseUrl: "https://api.example.com/anthropic",
+      models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    };
+    expect(eva.updateSettings({ engines: { claudeCode: { provider } } }).restartNeeded).toBe(true);
+    expect(await eva.saveSecret("claudeProviderKey", "sk-example-provider-key")).toEqual({
+      saved: true,
+      restartNeeded: true,
+    });
+    expect(eva.publicSettings().secretsSet.claudeProviderKey).toBe(true);
+    expect(eva.redact("key sk-example-provider-key")).not.toContain("provider-key");
+    await eva.runCheck("claude-code");
+    expect(engine.requests.at(-1)?.environment["ANTHROPIC_AUTH_TOKEN"]).toBe("sk-example-provider-key");
+    expect(engine.requests.at(-1)?.environment["ANTHROPIC_BASE_URL"]).toBe("https://api.example.com/anthropic");
   });
 
   test("a Google client id pasted as a link is saved bare, and one that is no client id is refused (#323)", async () => {
@@ -513,6 +531,39 @@ describe("settings", () => {
       running.updateSettings({ telegram: { setupDismissed: true } });
       const saved = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { taskApp: unknown };
       expect(saved.taskApp).toEqual({ command: null });
+    } finally {
+      running.stop();
+    }
+  });
+
+  test("a provider saved after the start needs a restart: the running engine has none (#1215)", async () => {
+    writeFileSync(homePaths(home).secrets, JSON.stringify({ claudeProviderKey: "sk-example-running-key" }));
+    const running = new Eva({
+      paths: homePaths(home),
+      config: { ...defaultConfig, vaultPath: vault, timeZone: "UTC" },
+      secrets: { claudeProviderKey: "sk-example-running-key" },
+      engines: [new FakeEngine()],
+      runner: fakeGh(systemProcessRunner),
+      processEnvironment: gitEnvironment,
+      now: () => new Date(),
+      basePrompt: "Base.",
+    });
+    try {
+      expect((await running.setupState()).restartNeeded).toBe(false);
+      expect(running.status().chatBlocker).toBe("engine");
+      running.updateSettings({
+        engines: {
+          claudeCode: {
+            provider: {
+              baseUrl: "https://api.example.com/anthropic",
+              models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+            },
+          },
+        },
+      });
+      expect(running.status().chatBlocker).toBe("restart");
+      // The page shows its restart banner for the new provider.
+      expect((await running.setupState()).restartNeeded).toBe(true);
     } finally {
       running.stop();
     }

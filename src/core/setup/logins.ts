@@ -5,7 +5,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { claudeProviderVariables, type ClaudeProvider } from "../../shared/claude-provider.ts";
 import { readJsonTolerant } from "../../shared/files.ts";
+import type { EvaSecrets } from "../settings/home.ts";
 
 /** "claude": pi holds an Anthropic login, which Eva never uses through pi. */
 export type PiLogin = "ok" | "missing" | "claude";
@@ -25,6 +27,17 @@ export function piLoginState(agentFolder: string): PiLogin {
  */
 export function claudeLoggedIn(configFolder: string): boolean {
   return existsSync(join(configFolder, ".credentials.json"));
+}
+
+/** Whether Claude Code has a login: the token, its own login, or a provider with its key (#1215). */
+export function claudeCodeLoggedIn(
+  secrets: EvaSecrets,
+  provider: ClaudeProvider | null,
+  configFolder: string,
+): boolean {
+  if (secrets.claudeOauthToken !== undefined) return true;
+  if (claudeProviderVariables(provider, secrets.claudeProviderKey) !== null) return true;
+  return claudeLoggedIn(configFolder);
 }
 
 /**

@@ -19,6 +19,8 @@ import { answerWaitChoices } from "./minute-choices.ts";
 import { SaveButton } from "./SaveButton.tsx";
 import { engineLoginExpired } from "./problem-actions.ts";
 import { stepMark } from "./setup-summary.ts";
+import { claudeProviderStatus, providerFromTexts, providerTexts, type ProviderTexts } from "./claude-provider-form.ts";
+import { claudeProviderPresets } from "../../../shared/claude-provider.ts";
 import { ToolInstallButton } from "./ToolInstallButton.tsx";
 import {
   Card,
@@ -68,6 +70,7 @@ export function EnginesSection({ context }: { readonly context: SettingsContext 
         levelsKey={outwardActionCategories.map((category) => context.settings.config.outwardActions[category]).join()}
       />
       <ClaudeCodeCard context={context} />
+      <ClaudeProviderCard context={context} />
       <PiCard context={context} />
     </>
   );
@@ -191,6 +194,9 @@ function AnswerTimeoutsCard({ context }: { readonly context: SettingsContext }):
 /** A Claude subscription logs in with a token from `claude setup-token`, which Eva can run for the page. */
 export function ClaudeCodeCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const saved = context.settings.secretsSet.claudeOauthToken;
+  // The provider wins over the subscription while both are saved (#1215).
+  const providerInUse =
+    context.settings.config.engines.claudeCode.provider !== null && context.settings.secretsSet.claudeProviderKey;
   const installed = found(context, "claude-code");
   const [terminalSteps, setTerminalSteps] = useState(false);
   const [loggingInAgain, setLoggingInAgain] = useState(false);
@@ -201,16 +207,23 @@ export function ClaudeCodeCard({ context }: { readonly context: SettingsContext 
     <Card
       item="claude-code"
       title="Claude Code"
-      description="Use your Claude subscription. Eva never uses an API key."
+      description="Use your Claude subscription. Eva never uses an Anthropic API key."
       aside={<StatusPill state={!installed || (!saved && engineMissing) ? "missing" : saved ? "done" : "optional"} />}
     >
+      {providerInUse && (
+        <div className="callout">
+          Claude Code uses the provider of the card Claude Code with another provider, not this login. Its Test tests
+          the provider.
+        </div>
+      )}
       {children}
     </Card>
   );
   // A failed last test, as of an expired token, keeps the steps. The engine step may test pi instead.
   const testFailed = engineStep?.check === "claude-code" && stepMark(engineStep) === "failed";
   // A chat turn can find the expired token before any test runs.
-  const expired = engineLoginExpired(context.status?.problemDetails ?? [], "claude-code");
+  // With a provider in use, the problem is the provider key, not this login.
+  const expired = !providerInUse && engineLoginExpired(context.status?.problemDetails ?? [], "claude-code");
   const failed = testFailed || expired;
   const loginWorks = installed && saved && !failed;
   if (loginWorks && !loggingInAgain)
@@ -384,6 +397,103 @@ function ClaudeLoginSteps({
       </li>
     </Steps>
   );
+}
+
+/**
+ * Claude Code with the API key of another provider, such as DeepSeek or OpenRouter (#1215). A preset
+ * only fills the fields. The provider and its key save apart, and only both together are used.
+ */
+function ClaudeProviderCard({ context }: { readonly context: SettingsContext }): ReactElement {
+  const saved = context.settings.config.engines.claudeCode.provider;
+  const keySaved = context.settings.secretsSet.claudeProviderKey;
+  const initial = providerTexts(saved);
+  const [texts, setTexts] = useState(initial);
+  const parsed = providerFromTexts(texts);
+  const changed = (Object.keys(initial) as (keyof ProviderTexts)[]).some((key) => texts[key].trim() !== initial[key]);
+  const save = async (): Promise<boolean> => {
+    if (!parsed.ok) return false;
+    return context.saveNow({ engines: { claudeCode: { provider: parsed.provider } } });
+  };
+  // A half provider cannot save, but its typed text still asks before it goes.
+  useLeaveGuard(changed, parsed.ok ? save : null);
+  const preset = claudeProviderPresets.find((one) => sameTexts(texts, providerTexts(one.provider)));
+  const status = claudeProviderStatus(saved, keySaved);
+  return (
+    <Card
+      item="claude-provider"
+      title="Claude Code with another provider"
+      description="Use the API key of a provider with an Anthropic-compatible endpoint, such as DeepSeek or OpenRouter, instead of your Claude subscription. It is optional."
+      aside={<StatusPill state={saved !== null && keySaved ? "done" : "optional"} />}
+    >
+      {status !== null && <div className="callout">{status}</div>}
+      <ChoiceChips
+        label="Provider"
+        value={preset?.id ?? "other"}
+        choices={[
+          ...claudeProviderPresets.map((one) => ({ value: one.id, label: one.name })),
+          { value: "other" as const, label: "Other" },
+        ]}
+        hint="A provider fills the fields with the values of its own guide. You can change each one."
+        onChange={(id) => {
+          const chosen = claudeProviderPresets.find((one) => one.id === id);
+          // Other empties the fields for the person's own provider.
+          setTexts(providerTexts(chosen?.provider ?? null));
+        }}
+      />
+      {preset?.id === "openrouter" && (
+        <p className="field-hint">
+          OpenRouter guarantees Claude Code only with Anthropic models. Another model can miss tools or images.
+        </p>
+      )}
+      <label className="field">
+        <span className="field-label">Web address</span>
+        <input
+          type="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="https://"
+          value={texts.baseUrl}
+          onChange={(event) => setTexts((current) => ({ ...current, baseUrl: event.target.value }))}
+        />
+      </label>
+      {modelAliases.map((model) => (
+        <label key={model} className="field">
+          <span className="field-label">{modelTierName(model)} model</span>
+          <input
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={texts[model]}
+            onChange={(event) => setTexts((current) => ({ ...current, [model]: event.target.value }))}
+          />
+        </label>
+      ))}
+      <p className="field-hint">
+        {parsed.ok
+          ? "Subagents use the Fast model. Empty every field to remove the provider."
+          : "Fill the web address, with https://, and every model. Or empty every field to remove the provider."}
+      </p>
+      <div className="button-row">
+        <SaveButton className="primary" disabled={!changed || !parsed.ok} onSave={save}>
+          Save the provider
+        </SaveButton>
+      </div>
+      <SecretField
+        name="claudeProviderKey"
+        label="provider API key"
+        saved={keySaved}
+        help="The API key from the provider's page. It stays on this machine, never in your vault."
+        // The Test runs Claude Code: with no provider saved, it would test the subscription instead.
+        {...(saved === null ? {} : { check: "claude-code" })}
+        onChanged={(note) => reloadAfterSave(context, note)}
+      />
+    </Card>
+  );
+}
+
+function sameTexts(one: ProviderTexts, other: ProviderTexts): boolean {
+  return (Object.keys(one) as (keyof ProviderTexts)[]).every((key) => one[key].trim() === other[key]);
 }
 
 function PiCard({ context }: { readonly context: SettingsContext }): ReactElement {

@@ -425,6 +425,24 @@ describe("Eva alerts", () => {
     ]);
   });
 
+  test("with a provider, a refused key is a problem that names the provider key, not a Claude login (#1215)", async () => {
+    const engine = new FakeEngine(() => [{ kind: "turn_failed", reason: "Refused.", loginExpired: true }]);
+    const provider = {
+      baseUrl: "https://api.example.com/anthropic",
+      models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    };
+    const instance = start(
+      engine,
+      { engines: { ...defaultConfig.engines, claudeCode: { ...defaultConfig.engines.claudeCode, provider } } },
+      { secrets: { claudeProviderKey: "provider-key-for-tests" } },
+    );
+    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hello");
+    await instance.idle();
+    const problem = instance.status().problemDetails.find((detail) => detail.key === "engine_login:claude-code");
+    expect(problem?.message).toContain("provider refused its API key");
+    expect(problem?.message).not.toContain("login expired");
+  });
+
   test("a turn that fails for another reason leaves the login problem alone", async () => {
     const engine = new FakeEngine(() => [{ kind: "turn_failed", reason: "The network is down." }]);
     const instance = start(engine);

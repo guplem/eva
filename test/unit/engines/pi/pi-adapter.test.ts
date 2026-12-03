@@ -510,6 +510,24 @@ describe("PiEngine", () => {
       for (const run of fake.runs) expect(run.environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
     });
 
+    test("pi never gets the key or the URL of a Claude Code provider (#1215)", async () => {
+      const fake = new FakePi([{ records: loadPiFixture("plain") }]);
+      const withProvider = {
+        PATH: "/bin",
+        ANTHROPIC_BASE_URL: "https://api.example.com/anthropic",
+        ANTHROPIC_AUTH_TOKEN: "sk-example",
+        ANTHROPIC_API_KEY: "",
+        CLAUDE_CODE_SUBAGENT_MODEL: "example-small",
+        ANTHROPIC_DEFAULT_OPUS_MODEL: "example-large",
+      };
+      await drain(engine(fake, { shellSandbox }).runTurn(request({ environment: withProvider })));
+      expect(fake.runs[0]?.environment).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+      expect(fake.runs[0]?.environment).not.toHaveProperty("ANTHROPIC_BASE_URL");
+      expect(fake.runs[0]?.environment).not.toHaveProperty("ANTHROPIC_DEFAULT_OPUS_MODEL");
+      expect(fake.runs[0]?.environment).not.toHaveProperty("ANTHROPIC_API_KEY");
+      expect(fake.runs[0]?.environment).not.toHaveProperty("CLAUDE_CODE_SUBAGENT_MODEL");
+    });
+
     test("a pi that cannot start leaves no wall file", async () => {
       const failing: PiProcessStarter = () => {
         throw new Error("no pi");

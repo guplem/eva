@@ -12,6 +12,12 @@ machine config.json engines.claudeCode.executable
 machine config.json engines.claudeCode.permissionMode
 machine config.json engines.claudeCode.permissionMode=auto
 machine config.json engines.claudeCode.permissionMode=bypassPermissions
+machine config.json engines.claudeCode.provider
+machine config.json engines.claudeCode.provider.baseUrl
+machine config.json engines.claudeCode.provider.models
+machine config.json engines.claudeCode.provider.models.haiku
+machine config.json engines.claudeCode.provider.models.opus
+machine config.json engines.claudeCode.provider.models.sonnet
 machine config.json engines.default
 machine config.json engines.default=claude-code
 machine config.json engines.default=pi
@@ -153,6 +159,7 @@ machine config.json weekStart=wednesday
 machine config.json widgets
 machine config.json widgets.checkIntervalMinutes
 machine secrets.json claudeOauthToken
+machine secrets.json claudeProviderKey
 machine secrets.json githubToken
 machine secrets.json googleOauthClientId
 machine secrets.json googleOauthClientSecret

@@ -129,12 +129,29 @@ export class ClaudeCodeEngine implements EnginePort {
     try {
       const run = (this.options.query ?? sdkQuery)({ prompt: request.prompt, options });
       const status = run.mcpServerStatus?.bind(run) ?? (() => Promise.resolve([]));
-      yield* mapSdkMessages(run, { servers: Object.keys(request.mcpServers), status, waitMs: mcpStatusWaitMs });
+      const provider = request.environment["ANTHROPIC_BASE_URL"] !== undefined;
+      for await (const event of mapSdkMessages(run, {
+        servers: Object.keys(request.mcpServers),
+        status,
+        waitMs: mcpStatusWaitMs,
+      })) {
+        // A provider refused its key: no Claude login expired, so a new Claude login would not help (#1215).
+        if (provider && event.kind === "turn_failed" && event.loginExpired === true) yield providerKeyRefused;
+        else yield event;
+      }
     } catch (error) {
       yield { kind: "turn_failed", reason: error instanceof Error ? error.message : String(error) };
     }
   }
 }
+
+const providerKeyRefused: EngineEventPayload = {
+  kind: "turn_failed",
+  reason:
+    "The provider refused its API key. Save a new key in Settings, AI engines, Claude Code with another provider.",
+  // Still a refused login, so Eva raises an alert that reaches the phone.
+  loginExpired: true,
+};
 
 /** The SDK options for one turn. `canUseTool` is added by the engine. */
 export function buildQueryOptions(

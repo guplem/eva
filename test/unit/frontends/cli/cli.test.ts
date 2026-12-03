@@ -1261,6 +1261,27 @@ describe("runSetup", () => {
       expect(loadSecrets(homePaths(home)).claudeOauthToken).toBe("a-new-token-value");
     });
 
+    test("setup points to Settings for a provider, and a saved provider counts as the Claude login (#1215)", async () => {
+      const lines: string[] = [];
+      await setup({}, { lines });
+      expect(lines.join("\n")).toContain("DeepSeek or OpenRouter");
+      const paths = homePaths(home);
+      changeSettings(paths, {
+        engines: {
+          claudeCode: {
+            provider: {
+              baseUrl: "https://api.example.com/anthropic",
+              models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+            },
+          },
+        },
+      });
+      saveSecrets(paths, { ...loadSecrets(paths), claudeProviderKey: "sk-example" });
+      const asked: SetupQuestion[] = [];
+      await setup({}, { asked });
+      expect(asked).not.toContain("claudeToken");
+    });
+
     test("a ready vault still lets a rerun give the GitHub token, and a half Google client is asked again", async () => {
       await setup({ vault: existingVault, googleEmail: "person@example.com", googleClientId: googleId });
       const asked: SetupQuestion[] = [];

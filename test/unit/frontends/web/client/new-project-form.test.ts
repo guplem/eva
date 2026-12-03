@@ -13,6 +13,7 @@ const secretsSet = {
   githubToken: true,
   telegramBotToken: false,
   claudeOauthToken: true,
+  claudeProviderKey: false,
   googleOauthClientId: true,
   googleOauthClientSecret: true,
   localApiToken: true,

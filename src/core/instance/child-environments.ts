@@ -11,6 +11,7 @@ import {
   proxyEnvironmentAllowlist,
   type EnvironmentMap,
 } from "../../shared/environment.ts";
+import { claudeProviderVariables, type ClaudeProvider } from "../../shared/claude-provider.ts";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { ownGitConfig, ownGitVariables, withGitConfig } from "../../shared/git-config.ts";
 import {
@@ -89,8 +90,15 @@ export function commitIdentityVariables(identity: CommitIdentity | undefined): R
   };
 }
 
-/** The engine's environment: the allowlist, the Claude token, and the instance's own engine folders. */
-export function engineEnvironment(facts: InstanceFacts, secrets: EvaSecrets): Record<string, string> {
+/**
+ * The engine's environment: the allowlist, the Claude login, and the instance's own engine folders.
+ * A provider with its key replaces the subscription token (#1215). pi removes both.
+ */
+export function engineEnvironment(
+  facts: InstanceFacts,
+  secrets: EvaSecrets,
+  provider: ClaudeProvider | null = null,
+): Record<string, string> {
   const folders = engineFolders(facts.paths);
   // An agent's own `git push` uses the instance's gh login, not the OS user's git login.
   const gitConfig = join(folders.git, "gitconfig");
@@ -108,8 +116,10 @@ export function engineEnvironment(facts: InstanceFacts, secrets: EvaSecrets): Re
     const path = facts.processEnvironment["PATH"] ?? facts.processEnvironment["Path"] ?? "";
     extra["PATH"] = `${scripts}${delimiter}${path}`;
   }
+  const providerVariables = claudeProviderVariables(provider, secrets.claudeProviderKey);
   const token = secrets.claudeOauthToken;
-  if (token !== undefined) extra["CLAUDE_CODE_OAUTH_TOKEN"] = token;
+  if (providerVariables !== null) Object.assign(extra, providerVariables);
+  else if (token !== undefined) extra["CLAUDE_CODE_OAUTH_TOKEN"] = token;
   return buildChildEnvironment(facts.processEnvironment, baseEnvironmentAllowlist, extra);
 }
 

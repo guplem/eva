@@ -203,8 +203,15 @@ export function engineUpdateProblem(result: EngineUpdateResult): AlertProblem | 
 }
 
 /** The engine refused a turn because its login no longer works. A turn that works clears it. */
-export function engineLoginProblem(engine: EngineName): AlertProblem {
+export function engineLoginProblem(engine: EngineName, providerInUse = false): AlertProblem {
   const name = engineProgramNames[engine];
+  // A provider refused its key: a new Claude login would not help (#1215).
+  if (providerInUse)
+    return {
+      level: "error",
+      message: `The provider refused its API key, so chats with ${name} fail. On Eva's web page, open Settings, AI engines, ${name} with another provider, and save a new key.`,
+      resolvedMessage: `The provider key of ${name} works again.`,
+    };
   return {
     level: "error",
     message: `The ${name} login expired, so chats with ${name} fail. On Eva's web page, open Settings, AI engines, ${name}, and log in again.`,

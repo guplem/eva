@@ -229,6 +229,31 @@ describe("config", () => {
     writeFileSync(paths.config, JSON.stringify({ version: 1, engines: { claudeCode: { permissionMode: "plan" } } }));
     expect(() => loadConfig(paths)).toThrow("permissionMode");
   });
+
+  test("Claude Code has no provider by default, and a provider needs its URL and every model (#1215)", () => {
+    const paths = homePaths(home);
+    expect(defaultConfig.engines.claudeCode.provider).toBeNull();
+    const provider = {
+      baseUrl: "https://api.example.com/anthropic",
+      models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    };
+    writeFileSync(paths.config, JSON.stringify({ version: 1, engines: { claudeCode: { provider } } }));
+    expect(loadConfig(paths).engines.claudeCode.provider).toEqual(provider);
+    const half = { ...provider, models: { ...provider.models, haiku: "" } };
+    writeFileSync(paths.config, JSON.stringify({ version: 1, engines: { claudeCode: { provider: half } } }));
+    expect(() => loadConfig(paths)).toThrow("haiku");
+    const noWebAddress = { ...provider, baseUrl: "api.example.com" };
+    writeFileSync(paths.config, JSON.stringify({ version: 1, engines: { claudeCode: { provider: noWebAddress } } }));
+    expect(() => loadConfig(paths)).toThrow("baseUrl");
+    // Plain http would send the key in clear text.
+    for (const baseUrl of ["http://api.example.com/anthropic", "https://api.example.com/an thropic"]) {
+      writeFileSync(
+        paths.config,
+        JSON.stringify({ version: 1, engines: { claudeCode: { provider: { ...provider, baseUrl } } } }),
+      );
+      expect(() => loadConfig(paths)).toThrow("baseUrl");
+    }
+  });
 });
 
 describe("secrets", () => {
@@ -240,6 +265,12 @@ describe("secrets", () => {
     const paths = homePaths(home);
     saveSecrets(paths, { telegramBotToken: "123:abc", localApiToken: "t" });
     expect(loadSecrets(paths)).toEqual({ telegramBotToken: "123:abc", localApiToken: "t" });
+  });
+
+  test("the key of a Claude Code provider is a secret of the machine (#1215)", () => {
+    const paths = homePaths(home);
+    saveSecrets(paths, { claudeProviderKey: "sk-example" });
+    expect(loadSecrets(paths)).toEqual({ claudeProviderKey: "sk-example" });
   });
 
   test("an invalid secrets file is an EvaError", () => {

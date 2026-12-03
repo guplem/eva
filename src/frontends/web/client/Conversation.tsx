@@ -307,8 +307,9 @@ function Branch({
   });
   const ownPending = notInTurn(pending, turnMessages);
   const seenAt = useStartTime(working);
-  // The core sends the start, so the time does not start again at 0 when the person opens the chat again (#1226).
-  const startedAt = turnStartTime(turnMessages, seenAt);
+  // The core sends the start, so the time does not start again at 0 when the person opens the chat again
+  // (#1226). Only while the core runs the turn: after its end, the newest message is of the ended turn.
+  const startedAt = turnStartTime(liveSteps === undefined ? [] : turnMessages, seenAt, Date.now());
 
   // Only the stored turn of a message clears it. A message sent during a turn outlives that turn.
   useEffect(() => {

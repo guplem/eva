@@ -771,25 +771,32 @@ describe("turnStartTime (#1226)", () => {
     startedAt: "2026-10-14T12:00:00.000Z",
   } as const;
   const seenAt = Date.parse("2026-10-14T12:05:00.000Z");
+  const now = Date.parse("2026-10-14T12:06:00.000Z");
 
   test("counts from the start that the core sent, not from when the page first saw the turn", () => {
-    expect(turnStartTime([message], seenAt)).toBe(Date.parse("2026-10-14T12:00:00.000Z"));
+    expect(turnStartTime([message], seenAt, now)).toBe(Date.parse("2026-10-14T12:00:00.000Z"));
   });
 
   test("takes the newest message: the turn that runs now", () => {
     const next = { ...message, turnIndex: 3, startedAt: "2026-10-14T12:03:00.000Z" };
-    expect(turnStartTime([message, next], seenAt)).toBe(Date.parse("2026-10-14T12:03:00.000Z"));
+    expect(turnStartTime([message, next], seenAt, now)).toBe(Date.parse("2026-10-14T12:03:00.000Z"));
   });
 
   test("falls back to the time the page saw the turn when the core sent no start", () => {
     // An older Eva sends no start, and a turn can run before its message arrives.
     const { startedAt: _unused, ...withoutStart } = message;
-    expect(turnStartTime([withoutStart], seenAt)).toBe(seenAt);
-    expect(turnStartTime([], seenAt)).toBe(seenAt);
-    expect(turnStartTime([{ ...message, startedAt: "not a time" }], seenAt)).toBe(seenAt);
+    expect(turnStartTime([withoutStart], seenAt, now)).toBe(seenAt);
+    expect(turnStartTime([], seenAt, now)).toBe(seenAt);
+    expect(turnStartTime([{ ...message, startedAt: "not a time" }], seenAt, now)).toBe(seenAt);
   });
 
-  test("never starts after the page saw the turn, so a fast clock on the computer shows no negative time", () => {
-    expect(turnStartTime([{ ...message, startedAt: "2026-10-14T12:09:00.000Z" }], seenAt)).toBe(seenAt);
+  test("counts from the core even when the page first saw an older turn, as when a turn follows the one before at once", () => {
+    expect(turnStartTime([{ ...message, startedAt: "2026-10-14T12:05:30.000Z" }], seenAt, now)).toBe(
+      Date.parse("2026-10-14T12:05:30.000Z"),
+    );
+  });
+
+  test("never starts after now, so a fast clock on the computer shows no negative time", () => {
+    expect(turnStartTime([{ ...message, startedAt: "2026-10-14T12:09:00.000Z" }], seenAt, now)).toBe(now);
   });
 });

@@ -210,12 +210,12 @@ export function elapsedText(ms: number): string {
 /**
  * When the running turn started, from the newest message of the running turns. Without a start from
  * the core, it is `seenAt`: the time the page first saw the turn. The clocks of the computer and the
- * phone can differ, so the start is never after `seenAt`, and the time never shows below 0.
+ * phone can differ, so the start is never after `now`, and the time never shows below 0.
  */
-export function turnStartTime(messages: readonly TurnMessage[], seenAt: number): number {
+export function turnStartTime(messages: readonly TurnMessage[], seenAt: number, now: number): number {
   const sent = messages.at(-1)?.startedAt;
   const start = sent === undefined ? Number.NaN : Date.parse(sent);
-  return Number.isNaN(start) ? seenAt : Math.min(start, seenAt);
+  return Number.isNaN(start) ? seenAt : Math.min(start, now);
 }
 
 /** The visor beside a running answer. */

@@ -354,8 +354,29 @@ export const configSchema = z.object({
             executable: z.string().min(1).nullable().default(null),
             /** How Claude Code asks before a tool runs. `bypassPermissions` skips its own checks, not the outward action levels. */
             permissionMode: z.enum(["auto", "bypassPermissions"]).default("auto"),
+            /**
+             * An Anthropic-compatible provider, such as DeepSeek, with the model of each tier (#1215).
+             * All of it or none: a half provider would send the key to Anthropic. Its key is a secret.
+             */
+            provider: z
+              .object({
+                baseUrl: z
+                  .string()
+                  .trim()
+                  .refine(
+                    (url) => /^https?:\/\/[^\s/]+/.test(url),
+                    "Give the web address of the provider, with https://.",
+                  ),
+                models: z.object({
+                  opus: z.string().trim().min(1),
+                  sonnet: z.string().trim().min(1),
+                  haiku: z.string().trim().min(1),
+                }),
+              })
+              .nullable()
+              .default(null),
           })
-          .default({ executable: null, permissionMode: "auto" }),
+          .default({ executable: null, permissionMode: "auto", provider: null }),
         pi: z
           .object({
             /** The program that starts pi. Null: `pi` found on PATH. */
@@ -379,7 +400,7 @@ export const configSchema = z.object({
       default: "claude-code",
       defaultModel: "opus",
       defaultEffort: "medium",
-      claudeCode: { executable: null, permissionMode: "auto" },
+      claudeCode: { executable: null, permissionMode: "auto", provider: null },
       pi: { executable: null, models: { opus: null, sonnet: null, haiku: null } },
     }),
   /**
@@ -520,6 +541,8 @@ export const secretsSchema = z
   .object({
     telegramBotToken: z.string().min(1),
     claudeOauthToken: z.string().min(1),
+    /** The API key of the Claude Code provider in `engines.claudeCode.provider`. */
+    claudeProviderKey: z.string().min(1),
     githubToken: z.string().min(1),
     localApiToken: z.string().min(1),
     googleOauthClientId: z.string().min(1),

@@ -225,3 +225,35 @@ describe("Eva's GitHub login with the forced settings (#1131)", () => {
     }
   });
 });
+
+describe("the Claude login of the engines (#1215)", () => {
+  const provider = {
+    baseUrl: "https://api.example.com/anthropic",
+    models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+  };
+  const secrets = { claudeOauthToken: "sk-ant-oat-example", claudeProviderKey: "sk-example" };
+
+  test("with no provider, the engines get the subscription token", () => {
+    const environment = engineEnvironment({ paths, processEnvironment: {} }, secrets, null);
+    expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("sk-ant-oat-example");
+    expect(environment["ANTHROPIC_AUTH_TOKEN"]).toBeUndefined();
+  });
+
+  test("a provider with its key replaces the subscription token", () => {
+    const environment = engineEnvironment({ paths, processEnvironment: {} }, secrets, provider);
+    expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
+    expect(environment["ANTHROPIC_AUTH_TOKEN"]).toBe("sk-example");
+    expect(environment["ANTHROPIC_BASE_URL"]).toBe("https://api.example.com/anthropic");
+    expect(environment["ANTHROPIC_DEFAULT_HAIKU_MODEL"]).toBe("example-small");
+  });
+
+  test("a provider with no key leaves the subscription in use", () => {
+    const environment = engineEnvironment(
+      { paths, processEnvironment: {} },
+      { claudeOauthToken: "sk-ant-oat-example" },
+      provider,
+    );
+    expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("sk-ant-oat-example");
+    expect(environment["ANTHROPIC_BASE_URL"]).toBeUndefined();
+  });
+});

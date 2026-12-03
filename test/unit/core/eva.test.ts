@@ -230,6 +230,23 @@ describe("Eva", () => {
     expect(Object.keys(environment).some((name) => name.startsWith("GIT_AUTHOR"))).toBe(false);
   });
 
+  test("with a provider and its key, the engine gets the provider instead of the Claude token (#1215)", async () => {
+    const engine = new FakeEngine();
+    const provider = {
+      baseUrl: "https://api.example.com/anthropic",
+      models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    };
+    const instance = start(
+      engine,
+      { engines: { ...defaultConfig.engines, claudeCode: { ...defaultConfig.engines.claudeCode, provider } } },
+      { secrets: { claudeOauthToken: "oauth-token-value-for-tests", claudeProviderKey: "provider-key-for-tests" } },
+    );
+    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hi");
+    const environment = engine.requests[0]?.environment ?? {};
+    expect(environment["ANTHROPIC_AUTH_TOKEN"]).toBe("provider-key-for-tests");
+    expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
+  });
+
   test("each instance gets its own Claude, pi and gh config folders (lesson 111)", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);

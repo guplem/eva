@@ -831,7 +831,7 @@ export class Eva {
         await this.saveSecret("githubToken", token);
       },
     });
-    const agentEnvironment = engineEnvironment(this.facts, options.secrets);
+    const agentEnvironment = engineEnvironment(this.facts, options.secrets, options.config.engines.claudeCode.provider);
     // An Assistant chat and a specialist chat both work in the vault (#703).
     const vaultSync: VaultSyncPort = {
       pull: () => this.vault.pull(),
@@ -2890,7 +2890,7 @@ export class Eva {
       environment: gitEnvironment(this.facts, secrets),
       engines: this.options.engines,
       // A real turn needs the engine's login, as a chat has it; never the GitHub token (lesson 96).
-      engineEnvironment: engineEnvironment(this.facts, secrets),
+      engineEnvironment: engineEnvironment(this.facts, secrets, this.settings.config.engines.claudeCode.provider),
       model: this.settings.config.engines.defaultModel,
       redact: (text) => this.redactor.redact(text),
       telegramToken: secrets.telegramBotToken ?? null,

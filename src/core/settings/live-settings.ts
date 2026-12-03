@@ -23,6 +23,7 @@ export const pageSecretNames = [
   "githubToken",
   "telegramBotToken",
   "claudeOauthToken",
+  "claudeProviderKey",
   "googleOauthClientId",
   "googleOauthClientSecret",
 ] as const;
@@ -97,6 +98,7 @@ export class LiveSettings {
       secretsSet: {
         telegramBotToken: secrets.telegramBotToken !== undefined,
         claudeOauthToken: secrets.claudeOauthToken !== undefined,
+        claudeProviderKey: secrets.claudeProviderKey !== undefined,
         githubToken: secrets.githubToken !== undefined,
         localApiToken: secrets.localApiToken !== undefined,
         googleOauthClientId: secrets.googleOauthClientId !== undefined,

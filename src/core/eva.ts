@@ -86,7 +86,7 @@ import {
   saveGitHubAccount,
   loadGitHubAccount,
 } from "./instance/commit-identity.ts";
-import { claudeLoggedIn, githubCliAccount, piLoginState } from "./setup/logins.ts";
+import { claudeCodeLoggedIn, githubCliAccount, piLoginState } from "./setup/logins.ts";
 import {
   chatBlocker,
   missingSteps,
@@ -2786,7 +2786,7 @@ export class Eva {
     const folders = engineFolders(this.options.paths);
     const found = new Set([...this.options.engines.map((engine) => engine.name), ...newEngines]);
     const loggedIn = {
-      "claude-code": secretsSet.claudeOauthToken || claudeLoggedIn(folders.claude),
+      "claude-code": claudeCodeLoggedIn(secrets, config.engines.claudeCode.provider, folders.claude),
       pi: piLoginState(folders.piAgent) === "ok",
     };
     return setupProgress({

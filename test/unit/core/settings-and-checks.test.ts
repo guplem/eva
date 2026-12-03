@@ -356,6 +356,7 @@ describe("settings", () => {
     expect(settings.secretsSet).toEqual({
       telegramBotToken: true,
       claudeOauthToken: false,
+      claudeProviderKey: false,
       githubToken: false,
       localApiToken: false,
       googleOauthClientId: false,
@@ -395,6 +396,23 @@ describe("settings", () => {
       (error: unknown) => String(error),
     );
     expect(refused).toContain("empty");
+  });
+
+  test("the page saves a provider and its key, and the next check uses them (#1215)", async () => {
+    const provider = {
+      baseUrl: "https://api.example.com/anthropic",
+      models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    };
+    expect(eva.updateSettings({ engines: { claudeCode: { provider } } }).restartNeeded).toBe(true);
+    expect(await eva.saveSecret("claudeProviderKey", "sk-example-provider-key")).toEqual({
+      saved: true,
+      restartNeeded: true,
+    });
+    expect(eva.publicSettings().secretsSet.claudeProviderKey).toBe(true);
+    expect(eva.redact("key sk-example-provider-key")).not.toContain("provider-key");
+    await eva.runCheck("claude-code");
+    expect(engine.requests.at(-1)?.environment["ANTHROPIC_AUTH_TOKEN"]).toBe("sk-example-provider-key");
+    expect(engine.requests.at(-1)?.environment["ANTHROPIC_BASE_URL"]).toBe("https://api.example.com/anthropic");
   });
 
   test("a Google client id pasted as a link is saved bare, and one that is no client id is refused (#323)", async () => {

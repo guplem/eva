@@ -37,7 +37,8 @@ import {
   installUv,
   type EngineInstallInputs,
 } from "../../core/engine-install/engine-install.ts";
-import { claudeLoggedIn, piLoginState } from "../../core/setup/logins.ts";
+import { claudeCodeLoggedIn, piLoginState } from "../../core/setup/logins.ts";
+import { claudeProviderVariables } from "../../shared/claude-provider.ts";
 import { doneLine, indented, noteLine, stepLines, yourTurnLines } from "./setup-output.ts";
 import type { FinishPlace } from "./setup-start.ts";
 import { isProcessAlive, readBootId, runningInstancePid } from "../../core/instance/instance-lock.ts";
@@ -210,13 +211,17 @@ export async function runSetup(given: SetupOptions): Promise<{ changedAfterStart
   };
   const ask = async (key: SetupQuestion, question: string): Promise<string> =>
     (await options.ask(key, question)).trim();
+  // A provider with its key is a Claude Code login too (#1215).
+  const claudeLoginSaved = (): boolean =>
+    secrets().claudeOauthToken !== undefined ||
+    claudeProviderVariables(config().engines.claudeCode.provider, secrets().claudeProviderKey) !== null;
   /** A person is not asked again for a step done already, on the page or in an earlier setup. */
   const done = (isDone: boolean): boolean => options.interactive && isDone;
   const engineFolders = engineFoldersOf(paths);
   const loginState = (folders: EngineFolders): Promise<EngineLoginState> =>
     engineLoginState({
       folders,
-      claudeTokenSaved: secrets().claudeOauthToken !== undefined,
+      claudeTokenSaved: claudeLoginSaved(),
       runner: options.runner,
       environment: options.environment,
     });
@@ -305,19 +310,23 @@ export async function runSetup(given: SetupOptions): Promise<{ changedAfterStart
     if (steps.length === 0) options.write(doneLine("Each engine and GitHub tool has its login."));
     for (const line of steps.map(noteLine)) options.write(line);
   }
-  if (!done(secrets().claudeOauthToken !== undefined)) {
+  if (!done(claudeLoginSaved())) {
     const claudeToken = await ask(
       "claudeToken",
       `Claude token from \`claude setup-token\` (Enter to skip${secrets().claudeOauthToken === undefined ? "" : ", one is saved"}): `,
     );
     if (claudeToken !== "") saveSecret("claudeOauthToken", claudeToken);
   }
+  if (options.interactive)
+    options.write(
+      noteLine("To use a DeepSeek or OpenRouter key with Claude Code, open Settings > AI engines in the web app."),
+    );
   if (engine === "") {
     const piFolder = engineFolders.piAgent;
     // Without a token, Claude Code uses the login in this instance's folder.
     const claudeFolder = engineFolders.claude;
     const logins = {
-      "claude-code": secrets().claudeOauthToken !== undefined || claudeLoggedIn(claudeFolder),
+      "claude-code": claudeCodeLoggedIn(secrets(), config().engines.claudeCode.provider, claudeFolder),
       pi: piLoginState(piFolder) === "ok",
     };
     const moved = loggedInEngine(config().engines.default, logins);

@@ -4145,9 +4145,14 @@ a.link-chip {
     user-select: none;
   }
 
-  /* A copy of a selected sentence keeps the name of the file, so the link stays selectable. */
+  /*
+   * A long press on a vault link opens Eva's menu. iOS starts its own text selection on selectable
+   * text when the callout is off, so the link is not selectable. Its menu copies the path instead.
+   */
   [data-context-menu="a.vault-link"] .vault-link {
     -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
 

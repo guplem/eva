@@ -364,7 +364,7 @@ export const configSchema = z.object({
                   .string()
                   .trim()
                   .refine(
-                    (url) => /^https?:\/\/[^\s/]+/.test(url),
+                    (url) => /^https:\/\/[^\s/]+(\/\S*)?$/.test(url),
                     "Give the web address of the provider, with https://.",
                   ),
                 models: z.object({

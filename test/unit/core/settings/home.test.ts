@@ -245,6 +245,14 @@ describe("config", () => {
     const noWebAddress = { ...provider, baseUrl: "api.example.com" };
     writeFileSync(paths.config, JSON.stringify({ version: 1, engines: { claudeCode: { provider: noWebAddress } } }));
     expect(() => loadConfig(paths)).toThrow("baseUrl");
+    // Plain http would send the key in clear text.
+    for (const baseUrl of ["http://api.example.com/anthropic", "https://api.example.com/an thropic"]) {
+      writeFileSync(
+        paths.config,
+        JSON.stringify({ version: 1, engines: { claudeCode: { provider: { ...provider, baseUrl } } } }),
+      );
+      expect(() => loadConfig(paths)).toThrow("baseUrl");
+    }
   });
 });
 

@@ -181,17 +181,17 @@ describe("toWebHtml with vault links", () => {
   test("a code span that names a vault path links to the Files page", () => {
     expect(toWebHtml("Added to `Toolbox/Health/Workout Routines.md`.", { vaultLinks: true })).toBe(
       '<p>Added to <a class="vault-link" href="#/files/Toolbox/Health/Workout%20Routines.md" ' +
-        'data-tooltip="Toolbox/Health/Workout Routines.md"><code>Workout Routines.md</code></a>.</p>',
+        'data-tooltip="Toolbox/Health/Workout Routines.md" aria-description="Toolbox/Health/Workout Routines.md"><code>Workout Routines.md</code></a>.</p>',
     );
     expect(toWebHtml("See `R&D/`", { vaultLinks: true })).toBe(
-      '<p>See <a class="vault-link" href="#/files/R%26D" data-tooltip="R&amp;D"><code>R&amp;D/</code></a></p>',
+      '<p>See <a class="vault-link" href="#/files/R%26D" data-tooltip="R&amp;D" aria-description="R&amp;D"><code>R&amp;D/</code></a></p>',
     );
   });
 
   test("a full path shows only its name, and its tooltip holds the path (#821, #1205)", () => {
     expect(toWebHtml("See `Projects/2026-09-11-0949-example-app/R&D Plan.md#Next`", { vaultLinks: true })).toBe(
       '<p>See <a class="vault-link" href="#/files/Projects/2026-09-11-0949-example-app/R%26D%20Plan.md" ' +
-        'data-tooltip="Projects/2026-09-11-0949-example-app/R&amp;D Plan.md"><code>R&amp;D Plan.md#Next</code></a></p>',
+        'data-tooltip="Projects/2026-09-11-0949-example-app/R&amp;D Plan.md" aria-description="Projects/2026-09-11-0949-example-app/R&amp;D Plan.md"><code>R&amp;D Plan.md#Next</code></a></p>',
     );
   });
 
@@ -214,16 +214,16 @@ describe("toWebHtml with path links", () => {
   const known = { people: ["Sam Example", "A & B", "Sam"] };
   test("links a Life entity to its page, and another vault path to Files, in the same tab", () => {
     expect(toWebHtml("About Life/People/Sam Example.", { pathLinks: known })).toBe(
-      '<p>About <a class="vault-link" href="#/people/Sam%20Example" data-tooltip="Life/People/Sam Example">Sam Example</a>.</p>',
+      '<p>About <a class="vault-link" href="#/people/Sam%20Example" data-tooltip="Life/People/Sam Example" aria-description="Life/People/Sam Example">Sam Example</a>.</p>',
     );
     expect(toWebHtml("- Read Library/https.md", { pathLinks: known })).toBe(
-      '<ul><li>Read <a class="vault-link" href="#/files/Library/https.md" data-tooltip="Library/https.md">Library/https.md</a></li></ul>',
+      '<ul><li>Read <a class="vault-link" href="#/files/Library/https.md" data-tooltip="Library/https.md" aria-description="Library/https.md">Library/https.md</a></li></ul>',
     );
   });
 
   test("escapes the text of a link and leaves code and links alone", () => {
     expect(toWebHtml("Life/People/A & B <b>", { pathLinks: known })).toBe(
-      '<p><a class="vault-link" href="#/people/A%20%26%20B" data-tooltip="Life/People/A &amp; B">A &amp; B</a> &lt;b&gt;</p>',
+      '<p><a class="vault-link" href="#/people/A%20%26%20B" data-tooltip="Life/People/A &amp; B" aria-description="Life/People/A &amp; B">A &amp; B</a> &lt;b&gt;</p>',
     );
     expect(toWebHtml("`Life/People/Sam` and [x](https://example.com/Life/People/Sam)", { pathLinks: known })).toBe(
       toWebHtml("`Life/People/Sam` and [x](https://example.com/Life/People/Sam)"),

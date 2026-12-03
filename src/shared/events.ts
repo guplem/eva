@@ -166,6 +166,11 @@ export interface TurnMessage {
   readonly turnIndex: number;
   /** The ids that the front ends sent with the turn's messages, so a page knows its own messages. */
   readonly clientIds: readonly string[];
+  /**
+   * When the turn started, in ISO time, so a page that opens the chat later counts from the real start
+   * (#1226). An older Eva sends none.
+   */
+  readonly startedAt?: string;
 }
 
 /** What the core itself says about a chat. No engine sends these, so they stay off the engine port. */

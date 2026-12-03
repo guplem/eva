@@ -207,6 +207,17 @@ export function elapsedText(ms: number): string {
   return `${String(Math.floor(seconds / 60))} min${rest === 0 ? "" : ` ${String(rest)} s`}`;
 }
 
+/**
+ * When the running turn started, from the newest message of the running turns. Without a start from
+ * the core, it is `seenAt`: the time the page first saw the turn. The clocks of the computer and the
+ * phone can differ, so the start is never after `seenAt`, and the time never shows below 0.
+ */
+export function turnStartTime(messages: readonly TurnMessage[], seenAt: number): number {
+  const sent = messages.at(-1)?.startedAt;
+  const start = sent === undefined ? Number.NaN : Date.parse(sent);
+  return Number.isNaN(start) ? seenAt : Math.min(start, seenAt);
+}
+
 /** The visor beside a running answer. */
 export function liveFace(hasText: boolean, mode: "assistant" | "project"): Face {
   if (!hasText) return stateFaces.thinking;

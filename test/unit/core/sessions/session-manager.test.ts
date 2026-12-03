@@ -378,6 +378,7 @@ describe("a conversation", () => {
     ]);
   });
 
+  const startedAt = "2026-10-14T12:00:00.000Z";
   test("a turn starts with its whole message, as its stored turn will show it, redacted (#804)", async () => {
     const redactor = new Redactor();
     redactor.addSecret("the-secret-value-123");
@@ -390,7 +391,15 @@ describe("a conversation", () => {
     ]);
     const started = events.flatMap((event) => (event.kind === "turn_started" ? [event.message] : []));
     expect(started).toEqual([
-      { userText: "first", fromEva: false, personText: null, projectReports: [], turnIndex: 0, clientIds: [] },
+      {
+        userText: "first",
+        fromEva: false,
+        personText: null,
+        projectReports: [],
+        turnIndex: 0,
+        clientIds: [],
+        startedAt,
+      },
       {
         userText: "from the phone\n\nthe key is [redacted]",
         fromEva: false,
@@ -398,6 +407,7 @@ describe("a conversation", () => {
         projectReports: [],
         turnIndex: 1,
         clientIds: ["page-1"],
+        startedAt,
       },
     ]);
     // The event comes first, so a front end shows the message before any step of its answer.
@@ -2948,6 +2958,7 @@ describe("running turns", () => {
             projectReports: [],
             turnIndex: 0,
             clientIds: ["page-1"],
+            startedAt: "2026-10-14T12:00:00.000Z",
           },
         },
       ]);

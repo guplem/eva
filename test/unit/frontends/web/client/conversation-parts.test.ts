@@ -8,6 +8,7 @@ import {
   composerPlaceholder,
   effortLabel,
   elapsedText,
+  turnStartTime,
   engineLabel,
   foldSteps,
   followsBottom,
@@ -756,5 +757,39 @@ describe("explainBody and explanationRows (#963)", () => {
     expect(explanationRows("one line")).toBe(4);
     expect(explanationRows("a\nb\nc\nd\ne\nf")).toBe(6);
     expect(explanationRows("x\n".repeat(50))).toBe(10);
+  });
+});
+
+describe("turnStartTime (#1226)", () => {
+  const message = {
+    userText: "Update my vault",
+    fromEva: false,
+    personText: null,
+    projectReports: [],
+    turnIndex: 2,
+    clientIds: [],
+    startedAt: "2026-10-14T12:00:00.000Z",
+  } as const;
+  const seenAt = Date.parse("2026-10-14T12:05:00.000Z");
+
+  test("counts from the start that the core sent, not from when the page first saw the turn", () => {
+    expect(turnStartTime([message], seenAt)).toBe(Date.parse("2026-10-14T12:00:00.000Z"));
+  });
+
+  test("takes the newest message: the turn that runs now", () => {
+    const next = { ...message, turnIndex: 3, startedAt: "2026-10-14T12:03:00.000Z" };
+    expect(turnStartTime([message, next], seenAt)).toBe(Date.parse("2026-10-14T12:03:00.000Z"));
+  });
+
+  test("falls back to the time the page saw the turn when the core sent no start", () => {
+    // An older Eva sends no start, and a turn can run before its message arrives.
+    const { startedAt: _unused, ...withoutStart } = message;
+    expect(turnStartTime([withoutStart], seenAt)).toBe(seenAt);
+    expect(turnStartTime([], seenAt)).toBe(seenAt);
+    expect(turnStartTime([{ ...message, startedAt: "not a time" }], seenAt)).toBe(seenAt);
+  });
+
+  test("never starts after the page saw the turn, so a fast clock on the computer shows no negative time", () => {
+    expect(turnStartTime([{ ...message, startedAt: "2026-10-14T12:09:00.000Z" }], seenAt)).toBe(seenAt);
   });
 });

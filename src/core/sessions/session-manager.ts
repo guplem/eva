@@ -1263,6 +1263,7 @@ export class SessionManager {
           ...sender,
           turnIndex: this.options.store.get(sessionId)?.turns.length ?? 0,
           clientIds: batch.messages.flatMap((sent) => sent.clientId ?? []),
+          startedAt: this.options.now().toISOString(),
         };
         this.turnMessages.set(sessionId, message);
         this.emit(sessionId, { kind: "turn_started", message });

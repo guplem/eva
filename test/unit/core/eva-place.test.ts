@@ -85,9 +85,9 @@ describe("the person's place (#371)", () => {
   });
 
   test("never writes during an Assistant turn, and writes before the snapshot after it", async () => {
-    let release: () => void = () => undefined;
+    const { promise: released, resolve: release } = Promise.withResolvers<undefined>();
     const engine = new FakeEngine(async function* (request) {
-      await new Promise<void>((resolve) => (release = resolve));
+      await released;
       yield* FakeEngine.answer(request, "ok");
     });
     // With sync on, Eva takes the snapshots of the turn.
@@ -95,11 +95,16 @@ describe("the person's place (#371)", () => {
     sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
     const session = instance.createAssistantSession({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
-    await waitFor(() => engine.requests.length >= 1);
-    instance.saveLocation(madrid, "telegram", clock, true);
-    await instance.backgroundTick();
-    expect(aboutMe()).not.toContain("lastLocation");
-    release();
+    try {
+      // The sync and the snapshot run git before the engine gets the turn, and git is slow on Windows (#1218).
+      await waitFor(() => engine.requests.length >= 1, 20_000);
+      instance.saveLocation(madrid, "telegram", clock, true);
+      await instance.backgroundTick();
+      expect(aboutMe()).not.toContain("lastLocation");
+    } finally {
+      // A turn that never ends would also time out the hook that stops Eva, and hide the first failure.
+      release(undefined);
+    }
     await turn;
     expect(aboutMe()).toContain("lastLocation");
     const after = sandbox.git(vault, "show", `${turnSnapshotRef(session.id, 0, "after")}:Life/About me.md`);

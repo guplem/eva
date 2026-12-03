@@ -100,6 +100,32 @@ function atLeast(newer: readonly NewerRelease[], allowed: string | null, require
 
 const otherTitle = releaseNoteSections.at(-1)?.title ?? "";
 
+/** The change lines of one release's notes, by section title, without their bullet. */
+function noteLines(notes: string): Map<string, string[]> {
+  const lines = new Map<string, string[]>(releaseNoteSections.map(({ title }) => [title, []]));
+  let title = otherTitle;
+  let inDetails = false;
+  for (const raw of notes.split(/\r?\n/)) {
+    const line = raw.trim();
+    // The commit list repeats the pull requests, too long for a phone message.
+    if (line.startsWith(detailsStart)) inDetails = true;
+    if (inDetails) {
+      if (line.endsWith(detailsEnd)) inDetails = false;
+      continue;
+    }
+    const heading = /^#+\s*(.+)$/.exec(line)?.[1];
+    if (heading !== undefined) {
+      title = lines.has(heading) ? heading : otherTitle;
+      continue;
+    }
+    // Release notes edited by hand on GitHub still show, under the other changes.
+    const text = line.replace(/^[-*]\s+/, "");
+    if (text === "" || text === noChangeNotes) continue;
+    lines.get(title)?.push(text);
+  }
+  return lines;
+}
+
 /**
  * One summary for a jump of several releases: every breaking change first, so that none hides
  * among the fixes. Each line names its release.
@@ -108,25 +134,8 @@ export function releaseSummary(releases: readonly ReleaseInfo[]): string {
   const lines = new Map<string, string[]>(releaseNoteSections.map(({ title }) => [title, []]));
   const oldestFirst = [...releases].sort((left, right) => (isNewerVersion(left.version, right.version) ? 1 : -1));
   for (const { version, notes } of oldestFirst) {
-    let title = otherTitle;
-    let inDetails = false;
-    for (const raw of notes.split(/\r?\n/)) {
-      const line = raw.trim();
-      // The commit list repeats the pull requests, too long for a phone message.
-      if (line.startsWith(detailsStart)) inDetails = true;
-      if (inDetails) {
-        if (line.endsWith(detailsEnd)) inDetails = false;
-        continue;
-      }
-      const heading = /^#+\s*(.+)$/.exec(line)?.[1];
-      if (heading !== undefined) {
-        title = lines.has(heading) ? heading : otherTitle;
-        continue;
-      }
-      // Release notes edited by hand on GitHub still show, under the other changes.
-      const text = line.replace(/^[-*]\s+/, "");
-      if (text === "" || text === noChangeNotes) continue;
-      lines.get(title)?.push(`• ${text} (${version})`);
+    for (const [title, texts] of noteLines(notes)) {
+      lines.get(title)?.push(...texts.map((text) => `• ${text} (${version})`));
     }
   }
   const parts = [...lines]
@@ -135,21 +144,20 @@ export function releaseSummary(releases: readonly ReleaseInfo[]): string {
   return parts.length === 0 ? "No listed changes." : parts.join("\n\n");
 }
 
-/** The changes of one release. Each line of one release needs no version mark. */
-function releaseChanges(release: ReleaseInfo): string {
-  const versionMark = ` (${release.version})`;
-  return releaseSummary([release])
-    .split("\n")
-    .map((line) => (line.startsWith("• ") && line.endsWith(versionMark) ? line.slice(0, -versionMark.length) : line))
-    .join("\n");
+/** One change in the changelog: one pull request, or a commit or a line that came with none. */
+export interface ChangelogChange {
+  /** The change as a person reads it: no commit type, and a capital first letter. */
+  readonly text: string;
+  /** The number of the pull request that brought it, or null. */
+  readonly pullRequest: number | null;
 }
 
 /** One release in the changelog. */
 export interface ChangelogEntry {
   readonly version: string;
   readonly publishedAt: string | null;
-  readonly headline: string | null;
-  readonly changes: string;
+  /** The sections that list a change, breaking changes first. Empty when the release lists none. */
+  readonly sections: readonly { readonly title: string; readonly changes: readonly ChangelogChange[] }[];
   /** True for the version that runs now. */
   readonly installed: boolean;
 }
@@ -159,10 +167,25 @@ export function changelogEntries(releases: readonly ReleaseInfo[], current: stri
   return releases.map((release) => ({
     version: release.version,
     publishedAt: release.publishedAt ?? null,
-    headline: releaseHeadline(release),
-    changes: releaseChanges(release),
+    sections: [...noteLines(release.notes)]
+      .filter(([, texts]) => texts.length > 0)
+      .map(([title, texts]) => ({ title, changes: texts.map(changelogChange) })),
     installed: release.version === current,
   }));
+}
+
+function changelogChange(line: string): ChangelogChange {
+  const number = / \(#(\d+)\)$/.exec(line)?.[1];
+  return {
+    text: readableChange(number === undefined ? line : line.slice(0, -` (#${number})`.length)),
+    pullRequest: number === undefined ? null : Number(number),
+  };
+}
+
+/** A change line as a person reads it. Only a known commit type goes: a hand-written line keeps its first word. */
+function readableChange(change: string): string {
+  const text = (isConventionalSubject(change) ? change.replace(/^\w+(\([^)]*\))?!?:\s*/, "") : change).trim();
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
 /**
@@ -170,14 +193,9 @@ export function changelogEntries(releases: readonly ReleaseInfo[], current: stri
  * has room for one line. Drop the commit type and the pull request number.
  */
 function releaseHeadline(release: ReleaseInfo): string | null {
-  const first = releaseChanges(release)
-    .split("\n")
-    .find((line) => line.startsWith("• "));
+  const first = [...noteLines(release.notes).values()].flat()[0];
   if (first === undefined) return null;
-  const change = first.slice(2).replace(/ \(#\d+\)$/, "");
-  // Only a known commit type goes: a hand-written line such as a link keeps its first word.
-  const text = (isConventionalSubject(change) ? change.replace(/^\w+(\([^)]*\))?!?:\s*/, "") : change).trim();
-  if (text === "") return null;
-  const sentence = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+  const sentence = readableChange(first.replace(/ \(#\d+\)$/, ""));
+  if (sentence === "") return null;
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }

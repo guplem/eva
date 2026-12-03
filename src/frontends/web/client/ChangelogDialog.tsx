@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { api, type ChangelogEntry } from "./api.ts";
 import { ListSkeleton } from "./Loading.tsx";
 import { errorText } from "./SettingsParts.tsx";
-import { releaseDay, releasePage } from "./update-words.ts";
+import { pullRequestPage, releaseDay, releasePage } from "./update-words.ts";
 import { VersionRowText } from "./UpdateVersionDialog.tsx";
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
@@ -68,16 +68,10 @@ export function ChangelogDialog({ onClose }: { readonly onClose: () => void }): 
                 <VersionRowText
                   version={entry.version}
                   day={releaseDay(entry.publishedAt, now)}
-                  headline={entry.headline ?? "No listed changes."}
                   href={releasePage(entry.version)}
                 />
                 {entry.installed && <span className="status-pill ok">Installed</span>}
-                {entry.headline !== null && (
-                  <details className="update-changes">
-                    <summary>Every change in v{entry.version}</summary>
-                    <div className="release-summary">{entry.changes}</div>
-                  </details>
-                )}
+                <ChangelogChanges entry={entry} />
               </div>
             ))}
           </div>
@@ -88,6 +82,43 @@ export function ChangelogDialog({ onClose }: { readonly onClose: () => void }): 
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Every change of one release, in full: a release made on each merge has few, and a folded list
+ * hid a change that a person looked for (#1214). Each pull request number opens that pull request.
+ */
+function ChangelogChanges({ entry }: { readonly entry: ChangelogEntry }): ReactElement {
+  if (entry.sections.length === 0) return <p className="release-changes">No listed changes.</p>;
+  return (
+    <div className="release-changes">
+      {entry.sections.map((section) => (
+        <section key={section.title} aria-label={`${section.title} in v${entry.version}`}>
+          <h3>{section.title}</h3>
+          <ul>
+            {section.changes.map((change, index) => (
+              <li key={`${String(index)}-${change.text}`}>
+                {change.text}
+                {change.pullRequest !== null && (
+                  <>
+                    {" "}
+                    <a
+                      href={pullRequestPage(change.pullRequest)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Pull request ${String(change.pullRequest)}, in a new tab`}
+                    >
+                      #{change.pullRequest}
+                    </a>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

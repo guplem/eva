@@ -129,10 +129,27 @@ label.version-row {
   grid-row: 2;
 }
 
-/* In the changelog, each row opens its own changes below its headline. */
-.version-row .update-changes {
+/* In the changelog, each row lists all its changes below the version, with no toggle (#1214). */
+.release-changes {
   grid-column: 1 / 4;
-  grid-row: 3;
+  grid-row: 2;
+  margin: 0;
+}
+
+.release-changes h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.release-changes ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.release-changes li + li {
+  margin-top: var(--space-1);
 }
 
 /* In the changelog, the version is a link that covers its row, so a tap on the release opens its GitHub page. */
@@ -168,11 +185,13 @@ label.version-row {
   outline-offset: 2px;
 }
 
-/* The changes toggle sits above the row link, so a tap on it opens the changes in place. It keeps to its own width, so the rest of the row stays a link. */
-.version-row:has(> .row-link) .update-changes {
+/* A pull request number sits above the row link, so a tap on it opens that pull request, not the release. */
+.release-changes a {
   position: relative;
   z-index: 1;
-  justify-self: start;
+  color: var(--accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .release-page {

@@ -10,6 +10,7 @@ import { api } from "./api.ts";
 import { CopyButton, useCopyToast } from "./CopyButton.tsx";
 import { useContextMenu, type MenuItem } from "./Menu.tsx";
 import { openInBrowserTab } from "./new-tab.ts";
+import { goTo } from "./back-layers.ts";
 import { filePathOf } from "./file-paths.ts";
 import { missingPathsChecker } from "./vault-link-check.ts";
 
@@ -56,16 +57,15 @@ function linkPath(link: HTMLElement): string {
 function vaultLinkItems(link: HTMLElement, copy: (text: string) => void): readonly MenuItem[] {
   const path = linkPath(link);
   const address = link.getAttribute("href") ?? "";
-  // A Life page, such as `#/people/Sam Example`, is an entity, not a file.
-  const group = { group: path, groupIcon: filePathOf(address) === null ? "link" : "file" } as const;
+  // A Life page, such as `#/people/Sam Example`, is an entity, not a file. A folder shows its `/`.
+  const icon = filePathOf(address) === null ? "link" : link.textContent.endsWith("/") ? "folder" : "file";
+  const group = { group: path, groupIcon: icon } as const;
   return [
     {
       ...group,
       label: "Open",
       icon: "forward",
-      onChoose: () => {
-        window.location.hash = address;
-      },
+      onChoose: () => goTo(address),
     },
     { ...group, label: "Open in a new tab", icon: "external", onChoose: () => openInBrowserTab(address) },
     { ...group, label: "Copy the path", icon: "copy", onChoose: () => copy(path) },
@@ -81,12 +81,18 @@ export function MarkdownBody({
   html,
   className,
   copy = true,
+  live = false,
 }: {
   /** HTML from `toWebHtml`, which escapes all text and adds only its own tags, so it is safe. */
   readonly html: string;
   readonly className: string;
   /** False for a live answer: each token replaces every block, so a tap could miss or copy half a block. */
   readonly copy?: boolean;
+  /**
+   * True while the answer streams. Each token replaces every link, so a menu would close as soon as
+   * it opens: a link keeps the browser's menu until the answer ends.
+   */
+  readonly live?: boolean;
 }): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   const [bars, setBars] = useState<readonly CodeBar[]>([]);
@@ -128,7 +134,12 @@ export function MarkdownBody({
   }, [html]);
   return (
     <>
-      <div ref={body} className={className} dangerouslySetInnerHTML={{ __html: html }} {...linkMenu.props} />
+      <div
+        ref={body}
+        className={className}
+        dangerouslySetInnerHTML={{ __html: html }}
+        {...(live ? {} : linkMenu.props)}
+      />
       {linkMenu.menu}
       {copyToast.toast}
       {bars.map(({ bar, code, name }, index) =>

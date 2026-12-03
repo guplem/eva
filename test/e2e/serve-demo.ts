@@ -366,6 +366,14 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, `${words}More words to end it.`);
     return;
   }
+  if (lastLine.includes("live vault link")) {
+    // The approval holds the turn, so the test sees the live link before the stored one (#1205).
+    const answer = `See \`Journal/2027-trips.md\`.\n\n${"Then read what it holds. ".repeat(8)}`;
+    yield { kind: "text_delta", text: answer };
+    await request.requestApproval({ requestId: "", toolName: "Bash", summary: "echo link" });
+    yield* FakeEngine.answer(request, answer);
+    return;
+  }
   if (lastLine.includes("code block")) {
     // The approval holds the turn, so the test sees the live block before the stored one.
     // The redactor holds back the tail of a draft, as long as the longest secret: more words push the block out.

@@ -2088,12 +2088,13 @@ test("a vault link shows its path in the tooltip, and its menu opens it in a new
   const composer = page.getByLabel("Message").first();
   await composer.fill("point at the journal");
   await composer.press("Control+Enter");
-  const link = page
-    .locator(".message.answer")
-    .first()
-    .locator(".answer-body")
-    .getByRole("link", { name: "2027-trips.md" });
+  const body = page.locator(".message.answer").first().locator(".answer-body");
+  const link = body.getByRole("link", { name: "2027-trips.md" });
   await expect(link).not.toHaveAttribute("title");
+  // A screen reader reads the path too, with no hover (#1205).
+  await expect(link).toHaveAttribute("aria-description", "Journal/2027-trips.md");
+  // The menu belongs to the links only: the rest of the answer stays selectable.
+  expect(await body.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
   if (test.info().project.name === "desktop") {
     await link.hover();
     await expect(page.getByRole("tooltip")).toHaveText("Journal/2027-trips.md");
@@ -2109,7 +2110,9 @@ test("a vault link shows its path in the tooltip, and its menu opens it in a new
   const box = await link.boundingBox();
   const at = { clientX: (box?.x ?? 0) + 5, clientY: (box?.y ?? 0) + 5, pointerType: "touch", bubbles: true };
   await link.dispatchEvent("pointerdown", at);
-  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  // The menu shows the path, so the long press shows no tooltip over it.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await link.dispatchEvent("pointerup", at);
   await link.dispatchEvent("click", at);
   await expect(page).not.toHaveURL(/#\/files\//);
@@ -2124,7 +2127,34 @@ test("a vault link shows its path in the tooltip, and its menu opens it in a new
   await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
 });
 
-test("a vault link's menu closes when its link leaves the page, as when an answer streams (#1205)", async ({
+test("a vault link of a live answer keeps the browser's menu, and gets Eva's menu when the turn ends (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a live vault link");
+  await composer.press("Control+Enter");
+  // Each token of a live answer replaces its links, so a menu would close as soon as it opens.
+  const live = page.locator(".msg:has(.working) a.vault-link");
+  await expect(live).toHaveText("2027-trips.md");
+  const opened = await live.evaluate((link) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+    link.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(opened).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" })
+    .click();
+  const stored = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
+  await stored.click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" })).toBeVisible();
+});
+
+test("a vault link's menu closes when its link leaves the page, as when its path turns out missing (#1205)", async ({
   page,
 }) => {
   await logIn(page);
@@ -2132,7 +2162,7 @@ test("a vault link's menu closes when its link leaves the page, as when an answe
   const composer = page.getByLabel("Message").first();
   await composer.fill("point at the journal");
   await composer.press("Control+Enter");
-  const link = page.locator(".message.answer").first().locator("a.vault-link");
+  const link = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
   await link.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
   await expect(menu).toBeVisible();

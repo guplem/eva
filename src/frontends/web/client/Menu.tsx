@@ -394,6 +394,8 @@ export function useContextMenu(
 
   const open = (at: Point, opener: HTMLElement): void => {
     stopPress();
+    // The timer of a long press keeps the element of the press, which a new render can replace.
+    if (!opener.isConnected) return;
     setOpened({ at, opener });
   };
 
@@ -540,8 +542,8 @@ function ContextMenu({
       }
     };
     const onResize = (): void => close.current(false);
-    // A streamed answer sets its HTML again on each token, so a vault link that opened the menu can
-    // leave the page. The menu would then float at an old place and act on an old link.
+    // Any menu closes when its element leaves the page, such as a vault link of an answer that lost
+    // its link, or a row that a refresh removed. The menu would float at an old place and act on an old element.
     const gone = new MutationObserver(() => {
       if (!opener.isConnected) close.current(false);
     });
@@ -570,7 +572,8 @@ function ContextMenu({
       className="context-menu"
       listRef={list}
       // Not "visibility: hidden": the list takes the focus before the measure, and a hidden button cannot.
-      style={place === null ? { opacity: 0, left: at.x, top: at.y } : { left: place.left, top: place.top }}
+      // The measure is at the left edge: near the right edge, the screen would squeeze a menu with a long heading.
+      style={place === null ? { opacity: 0, left: 0, top: 0 } : { left: place.left, top: place.top }}
       onClose={(refocus) => {
         onClose(refocus);
         // An item that opens a page moves no focus itself, so the focus goes back to the element that opened the menu.

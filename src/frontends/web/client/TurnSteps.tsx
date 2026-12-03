@@ -189,7 +189,7 @@ function WholeMessage({
         <Icon name="eve" />
         Message
       </span>
-      <MarkdownBody html={html} className="answer-body step-message-body" copy={!live} />
+      <MarkdownBody html={html} className="answer-body step-message-body" copy={!live} live={live} />
     </li>
   );
 }

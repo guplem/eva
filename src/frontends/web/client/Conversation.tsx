@@ -847,7 +847,7 @@ function AnswerBody({
         vaultLinks={vaultLinks}
         {...(lastMessage === undefined ? {} : { bubble: lastMessage })}
       />
-      {body !== "" && <MarkdownBody html={html} className="answer-body" copy={!live} />}
+      {body !== "" && <MarkdownBody html={html} className="answer-body" copy={!live} live={live} />}
       {pages.map((path) => (
         <PageFrame key={path} path={path} />
       ))}

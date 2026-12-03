@@ -4139,11 +4139,15 @@ a.link-chip {
  * A link keeps the phone's own menu, which opens or copies it. A vault link of an answer has Eva's menu instead.
  */
 @media (pointer: coarse) {
-  [data-tooltip]:not(a[href], a[href] *),
-  .vault-link {
+  [data-tooltip]:not(a[href], a[href] *) {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  /* A copy of a selected sentence keeps the name of the file, so the link stays selectable. */
+  [data-context-menu="a.vault-link"] .vault-link {
+    -webkit-touch-callout: none;
   }
 }
 

@@ -222,7 +222,8 @@ export function ClaudeCodeCard({ context }: { readonly context: SettingsContext 
   // A failed last test, as of an expired token, keeps the steps. The engine step may test pi instead.
   const testFailed = engineStep?.check === "claude-code" && stepMark(engineStep) === "failed";
   // A chat turn can find the expired token before any test runs.
-  const expired = engineLoginExpired(context.status?.problemDetails ?? [], "claude-code");
+  // With a provider in use, the problem is the provider key, not this login.
+  const expired = !providerInUse && engineLoginExpired(context.status?.problemDetails ?? [], "claude-code");
   const failed = testFailed || expired;
   const loginWorks = installed && saved && !failed;
   if (loginWorks && !loggingInAgain)

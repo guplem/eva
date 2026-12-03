@@ -149,6 +149,8 @@ const providerKeyRefused: EngineEventPayload = {
   kind: "turn_failed",
   reason:
     "The provider refused its API key. Save a new key in Settings, AI engines, Claude Code with another provider.",
+  // Still a refused login, so Eva raises an alert that reaches the phone.
+  loginExpired: true,
 };
 
 /** The SDK options for one turn. `canUseTool` is added by the engine. */

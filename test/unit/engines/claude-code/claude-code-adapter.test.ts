@@ -860,7 +860,7 @@ describe("an expired login", () => {
     ]);
   });
 
-  test("with a provider, a refused key names the provider's key, and is no expired Claude login (#1215)", async () => {
+  test("with a provider, a refused key names the provider's key, and keeps the login flag for the alert (#1215)", async () => {
     const environment = { ANTHROPIC_BASE_URL: "https://api.example.com/anthropic" };
     const events = await drain(
       new ClaudeCodeEngine({ executable: "/bin/claude", query: () => replay(expiredTurn()) }).runTurn(
@@ -872,6 +872,7 @@ describe("an expired login", () => {
         kind: "turn_failed",
         reason:
           "The provider refused its API key. Save a new key in Settings, AI engines, Claude Code with another provider.",
+        loginExpired: true,
       },
     ]);
   });

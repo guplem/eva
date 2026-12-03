@@ -8,7 +8,7 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import type { EngineName, EnginePort, McpServerSpec, WallRoots } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
-import type { ClaudeProvider } from "../shared/claude-provider.ts";
+import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
 import {
@@ -1617,7 +1617,17 @@ export class Eva {
     // A chat that was deleted meanwhile no longer names its engine.
     const engine = this.sessions.list().find((session) => session.id === event.sessionId)?.engine;
     if (engine === undefined) return;
-    this.alerts.report(`engine_login:${engine}`, event.kind === "turn_failed" ? engineLoginProblem(engine) : null);
+    // The running engines got their provider at start.
+    const providerInUse =
+      engine === "claude-code" &&
+      claudeProviderVariables(
+        this.options.config.engines.claudeCode.provider,
+        this.options.secrets.claudeProviderKey,
+      ) !== null;
+    this.alerts.report(
+      `engine_login:${engine}`,
+      event.kind === "turn_failed" ? engineLoginProblem(engine, providerInUse) : null,
+    );
   }
 
   /** A front end reports a problem that only it can see, such as a Telegram poll that fails. */

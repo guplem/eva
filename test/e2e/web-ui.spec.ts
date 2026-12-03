@@ -6543,7 +6543,7 @@ test("Settings: the changelog lists each release with its own changes", async ({
   await (await releaseTab).close();
   // The pull request number sits above the row link, so it opens that pull request.
   const pullRequestTab = page.waitForEvent("popup");
-  await dialog.getByRole("link", { name: "Pull request 7, in a new tab" }).click();
+  await dialog.getByRole("link", { name: "Pull request #7, in a new tab" }).click();
   expect((await pullRequestTab).url()).toBe("https://github.com/guplem/eva/pull/7");
   await (await pullRequestTab).close();
   await dialog.getByRole("button", { name: "Close" }).click();

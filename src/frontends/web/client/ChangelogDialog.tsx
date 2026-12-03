@@ -108,7 +108,7 @@ function ChangelogChanges({ entry }: { readonly entry: ChangelogEntry }): ReactE
                       href={pullRequestPage(change.pullRequest)}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={`Pull request ${String(change.pullRequest)}, in a new tab`}
+                      aria-label={`Pull request #${String(change.pullRequest)}, in a new tab`}
                     >
                       #{change.pullRequest}
                     </a>

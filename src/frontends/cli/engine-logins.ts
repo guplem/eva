@@ -13,6 +13,8 @@ const ghTimeoutMs = 30_000;
 export interface EngineLoginState {
   /** A saved token, which says nothing about whose Claude account it belongs to. */
   readonly claudeToken: boolean;
+  /** The Claude login is the key of another provider, from Settings, AI engines (#1215). */
+  readonly claudeProvider?: boolean;
   /** "claude": pi holds an Anthropic login, which Eva never uses through pi. */
   readonly pi: PiLogin;
   readonly gh: boolean;
@@ -21,6 +23,7 @@ export interface EngineLoginState {
 export interface EngineLoginStateOptions {
   readonly folders: EngineFolders;
   readonly claudeTokenSaved: boolean;
+  readonly claudeProviderSaved?: boolean;
   readonly runner: ProcessRunner;
   readonly environment: Readonly<Record<string, string>>;
 }
@@ -28,6 +31,7 @@ export interface EngineLoginStateOptions {
 export async function engineLoginState(options: EngineLoginStateOptions): Promise<EngineLoginState> {
   return {
     claudeToken: options.claudeTokenSaved,
+    ...(options.claudeProviderSaved === true ? { claudeProvider: true } : {}),
     pi: piLoginState(options.folders.piAgent),
     gh: await ghLoggedIn(options),
   };
@@ -71,9 +75,11 @@ export function engineLoginReport(
   }[state.pi];
   return [
     "Engine logins of this Eva:",
-    state.claudeToken
-      ? "- Claude: token saved."
-      : `- Claude: no token yet. Run \`claude setup-token\`. Then ${claudeTokenHint}.`,
+    state.claudeProvider === true
+      ? "- Claude: provider key saved. Claude Code uses the provider in Settings > AI engines."
+      : state.claudeToken
+        ? "- Claude: token saved."
+        : `- Claude: no token yet. Run \`claude setup-token\`. Then ${claudeTokenHint}.`,
     pi,
     state.gh ? "- GitHub: logged in." : `- GitHub: not logged in. ${ghStep(folders, platform)}`,
   ];

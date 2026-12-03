@@ -135,6 +135,14 @@ describe("engineLoginReport", () => {
     expect(text).toContain("- GitHub: logged in.");
   });
 
+  test("a provider key shows as the Claude login, not as a token (#1215)", () => {
+    const text = engineLoginReport({ ...everything, claudeProvider: true }, folders, "run setup again", "linux").join(
+      "\n",
+    );
+    expect(text).toContain("- Claude: provider key saved.");
+    expect(text).not.toContain("token saved");
+  });
+
   test("each missing login says what to run", () => {
     const text = engineLoginReport(nothing, folders, "run setup again", "linux").join("\n");
     expect(text).toContain("- Claude: no token yet.");

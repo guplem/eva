@@ -222,6 +222,8 @@ export async function runSetup(given: SetupOptions): Promise<{ changedAfterStart
     engineLoginState({
       folders,
       claudeTokenSaved: claudeLoginSaved(),
+      claudeProviderSaved:
+        claudeProviderVariables(config().engines.claudeCode.provider, secrets().claudeProviderKey) !== null,
       runner: options.runner,
       environment: options.environment,
     });

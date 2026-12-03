@@ -37,6 +37,7 @@ describe("help links", () => {
 
   test("a card without help gets none", () => {
     expect(helpOfCard("vault-sync")).toBe("vault-sync");
+    expect(helpOfCard("claude-provider")).toBe("log-in-to-your-ai");
     expect(helpOfCard("appearance")).toBeNull();
     expect(helpOfCard(undefined)).toBeNull();
   });

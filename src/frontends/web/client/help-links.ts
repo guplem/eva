@@ -38,6 +38,7 @@ export type HelpTopic = keyof typeof helpTargets;
  */
 export const cardHelp: Readonly<Partial<Record<string, HelpTopic>>> = {
   "claude-code": "log-in-to-your-ai",
+  "claude-provider": "log-in-to-your-ai",
   pi: "log-in-to-your-ai",
   "vault-folder": "pick-your-vault",
   "vault-sync": "vault-sync",

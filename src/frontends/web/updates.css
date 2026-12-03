@@ -261,6 +261,16 @@ label.version-row {
     line-height: var(--touch-target);
   }
 
+  /* The row link lies all around a pull request number, so a tap that misses it opens the release. */
+  .release-changes a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    vertical-align: middle;
+  }
+
   /* The sheet scrolls already. A second scroll area inside it traps a finger. */
   .release-summary {
     max-height: none;

@@ -3811,6 +3811,9 @@ button.small {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* A heading can be a long vault path, as in the menu of a vault link: it wraps, so the menu stays narrow. */
+  max-width: 320px;
+  overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-2) var(--space-1);
   font-size: var(--text-sm);
   color: var(--muted);
@@ -3855,8 +3858,8 @@ button.small {
   overflow-y: auto;
 }
 
-/* A long press opens Eva's menu, so a phone shows no callout and selects no text. */
-[data-context-menu] {
+/* A long press opens Eva's menu, so a phone shows no callout and selects no text. A menu of some parts only, such as the vault links of an answer, leaves the rest of the text selectable. */
+[data-context-menu="true"] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -4133,10 +4136,20 @@ a.link-chip {
 
 /*
  * A long press shows the tooltip on a phone, so the phone shows no callout and selects no text there.
- * A link keeps the phone's own menu, which opens or copies it.
+ * A link keeps the phone's own menu, which opens or copies it. A vault link of an answer has Eva's menu instead.
  */
 @media (pointer: coarse) {
   [data-tooltip]:not(a[href], a[href] *) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /*
+   * A long press on a vault link opens Eva's menu. iOS starts its own text selection on selectable
+   * text when the callout is off, so the link is not selectable. Its menu copies the path instead.
+   */
+  [data-context-menu="a.vault-link"] .vault-link {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;

@@ -2107,6 +2107,98 @@ test("an answer links a vault path that exists, and leaves a missing one as code
   await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
 });
 
+test("a vault link shows its path in the tooltip, and its menu opens it in a new tab or copies the path (#1205)", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const body = page.locator(".message.answer").first().locator(".answer-body");
+  const link = body.getByRole("link", { name: "2027-trips.md" });
+  await expect(link).not.toHaveAttribute("title");
+  // A screen reader reads the path too, with no hover (#1205).
+  await expect(link).toHaveAttribute("aria-description", "Journal/2027-trips.md");
+  // The menu belongs to the links only: the rest of the answer stays selectable.
+  expect(await body.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
+  if (test.info().project.name === "desktop") {
+    await link.hover();
+    await expect(page.getByRole("tooltip")).toHaveText("Journal/2027-trips.md");
+  }
+
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await link.click({ button: "right" });
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Copy the path" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Journal/2027-trips.md");
+
+  // A long press on a phone opens the same menu, and its lift opens nothing.
+  const box = await link.boundingBox();
+  const at = { clientX: (box?.x ?? 0) + 5, clientY: (box?.y ?? 0) + 5, pointerType: "touch", bubbles: true };
+  await link.dispatchEvent("pointerdown", at);
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  // The menu shows the path, so the long press shows no tooltip over it.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await link.dispatchEvent("pointerup", at);
+  await link.dispatchEvent("click", at);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  const opened = context.waitForEvent("page");
+  await menu.getByRole("menuitem", { name: "Open in a new tab" }).click();
+  await expect(await opened).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  await link.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+});
+
+test("a vault link of a live answer keeps the browser's menu, and gets Eva's menu when the turn ends (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a live vault link");
+  await composer.press("Control+Enter");
+  // Each token of a live answer replaces its links, so a menu would close as soon as it opens.
+  const live = page.locator(".msg:has(.working) a.vault-link");
+  await expect(live).toHaveText("2027-trips.md");
+  const opened = await live.evaluate((link) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+    link.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(opened).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" })
+    .click();
+  const stored = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
+  await stored.click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" })).toBeVisible();
+});
+
+test("a vault link's menu closes when its link leaves the page, as when its path turns out missing (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const link = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
+  await link.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await expect(menu).toBeVisible();
+  await link.evaluate((element) => element.remove());
+  await expect(menu).toHaveCount(0);
+});
+
 test("a usage warning shows under the chat after its answer (issue #67)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

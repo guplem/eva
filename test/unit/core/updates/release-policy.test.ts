@@ -209,6 +209,13 @@ describe("changelog", () => {
     ]);
   });
 
+  test("a commit list opened by hand on GitHub still stays out of the changes", () => {
+    const notes =
+      "## New features\n\n- feat: voice notes (#7)\n\n<details open>\n<summary>Commits</summary>\n\n- feat: voice notes (abc1234)\n\n</details>\n";
+    const [entry] = changelogEntries([{ version: "1.1.0", notes }], "1.0.0");
+    expect(entry?.sections).toEqual([{ title: "New features", changes: [{ text: "Voice notes", pullRequest: 7 }] }]);
+  });
+
   test("a hand-written line keeps its first word and has no pull request", () => {
     const [entry] = changelogEntries([{ version: "1.0.0", notes: "* see the guide: it moved\n" }], "1.0.0");
     expect(entry?.sections).toEqual([

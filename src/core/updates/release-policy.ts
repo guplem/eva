@@ -99,6 +99,7 @@ function atLeast(newer: readonly NewerRelease[], allowed: string | null, require
 }
 
 const otherTitle = releaseNoteSections.at(-1)?.title ?? "";
+const openingDetails = new RegExp(`^${detailsStart.slice(0, -1)}[\\s>]`);
 
 /** The change lines of one release's notes, by section title, without their bullet. */
 function noteLines(notes: string): Map<string, string[]> {
@@ -107,8 +108,9 @@ function noteLines(notes: string): Map<string, string[]> {
   let inDetails = false;
   for (const raw of notes.split(/\r?\n/)) {
     const line = raw.trim();
-    // The commit list repeats the pull requests, too long for a phone message.
-    if (line.startsWith(detailsStart)) inDetails = true;
+    // The commit list repeats the pull requests, too long for a phone message. A person can open it on
+    // GitHub as `<details open>`, and it still repeats them.
+    if (openingDetails.test(line)) inDetails = true;
     if (inDetails) {
       if (line.endsWith(detailsEnd)) inDetails = false;
       continue;

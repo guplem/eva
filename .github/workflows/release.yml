@@ -59,9 +59,10 @@ jobs:
           fi
           # A start by hand has no event, so it asks. The run list can lag behind a run that just ended.
           for attempt in 1 2 3 4 5; do
+            # A failed call tries again too. After five tries, an empty answer releases nothing.
             conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Pull request checks" --event push \
-              --commit "$sha" --limit 1 --json conclusion --jq '.[0].conclusion')"
-            [ -n "$conclusion" ] && break
+              --commit "$sha" --limit 1 --json conclusion --jq '.[0].conclusion' || true)"
+            if [ -n "$conclusion" ] || [ "$attempt" = 5 ]; then break; fi
             sleep 15
           done
           if [ "$conclusion" != "success" ]; then

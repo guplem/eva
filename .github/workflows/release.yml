@@ -46,13 +46,24 @@ jobs:
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           sha="$(git rev-parse HEAD)"
-          # The run for the newer commit releases this commit too.
-          if [ -n "$TRIGGER_SHA" ] && [ "$TRIGGER_SHA" != "$sha" ]; then
-            echo "main moved on from $TRIGGER_SHA. The run for $sha releases it."
+          if [ -n "$TRIGGER_SHA" ]; then
+            # The run for the newer commit releases this commit too.
+            if [ "$TRIGGER_SHA" != "$sha" ]; then
+              echo "main moved on from $TRIGGER_SHA. The run for $sha releases it."
+              exit 0
+            fi
+            # The job's `if` already read that the checks on this commit passed. A second look through
+            # the API can find no run that just ended, and then a merge loses its release (#1213).
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Pull request checks" --event push \
-            --commit "$sha" --limit 1 --json conclusion --jq '.[0].conclusion')"
+          # A start by hand has no event, so it asks. The run list can lag behind a run that just ended.
+          for attempt in 1 2 3 4 5; do
+            conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Pull request checks" --event push \
+              --commit "$sha" --limit 1 --json conclusion --jq '.[0].conclusion')"
+            [ -n "$conclusion" ] && break
+            sleep 15
+          done
           if [ "$conclusion" != "success" ]; then
             echo "The checks on $sha did not pass (${conclusion:-no run}). Nothing to release."
             exit 0

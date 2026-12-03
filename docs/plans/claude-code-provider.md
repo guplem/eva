@@ -29,4 +29,9 @@ A person with a DeepSeek or OpenRouter API key runs Claude Code chats with that 
 
 ## Decisions
 
-(Filled after the gap review.)
+1. **All or nothing.** The config holds either no provider (null) or a base URL and three model names. The schema refuses a half provider. A provider with no key, or a key with no provider, is inactive: Claude Code uses the subscription as today. Settings says what is missing. Source: the issue ("Eva refuses an empty model name"), and a half environment would send the key to Anthropic.
+2. **Presets.** DeepSeek: the guide's values exactly (`deepseek-flash[1m]`, `deepseek-flash[1m]`, `deepseek-flash`). OpenRouter: the guide's values (`~anthropic/claude-opus-latest[1m]`, `~anthropic/claude-sonnet-latest[1m]`, `~anthropic/claude-haiku-latest`). The card says that OpenRouter guarantees only Anthropic models, and that the names are editable. #1217 can change them.
+3. **`eva setup`: no new question** (the person chose this). It counts a complete provider as a Claude Code login, and prints one line that points to Settings > AI engines.
+4. **The env token wins.** The bundled `claude` checks `ANTHROPIC_AUTH_TOKEN` before `CLAUDE_CODE_OAUTH_TOKEN` and the saved claude.ai login. #1217 confirms it with a real key.
+5. **Eva's effort stays.** Eva sets no `CLAUDE_CODE_EFFORT_LEVEL`: it would override the effort of each chat.
+6. **Two independent saves.** The page saves the provider with the settings update and the key with `SecretField`, as the Google card does. Under decision 1, a half save is inactive. Both need a restart.

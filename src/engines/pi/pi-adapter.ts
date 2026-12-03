@@ -38,6 +38,8 @@ import {
   type ModelAlias,
   type TurnRequest,
 } from "../../shared/engine-port.ts";
+// pi never uses a Claude login (AGENTS.md), and each shell command of pi gets pi's whole environment, in the sandbox too (#759).
+import { withoutClaudeLogin } from "../../shared/claude-provider.ts";
 import type { ContextPart, EngineContextInput } from "../../shared/chat-context.ts";
 import { wallRefusesCall } from "../../shared/path-area.ts";
 import type { EngineEventPayload, TaskState, TurnUsage } from "../../shared/events.ts";
@@ -998,11 +1000,3 @@ export const backgroundStartedNote =
 /** The line before the results of background subagents, in the new round of the model. */
 export const backgroundResultsPreamble =
   "(Eva: your background subagents ended. Their results follow. Go on with the task, and answer the person.)\n\n";
-
-/**
- * pi's environment with no Claude login. pi never uses one (AGENTS.md), and each shell command of
- * pi gets pi's whole environment, in the sandbox too (#759).
- */
-function withoutClaudeLogin(environment: Readonly<Record<string, string>>): Record<string, string> {
-  return Object.fromEntries(Object.entries(environment).filter(([name]) => name !== "CLAUDE_CODE_OAUTH_TOKEN"));
-}

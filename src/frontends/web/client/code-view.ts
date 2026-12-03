@@ -1,10 +1,10 @@
 /**
  * The formatted view of a file on the Files page (issue 308): Markdown as a page, JSON with its
- * indent, and code with its comments, strings, numbers and keywords apart from the rest. The
- * tokens are plain text, so React escapes them, and no file text ever becomes HTML.
+ * indent, a CSV file as a table (`table-view.ts`), and code with its comments, strings, numbers
+ * and keywords apart from the rest. The tokens are plain text, so React escapes them, and no file text ever becomes HTML.
  */
 
-export type FileView = "markdown" | "json" | "image" | "code" | "plain";
+export type FileView = "markdown" | "json" | "image" | "table" | "code" | "plain";
 
 export type TokenKind = "plain" | "comment" | "string" | "number" | "keyword" | "key" | "tag";
 
@@ -113,6 +113,7 @@ export function viewOf(path: string): FileView {
   if (extension === "md" || extension === "markdown") return "markdown";
   if (extension === "json") return "json";
   if (extension === "svg") return "image";
+  if (extension === "csv" || extension === "tsv") return "table";
   return extension in grammarOfExtension ? "code" : "plain";
 }
 

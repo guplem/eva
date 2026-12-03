@@ -17,6 +17,7 @@ import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
 import { readSendKeys } from "./send-key.ts";
 import {
+  caretAfterPick,
   insertMention,
   mentionNotes,
   mentionProjectOf,
@@ -170,7 +171,8 @@ export function useMentionPicker(
     // The box shows the new text on the next render, so the caret moves after it.
     requestAnimationFrame(() => {
       element.focus();
-      element.setSelectionRange(placed.caret, placed.caret);
+      const caret = caretAfterPick(element.value, placed);
+      if (caret !== null) element.setSelectionRange(caret, caret);
     });
   };
 

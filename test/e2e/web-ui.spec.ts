@@ -85,7 +85,12 @@ function projectCard(page: Page, name: RegExp): Locator {
  * both sizes. openList would race: the menu button of the page before can still show for a moment.
  */
 async function openProjects(page: Page): Promise<void> {
-  await page.getByRole("button", { name: projectsButton }).click();
+  const button = page.getByRole("button", { name: projectsButton });
+  await button.click();
+  // Projects reopens the page that the person left, such as a project (#1206). A tap on the open entry opens the list.
+  await expect(page).toHaveURL(/#\/projects(\/|$)/);
+  if (!page.url().endsWith("#/projects")) await button.click();
+  await expect(page).toHaveURL(/#\/projects$/);
   await expect(page.getByRole("navigation", { name: "Projects" })).toBeVisible();
 }
 
@@ -1681,7 +1686,31 @@ test("the address #/chat/<id> opens that Assistant chat, as a link from Telegram
   await openSettings(page);
   await page.getByRole("button", { name: "Chats" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(second);
-  expect(new URL(page.url()).hash).toBe("#/chats");
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, second)}$`));
+});
+
+test("each entry of the main navigation opens the page that the person last saw in it (#1206)", async ({ page }) => {
+  await logIn(page);
+  const first = await newAnsweredChat(page, "Chat to come back to");
+  await newAnsweredChat(page, "Newer chat");
+  await openList(page);
+  await page.locator(".sidebar .list-item", { hasText: first }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
+  await page.evaluate(() => (window.location.hash = "#/files/Notes"));
+
+  // Chats opens the chat that the person read, not the newest one.
+  await nav.getByRole("button", { name: /^Chats/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
+  await expect(page).toHaveURL(new RegExp(`#/chats/${await chatIdNamed(page, first)}$`));
+
+  // Files opens the folder that the person read. A tap on the open entry goes to its top.
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
+  await nav.getByRole("button", { name: /^Files/ }).click();
+  await expect(page).toHaveURL(/#\/files$/);
 });
 
 test("a half-written message shows on another device, live and after a reload (issue 652)", async ({
@@ -9247,8 +9276,9 @@ test("Files: an edit stays while the person goes to another folder or page, and 
   await file.getByRole("textbox").fill('{"theme":"light"}');
   await page.getByRole("navigation", { name: "Folder path" }).getByRole("link", { name: "Notes" }).click();
   await page.getByRole("button", { name: chatsButton }).click();
+  // Files opens the folder that the person left (#1206).
   await page.getByRole("button", { name: "Files", exact: true }).click();
-  await page.getByRole("list", { name: "Contents of Vault" }).getByRole("link", { name: "Notes" }).click();
+  await expect(page).toHaveURL(/#\/files\/Notes$/);
   await page
     .getByRole("list", { name: "Contents of Notes" })
     .getByRole("link", { name: /settings/ })
@@ -9259,6 +9289,97 @@ test("Files: an edit stays while the person goes to another folder or page, and 
   expect(saves).toBe(1);
   await expect(file.getByRole("alert")).toHaveCount(0);
   await expect(file.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+});
+
+test("Files: a CSV file shows as a table that sorts and filters, and its plain text stays one choice away (#1210)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/expenses.csv");
+  const file = page.getByRole("region", { name: "File text" });
+  const table = file.getByRole("table");
+  const column = (index: number): Promise<string[]> => table.locator(`tbody tr td:nth-child(${index})`).allInnerTexts();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(file.getByRole("status")).toHaveText("4 rows");
+  // A short cell stays on one line, and only a long cell wraps.
+  const heightOf = (name: string): Promise<number> =>
+    table.getByRole("cell", { name }).evaluate((cell) => cell.getBoundingClientRect().height);
+  expect(await heightOf("A return ticket for the weekend trip")).toBeGreaterThan(await heightOf("2025-07-10"));
+  await expect(table.getByRole("cell", { name: "2025-07-10" })).toHaveCSS("white-space", "pre");
+  // A quoted cell keeps its comma.
+  await expect(table.getByRole("cell", { name: "Corner bakery, north" })).toBeVisible();
+
+  // The amounts sort by value, and the header says the direction.
+  const amount = table.getByRole("columnheader", { name: "amount" });
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "ascending");
+  expect(await column(3)).toEqual(["-33.50", "-9", "-6.50", "474.00"]);
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "descending");
+  expect(await column(3)).toEqual(["474.00", "-6.50", "-9", "-33.50"]);
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "none");
+  expect(await column(3)).toEqual(["-6.50", "474.00", "-33.50", "-9"]);
+
+  // A filter keeps the rows that match, in any letter case.
+  await table.getByRole("searchbox", { name: "Filter category" }).fill("FOOD");
+  await expect(file.getByRole("status")).toHaveText("2 of 4 rows");
+  expect(await column(2)).toEqual(["Corner bakery, north", "Market"]);
+  await table.getByRole("searchbox", { name: "Filter shop" }).fill("train");
+  await expect(file.getByText("No row matches the filters.")).toBeVisible();
+  await file.getByRole("button", { name: "Clear the filters" }).click();
+  await expect(file.getByRole("status")).toHaveText("4 rows");
+
+  // The page never scrolls sideways: a wide table scrolls inside its own box.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (test.info().project.name === "phone") {
+    const box = file.locator(".files-table-scroll");
+    expect(await box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  }
+
+  await chooseFileAction(page, "Show plain text");
+  await expect(table).toHaveCount(0);
+  await expect(file.locator("pre")).toContainText('2025-07-01,"Corner bakery, north",-6.50,food');
+  await chooseFileAction(page, "Show formatted");
+  await expect(table).toBeVisible();
+
+  // Edit opens the text of the file, not the table. A sort never changes it: the rows keep the order of the file.
+  await amount.getByRole("button", { name: "amount" }).click();
+  await expect(amount).toHaveAttribute("aria-sort", "ascending");
+  await file.getByRole("button", { name: "Edit" }).click();
+  await expect(file.getByRole("textbox")).toHaveValue(
+    /^date,shop,amount,category,note\n2025-07-01,.*\n2025-07-03,.*\n2025-07-06,.*\n2025-07-10,.*\n$/,
+  );
+});
+
+test("Files: a long CSV table shows 200 rows and a button for more, and a broken one shows as plain text (#1210)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/readings.csv");
+  const file = page.getByRole("region", { name: "File text" });
+  const rows = file.getByRole("table").locator("tbody tr");
+  // The semicolon is the separator, and the comma is the decimal mark.
+  await expect(file.getByRole("table").getByRole("columnheader")).toHaveCount(2);
+  await expect(rows).toHaveCount(200);
+  await file.getByRole("button", { name: "Show 50 more rows" }).click();
+  await expect(rows).toHaveCount(250);
+  await expect(file.getByRole("button", { name: /more rows/ })).toHaveCount(0);
+  const reading = file.getByRole("table").getByRole("columnheader", { name: "reading" });
+  await reading.getByRole("button", { name: "reading" }).click();
+  await expect(rows.first().locator("td").nth(1)).toHaveText("0,5");
+
+  await page.goto("/#/files/Notes/broken.csv");
+  await expect(file.locator("pre")).toContainText('Milk,"no end');
+  await expect(file.getByRole("table")).toHaveCount(0);
+  await file.getByRole("button", { name: "More actions" }).click();
+  const menu = page.getByRole("menu", { name: "File actions" });
+  await expect(
+    menu
+      .getByRole("menuitem", { name: "Wrap long lines" })
+      .or(menu.getByRole("menuitem", { name: "Do not wrap long lines" })),
+  ).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Show plain text" })).toHaveCount(0);
 });
 
 test("Files: long lines wrap, and the More actions menu turns the wrap off and on (issue 484)", async ({ page }) => {

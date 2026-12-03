@@ -247,6 +247,17 @@ describe("the Claude login of the engines (#1215)", () => {
     expect(environment["ANTHROPIC_DEFAULT_HAIKU_MODEL"]).toBe("example-small");
   });
 
+  test("a machine's own Anthropic key never reaches the engines, and the provider sends an empty one", () => {
+    const processEnvironment = {
+      ANTHROPIC_API_KEY: "sk-ant-api-machine-key",
+      ANTHROPIC_BASE_URL: "https://other.example.com",
+    };
+    expect(engineEnvironment({ paths, processEnvironment }, {}, null)).not.toHaveProperty("ANTHROPIC_API_KEY");
+    const environment = engineEnvironment({ paths, processEnvironment }, secrets, provider);
+    expect(environment["ANTHROPIC_API_KEY"]).toBe("");
+    expect(environment["ANTHROPIC_BASE_URL"]).toBe("https://api.example.com/anthropic");
+  });
+
   test("a provider with no key leaves the subscription in use", () => {
     const environment = engineEnvironment(
       { paths, processEnvironment: {} },

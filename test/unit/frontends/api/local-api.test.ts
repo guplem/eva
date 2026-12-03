@@ -2780,8 +2780,7 @@ describe("updates and the vault sync", () => {
       {
         version: "9.1.0",
         publishedAt: null,
-        headline: "Voice notes.",
-        changes: "New features:\n• feat: voice notes (#7)",
+        sections: [{ title: "New features", changes: [{ text: "Voice notes", pullRequest: 7 }] }],
         installed: false,
       },
     ]);

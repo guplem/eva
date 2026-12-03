@@ -34,6 +34,11 @@ export function releasePage(version: string): string {
   return `https://github.com/${evaRepository}/releases/tag/v${version}`;
 }
 
+/** The GitHub page of one pull request of Eva. */
+export function pullRequestPage(number: number): string {
+  return `https://github.com/${evaRepository}/pull/${String(number)}`;
+}
+
 /** The newer releases, newest first, then the installed version. */
 export function versionRows(update: UpdateStatus, now: Date): VersionRow[] {
   const newer = update.releases.map((release) => ({

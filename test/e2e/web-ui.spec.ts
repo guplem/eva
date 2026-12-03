@@ -6585,11 +6585,13 @@ test("Settings: the changelog lists each release with its own changes", async ({
         {
           version: "0.3.0",
           publishedAt: null,
-          headline: "Voice notes.",
-          changes: "New features:\n• feat: voice notes (#7)",
+          sections: [
+            { title: "New features", changes: [{ text: "Voice notes", pullRequest: 7 }] },
+            { title: "Fixes and other changes", changes: [{ text: "A typo", pullRequest: null }] },
+          ],
           installed: false,
         },
-        { version: "0.2.0", publishedAt: null, headline: null, changes: "No listed changes.", installed: true },
+        { version: "0.2.0", publishedAt: null, sections: [], installed: true },
       ],
     });
   });
@@ -6605,30 +6607,37 @@ test("Settings: the changelog lists each release with its own changes", async ({
   await card.getByRole("button", { name: "Changelog" }).click();
   const dialog = page.getByRole("dialog", { name: "Changelog" });
   await expect(dialog).toContainText("v0.3.0");
-  await expect(dialog).toContainText("Voice notes.");
-  await expect(dialog.locator(".version-row", { hasText: "v0.2.0" })).toContainText("Installed");
+  // Every change shows at once, with no toggle to open (#1214).
+  await expect(dialog.getByRole("region", { name: "New features in v0.3.0" })).toContainText("Voice notes #7");
+  await expect(dialog.getByRole("region", { name: "Fixes and other changes in v0.3.0" })).toContainText("A typo");
+  await expect(dialog.getByText(/Every change in/)).toHaveCount(0);
+  const installedRow = dialog.locator(".version-row", { hasText: "v0.2.0" });
+  await expect(installedRow).toContainText("Installed");
+  await expect(installedRow).toContainText("No listed changes.");
   await expect(dialog.getByRole("link", { name: "v0.3.0" })).toHaveAttribute(
     "href",
     "https://github.com/guplem/eva/releases/tag/v0.3.0",
   );
-  // A tap on the headline, not only on the version, opens the release page.
+  // A tap on a change, not only on the version, opens the release page.
   await page.context().route("https://github.com/**", (route) => route.fulfill({ body: "release" }));
   const releaseTab = page.waitForEvent("popup");
-  // The link lies over the headline. A click on the row waits until the sheet stops, and its link may take the click.
+  // The link lies over the changes. A click on the row waits until the sheet stops, and its link may take the click.
   const row = dialog.locator(".version-row", { hasText: "v0.3.0" });
   // On a phone the sheet slides in. Boxes read while it moves put the click on the dialog, not the row.
   await restingBottom(dialog);
   const rowBox = await row.boundingBox();
-  const headlineBox = await row.getByText("Voice notes.").boundingBox();
-  if (rowBox === null || headlineBox === null) throw new Error("The release row is not on the screen.");
+  const changeBox = await row.getByText("A typo").boundingBox();
+  if (rowBox === null || changeBox === null) throw new Error("The release row is not on the screen.");
   await row.click({
-    position: { x: headlineBox.x - rowBox.x + 4, y: headlineBox.y - rowBox.y + headlineBox.height / 2 },
+    position: { x: changeBox.x - rowBox.x + 4, y: changeBox.y - rowBox.y + changeBox.height / 2 },
   });
   expect((await releaseTab).url()).toBe("https://github.com/guplem/eva/releases/tag/v0.3.0");
   await (await releaseTab).close();
-  // The changes toggle sits above the row link, so it still opens in place.
-  await dialog.getByText("Every change in v0.3.0").click();
-  await expect(dialog.getByText("feat: voice notes (#7)")).toBeVisible();
+  // The pull request number sits above the row link, so it opens that pull request.
+  const pullRequestTab = page.waitForEvent("popup");
+  await dialog.getByRole("link", { name: "Pull request #7, in a new tab" }).click();
+  expect((await pullRequestTab).url()).toBe("https://github.com/guplem/eva/pull/7");
+  await (await pullRequestTab).close();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Changelog" })).toBeFocused();

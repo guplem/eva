@@ -8,7 +8,7 @@ When a step says "run", type the command and press Enter.
 
 Create these accounts first, in your browser:
 
-1. **An AI subscription.** A Claude Pro or Max subscription at [claude.ai](https://claude.ai), an API key of DeepSeek or OpenRouter, or a login of another provider that pi supports, such as ChatGPT or GitHub Copilot.
+1. **An AI subscription or key.** A Claude Pro or Max subscription at [claude.ai](https://claude.ai), an API key of DeepSeek or OpenRouter, or a login of another provider that pi supports, such as ChatGPT or GitHub Copilot.
 2. **GitHub** at [github.com](https://github.com). Your vault, the private folder of your notes, lives there.
 3. **Telegram** on your phone. It is optional, but it is the easiest way to talk to Eva and to get her alerts. Without it, Eva's page can send you notifications: see [Notifications on a device](reference.md#notifications-on-a-device).
 4. **Tailscale** at [tailscale.com](https://tailscale.com) (free). It is optional: you need it only to open Eva's page from your phone or another computer.
@@ -54,7 +54,7 @@ In the terminal, a line that starts with `>` is a question: type the answer, or 
    - Type `1`, or press Enter, to answer steps 6 to 9 in the terminal.
    - Type `2` to finish on Eva's web page. Setup opens the Setup page in this computer's browser, and shows the steps to follow there. Then you can close the terminal.
 6. **Vault and GitHub.** Your time zone, the GitHub login, your vault, and other GitHub accounts that you trust, such as an organization. Eva trusts the account of her GitHub login already.
-7. **AI login.** The Claude token, or the pi login.
+7. **AI login.** The Claude token, or the pi login. A provider key for Claude Code is set on the page: setup shows where.
 8. **Telegram** (optional). Your bot.
 9. **Google and voice notes** (optional).
 
@@ -106,7 +106,7 @@ Or, in a terminal: run `claude setup-token` on any computer with a browser, such
 2. Press **Save the provider**.
 3. Paste the API key from the provider's page, and press **Save**. Then press **Restart Eva**.
 
-While the provider and its key are saved, Claude Code uses the provider instead of your Claude subscription. To use the subscription again, remove the key, and restart Eva. OpenRouter guarantees Claude Code only with Anthropic models. Another model can miss tools or images. `eva setup` asks nothing about a provider.
+While the provider and its key are saved, Claude Code uses the provider instead of your Claude subscription. To use the subscription again, remove the key, and restart Eva. OpenRouter guarantees Claude Code only with Anthropic models. Another model can miss tools or images. `eva setup` asks nothing about a provider. It shows where to set one.
 
 **pi**, for the subscription of another provider, such as ChatGPT or GitHub Copilot, or for an API key, such as an OpenRouter key. Log in from Eva's page, also on a phone:
 

@@ -8,6 +8,7 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import type { EngineName, EnginePort, McpServerSpec, WallRoots } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
+import type { ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
 import {
@@ -2760,7 +2761,8 @@ export class Eva {
 
   /** Each setup step, from the files as they are now: `eva setup` may have saved a step meanwhile. */
   setupProgress(): ProgressStep[] {
-    return this.progressWith(this.settings.saved().secrets, this.newEngines());
+    const { config, secrets } = this.settings.saved();
+    return this.progressWith(secrets, config.engines.claudeCode.provider, this.newEngines());
   }
 
   /**
@@ -2768,12 +2770,19 @@ export class Eva {
    * login decides. A token that only the files hold, or a new engine program, needs a restart first.
    */
   private chatBlocker(progress: readonly ProgressStep[]): ChatBlocker | null {
-    const running = chatBlocker(this.progressWith(this.options.secrets, []));
+    // The running engines got their provider at start too.
+    const running = chatBlocker(
+      this.progressWith(this.options.secrets, this.options.config.engines.claudeCode.provider, []),
+    );
     if (running !== "engine") return running;
     return chatBlocker(progress) === "engine" ? "engine" : "restart";
   }
 
-  private progressWith(secrets: EvaSecrets, newEngines: readonly EngineName[]): ProgressStep[] {
+  private progressWith(
+    secrets: EvaSecrets,
+    provider: ClaudeProvider | null,
+    newEngines: readonly EngineName[],
+  ): ProgressStep[] {
     const { config } = this.settings.saved();
     const secretsSet = {
       claudeOauthToken: secrets.claudeOauthToken !== undefined,
@@ -2786,7 +2795,7 @@ export class Eva {
     const folders = engineFolders(this.options.paths);
     const found = new Set([...this.options.engines.map((engine) => engine.name), ...newEngines]);
     const loggedIn = {
-      "claude-code": claudeCodeLoggedIn(secrets, config.engines.claudeCode.provider, folders.claude),
+      "claude-code": claudeCodeLoggedIn(secrets, provider, folders.claude),
       pi: piLoginState(folders.piAgent) === "ok",
     };
     return setupProgress({

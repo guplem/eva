@@ -536,6 +536,36 @@ describe("settings", () => {
     }
   });
 
+  test("a provider saved after the start needs a restart: the running engine has none (#1215)", () => {
+    writeFileSync(homePaths(home).secrets, JSON.stringify({ claudeProviderKey: "sk-example-running-key" }));
+    const running = new Eva({
+      paths: homePaths(home),
+      config: { ...defaultConfig, vaultPath: vault, timeZone: "UTC" },
+      secrets: { claudeProviderKey: "sk-example-running-key" },
+      engines: [new FakeEngine()],
+      runner: fakeGh(systemProcessRunner),
+      processEnvironment: gitEnvironment,
+      now: () => new Date(),
+      basePrompt: "Base.",
+    });
+    try {
+      expect(running.status().chatBlocker).toBe("engine");
+      running.updateSettings({
+        engines: {
+          claudeCode: {
+            provider: {
+              baseUrl: "https://api.example.com/anthropic",
+              models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+            },
+          },
+        },
+      });
+      expect(running.status().chatBlocker).toBe("restart");
+    } finally {
+      running.stop();
+    }
+  });
+
   test("a chat keeps working when the files lose the token that the running engine holds", () => {
     const running = new Eva({
       paths: homePaths(home),

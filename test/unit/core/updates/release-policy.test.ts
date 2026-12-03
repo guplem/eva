@@ -178,11 +178,48 @@ describe("changelog", () => {
       {
         version: "1.1.0",
         publishedAt: "2026-10-12T09:00:00Z",
-        headline: "Voice notes.",
-        changes: "New features:\n• feat: voice notes\n\nFixes and other changes:\n• fix: a typo",
+        sections: [
+          { title: "New features", changes: [{ text: "Voice notes", pullRequest: null }] },
+          { title: "Fixes and other changes", changes: [{ text: "A typo", pullRequest: null }] },
+        ],
         installed: false,
       },
-      { version: "1.0.0", publishedAt: null, headline: null, changes: "No listed changes.", installed: true },
+      { version: "1.0.0", publishedAt: null, sections: [], installed: true },
+    ]);
+  });
+
+  test("each pull request is one line with its number, and a breaking one comes first (#1214)", () => {
+    const notes = releaseNotes([
+      {
+        subject: "feat(web): add a Copy button",
+        body: "",
+        pullRequest: { number: 12, title: "feat(web): add a Copy button" },
+      },
+      { subject: "fix!: drop the old key", body: "", pullRequest: { number: 13, title: "fix!: drop the old key" } },
+      {
+        subject: "test: cover the button",
+        body: "",
+        pullRequest: { number: 12, title: "feat(web): add a Copy button" },
+      },
+    ]);
+    const [entry] = changelogEntries([{ version: "2.0.0", notes }], "1.0.0");
+    expect(entry?.sections).toEqual([
+      { title: "Breaking changes", changes: [{ text: "Drop the old key", pullRequest: 13 }] },
+      { title: "New features", changes: [{ text: "Add a Copy button", pullRequest: 12 }] },
+    ]);
+  });
+
+  test("a commit list opened by hand on GitHub still stays out of the changes", () => {
+    const notes =
+      "## New features\n\n- feat: voice notes (#7)\n\n<details open>\n<summary>Commits</summary>\n\n- feat: voice notes (abc1234)\n\n</details>\n";
+    const [entry] = changelogEntries([{ version: "1.1.0", notes }], "1.0.0");
+    expect(entry?.sections).toEqual([{ title: "New features", changes: [{ text: "Voice notes", pullRequest: 7 }] }]);
+  });
+
+  test("a hand-written line keeps its first word and has no pull request", () => {
+    const [entry] = changelogEntries([{ version: "1.0.0", notes: "* see the guide: it moved\n" }], "1.0.0");
+    expect(entry?.sections).toEqual([
+      { title: "Fixes and other changes", changes: [{ text: "See the guide: it moved", pullRequest: null }] },
     ]);
   });
 });

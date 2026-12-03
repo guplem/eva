@@ -23,6 +23,7 @@ import { Icon, type IconName } from "./icons.tsx";
 import { placeMenu, roomBelow, type MenuPlace, type Point } from "./menu-place.ts";
 import { clickAfterLiftMs, longPressMs, longPressSlop } from "./long-press.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
+import { menuOwnerOf } from "./menu-owner.ts";
 
 export interface MenuItem {
   readonly label: string;
@@ -354,7 +355,8 @@ export function useDismissOutside(
 
 /** The props that an element with a context menu takes. */
 export interface ContextMenuProps {
-  readonly "data-context-menu": true;
+  /** `true`, or the selector of the parts that open the menu. `menu-owner.ts` reads it. */
+  readonly "data-context-menu": true | string;
   readonly onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   readonly onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -363,13 +365,19 @@ export interface ContextMenuProps {
   readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
 }
 
+/** A menu whose items depend on the part that opened it, such as one link of an answer. */
+type ForOpener<T> = T | ((opener: HTMLElement) => T);
+
 /**
  * Gives an element a context menu. Spread `props` on the element, and draw `menu` next to it.
  * A right click, the menu key, Shift+F10 and a long press open it.
+ * `only` limits the menu to the parts that match a selector, such as the vault links of an answer
+ * that is HTML text. The part becomes the opener, and the rest of the element keeps the browser's menu.
  */
 export function useContextMenu(
-  items: readonly MenuItem[],
-  label: string,
+  items: ForOpener<readonly MenuItem[]>,
+  label: ForOpener<string>,
+  { only }: { readonly only?: string } = {},
 ): { readonly props: ContextMenuProps; readonly menu: ReactElement | null } {
   const [opened, setOpened] = useState<{ readonly at: Point; readonly opener: HTMLElement } | null>(null);
   const press = useRef<{ readonly at: Point; readonly timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -386,15 +394,25 @@ export function useContextMenu(
 
   const open = (at: Point, opener: HTMLElement): void => {
     stopPress();
+    // The timer of a long press keeps the element of the press, which a new render can replace.
+    if (!opener.isConnected) return;
     setOpened({ at, opener });
   };
 
+  /** The element that opens the menu: the element itself, or its part that matches `only`. */
+  const openerOf = (event: ReactMouseEvent<HTMLElement>): HTMLElement | null => {
+    if (only === undefined) return event.currentTarget;
+    const part = event.target instanceof Element ? event.target.closest(only) : null;
+    return part instanceof HTMLElement && event.currentTarget.contains(part) ? part : null;
+  };
+
   const props: ContextMenuProps = {
-    "data-context-menu": true,
+    "data-context-menu": only ?? true,
     onContextMenu: (event) => {
       // A row inside a folder column has its own menu, so the column leaves the press to it.
       if (innerOwnsMenu(event)) return;
-      if (keepsBrowserMenu(event)) {
+      const opener = openerOf(event);
+      if (opener === null || keepsBrowserMenu(event, opener)) {
         // The browser shows its own menu, so the timer of a long press must not open Eva's over it.
         stopPress();
         return;
@@ -402,7 +420,6 @@ export function useContextMenu(
       event.preventDefault();
       // A long press on Android sends this event before the timer ends, and the lift still ends in a click.
       if (press.current !== null) longPressed.current = true;
-      const opener = event.currentTarget;
       // The menu key and Shift+F10 give no pointer place, so the menu opens under the element.
       if (event.clientX === 0 && event.clientY === 0) {
         const box = opener.getBoundingClientRect();
@@ -417,7 +434,8 @@ export function useContextMenu(
       // Android sends a contextmenu event on a long press. Safari on an iPhone sends none, so a timer opens it.
       if (event.pointerType !== "touch" || inInnerDialog(event)) return;
       stopPress();
-      const opener = event.currentTarget;
+      const opener = openerOf(event);
+      if (opener === null) return;
       const at = { x: event.clientX, y: event.clientY };
       press.current = {
         at,
@@ -452,13 +470,13 @@ export function useContextMenu(
   const menu =
     opened === null ? null : (
       <ContextMenu
-        items={items}
-        label={label}
+        items={typeof items === "function" ? items(opened.opener) : items}
+        label={typeof label === "function" ? label(opened.opener) : label}
         at={opened.at}
         opener={opened.opener}
         onClose={(refocus) => {
           setOpened(null);
-          if (refocus) opened.opener.focus();
+          if (refocus && opened.opener.isConnected) opened.opener.focus();
         }}
       />
     );
@@ -469,7 +487,7 @@ export function useContextMenu(
 function innerOwnsMenu(event: ReactMouseEvent<HTMLElement> | ReactPointerEvent<HTMLElement>): boolean {
   // React sends the events of a portal, such as an open menu, through the element that draws it.
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return true;
-  const owner = event.target instanceof Element ? event.target.closest("[data-context-menu]") : null;
+  const owner = event.target instanceof Element ? menuOwnerOf(event.target) : null;
   return owner !== null && owner !== event.currentTarget;
 }
 
@@ -486,8 +504,7 @@ function inInnerDialog(event: ReactMouseEvent<HTMLElement> | ReactPointerEvent<H
  * A link or a selected text inside the element keeps the browser's menu, so the person can open the
  * link or copy a part of its text.
  */
-function keepsBrowserMenu(event: ReactMouseEvent<HTMLElement>): boolean {
-  const opener = event.currentTarget;
+function keepsBrowserMenu(event: ReactMouseEvent<HTMLElement>, opener: HTMLElement): boolean {
   if (inInnerDialog(event)) return true;
   const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
   if (link !== null && link !== opener && opener.contains(link)) return true;
@@ -525,9 +542,16 @@ function ContextMenu({
       }
     };
     const onResize = (): void => close.current(false);
+    // Any menu closes when its element leaves the page, such as a vault link of an answer that lost
+    // its link, or a row that a refresh removed. The menu would float at an old place and act on an old element.
+    const gone = new MutationObserver(() => {
+      if (!opener.isConnected) close.current(false);
+    });
+    gone.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
     return () => {
+      gone.disconnect();
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };
@@ -548,7 +572,8 @@ function ContextMenu({
       className="context-menu"
       listRef={list}
       // Not "visibility: hidden": the list takes the focus before the measure, and a hidden button cannot.
-      style={place === null ? { opacity: 0, left: at.x, top: at.y } : { left: place.left, top: place.top }}
+      // The measure is at the left edge: near the right edge, the screen would squeeze a menu with a long heading.
+      style={place === null ? { opacity: 0, left: 0, top: 0 } : { left: place.left, top: place.top }}
       onClose={(refocus) => {
         onClose(refocus);
         // An item that opens a page moves no focus itself, so the focus goes back to the element that opened the menu.

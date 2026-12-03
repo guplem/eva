@@ -2107,6 +2107,98 @@ test("an answer links a vault path that exists, and leaves a missing one as code
   await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
 });
 
+test("a vault link shows its path in the tooltip, and its menu opens it in a new tab or copies the path (#1205)", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const body = page.locator(".message.answer").first().locator(".answer-body");
+  const link = body.getByRole("link", { name: "2027-trips.md" });
+  await expect(link).not.toHaveAttribute("title");
+  // A screen reader reads the path too, with no hover (#1205).
+  await expect(link).toHaveAttribute("aria-description", "Journal/2027-trips.md");
+  // The menu belongs to the links only: the rest of the answer stays selectable.
+  expect(await body.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
+  if (test.info().project.name === "desktop") {
+    await link.hover();
+    await expect(page.getByRole("tooltip")).toHaveText("Journal/2027-trips.md");
+  }
+
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await link.click({ button: "right" });
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Copy the path" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Journal/2027-trips.md");
+
+  // A long press on a phone opens the same menu, and its lift opens nothing.
+  const box = await link.boundingBox();
+  const at = { clientX: (box?.x ?? 0) + 5, clientY: (box?.y ?? 0) + 5, pointerType: "touch", bubbles: true };
+  await link.dispatchEvent("pointerdown", at);
+  await expect(menu.getByRole("group", { name: "Journal/2027-trips.md" })).toBeVisible();
+  // The menu shows the path, so the long press shows no tooltip over it.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await link.dispatchEvent("pointerup", at);
+  await link.dispatchEvent("click", at);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  const opened = context.waitForEvent("page");
+  await menu.getByRole("menuitem", { name: "Open in a new tab" }).click();
+  await expect(await opened).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+  await expect(page).not.toHaveURL(/#\/files\//);
+
+  await link.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(/#\/files\/Journal\/2027-trips\.md$/);
+});
+
+test("a vault link of a live answer keeps the browser's menu, and gets Eva's menu when the turn ends (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a live vault link");
+  await composer.press("Control+Enter");
+  // Each token of a live answer replaces its links, so a menu would close as soon as it opens.
+  const live = page.locator(".msg:has(.working) a.vault-link");
+  await expect(live).toHaveText("2027-trips.md");
+  const opened = await live.evaluate((link) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+    link.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(opened).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" })
+    .click();
+  const stored = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
+  await stored.click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" })).toBeVisible();
+});
+
+test("a vault link's menu closes when its link leaves the page, as when its path turns out missing (#1205)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("point at the journal");
+  await composer.press("Control+Enter");
+  const link = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
+  await link.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" });
+  await expect(menu).toBeVisible();
+  await link.evaluate((element) => element.remove());
+  await expect(menu).toHaveCount(0);
+});
+
 test("a usage warning shows under the chat after its answer (issue #67)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
@@ -6493,11 +6585,13 @@ test("Settings: the changelog lists each release with its own changes", async ({
         {
           version: "0.3.0",
           publishedAt: null,
-          headline: "Voice notes.",
-          changes: "New features:\n• feat: voice notes (#7)",
+          sections: [
+            { title: "New features", changes: [{ text: "Voice notes", pullRequest: 7 }] },
+            { title: "Fixes and other changes", changes: [{ text: "A typo", pullRequest: null }] },
+          ],
           installed: false,
         },
-        { version: "0.2.0", publishedAt: null, headline: null, changes: "No listed changes.", installed: true },
+        { version: "0.2.0", publishedAt: null, sections: [], installed: true },
       ],
     });
   });
@@ -6513,30 +6607,37 @@ test("Settings: the changelog lists each release with its own changes", async ({
   await card.getByRole("button", { name: "Changelog" }).click();
   const dialog = page.getByRole("dialog", { name: "Changelog" });
   await expect(dialog).toContainText("v0.3.0");
-  await expect(dialog).toContainText("Voice notes.");
-  await expect(dialog.locator(".version-row", { hasText: "v0.2.0" })).toContainText("Installed");
+  // Every change shows at once, with no toggle to open (#1214).
+  await expect(dialog.getByRole("region", { name: "New features in v0.3.0" })).toContainText("Voice notes #7");
+  await expect(dialog.getByRole("region", { name: "Fixes and other changes in v0.3.0" })).toContainText("A typo");
+  await expect(dialog.getByText(/Every change in/)).toHaveCount(0);
+  const installedRow = dialog.locator(".version-row", { hasText: "v0.2.0" });
+  await expect(installedRow).toContainText("Installed");
+  await expect(installedRow).toContainText("No listed changes.");
   await expect(dialog.getByRole("link", { name: "v0.3.0" })).toHaveAttribute(
     "href",
     "https://github.com/guplem/eva/releases/tag/v0.3.0",
   );
-  // A tap on the headline, not only on the version, opens the release page.
+  // A tap on a change, not only on the version, opens the release page.
   await page.context().route("https://github.com/**", (route) => route.fulfill({ body: "release" }));
   const releaseTab = page.waitForEvent("popup");
-  // The link lies over the headline. A click on the row waits until the sheet stops, and its link may take the click.
+  // The link lies over the changes. A click on the row waits until the sheet stops, and its link may take the click.
   const row = dialog.locator(".version-row", { hasText: "v0.3.0" });
   // On a phone the sheet slides in. Boxes read while it moves put the click on the dialog, not the row.
   await restingBottom(dialog);
   const rowBox = await row.boundingBox();
-  const headlineBox = await row.getByText("Voice notes.").boundingBox();
-  if (rowBox === null || headlineBox === null) throw new Error("The release row is not on the screen.");
+  const changeBox = await row.getByText("A typo").boundingBox();
+  if (rowBox === null || changeBox === null) throw new Error("The release row is not on the screen.");
   await row.click({
-    position: { x: headlineBox.x - rowBox.x + 4, y: headlineBox.y - rowBox.y + headlineBox.height / 2 },
+    position: { x: changeBox.x - rowBox.x + 4, y: changeBox.y - rowBox.y + changeBox.height / 2 },
   });
   expect((await releaseTab).url()).toBe("https://github.com/guplem/eva/releases/tag/v0.3.0");
   await (await releaseTab).close();
-  // The changes toggle sits above the row link, so it still opens in place.
-  await dialog.getByText("Every change in v0.3.0").click();
-  await expect(dialog.getByText("feat: voice notes (#7)")).toBeVisible();
+  // The pull request number sits above the row link, so it opens that pull request.
+  const pullRequestTab = page.waitForEvent("popup");
+  await dialog.getByRole("link", { name: "Pull request #7, in a new tab" }).click();
+  expect((await pullRequestTab).url()).toBe("https://github.com/guplem/eva/pull/7");
+  await (await pullRequestTab).close();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Changelog" })).toBeFocused();

@@ -133,7 +133,8 @@ export function UpdateVersionDialog(props: {
 export function VersionRowText(props: {
   version: string;
   day: string;
-  headline: string;
+  /** The first change, or none when the row lists its changes below. */
+  headline?: string;
   /** The page that a tap on the row opens, or none when a tap picks the row. */
   href?: string;
 }): ReactElement {
@@ -154,7 +155,7 @@ export function VersionRowText(props: {
         </a>
       )}
       <span className="version-day">{props.day}</span>
-      <span className="version-headline">{props.headline}</span>
+      {props.headline !== undefined && <span className="version-headline">{props.headline}</span>}
     </>
   );
 }

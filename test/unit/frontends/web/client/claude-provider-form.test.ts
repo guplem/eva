@@ -25,6 +25,8 @@ describe("the provider form of Claude Code (#1215)", () => {
     expect(providerFromTexts({ ...providerTexts(provider), opus: " example-large " })).toEqual({ ok: true, provider });
     expect(providerFromTexts(providerTexts(null))).toEqual({ ok: true, provider: null });
     expect(providerFromTexts({ ...providerTexts(provider), haiku: " " })).toEqual({ ok: false });
+    // The key goes to this address, so plain http does not save.
+    expect(providerFromTexts({ ...providerTexts(provider), baseUrl: "http://api.example.com" })).toEqual({ ok: false });
   });
 
   test("the status says which login Claude Code uses", () => {

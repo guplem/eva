@@ -472,7 +472,7 @@ function ClaudeProviderCard({ context }: { readonly context: SettingsContext }):
       <p className="field-hint">
         {parsed.ok
           ? "Subagents use the Fast model. Empty every field to remove the provider."
-          : "Fill the web address and every model, or empty every field to remove the provider."}
+          : "Fill the web address, with https://, and every model. Or empty every field to remove the provider."}
       </p>
       <div className="button-row">
         <SaveButton className="primary" disabled={!changed || !parsed.ok} onSave={save}>

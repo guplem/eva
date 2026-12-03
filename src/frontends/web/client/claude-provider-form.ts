@@ -26,6 +26,8 @@ export function providerFromTexts(
   const values = [trimmed.baseUrl, ...modelAliases.map((model) => trimmed[model])];
   if (values.every((value) => value === "")) return { ok: true, provider: null };
   if (values.some((value) => value === "")) return { ok: false };
+  // The key goes to this address with each request, so it needs https, as the server checks too.
+  if (!trimmed.baseUrl.startsWith("https://")) return { ok: false };
   return {
     ok: true,
     provider: {

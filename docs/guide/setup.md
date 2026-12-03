@@ -102,7 +102,7 @@ Or, in a terminal: run `claude setup-token` on any computer with a browser, such
 
 **Claude Code with another provider**, for the API key of a provider with an Anthropic-compatible endpoint, such as DeepSeek or OpenRouter. Set it up from Eva's page, also on a phone:
 
-1. Open **AI engines** in Settings. Under **Claude Code with another provider**, press **DeepSeek** or **OpenRouter**. Eva fills the web address and the model of each tier from the provider's own guide. For another provider, type them.
+1. Open **AI engines** in Settings. Under **Claude Code with another provider**, press **DeepSeek** or **OpenRouter**. Eva fills the web address and the model of each tier from the provider's own guide. For another provider, type them. The web address starts with `https://`.
 2. Press **Save the provider**.
 3. Paste the API key from the provider's page, and press **Save**. Then press **Restart Eva**.
 

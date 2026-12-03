@@ -8110,28 +8110,35 @@ test("Settings: Claude Code logs in from the page, with a pasted code", async ({
 
 test("Settings: Claude Code takes a provider from a preset, and uses it with its key (#1215)", async ({ page }) => {
   await logIn(page);
-  await openSettings(page, "AI engines");
-  const card = page.getByRole("region", { name: "Claude Code with another provider" });
-  await card.getByRole("button", { name: "DeepSeek" }).click();
-  await expect(card.getByLabel("Web address")).toHaveValue("https://api.deepseek.com/anthropic");
-  await expect(card.getByLabel("Fast model")).toHaveValue("deepseek-flash");
-  // A half provider would send the key to Anthropic, so the page does not save it.
-  await card.getByLabel("Smart model").fill("");
-  await expect(card.getByRole("button", { name: "Save the provider", exact: true })).toBeDisabled();
-  await card.getByRole("button", { name: "DeepSeek" }).click();
-  await card.getByRole("button", { name: "Save the provider", exact: true }).click();
-  await expect(card.getByText("The provider has no key yet")).toBeVisible();
-  await card.getByLabel("provider API key", { exact: true }).fill("sk-example-provider-key");
-  await card.getByRole("button", { name: "Save the provider API key" }).click();
-  await expect(card.getByText("Claude Code uses the provider at https://api.deepseek.com/anthropic")).toBeVisible();
-  // The demo server is shared: leave no provider for the next test.
-  page.once("dialog", (dialog) => void dialog.accept());
-  await card.getByRole("button", { name: "Remove the provider API key" }).click();
-  await expect(card.getByText("The provider has no key yet")).toBeVisible();
-  for (const field of ["Web address", "Smart model", "Balanced model", "Fast model"])
-    await card.getByLabel(field).fill("");
-  await card.getByRole("button", { name: "Save the provider", exact: true }).click();
-  await expect(card.getByText("The provider has no key yet")).toBeHidden();
+  try {
+    await openSettings(page, "AI engines");
+    const card = page.getByRole("region", { name: "Claude Code with another provider" });
+    await card.getByRole("button", { name: "DeepSeek" }).click();
+    await expect(card.getByLabel("Web address")).toHaveValue("https://api.deepseek.com/anthropic");
+    await expect(card.getByLabel("Fast model")).toHaveValue("deepseek-flash");
+    // Other empties the fields for the person's own provider.
+    await card.getByRole("button", { name: "Other" }).click();
+    await expect(card.getByLabel("Web address")).toHaveValue("");
+    await card.getByRole("button", { name: "DeepSeek" }).click();
+    // A half provider would send the key to Anthropic, so the page does not save it.
+    await card.getByLabel("Smart model").fill("");
+    await expect(card.getByRole("button", { name: "Save the provider", exact: true })).toBeDisabled();
+    await card.getByRole("button", { name: "DeepSeek" }).click();
+    await card.getByRole("button", { name: "Save the provider", exact: true }).click();
+    await expect(card.getByText("The provider has no key yet")).toBeVisible();
+    await card.getByLabel("provider API key", { exact: true }).fill("sk-example-provider-key");
+    await card.getByRole("button", { name: "Save the provider API key" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Press Restart Eva" }).first()).toBeVisible();
+    await expect(card.getByText("Claude Code uses the provider at https://api.deepseek.com/anthropic")).toBeVisible();
+    // The Claude Code card says that its login waits.
+    await expect(
+      page.getByRole("region", { name: "Claude Code", exact: true }).getByText("not this login"),
+    ).toBeVisible();
+  } finally {
+    // The demo server is shared: leave no provider for the next test, also after a failure.
+    await page.request.delete("/api/secrets/claudeProviderKey");
+    await page.request.put("/api/settings", { data: { engines: { claudeCode: { provider: null } } } });
+  }
 });
 
 test("Settings: pi logs in from the page with an API key, and the key goes only to pi (#811)", async ({ page }) => {

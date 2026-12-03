@@ -310,6 +310,12 @@ function StepBody({
       return (
         <>
           <ClaudeCodeCard context={context} />
+          <button
+            className="link-button"
+            onClick={() => context.navigate({ section: "engines", item: "claude-provider" })}
+          >
+            Use a DeepSeek or OpenRouter key with Claude Code
+          </button>
           <button className="link-button" onClick={() => context.navigate({ section: "engines", item: "pi" })}>
             Use another provider with pi instead
           </button>

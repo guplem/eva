@@ -194,6 +194,9 @@ function AnswerTimeoutsCard({ context }: { readonly context: SettingsContext }):
 /** A Claude subscription logs in with a token from `claude setup-token`, which Eva can run for the page. */
 export function ClaudeCodeCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const saved = context.settings.secretsSet.claudeOauthToken;
+  // The provider wins over the subscription while both are saved (#1215).
+  const providerInUse =
+    context.settings.config.engines.claudeCode.provider !== null && context.settings.secretsSet.claudeProviderKey;
   const installed = found(context, "claude-code");
   const [terminalSteps, setTerminalSteps] = useState(false);
   const [loggingInAgain, setLoggingInAgain] = useState(false);
@@ -207,6 +210,12 @@ export function ClaudeCodeCard({ context }: { readonly context: SettingsContext 
       description="Use your Claude subscription. Eva never uses an Anthropic API key."
       aside={<StatusPill state={!installed || (!saved && engineMissing) ? "missing" : saved ? "done" : "optional"} />}
     >
+      {providerInUse && (
+        <div className="callout">
+          Claude Code uses the provider of the card Claude Code with another provider, not this login. Its Test tests
+          the provider.
+        </div>
+      )}
       {children}
     </Card>
   );
@@ -404,7 +413,8 @@ function ClaudeProviderCard({ context }: { readonly context: SettingsContext }):
     if (!parsed.ok) return false;
     return context.saveNow({ engines: { claudeCode: { provider: parsed.provider } } });
   };
-  useLeaveGuard(changed && parsed.ok, save);
+  // A half provider cannot save, but its typed text still asks before it goes.
+  useLeaveGuard(changed, parsed.ok ? save : null);
   const preset = claudeProviderPresets.find((one) => sameTexts(texts, providerTexts(one.provider)));
   const status = claudeProviderStatus(saved, keySaved);
   return (
@@ -425,7 +435,8 @@ function ClaudeProviderCard({ context }: { readonly context: SettingsContext }):
         hint="A provider fills the fields with the values of its own guide. You can change each one."
         onChange={(id) => {
           const chosen = claudeProviderPresets.find((one) => one.id === id);
-          if (chosen !== undefined) setTexts(providerTexts(chosen.provider));
+          // Other empties the fields for the person's own provider.
+          setTexts(providerTexts(chosen?.provider ?? null));
         }}
       />
       {preset?.id === "openrouter" && (
@@ -472,7 +483,8 @@ function ClaudeProviderCard({ context }: { readonly context: SettingsContext }):
         label="provider API key"
         saved={keySaved}
         help="The API key from the provider's page. It stays on this machine, never in your vault."
-        check="claude-code"
+        // The Test runs Claude Code: with no provider saved, it would test the subscription instead.
+        {...(saved === null ? {} : { check: "claude-code" })}
         onChanged={(note) => reloadAfterSave(context, note)}
       />
     </Card>

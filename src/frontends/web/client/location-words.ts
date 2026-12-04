@@ -4,6 +4,9 @@ import type { CurrentPlaceView } from "./api.ts";
 /** Where this device keeps the person's choice. Only this browser reads it. */
 export const shareLocationKey = "eva-share-location";
 
+/** The event of this tab when Eva saved this device's point, so the card and the chip load it. */
+export const locationSentEvent = "eva-location-sent";
+
 /** How often an open web app asks the browser for its location. */
 export const shareEveryMs = 15 * 60_000;
 
@@ -23,6 +26,26 @@ export function placeWords(place: CurrentPlaceView | null, now: Date): string {
   }
   const from = place.source === "telegram" ? "Telegram" : "this web app";
   return `Eva knows your location from ${from}, ${ago(place.at, now)}.`;
+}
+
+/** How old a point is, short enough for a chip. */
+function shortAgo(at: string, now: Date): string {
+  const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(at)) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${String(minutes)} min ago`;
+  return `${String(Math.round(minutes / 60))} h ago`;
+}
+
+/** The home page's location chip (#1232): where the person is, and how old that is. Null hides it. */
+export function placeChip(
+  place: CurrentPlaceView | null,
+  nearHome: boolean | null,
+  now: Date,
+): { readonly where: string; readonly age: string } | null {
+  if (place === null) return null;
+  if (place.source === "home" || place.at === null) return { where: "Home place", age: "no recent location" };
+  const where = nearHome === null ? "Location shared" : nearHome ? "At home" : "Away from home";
+  return { where, age: shortAgo(place.at, now) };
 }
 
 /** Reads the choice of this browser. A blocked storage reads as no. */

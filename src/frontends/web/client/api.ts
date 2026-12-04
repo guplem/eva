@@ -532,7 +532,8 @@ export const api = {
     request("PUT", "/api/assistant-rules", { version, text }),
   restoreAssistantRules: (version: string, backup: boolean): Promise<RestoredRules> =>
     request("POST", "/api/assistant-rules/restore", { version, backup }),
-  currentPlace: (): Promise<{ place: CurrentPlaceView | null; isHub: boolean }> => request("GET", "/api/location"),
+  currentPlace: (): Promise<{ place: CurrentPlaceView | null; isHub: boolean; nearHome: boolean | null }> =>
+    request("GET", "/api/location"),
   sendLocation: (
     latitude: number,
     longitude: number,

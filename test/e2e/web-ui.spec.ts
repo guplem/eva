@@ -7991,6 +7991,29 @@ test("Settings: an old link to the Access page opens the card at its new place (
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
 });
 
+test("Home: the location chip says where the person is, and opens the location card (#1232)", async ({ page }) => {
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const greeting = page.locator(".day-panel .day-greeting");
+  await expect(greeting).toBeVisible();
+  // The demo knows no location, so the home page shows no chip.
+  await expect(greeting.getByRole("link", { name: /Your location/ })).toHaveCount(0);
+
+  const at = new Date(Date.now() - 12 * 60_000).toISOString();
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: 20, source: "telegram", at };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: true } })
+      : route.fallback(),
+  );
+  await page.reload();
+  const chip = page.locator(".day-panel .day-greeting").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^At home\s*· 12 min ago$/);
+  await chip.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
+  await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
 test("Settings: a first location that fails ends the wait and says why (issue 1072)", async ({ page }) => {
   await page.addInitScript(() => {
     const holder = window as unknown as { findsPoint?: boolean; askedWith?: PositionOptions | undefined };

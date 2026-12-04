@@ -71,6 +71,7 @@ const designIcons: readonly IconName[] = [
   "star",
   "bookmark",
   "pin",
+  "place",
   "command",
   "wand",
   "clipboard",

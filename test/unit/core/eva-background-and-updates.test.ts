@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Eva, type EvaOptions } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../src/shared/process-runner.ts";
+import { isEvaError } from "../../../src/shared/errors.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
 import { ghInstallRunner, serveGhRelease } from "../../support/fake-gh-release.ts";
 import { gitEnvironment } from "../../support/git-sandbox.ts";
@@ -516,7 +517,7 @@ describe("Eva", () => {
         if (path === "/ffmpeg") return Response.json(release("ffmpeg-master-latest-linux64-gpl.tar.xz"));
         // whisper.cpp: the list of its recent releases, as GitHub gives it.
         if (path === "/whisper") return Response.json([release("whisper-bin-ubuntu-x64.tar.gz")]);
-        if (path === "/model") return new Response(model);
+        if (path.startsWith("/models/")) return new Response(model);
         return new Response(archive);
       },
     });
@@ -556,7 +557,7 @@ describe("Eva", () => {
           arch: "x64",
           ffmpegReleaseUrl: `${base}/ffmpeg`,
           whisperReleaseUrl: `${base}/whisper`,
-          voiceModelUrl: `${base}/model`,
+          voiceModelSource: `${base}/models`,
           voiceModelSha256: createHash("sha256").update(model).digest("hex"),
         },
       });
@@ -671,10 +672,53 @@ describe("Eva", () => {
     expect(instance.updateEngine()).toBeNull();
   });
 
-  test("voice notes stay off until a whisper model is configured", () => {
-    expect(start(new FakeEngine()).transcribe).toBeNull();
+  test("a voice model chosen in Settings downloads, then the next note uses it with no restart (#1236)", async () => {
+    const model = new TextEncoder().encode("a pretend small model");
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(model) });
+    const whisperModels: string[] = [];
+    const runner: ProcessRunner = {
+      run: (command, options) => {
+        if (command[0] === "ffmpeg") return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+        if (command[0] !== "whisper-cli") return systemProcessRunner.run(command, options);
+        whisperModels.push(command[command.indexOf("--model") + 1] ?? "");
+        return Promise.resolve({ exitCode: 0, stdout: "Buy milk.", stderr: "" });
+      },
+    };
+    try {
+      const instance = start(
+        new FakeEngine(),
+        {},
+        {
+          runner,
+          toolInstall: {
+            voiceModelSource: `http://127.0.0.1:${String(server.port)}`,
+            voiceModelSha256: createHash("sha256").update(model).digest("hex"),
+          },
+        },
+      );
+      expect(instance.status().voiceNotes).toBe(false);
+      expect(instance.voiceModels.choose("small").ok).toBe(true);
+      await instance.voiceModels.idle();
+      const chosen = join(home, "voice", "ggml-small-q5_1.bin");
+      expect(readFileSync(chosen, "utf8")).toBe("a pretend small model");
+      expect(instance.voiceModels.list().models[1]).toMatchObject({ id: "small", onDisk: true, inUse: true });
+      const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as { voice: { modelPath: string } };
+      expect(saved.voice.modelPath).toBe(chosen);
+      expect(instance.status().voiceNotes).toBe(true);
+      expect(await instance.transcribe(new Uint8Array([1]))).toBe("Buy milk.");
+      expect(whisperModels).toEqual([chosen]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("voice notes stay off until a whisper model is configured", async () => {
+    const off = start(new FakeEngine());
+    expect(off.status().voiceNotes).toBe(false);
+    const refused = await off.transcribe(new Uint8Array([1])).catch((error: unknown) => error);
+    expect(isEvaError(refused, "voice_unavailable")).toBe(true);
     const voice = { ...defaultConfig.voice, modelPath: "/models/ggml-base.bin" };
-    expect(start(new FakeEngine(), { voice }).transcribe).toBeInstanceOf(Function);
+    expect(start(new FakeEngine(), { voice }).status().voiceNotes).toBe(true);
   });
 
   test("the idle sweep waits while an Assistant turn runs (lessons 22, 30)", async () => {

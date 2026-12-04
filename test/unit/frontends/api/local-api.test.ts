@@ -154,7 +154,7 @@ beforeEach(() => {
       ghReleaseUrl: "http://127.0.0.1:1/latest",
       ffmpegReleaseUrl: "http://127.0.0.1:1/ffmpeg",
       whisperReleaseUrl: "http://127.0.0.1:1/whisper",
-      voiceModelUrl: "http://127.0.0.1:1/model",
+      voiceModelSource: "http://127.0.0.1:1/models",
     },
     toolLatestSources: { npmBaseUrl: "http://127.0.0.1:1", githubApiBaseUrl: "http://127.0.0.1:1" },
     // GitHub gives the token at once: no test waits for a person.

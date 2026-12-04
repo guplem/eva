@@ -116,6 +116,11 @@ export function locateVoiceProgram(configured: string, own: string, places: Voic
   return places.exists(own) ? own : configured;
 }
 
+/** True when the program is here: a path that exists, or a name on the PATH. */
+export function voiceProgramFound(program: string, places: VoiceProgramPlaces): boolean {
+  return /[\\/]/.test(program) ? places.exists(program) : places.which(program) !== null;
+}
+
 /** What a person does to set up voice notes by hand. */
 export function voiceInstallSteps(): string {
   return "To set up voice notes by hand, see https://github.com/guplem/eva/blob/main/docs/guide/reference.md#optional-features.";
@@ -186,7 +191,7 @@ export async function installVoiceModel(
   const model = choice.model ?? defaultVoiceModel;
   await installStep("the speech model", async () => {
     // The model path comes from this machine's settings, so it takes this machine's separators.
-    mkdirSync(dirname(modelPath), { recursive: true });
+    await saving(() => mkdirSync(dirname(modelPath), { recursive: true }));
     // A half-written model must never look ready.
     const partial = `${modelPath}.download`;
     try {
@@ -199,7 +204,7 @@ export async function installVoiceModel(
       );
       if (hash !== (inputs.voiceModelSha256 ?? model.sha256))
         throw new Error("The download does not match its checksum, so Eva saved nothing.");
-      renameSync(partial, modelPath);
+      await saving(() => renameHeldFile(partial, modelPath));
     } finally {
       removeQuietly(partial);
     }
@@ -250,7 +255,12 @@ async function downloadToFile(
     await saving(() => writer.end());
     return hash.digest("hex");
   } catch (error) {
-    if (sink !== null) await Promise.resolve(sink.end()).catch(() => undefined);
+    // end() can throw at once on a full disk, and that error would hide the real one.
+    const writer = sink;
+    if (writer !== null)
+      await Promise.resolve()
+        .then(() => writer.end())
+        .catch(() => undefined);
     if (stop.signal.aborted)
       throw new Error(`The download stopped: no data came for ${String(Math.round(quietMs / 1000))} seconds.`, {
         cause: error,
@@ -276,6 +286,26 @@ async function saving<T>(work: () => T | Promise<T>): Promise<T> {
     throw new SaveFailed(`Eva could not save the model (${code}). Check the free space on this computer.`, {
       cause: error,
     });
+  }
+}
+
+const renameTries = 5;
+const renameRetryDelayMs = 500;
+
+/**
+ * Windows Defender can hold a new file for a moment to scan it. The download already passed its
+ * checksum, so the rename tries again instead of throwing the whole model away.
+ */
+async function renameHeldFile(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= renameTries || (code !== "EBUSY" && code !== "EPERM")) throw error;
+      await Bun.sleep(renameRetryDelayMs);
+    }
   }
 }
 

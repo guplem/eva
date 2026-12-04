@@ -160,10 +160,9 @@ export class VoiceModelChooser {
   }
 }
 
-/** The words after a choice. Voice notes also need ffmpeg and whisper-cli. */
-export function chosenText(id: VoiceModelId, missing: readonly string[]): string {
-  if (missing.length === 0) return `Voice notes now use the ${id} model.`;
-  return `Voice notes will use the ${id} model. They also need ${missing.join(" and ")}: press Install in the voice notes row of Versions.`;
+/** The words after a choice. The list names the programs that voice notes still need, so these words do not. */
+function chosenText(id: VoiceModelId, missing: readonly string[]): string {
+  return missing.length === 0 ? `Voice notes now use the ${id} model.` : `Voice notes will use the ${id} model.`;
 }
 
 function megabytes(bytes: number): string {

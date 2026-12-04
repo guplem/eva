@@ -158,8 +158,7 @@ describe("VoiceModelChooser", () => {
     expect(run.chooser.list().missingPrograms).toEqual(["ffmpeg"]);
     expect(run.chooser.choose("small")).toEqual({
       ok: true,
-      message:
-        "Voice notes will use the small model. They also need ffmpeg: press Install in the voice notes row of Versions.",
+      message: "Voice notes will use the small model.",
     });
   });
 

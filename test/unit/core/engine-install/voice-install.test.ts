@@ -309,6 +309,17 @@ describe("the voice installs", () => {
     expect(String(error)).not.toContain(home);
   });
 
+  test("a model that cannot take its place names its error code, never the path with the home folder", async () => {
+    const base = serve();
+    // A folder with a file in it, where the model goes: the rename fails.
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    mkdirSync(modelPath, { recursive: true });
+    writeFileSync(join(modelPath, "kept"), "kept");
+    const error = await caught(installVoiceModel(modelPath, inputs(tarRunner([], []), base)));
+    expect(String(error)).toContain("Eva could not save the model (");
+    expect(String(error)).not.toContain(home);
+  });
+
   test("a download that stops sending fails after the quiet time and leaves no file", async () => {
     const base = serve();
     const stalled: VoiceModel = { ...defaultVoiceModel, file: "stall" };

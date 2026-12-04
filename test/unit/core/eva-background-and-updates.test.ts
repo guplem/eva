@@ -739,6 +739,16 @@ describe("Eva", () => {
     const noFfmpeg = start(new FakeEngine(), { voice: { ...voice, ffmpegExecutable: join(home, "gone", "ffmpeg") } });
     expect(noFfmpeg.status().voiceNotes).toBe(false);
     expect(noFfmpeg.voiceModels.list().missingPrograms).toEqual(["ffmpeg"]);
+    // A bare name counts when the PATH has it.
+    const named = { ...voice, ffmpegExecutable: "ffmpeg", whisperExecutable: "whisper-cli" };
+    const onPath = (found: boolean): Partial<EvaOptions> => ({
+      voiceProgramPlaces: { which: (name) => (found ? `/usr/bin/${name}` : null), exists: existsSync },
+    });
+    expect(start(new FakeEngine(), { voice: named }, onPath(true)).status().voiceNotes).toBe(true);
+    expect(start(new FakeEngine(), { voice: named }, onPath(false)).voiceModels.list().missingPrograms).toEqual([
+      "ffmpeg",
+      "whisper-cli",
+    ]);
   });
 
   test("the idle sweep waits while an Assistant turn runs (lessons 22, 30)", async () => {

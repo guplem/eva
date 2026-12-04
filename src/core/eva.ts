@@ -239,7 +239,9 @@ import {
   installFfmpeg,
   installVoiceModel,
   installWhisper,
+  voiceProgramFound,
   type VoiceInstallInputs,
+  type VoiceProgramPlaces,
   type VoicePart,
 } from "./engine-install/voice-install.ts";
 import { EngineUpdater, type EngineUpdateStatus } from "./updates/engine-update.ts";
@@ -385,6 +387,8 @@ export interface EvaOptions {
       | "voiceModelSha256"
     >
   >;
+  /** Where Eva looks for ffmpeg and whisper-cli; a test gives a fake PATH. Default: this machine. */
+  readonly voiceProgramPlaces?: VoiceProgramPlaces;
   /** Where Eva reads the latest version of each tool; a test points it at a fake server. */
   readonly toolLatestSources?: LatestVersionSources;
   /** The git address of a widget; a test points it at a local remote. Default: its GitHub address. */
@@ -2016,7 +2020,8 @@ export class Eva {
   }
 
   /**
-   * True when a note can run now: the model file and both programs are here. A model chosen in
+   * True when the model file and both programs are here. A program can still fail to start, such
+   * as whisper-cli without its OpenMP library, and the note then names the fix. A model chosen in
    * Settings applies at once, but the programs come from the start, so a new install needs a restart.
    */
   private voiceNotesOn(): boolean {
@@ -2027,8 +2032,8 @@ export class Eva {
   /** The voice programs that the start found nowhere: a path that does not exist, or a name not on the PATH. */
   private missingVoicePrograms(): ("ffmpeg" | "whisper-cli")[] {
     const { ffmpegExecutable, whisperExecutable } = this.options.config.voice;
-    const found = (program: string): boolean =>
-      /[\\/]/.test(program) ? existsSync(program) : Bun.which(program) !== null;
+    const places = this.options.voiceProgramPlaces ?? { which: (name: string) => Bun.which(name), exists: existsSync };
+    const found = (program: string): boolean => voiceProgramFound(program, places);
     return [
       ...(found(ffmpegExecutable) ? [] : (["ffmpeg"] as const)),
       ...(found(whisperExecutable) ? [] : (["whisper-cli"] as const)),

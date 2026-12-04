@@ -2805,6 +2805,30 @@ describe("updates and the vault sync", () => {
     expect(versions.voiceNotes.missing).toContain("speech model");
   });
 
+  test("the voice models list, choose and delete, and a failed download names its problem (#1236)", async () => {
+    interface Models {
+      models: { id: string; onDisk: boolean; inUse: boolean }[];
+      download: unknown;
+      problem: string | null;
+    }
+    const before = await json<Models>(await call("/api/voice-models"));
+    expect(before.models.map((model) => model.id)).toEqual(["base", "small", "large-v3-turbo"]);
+    const chosen = await json<{ ok: boolean; message: string }>(
+      await call("/api/voice-models/small", { method: "POST", body: {} }),
+    );
+    expect(chosen).toEqual({ ok: true, message: "Eva downloads the small model (190 MB)." });
+    let after = await json<Models>(await call("/api/voice-models"));
+    for (let attempt = 0; attempt < 100 && after.download !== null; attempt += 1) {
+      await Bun.sleep(20);
+      after = await json<Models>(await call("/api/voice-models"));
+    }
+    expect(after.problem).toContain("The download failed");
+    const removed = await json<{ ok: boolean }>(await call("/api/voice-models/small", { method: "DELETE" }));
+    expect(removed.ok).toBe(true);
+    const unknown = await json<{ ok: boolean }>(await call("/api/voice-models/huge", { method: "DELETE" }));
+    expect(unknown.ok).toBe(false);
+  });
+
   test("Make this machine the hub answers with the new status", async () => {
     const response = await call("/api/hub", { method: "POST", body: {} });
     expect(await json<{ role: string }>(response)).toMatchObject({ role: "hub" });

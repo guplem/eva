@@ -145,6 +145,6 @@ function samePath(left: string, right: string): boolean {
   return normal(left) === normal(right);
 }
 
-export function megabytes(bytes: number): string {
+function megabytes(bytes: number): string {
   return `${String(Math.round(bytes / 1_000_000))} MB`;
 }

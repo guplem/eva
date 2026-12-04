@@ -201,7 +201,7 @@ export async function installVoiceModel(
         throw new Error("The download does not match its checksum, so Eva saved nothing.");
       renameSync(partial, modelPath);
     } finally {
-      rmSync(partial, { force: true });
+      removeQuietly(partial);
     }
   });
 }
@@ -220,10 +220,18 @@ async function downloadToFile(
   const stop = new AbortController();
   let quiet = setTimeout(() => stop.abort(), quietMs);
   const hash = createHash("sha256");
-  const sink = Bun.file(file).writer();
+  let sink: ReturnType<ReturnType<typeof Bun.file>["writer"]> | null = null;
   try {
     const response = await fetch(url, { signal: stop.signal });
-    if (!response.ok || response.body === null) throw new Error(`The download failed (${String(response.status)}).`);
+    if (!response.ok || response.body === null) {
+      void response.body?.cancel();
+      throw new DownloadRefused(`The download failed (${String(response.status)}).`);
+    }
+    // The writer does not empty a file. A file left by a stopped download can be longer, and its tail would stay.
+    sink = await saving(() => {
+      rmSync(file, { force: true });
+      return Bun.file(file).writer();
+    });
     // A compressed reply gives the length of the compressed bytes, so only a plain one is trusted.
     const length = Number(response.headers.get("content-length"));
     const totalBytes =
@@ -233,23 +241,50 @@ async function downloadToFile(
       clearTimeout(quiet);
       quiet = setTimeout(() => stop.abort(), quietMs);
       hash.update(part);
-      await sink.write(part);
+      const writer = sink;
+      await saving(() => writer.write(part));
       receivedBytes += part.byteLength;
       onProgress?.({ receivedBytes, totalBytes });
     }
-    await sink.end();
+    const writer = sink;
+    await saving(() => writer.end());
     return hash.digest("hex");
   } catch (error) {
-    await Promise.resolve(sink.end()).catch(() => undefined);
+    if (sink !== null) await Promise.resolve(sink.end()).catch(() => undefined);
     if (stop.signal.aborted)
       throw new Error(`The download stopped: no data came for ${String(Math.round(quietMs / 1000))} seconds.`, {
         cause: error,
       });
-    throw error instanceof Error && error.message.startsWith("The download failed")
-      ? error
-      : new Error(`The download failed (${messageOf(error)}).`, { cause: error });
+    if (error instanceof DownloadRefused || error instanceof SaveFailed) throw error;
+    throw new Error(`The download failed (${messageOf(error)}).`, { cause: error });
   } finally {
     clearTimeout(quiet);
+  }
+}
+
+/** The server answered, but with no model. */
+class DownloadRefused extends Error {}
+
+/** A file error names the path, which holds the home folder. Only its code leaves the core. */
+class SaveFailed extends Error {}
+
+async function saving<T>(work: () => T | Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    throw new SaveFailed(`Eva could not save the model (${code}). Check the free space on this computer.`, {
+      cause: error,
+    });
+  }
+}
+
+/** Never throws: on Windows a file can stay held for a moment, and that error would hide the real one. */
+function removeQuietly(file: string): void {
+  try {
+    rmSync(file, { force: true });
+  } catch {
+    // The next download empties the file first.
   }
 }
 

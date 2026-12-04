@@ -290,6 +290,25 @@ describe("the voice installs", () => {
     expect(shares.at(-1)).toBe(`${String(model.byteLength)}/${String(model.byteLength)}`);
   });
 
+  test("a longer file left by a stopped download does not keep its tail", async () => {
+    const base = serve();
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    mkdirSync(join(home, "voice"), { recursive: true });
+    writeFileSync(`${modelPath}.download`, "x".repeat(model.byteLength * 3));
+    await installVoiceModel(modelPath, inputs(tarRunner([], []), base));
+    expect(readFileSync(modelPath, "utf8")).toBe("a pretend whisper model");
+  });
+
+  test("a file that cannot be saved names its error code, never the path with the home folder", async () => {
+    const base = serve();
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    // A folder where the download file goes: the save fails as a full disk would.
+    mkdirSync(join(`${modelPath}.download`, "inside"), { recursive: true });
+    const error = await caught(installVoiceModel(modelPath, inputs(tarRunner([], []), base)));
+    expect(String(error)).toContain("Eva could not save the model (");
+    expect(String(error)).not.toContain(home);
+  });
+
   test("a download that stops sending fails after the quiet time and leaves no file", async () => {
     const base = serve();
     const stalled: VoiceModel = { ...defaultVoiceModel, file: "stall" };

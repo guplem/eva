@@ -6,7 +6,13 @@ import { Fragment, useEffect, useState, type ReactElement } from "react";
 import { api, type VoiceModelId, type VoiceModelsState } from "./api.ts";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
 import { Card, errorText } from "./SettingsParts.tsx";
-import { voiceModelInUse, voiceModelText, voiceModelWait } from "./version-words.ts";
+import {
+  voiceModelDone,
+  voiceModelInUse,
+  voiceModelMissingText,
+  voiceModelText,
+  voiceModelWait,
+} from "./version-words.ts";
 
 /** A download moves fast, so the bar reads its share each second. */
 const downloadPollMs = 1_000;
@@ -16,12 +22,17 @@ interface Note {
   readonly text: string;
 }
 
+interface Request {
+  readonly id: VoiceModelId;
+  readonly action: "choose" | "delete";
+}
+
 export function VoiceModelCard(): ReactElement {
   const [state, setState] = useState<VoiceModelsState | "loading" | "failed">("loading");
-  /** The model whose request runs now, so a second tap sends nothing. */
-  const [asking, setAsking] = useState<VoiceModelId | null>(null);
+  /** The request that runs now, so a second tap sends nothing and the pressed button waits. */
+  const [asking, setAsking] = useState<Request | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  /** Counts the failed reads during a download, so a failed read asks again. */
+  /** Counts the failed reads, so a failed read asks again. */
   const [readFailures, setReadFailures] = useState(0);
 
   useEffect(() => {
@@ -49,12 +60,7 @@ export function VoiceModelCard(): ReactElement {
         (answer) => {
           if (!isCurrent) return;
           setState(answer);
-          if (answer.download !== null) return;
-          setNote(
-            answer.problem === null
-              ? { ok: true, text: `Voice notes now use the ${download.id} model.` }
-              : { ok: false, text: answer.problem },
-          );
+          if (answer.download === null) setNote(voiceModelDone(answer, download.id));
         },
         // A lost answer asks again at the next tick.
         () => {
@@ -68,18 +74,23 @@ export function VoiceModelCard(): ReactElement {
     };
   }, [download, readFailures]);
 
-  const ask = async (id: VoiceModelId, action: "choose" | "delete"): Promise<void> => {
-    setAsking(id);
+  const ask = async (request: Request): Promise<void> => {
+    setAsking(request);
     setNote(null);
     try {
-      const answer = await (action === "choose" ? api.chooseVoiceModel(id) : api.deleteVoiceModel(id));
-      const list = await api.voiceModels();
-      setState(list);
-      // A started download speaks through its bar, and its end through the note.
-      if (action === "choose" && answer.ok && list.download?.id === id) return;
-      setNote({ ok: answer.ok, text: answer.message });
+      const answer = await (request.action === "choose"
+        ? api.chooseVoiceModel(request.id)
+        : api.deleteVoiceModel(request.id));
+      // A started download speaks through its bar, and its end, or a quick failure, through the problem.
+      if (answer.started !== true) setNote({ ok: answer.ok, text: answer.message });
     } catch (error) {
       setNote({ ok: false, text: errorText(error) });
+    }
+    // A separate read: a lost list must not hide a download that runs.
+    try {
+      setState(await api.voiceModels());
+    } catch {
+      setReadFailures((count) => count + 1);
     } finally {
       setAsking(null);
     }
@@ -87,6 +98,13 @@ export function VoiceModelCard(): ReactElement {
 
   const wait = typeof state === "string" ? null : voiceModelWait(state);
   const busy = asking !== null || download !== null;
+  // A failure shows until the next try, also after the page was closed during the download.
+  const problem = typeof state === "string" || download !== null || note !== null ? null : state.problem;
+  const missing = typeof state === "string" ? null : voiceModelMissingText(state);
+  const press = (request: Request): void => {
+    // The button only looks off: a press during a download plays the problem sound and does nothing.
+    if (!busy) void ask(request);
+  };
   return (
     <Card
       item="voice-model"
@@ -102,7 +120,8 @@ export function VoiceModelCard(): ReactElement {
           <dt>In use</dt>
           <dd>{voiceModelInUse(state)}</dd>
           {state.models.map((model) => {
-            const downloading = download?.id === model.id;
+            const choosing = download?.id === model.id || (asking?.id === model.id && asking.action === "choose");
+            const deleting = asking?.id === model.id && asking.action === "delete";
             return (
               <Fragment key={model.id}>
                 <dt>{model.id}</dt>
@@ -113,19 +132,23 @@ export function VoiceModelCard(): ReactElement {
                   ) : (
                     <button
                       className="ghost small"
-                      disabled={busy}
-                      aria-busy={downloading || asking === model.id}
-                      onClick={() => void ask(model.id, "choose")}
+                      aria-disabled={busy}
+                      aria-busy={choosing}
+                      onClick={() => press({ id: model.id, action: "choose" })}
                     >
-                      {(downloading || asking === model.id) && (
-                        <ButtonSpinner share={downloading ? (wait?.share ?? null) : null} />
-                      )}
-                      {downloading ? "Downloading…" : model.onDisk ? "Use" : "Download and use"}
+                      {choosing && <ButtonSpinner share={download?.id === model.id ? (wait?.share ?? null) : null} />}
+                      {download?.id === model.id ? "Downloading…" : model.onDisk ? "Use" : "Download and use"}
                     </button>
                   )}
                   {model.onDisk && !model.inUse && (
-                    <button className="ghost small" disabled={busy} onClick={() => void ask(model.id, "delete")}>
-                      Delete
+                    <button
+                      className="ghost small"
+                      aria-disabled={busy}
+                      aria-busy={deleting}
+                      onClick={() => press({ id: model.id, action: "delete" })}
+                    >
+                      {deleting && <ButtonSpinner />}
+                      {deleting ? "Deleting…" : "Delete"}
                     </button>
                   )}
                 </dd>
@@ -134,7 +157,23 @@ export function VoiceModelCard(): ReactElement {
           })}
         </dl>
       )}
-      {wait !== null && <ProgressBar label={wait.label} share={wait.share} />}
+      {wait !== null ? (
+        <ProgressBar label={wait.label} share={wait.share} />
+      ) : (
+        asking !== null && (
+          <ProgressBar
+            label={
+              asking.action === "choose" ? `Eva picks the ${asking.id} model.` : `Eva deletes the ${asking.id} model.`
+            }
+          />
+        )
+      )}
+      {missing !== null && <div className="callout warning">{missing}</div>}
+      {problem !== null && (
+        <div role="status" className="callout warning">
+          {problem}
+        </div>
+      )}
       {note !== null && (
         <div role="status" className={note.ok ? "callout" : "callout warning"}>
           {note.text}

@@ -3,7 +3,9 @@ import type { EvaVersions, VoiceModelsState } from "../../../../../src/frontends
 import {
   updateAllSteps,
   versionText,
+  voiceModelDone,
   voiceModelInUse,
+  voiceModelMissingText,
   voiceModelText,
   voiceModelWait,
   voiceNotesText,
@@ -127,6 +129,7 @@ describe("voice model words (#1236)", () => {
     custom: null,
     download: null,
     problem: null,
+    missingPrograms: [],
     ...extra,
   });
 
@@ -140,6 +143,25 @@ describe("voice model words (#1236)", () => {
     expect(
       voiceModelWait(state({ download: { id: "small", receivedBytes: 50_000_000, totalBytes: 200_000_000 } })),
     ).toEqual({ label: "Downloading the small model: 50 of 200 MB…", share: 0.25 });
+  });
+
+  test("the end of a download says what happened", () => {
+    expect(voiceModelDone(state(), "small")).toEqual({ ok: true, text: "Voice notes now use the small model." });
+    expect(voiceModelDone(state({ missingPrograms: ["ffmpeg"] }), "small")).toEqual({
+      ok: true,
+      text: "Downloaded the small model.",
+    });
+    expect(voiceModelDone(state({ problem: "The download failed (503)." }), "small")).toEqual({
+      ok: false,
+      text: "The download failed (503).",
+    });
+  });
+
+  test("missing programs get a sentence that leads to the Install button", () => {
+    expect(voiceModelMissingText(state())).toBeNull();
+    expect(voiceModelMissingText(state({ missingPrograms: ["ffmpeg", "whisper-cli"] }))).toBe(
+      "Voice notes also need ffmpeg and whisper-cli. Press Install in the voice notes row of Versions, then Restart Eva.",
+    );
   });
 
   test("the model in use is the listed one, a custom file, or none", () => {

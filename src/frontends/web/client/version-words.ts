@@ -108,3 +108,16 @@ export function voiceModelInUse(state: VoiceModelsState): string {
   if (state.custom !== null) return `${state.custom}, set in config.json`;
   return "None. Voice notes are off on this machine.";
 }
+
+/** The note at the end of a download. A model alone does not turn voice notes on, so it says less then. */
+export function voiceModelDone(state: VoiceModelsState, id: string): { ok: boolean; text: string } {
+  if (state.problem !== null) return { ok: false, text: state.problem };
+  if (state.missingPrograms.length > 0) return { ok: true, text: `Downloaded the ${id} model.` };
+  return { ok: true, text: `Voice notes now use the ${id} model.` };
+}
+
+/** What voice notes still need beside the model, or null. Eva finds the programs when she starts. */
+export function voiceModelMissingText(state: VoiceModelsState): string | null {
+  if (state.missingPrograms.length === 0) return null;
+  return `Voice notes also need ${state.missingPrograms.join(" and ")}. Press Install in the voice notes row of Versions, then Restart Eva.`;
+}

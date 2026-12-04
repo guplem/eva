@@ -221,7 +221,7 @@ import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
 import type { DisplayFormat, Units } from "../shared/time-format.ts";
-import { LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
+import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
 import { GitHubBrowserLogin, type DeviceLogin } from "./vault/github-browser-login.ts";
 import { logInGitHubCli, logOutGitHubCli } from "./vault/github-cli-login.ts";
 import { githubClientId, githubDeviceLogin } from "./vault/github-login.ts";
@@ -299,6 +299,9 @@ const vaultStructureKey = "vault_structure";
 
 /** A location older than this says little about where the person is now, so the home place wins. */
 const locationFreshMs = 24 * 60 * 60_000;
+
+/** A point this close to the home place is at home: a house, its garden and a phone's drift. */
+const homeRadiusMeters = 250;
 
 /** What Eva sends to the devices: an alert, or a chat's notice with its own title and page. */
 interface PushedAlertInput extends Alert {
@@ -1504,6 +1507,21 @@ export class Eva {
     const vaultPath = this.options.config.vaultPath;
     const home = vaultPath === null ? null : readHomePlace(vaultPath);
     return home === null ? null : { latitude: home.lat, longitude: home.lon, accuracy: null, source: "home", at: null };
+  }
+
+  /**
+   * True when the phone's recent point is near the home place of `Life/About me.md`, false when it
+   * is far. Null with no recent point or no home place. Eva asks no outside service for a place name,
+   * so this is the only "where" that the home page can show (#1232).
+   */
+  nearHome(): boolean | null {
+    const place = this.currentPlace();
+    const vaultPath = this.options.config.vaultPath;
+    const home = place === null || place.source === "home" || vaultPath === null ? null : readHomePlace(vaultPath);
+    if (place === null || home === null) return null;
+    const moved = distanceMeters(place, { latitude: home.lat, longitude: home.lon });
+    // A blurry point, such as one from a cell tower, cannot say that the person left.
+    return moved <= Math.max(homeRadiusMeters, place.accuracy ?? 0);
   }
 
   /**

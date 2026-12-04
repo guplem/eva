@@ -1090,6 +1090,24 @@ test("Archive moves a chat to the archived list, where it opens, and Unarchive b
   await expect(listed).toHaveCount(1);
 });
 
+test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "An open chat that leaves");
+  const nav = page.getByRole("navigation", { name: "Chats" });
+  await chooseFromMore(page, "Archive");
+  if (test.info().project.name === "phone") {
+    await expect(page.getByRole("button", { name: "Close the list" })).toBeVisible();
+    await expect(nav.getByRole("heading", { name: "Chats" })).toBeVisible();
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+    // Back closes the list, as it closes a list that the person opened.
+    await page.goBack();
+  } else {
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+  }
+  // A computer shows the list beside the chat already, so no list opens over the page.
+  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+});
+
 test("a link to an archived chat opens it, with the archived list (issue 388)", async ({ page }) => {
   await logIn(page);
   const title = await newAnsweredChat(page, "An archived linked chat");
@@ -2076,6 +2094,39 @@ test("the row of suggested replies fades only an edge with more chips past it (#
   });
   await expect.poll(async () => (await state()).start).toBeGreaterThan(0);
   expect((await state()).end).toBe(0);
+});
+
+test("the composer hides the chat behind its suggested replies, and the fade sits above it (#1234)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  await expect(page.getByRole("group", { name: "Suggested replies" }).getByRole("button").first()).toBeVisible();
+  const looks = await page
+    .locator(".composer")
+    .first()
+    .evaluate((element) => {
+      const own = getComputedStyle(element);
+      const fade = getComputedStyle(element, "::before");
+      return {
+        image: own.backgroundImage,
+        colour: own.backgroundColor,
+        fadeImage: fade.backgroundImage,
+        fadeBottom: parseFloat(fade.bottom),
+        fadeTaps: fade.pointerEvents,
+        height: element.getBoundingClientRect().height,
+      };
+    });
+  // A see-through top would show the last message between the chips.
+  expect(looks.image).toBe("none");
+  expect(looks.colour).not.toMatch(/rgba\(.*, 0\)|transparent/);
+  expect(looks.fadeImage).toContain("linear-gradient");
+  // The fade ends at the top edge of the composer, and a tap passes through it to the message.
+  expect(looks.fadeBottom).toBeCloseTo(looks.height, 0);
+  expect(looks.fadeTaps).toBe("none");
 });
 
 test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {
@@ -7581,6 +7632,21 @@ test.describe("on a touch screen", () => {
     await expect(composer).toBeFocused();
   });
 
+  test("a tap on a suggested reply with the keyboard down leaves it down (#1230)", async ({ page }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan, no keyboard");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await composer.blur();
+    await chip.tap();
+    await expect(composer).toHaveValue("Maybe later");
+    await expect(page.locator(".message.user")).toHaveCount(1);
+    // The focus would raise the keyboard over the chat. A tap on the box raises it when the person wants to edit.
+    await expect(composer).not.toBeFocused();
+  });
+
   test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
     page,
   }) => {
@@ -7989,6 +8055,45 @@ test("Settings: an old link to the Access page opens the card at its new place (
   await page.evaluate(() => (window.location.hash = "#/settings/access/location"));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
+test("Home: the location chip says where the person is, and opens the location card (#1232)", async ({ page }) => {
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const greeting = page.locator(".day-panel .day-greeting");
+  await expect(greeting).toBeVisible();
+  // The demo knows no location, so the home page shows no chip.
+  await expect(greeting.getByRole("link", { name: /Your location/ })).toHaveCount(0);
+
+  const at = new Date(Date.now() - 12 * 60_000).toISOString();
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: 20, source: "telegram", at };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: true } })
+      : route.fallback(),
+  );
+  await page.reload();
+  const chip = page.locator(".day-panel .day-greeting").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^Your location: At home\s*· 12 min ago$/);
+  await chip.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
+  await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
+test("Home: with no widget on, the chip shows under the centred greeting, and says when only the home place is known (#1232)", async ({
+  page,
+}) => {
+  await showNoWidgets(page);
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: null } })
+      : route.fallback(),
+  );
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const chip = page.locator(".new-chat:not(.day-panel)").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^Your location: Home place\s*· no recent location$/);
 });
 
 test("Settings: a first location that fails ends the wait and says why (issue 1072)", async ({ page }) => {

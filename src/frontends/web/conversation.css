@@ -722,6 +722,11 @@ button.ghost .icon {
   line-height: 1.1;
 }
 
+/* The location chip under the greeting line (#1232): a small fact that opens its settings card. */
+.location-chip {
+  margin-top: var(--space-2);
+}
+
 .suggestions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -775,8 +780,21 @@ button.ghost .icon {
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  padding: 10px 0 max(22px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--bg2) 22px);
+  /* The ring and the shadow of a card reach past the column. The wider colour covers them, and the box keeps its width. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding: 10px var(--space-2) max(22px, env(safe-area-inset-bottom));
+  /* A solid colour: the chips of the suggested replies sit on it, and a see-through top showed the chat between them. */
+  background: var(--bg2);
+}
+
+/* The chat scrolls under the composer. It fades out just above it, so a card does not end in a hard cut. */
+.composer::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--space-6);
+  background: linear-gradient(transparent, var(--bg2));
+  pointer-events: none;
 }
 
 .composer-box {
@@ -1229,6 +1247,10 @@ button.ghost .icon {
   margin: 0;
   padding: 0;
   background: none;
+}
+
+.composer.send-morph-holder::before {
+  content: none;
 }
 
 /* The copy lives in a closed shadow root, so these rules name no ancestor. They outweigh the usual box and bubble. */
@@ -1930,6 +1952,12 @@ button.ghost .icon {
 .page-kept .icon {
   width: 16px;
   height: 16px;
+}
+
+/* "In your notes" is a link to the note in Files, with the shape of the buttons beside it (#1235). */
+a.page-action {
+  border-radius: var(--radius-pill);
+  text-decoration: none;
 }
 
 @media (hover: hover) and (pointer: fine) {

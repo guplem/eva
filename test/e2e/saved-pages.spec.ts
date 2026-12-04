@@ -31,10 +31,10 @@ test("Save keeps a page, which shows that it is saved after a reload, and Remove
   await logIn(page);
   await sketch(page, "kept-stroll");
   const answer = page.locator(".message.answer").first();
-  const save = answer.getByRole("button", { name: "Save kept-stroll" });
+  const save = answer.getByRole("button", { name: "Save to files: kept-stroll" });
   await expect(save).toHaveText("Save to files");
   await save.click();
-  const saved = answer.getByRole("button", { name: "kept-stroll is saved" });
+  const saved = answer.getByRole("button", { name: "Saved to files: kept-stroll" });
   await expect(saved).toHaveText("Saved to files");
   // The message after the save says where the page is, and opens it in Files.
   const toast = page.locator(".toast").filter({ hasText: ".eva/pages" });
@@ -69,7 +69,7 @@ test("Pin shows the page beside the chat, keeps it after a reload, and shows Eva
   await sketch(page, "pinned-stroll");
   await page.getByRole("button", { name: "Pin pinned-stroll beside the chat" }).click();
   // Pin also saves the page.
-  await expect(page.getByRole("button", { name: "pinned-stroll is saved" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saved to files: pinned-stroll" })).toBeVisible();
   const pinned = isPhone(page)
     ? page.getByRole("group", { name: "Pinned page" })
     : page.getByRole("complementary", { name: "Pinned page: pinned-stroll" });
@@ -96,7 +96,7 @@ test("Pin shows the page beside the chat, keeps it after a reload, and shows Eva
   await pinned.getByRole("button", { name: "Unpin pinned-stroll" }).click();
   await expect(pinned).toHaveCount(0);
   // Unpin keeps the saved file.
-  await expect(page.getByRole("button", { name: "pinned-stroll is saved" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saved to files: pinned-stroll" }).first()).toBeVisible();
 });
 
 test("on a phone the pinned page is a bar above the message box, and a tap opens it in full screen", async ({
@@ -185,7 +185,7 @@ test("Remove of a pinned page takes the pin away at once", async ({ page }) => {
   await page.getByRole("button", { name: "Pin removed-stroll beside the chat" }).click();
   const pinned = pinnedOf(page, "removed-stroll");
   await expect(pinned).toBeVisible();
-  await page.locator(".message.answer").getByRole("button", { name: "removed-stroll is saved" }).click();
+  await page.locator(".message.answer").getByRole("button", { name: "Saved to files: removed-stroll" }).click();
   await page.getByRole("menuitem", { name: "Remove the saved page" }).click();
   await page
     .getByRole("dialog", { name: "Remove removed-stroll?" })
@@ -201,8 +201,8 @@ test("a saved page that Eva does not show any more can still be removed from the
   await logIn(page);
   await sketch(page, "spoiled-stroll");
   const answer = page.locator(".message.answer").first();
-  await answer.getByRole("button", { name: "Save spoiled-stroll" }).click();
-  await expect(answer.getByRole("button", { name: "spoiled-stroll is saved" })).toBeVisible();
+  await answer.getByRole("button", { name: "Save to files: spoiled-stroll" }).click();
+  await expect(answer.getByRole("button", { name: "Saved to files: spoiled-stroll" })).toBeVisible();
   const composer = page.getByLabel("Message").first();
   await composer.fill("spoil the stroll spoiled-stroll");
   await composer.press("Control+Enter");
@@ -221,12 +221,14 @@ test("a saved page that Eva does not show any more can still be removed from the
 test("a new page with the name of a saved page shows as new, and Save keeps the new one", async ({ page }) => {
   await logIn(page);
   await sketch(page, "twice-stroll");
-  await page.locator(".message.answer").getByRole("button", { name: "Save twice-stroll" }).click();
-  await expect(page.locator(".message.answer").getByRole("button", { name: "twice-stroll is saved" })).toBeVisible();
+  await page.locator(".message.answer").getByRole("button", { name: "Save to files: twice-stroll" }).click();
+  await expect(
+    page.locator(".message.answer").getByRole("button", { name: "Saved to files: twice-stroll" }),
+  ).toBeVisible();
   // Eva writes a new page with the same name in another chat: it is the newest version, and not saved yet.
   await sketch(page, "twice-stroll");
   const answer = page.locator(".message.answer").first();
-  await expect(answer.getByRole("button", { name: "Save twice-stroll" })).toBeVisible();
-  await answer.getByRole("button", { name: "Save twice-stroll" }).click();
-  await expect(answer.getByRole("button", { name: "twice-stroll is saved" })).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Save to files: twice-stroll" })).toBeVisible();
+  await answer.getByRole("button", { name: "Save to files: twice-stroll" }).click();
+  await expect(answer.getByRole("button", { name: "Saved to files: twice-stroll" })).toBeVisible();
 });

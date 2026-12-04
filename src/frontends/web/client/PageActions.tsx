@@ -69,7 +69,7 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
         <button
           type="button"
           className="ghost page-action"
-          aria-label={`Save ${name} to files`}
+          aria-label={`Save to files: ${name}`}
           data-tooltip="Keep this page in your files, in .eva/pages. Eva deletes a page that nobody saved after 7 days."
           aria-busy={saving}
           onClick={() => void save()}
@@ -84,7 +84,12 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
   // A page in a notes folder is a note of the person: the Files page shows it, and removes it.
   if (page.kept === "note")
     return (
-      <a className="ghost page-action page-kept" href={fileAddressOf(page.path)} data-tooltip={page.path}>
+      <a
+        className="page-action page-kept"
+        href={fileAddressOf(page.path)}
+        aria-label={`In your notes: ${name}`}
+        data-tooltip={page.path}
+      >
         <Icon name="check" />
         <span>{words}</span>
       </a>
@@ -93,8 +98,8 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
     <>
       <MenuButton
         className="ghost page-action page-kept"
-        // The name holds the word on the button, so a voice command that says "Saved" finds it.
-        name={`${name} is saved`}
+        // The name starts with the words on the button, so a voice command that says them finds it.
+        name={`Saved to files: ${name}`}
         label={`Actions of the saved page ${name}`}
         items={[
           { label: "Show in Files", icon: "folder", onChoose: () => goTo(fileAddressOf(page.path)) },

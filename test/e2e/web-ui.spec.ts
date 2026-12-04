@@ -4317,7 +4317,7 @@ test("Settings: a search result stays at its card while a card above it loads (i
   await page.mouse.wheel(0, -400);
   await expect.poll(cardOffset).toBeGreaterThan(300);
   // A save reloads the settings. The view stays where the person left it, and does not go back to the card.
-  const save = page.locator(".save-bar").getByRole("button", { name: "Save" });
+  const save = page.locator(".save-bar").getByRole("button", { name: "Save", exact: true });
   await save.scrollIntoViewIfNeeded();
   const left = await cardOffset();
   const reload = page.waitForResponse(
@@ -5172,7 +5172,7 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   await page.keyboard.type("Water the plants?");
   // A list of 5 is full, so it takes no new row.
   await expect(card.getByRole("button", { name: "Add a suggestion" })).toBeDisabled();
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: "Save the list" }).click();
   await expect
     .poll(() => saved)
     .toEqual({
@@ -5185,7 +5185,7 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
       ],
     });
   // The page reads the saved list again, so the form has no unsaved change.
-  await expect(card.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Save the list" })).toBeDisabled();
   // The New chat page reads the list again when it opens.
   await page.evaluate(() => (window.location.hash = "#/chats/new"));
   await expect(page).toHaveURL(/#\/chats\/new$/);
@@ -5201,9 +5201,9 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   // With no suggestion, the page offers to add some.
   await page.getByRole("button", { name: "Edit the suggestions" }).click();
   for (let left = 5; left > 0; left--) await card.getByRole("button", { name: "Remove suggestion 1" }).click();
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: "Save the list" }).click();
   await expect.poll(() => saved).toEqual({ chatSuggestions: [] });
-  await expect(card.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Save the list" })).toBeDisabled();
   await page.evaluate(() => (window.location.hash = "#/chats/new"));
   await expect(page.getByRole("button", { name: "Add suggestions" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
@@ -5211,7 +5211,7 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   // The usual list saves as null, so a later change of a default reaches this person too.
   await page.getByRole("button", { name: "Add suggestions" }).click();
   await card.getByRole("button", { name: "Use the usual ones" }).click();
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: "Save the list" }).click();
   await expect.poll(() => saved).toEqual({ chatSuggestions: null });
 });
 

@@ -95,7 +95,7 @@ export function ChatSuggestionsCard({ context }: { readonly context: SettingsCon
       </div>
       <div className="save-bar">
         <SaveButton className="primary" disabled={!changed} onSave={save}>
-          Save
+          Save the list
         </SaveButton>
         <button
           disabled={sameTexts(cleaned, defaultChatSuggestions)}

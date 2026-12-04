@@ -27,4 +27,18 @@ Voice notes use the whisper model at `voice.modelPath`. The install button (#338
 
 ## Decisions
 
-(Filled in after the gap review.)
+1. **A "Voice model" card in Updates,** item `voice-model`, under the Versions card. The voice install row and the search words for voice already live there. The model is a file of this machine, like the tools. Add a search entry for it.
+2. **Fixed words,** relative to the other models, such as "Fastest. Makes many errors." No seconds: they change with the machine. A benchmark needs the model on disk first, and the issue marks it as a guess.
+3. **The transcriber reads the voice settings at each note** through a getter, so one queue stays. `voice.modelPath` joins `liveSettingKeys`. Voice notes count as on when the live settings name a model.
+4. **The POST starts the download and returns.** `GET /api/voice-models` carries `receivedBytes` and `totalBytes` and the last error. The page polls it each second while a download runs. `tailscale serve` can close a long request (`UpdatesSection.tsx`).
+5. **Share `toolInstallRuns`** with the tool installs. Do not refuse while a chat runs a turn: a new model file replaces nothing in use.
+6. **A custom path shows as the model in use, by its file name only.** It has no Delete button. Delete touches only a listed file in the home's `voice/` folder, never the model in use.
+7. **Only the new route writes the setting,** through `LiveSettings.update`. The core builds the path from the model id. The page never sends a path.
+
+Risks that the review found:
+
+- The 180-second transcribe timeout is too short for `large-v3-turbo` on a CPU. Make it grow with the length of the audio.
+- Do not hold 574 MB in memory: write each chunk to the `.download` file and hash it as it goes.
+- The 10-minute total download timeout is too short on a slow line. Stop the download only when no bytes arrive for a minute.
+- Windows refuses to delete a file that whisper-cli holds. Answer "try again" instead of an error.
+- Each instance keeps its own models, as today. A shared folder would make "in use" cover every instance.

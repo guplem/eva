@@ -31,15 +31,27 @@ test("Save keeps a page, which shows that it is saved after a reload, and Remove
   await logIn(page);
   await sketch(page, "kept-stroll");
   const answer = page.locator(".message.answer").first();
-  await answer.getByRole("button", { name: "Save kept-stroll" }).click();
+  const save = answer.getByRole("button", { name: "Save kept-stroll" });
+  await expect(save).toHaveText("Save to files");
+  await save.click();
   const saved = answer.getByRole("button", { name: "kept-stroll is saved" });
-  await expect(saved).toHaveText("Saved");
+  await expect(saved).toHaveText("Saved to files");
+  // The message after the save says where the page is, and opens it in Files.
+  const toast = page.locator(".toast").filter({ hasText: ".eva/pages" });
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: "Show in Files" }).click();
+  await expect(page).toHaveURL(/#\/files\/\.eva\/pages\/kept-stroll\.html$/);
+  await page.goBack();
   await page.reload();
-  await expect(saved).toHaveText("Saved");
+  await expect(saved).toHaveText("Saved to files");
   await expect(
     page.frameLocator('.message.answer iframe[aria-label="Page: kept-stroll"]').locator('body[data-ready="true"]'),
   ).toBeVisible();
 
+  await saved.click();
+  await page.getByRole("menuitem", { name: "Show in Files" }).click();
+  await expect(page).toHaveURL(/#\/files\/\.eva\/pages\/kept-stroll\.html$/);
+  await page.goBack();
   await saved.click();
   await page.getByRole("menuitem", { name: "Remove the saved page" }).click();
   const question = page.getByRole("dialog", { name: "Remove kept-stroll?" });

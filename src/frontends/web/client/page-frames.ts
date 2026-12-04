@@ -41,8 +41,14 @@ export function afterLoad(served: boolean, tries: number): "ready" | "retry" | "
 
 /** How a page stays, in words beside its shape, or null for a page that goes after 7 days. */
 export function keptWords(kept: PageKept): string | null {
-  if (kept === "saved") return "Saved";
+  if (kept === "saved") return "Saved to files";
   return kept === "note" ? "In your notes" : null;
+}
+
+/** The toast after Save: it names the folder, so the person knows where to find the page (#1235). */
+export function savedNotice(savedPath: string): string {
+  const folder = savedPath.split("/").slice(0, -1).join("/");
+  return `Eva saved ${pageName(savedPath)} in your files, in ${folder}.`;
 }
 
 /** The pinned column keeps the 300 px of a page that the prompt promises, with the frame's border and padding. */

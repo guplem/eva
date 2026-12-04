@@ -1,19 +1,23 @@
 /**
  * Save and Pin of a page of a chat (#1130). Save keeps the page in `.eva/pages/` after the 7 days
  * of the scratch folder. Pin also saves it, and shows it beside the chat. A saved page shows its
- * state in a word and a check, and its menu removes it.
+ * state in words and a check, and its menu shows it in Files or removes it. The words say "files",
+ * and a toast after Save names the folder, so the person knows where to find the page (#1235).
  */
 import { useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { api, type PageFrame } from "./api.ts";
 import { useEscape } from "./back-layer-hook.ts";
+import { goTo } from "./back-layers.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
 import { useShowError } from "./error-toast.tsx";
+import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { MenuButton } from "./Menu.tsx";
 import { isPinned, useChatPages } from "./page-context.ts";
-import { keptWords, pageName } from "./page-frames.ts";
+import { keptWords, pageName, savedNotice } from "./page-frames.ts";
+import { Toast } from "./Toast.tsx";
 
 export type ReadyPage = Extract<PageFrame, { readonly state: "ready" }>;
 
@@ -23,14 +27,36 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
   const showError = useShowError();
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // The saved path, while the toast after Save shows.
+  const [savedTo, setSavedTo] = useState<string | null>(null);
   const name = pageName(marker);
   const words = keptWords(page.kept);
+  // The toast lives beside the button, so it stays when the button turns into "Saved to files".
+  const toast =
+    savedTo === null ? null : (
+      <Toast
+        message={savedNotice(savedTo)}
+        onClose={() => setSavedTo(null)}
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setSavedTo(null);
+              goTo(fileAddressOf(savedTo));
+            }}
+          >
+            Show in Files
+          </button>
+        }
+      />
+    );
   if (words === null) {
     const save = async (): Promise<void> => {
       if (saving) return;
       setSaving(true);
       try {
-        await api.savePage(marker);
+        const saved = await api.savePage(marker);
+        setSavedTo(saved.path);
         onChanged();
       } catch (caught) {
         showError(caught);
@@ -39,25 +65,29 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
       }
     };
     return (
-      <button
-        type="button"
-        className="ghost page-action"
-        aria-label={`Save ${name}`}
-        data-tooltip="Keep this page after 7 days"
-        aria-busy={saving}
-        onClick={() => void save()}
-      >
-        {saving ? <ButtonSpinner /> : <Icon name="bookmark" />}
-        <span>Save</span>
-      </button>
+      <>
+        <button
+          type="button"
+          className="ghost page-action"
+          aria-label={`Save ${name} to files`}
+          data-tooltip="Keep this page in your files, in .eva/pages. Eva deletes a page that nobody saved after 7 days."
+          aria-busy={saving}
+          onClick={() => void save()}
+        >
+          {saving ? <ButtonSpinner /> : <Icon name="bookmark" />}
+          <span>Save to files</span>
+        </button>
+        {toast}
+      </>
     );
   }
-  // A page in a notes folder is a note of the person: the Files page removes it.
+  // A page in a notes folder is a note of the person: the Files page shows it, and removes it.
   if (page.kept === "note")
     return (
-      <span className="page-kept" data-tooltip={page.path}>
-        <Icon name="check" /> {words}
-      </span>
+      <a className="ghost page-action page-kept" href={fileAddressOf(page.path)} data-tooltip={page.path}>
+        <Icon name="check" />
+        <span>{words}</span>
+      </a>
     );
   return (
     <>
@@ -66,11 +96,15 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
         // The name holds the word on the button, so a voice command that says "Saved" finds it.
         name={`${name} is saved`}
         label={`Actions of the saved page ${name}`}
-        items={[{ label: "Remove the saved page", icon: "trash", danger: true, onChoose: () => setRemoving(true) }]}
+        items={[
+          { label: "Show in Files", icon: "folder", onChoose: () => goTo(fileAddressOf(page.path)) },
+          { label: "Remove the saved page", icon: "trash", danger: true, onChoose: () => setRemoving(true) },
+        ]}
       >
         <Icon name="check" />
         <span>{words}</span>
       </MenuButton>
+      {toast}
       {removing && (
         <RemoveQuestion
           name={name}

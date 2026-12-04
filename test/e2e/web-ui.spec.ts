@@ -1090,6 +1090,24 @@ test("Archive moves a chat to the archived list, where it opens, and Unarchive b
   await expect(listed).toHaveCount(1);
 });
 
+test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "An open chat that leaves");
+  const nav = page.getByRole("navigation", { name: "Chats" });
+  await chooseFromMore(page, "Archive");
+  if (test.info().project.name === "phone") {
+    await expect(page.getByRole("button", { name: "Close the list" })).toBeVisible();
+    await expect(nav.getByRole("heading", { name: "Chats" })).toBeVisible();
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+    // Back closes the list, as it closes a list that the person opened.
+    await page.goBack();
+  } else {
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+  }
+  // A computer shows the list beside the chat already, so no list opens over the page.
+  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+});
+
 test("a link to an archived chat opens it, with the archived list (issue 388)", async ({ page }) => {
   await logIn(page);
   const title = await newAnsweredChat(page, "An archived linked chat");
@@ -2076,6 +2094,39 @@ test("the row of suggested replies fades only an edge with more chips past it (#
   });
   await expect.poll(async () => (await state()).start).toBeGreaterThan(0);
   expect((await state()).end).toBe(0);
+});
+
+test("the composer hides the chat behind its suggested replies, and the fade sits above it (#1234)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  await expect(page.getByRole("group", { name: "Suggested replies" }).getByRole("button").first()).toBeVisible();
+  const looks = await page
+    .locator(".composer")
+    .first()
+    .evaluate((element) => {
+      const own = getComputedStyle(element);
+      const fade = getComputedStyle(element, "::before");
+      return {
+        image: own.backgroundImage,
+        colour: own.backgroundColor,
+        fadeImage: fade.backgroundImage,
+        fadeBottom: parseFloat(fade.bottom),
+        fadeTaps: fade.pointerEvents,
+        height: element.getBoundingClientRect().height,
+      };
+    });
+  // A see-through top would show the last message between the chips.
+  expect(looks.image).toBe("none");
+  expect(looks.colour).not.toMatch(/rgba\(.*, 0\)|transparent/);
+  expect(looks.fadeImage).toContain("linear-gradient");
+  // The fade ends at the top edge of the composer, and a tap passes through it to the message.
+  expect(looks.fadeBottom).toBeCloseTo(looks.height, 0);
+  expect(looks.fadeTaps).toBe("none");
 });
 
 test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {

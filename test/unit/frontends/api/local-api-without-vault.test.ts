@@ -1,6 +1,6 @@
 /**
  * The local API of an Eva that needs no git vault. Each test builds its own Eva, so this file skips
- * the git sandbox of `local-api.test.ts`, which is slow on Windows.
+ * the git sandbox of `test/support/local-api-fixture.ts`, which is slow on Windows.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";

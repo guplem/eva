@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { movedSettingsFile, readablePath, writeSettingsFile, type VaultSettingsFile } from "./settings-folder.ts";
 import { lifePlacesFrom } from "../../shared/life-places.ts";
+import { chatSuggestionsFrom } from "../../shared/chat-suggestions.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { defaultConfig, parseConfig, saveConfig, type EvaConfig, type HomePaths } from "./home.ts";
@@ -77,9 +78,11 @@ export function withVaultSettings(config: EvaConfig): LoadedSettings {
   if (!isObject(read.value)) return { config, problem: `${file} does not hold a JSON object.` };
   try {
     const vaultSettings = pickKeys(read.value, [...sharedSettingKeys, ...oldSharedSettingKeys]);
-    // A bad set of places, such as one that a merge made, falls back to the defaults. It must not
-    // make Eva drop every other setting of the vault (#1182).
+    // A bad set of places or a bad list of suggestions, such as one that a merge made, falls back to the defaults.
+    // It must not make Eva drop every other setting of the vault (#1182).
     if ("lifePlaces" in vaultSettings) vaultSettings["lifePlaces"] = lifePlacesFrom(vaultSettings["lifePlaces"]);
+    if ("chatSuggestions" in vaultSettings)
+      vaultSettings["chatSuggestions"] = chatSuggestionsFrom(vaultSettings["chatSuggestions"]);
     return { config: parseConfig(mergeSettings(config, vaultSettings), file), problem: null };
   } catch (error) {
     return { config, problem: error instanceof Error ? error.message : String(error) };

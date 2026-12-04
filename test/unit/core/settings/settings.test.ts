@@ -427,12 +427,23 @@ describe("the message suggestions of an empty chat (#1231)", () => {
     expect(loadSettings(paths).config.chatSuggestions).toEqual(["Plan my day", "What is next?"]);
   });
 
-  test("an empty text or more than 5 texts make the file invalid", () => {
+  test("a bad list keeps the other vault settings, and Eva reads what she can of it (#1182)", () => {
     saveConfig(paths, { ...defaultConfig, vaultPath: vault });
-    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ chatSuggestions: ["Plan my day", " "] }));
-    expect(loadSettings(paths).problem).not.toBeNull();
-    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ chatSuggestions: ["a", "b", "c", "d", "e", "f"] }));
-    expect(loadSettings(paths).problem).not.toBeNull();
+    const write = (list: unknown): void =>
+      writeFileSync(vaultSettingsPath(vault), JSON.stringify({ language: "Spanish", chatSuggestions: list }));
+    write(["Plan my day", " ", 3, "x".repeat(501), "a", "b", "c", "d", "e"]);
+    const loaded = loadSettings(paths);
+    expect(loaded.problem).toBeNull();
+    expect(loaded.config.language).toBe("Spanish");
+    expect(loaded.config.chatSuggestions).toEqual(["Plan my day", "a", "b", "c", "d"]);
+    write("Plan my day");
+    expect(loadSettings(paths).config.chatSuggestions).toBeNull();
+    expect(loadSettings(paths).config.language).toBe("Spanish");
+  });
+
+  test("a change refuses an empty text or more than 5 texts", () => {
+    expect(() => changeSettings(paths, { chatSuggestions: ["Plan my day", " "] })).toThrow();
+    expect(() => changeSettings(paths, { chatSuggestions: ["a", "b", "c", "d", "e", "f"] })).toThrow();
   });
 
   test("a save writes the list to the vault", () => {

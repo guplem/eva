@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import type { EvaVersions } from "../../../../../src/frontends/web/client/api.ts";
-import { updateAllSteps, versionText, voiceNotesText } from "../../../../../src/frontends/web/client/version-words.ts";
+import type { EvaVersions, VoiceModelsState } from "../../../../../src/frontends/web/client/api.ts";
+import {
+  updateAllSteps,
+  versionText,
+  voiceModelInUse,
+  voiceModelText,
+  voiceModelWait,
+  voiceNotesText,
+} from "../../../../../src/frontends/web/client/version-words.ts";
 
 type Tool = EvaVersions["tools"][number];
 
@@ -103,5 +110,41 @@ describe("voiceNotesText", () => {
     expect(voiceNotesText({ missing: ["ffmpeg"], on: false })).toBe("Off, needs ffmpeg");
     expect(voiceNotesText({ missing: [], on: true })).toBe("On");
     expect(voiceNotesText({ missing: [], on: false })).toBe("Installed, restart Eva to turn them on");
+  });
+});
+
+describe("voice model words (#1236)", () => {
+  const small: VoiceModelsState["models"][number] = {
+    id: "small",
+    file: "ggml-small-q5_1.bin",
+    sizeBytes: 190_085_487,
+    hint: "Much more accurate.",
+    onDisk: false,
+    inUse: false,
+  };
+  const state = (extra: Partial<VoiceModelsState> = {}): VoiceModelsState => ({
+    models: [small],
+    custom: null,
+    download: null,
+    problem: null,
+    ...extra,
+  });
+
+  test("a model names its size, whether it is here, and its hint", () => {
+    expect(voiceModelText(small)).toBe("190 MB, not downloaded. Much more accurate.");
+    expect(voiceModelText({ ...small, onDisk: true })).toBe("190 MB. Much more accurate.");
+  });
+
+  test("a download shows its share, and no download shows no wait", () => {
+    expect(voiceModelWait(state())).toBeNull();
+    expect(
+      voiceModelWait(state({ download: { id: "small", receivedBytes: 50_000_000, totalBytes: 200_000_000 } })),
+    ).toEqual({ label: "Downloading the small model: 50 of 200 MB…", share: 0.25 });
+  });
+
+  test("the model in use is the listed one, a custom file, or none", () => {
+    expect(voiceModelInUse(state())).toBe("None. Voice notes are off on this machine.");
+    expect(voiceModelInUse(state({ custom: "my-model.bin" }))).toBe("my-model.bin, set in config.json");
+    expect(voiceModelInUse(state({ models: [{ ...small, onDisk: true, inUse: true }] }))).toBe("small");
   });
 });

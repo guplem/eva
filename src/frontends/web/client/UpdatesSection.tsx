@@ -24,6 +24,7 @@ import {
   type UpdateAllStep,
 } from "./version-words.ts";
 import { Visor } from "./Visor.tsx";
+import { VoiceModelCard } from "./VoiceModelCard.tsx";
 
 type Updates = PublicSettings["config"]["updates"];
 
@@ -83,6 +84,7 @@ export function UpdatesSection({ context }: { readonly context: SettingsContext 
   return (
     <>
       <VersionsCard eva={eva} />
+      <VoiceModelCard />
       <EvaUpdatesCard context={context} eva={eva} />
       <RestartCard context={context} />
     </>

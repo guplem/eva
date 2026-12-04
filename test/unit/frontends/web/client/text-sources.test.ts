@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  askFocus,
   clearTextSource,
   noteFill,
   onTextSource,
@@ -25,5 +26,17 @@ describe("the source of a filled text", () => {
     noteFill("draft-a", undefined);
     expect(told).toBe(2);
     expect(textSourceOf("draft-a")).toBeNull();
+  });
+
+  test("a fill that the person tapped asks for the focus once and names no source (#1231)", () => {
+    let told = 0;
+    const stop = onTextSource("draft-c", () => (told += 1));
+    noteFill("draft-c", "Cases");
+    askFocus("draft-c");
+    expect(textSourceOf("draft-c")).toBeNull();
+    expect(takeFocusAsk("draft-c")).toBe(true);
+    expect(takeFocusAsk("draft-c")).toBe(false);
+    expect(told).toBe(2);
+    stop();
   });
 });

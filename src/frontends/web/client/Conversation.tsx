@@ -479,7 +479,7 @@ function Branch({
           <NewChatSetup blocker={blocker} />
         ) : (
           // The suggestions are Assistant work; a project chat stays a plain harness (AGENTS.md).
-          session.mode === "assistant" && <NewChatGreeting onPick={(text) => void send(text)} />
+          session.mode === "assistant" && <NewChatGreeting onPick={(text) => void send(text)} draftKey={session.id} />
         ))}
       {/* A closed chat takes no message, and its own callout already says what to do. */}
       {!session.closed && (

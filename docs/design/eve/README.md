@@ -281,7 +281,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - With a widget on, a tiles button before the bell opens the widget layout in Settings.
 - EVE greets with happy eyes instead of a blank page.
 - With a widget on, the page is the day panel. The 56 px visor, the greeting and its line take one row at the top left. On a computer, the header slot at the right of that row holds one widget: 72 px high, from 320 to 640 px wide. When the row has no room for both, the slot takes its own row under the greeting, at the full width. On a phone, the widget of the slot is the first row of the grid. The widgets fill the rest of the page above the message box, in sandboxed frames, at the places of the widget layout. A corner button opens one in full screen. The panel shows no suggestions. [docs/widgets.md](../../widgets.md#sizes) gives the place of each size on a computer and on a phone.
-- With no widget on, the large visor greets in the centre. Suggestions show what Eva does well: notes, calendar, projects and reminders. The calendar shows only when Google is set up.
+- With no widget on, the large visor greets in the centre. The chat suggestions show under it, as on the New chat page.
 - With no engine or no vault, EVE sleeps instead. She names the missing step, with a button to it, and the message box locks. With a widget on, the step takes the row of the greeting, and the widgets stay below it. The header slot then takes its own row under the step.
 - The engine and the model show in the composer, and change there.
 - A message from this box makes a new chat and opens it in Chats.
@@ -290,7 +290,8 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/new-computer-light.webp) ![Phone](screenshots/new-phone-light.webp)
 
-- Chats > New chat opens a blank page at `#/chats/new`: the title "New chat", the engine and the mode under it, and the message box. It has no greeting, no suggestions and no widgets.
+- Chats > New chat opens a page at `#/chats/new`: the title "New chat", the engine and the mode under it, the chat suggestions and the message box. It has no greeting and no widgets.
+- The chat suggestions are one column of up to 5 rows, 480 px wide at most, in the centre of the page, with a ghost "Edit the suggestions" button under them. Each row is a card with a chat icon and one line of text, at least one touch target high. A tap puts its text in the message box and sends nothing. The person edits the list in Settings > Personalize > Chat suggestions.
 - With no engine or no vault, the page names the missing step, as the home page does.
 - The page shares its unsent text with the home page, so a text never gets lost between them.
 

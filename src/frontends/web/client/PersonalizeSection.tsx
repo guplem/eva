@@ -6,6 +6,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from "react";
 import { api, ApiError, type EvaStatus } from "./api.ts";
 import { AssistantRulesCard } from "./AssistantRulesCard.tsx";
+import { ChatSuggestionsCard } from "./ChatSuggestionsCard.tsx";
 import { ComposerMenuCard } from "./ComposerMenuCard.tsx";
 import { LocationCard } from "./LocationCard.tsx";
 import { WidgetsCard } from "./WidgetsCard.tsx";
@@ -113,6 +114,8 @@ export function PersonalizeSection({ context }: { readonly context: SettingsCont
       <CuesCard />
       <SendKeyCard />
       <SuggestedRepliesCard />
+      {/* A save gives a new list, so the form starts again from it. */}
+      <ChatSuggestionsCard key={JSON.stringify(context.settings.config.chatSuggestions)} context={context} />
       <AssistantRulesCard context={context} />
       <ComposerMenuCard context={context} />
       <WidgetsCard context={context} />

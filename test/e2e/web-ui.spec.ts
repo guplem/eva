@@ -5115,11 +5115,17 @@ test("a new chat greets with EVE and suggestions, and a tap on one fills the mes
   await expect(greeting.locator(".mk.e-joy")).toBeVisible();
   const cards = page.getByRole("group", { name: "Suggestions" }).getByRole("button");
   await expect(cards.first()).toBeVisible();
-  expect(await cards.count()).toBeLessThanOrEqual(5);
+  // The demo keeps the 5 defaults: the test that edits the list saves nothing on the server.
+  await expect(cards).toHaveCount(5);
   // Each card is on the screen above the message box, and each is a touch target.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const box = await cards.first().boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(36);
+  const target = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--touch-target")),
+  );
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(target);
+  const edit = await page.getByRole("button", { name: "Edit the suggestions" }).boundingBox();
+  expect(edit?.height ?? 0).toBeGreaterThanOrEqual(target);
   await expect(page.getByRole("button", { name: "Edit the suggestions" })).toBeVisible();
 
   const composer = page.getByLabel("Message").first();
@@ -5159,7 +5165,9 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   await card.getByRole("button", { name: "Remove suggestion 2" }).click();
   await expect(card.getByRole("textbox")).toHaveCount(4);
   await card.getByRole("button", { name: "Add a suggestion" }).click();
-  await card.getByRole("textbox", { name: "Suggestion 5" }).fill("Water the plants?");
+  // The new row takes the focus, so the person types at once.
+  await expect(card.getByRole("textbox", { name: "Suggestion 5" })).toBeFocused();
+  await page.keyboard.type("Water the plants?");
   // A list of 5 is full, so it takes no new row.
   await expect(card.getByRole("button", { name: "Add a suggestion" })).toBeDisabled();
   await card.getByRole("button", { name: "Save", exact: true }).click();
@@ -5187,6 +5195,12 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
     "Plan my week",
     "Water the plants?",
   ]);
+
+  // The usual list saves as null, so a later change of a default reaches this person too.
+  await page.getByRole("button", { name: "Edit the suggestions" }).click();
+  await card.getByRole("button", { name: "Use the usual ones" }).click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saved).toEqual({ chatSuggestions: null });
 });
 
 test("a new chat shows at the top of a scrolled chat list", async ({ page }) => {

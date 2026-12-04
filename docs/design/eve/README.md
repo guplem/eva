@@ -291,7 +291,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 ![Computer](screenshots/new-computer-light.webp) ![Phone](screenshots/new-phone-light.webp)
 
 - Chats > New chat opens a page at `#/chats/new`: the title "New chat", the engine and the mode under it, the chat suggestions and the message box. It has no greeting and no widgets.
-- The chat suggestions are one column of up to 5 rows, 480 px wide at most, in the centre of the page, with a ghost "Edit the suggestions" button under them. Each row is a card with a chat icon and one line of text, at least one touch target high. A tap puts its text in the message box and sends nothing. The person edits the list in Settings > Personalize > Chat suggestions.
+- The chat suggestions are one column of up to 5 rows, 480 px wide at most, in the centre of the page, with a ghost "Edit the suggestions" button under them. Each row is a card with a chat icon and one line of text, at least one touch target high. A tap puts its text in the message box and sends nothing. With no suggestions, the button says "Add suggestions" and shows a plus. The person edits the list in Settings > Personalize > Chat suggestions.
 - With no engine or no vault, the page names the missing step, as the home page does.
 - The page shares its unsent text with the home page, so a text never gets lost between them.
 

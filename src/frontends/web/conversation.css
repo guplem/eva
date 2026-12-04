@@ -732,6 +732,11 @@ button.ghost .icon {
   max-width: 480px;
 }
 
+/* The phone path to the editor, so it takes a whole touch target. */
+.suggestions-edit {
+  min-height: var(--touch-target);
+}
+
 .suggestions {
   display: grid;
   grid-template-columns: 1fr;

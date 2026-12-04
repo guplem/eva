@@ -5,6 +5,7 @@ import { maxChatSuggestions } from "../../../shared/chat-suggestions.ts";
 import type { ChatBlocker } from "./api.ts";
 import type { NavVisorState } from "./nav-visor.ts";
 import { settingsHash } from "./settings-routes.ts";
+import { textAfterTyped } from "./widget-asks.ts";
 import type { SpecialDay, SpecialDayId } from "./special-days.ts";
 import { stateFaces, type Face } from "./visor-faces.ts";
 
@@ -141,4 +142,12 @@ const factQuestions: Readonly<Record<"birthDate" | "region", FactQuestion>> = {
 export function factQuestion(missing: readonly string[]): FactQuestion | null {
   const first = missing.find((key): key is "birthDate" | "region" => key === "birthDate" || key === "region");
   return first === undefined ? null : factQuestions[first];
+}
+
+/**
+ * The text of the message box after a tap on a suggestion: the typed text, then the suggestion in its own paragraph.
+ * With nothing stored yet, the box shows the summary that a new chat may start with (issue 522), so it keeps it.
+ */
+export function filledText(stored: string | undefined, summary: string | null, suggestion: string): string {
+  return textAfterTyped(stored ?? summary ?? "", suggestion);
 }

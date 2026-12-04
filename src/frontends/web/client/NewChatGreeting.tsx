@@ -32,6 +32,7 @@ import type { SpecialDayId } from "./special-days.ts";
 export function NewChatGreeting({
   onPick,
   draftKey,
+  summary = null,
   widgets,
   status,
 }: {
@@ -39,6 +40,8 @@ export function NewChatGreeting({
   readonly onPick: (text: string) => void;
   /** The key of the unsent text of the message box, which a suggestion fills. */
   readonly draftKey: string;
+  /** The summary that the message box of a chat starts with (issue 522), which a fill keeps. */
+  readonly summary?: string | null;
   /** The home page's widgets. An empty chat that is not the home page shows none. */
   readonly widgets?: WidgetFrames;
   /** The state of the nav visor. Only the home page gives it, so its big face matches the visor (#1178). */
@@ -63,7 +66,7 @@ export function NewChatGreeting({
         <p>{view.line}</p>
       </div>
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
-      <ChatSuggestions draftKey={draftKey} />
+      <ChatSuggestions draftKey={draftKey} summary={summary} />
     </div>
   );
 }
@@ -72,7 +75,13 @@ export function NewChatGreeting({
  * The message suggestions (#1231), and a button to the card in Settings that edits them. A tap
  * puts the text in the message box, so a typical message takes two taps: this one and Send.
  */
-export function ChatSuggestions({ draftKey }: { readonly draftKey: string }): ReactElement | null {
+export function ChatSuggestions({
+  draftKey,
+  summary = null,
+}: {
+  readonly draftKey: string;
+  readonly summary?: string | null;
+}): ReactElement | null {
   // Null until the settings answer, so the cards do not jump from the defaults to the saved list.
   const [items, setItems] = useState<readonly string[] | null>(null);
   useEffect(() => {
@@ -99,7 +108,7 @@ export function ChatSuggestions({ draftKey }: { readonly draftKey: string }): Re
             <button
               key={`${String(index)}-${text}`}
               className="card suggestion"
-              onClick={() => fillSuggestion(draftKey, text)}
+              onClick={() => fillSuggestion(draftKey, text, summary)}
             >
               <Icon name="chat" />
               <span className="suggestion-text">{text}</span>

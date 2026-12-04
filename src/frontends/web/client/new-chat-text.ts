@@ -8,7 +8,7 @@ import { goTo } from "./back-layers.ts";
 import { unsentTexts } from "./Composer.tsx";
 import { assistantChatAddressOf, newChatPageId } from "./navigation.ts";
 import { askFocus, noteFill } from "./text-sources.ts";
-import { textAfterTyped } from "./widget-asks.ts";
+import { filledText } from "./new-chat.ts";
 
 /** The key of the unsent text of a new chat, which has no chat yet. A chat id never takes it. */
 export const newChatTextKey = "new-chat";
@@ -29,9 +29,9 @@ export function fillNewChat(
 
 /**
  * Puts a message suggestion in the box with this draft key, after the typed text, and focuses the box (#1231). Eva
- * sends nothing: the person checks the text and sends it.
+ * sends nothing: the person checks the text and sends it. `summary` is the text that the box starts with, if any.
  */
-export function fillSuggestion(draftKey: string, text: string): void {
-  unsentTexts.set(draftKey, textAfterTyped(unsentTexts.get(draftKey), text));
+export function fillSuggestion(draftKey: string, text: string, summary: string | null = null): void {
+  unsentTexts.set(draftKey, filledText(unsentTexts.find(draftKey), summary, text));
   askFocus(draftKey);
 }

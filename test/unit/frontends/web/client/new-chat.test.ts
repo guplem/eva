@@ -6,6 +6,7 @@ import {
   setupBlock,
   suggestions,
   cleanSuggestions,
+  filledText,
   defaultChatSuggestions,
 } from "../../../../../src/frontends/web/client/new-chat.ts";
 import { stateFaces } from "../../../../../src/frontends/web/client/visor-faces.ts";
@@ -38,6 +39,19 @@ describe("suggestions (#1231)", () => {
 
   test("show at most 5", () => {
     expect(suggestions(["a", "b", "c", "d", "e", "f"])).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("filledText", () => {
+  test("puts the suggestion after the typed text, in its own paragraph", () => {
+    expect(filledText(undefined, null, "Plan my week")).toBe("Plan my week");
+    expect(filledText("Hello  ", null, "Plan my week")).toBe("Hello\n\nPlan my week");
+  });
+
+  test("keeps the summary that a new chat starts with when the person typed nothing yet (issue 522)", () => {
+    expect(filledText(undefined, "The summary", "Plan my week")).toBe("The summary\n\nPlan my week");
+    // The typed text replaced the summary, so the summary does not come back.
+    expect(filledText("", "The summary", "Plan my week")).toBe("Plan my week");
   });
 });
 

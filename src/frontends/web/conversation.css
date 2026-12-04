@@ -722,6 +722,11 @@ button.ghost .icon {
   line-height: 1.1;
 }
 
+/* The location chip under the greeting line (#1232): a small fact that opens its settings card. */
+.location-chip {
+  margin-top: var(--space-2);
+}
+
 .suggestions {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -75,6 +75,8 @@ describe("web routes", () => {
       at: null,
     });
     expect((await json<{ isHub: boolean }>(await call("/api/location"))).isHub).toBe(true);
+    // The home place says nothing about where the person is now (#1232).
+    expect((await json<{ nearHome: boolean | null }>(await call("/api/location"))).nearHome).toBeNull();
     const sent = await call("/api/location", {
       method: "POST",
       body: { latitude: 40.4, longitude: -3.7, accuracy: 30, takenAt: Date.parse("2026-10-14T10:29:00Z") },
@@ -86,6 +88,7 @@ describe("web routes", () => {
       accuracy: 30,
       source: "web",
     });
+    expect((await json<{ nearHome: boolean | null }>(await call("/api/location"))).nearHome).toBe(false);
     const old = await call("/api/location", {
       method: "POST",
       body: { lat: 40.5, lon: -3.7, accuracy: 30, takenAt: Date.parse("2026-10-14T10:30:00Z") },

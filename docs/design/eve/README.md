@@ -306,6 +306,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - A page of an answer (#1129) shows under its text, at the full width of the bubble and 320 px high, with a `--line` border, the 14 px radius and `--bg` behind it. The corner button opens full screen, as for a widget. A page that Eva cannot show is a `--chip` note with an info icon.
 - A row under the page holds Save and Pin as small ghost pills, outside the frame, so they never cover the page (#1130). A saved page shows a check and "Saved" in `--ok`. A pinned page shows "Pinned" on `--soft`. On a phone, a pinned page is a `--soft` pill bar above the message box, with its name, a full-screen icon and an unpin button.
 - When the answer ends with a question, a row of chips above the empty composer shows Eva's suggested replies. Each chip is a `--panel` pill with a `--line` border and `--accent-ink` text. The row scrolls sideways when the chips do not fit, and a long reply wraps inside its chip. A chip puts its reply in the box, so the person can edit it before the send. On a computer, the first chip holds the Tab key on `--soft`, because Tab takes it. The box keeps its placeholder.
+- The composer and its chips sit on solid `--bg2`, so no message shows between the chips. The chat fades out into `--bg2` over `--space-6` just above the composer.
 
 ### Eva asks for permission
 

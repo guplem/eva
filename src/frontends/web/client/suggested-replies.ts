@@ -1,7 +1,7 @@
 /**
  * The suggested replies of the message box (#1127). Eva ends an answer with `[[reply: <text>]]` lines, and the
  * empty box shows them as chips above it (#1166). A tap on a chip, or Tab for the first one, puts the reply in the box,
- * so the person can polish it (#1161).
+ * so the person can polish it (#1161). On a touch screen, a tap leaves the keyboard as it was (#1230).
  */
 import type { ChatKind } from "../../../shared/chat-kind.ts";
 import { extractFileMarkers } from "../../../shared/file-markers.ts";

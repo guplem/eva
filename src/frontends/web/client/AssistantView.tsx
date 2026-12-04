@@ -20,6 +20,7 @@ import {
   chatListItems,
   useArchiveItem,
   useChatActionRequest,
+  useIsPhone,
   type ChatAction,
 } from "./ChatHeader.tsx";
 import { BackButton } from "./MainNav.tsx";
@@ -85,12 +86,16 @@ export function AssistantView({
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
   const [query, setQuery] = useState("");
+  const isPhone = useIsPhone();
   /** An archived chat leaves the page, so the list opens another one. */
   const afterArchive = async (chat: ChatFacts): Promise<void> => {
     // The address, not this render: the person may have opened another chat while the request ran.
     if (chat.archived && assistantChatIdOf(window.location.hash) === chat.id) {
       setSelectedId(null);
       replaceAddress(assistantChatAddressOf(null));
+      // A phone shows one chat at a time, so another chat in its place looks like no archive (#1237).
+      // The list opens before the refresh, so the chat behind it is never marked as seen.
+      if (isPhone) onShowList();
     }
     await onChanged();
   };

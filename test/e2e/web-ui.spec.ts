@@ -1090,6 +1090,24 @@ test("Archive moves a chat to the archived list, where it opens, and Unarchive b
   await expect(listed).toHaveCount(1);
 });
 
+test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "An open chat that leaves");
+  const nav = page.getByRole("navigation", { name: "Chats" });
+  await chooseFromMore(page, "Archive");
+  if (test.info().project.name === "phone") {
+    await expect(page.getByRole("button", { name: "Close the list" })).toBeVisible();
+    await expect(nav.getByRole("heading", { name: "Chats" })).toBeVisible();
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+    // Back closes the list, as it closes a list that the person opened.
+    await page.goBack();
+  } else {
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+  }
+  // A computer shows the list beside the chat already, so no list opens over the page.
+  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+});
+
 test("a link to an archived chat opens it, with the archived list (issue 388)", async ({ page }) => {
   await logIn(page);
   const title = await newAnsweredChat(page, "An archived linked chat");

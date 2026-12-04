@@ -1090,6 +1090,24 @@ test("Archive moves a chat to the archived list, where it opens, and Unarchive b
   await expect(listed).toHaveCount(1);
 });
 
+test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "An open chat that leaves");
+  const nav = page.getByRole("navigation", { name: "Chats" });
+  await chooseFromMore(page, "Archive");
+  if (test.info().project.name === "phone") {
+    await expect(page.getByRole("button", { name: "Close the list" })).toBeVisible();
+    await expect(nav.getByRole("heading", { name: "Chats" })).toBeVisible();
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+    // Back closes the list, as it closes a list that the person opened.
+    await page.goBack();
+  } else {
+    await expect(nav.locator(".list-item", { hasText: title })).toHaveCount(0);
+  }
+  // A computer shows the list beside the chat already, so no list opens over the page.
+  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+});
+
 test("a link to an archived chat opens it, with the archived list (issue 388)", async ({ page }) => {
   await logIn(page);
   const title = await newAnsweredChat(page, "An archived linked chat");
@@ -7664,6 +7682,21 @@ test.describe("on a touch screen", () => {
     await expect(composer).toHaveValue("Yes, add them");
     await expect(page.locator(".message.user")).toHaveCount(1);
     await expect(composer).toBeFocused();
+  });
+
+  test("a tap on a suggested reply with the keyboard down leaves it down (#1230)", async ({ page }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan, no keyboard");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await composer.blur();
+    await chip.tap();
+    await expect(composer).toHaveValue("Maybe later");
+    await expect(page.locator(".message.user")).toHaveCount(1);
+    // The focus would raise the keyboard over the chat. A tap on the box raises it when the person wants to edit.
+    await expect(composer).not.toBeFocused();
   });
 
   test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({

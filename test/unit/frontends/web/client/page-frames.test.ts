@@ -10,6 +10,7 @@ import {
   pageLabel,
   pageName,
   pageNote,
+  savedNotice,
 } from "../../../../../src/frontends/web/client/page-frames.ts";
 
 describe("answerPages (#1129)", () => {
@@ -109,7 +110,15 @@ describe("pinnedLayout (#1130)", () => {
 describe("keptWords (#1130)", () => {
   test("names how a page is kept, so the frame shows it in words", () => {
     expect(keptWords("temporary")).toBeNull();
-    expect(keptWords("saved")).toBe("Saved");
+    // The words match the button, so the person sees where Save put the page (#1235).
+    expect(keptWords("saved")).toBe("Saved to files");
     expect(keptWords("note")).toBe("In your notes");
+  });
+});
+
+describe("savedNotice (#1235)", () => {
+  test("names the folder of the saved page, so the person knows where to find it", () => {
+    expect(savedNotice(".eva/pages/chart.html")).toBe("Eva saved chart in your files, in .eva/pages.");
+    expect(savedNotice(".eva/pages/walks/week.html")).toBe("Eva saved week in your files, in .eva/pages/walks.");
   });
 });

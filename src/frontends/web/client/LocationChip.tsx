@@ -46,10 +46,7 @@ export function LocationChip(): ReactElement | null {
   const chip = state === null ? null : placeChip(state.place, state.nearHome, now);
   if (chip === null) return null;
   return (
-    <a
-      className="mode-chip link-chip location-chip"
-      href={settingsHash({ section: "personalize", item: "location" })}
-    >
+    <a className="mode-chip link-chip location-chip" href={settingsHash({ section: "personalize", item: "location" })}>
       <Icon name="place" />
       <span className="visually-hidden">Your location: </span>
       {chip.where}

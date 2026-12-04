@@ -103,6 +103,22 @@ describe("createTranscriber (lessons 71, 123)", () => {
     expect(timeouts[1]).toBe(180_000 + 10 * 60_000);
   });
 
+  test("a very long note gets at most one more hour, so a stuck whisper does not hold every later note", async () => {
+    const timeouts: number[] = [];
+    const runner: ProcessRunner = {
+      run: (command, options) => {
+        timeouts.push(options.timeoutMs);
+        // Ten minutes of audio.
+        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(32_000 * 600));
+        return Promise.resolve(ok());
+      },
+    };
+    await createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder })(
+      new Uint8Array([1]),
+    );
+    expect(timeouts[1]).toBe(180_000 + 3_600_000);
+  });
+
   test("a VAD model and a language reach whisper", async () => {
     const { runner, runs } = fakeRunner(() => ok());
     const transcribe = createTranscriber({

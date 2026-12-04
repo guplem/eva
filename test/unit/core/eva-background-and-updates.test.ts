@@ -27,6 +27,17 @@ import {
 
 useEvaTestbed();
 
+/** A pretend ffmpeg and whisper-cli as files in the home, so voice notes find both programs. */
+function pretendVoicePrograms(): typeof defaultConfig.voice {
+  const folder = join(home, "pretend-bin");
+  mkdirSync(folder, { recursive: true });
+  const ffmpegExecutable = join(folder, "ffmpeg");
+  const whisperExecutable = join(folder, "whisper-cli");
+  writeFileSync(ffmpegExecutable, "pretend program");
+  writeFileSync(whisperExecutable, "pretend program");
+  return { ...defaultConfig.voice, ffmpegExecutable, whisperExecutable };
+}
+
 describe("Eva", () => {
   test("the idle sweep saves a change made outside a turn", async () => {
     const instance = start(new FakeEngine());
@@ -676,10 +687,11 @@ describe("Eva", () => {
     const model = new TextEncoder().encode("a pretend small model");
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(model) });
     const whisperModels: string[] = [];
+    const voice = pretendVoicePrograms();
     const runner: ProcessRunner = {
       run: (command, options) => {
-        if (command[0] === "ffmpeg") return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
-        if (command[0] !== "whisper-cli") return systemProcessRunner.run(command, options);
+        if (command[0] === voice.ffmpegExecutable) return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+        if (command[0] !== voice.whisperExecutable) return systemProcessRunner.run(command, options);
         whisperModels.push(command[command.indexOf("--model") + 1] ?? "");
         return Promise.resolve({ exitCode: 0, stdout: "Buy milk.", stderr: "" });
       },
@@ -687,7 +699,7 @@ describe("Eva", () => {
     try {
       const instance = start(
         new FakeEngine(),
-        {},
+        { voice },
         {
           runner,
           toolInstall: {
@@ -712,13 +724,21 @@ describe("Eva", () => {
     }
   });
 
-  test("voice notes stay off until a whisper model is configured", async () => {
+  test("voice notes are on only with a model file and both programs", async () => {
     const off = start(new FakeEngine());
     expect(off.status().voiceNotes).toBe(false);
     const refused = await off.transcribe(new Uint8Array([1])).catch((error: unknown) => error);
     expect(isEvaError(refused, "voice_unavailable")).toBe(true);
-    const voice = { ...defaultConfig.voice, modelPath: "/models/ggml-base.bin" };
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    const voice = { ...pretendVoicePrograms(), modelPath };
+    // A model path alone, with no file, does not turn them on.
+    expect(start(new FakeEngine(), { voice }).status().voiceNotes).toBe(false);
+    mkdirSync(join(home, "voice"), { recursive: true });
+    writeFileSync(modelPath, "a pretend model");
     expect(start(new FakeEngine(), { voice }).status().voiceNotes).toBe(true);
+    const noFfmpeg = start(new FakeEngine(), { voice: { ...voice, ffmpegExecutable: join(home, "gone", "ffmpeg") } });
+    expect(noFfmpeg.status().voiceNotes).toBe(false);
+    expect(noFfmpeg.voiceModels.list().missingPrograms).toEqual(["ffmpeg"]);
   });
 
   test("the idle sweep waits while an Assistant turn runs (lessons 22, 30)", async () => {

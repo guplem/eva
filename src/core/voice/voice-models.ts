@@ -2,7 +2,7 @@
  * The whisper models that a person can choose in Settings (#1236). Each file comes from one fixed
  * commit of the whisper.cpp models on Hugging Face, checked against its checksum.
  */
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export type VoiceModelId = "base" | "small" | "large-v3-turbo";
 
@@ -54,4 +54,20 @@ export function findVoiceModel(id: string): VoiceModel | null {
 /** The folder of the models in the instance's home. Each instance keeps its own. */
 export function voiceModelFolder(homeRoot: string): string {
   return join(homeRoot, "voice");
+}
+
+/** The path of a listed model in the home. */
+export function voiceModelPath(homeRoot: string, model: VoiceModel): string {
+  return join(voiceModelFolder(homeRoot), model.file);
+}
+
+/** The listed model at this path, or null for a file of the person's own. */
+export function listedModelAt(homeRoot: string, path: string): VoiceModel | null {
+  return voiceModels.find((model) => samePath(path, voiceModelPath(homeRoot, model))) ?? null;
+}
+
+/** Windows paths ignore case. */
+export function samePath(left: string, right: string): boolean {
+  const normal = (path: string): string => (process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path));
+  return normal(left) === normal(right);
 }

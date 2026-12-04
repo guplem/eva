@@ -1414,11 +1414,10 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   if (method === "POST" && url.pathname === "/api/voice-notes/install") return json(await eva.installVoiceNotes());
   if (method === "GET" && url.pathname === "/api/voice-models") return json(eva.voiceModels.list());
   // A choice only starts a download, and the page reads its share from the list.
-  const voiceModel = /^\/api\/voice-models\/([^/]+)$/.exec(url.pathname)?.[1];
-  if (voiceModel !== undefined && method === "POST")
-    return json(eva.voiceModels.choose(decodeURIComponent(voiceModel)));
-  if (voiceModel !== undefined && method === "DELETE")
-    return json(eva.voiceModels.remove(decodeURIComponent(voiceModel)));
+  // A model id has only letters, digits and dashes, so it needs no decode.
+  const voiceModel = /^\/api\/voice-models\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
+  if (voiceModel !== undefined && method === "POST") return json(eva.voiceModels.choose(voiceModel));
+  if (voiceModel !== undefined && method === "DELETE") return json(eva.voiceModels.remove(voiceModel));
   if (method === "GET" && url.pathname === "/api/logs") {
     const query = logsQuerySchema.parse({
       level: url.searchParams.get("level") ?? undefined,

@@ -68,6 +68,7 @@ function harness(overrides: Partial<VoiceModelChooserOptions> = {}, inUse: strin
       },
     },
     redact: (text) => text,
+    missingPrograms: () => [],
     ...overrides,
   };
   return Object.assign(state, { chooser: new VoiceModelChooser(options) });
@@ -89,7 +90,7 @@ describe("VoiceModelChooser", () => {
     expect(state.models[0]).toMatchObject({ id: "base", onDisk: true, inUse: true, sizeBytes: 147_951_465 });
     expect(state.models[1]).toMatchObject({ id: "small", onDisk: false, inUse: false });
     expect(state.models[1]?.hint).toContain("slower");
-    expect(state).toMatchObject({ custom: null, download: null, problem: null });
+    expect(state).toMatchObject({ custom: null, download: null, problem: null, missingPrograms: [] });
   });
 
   test("a model that the settings name outside the list shows by its file name only", () => {
@@ -112,7 +113,10 @@ describe("VoiceModelChooser", () => {
     const answer = run.chooser.choose("large-v3-turbo");
     expect(answer.ok).toBe(true);
     expect(answer.message).toContain("574 MB");
+    expect(answer.started).toBe(true);
     expect(run.lockTaken).toBe(true);
+    // The download starts at the next tick.
+    await Bun.sleep(0);
     run.progress(100, 400);
     expect(run.chooser.list().download).toEqual({ id: "large-v3-turbo", receivedBytes: 100, totalBytes: 400 });
     // A second press waits for the first.
@@ -127,6 +131,7 @@ describe("VoiceModelChooser", () => {
   test("a failed download keeps the setting and names the problem until the next try", async () => {
     const run = harness();
     run.chooser.choose("small");
+    await Bun.sleep(0);
     run.finish("The download failed (503).");
     await run.chooser.idle();
     expect(run.saved).toEqual([]);
@@ -134,6 +139,40 @@ describe("VoiceModelChooser", () => {
     expect(run.lockTaken).toBe(false);
     run.chooser.choose("small");
     expect(run.chooser.list().problem).toBeNull();
+  });
+
+  test("a choice of a model on disk also clears the last problem", async () => {
+    onDisk("ggml-base.bin");
+    const run = harness();
+    run.chooser.choose("small");
+    await Bun.sleep(0);
+    run.finish("The download failed (503).");
+    await run.chooser.idle();
+    expect(run.chooser.choose("base").ok).toBe(true);
+    expect(run.chooser.list().problem).toBeNull();
+  });
+
+  test("a choice names the programs that voice notes still need", () => {
+    onDisk("ggml-small-q5_1.bin");
+    const run = harness({ missingPrograms: () => ["ffmpeg"] });
+    expect(run.chooser.list().missingPrograms).toEqual(["ffmpeg"]);
+    expect(run.chooser.choose("small")).toEqual({
+      ok: true,
+      message:
+        "Voice notes will use the small model. They also need ffmpeg: press Install in the voice notes row of Versions.",
+    });
+  });
+
+  test("a download that throws at once still frees the lock and names the problem", async () => {
+    const run = harness({
+      download: () => {
+        throw new Error("no inputs");
+      },
+    });
+    expect(run.chooser.choose("small").ok).toBe(true);
+    await run.chooser.idle();
+    expect(run.lockTaken).toBe(false);
+    expect(run.chooser.list()).toMatchObject({ download: null, problem: "no inputs" });
   });
 
   test("a download waits while Eva installs another tool", () => {

@@ -2813,13 +2813,14 @@ describe("updates and the vault sync", () => {
     }
     const before = await json<Models>(await call("/api/voice-models"));
     expect(before.models.map((model) => model.id)).toEqual(["base", "small", "large-v3-turbo"]);
-    const chosen = await json<{ ok: boolean; message: string }>(
+    const chosen = await json<{ ok: boolean; message: string; started?: boolean }>(
       await call("/api/voice-models/small", { method: "POST", body: {} }),
     );
-    expect(chosen).toEqual({ ok: true, message: "Eva downloads the small model (190 MB)." });
+    expect(chosen).toEqual({ ok: true, message: "Eva downloads the small model (190 MB).", started: true });
     let after = await json<Models>(await call("/api/voice-models"));
-    for (let attempt = 0; attempt < 100 && after.download !== null; attempt += 1) {
-      await Bun.sleep(20);
+    // On Windows, a refused connection takes about 2 seconds.
+    for (let attempt = 0; attempt < 200 && after.download !== null; attempt += 1) {
+      await Bun.sleep(50);
       after = await json<Models>(await call("/api/voice-models"));
     }
     expect(after.problem).toContain("The download failed");
@@ -2920,15 +2921,28 @@ describe("voice notes", () => {
 
   test("the page's recording becomes text on this machine", async () => {
     const decoded: string[] = [];
+    // Voice notes are on only when the model and both programs are files that exist.
+    const [modelPath, ffmpegExecutable, whisperExecutable] = ["model.bin", "ffmpeg", "whisper-cli"].map((name) => {
+      const path = join(home, "voice-files", name);
+      mkdirSync(join(home, "voice-files"), { recursive: true });
+      writeFileSync(path, "pretend");
+      return path;
+    });
+    const voice = {
+      ...defaultConfig.voice,
+      modelPath: modelPath ?? "",
+      ffmpegExecutable: ffmpegExecutable ?? "",
+      whisperExecutable: whisperExecutable ?? "",
+    };
     const listening = new Eva({
       paths: homePaths(home),
-      config: { ...defaultConfig, vaultPath: null, voice: { ...defaultConfig.voice, modelPath: "model.bin" } },
+      config: { ...defaultConfig, vaultPath: null, voice },
       secrets: {},
       engines: [new FakeEngine()],
       runner: {
         run: (command) => {
-          if (command[0] === "ffmpeg") decoded.push(command[command.indexOf("-i") + 1] ?? "");
-          const stdout = command[0] === "whisper-cli" ? " [BLANK_AUDIO] Hello Eva \n" : "";
+          if (command[0] === voice.ffmpegExecutable) decoded.push(command[command.indexOf("-i") + 1] ?? "");
+          const stdout = command[0] === voice.whisperExecutable ? " [BLANK_AUDIO] Hello Eva \n" : "";
           return Promise.resolve({ exitCode: 0, stdout, stderr: "" });
         },
       },

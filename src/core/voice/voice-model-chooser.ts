@@ -4,9 +4,16 @@
  * The page reads the share from the list.
  */
 import { existsSync, rmSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename } from "node:path";
 import type { ModelDownloadProgress } from "../engine-install/voice-install.ts";
-import { findVoiceModel, voiceModelFolder, voiceModels, type VoiceModel, type VoiceModelId } from "./voice-models.ts";
+import {
+  findVoiceModel,
+  samePath,
+  voiceModelPath,
+  voiceModels,
+  type VoiceModel,
+  type VoiceModelId,
+} from "./voice-models.ts";
 
 export interface VoiceModelChooserOptions {
   readonly homeRoot: string;
@@ -21,6 +28,8 @@ export interface VoiceModelChooserOptions {
   /** The lock of the tool installs: one download or install at a time. */
   readonly lock: { readonly take: () => boolean; readonly release: () => void };
   readonly redact: (text: string) => string;
+  /** The voice programs that this Eva did not find, such as ffmpeg: a model alone does not turn voice notes on. */
+  readonly missingPrograms: () => readonly string[];
   /** Deletes a model file; a test makes it fail. */
   readonly removeFile?: (path: string) => void;
 }
@@ -41,11 +50,14 @@ export interface VoiceModelsState {
   readonly download: ({ readonly id: VoiceModelId } & ModelDownloadProgress) | null;
   /** Why the last download failed, until the next one starts. */
   readonly problem: string | null;
+  readonly missingPrograms: readonly string[];
 }
 
 export interface VoiceModelAnswer {
   readonly ok: boolean;
   readonly message: string;
+  /** True when a download started: the list then gives its share, and its problem if it fails. */
+  readonly started?: true;
 }
 
 export class VoiceModelChooser {
@@ -76,6 +88,7 @@ export class VoiceModelChooser {
       custom: inUse !== null && !models.some((model) => model.inUse) ? basename(inUse) : null,
       download: this.download,
       problem: this.problem,
+      missingPrograms: this.options.missingPrograms(),
     };
   }
 
@@ -88,25 +101,32 @@ export class VoiceModelChooser {
     const path = this.pathOf(model);
     if (existsSync(path)) {
       this.options.saveModelPath(path);
-      return { ok: true, message: `Voice notes now use the ${model.id} model.` };
+      this.problem = null;
+      return { ok: true, message: chosenText(model.id, this.options.missingPrograms()) };
     }
     if (!this.options.lock.take())
       return { ok: false, message: "Eva is installing another tool. Try again when it is done." };
     this.problem = null;
     this.download = { id: model.id, receivedBytes: 0, totalBytes: model.sizeBytes };
-    this.running = this.options
-      .download(model, path, (progress) => {
-        this.download = { id: model.id, ...progress };
-      })
+    // Inside a promise: a throw before the download starts must still free the lock.
+    this.running = Promise.resolve()
+      .then(() =>
+        this.options.download(model, path, (progress) => {
+          this.download = { id: model.id, ...progress };
+        }),
+      )
       .then(() => this.options.saveModelPath(path))
       .catch((error: unknown) => {
         this.problem = this.options.redact(error instanceof Error ? error.message : String(error));
+      })
+      .catch(() => {
+        this.problem = "The download failed.";
       })
       .finally(() => {
         this.download = null;
         this.options.lock.release();
       });
-    return { ok: true, message: `Eva downloads the ${model.id} model (${megabytes(model.sizeBytes)}).` };
+    return { ok: true, message: `Eva downloads the ${model.id} model (${megabytes(model.sizeBytes)}).`, started: true };
   }
 
   /** Deletes a listed model that voice notes do not use. Never a file outside the list. */
@@ -136,13 +156,14 @@ export class VoiceModelChooser {
   }
 
   private pathOf(model: VoiceModel): string {
-    return join(voiceModelFolder(this.options.homeRoot), model.file);
+    return voiceModelPath(this.options.homeRoot, model);
   }
 }
 
-function samePath(left: string, right: string): boolean {
-  const normal = (path: string): string => (process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path));
-  return normal(left) === normal(right);
+/** The words after a choice. Voice notes also need ffmpeg and whisper-cli. */
+export function chosenText(id: VoiceModelId, missing: readonly string[]): string {
+  if (missing.length === 0) return `Voice notes now use the ${id} model.`;
+  return `Voice notes will use the ${id} model. They also need ${missing.join(" and ")}: press Install in the voice notes row of Versions.`;
 }
 
 function megabytes(bytes: number): string {

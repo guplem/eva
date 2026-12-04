@@ -150,6 +150,7 @@ import { googleScopes } from "./google/google-scopes.ts";
 import { googleStep } from "./google/google-steps.ts";
 import { createTranscriber, type Transcribe } from "./voice/transcriber.ts";
 import { VoiceModelChooser } from "./voice/voice-model-chooser.ts";
+import { listedModelAt } from "./voice/voice-models.ts";
 import { discoverProjects, searchProjects, type Project, type ProjectQuery } from "./projects/project-catalog.ts";
 import {
   discoverLifeEntities,
@@ -1114,6 +1115,7 @@ export class Eva {
         },
       },
       redact: (text) => this.redact(text),
+      missingPrograms: () => this.missingVoicePrograms(),
     });
 
     this.sessions.subscribe((event) => {
@@ -2003,7 +2005,7 @@ export class Eva {
           ...(found("whisper-cli") ? [] : (["whisper-cli"] as const)),
           ...(existsSync(this.voiceModelPath()) ? [] : (["speech model"] as const)),
         ],
-        on: this.voiceModelInUse() !== null,
+        on: this.voiceNotesOn(),
       },
     };
   }
@@ -2011,6 +2013,26 @@ export class Eva {
   /** The configured model, or where the machine default looks for it. */
   private voiceModelPath(): string {
     return this.voiceModelInUse() ?? defaultVoiceModelPath(this.options.paths.root);
+  }
+
+  /**
+   * True when a note can run now: the model file and both programs are here. A model chosen in
+   * Settings applies at once, but the programs come from the start, so a new install needs a restart.
+   */
+  private voiceNotesOn(): boolean {
+    const model = this.voiceModelInUse();
+    return model !== null && existsSync(model) && this.missingVoicePrograms().length === 0;
+  }
+
+  /** The voice programs that the start found nowhere: a path that does not exist, or a name not on the PATH. */
+  private missingVoicePrograms(): ("ffmpeg" | "whisper-cli")[] {
+    const { ffmpegExecutable, whisperExecutable } = this.options.config.voice;
+    const found = (program: string): boolean =>
+      /[\\/]/.test(program) ? existsSync(program) : Bun.which(program) !== null;
+    return [
+      ...(found(ffmpegExecutable) ? [] : (["ffmpeg"] as const)),
+      ...(found(whisperExecutable) ? [] : (["whisper-cli"] as const)),
+    ];
   }
 
   /** The model that voice notes use now, or null: a model chosen in Settings applies at once. */
@@ -2036,7 +2058,10 @@ export class Eva {
       const inputs = this.toolInstallInputs();
       if (missing.includes("ffmpeg")) await installFfmpeg(inputs);
       if (missing.includes("whisper-cli")) await installWhisper(inputs);
-      if (missing.includes("speech model")) await installVoiceModel(this.voiceModelPath(), inputs);
+      // A listed model that went away comes back as itself, never as base under its name.
+      const modelPath = this.voiceModelPath();
+      const model = listedModelAt(this.options.paths.root, modelPath);
+      if (missing.includes("speech model")) await installVoiceModel(modelPath, inputs, model === null ? {} : { model });
       return { ok: true, message: "Installed voice notes. Press Restart Eva to turn them on." };
     } catch (error) {
       if (!isEvaError(error, "engine_install_failed")) throw error;
@@ -2149,7 +2174,7 @@ export class Eva {
       problemDetails: this.alerts.problemDetails(),
       setupMissing: missingSteps(progress),
       chatBlocker: this.chatBlocker(progress),
-      voiceNotes: this.voiceModelInUse() !== null,
+      voiceNotes: this.voiceNotesOn(),
       format: this.displayFormat(),
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),

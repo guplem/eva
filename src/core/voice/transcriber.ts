@@ -41,6 +41,8 @@ const transcribeTimeoutMs = 180_000;
  * 30 seconds of speech in about 115 seconds (#1236), so a fixed time cuts a long note.
  */
 const transcribeMsPerAudioSecond = 10_000;
+/** One note runs at a time, so a stuck whisper holds every later note. The extra time stops here. */
+const maxExtraTranscribeMs = 3_600_000;
 /** 16 kHz, one channel, 16 bits: the WAV that ffmpeg writes. */
 const waveBytesPerSecond = 32_000;
 /** whisper.cpp marks a span with no words, such as `[BLANK_AUDIO]` or `(silence)`. */
@@ -85,7 +87,12 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
         "--no-prints",
         ...vad,
       ],
-      { cwd: folder, environment, timeoutMs: transcribeTimeoutMs + audioSeconds(wave) * transcribeMsPerAudioSecond },
+      {
+        cwd: folder,
+        environment,
+        timeoutMs:
+          transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, audioSeconds(wave) * transcribeMsPerAudioSecond),
+      },
     );
     if (result.exitCode !== 0)
       throw failure("whisper-cli", "whisper could not transcribe the voice note", result.stderr);

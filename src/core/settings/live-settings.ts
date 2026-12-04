@@ -70,6 +70,8 @@ const liveSettingKeys: readonly string[] = [
   "lifePlaces",
   // The setup progress reads the files at each request.
   "telegram.setupDismissed",
+  // The next voice note reads it.
+  "voice.modelPath",
 ];
 
 export class LiveSettings {

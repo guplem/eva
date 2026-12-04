@@ -53,7 +53,7 @@ const busy = (): Error => Object.assign(new Error("EBUSY: resource busy or locke
 describe("createTranscriber (lessons 71, 123)", () => {
   test("decodes with ffmpeg, transcribes with whisper, and leaves no audio behind", async () => {
     const { runner, runs } = fakeRunner((command) => ok(command[0] === "whisper-cli" ? " Buy milk.\n" : ""));
-    const transcribe = createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder });
+    const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
     expect(await transcribe(new Uint8Array([7, 8]))).toBe("Buy milk.");
     expect(runs[0]?.inputBytes).toEqual([7, 8]);
     expect(runs[0]?.command.slice(0, 4)).toEqual(["ffmpeg", "-nostdin", "-loglevel", "error"]);
@@ -71,10 +71,58 @@ describe("createTranscriber (lessons 71, 123)", () => {
     expect(readdirSync(folder)).toEqual([]);
   });
 
+  test("each note reads the model in use, so a new choice needs no restart", async () => {
+    const { runner, runs } = fakeRunner(() => ok());
+    let modelPath = "/models/ggml-base.bin";
+    const transcribe = createTranscriber({
+      tools: () => ({ ...tools, modelPath }),
+      runner,
+      environment: {},
+      temporaryRoot: folder,
+    });
+    await transcribe(new Uint8Array([1]));
+    modelPath = "/models/ggml-small-q5_1.bin";
+    await transcribe(new Uint8Array([1]));
+    expect(runs[1]?.command[2]).toBe("/models/ggml-base.bin");
+    expect(runs[3]?.command[2]).toBe("/models/ggml-small-q5_1.bin");
+  });
+
+  test("a long note gets more time, as a large model reads slower than speech", async () => {
+    const timeouts: number[] = [];
+    const runner: ProcessRunner = {
+      run: (command, options) => {
+        timeouts.push(options.timeoutMs);
+        // One minute of 16 kHz mono 16-bit audio.
+        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(32_000 * 60));
+        return Promise.resolve(ok());
+      },
+    };
+    await createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder })(
+      new Uint8Array([1]),
+    );
+    expect(timeouts[1]).toBe(180_000 + 10 * 60_000);
+  });
+
+  test("a very long note gets at most one more hour, so a stuck whisper does not hold every later note", async () => {
+    const timeouts: number[] = [];
+    const runner: ProcessRunner = {
+      run: (command, options) => {
+        timeouts.push(options.timeoutMs);
+        // Ten minutes of audio.
+        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(32_000 * 600));
+        return Promise.resolve(ok());
+      },
+    };
+    await createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder })(
+      new Uint8Array([1]),
+    );
+    expect(timeouts[1]).toBe(180_000 + 3_600_000);
+  });
+
   test("a VAD model and a language reach whisper", async () => {
     const { runner, runs } = fakeRunner(() => ok());
     const transcribe = createTranscriber({
-      tools: { ...tools, vadModelPath: "/models/vad.bin", language: "es" },
+      tools: () => ({ ...tools, vadModelPath: "/models/vad.bin", language: "es" }),
       runner,
       environment: {},
       temporaryRoot: folder,
@@ -86,13 +134,18 @@ describe("createTranscriber (lessons 71, 123)", () => {
 
   test("whisper's marks for silence are not speech", async () => {
     const { runner } = fakeRunner((command) => ok(command[0] === "whisper-cli" ? "[BLANK_AUDIO]\n (silence) " : ""));
-    const transcribe = createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder });
+    const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
     expect(await transcribe(new Uint8Array([1]))).toBe("");
   });
 
   test("a failed decode or transcription throws, and still removes the audio", async () => {
     const decodeFails = fakeRunner(() => ({ exitCode: 1, stdout: "", stderr: "bad" }));
-    const transcribe = createTranscriber({ tools, runner: decodeFails.runner, environment: {}, temporaryRoot: folder });
+    const transcribe = createTranscriber({
+      tools: () => tools,
+      runner: decodeFails.runner,
+      environment: {},
+      temporaryRoot: folder,
+    });
     let caught: unknown;
     try {
       await transcribe(new Uint8Array([1]));
@@ -103,7 +156,12 @@ describe("createTranscriber (lessons 71, 123)", () => {
     const whisperFails = fakeRunner((command) =>
       command[0] === "whisper-cli" ? { exitCode: 2, stdout: "", stderr: "no model" } : ok(),
     );
-    const second = createTranscriber({ tools, runner: whisperFails.runner, environment: {}, temporaryRoot: folder });
+    const second = createTranscriber({
+      tools: () => tools,
+      runner: whisperFails.runner,
+      environment: {},
+      temporaryRoot: folder,
+    });
     const failure = await second(new Uint8Array([1])).then(
       () => null,
       (error: unknown) => error,
@@ -121,7 +179,7 @@ describe("createTranscriber (lessons 71, 123)", () => {
       const { runner } = fakeRunner((command) =>
         command[0] === "whisper-cli" ? { exitCode: 2, stdout: "", stderr: "timed out" } : ok(),
       );
-      const transcribe = createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder });
+      const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
       const failure = await transcribe(new Uint8Array([1])).then(
         () => null,
         (error: unknown) => error,
@@ -145,7 +203,9 @@ describe("createTranscriber (lessons 71, 123)", () => {
     });
     try {
       const { runner } = fakeRunner(() => ok());
-      await createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder })(new Uint8Array([1]));
+      await createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder })(
+        new Uint8Array([1]),
+      );
       expect(remove).toHaveBeenCalledTimes(3);
       expect(readdirSync(folder)).toEqual([]);
     } finally {
@@ -158,7 +218,9 @@ describe("createTranscriber (lessons 71, 123)", () => {
     fs.writeFileSync(join(folder, "voice-old", "note.ogg"), "audio");
     fs.writeFileSync(join(folder, "sessions.json"), "{}");
     const { runner } = fakeRunner(() => ok());
-    await createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder })(new Uint8Array([1]));
+    await createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder })(
+      new Uint8Array([1]),
+    );
     expect(readdirSync(folder)).toEqual(["sessions.json"]);
   });
 
@@ -173,7 +235,7 @@ describe("createTranscriber (lessons 71, 123)", () => {
           }
         : ok(),
     );
-    const transcribe = createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder });
+    const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
     const failure = await transcribe(new Uint8Array([1])).then(
       () => null,
       (error: unknown) => error,
@@ -196,7 +258,7 @@ describe("createTranscriber (lessons 71, 123)", () => {
       if (calls === 1) return { exitCode: 1, stdout: "", stderr: "" };
       return ok(command[0] === "whisper-cli" ? "two" : "");
     });
-    const transcribe = createTranscriber({ tools, runner, environment: {}, temporaryRoot: folder });
+    const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
     const results = await Promise.allSettled([transcribe(new Uint8Array([1])), transcribe(new Uint8Array([2]))]);
     expect(results.map((result) => result.status)).toEqual(["rejected", "fulfilled"]);
     expect(most).toBe(1);

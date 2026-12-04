@@ -5,12 +5,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { api, type CurrentPlaceView } from "./api.ts";
 import { ProgressBar } from "./Loading.tsx";
-import { placeWords, readShareChoice, shareEveryMs, shareLocationKey } from "./location-words.ts";
+import { locationSentEvent, placeWords, readShareChoice, shareEveryMs, shareLocationKey } from "./location-words.ts";
 import { Card, errorText, Steps, type SettingsContext } from "./SettingsParts.tsx";
 
 /** The events between the page's sender and the card, in this tab. */
 const choiceChanged = "eva-share-location-changed";
-const locationSent = "eva-location-sent";
 const locationBlocked = "eva-location-blocked";
 /** Carries the reason as its `detail`. */
 const locationFailed = "eva-location-failed";
@@ -72,7 +71,7 @@ export function useLocationSharing(loggedIn: boolean): void {
           const { latitude, longitude, accuracy } = position.coords;
           api
             .sendLocation(latitude, longitude, accuracy, position.timestamp)
-            .then(() => window.dispatchEvent(new Event(locationSent)))
+            .then(() => window.dispatchEvent(new Event(locationSentEvent)))
             .catch((error: unknown) => sayFailed(`Eva could not save this device's location. ${errorText(error)}`));
         },
         (error) => {
@@ -129,11 +128,11 @@ export function LocationCard({ context }: { readonly context: SettingsContext })
       setWait(false);
       notify((event as CustomEvent<string>).detail);
     };
-    window.addEventListener(locationSent, sent);
+    window.addEventListener(locationSentEvent, sent);
     window.addEventListener(locationBlocked, blocked);
     window.addEventListener(locationFailed, failed);
     return () => {
-      window.removeEventListener(locationSent, sent);
+      window.removeEventListener(locationSentEvent, sent);
       window.removeEventListener(locationBlocked, blocked);
       window.removeEventListener(locationFailed, failed);
     };

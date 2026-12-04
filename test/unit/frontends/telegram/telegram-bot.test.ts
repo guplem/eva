@@ -10,6 +10,7 @@ import { HttpTelegramApi, TelegramError, type TelegramApi } from "../../../../sr
 import { TelegramBot, type TelegramBotOptions } from "../../../../src/frontends/telegram/telegram-bot.ts";
 import type { LogLevel } from "../../../../src/shared/logger.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../../src/shared/process-runner.ts";
+import { EvaError } from "../../../../src/shared/errors.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
 import { fakeGh } from "../../../support/fake-gh.ts";
 import type { EngineEventPayload } from "../../../../src/shared/events.ts";
@@ -3139,6 +3140,16 @@ describe("voice notes (lesson 123)", () => {
     telegram.sendFile(owner, "voice", new Uint8Array([3]));
     await settle(bot, () => telegram.sentTexts().length >= 1);
     expect(telegram.sentTexts()[0]).toContain("not set up");
+  });
+
+  test("a machine whose voice model went away gives Eva's setup sentence as it is", async () => {
+    const bot = createBot(owner, {
+      transcribe: () =>
+        Promise.reject(new EvaError("voice_unavailable", "Voice notes are not set up on this machine.")),
+    });
+    telegram.sendFile(owner, "voice", new Uint8Array([4]));
+    await settle(bot, () => telegram.sentTexts().length >= 1);
+    expect(telegram.sentTexts()).toEqual(["Voice notes are not set up on this machine."]);
   });
 });
 

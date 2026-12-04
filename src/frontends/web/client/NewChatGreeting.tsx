@@ -16,6 +16,7 @@ import {
 } from "react";
 import { api, type ChatBlocker } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
+import { LocationChip } from "./LocationChip.tsx";
 import { Icon } from "./icons.tsx";
 import { factQuestion, greetingView, setupBlock, suggestions, type FactQuestion } from "./new-chat.ts";
 import { fillSuggestion } from "./new-chat-text.ts";
@@ -56,7 +57,16 @@ export function NewChatGreeting({
 
   const view = greetingView(new Date().getHours(), day, status);
   if (widgets !== undefined && widgets.frames.length > 0)
-    return <DayPanel face={view.face} festive={view.festive} title={view.title} line={view.line} widgets={widgets} />;
+    return (
+      <DayPanel
+        face={view.face}
+        festive={view.festive}
+        title={view.title}
+        line={view.line}
+        widgets={widgets}
+        place={<LocationChip />}
+      />
+    );
   return (
     <div className="new-chat">
       <Visor size={128} face={view.face} festive={view.festive} followPointer={view.face === stateFaces.greeting} />
@@ -64,6 +74,8 @@ export function NewChatGreeting({
         {/* The chat's title is the page's h1. */}
         <h2>{view.title}</h2>
         <p>{view.line}</p>
+        {/* Only the home page gives widgets. An empty chat elsewhere shows no location. */}
+        {widgets !== undefined && <LocationChip />}
       </div>
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
       <ChatSuggestions draftKey={draftKey} summary={summary} />
@@ -177,6 +189,7 @@ function DayPanel({
   title,
   line,
   widgets,
+  place,
   children,
 }: {
   readonly face: Face;
@@ -184,6 +197,8 @@ function DayPanel({
   readonly title: string;
   readonly line: string;
   readonly widgets: WidgetFrames;
+  /** The location chip under the line (#1232). It stays in the text column, so the header slot keeps its room. */
+  readonly place?: ReactNode;
   /** An action of the row, such as the button to a missing setup step. */
   readonly children?: ReactNode;
 }): ReactElement {
@@ -198,6 +213,7 @@ function DayPanel({
               {/* The chat's title is the page's h1. */}
               <h2>{title}</h2>
               <p>{line}</p>
+              {place}
             </div>
             {children}
           </>

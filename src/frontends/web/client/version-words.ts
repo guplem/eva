@@ -1,6 +1,7 @@
 /** The words and the buttons of the Versions card, apart from the component so that unit tests reach them. */
 import { isNewerVersion } from "../../../core/updates/version-order.ts";
-import type { EvaVersions, InstallableTool } from "./api.ts";
+import { downloadShare } from "../../cli/client.ts";
+import type { EvaVersions, InstallableTool, VoiceModelsState } from "./api.ts";
 
 type Tool = EvaVersions["tools"][number];
 
@@ -77,4 +78,49 @@ export function updateAllSteps(input: {
   if (claudeUpdate) steps.push({ kind: "claude update" });
   if (input.newestEva !== null) steps.push({ kind: "eva" });
   return steps;
+}
+
+type VoiceModelView = VoiceModelsState["models"][number];
+
+function megabytes(bytes: number): string {
+  return String(Math.round(bytes / 1_000_000));
+}
+
+/** The size of a voice model, whether this machine has it, and how fast and well it reads. */
+export function voiceModelText(model: VoiceModelView): string {
+  return `${megabytes(model.sizeBytes)} MB${model.onDisk ? "" : ", not downloaded"}. ${model.hint}`;
+}
+
+/** The wait of a model download, with its share, or null when no download runs. */
+export function voiceModelWait(state: VoiceModelsState): { label: string; share: number | null } | null {
+  const download = state.download;
+  if (download === null) return null;
+  return {
+    label: `Downloading the ${download.id} model: ${megabytes(download.receivedBytes)} of ${megabytes(download.totalBytes)} MB…`,
+    share: downloadShare(download),
+  };
+}
+
+/** The model that voice notes use now, in words. A custom file shows by its name only. */
+export function voiceModelInUse(state: VoiceModelsState): string {
+  const listed = state.models.find((model) => model.inUse);
+  if (listed !== undefined) return listed.id;
+  if (state.custom !== null) return `${state.custom}, set in config.json`;
+  return "None. Voice notes are off on this machine.";
+}
+
+/** The note at the end of a download. A model alone does not turn voice notes on, so it says less then. */
+export function voiceModelDone(state: VoiceModelsState, id: string): { ok: boolean; text: string } {
+  if (state.problem !== null) return { ok: false, text: state.problem };
+  if (state.missingPrograms.length > 0) return { ok: true, text: `Downloaded the ${id} model.` };
+  return { ok: true, text: `Voice notes now use the ${id} model.` };
+}
+
+/**
+ * What voice notes still need beside the model, or null. Eva finds the programs when she starts,
+ * so a program installed since then still shows here, and the Install button is gone.
+ */
+export function voiceModelMissingText(state: VoiceModelsState): string | null {
+  if (state.missingPrograms.length === 0) return null;
+  return `Voice notes also need ${state.missingPrograms.join(" and ")}. If the voice notes row of Versions shows Install, press it. Then press Restart Eva.`;
 }

@@ -503,6 +503,31 @@ describe("updates and the vault sync", () => {
     expect(versions.voiceNotes.missing).toContain("speech model");
   });
 
+  test("the voice models list, choose and delete, and a failed download names its problem (#1236)", async () => {
+    interface Models {
+      models: { id: string; onDisk: boolean; inUse: boolean }[];
+      download: unknown;
+      problem: string | null;
+    }
+    const before = await json<Models>(await call("/api/voice-models"));
+    expect(before.models.map((model) => model.id)).toEqual(["base", "small", "large-v3-turbo"]);
+    const chosen = await json<{ ok: boolean; message: string; started?: boolean }>(
+      await call("/api/voice-models/small", { method: "POST", body: {} }),
+    );
+    expect(chosen).toEqual({ ok: true, message: "Eva downloads the small model (190 MB).", started: true });
+    let after = await json<Models>(await call("/api/voice-models"));
+    // On Windows, a refused connection takes about 2 seconds.
+    for (let attempt = 0; attempt < 200 && after.download !== null; attempt += 1) {
+      await Bun.sleep(50);
+      after = await json<Models>(await call("/api/voice-models"));
+    }
+    expect(after.problem).toContain("The download failed");
+    const removed = await json<{ ok: boolean }>(await call("/api/voice-models/small", { method: "DELETE" }));
+    expect(removed.ok).toBe(true);
+    const unknown = await json<{ ok: boolean }>(await call("/api/voice-models/huge", { method: "DELETE" }));
+    expect(unknown.ok).toBe(false);
+  });
+
   test("Make this machine the hub answers with the new status", async () => {
     const response = await call("/api/hub", { method: "POST", body: {} });
     expect(await json<{ role: string }>(response)).toMatchObject({ role: "hub" });
@@ -594,15 +619,28 @@ describe("voice notes", () => {
 
   test("the page's recording becomes text on this machine", async () => {
     const decoded: string[] = [];
+    // Voice notes are on only when the model and both programs are files that exist.
+    const [modelPath, ffmpegExecutable, whisperExecutable] = ["model.bin", "ffmpeg", "whisper-cli"].map((name) => {
+      const path = join(home, "voice-files", name);
+      mkdirSync(join(home, "voice-files"), { recursive: true });
+      writeFileSync(path, "pretend");
+      return path;
+    });
+    const voice = {
+      ...defaultConfig.voice,
+      modelPath: modelPath ?? "",
+      ffmpegExecutable: ffmpegExecutable ?? "",
+      whisperExecutable: whisperExecutable ?? "",
+    };
     const listening = new Eva({
       paths: homePaths(home),
-      config: { ...defaultConfig, vaultPath: null, voice: { ...defaultConfig.voice, modelPath: "model.bin" } },
+      config: { ...defaultConfig, vaultPath: null, voice },
       secrets: {},
       engines: [new FakeEngine()],
       runner: {
         run: (command) => {
-          if (command[0] === "ffmpeg") decoded.push(command[command.indexOf("-i") + 1] ?? "");
-          const stdout = command[0] === "whisper-cli" ? " [BLANK_AUDIO] Hello Eva \n" : "";
+          if (command[0] === voice.ffmpegExecutable) decoded.push(command[command.indexOf("-i") + 1] ?? "");
+          const stdout = command[0] === voice.whisperExecutable ? " [BLANK_AUDIO] Hello Eva \n" : "";
           return Promise.resolve({ exitCode: 0, stdout, stderr: "" });
         },
       },

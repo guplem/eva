@@ -2096,6 +2096,39 @@ test("the row of suggested replies fades only an edge with more chips past it (#
   expect((await state()).end).toBe(0);
 });
 
+test("the composer hides the chat behind its suggested replies, and the fade sits above it (#1234)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("my garden question");
+  await composer.press("Control+Enter");
+  await expect(page.getByRole("group", { name: "Suggested replies" }).getByRole("button").first()).toBeVisible();
+  const looks = await page
+    .locator(".composer")
+    .first()
+    .evaluate((element) => {
+      const own = getComputedStyle(element);
+      const fade = getComputedStyle(element, "::before");
+      return {
+        image: own.backgroundImage,
+        colour: own.backgroundColor,
+        fadeImage: fade.backgroundImage,
+        fadeBottom: parseFloat(fade.bottom),
+        fadeTaps: fade.pointerEvents,
+        height: element.getBoundingClientRect().height,
+      };
+    });
+  // A see-through top would show the last message between the chips.
+  expect(looks.image).toBe("none");
+  expect(looks.colour).not.toMatch(/rgba\(.*, 0\)|transparent/);
+  expect(looks.fadeImage).toContain("linear-gradient");
+  // The fade ends at the top edge of the composer, and a tap passes through it to the message.
+  expect(looks.fadeBottom).toBeCloseTo(looks.height, 0);
+  expect(looks.fadeTaps).toBe("none");
+});
+
 test("a suggested reply that the keyboard picks puts the focus back in the message box (#1166)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);
@@ -8107,6 +8140,45 @@ test("Settings: an old link to the Access page opens the card at its new place (
   await page.evaluate(() => (window.location.hash = "#/settings/access/location"));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
+test("Home: the location chip says where the person is, and opens the location card (#1232)", async ({ page }) => {
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const greeting = page.locator(".day-panel .day-greeting");
+  await expect(greeting).toBeVisible();
+  // The demo knows no location, so the home page shows no chip.
+  await expect(greeting.getByRole("link", { name: /Your location/ })).toHaveCount(0);
+
+  const at = new Date(Date.now() - 12 * 60_000).toISOString();
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: 20, source: "telegram", at };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: true } })
+      : route.fallback(),
+  );
+  await page.reload();
+  const chip = page.locator(".day-panel .day-greeting").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^Your location: At home\s*· 12 min ago$/);
+  await chip.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
+  await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
+test("Home: with no widget on, the chip shows under the centred greeting, and says when only the home place is known (#1232)", async ({
+  page,
+}) => {
+  await showNoWidgets(page);
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: null } })
+      : route.fallback(),
+  );
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const chip = page.locator(".new-chat:not(.day-panel)").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^Your location: Home place\s*· no recent location$/);
 });
 
 test("Settings: a first location that fails ends the wait and says why (issue 1072)", async ({ page }) => {

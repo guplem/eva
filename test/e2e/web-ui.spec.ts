@@ -5163,6 +5163,8 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   await expect(card.getByRole("textbox")).toHaveCount(5);
   await card.getByRole("textbox", { name: "Suggestion 1" }).fill("Plan my morning walk");
   await card.getByRole("button", { name: "Remove suggestion 2" }).click();
+  // The button goes with its row, so the focus goes to Add, which a full list had turned off.
+  await expect(card.getByRole("button", { name: "Add a suggestion" })).toBeFocused();
   await expect(card.getByRole("textbox")).toHaveCount(4);
   await card.getByRole("button", { name: "Add a suggestion" }).click();
   // The new row takes the focus, so the person types at once.
@@ -5196,8 +5198,18 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
     "Water the plants?",
   ]);
 
-  // The usual list saves as null, so a later change of a default reaches this person too.
+  // With no suggestion, the page offers to add some.
   await page.getByRole("button", { name: "Edit the suggestions" }).click();
+  for (let left = 5; left > 0; left--) await card.getByRole("button", { name: "Remove suggestion 1" }).click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saved).toEqual({ chatSuggestions: [] });
+  await expect(card.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.evaluate(() => (window.location.hash = "#/chats/new"));
+  await expect(page.getByRole("button", { name: "Add suggestions" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+
+  // The usual list saves as null, so a later change of a default reaches this person too.
+  await page.getByRole("button", { name: "Add suggestions" }).click();
   await card.getByRole("button", { name: "Use the usual ones" }).click();
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => saved).toEqual({ chatSuggestions: null });

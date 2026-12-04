@@ -5691,6 +5691,30 @@ test("a pasted image and a dropped file attach like a picked file", async ({ pag
   await waitUntilNewestChatSeen(page);
 });
 
+test("a link pasted over selected text makes a Markdown link, and undo takes it back (issue 1228)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await newChat(page);
+  const box = page.getByRole("textbox", { name: "Message" });
+  const paste = (text: string): Promise<void> =>
+    box.evaluate((textarea, pasted) => {
+      const clipboard = new DataTransfer();
+      clipboard.setData("text/plain", pasted);
+      textarea.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true, cancelable: true }),
+      );
+    }, text);
+  await box.fill("read the docs first");
+  await box.evaluate((textarea: HTMLTextAreaElement) => textarea.setSelectionRange(5, 13));
+  await paste("https://example.com");
+  await expect(box).toHaveValue("read [the docs](https://example.com) first");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box).toHaveValue("read the docs first");
+  // Other tests share the New chat page, so its text goes away.
+  await box.fill("");
+});
+
 test("a refused file leaves the box and says why (issue 409)", async ({ page }) => {
   await page.route("**/api/files/received*", async (route) => {
     await route.fulfill({ status: 413, json: { error: "Eva takes files up to 25 MB only." } });

@@ -34,6 +34,7 @@ import {
 import { chatKind } from "../../../shared/chat-kind.ts";
 import { api, type ChatBlocker, type ComposerMenuItems, type SessionRecord } from "./api.ts";
 import { messageWithFiles, pastedFiles } from "./attachments.ts";
+import { markdownLink } from "./pasted-link.ts";
 import {
   answeredModel,
   engineLock,
@@ -664,6 +665,15 @@ export function Composer({
                 if (touched.current) caret.current = { start: field.selectionStart, end: field.selectionEnd };
               }}
               onPaste={(event) => {
+                const field = event.currentTarget;
+                const selected = field.value.slice(field.selectionStart, field.selectionEnd);
+                const link = field.readOnly ? null : markdownLink(selected, event.clipboardData.getData("text/plain"));
+                // When the browser refuses insertText, the paste stays normal.
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only insert that keeps the browser's undo history.
+                if (link !== null && document.execCommand("insertText", false, link)) {
+                  event.preventDefault();
+                  return;
+                }
                 const pasted = pastedFiles(event.clipboardData);
                 if (!takesFiles || pasted.length === 0) return;
                 event.preventDefault();

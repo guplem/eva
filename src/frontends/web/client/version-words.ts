@@ -116,8 +116,11 @@ export function voiceModelDone(state: VoiceModelsState, id: string): { ok: boole
   return { ok: true, text: `Voice notes now use the ${id} model.` };
 }
 
-/** What voice notes still need beside the model, or null. Eva finds the programs when she starts. */
+/**
+ * What voice notes still need beside the model, or null. Eva finds the programs when she starts,
+ * so a program installed since then still shows here, and the Install button is gone.
+ */
 export function voiceModelMissingText(state: VoiceModelsState): string | null {
   if (state.missingPrograms.length === 0) return null;
-  return `Voice notes also need ${state.missingPrograms.join(" and ")}. Press Install in the voice notes row of Versions, then Restart Eva.`;
+  return `Voice notes also need ${state.missingPrograms.join(" and ")}. If the voice notes row of Versions shows Install, press it. Then press Restart Eva.`;
 }

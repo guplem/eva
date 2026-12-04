@@ -34,6 +34,8 @@ export function VoiceModelCard(): ReactElement {
   const [note, setNote] = useState<Note | null>(null);
   /** Counts the failed reads, so a failed read asks again. */
   const [readFailures, setReadFailures] = useState(0);
+  /** True when the read after a press failed: a download may run that the list does not show yet. */
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -53,14 +55,15 @@ export function VoiceModelCard(): ReactElement {
   const download = typeof state === "string" ? null : state.download;
   // The list carries the share. The page reads it again until the download ends.
   useEffect(() => {
-    if (download === null) return undefined;
+    if (download === null && !stale) return undefined;
     let isCurrent = true;
     const timer = setTimeout(() => {
       api.voiceModels().then(
         (answer) => {
           if (!isCurrent) return;
           setState(answer);
-          if (answer.download === null) setNote(voiceModelDone(answer, download.id));
+          setStale(false);
+          if (download !== null && answer.download === null) setNote(voiceModelDone(answer, download.id));
         },
         // A lost answer asks again at the next tick.
         () => {
@@ -72,7 +75,7 @@ export function VoiceModelCard(): ReactElement {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [download, readFailures]);
+  }, [download, stale, readFailures]);
 
   const ask = async (request: Request): Promise<void> => {
     setAsking(request);
@@ -90,7 +93,7 @@ export function VoiceModelCard(): ReactElement {
     try {
       setState(await api.voiceModels());
     } catch {
-      setReadFailures((count) => count + 1);
+      setStale(true);
     } finally {
       setAsking(null);
     }
@@ -127,7 +130,8 @@ export function VoiceModelCard(): ReactElement {
                 <dt>{model.id}</dt>
                 <dd className="fact-with-action">
                   {voiceModelText(model)}
-                  {model.inUse ? (
+                  {/* A model in use whose file went away gets its button back, so the card can download it again. */}
+                  {model.inUse && model.onDisk ? (
                     <span className="status-pill ok">In use</span>
                   ) : (
                     <button

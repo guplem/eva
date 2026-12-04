@@ -160,7 +160,7 @@ describe("voice model words (#1236)", () => {
   test("missing programs get a sentence that leads to the Install button", () => {
     expect(voiceModelMissingText(state())).toBeNull();
     expect(voiceModelMissingText(state({ missingPrograms: ["ffmpeg", "whisper-cli"] }))).toBe(
-      "Voice notes also need ffmpeg and whisper-cli. Press Install in the voice notes row of Versions, then Restart Eva.",
+      "Voice notes also need ffmpeg and whisper-cli. If the voice notes row of Versions shows Install, press it. Then press Restart Eva.",
     );
   });
 

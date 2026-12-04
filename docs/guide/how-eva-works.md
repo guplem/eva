@@ -182,6 +182,7 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | The local API and its guards      | `src/frontends/api/local-api.ts`                      |
 | The updates                       | `src/core/updates/`                                   |
 | The widgets                       | `src/core/widgets/`, [docs/widgets.md](../widgets.md) |
+| Voice notes and their models      | `src/core/voice/`                                     |
 | What the previous version learned | [docs/lessons-from-v1.md](../lessons-from-v1.md)      |
 
 Many folders have their own `AGENTS.md` with the rules of that part. Code comments cite a lesson as "lesson N", and an issue as "#N".

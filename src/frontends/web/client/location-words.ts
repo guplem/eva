@@ -33,7 +33,7 @@ function shortAgo(at: string, now: Date): string {
   const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(at)) / 60_000));
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${String(minutes)} min ago`;
-  return `${String(Math.round(minutes / 60))} h ago`;
+  return `${String(Math.floor(minutes / 60))} h ago`;
 }
 
 /** The home page's location chip (#1232): where the person is, and how old that is. Null hides it. */

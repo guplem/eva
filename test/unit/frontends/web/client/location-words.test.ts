@@ -32,6 +32,9 @@ describe("placeChip (#1232)", () => {
     expect(placeChip(place, true, now)).toEqual({ where: "At home", age: "12 min ago" });
     expect(placeChip({ ...place, at: at(0) }, false, now)).toEqual({ where: "Away from home", age: "just now" });
     expect(placeChip({ ...place, at: at(185) }, null, now)).toEqual({ where: "Location shared", age: "3 h ago" });
+    // An hour and a half is still "1 h", and a phone clock ahead of this one says "just now".
+    expect(placeChip({ ...place, at: at(90) }, true, now)?.age).toBe("1 h ago");
+    expect(placeChip({ ...place, at: at(-5) }, true, now)?.age).toBe("just now");
   });
 
   test("names the home place when the phone sent nothing recent, and shows nothing with no place", () => {

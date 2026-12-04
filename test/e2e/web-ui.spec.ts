@@ -8008,10 +8008,26 @@ test("Home: the location chip says where the person is, and opens the location c
   );
   await page.reload();
   const chip = page.locator(".day-panel .day-greeting").getByRole("link", { name: /Your location/ });
-  await expect(chip).toHaveText(/^At home\s*· 12 min ago$/);
+  await expect(chip).toHaveText(/^Your location: At home\s*· 12 min ago$/);
   await chip.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
+});
+
+test("Home: with no widget on, the chip shows under the centred greeting, and says when only the home place is known (#1232)", async ({
+  page,
+}) => {
+  await showNoWidgets(page);
+  const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
+  await page.route("**/api/location", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { place, isHub: true, nearHome: null } })
+      : route.fallback(),
+  );
+  await logIn(page);
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  const chip = page.locator(".new-chat:not(.day-panel)").getByRole("link", { name: /Your location/ });
+  await expect(chip).toHaveText(/^Your location: Home place\s*· no recent location$/);
 });
 
 test("Settings: a first location that fails ends the wait and says why (issue 1072)", async ({ page }) => {

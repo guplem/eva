@@ -23,7 +23,10 @@ export function LocationChip(): ReactElement | null {
       api
         .currentPlace()
         .then(({ place, nearHome }) => {
-          if (current) setState({ place, nearHome: nearHome ?? null });
+          if (!current) return;
+          // A tab in the background slows its timers, so the age counts from the time of the answer.
+          setNow(new Date());
+          setState({ place, nearHome: nearHome ?? null });
         })
         // The chip is a hint: with no answer, the page shows no chip, and the Location card says why.
         .catch(() => undefined);
@@ -46,9 +49,9 @@ export function LocationChip(): ReactElement | null {
     <a
       className="mode-chip link-chip location-chip"
       href={settingsHash({ section: "personalize", item: "location" })}
-      aria-label={`Your location: ${chip.where}, ${chip.age}. Open the location settings.`}
     >
       <Icon name="place" />
+      <span className="visually-hidden">Your location: </span>
       {chip.where}
       <span className="link-chip-site">· {chip.age}</span>
     </a>

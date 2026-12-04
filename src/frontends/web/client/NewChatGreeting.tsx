@@ -1,8 +1,8 @@
 /**
  * The empty state of a new chat: EVE with happy eyes, a greeting for the time of day, and the
- * suggestions. A tap on a suggestion sends it as the first message. A chat that cannot answer
- * yet shows the missing setup step instead. With a widget on, the page is the day panel (#972):
- * the greeting in one row, then the widgets, and no suggestions.
+ * message suggestions. A tap on a suggestion puts it in the message box, and sends nothing (#1231).
+ * A chat that cannot answer yet shows the missing setup step instead. With a widget on, the page is
+ * the day panel (#972): the greeting in one row, then the widgets, and no suggestions.
  */
 import {
   useCallback,
@@ -18,7 +18,8 @@ import { api, type ChatBlocker } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
 import { LocationChip } from "./LocationChip.tsx";
 import { Icon } from "./icons.tsx";
-import { factQuestion, greetingView, setupBlock, suggestions, type FactQuestion, type Suggestion } from "./new-chat.ts";
+import { factQuestion, greetingView, setupBlock, suggestions, type FactQuestion } from "./new-chat.ts";
+import { fillSuggestion } from "./new-chat-text.ts";
 import type { NavVisorState } from "./nav-visor.ts";
 import { usePersonalFacts, useSpecialDay } from "./FestiveDay.tsx";
 import { Visor } from "./Visor.tsx";
@@ -26,42 +27,33 @@ import { WidgetGrid, type WidgetFrames } from "./WidgetGrid.tsx";
 import { stateFaces, type Face } from "./visor-faces.ts";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 import { goTo } from "./back-layers.ts";
+import { settingsHash } from "./settings-routes.ts";
 import type { SpecialDayId } from "./special-days.ts";
 
 export function NewChatGreeting({
   onPick,
+  draftKey,
+  summary = null,
   widgets,
   status,
 }: {
+  /** Sends a message, such as the answer to a fact question. */
   readonly onPick: (text: string) => void;
+  /** The key of the unsent text of the message box, which a suggestion fills. */
+  readonly draftKey: string;
+  /** The summary that the message box of a chat starts with (issue 522), which a fill keeps. */
+  readonly summary?: string | null;
   /** The home page's widgets. An empty chat that is not the home page shows none. */
   readonly widgets?: WidgetFrames;
   /** The state of the nav visor. Only the home page gives it, so its big face matches the visor (#1178). */
   readonly status?: NavVisorState;
 }): ReactElement {
-  // Null until the settings answer, so the cards do not jump from three to four.
-  const [shown, setShown] = useState<readonly Suggestion[] | null>(null);
   // On a special day, EVE shows that day's eyes and greeting instead.
   const day = useSpecialDay();
   // A fact that Eva still needs, such as the birthday, shows as one special suggestion. With no
   // vault, the facts never load: Eva has nowhere to save a fact, so she asks for none.
   const facts = usePersonalFacts();
   const question = facts === null ? null : factQuestion(facts.missing);
-
-  useEffect(() => {
-    let current = true;
-    void api
-      .settings()
-      .then((settings) => settings.config.google.email !== null)
-      // Without the settings, Eva cannot say that the calendar works.
-      .catch(() => false)
-      .then((googleReady) => {
-        if (current) setShown(suggestions(googleReady));
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
 
   const view = greetingView(new Date().getHours(), day, status);
   if (widgets !== undefined && widgets.frames.length > 0)
@@ -86,13 +78,63 @@ export function NewChatGreeting({
         {widgets !== undefined && <LocationChip />}
       </div>
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
-      {shown !== null && (
+      <ChatSuggestions draftKey={draftKey} summary={summary} />
+    </div>
+  );
+}
+
+/**
+ * The message suggestions (#1231), and a button to the card in Settings that edits them. A tap
+ * puts the text in the message box, so a typical message takes two taps: this one and Send.
+ */
+export function ChatSuggestions({
+  draftKey,
+  summary = null,
+}: {
+  readonly draftKey: string;
+  readonly summary?: string | null;
+}): ReactElement | null {
+  // Null until the settings answer, so the cards do not jump from the defaults to the saved list.
+  const [items, setItems] = useState<readonly string[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    void api
+      .settings()
+      .then((settings) => settings.config.chatSuggestions)
+      // Without the settings, the defaults still help.
+      .catch(() => null)
+      .then((saved) => {
+        if (current) setItems(suggestions(saved));
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+  if (items === null) return null;
+  return (
+    <div className="chat-suggestions">
+      {items.length > 0 && (
         <div className="suggestions" role="group" aria-label="Suggestions">
-          {shown.map((suggestion) => (
-            <SuggestionCard key={suggestion.title} suggestion={suggestion} onPick={onPick} />
+          {items.map((text, index) => (
+            // Two suggestions may hold the same text, so the place is part of the key.
+            <button
+              key={`${String(index)}-${text}`}
+              className="card suggestion"
+              onClick={() => fillSuggestion(draftKey, text, summary)}
+            >
+              <Icon name="chat" />
+              <span className="suggestion-text">{text}</span>
+            </button>
           ))}
         </div>
       )}
+      <button
+        className="ghost suggestions-edit"
+        onClick={() => goTo(settingsHash({ section: "personalize", item: "chat-suggestions" }))}
+      >
+        <Icon name={items.length > 0 ? "pen" : "plus"} />
+        {items.length > 0 ? "Edit the suggestions" : "Add suggestions"}
+      </button>
     </div>
   );
 }
@@ -178,31 +220,6 @@ function DayPanel({
         }
       />
     </div>
-  );
-}
-
-/** The title is the button's name, and the line its description, so a screen reader says them apart. */
-function SuggestionCard({
-  suggestion,
-  onPick,
-}: {
-  readonly suggestion: Suggestion;
-  readonly onPick: (text: string) => void;
-}): ReactElement {
-  const id = useId();
-  return (
-    <button
-      className="card suggestion"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-detail`}
-      onClick={() => onPick(suggestion.title)}
-    >
-      <Icon name={suggestion.icon} />
-      <span className="suggestion-text">
-        <span id={`${id}-title`}>{suggestion.title}</span>
-        <small id={`${id}-detail`}>{suggestion.detail}</small>
-      </span>
-    </button>
   );
 }
 

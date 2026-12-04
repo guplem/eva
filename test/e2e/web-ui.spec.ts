@@ -4368,7 +4368,7 @@ test("Settings: a search result stays at its card while a card above it loads (i
   await page.mouse.wheel(0, -400);
   await expect.poll(cardOffset).toBeGreaterThan(300);
   // A save reloads the settings. The view stays where the person left it, and does not go back to the card.
-  const save = page.locator(".save-bar").getByRole("button", { name: "Save" });
+  const save = page.locator(".save-bar").getByRole("button", { name: "Save", exact: true });
   await save.scrollIntoViewIfNeeded();
   const left = await cardOffset();
   const reload = page.waitForResponse(
@@ -4944,13 +4944,17 @@ test("a message from the home page starts a chat and opens it in Chats (#1037)",
   await expect(page.locator(".message.user").first()).toContainText(text);
 });
 
-test("the New chat page is blank: no greeting and no widgets, only the message box (#1037)", async ({ page }) => {
+test("the New chat page has no greeting and no widgets, only the suggestions and the message box (#1037, #1231)", async ({
+  page,
+}) => {
   await logIn(page);
   await clickNewChat(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("New chat");
   const region = page.getByRole("region", { name: "New chat", exact: true });
   await expect(region.getByRole("textbox", { name: "Message" })).toBeVisible();
-  await expect(region.locator(".widget-grid, .new-chat, .suggestions")).toHaveCount(0);
+  await expect(region.locator(".widget-grid, .mk")).toHaveCount(0);
+  await expect(region.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(region.getByRole("group", { name: "Suggestions" })).toBeVisible();
   // The New chat page belongs to Chats, not to Eva's face.
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.locator(".main-nav-visor")).not.toHaveAttribute("aria-current", "page");
@@ -5101,8 +5105,8 @@ test("the New chat button opens the New chat page, and only the first message ma
   const chats = page.locator(".sidebar .list-item");
   const before = await chats.count();
   await clickNewChat(page);
-  // The page is blank, ready to type (#1037).
-  await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+  // The page shows only the suggestions above the message box (#1037, #1231).
+  await expect(page.getByRole("group", { name: "Suggestions" })).toBeVisible();
   // A second tap leaves no empty chat either.
   await clickNewChat(page);
   await page.reload();
@@ -5150,7 +5154,7 @@ test("the chat list shows each chat's time and last answer, and the search filte
   await expect(page.locator(".sidebar .list-item").first()).toBeVisible();
 });
 
-test("a new chat greets with EVE and suggestions, and a tap on one starts the chat", async ({ page }) => {
+test("a new chat greets with EVE and suggestions, and a tap on one fills the message box (#1231)", async ({ page }) => {
   // An ordinary day: a special day shows festive eyes and greeting instead.
   await page.clock.setFixedTime(ordinaryDay);
   await showNoWidgets(page);
@@ -5161,24 +5165,105 @@ test("a new chat greets with EVE and suggestions, and a tap on one starts the ch
   await expect(greeting).toContainText("How can I help today?");
   await expect(greeting.locator(".mk.e-joy")).toBeVisible();
   const cards = page.getByRole("group", { name: "Suggestions" }).getByRole("button");
-  const settings = (await (await page.request.get("/api/settings")).json()) as {
-    config: { google: { email: string | null } };
-  };
-  const googleReady = settings.config.google.email !== null;
   await expect(cards.first()).toBeVisible();
-  const visible = await cards.evaluateAll((buttons) => buttons.filter((button) => button.checkVisibility()).length);
-  // The calendar shows only when Google is set up.
-  expect(visible).toBe(googleReady ? 3 : 2);
-  await expect(cards.filter({ hasText: "What do I have this week?" })).toHaveCount(googleReady ? 1 : 0);
-  // The cards keep the page within the screen, and each is a touch target.
+  // The demo keeps the 5 defaults: the test that edits the list saves nothing on the server.
+  await expect(cards).toHaveCount(5);
+  // Each card is on the screen above the message box, and each is a touch target.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const box = await cards.first().boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const target = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--touch-target")),
+  );
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(target);
+  const edit = await page.getByRole("button", { name: "Edit the suggestions" }).boundingBox();
+  expect(edit?.height ?? 0).toBeGreaterThanOrEqual(target);
+  await expect(page.getByRole("button", { name: "Edit the suggestions" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Summarize yesterday's notes" }).click();
-  await expect(page.locator(".message.user").first()).toContainText("Summarize yesterday's notes");
-  await expect(page.locator(".message.answer").first()).toContainText(/Echo \d+: Summarize yesterday's notes/);
-  await expect(greeting).toHaveCount(0);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("Before the tap");
+  const first = cards.first();
+  const text = (await first.innerText()).trim();
+  await first.click();
+  // The text goes after the typed text, and Eva sends nothing.
+  await expect(composer).toHaveValue(`Before the tap\n\n${text}`);
+  await expect(composer).toBeFocused();
+  await expect(page.locator(".message.user")).toHaveCount(0);
+  await expect(greeting).toBeVisible();
+});
+
+test("the person edits the suggestions in Settings, and the New chat page shows them (#1231)", async ({ page }) => {
+  let saved: unknown = undefined;
+  let list: readonly string[] | null = null;
+  // The demo server is shared, so the save stays in this page.
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PUT") {
+      saved = route.request().postDataJSON();
+      list = (saved as { chatSuggestions: readonly string[] | null }).chatSuggestions;
+      await route.fulfill({ json: { restartNeeded: false } });
+      return;
+    }
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: Record<string, unknown> };
+    await route.fulfill({ response, json: { ...settings, config: { ...settings.config, chatSuggestions: list } } });
+  });
+  await logIn(page);
+  await clickNewChat(page);
+  await page.getByRole("button", { name: "Edit the suggestions" }).click();
+  await expect(page).toHaveURL(/#\/settings\/personalize\/chat-suggestions$/);
+  const card = page.getByRole("region", { name: "Chat suggestions" });
+  await expect(card.getByRole("textbox")).toHaveCount(5);
+  await card.getByRole("textbox", { name: "Suggestion 1" }).fill("Plan my morning walk");
+  await card.getByRole("button", { name: "Remove suggestion 2" }).click();
+  // The button goes with its row, so the focus goes to Add, which a full list had turned off.
+  await expect(card.getByRole("button", { name: "Add a suggestion" })).toBeFocused();
+  await expect(card.getByRole("textbox")).toHaveCount(4);
+  await card.getByRole("button", { name: "Add a suggestion" }).click();
+  // The new row takes the focus, so the person types at once.
+  await expect(card.getByRole("textbox", { name: "Suggestion 5" })).toBeFocused();
+  await page.keyboard.type("Water the plants?");
+  // A list of 5 is full, so it takes no new row.
+  await expect(card.getByRole("button", { name: "Add a suggestion" })).toBeDisabled();
+  await card.getByRole("button", { name: "Save the list" }).click();
+  await expect
+    .poll(() => saved)
+    .toEqual({
+      chatSuggestions: [
+        "Plan my morning walk",
+        "What should I wear today?",
+        "Summarize yesterday's notes",
+        "Plan my week",
+        "Water the plants?",
+      ],
+    });
+  // The page reads the saved list again, so the form has no unsaved change.
+  await expect(card.getByRole("button", { name: "Save the list" })).toBeDisabled();
+  // The New chat page reads the list again when it opens.
+  await page.evaluate(() => (window.location.hash = "#/chats/new"));
+  await expect(page).toHaveURL(/#\/chats\/new$/);
+  const cards = page.getByRole("group", { name: "Suggestions" }).getByRole("button");
+  await expect(cards).toHaveText([
+    "Plan my morning walk",
+    "What should I wear today?",
+    "Summarize yesterday's notes",
+    "Plan my week",
+    "Water the plants?",
+  ]);
+
+  // With no suggestion, the page offers to add some.
+  await page.getByRole("button", { name: "Edit the suggestions" }).click();
+  for (let left = 5; left > 0; left--) await card.getByRole("button", { name: "Remove suggestion 1" }).click();
+  await card.getByRole("button", { name: "Save the list" }).click();
+  await expect.poll(() => saved).toEqual({ chatSuggestions: [] });
+  await expect(card.getByRole("button", { name: "Save the list" })).toBeDisabled();
+  await page.evaluate(() => (window.location.hash = "#/chats/new"));
+  await expect(page.getByRole("button", { name: "Add suggestions" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+
+  // The usual list saves as null, so a later change of a default reaches this person too.
+  await page.getByRole("button", { name: "Add suggestions" }).click();
+  await card.getByRole("button", { name: "Use the usual ones" }).click();
+  await card.getByRole("button", { name: "Save the list" }).click();
+  await expect.poll(() => saved).toEqual({ chatSuggestions: null });
 });
 
 test("a new chat shows at the top of a scrolled chat list", async ({ page }) => {

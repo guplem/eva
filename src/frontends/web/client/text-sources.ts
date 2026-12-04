@@ -25,6 +25,16 @@ export function noteFill(key: string, source: string | undefined): void {
   tell(key);
 }
 
+/**
+ * The person put a text in the box with a tap, such as on a suggestion (#1231). The box takes the focus, so the
+ * person sends it or edits it. The person chose the text, so the box names no source.
+ */
+export function askFocus(key: string): void {
+  sources.delete(key);
+  focusAsks.add(key);
+  tell(key);
+}
+
 /** Who wrote the text of the box with this draft key, such as "Cases", or null. */
 export function textSourceOf(key: string): string | null {
   return sources.get(key) ?? null;

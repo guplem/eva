@@ -320,6 +320,12 @@ export const searchEntries: readonly SearchEntry[] = [
     words: "suggestions chips reply replies answers type typing hide keep tab message box chat",
   },
   {
+    item: "chat-suggestions",
+    section: "personalize",
+    title: "Chat suggestions",
+    words: "new chat empty home page prompts messages ideas quick tap fill add edit remove reset",
+  },
+  {
     item: "assistant-rules",
     section: "personalize",
     title: "Eva's rules",
@@ -416,6 +422,12 @@ export const settingPlaces: readonly SettingPlace[] = [
     home: "vault",
     keys: ["language", "units", "clock", "weekStart"],
     link: { section: "personalize", item: "formats" },
+  },
+  {
+    title: "Chat suggestions",
+    home: "vault",
+    keys: ["chatSuggestions"],
+    link: { section: "personalize", item: "chat-suggestions" },
   },
   {
     title: "Places of the About me note and the Life kinds",

@@ -5,8 +5,12 @@ import {
   greetingView,
   setupBlock,
   suggestions,
+  cleanSuggestions,
+  filledText,
+  defaultChatSuggestions,
 } from "../../../../../src/frontends/web/client/new-chat.ts";
 import { stateFaces } from "../../../../../src/frontends/web/client/visor-faces.ts";
+import { maxChatSuggestions } from "../../../../../src/shared/chat-suggestions.ts";
 
 describe("greeting", () => {
   test("follows the time of day", () => {
@@ -21,21 +25,39 @@ describe("greeting", () => {
   });
 });
 
-describe("suggestions", () => {
-  test("offer notes, calendar and reminders, in the order of the design", () => {
-    expect(suggestions(true).map((suggestion) => suggestion.icon)).toEqual(["file", "calendar", "clock"]);
+describe("suggestions (#1231)", () => {
+  test("with no saved list, show the 5 practical defaults", () => {
+    expect(suggestions(null)).toEqual(defaultChatSuggestions);
+    expect(defaultChatSuggestions).toHaveLength(maxChatSuggestions);
+    expect(defaultChatSuggestions).toContain("What should I do now?");
   });
 
-  test("hide the calendar when Google is not set up", () => {
-    const shown = suggestions(false);
-    expect(shown.map((suggestion) => suggestion.icon)).toEqual(["file", "clock"]);
+  test("a saved list replaces the defaults, even an empty one", () => {
+    expect(suggestions(["Plan my day"])).toEqual(["Plan my day"]);
+    expect(suggestions([])).toEqual([]);
   });
 
-  test("each has a title to send and one line that says what Eva does", () => {
-    for (const suggestion of suggestions(true)) {
-      expect(suggestion.title.length).toBeGreaterThan(0);
-      expect(suggestion.detail.length).toBeGreaterThan(0);
-    }
+  test("show at most 5", () => {
+    expect(suggestions(["a", "b", "c", "d", "e", "f"])).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("filledText", () => {
+  test("puts the suggestion after the typed text, in its own paragraph", () => {
+    expect(filledText(undefined, null, "Plan my week")).toBe("Plan my week");
+    expect(filledText("Hello  ", null, "Plan my week")).toBe("Hello\n\nPlan my week");
+  });
+
+  test("keeps the summary that a new chat starts with when the person typed nothing yet (issue 522)", () => {
+    expect(filledText(undefined, "The summary", "Plan my week")).toBe("The summary\n\nPlan my week");
+    // The typed text replaced the summary, so the summary does not come back.
+    expect(filledText("", "The summary", "Plan my week")).toBe("Plan my week");
+  });
+});
+
+describe("cleanSuggestions", () => {
+  test("trims each text and drops the empty ones", () => {
+    expect(cleanSuggestions(["  Plan my day ", "", "  ", "What is next?"])).toEqual(["Plan my day", "What is next?"]);
   });
 });
 

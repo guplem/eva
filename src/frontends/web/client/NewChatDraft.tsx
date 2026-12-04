@@ -1,7 +1,7 @@
 /**
  * A page before a chat exists, with a message box. The first message makes the chat, so an open page leaves no empty
- * chat behind. Two pages use it (#1037): the home page, with the greeting and the widgets, and the blank New chat page
- * of Chats.
+ * chat behind. Two pages use it (#1037): the home page, with the greeting and the widgets, and the New chat page of
+ * Chats, with only the message suggestions (#1231).
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { EffortLevel, EngineName, ModelAlias } from "../../../shared/engine-port.ts";
@@ -13,7 +13,7 @@ import { newMessageId } from "./conversation-parts.ts";
 import { useShowError } from "./error-toast.tsx";
 import { ShowListButton } from "./MainNav.tsx";
 import { outbox } from "./page-outbox.ts";
-import { NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
+import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
 import { goTo } from "./back-layers.ts";
 import { withFixRequest, withProjectMention } from "./mentions.ts";
 import { fillNewChat, newChatTextKey } from "./new-chat-text.ts";
@@ -207,12 +207,24 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
               <NewChatSetup blocker={blocker} widgets={page.widgets} />
             ) : (
               !sending && (
-                <NewChatGreeting onPick={(text) => void send(text)} widgets={page.widgets} status={page.status} />
+                <NewChatGreeting
+                  onPick={(text) => void send(text)}
+                  draftKey={newChatTextKey}
+                  widgets={page.widgets}
+                  status={page.status}
+                />
               )
             )
+          ) : blocker !== null ? (
+            // A missing setup step stops every chat, so it shows instead of the suggestions.
+            <NewChatSetup blocker={blocker} />
           ) : (
-            // The New chat page stays blank, ready to type. Only a missing setup step, which stops every chat, shows.
-            blocker !== null && <NewChatSetup blocker={blocker} />
+            // The New chat page has no greeting (#1037), only the message suggestions (#1231).
+            !sending && (
+              <div className="new-chat">
+                <ChatSuggestions draftKey={newChatTextKey} />
+              </div>
+            )
           )}
           {sentText !== null && <UserMessage text={sentText} />}
           {draft !== null && (

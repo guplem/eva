@@ -107,6 +107,8 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
   // Only the hash changes, so the page does not load again: wait for the cards of each page.
   const pages: [string, Locator[]][] = [
     ["#/chats", [page.locator(".composer-box")]],
+    // The message suggestions of the New chat page (#1231).
+    ["#/chats/new", [page.getByRole("group", { name: "Suggestions" }).getByRole("button").first()]],
     // The home page with the widget grid (#691).
     ["#/home", [page.locator(".widget-grid .widget-card").first()]],
     ["#/files/Notes", [page.getByRole("list", { name: "Contents of Notes" })]],

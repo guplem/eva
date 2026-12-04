@@ -59,6 +59,8 @@ const liveSettingKeys: readonly string[] = [
   "outwardActions",
   // The next permission or question reads them.
   "answerTimeouts",
+  // The web app reads them at each open of an empty chat.
+  "chatSuggestions",
   // A new chat reads them at its first turn, and the web app with the status.
   "language",
   "units",

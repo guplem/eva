@@ -1,21 +1,13 @@
 /**
- * The words of an empty chat: EVE's greeting, and the suggestions that show what Eva does well.
- * Each suggestion is a request that Eva can do today, with the vault's notes, skills and tools.
+ * The words of an empty chat: EVE's greeting, and the message suggestions.
  */
+import { maxChatSuggestions } from "../../../shared/chat-suggestions.ts";
 import type { ChatBlocker } from "./api.ts";
-import type { IconName } from "./icons.tsx";
 import type { NavVisorState } from "./nav-visor.ts";
 import { settingsHash } from "./settings-routes.ts";
+import { textAfterTyped } from "./widget-asks.ts";
 import type { SpecialDay, SpecialDayId } from "./special-days.ts";
 import { stateFaces, type Face } from "./visor-faces.ts";
-
-export interface Suggestion {
-  /** The request that a tap sends. */
-  readonly title: string;
-  /** What Eva does with it, in one line. */
-  readonly detail: string;
-  readonly icon: IconName;
-}
 
 /** The greeting for an hour of the person's day, from 0 to 23. */
 export function greeting(hour: number): string {
@@ -52,25 +44,26 @@ export function greetingView(
   };
 }
 
-const notes: Suggestion = {
-  title: "Summarize yesterday's notes",
-  detail: "Reads the vault and tells you what is new",
-  icon: "file",
-};
-const calendar: Suggestion = {
-  title: "What do I have this week?",
-  detail: "Checks the calendar and the tasks",
-  icon: "calendar",
-};
-const reminder: Suggestion = {
-  title: "Remind me of something",
-  detail: "Sets a schedule that messages you",
-  icon: "clock",
-};
+/**
+ * The message suggestions of an empty chat (#1231): practical requests that a person sends often. A tap puts one in
+ * the message box, and the person edits the list in Settings.
+ */
+export const defaultChatSuggestions: readonly string[] = [
+  "What should I do now?",
+  "What do I have today?",
+  "What should I wear today?",
+  "Summarize yesterday's notes",
+  "Plan my week",
+];
 
-/** The calendar needs the Google tools, so it shows only when Google is set up. */
-export function suggestions(googleReady: boolean): readonly Suggestion[] {
-  return googleReady ? [notes, calendar, reminder] : [notes, reminder];
+/** The suggestions to show: the saved list, or the defaults when the person never saved one. */
+export function suggestions(saved: readonly string[] | null): readonly string[] {
+  return (saved ?? defaultChatSuggestions).slice(0, maxChatSuggestions);
+}
+
+/** The list to save: each text trimmed, and no empty text. */
+export function cleanSuggestions(texts: readonly string[]): readonly string[] {
+  return texts.map((text) => text.trim()).filter((text) => text !== "");
 }
 
 /** The words and the link of a chat that cannot answer until a setup step is done. */
@@ -149,4 +142,12 @@ const factQuestions: Readonly<Record<"birthDate" | "region", FactQuestion>> = {
 export function factQuestion(missing: readonly string[]): FactQuestion | null {
   const first = missing.find((key): key is "birthDate" | "region" => key === "birthDate" || key === "region");
   return first === undefined ? null : factQuestions[first];
+}
+
+/**
+ * The text of the message box after a tap on a suggestion: the typed text, then the suggestion in its own paragraph.
+ * With nothing stored yet, the box shows the summary that a new chat may start with (issue 522), so it keeps it.
+ */
+export function filledText(stored: string | undefined, summary: string | null, suggestion: string): string {
+  return textAfterTyped(stored ?? summary ?? "", suggestion);
 }

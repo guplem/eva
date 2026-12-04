@@ -415,6 +415,44 @@ describe("the level of each outward action (#914)", () => {
   });
 });
 
+describe("the message suggestions of an empty chat (#1231)", () => {
+  test("the vault holds them, and null means the defaults of the web app", () => {
+    expect(defaultConfig.chatSuggestions).toBeNull();
+    expect(isSharedSettingKey("chatSuggestions")).toBe(true);
+  });
+
+  test("a saved list applies with its texts trimmed", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ chatSuggestions: ["  Plan my day ", "What is next?"] }));
+    expect(loadSettings(paths).config.chatSuggestions).toEqual(["Plan my day", "What is next?"]);
+  });
+
+  test("a bad list keeps the other vault settings, and Eva reads what she can of it (#1182)", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    const write = (list: unknown): void =>
+      writeFileSync(vaultSettingsPath(vault), JSON.stringify({ language: "Spanish", chatSuggestions: list }));
+    write(["Plan my day", " ", 3, "x".repeat(501), "a", "b", "c", "d", "e"]);
+    const loaded = loadSettings(paths);
+    expect(loaded.problem).toBeNull();
+    expect(loaded.config.language).toBe("Spanish");
+    expect(loaded.config.chatSuggestions).toEqual(["Plan my day", "a", "b", "c", "d"]);
+    write("Plan my day");
+    expect(loadSettings(paths).config.chatSuggestions).toBeNull();
+    expect(loadSettings(paths).config.language).toBe("Spanish");
+  });
+
+  test("a change refuses an empty text or more than 5 texts", () => {
+    expect(() => changeSettings(paths, { chatSuggestions: ["Plan my day", " "] })).toThrow();
+    expect(() => changeSettings(paths, { chatSuggestions: ["a", "b", "c", "d", "e", "f"] })).toThrow();
+  });
+
+  test("a save writes the list to the vault", () => {
+    const config = { ...defaultConfig, vaultPath: vault, chatSuggestions: ["Plan my day"] };
+    saveSettings(paths, config);
+    expect(readJson(vaultSettingsPath(vault))["chatSuggestions"]).toEqual(["Plan my day"]);
+  });
+});
+
 describe("the time to answer a permission or a question (#938)", () => {
   test("a permission waits 10 minutes, a question has no limit, and the vault holds both", () => {
     expect(defaultConfig.answerTimeouts).toEqual({ permissionMinutes: 10, questionMinutes: null });

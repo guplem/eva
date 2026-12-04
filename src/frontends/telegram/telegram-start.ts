@@ -48,7 +48,8 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
       options.logger?.log("info", "Telegram paired.");
     },
     ...(options.logger === undefined ? {} : { logger: options.logger }),
-    ...(options.eva.transcribe === null ? {} : { transcribe: options.eva.transcribe }),
+    // Eva checks the model at each note, so a model chosen in Settings works with no restart.
+    transcribe: options.eva.transcribe,
   });
   void bot.run();
   return bot;

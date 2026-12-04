@@ -7,7 +7,7 @@
  * private temporary folder for the run and is deleted right after, even on a failure. A folder
  * that Windows still holds is deleted at the start of the next note.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { missingLibraryHelp } from "../engine-install/voice-install.ts";
@@ -24,7 +24,8 @@ export interface VoiceTools {
 }
 
 export interface TranscriberOptions {
-  readonly tools: VoiceTools;
+  /** Read at each note, so a model chosen in Settings applies to the next note (#1236). */
+  readonly tools: () => VoiceTools;
   readonly runner: ProcessRunner;
   readonly environment: Readonly<Record<string, string>>;
   /** A folder that only this instance uses, such as the instance's state folder. */
@@ -35,6 +36,13 @@ export type Transcribe = (audio: Uint8Array) => Promise<string>;
 
 const decodeTimeoutMs = 60_000;
 const transcribeTimeoutMs = 180_000;
+/**
+ * The extra time for each second of audio. On a computer with no GPU, the largest model reads
+ * 30 seconds of speech in about 115 seconds (#1236), so a fixed time cuts a long note.
+ */
+const transcribeMsPerAudioSecond = 10_000;
+/** 16 kHz, one channel, 16 bits: the WAV that ffmpeg writes. */
+const waveBytesPerSecond = 32_000;
 /** whisper.cpp marks a span with no words, such as `[BLANK_AUDIO]` or `(silence)`. */
 const nonSpeechPattern = /\[[^\]]*\]|\([^)]*\)/g;
 
@@ -48,7 +56,8 @@ export function createTranscriber(options: TranscriberOptions): Transcribe {
 }
 
 async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): Promise<string> {
-  const { tools, runner, environment } = options;
+  const { runner, environment } = options;
+  const tools = options.tools();
   // A new instance has no state folder until it saves its first file.
   mkdirSync(options.temporaryRoot, { recursive: true });
   removeLeftAudio(options.temporaryRoot);
@@ -76,13 +85,22 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
         "--no-prints",
         ...vad,
       ],
-      { cwd: folder, environment, timeoutMs: transcribeTimeoutMs },
+      { cwd: folder, environment, timeoutMs: transcribeTimeoutMs + audioSeconds(wave) * transcribeMsPerAudioSecond },
     );
     if (result.exitCode !== 0)
       throw failure("whisper-cli", "whisper could not transcribe the voice note", result.stderr);
     return result.stdout.replace(nonSpeechPattern, " ").replace(/\s+/g, " ").trim();
   } finally {
     await removeNoteFolder(folder);
+  }
+}
+
+/** The length of the decoded note in whole seconds, or 0 when the file cannot be read. */
+function audioSeconds(wave: string): number {
+  try {
+    return Math.ceil(statSync(wave).size / waveBytesPerSecond);
+  } catch {
+    return 0;
   }
 }
 

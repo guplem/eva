@@ -149,6 +149,7 @@ import { ClaudeLogin } from "./setup/claude-login.ts";
 import { googleScopes } from "./google/google-scopes.ts";
 import { googleStep } from "./google/google-steps.ts";
 import { createTranscriber, type Transcribe } from "./voice/transcriber.ts";
+import { VoiceModelChooser } from "./voice/voice-model-chooser.ts";
 import { discoverProjects, searchProjects, type Project, type ProjectQuery } from "./projects/project-catalog.ts";
 import {
   discoverLifeEntities,
@@ -379,7 +380,7 @@ export interface EvaOptions {
       | "ghReleaseUrl"
       | "ffmpegReleaseUrl"
       | "whisperReleaseUrl"
-      | "voiceModelUrl"
+      | "voiceModelSource"
       | "voiceModelSha256"
     >
   >;
@@ -553,8 +554,10 @@ export class Eva {
   readonly templateAlignment: TemplateAlignment | null;
   /** One question to a model with one answer, for any feature that needs a short text. */
   readonly modelCalls: ModelCalls;
-  /** Null until a whisper model is configured. */
-  readonly transcribe: Transcribe | null;
+  /** Turns a voice note into text; it fails with `voice_unavailable` until a whisper model is set. */
+  readonly transcribe: Transcribe;
+  /** The voice model of this machine, as Settings shows it and changes it (#1236). */
+  readonly voiceModels: VoiceModelChooser;
   /** The web UI's device logins, which the Telegram bot confirms. */
   readonly deviceLogins: DeviceLogins;
   /** The encryption of the vault's secret files (#707): only a device's own request decrypts. */
@@ -573,6 +576,8 @@ export class Eva {
   /** The gh logins and logouts, one after the other. */
   private githubCliChanges: Promise<void>;
   private toolInstallRuns: boolean;
+  /** One note at a time, with the model that the live settings name. */
+  private readonly transcriber: Transcribe;
   /**
    * Each program that the page installed since the start, with its path. The engines start with
    * Eva, so a new engine program waits for a restart, but its login need not.
@@ -1085,16 +1090,31 @@ export class Eva {
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
     });
 
-    const voice = options.config.voice;
-    this.transcribe =
-      voice.modelPath === null
-        ? null
-        : createTranscriber({
-            tools: { ...voice, modelPath: voice.modelPath },
-            runner: options.runner,
-            environment: ownGitEnvironment,
-            temporaryRoot: options.paths.stateFolder,
-          });
+    // The programs come from the start, where `main.ts` finds them. The model comes from the live settings.
+    this.transcriber = createTranscriber({
+      tools: () => ({ ...options.config.voice, modelPath: this.voiceModelInUse() ?? "" }),
+      runner: options.runner,
+      environment: ownGitEnvironment,
+      temporaryRoot: options.paths.stateFolder,
+    });
+    this.transcribe = (audio) => this.transcribeVoiceNote(audio);
+    this.voiceModels = new VoiceModelChooser({
+      homeRoot: options.paths.root,
+      modelPath: () => this.voiceModelInUse(),
+      saveModelPath: (path) => this.settings.update({ voice: { modelPath: path } }),
+      download: (model, path, onProgress) => installVoiceModel(path, this.toolInstallInputs(), { model, onProgress }),
+      lock: {
+        take: () => {
+          if (this.toolInstallRuns) return false;
+          this.toolInstallRuns = true;
+          return true;
+        },
+        release: () => {
+          this.toolInstallRuns = false;
+        },
+      },
+      redact: (text) => this.redact(text),
+    });
 
     this.sessions.subscribe((event) => {
       if (event.kind === "turn_failed")
@@ -1983,14 +2003,19 @@ export class Eva {
           ...(found("whisper-cli") ? [] : (["whisper-cli"] as const)),
           ...(existsSync(this.voiceModelPath()) ? [] : (["speech model"] as const)),
         ],
-        on: this.transcribe !== null,
+        on: this.voiceModelInUse() !== null,
       },
     };
   }
 
   /** The configured model, or where the machine default looks for it. */
   private voiceModelPath(): string {
-    return this.options.config.voice.modelPath ?? defaultVoiceModelPath(this.options.paths.root);
+    return this.voiceModelInUse() ?? defaultVoiceModelPath(this.options.paths.root);
+  }
+
+  /** The model that voice notes use now, or null: a model chosen in Settings applies at once. */
+  private voiceModelInUse(): string | null {
+    return this.settings.config.voice.modelPath;
   }
 
   /**
@@ -2124,7 +2149,7 @@ export class Eva {
       problemDetails: this.alerts.problemDetails(),
       setupMissing: missingSteps(progress),
       chatBlocker: this.chatBlocker(progress),
-      voiceNotes: this.transcribe !== null,
+      voiceNotes: this.voiceModelInUse() !== null,
       format: this.displayFormat(),
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
@@ -2139,12 +2164,12 @@ export class Eva {
 
   /** Turns a voice note into text on this machine. Throws `voice_unavailable` with no whisper model. */
   async transcribeVoiceNote(audio: Uint8Array): Promise<string> {
-    if (this.transcribe === null)
+    if (this.voiceModelInUse() === null)
       throw new EvaError(
         "voice_unavailable",
         "Voice notes are not set up on this machine. Open Settings, then Updates, and press Install voice notes.",
       );
-    return (await this.transcribe(audio)).trim();
+    return (await this.transcriber(audio)).trim();
   }
 
   projects(query: ProjectQuery = {}): Project[] {

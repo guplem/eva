@@ -466,6 +466,13 @@ describe("settings", () => {
     });
   });
 
+  test("the voice model applies with no restart: each note reads it (#1236)", () => {
+    expect(eva.updateSettings({ voice: { modelPath: join(home, "voice", "ggml-small-q5_1.bin") } })).toEqual({
+      saved: true,
+      restartNeeded: false,
+    });
+  });
+
   test("the dismissed Telegram step is a machine setting that applies with no restart (#920)", async () => {
     const skipped = async (): Promise<boolean | undefined> =>
       (await eva.setupState()).progress.find((step) => step.key === "telegram")?.skipped;

@@ -28,6 +28,24 @@ describe("the person's place (#371)", () => {
     });
   });
 
+  test("a recent point near the home place counts as home, and a far one as away (#1232)", () => {
+    const instance = start(new FakeEngine());
+    expect(instance.nearHome()).toBeNull();
+    sandbox.write(vault, "Life/About me.md", "---\nplaces:\n  home: { lat: 40.4, lon: -3.7 }\n---\n");
+    instance.saveLocation({ latitude: 40.4015, longitude: -3.7, accuracy: 20 }, "telegram", clock, true);
+    expect(instance.nearHome()).toBe(true);
+    const later = new Date(clock.getTime() + 60_000);
+    instance.saveLocation({ latitude: 40.41, longitude: -3.7, accuracy: 20 }, "telegram", later, true);
+    expect(instance.nearHome()).toBe(false);
+    // A point with a wide error radius cannot say that the person left.
+    const blurry = new Date(clock.getTime() + 120_000);
+    instance.saveLocation({ latitude: 40.41, longitude: -3.7, accuracy: 2000 }, "telegram", blurry, true);
+    expect(instance.nearHome()).toBe(true);
+    // The home place itself says nothing about where the person is now.
+    setClock(new Date(clock.getTime() + 25 * 60 * 60_000));
+    expect(instance.nearHome()).toBeNull();
+  });
+
   test("only the hub keeps a location, as only the hub runs the schedules", () => {
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     const satellite = start(new FakeEngine(), { machineName: "example-pc" });

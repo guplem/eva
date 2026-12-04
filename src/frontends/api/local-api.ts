@@ -1433,7 +1433,7 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
       const place = eva.currentPlace();
       // The old names stay for one release, for a web app or a script from before #689.
       const withOldNames = place === null ? null : { ...place, lat: place.latitude, lon: place.longitude };
-      return json({ place: withOldNames, isHub: eva.role() === "hub" });
+      return json({ place: withOldNames, isHub: eva.role() === "hub", nearHome: eva.nearHome() });
     }
     if (method === "POST") {
       const { takenAt, latitude, longitude, accuracy } = locationSchema.parse(await request.json());

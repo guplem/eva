@@ -558,6 +558,11 @@ export class TelegramBot {
     try {
       heard = (await transcribe(audio)).trim();
     } catch (error) {
+      // The model can go away while Eva runs, and Eva's sentence then says how to set it up.
+      if (isEvaError(error, "voice_unavailable")) {
+        await this.send(chatId, topicId, this.describeError(error));
+        return;
+      }
       await this.send(chatId, topicId, `The voice note could not be transcribed: ${this.describeError(error)}`);
       return;
     }

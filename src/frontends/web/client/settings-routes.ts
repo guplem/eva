@@ -374,6 +374,13 @@ export const searchEntries: readonly SearchEntry[] = [
       "version eva claude code pi git bun tools installed update engine latest voice notes audio microphone ffmpeg whisper",
   },
   {
+    item: "voice-model",
+    section: "updates",
+    title: "Voice model",
+    words:
+      "voice notes whisper speech transcription audio microphone accuracy speed download delete base small large turbo",
+  },
+  {
     item: "eva-updates",
     section: "updates",
     title: "Eva updates",
@@ -484,6 +491,12 @@ export const settingPlaces: readonly SettingPlace[] = [
   },
   { title: "The hub machine", home: "vault", keys: [], link: { section: "devices", item: "machine" } },
   { title: "Voice note language", home: "vault", keys: ["voice.language"], link: null },
+  {
+    title: "Voice model",
+    home: "machine",
+    keys: ["voice.modelPath"],
+    link: { section: "updates", item: "voice-model" },
+  },
   { title: "Claude Code login", home: "machine", keys: [], link: { section: "engines", item: "claude-code" } },
   { title: "pi login", home: "machine", keys: [], link: { section: "engines", item: "pi" } },
   { title: "GitHub login", home: "machine", keys: [], link: { section: "connections", item: "github" } },

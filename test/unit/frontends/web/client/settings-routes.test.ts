@@ -106,7 +106,13 @@ describe("settings search", () => {
   test("a section's title finds its entries", () => {
     const found = searchSettings("updates");
     // "Widget updates" lives in Personalize, but its title names updates too.
-    expect(found.map((entry) => entry.item)).toEqual(["widget-updates", "versions", "eva-updates", "restart"]);
+    expect(found.map((entry) => entry.item)).toEqual([
+      "widget-updates",
+      "versions",
+      "voice-model",
+      "eva-updates",
+      "restart",
+    ]);
   });
 
   test("a search for a tool's version finds the Versions card", () => {

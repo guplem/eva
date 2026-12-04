@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, posix, win32 } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
+import { defaultVoiceModel, voiceModelSource, type VoiceModel } from "../voice/voice-models.ts";
 import {
   download,
   linkForTerminal,
@@ -23,10 +24,24 @@ export interface VoiceInstallInputs extends EngineInstallInputs {
   readonly ffmpegReleaseUrl?: string;
   /** GitHub's API list of the recent whisper.cpp releases; a test points it at a fake server. */
   readonly whisperReleaseUrl?: string;
-  /** The whisper model download; a test points it at a fake server. */
-  readonly voiceModelUrl?: string;
-  /** The checksum of the model download; a test gives the checksum of its fake model. */
+  /** The folder of the whisper model downloads; a test points it at a fake server. */
+  readonly voiceModelSource?: string;
+  /** The checksum of each model download; a test gives the checksum of its fake model. */
   readonly voiceModelSha256?: string;
+  /** How long a model download may receive nothing before it stops; a test makes it short. */
+  readonly voiceModelQuietMs?: number;
+}
+
+/** The bytes of a model download so far. */
+export interface ModelDownloadProgress {
+  readonly receivedBytes: number;
+  readonly totalBytes: number;
+}
+
+export interface VoiceModelChoice {
+  /** The model to download. The default is the one that the install button downloads. */
+  readonly model?: VoiceModel;
+  readonly onProgress?: (progress: ModelDownloadProgress) => void;
 }
 
 /** The parts of voice notes, as the Updates page names them. */
@@ -41,11 +56,12 @@ const defaultFfmpegReleaseUrl = "https://api.github.com/repos/BtbN/FFmpeg-Builds
 // The list, not the latest release: since v1.9.3, each whisper.cpp version holds no files, and a
 // build release marked as a pre-release (such as b5454) holds the programs.
 const defaultWhisperReleaseUrl = "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=30";
-/** `ggml-base.bin` reads Spanish and English well, and runs fast enough on a small computer. */
-const defaultModelUrl =
-  "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin";
-const defaultModelSha256 = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
 const commandTimeoutMs = 5 * 60_000;
+/**
+ * A model can be 574 MB, so a fixed time for the whole download fails on a slow line. The
+ * download stops only when no data comes for this long.
+ */
+const modelQuietMs = 60_000;
 
 /** The release names each system and processor in its own words. */
 const ffmpegBuilds: Readonly<Record<string, string>> = {
@@ -98,6 +114,11 @@ export interface VoiceProgramPlaces {
 export function locateVoiceProgram(configured: string, own: string, places: VoiceProgramPlaces): string {
   if (/[\\/]/.test(configured) || places.which(configured) !== null) return configured;
   return places.exists(own) ? own : configured;
+}
+
+/** True when the program is here: a path that exists, or a name on the PATH. */
+export function voiceProgramFound(program: string, places: VoiceProgramPlaces): boolean {
+  return /[\\/]/.test(program) ? places.exists(program) : places.which(program) !== null;
 }
 
 /** What a person does to set up voice notes by hand. */
@@ -161,19 +182,140 @@ export async function installWhisper(inputs: VoiceInstallInputs): Promise<string
   return program;
 }
 
-/** Downloads the whisper model to `modelPath`. Throws EvaError `engine_install_failed` with the steps. */
-export async function installVoiceModel(modelPath: string, inputs: VoiceInstallInputs): Promise<void> {
+/** Downloads a whisper model to `modelPath`. Throws EvaError `engine_install_failed` with the steps. */
+export async function installVoiceModel(
+  modelPath: string,
+  inputs: VoiceInstallInputs,
+  choice: VoiceModelChoice = {},
+): Promise<void> {
+  const model = choice.model ?? defaultVoiceModel;
   await installStep("the speech model", async () => {
-    const bytes = new Uint8Array(await (await download(inputs.voiceModelUrl ?? defaultModelUrl)).arrayBuffer());
-    if (sha256(bytes) !== (inputs.voiceModelSha256 ?? defaultModelSha256))
-      throw new Error("The download does not match its checksum, so Eva saved nothing.");
     // The model path comes from this machine's settings, so it takes this machine's separators.
-    mkdirSync(dirname(modelPath), { recursive: true });
+    await saving(() => mkdirSync(dirname(modelPath), { recursive: true }));
     // A half-written model must never look ready.
     const partial = `${modelPath}.download`;
-    writeFileSync(partial, bytes);
-    renameSync(partial, modelPath);
+    try {
+      const hash = await downloadToFile(
+        `${inputs.voiceModelSource ?? voiceModelSource}/${model.file}`,
+        partial,
+        model.sizeBytes,
+        inputs.voiceModelQuietMs ?? modelQuietMs,
+        choice.onProgress,
+      );
+      if (hash !== (inputs.voiceModelSha256 ?? model.sha256))
+        throw new Error("The download does not match its checksum, so Eva saved nothing.");
+      await saving(() => renameHeldFile(partial, modelPath));
+    } finally {
+      removeQuietly(partial);
+    }
   });
+}
+
+/**
+ * Writes each part of the download to the file as it comes, and returns the checksum. A model can
+ * be larger than the free memory of a small computer, so the whole file never sits in memory.
+ */
+async function downloadToFile(
+  url: string,
+  file: string,
+  listedBytes: number,
+  quietMs: number,
+  onProgress?: (progress: ModelDownloadProgress) => void,
+): Promise<string> {
+  const stop = new AbortController();
+  let quiet = setTimeout(() => stop.abort(), quietMs);
+  const hash = createHash("sha256");
+  let sink: ReturnType<ReturnType<typeof Bun.file>["writer"]> | null = null;
+  try {
+    const response = await fetch(url, { signal: stop.signal });
+    if (!response.ok || response.body === null) {
+      void response.body?.cancel();
+      throw new DownloadRefused(`The download failed (${String(response.status)}).`);
+    }
+    // The writer does not empty a file. A file left by a stopped download can be longer, and its tail would stay.
+    sink = await saving(() => {
+      rmSync(file, { force: true });
+      return Bun.file(file).writer();
+    });
+    // A compressed reply gives the length of the compressed bytes, so only a plain one is trusted.
+    const length = Number(response.headers.get("content-length"));
+    const totalBytes =
+      !response.headers.has("content-encoding") && Number.isFinite(length) && length > 0 ? length : listedBytes;
+    let receivedBytes = 0;
+    for await (const part of response.body) {
+      clearTimeout(quiet);
+      quiet = setTimeout(() => stop.abort(), quietMs);
+      hash.update(part);
+      const writer = sink;
+      await saving(() => writer.write(part));
+      receivedBytes += part.byteLength;
+      onProgress?.({ receivedBytes, totalBytes });
+    }
+    const writer = sink;
+    await saving(() => writer.end());
+    return hash.digest("hex");
+  } catch (error) {
+    // end() can throw at once on a full disk, and that error would hide the real one.
+    const writer = sink;
+    if (writer !== null)
+      await Promise.resolve()
+        .then(() => writer.end())
+        .catch(() => undefined);
+    if (stop.signal.aborted)
+      throw new Error(`The download stopped: no data came for ${String(Math.round(quietMs / 1000))} seconds.`, {
+        cause: error,
+      });
+    if (error instanceof DownloadRefused || error instanceof SaveFailed) throw error;
+    throw new Error(`The download failed (${messageOf(error)}).`, { cause: error });
+  } finally {
+    clearTimeout(quiet);
+  }
+}
+
+/** The server answered, but with no model. */
+class DownloadRefused extends Error {}
+
+/** A file error names the path, which holds the home folder. Only its code leaves the core. */
+class SaveFailed extends Error {}
+
+async function saving<T>(work: () => T | Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    throw new SaveFailed(`Eva could not save the model (${code}). Check the free space on this computer.`, {
+      cause: error,
+    });
+  }
+}
+
+const renameTries = 5;
+const renameRetryDelayMs = 500;
+
+/**
+ * Windows Defender can hold a new file for a moment to scan it. The download already passed its
+ * checksum, so the rename tries again instead of throwing the whole model away.
+ */
+async function renameHeldFile(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= renameTries || (code !== "EBUSY" && code !== "EPERM")) throw error;
+      await Bun.sleep(renameRetryDelayMs);
+    }
+  }
+}
+
+/** Never throws: on Windows a file can stay held for a moment, and that error would hide the real one. */
+function removeQuietly(file: string): void {
+  try {
+    rmSync(file, { force: true });
+  } catch {
+    // The next download empties the file first.
+  }
 }
 
 async function installStep(name: string, work: () => Promise<void>): Promise<void> {

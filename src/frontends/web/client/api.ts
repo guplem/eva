@@ -18,6 +18,8 @@ import type {
 } from "../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../core/setup/progress.ts";
 import type { PageSecretName, PublicSettings } from "../../../core/settings/live-settings.ts";
+import type { VoiceModelAnswer, VoiceModelsState } from "../../../core/voice/voice-model-chooser.ts";
+import type { VoiceModelId } from "../../../core/voice/voice-models.ts";
 import type {
   DeviceLoginEvent,
   DeviceLoginRequest,
@@ -98,6 +100,7 @@ export type { VaultSecretsStatus };
 export type { ComputerSummary };
 export type { WidgetFrame, WidgetInputValue, WidgetItem, WidgetReview, PreviewMode, PreviewPlace, WidgetPreview };
 export type { PageFrame };
+export type { VoiceModelAnswer, VoiceModelId, VoiceModelsState };
 /** Where the person is, for scripts: a recent point from a phone, or the home place. */
 export type CurrentPlaceView = CurrentPlace;
 
@@ -572,6 +575,11 @@ export const api = {
     request("POST", "/api/tools/install", { program }),
   /** Waits for the whole install, which downloads ffmpeg, whisper.cpp and the speech model. */
   installVoiceNotes: (): Promise<ToolInstallResult> => request("POST", "/api/voice-notes/install", {}),
+  /** The voice models of this machine, with the share of a download that runs. */
+  voiceModels: (): Promise<VoiceModelsState> => request("GET", "/api/voice-models"),
+  /** Uses the model, or starts its download: the list then shows the share. */
+  chooseVoiceModel: (id: VoiceModelId): Promise<VoiceModelAnswer> => request("POST", `/api/voice-models/${id}`, {}),
+  deleteVoiceModel: (id: VoiceModelId): Promise<VoiceModelAnswer> => request("DELETE", `/api/voice-models/${id}`),
   updateEngine: (): Promise<EngineUpdateStatus> => request("POST", "/api/update/engine", {}),
   installTailscale: (): Promise<RemoteAccess> => request("POST", "/api/remote-access/install", {}),
   signInToTailscale: (): Promise<RemoteAccess> => request("POST", "/api/remote-access/sign-in", {}),

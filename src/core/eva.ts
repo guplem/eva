@@ -149,6 +149,8 @@ import { ClaudeLogin } from "./setup/claude-login.ts";
 import { googleScopes } from "./google/google-scopes.ts";
 import { googleStep } from "./google/google-steps.ts";
 import { createTranscriber, type Transcribe } from "./voice/transcriber.ts";
+import { VoiceModelChooser } from "./voice/voice-model-chooser.ts";
+import { listedModelAt } from "./voice/voice-models.ts";
 import { discoverProjects, searchProjects, type Project, type ProjectQuery } from "./projects/project-catalog.ts";
 import {
   discoverLifeEntities,
@@ -237,7 +239,9 @@ import {
   installFfmpeg,
   installVoiceModel,
   installWhisper,
+  voiceProgramFound,
   type VoiceInstallInputs,
+  type VoiceProgramPlaces,
   type VoicePart,
 } from "./engine-install/voice-install.ts";
 import { EngineUpdater, type EngineUpdateStatus } from "./updates/engine-update.ts";
@@ -382,10 +386,12 @@ export interface EvaOptions {
       | "ghReleaseUrl"
       | "ffmpegReleaseUrl"
       | "whisperReleaseUrl"
-      | "voiceModelUrl"
+      | "voiceModelSource"
       | "voiceModelSha256"
     >
   >;
+  /** Where Eva looks for ffmpeg and whisper-cli; a test gives a fake PATH. Default: this machine. */
+  readonly voiceProgramPlaces?: VoiceProgramPlaces;
   /** Where Eva reads the latest version of each tool; a test points it at a fake server. */
   readonly toolLatestSources?: LatestVersionSources;
   /** The git address of a widget; a test points it at a local remote. Default: its GitHub address. */
@@ -556,8 +562,10 @@ export class Eva {
   readonly templateAlignment: TemplateAlignment | null;
   /** One question to a model with one answer, for any feature that needs a short text. */
   readonly modelCalls: ModelCalls;
-  /** Null until a whisper model is configured. */
-  readonly transcribe: Transcribe | null;
+  /** Turns a voice note into text; it fails with `voice_unavailable` until a whisper model is set. */
+  readonly transcribe: Transcribe;
+  /** The voice model of this machine, as Settings shows it and changes it (#1236). */
+  readonly voiceModels: VoiceModelChooser;
   /** The web UI's device logins, which the Telegram bot confirms. */
   readonly deviceLogins: DeviceLogins;
   /** The encryption of the vault's secret files (#707): only a device's own request decrypts. */
@@ -576,6 +584,8 @@ export class Eva {
   /** The gh logins and logouts, one after the other. */
   private githubCliChanges: Promise<void>;
   private toolInstallRuns: boolean;
+  /** One note at a time, with the model that the live settings name. */
+  private readonly transcriber: Transcribe;
   /**
    * Each program that the page installed since the start, with its path. The engines start with
    * Eva, so a new engine program waits for a restart, but its login need not.
@@ -1088,16 +1098,32 @@ export class Eva {
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
     });
 
-    const voice = options.config.voice;
-    this.transcribe =
-      voice.modelPath === null
-        ? null
-        : createTranscriber({
-            tools: { ...voice, modelPath: voice.modelPath },
-            runner: options.runner,
-            environment: ownGitEnvironment,
-            temporaryRoot: options.paths.stateFolder,
-          });
+    // The programs come from the start, where `main.ts` finds them. The model comes from the live settings.
+    this.transcriber = createTranscriber({
+      tools: () => ({ ...options.config.voice, modelPath: this.voiceModelInUse() ?? "" }),
+      runner: options.runner,
+      environment: ownGitEnvironment,
+      temporaryRoot: options.paths.stateFolder,
+    });
+    this.transcribe = (audio) => this.transcribeVoiceNote(audio);
+    this.voiceModels = new VoiceModelChooser({
+      homeRoot: options.paths.root,
+      modelPath: () => this.voiceModelInUse(),
+      saveModelPath: (path) => this.settings.update({ voice: { modelPath: path } }),
+      download: (model, path, onProgress) => installVoiceModel(path, this.toolInstallInputs(), { model, onProgress }),
+      lock: {
+        take: () => {
+          if (this.toolInstallRuns) return false;
+          this.toolInstallRuns = true;
+          return true;
+        },
+        release: () => {
+          this.toolInstallRuns = false;
+        },
+      },
+      redact: (text) => this.redact(text),
+      missingPrograms: () => this.missingVoicePrograms(),
+    });
 
     this.sessions.subscribe((event) => {
       if (event.kind === "turn_failed")
@@ -2001,14 +2027,40 @@ export class Eva {
           ...(found("whisper-cli") ? [] : (["whisper-cli"] as const)),
           ...(existsSync(this.voiceModelPath()) ? [] : (["speech model"] as const)),
         ],
-        on: this.transcribe !== null,
+        on: this.voiceNotesOn(),
       },
     };
   }
 
   /** The configured model, or where the machine default looks for it. */
   private voiceModelPath(): string {
-    return this.options.config.voice.modelPath ?? defaultVoiceModelPath(this.options.paths.root);
+    return this.voiceModelInUse() ?? defaultVoiceModelPath(this.options.paths.root);
+  }
+
+  /**
+   * True when the model file and both programs are here. A program can still fail to start, such
+   * as whisper-cli without its OpenMP library, and the note then names the fix. A model chosen in
+   * Settings applies at once, but the programs come from the start, so a new install needs a restart.
+   */
+  private voiceNotesOn(): boolean {
+    const model = this.voiceModelInUse();
+    return model !== null && existsSync(model) && this.missingVoicePrograms().length === 0;
+  }
+
+  /** The voice programs that the start found nowhere: a path that does not exist, or a name not on the PATH. */
+  private missingVoicePrograms(): ("ffmpeg" | "whisper-cli")[] {
+    const { ffmpegExecutable, whisperExecutable } = this.options.config.voice;
+    const places = this.options.voiceProgramPlaces ?? { which: (name: string) => Bun.which(name), exists: existsSync };
+    const found = (program: string): boolean => voiceProgramFound(program, places);
+    return [
+      ...(found(ffmpegExecutable) ? [] : (["ffmpeg"] as const)),
+      ...(found(whisperExecutable) ? [] : (["whisper-cli"] as const)),
+    ];
+  }
+
+  /** The model that voice notes use now, or null: a model chosen in Settings applies at once. */
+  private voiceModelInUse(): string | null {
+    return this.settings.config.voice.modelPath;
   }
 
   /**
@@ -2029,7 +2081,10 @@ export class Eva {
       const inputs = this.toolInstallInputs();
       if (missing.includes("ffmpeg")) await installFfmpeg(inputs);
       if (missing.includes("whisper-cli")) await installWhisper(inputs);
-      if (missing.includes("speech model")) await installVoiceModel(this.voiceModelPath(), inputs);
+      // A listed model that went away comes back as itself, never as base under its name.
+      const modelPath = this.voiceModelPath();
+      const model = listedModelAt(this.options.paths.root, modelPath);
+      if (missing.includes("speech model")) await installVoiceModel(modelPath, inputs, model === null ? {} : { model });
       return { ok: true, message: "Installed voice notes. Press Restart Eva to turn them on." };
     } catch (error) {
       if (!isEvaError(error, "engine_install_failed")) throw error;
@@ -2142,7 +2197,7 @@ export class Eva {
       problemDetails: this.alerts.problemDetails(),
       setupMissing: missingSteps(progress),
       chatBlocker: this.chatBlocker(progress),
-      voiceNotes: this.transcribe !== null,
+      voiceNotes: this.voiceNotesOn(),
       format: this.displayFormat(),
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
@@ -2157,12 +2212,12 @@ export class Eva {
 
   /** Turns a voice note into text on this machine. Throws `voice_unavailable` with no whisper model. */
   async transcribeVoiceNote(audio: Uint8Array): Promise<string> {
-    if (this.transcribe === null)
+    if (this.voiceModelInUse() === null)
       throw new EvaError(
         "voice_unavailable",
         "Voice notes are not set up on this machine. Open Settings, then Updates, and press Install voice notes.",
       );
-    return (await this.transcribe(audio)).trim();
+    return (await this.transcriber(audio)).trim();
   }
 
   projects(query: ProjectQuery = {}): Project[] {

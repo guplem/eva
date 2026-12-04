@@ -30,13 +30,13 @@ test.skipIf(!configured)(
   "a recorded voice note transcribes with ffmpeg and whisper.cpp",
   async () => {
     const transcribe = createTranscriber({
-      tools: {
+      tools: () => ({
         ffmpegExecutable: "ffmpeg",
         whisperExecutable: whisperExecutable ?? "",
         modelPath: modelPath ?? "",
         vadModelPath: null,
         language: "en",
-      },
+      }),
       runner: systemProcessRunner,
       environment: buildChildEnvironment(process.env, baseEnvironmentAllowlist),
       temporaryRoot: folder,

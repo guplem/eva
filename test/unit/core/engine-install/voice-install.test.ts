@@ -21,6 +21,7 @@ import {
   voiceInstallSteps,
   type VoiceInstallInputs,
 } from "../../../../src/core/engine-install/voice-install.ts";
+import { defaultVoiceModel, findVoiceModel, type VoiceModel } from "../../../../src/core/voice/voice-models.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import type { ProcessRunner } from "../../../../src/shared/process-runner.ts";
 
@@ -130,7 +131,16 @@ describe("the voice installs", () => {
               assets: [{ name: "whisper-bin-ubuntu-x64.tar.gz", browser_download_url: `${base}/old`, digest }],
             },
           ]);
-        if (path === "/model") return new Response(model);
+        // A body that sends one part, then nothing, as a line that stalls.
+        if (path === "/models/stall")
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(model.slice(0, 4));
+              },
+            }),
+          );
+        if (path.startsWith("/models/")) return new Response(model);
         if (path.startsWith("/files/")) return new Response(archive);
         return new Response("not found", { status: 404 });
       },
@@ -163,7 +173,7 @@ describe("the voice installs", () => {
       homeFolder: home,
       ffmpegReleaseUrl: `${base}/ffmpeg`,
       whisperReleaseUrl: `${base}/whisper`,
-      voiceModelUrl: `${base}/model`,
+      voiceModelSource: `${base}/models`,
       voiceModelSha256: modelHash,
     };
   }
@@ -264,5 +274,60 @@ describe("the voice installs", () => {
     );
     expect(String(wrong)).toContain("Eva could not install the speech model");
     expect(readdirSync(join(home, "eva-ana", "voice"))).toEqual([]);
+  });
+
+  test("a chosen model downloads in parts, with its share, to its own file", async () => {
+    const base = serve();
+    const small = findVoiceModel("small");
+    if (small === null) throw new Error("The list has no small model.");
+    const modelPath = join(home, "voice", small.file);
+    const shares: string[] = [];
+    await installVoiceModel(modelPath, inputs(tarRunner([], []), base), {
+      model: small,
+      onProgress: (progress) => shares.push(`${String(progress.receivedBytes)}/${String(progress.totalBytes)}`),
+    });
+    expect(readFileSync(modelPath, "utf8")).toBe("a pretend whisper model");
+    expect(shares.at(-1)).toBe(`${String(model.byteLength)}/${String(model.byteLength)}`);
+  });
+
+  test("a longer file left by a stopped download does not keep its tail", async () => {
+    const base = serve();
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    mkdirSync(join(home, "voice"), { recursive: true });
+    writeFileSync(`${modelPath}.download`, "x".repeat(model.byteLength * 3));
+    await installVoiceModel(modelPath, inputs(tarRunner([], []), base));
+    expect(readFileSync(modelPath, "utf8")).toBe("a pretend whisper model");
+  });
+
+  test("a file that cannot be saved names its error code, never the path with the home folder", async () => {
+    const base = serve();
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    // A folder where the download file goes: the save fails as a full disk would.
+    mkdirSync(join(`${modelPath}.download`, "inside"), { recursive: true });
+    const error = await caught(installVoiceModel(modelPath, inputs(tarRunner([], []), base)));
+    expect(String(error)).toContain("Eva could not save the model (");
+    expect(String(error)).not.toContain(home);
+  });
+
+  test("a model that cannot take its place names its error code, never the path with the home folder", async () => {
+    const base = serve();
+    // A folder with a file in it, where the model goes: the rename fails.
+    const modelPath = join(home, "voice", "ggml-base.bin");
+    mkdirSync(modelPath, { recursive: true });
+    writeFileSync(join(modelPath, "kept"), "kept");
+    const error = await caught(installVoiceModel(modelPath, inputs(tarRunner([], []), base)));
+    expect(String(error)).toContain("Eva could not save the model (");
+    expect(String(error)).not.toContain(home);
+  });
+
+  test("a download that stops sending fails after the quiet time and leaves no file", async () => {
+    const base = serve();
+    const stalled: VoiceModel = { ...defaultVoiceModel, file: "stall" };
+    const modelPath = join(home, "voice", "stall");
+    const error = await caught(
+      installVoiceModel(modelPath, { ...inputs(tarRunner([], []), base), voiceModelQuietMs: 200 }, { model: stalled }),
+    );
+    expect(String(error)).toContain("no data came for");
+    expect(readdirSync(join(home, "voice"))).toEqual([]);
   });
 });

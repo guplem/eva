@@ -32,6 +32,7 @@ export const sharedSettingKeys: readonly string[] = [
   "voice.language",
   "outwardActions",
   "answerTimeouts",
+  "chatSuggestions",
 ];
 
 /**

@@ -12,6 +12,7 @@ import { defaultOutwardActionLevels, outwardActionLevelValues } from "../../shar
 import { googleAccessLevels } from "../google/google-access.ts";
 import { cleanVaultPath, defaultLifePlaces, lifePlacesProblem } from "../../shared/life-places.ts";
 import { clocks, unitSystems, weekStarts } from "../../shared/time-format.ts";
+import { maxChatSuggestions } from "../../shared/chat-suggestions.ts";
 
 const outwardActionLevel = z.enum(outwardActionLevelValues).default("ask");
 /** 12 hours at most: a turn never runs longer, waits included (#938). */
@@ -428,6 +429,11 @@ export const configSchema = z.object({
       questionMinutes: answerMinutes.default(null),
     })
     .default({ permissionMinutes: 10, questionMinutes: null }),
+  /**
+   * The message suggestions of an empty chat, which a tap puts in the message box (#1231). Null: the
+   * defaults of the web app, so a change to them reaches each person who never edited the list.
+   */
+  chatSuggestions: z.array(z.string().trim().min(1).max(500)).max(maxChatSuggestions).nullable().default(null),
   telegram: z
     .object({
       allowedChatId: z.number().int().nullable().default(null),

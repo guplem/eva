@@ -3,6 +3,7 @@
 machine config.json answerTimeouts
 machine config.json answerTimeouts.permissionMinutes
 machine config.json answerTimeouts.questionMinutes
+machine config.json chatSuggestions
 machine config.json clock
 machine config.json clock=12h
 machine config.json clock=24h
@@ -492,6 +493,7 @@ vault .eva/schedules.json version=1
 vault .eva/settings/settings.json answerTimeouts
 vault .eva/settings/settings.json answerTimeouts.permissionMinutes
 vault .eva/settings/settings.json answerTimeouts.questionMinutes
+vault .eva/settings/settings.json chatSuggestions
 vault .eva/settings/settings.json clock
 vault .eva/settings/settings.json clock=12h
 vault .eva/settings/settings.json clock=24h

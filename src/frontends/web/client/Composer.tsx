@@ -425,14 +425,17 @@ export function Composer({
   /**
    * Puts a suggested reply in the box, so the person can polish it before the send (#1161). A kept reply replaces any
    * typed text (#1191). The text removes the control that the keyboard used, so the focus goes to the text, with the
-   * cursor at its end.
+   * cursor at its end. A tap on a touch screen leaves a phone keyboard down: it would cover the chat and the Send button
+   * (#1230). A tap on the box raises it.
    */
-  const fillReply = (reply: string): void => {
+  const fillReply = (reply: string, chip?: Element): void => {
+    const takesFocus = !isTouchScreen() || document.activeElement === box.current || document.activeElement === chip;
     setText(reply);
     // Undo brings back the typed text that a kept reply replaced. A second tap keeps the text from before the first.
     setUndoText((before) => (before !== null && replies.includes(text) ? before : text === "" ? null : text));
     caret.current = { start: reply.length, end: reply.length };
     touched.current = true;
+    if (!takesFocus) return;
     requestAnimationFrame(() => {
       box.current?.focus({ preventScroll: true });
       box.current?.setSelectionRange(reply.length, reply.length);
@@ -544,7 +547,7 @@ export function Composer({
               type="button"
               className={index === 0 ? "chip composer-reply first" : "chip composer-reply"}
               onPointerDown={keepFocus}
-              onClick={() => fillReply(reply)}
+              onClick={(event) => fillReply(reply, event.currentTarget)}
             >
               <span>{reply}</span>
               {/* The first reply is the most likely one, so Tab in the empty box takes it. */}

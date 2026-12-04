@@ -7581,6 +7581,21 @@ test.describe("on a touch screen", () => {
     await expect(composer).toBeFocused();
   });
 
+  test("a tap on a suggested reply with the keyboard down leaves it down (#1230)", async ({ page }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan, no keyboard");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await composer.blur();
+    await chip.tap();
+    await expect(composer).toHaveValue("Maybe later");
+    await expect(page.locator(".message.user")).toHaveCount(1);
+    // The focus would raise the keyboard over the chat. A tap on the box raises it when the person wants to edit.
+    await expect(composer).not.toBeFocused();
+  });
+
   test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
     page,
   }) => {

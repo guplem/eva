@@ -1937,6 +1937,12 @@ button.ghost .icon {
   height: 16px;
 }
 
+/* "In your notes" is a link to the note in Files, with the shape of the buttons beside it (#1235). */
+a.page-action {
+  border-radius: var(--radius-pill);
+  text-decoration: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .page-action:hover {
     background: var(--chip);

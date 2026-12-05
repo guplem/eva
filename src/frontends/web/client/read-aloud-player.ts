@@ -44,6 +44,8 @@ export class ReadAloudPlayer {
   private run = 0;
   /** True after the last part ended, so play starts again from the first word. */
   private ended = false;
+  /** While the person drags the bar: null, or whether the reading played before the drag. */
+  private dragFromPlaying: boolean | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly speech: Speech;
   private readonly voiceOf: (language: string) => string | null;
@@ -89,6 +91,23 @@ export class ReadAloudPlayer {
     else this.set({ word });
   }
 
+  /** Moves the place during a drag of the bar, with no speech: each step of a drag would restart the voice. */
+  drag(word: number): void {
+    if (this.dragFromPlaying === null) {
+      this.dragFromPlaying = this.current.playing;
+      if (this.current.playing) this.cancel();
+    }
+    this.ended = false;
+    this.set({ word, playing: false });
+  }
+
+  /** Ends a drag. A reading that played goes on from the new place. */
+  drop(): void {
+    const wasPlaying = this.dragFromPlaying;
+    this.dragFromPlaying = null;
+    if (wasPlaying === true) this.speakFrom(this.current.word);
+  }
+
   setSpeed(speed: number): void {
     this.set({ speed });
     if (this.current.playing) this.speakFrom(this.current.word);
@@ -99,7 +118,8 @@ export class ReadAloudPlayer {
     this.set(idle);
   }
 
-  private speakFrom(word: number): void {
+  /** `next`: the part before it ended, so nothing speaks, and a cancel would only risk silence. */
+  private speakFrom(word: number, next = false): void {
     const reading = this.current.reading;
     if (reading === null) return;
     const partIndex = reading.parts.findLastIndex((part) => part.firstWord <= word);
@@ -109,7 +129,8 @@ export class ReadAloudPlayer {
       this.set({ playing: false });
       return;
     }
-    this.cancel();
+    if (next) this.run += 1;
+    else this.cancel();
     const run = this.run;
     const start = Math.max(first.start, part.start);
     this.set({ word: wordAt(reading.words, start), playing: true, problem: null });
@@ -125,7 +146,7 @@ export class ReadAloudPlayer {
         if (run !== this.run) return;
         const next = reading.parts[Math.max(0, partIndex) + 1];
         if (next !== undefined) {
-          this.speakFrom(next.firstWord);
+          this.speakFrom(next.firstWord, true);
           return;
         }
         this.ended = true;

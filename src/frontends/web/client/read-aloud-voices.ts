@@ -20,13 +20,17 @@ export type ChosenVoices = Readonly<Record<string, string>>;
 
 const storageKey = "eva.readAloud.voices";
 
-/** Words in the names of the better voices of Edge, Chrome, Safari and Android. */
-const betterVoicePattern = /natural|neural|premium|enhanced|online|google|wavenet/i;
+/**
+ * Words in the names of the better voices of Edge, Safari and Android. Not Chrome's "Google" voices: they come from
+ * the network, tell no word, and stop after about 15 seconds.
+ */
+const betterVoicePattern = /natural|neural|premium|enhanced/i;
 
 /** The voices of a language, the best first: a better voice name, then the browser's default. */
 export function voicesOf(voices: readonly VoiceInfo[], language: string): VoiceInfo[] {
   const wanted = baseLanguage(language);
-  const score = (voice: VoiceInfo): number => (betterVoicePattern.test(voice.name) ? 2 : 0) + (voice.isDefault ? 1 : 0);
+  const score = (voice: VoiceInfo): number =>
+    (betterVoicePattern.test(voice.name) ? 2 : 0) + (voice.local ? 1 : 0) + (voice.isDefault ? 0.5 : 0);
   return voices
     .filter((voice) => baseLanguage(voice.lang.replace("_", "-")) === wanted)
     .map((voice, index) => ({ voice, index }))

@@ -33,6 +33,11 @@ describe("voicesOf", () => {
   });
 });
 
+test("puts a voice of this device before a Google voice of Chrome, which tells no word", () => {
+  const voices = [voice("Google español", "es-ES", { local: false, isDefault: true }), voice("Mónica", "es-ES")];
+  expect(voicesOf(voices, "es")[0]?.name).toBe("Mónica");
+});
+
 describe("voiceFor", () => {
   const voices = [voice("Basic", "es-ES"), voice("Premium Mónica", "es-ES"), voice("Daniel", "en-GB")];
 

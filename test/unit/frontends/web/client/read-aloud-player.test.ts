@@ -65,6 +65,38 @@ describe("ReadAloudPlayer", () => {
     expect(reader.state.playing).toBe(true);
   });
 
+  test("the next part follows the end of a part with no cancel, which some browsers answer with silence", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    const before = speech.cancels;
+    speech.last.onEnd();
+    expect(speech.cancels).toBe(before);
+    expect(speech.spoken).toHaveLength(2);
+  });
+
+  test("a drag moves the place with no speech, and the drop speaks from there", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    reader.drag(1);
+    reader.drag(2);
+    reader.drag(3);
+    expect(speech.spoken).toHaveLength(1);
+    expect(reader.state).toMatchObject({ word: 3, playing: false });
+    reader.drop();
+    expect(speech.last.text).toBe("ready.");
+    expect(reader.state.playing).toBe(true);
+  });
+
+  test("a drop after a drag of a paused reading keeps it paused", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    reader.pause();
+    reader.drag(2);
+    reader.drop();
+    expect(speech.spoken).toHaveLength(1);
+    expect(reader.state).toMatchObject({ word: 2, playing: false });
+  });
+
   test("a word in the next part starts that part", () => {
     const { player: reader, speech } = player();
     reader.start("answer-1", reading, 1);

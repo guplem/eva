@@ -59,6 +59,19 @@ describe("readToolVersions", () => {
     expect(versions.find((tool) => tool.program === "piper")?.version).toBe("7.1");
   });
 
+  test("never runs a piper from the PATH: on a Linux desktop it is often a mouse settings program", async () => {
+    const ran: string[] = [];
+    const runner: ProcessRunner = {
+      run: (command) => {
+        ran.push(command[0] ?? "");
+        return Promise.resolve({ exitCode: 0, stdout: "1.0.0\n", stderr: "" });
+      },
+    };
+    const versions = await readToolVersions({ ...places, runner });
+    expect(ran).not.toContain("piper");
+    expect(versions.find((tool) => tool.program === "piper")?.version).toBe("1.0.0");
+  });
+
   test("says which tools Eva installs, and when gh is too old for her login", async () => {
     // A git older than 2.31 would count as too old too (#1131).
     const versionLine = (program: string): string =>

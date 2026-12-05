@@ -528,14 +528,15 @@ export const configSchema = z.object({
   /** Read aloud with Piper on this machine (#1253). The voice files are on the machine, so the choice is too. */
   speech: z
     .object({
-      piperExecutable: z.string().min(1).default("piper"),
+      /** Null: Eva's own copy only. On Linux desktops, `piper` on the PATH is often a mouse settings program. */
+      piperExecutable: z.string().min(1).nullable().default(null),
       /** The chosen voice of each language, such as `{ "es": "es_ES-davefx-medium" }`. Else the first on the disk. */
       // One key for each language, not a record: the stored-name check lists each key.
       voices: z
         .object(Object.fromEntries(readAloudLanguages.map((language) => [language.code, z.string().min(1).optional()])))
         .default({}),
     })
-    .default({ piperExecutable: "piper", voices: {} }),
+    .default({ piperExecutable: null, voices: {} }),
   /**
    * The command that prints the data of the person's task app, for the widget input `eva-task-app`
    * (#1144), as a program and its arguments, with no shell. Null: no task app. It runs with Eva's

@@ -242,7 +242,6 @@ import {
   installFfmpeg,
   installPiper,
   installSpeechVoice,
-  locateVoiceProgram,
   ownVoicePrograms,
   installVoiceModel,
   installWhisper,
@@ -2108,8 +2107,10 @@ export class Eva {
       this.options.toolPlaces?.userHome ?? homedir(),
       this.options.processEnvironment,
     ).piper;
-    const program = locateVoiceProgram(this.settings.config.speech.piperExecutable, own, places);
-    return voiceProgramFound(program, places) ? program : null;
+    // Never a bare `piper` from the PATH: on a Linux desktop it is often a mouse settings program.
+    const configured = this.settings.config.speech.piperExecutable;
+    if (configured === null) return places.exists(own) ? own : null;
+    return voiceProgramFound(configured, places) ? configured : null;
   }
 
   /**

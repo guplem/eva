@@ -86,6 +86,18 @@ describe("read aloud on Eva's computer (#1253)", () => {
     }
   });
 
+  test("a piper on the PATH is not Eva's Piper: a Linux desktop has a mouse program of that name", () => {
+    const instance = start(
+      new FakeEngine(),
+      {},
+      {
+        toolPlaces: { platform: "linux", userHome: home, standalone: false },
+        voiceProgramPlaces: { which: (name) => `/usr/bin/${name}`, exists: (path) => path.startsWith("/usr/bin/") },
+      },
+    );
+    expect(instance.speechVoices.list().piper).toBe(false);
+  });
+
   test("with no Piper anywhere, the list says so", () => {
     const instance = start(new FakeEngine(), {
       speech: { piperExecutable: join(home, "gone", "piper"), voices: {} },
@@ -112,7 +124,7 @@ describe("read aloud on Eva's computer (#1253)", () => {
     try {
       const instance = start(
         new FakeEngine(),
-        { speech: { piperExecutable: "piper-not-on-this-path", voices: {} } },
+        {},
         {
           runner,
           toolPlaces: { platform: "linux", userHome: home, standalone: false },

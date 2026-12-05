@@ -22,6 +22,8 @@ export interface ToolCheck {
   readonly evaInstalls?: true;
   /** Eva's own copy of a voice program, which a running service may not have on its PATH. */
   readonly voiceProgram?: keyof VoicePrograms;
+  /** Only Eva's own copy counts: a program of the same name on the PATH is another program. */
+  readonly ownOnly?: true;
   /** True for a version that Eva cannot use. */
   readonly tooOld?: (version: string) => boolean;
 }
@@ -112,6 +114,8 @@ export const tools: readonly ToolCheck[] = [
     feature: "read aloud on Eva's computer",
     required: false,
     voiceProgram: "piper",
+    // On a Linux desktop, `piper` on the PATH is often a mouse settings program.
+    ownOnly: true,
     install: "https://github.com/rhasspy/piper, or Install on the Read aloud card in Settings",
     // Eva pins the last release with ready builds: the project is archived.
     update: "none: Eva installs the last release of Piper",
@@ -185,7 +189,10 @@ export async function readToolLine(tool: ToolCheck, places: ToolPlaces): Promise
   const named = tool.engine === undefined ? undefined : places.executables?.[tool.engine];
   const programs =
     tool.voiceProgram !== undefined
-      ? [tool.program, ownVoicePrograms(places.platform, places.userHome, places.environment)[tool.voiceProgram]]
+      ? [
+          ...(tool.ownOnly === true ? [] : [tool.program]),
+          ownVoicePrograms(places.platform, places.userHome, places.environment)[tool.voiceProgram],
+        ]
       : tool.engine === undefined
         ? [tool.program]
         : [

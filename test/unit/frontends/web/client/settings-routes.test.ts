@@ -196,10 +196,11 @@ describe("where each setting lives", () => {
       expect(place.keys.length).toBeGreaterThan(0);
   });
 
-  test("the vault keeps how Eva reads aloud, and the browser keeps the voices, which the search finds (#1252)", () => {
+  test("the vault keeps how Eva reads aloud, the browser its voices and the machine its Piper voices (#1252, #1253)", () => {
     const homes = settingPlaces.filter((place) => place.link?.item === "read-aloud").map((place) => place.home);
-    expect(homes.sort()).toEqual(["browser", "vault"]);
+    expect(homes.sort()).toEqual(["browser", "machine", "vault"]);
     expect(searchSettings("speak voice").map((entry) => entry.item)).toContain("read-aloud");
+    expect(searchSettings("piper").map((entry) => entry.item)).toContain("read-aloud");
   });
 
   test("the browser keeps the appearance", () => {

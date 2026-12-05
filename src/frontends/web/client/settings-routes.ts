@@ -323,7 +323,8 @@ export const searchEntries: readonly SearchEntry[] = [
     item: "read-aloud",
     section: "personalize",
     title: "Read aloud",
-    words: "read aloud speak speech voice voices listen audio speed language languages text to speech tts",
+    words:
+      "read aloud speak speech voice voices listen audio speed language languages text to speech tts engine piper computer local download",
   },
   {
     item: "chat-suggestions",
@@ -515,6 +516,12 @@ export const settingPlaces: readonly SettingPlace[] = [
     home: "machine",
     keys: ["voice.modelPath"],
     link: { section: "updates", item: "voice-model" },
+  },
+  {
+    title: "Read aloud voices of Eva's computer",
+    home: "machine",
+    keys: ["speech.voices"],
+    link: { section: "personalize", item: "read-aloud" },
   },
   { title: "Claude Code login", home: "machine", keys: [], link: { section: "engines", item: "claude-code" } },
   { title: "pi login", home: "machine", keys: [], link: { section: "engines", item: "pi" } },

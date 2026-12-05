@@ -1,11 +1,14 @@
 /**
  * Read aloud (#1252): a button in the actions of an answer, and a bar at the bottom of its bubble. The browser's
- * voice speaks the answer one part at a time. The bar shows the place, and a drag moves the reading. The word that
- * the voice says shows highlighted, with the CSS Custom Highlight API, so the rendered answer stays as it is.
+ * voice, or a voice on Eva's computer (#1253), speaks the answer one part at a time. The bar shows the place, and a
+ * drag moves the reading. The word that the voice says shows highlighted, with the CSS Custom Highlight API, so the
+ * rendered answer stays as it is.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement } from "react";
 import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
+import { api } from "./api.ts";
 import { Icon } from "./icons.tsx";
+import { createLocalSpeech, createRoutingSpeech, type AudioLike } from "./read-aloud-local.ts";
 import { ReadAloudPlayer, type PlayerState } from "./read-aloud-player.ts";
 import {
   createBrowserSpeech,
@@ -79,8 +82,23 @@ const browserSpeech: BrowserSpeech = canReadAloud()
 // Chrome lists its voices only after a first ask, so the first reading of a page can find the chosen voice.
 if (canReadAloud()) speechSynthesis.getVoices();
 
+/** A voice on Eva's computer (#1253): Eva makes the audio, and one audio element of the page plays it. */
+const localSpeech: BrowserSpeech =
+  typeof Audio === "undefined"
+    ? silentSpeech
+    : createLocalSpeech({
+        // The DOM types name the event types in full. This is the same object, seen through the seam.
+        audio: new Audio() as unknown as AudioLike,
+        fetchPart: (text, language, signal) => api.speechPart(text, { language }, signal),
+        urlOf: (blob) => URL.createObjectURL(blob),
+        revoke: (url) => URL.revokeObjectURL(url),
+      });
+
+/** The voice of each part, by the engine of the settings. */
+const speech = createRoutingSpeech(localSpeech, browserSpeech, () => readAloudSettings().engine);
+
 /** One player for the whole page: a new reading stops the old one. */
-const player = new ReadAloudPlayer(browserSpeech, (language) => {
+const player = new ReadAloudPlayer(speech, (language) => {
   return voiceFor(browserVoices(), language, readChosenVoices())?.id ?? null;
 });
 
@@ -90,7 +108,7 @@ const player = new ReadAloudPlayer(browserSpeech, (language) => {
  */
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && player.state.playing && browserSpeech.stalled()) player.play();
+    if (document.visibilityState === "visible" && player.state.playing && speech.stalled()) player.play();
   });
 }
 
@@ -102,7 +120,7 @@ export function readSample(text: string, languages: readonly string[], speed: nu
 
 /** Safari on iOS speaks only after a press. A call in the press of Send lets a new answer read by itself later. */
 export function unlockSpeech(): void {
-  browserSpeech.unlock();
+  speech.unlock();
 }
 
 export function stopReading(): void {

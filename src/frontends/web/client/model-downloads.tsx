@@ -42,6 +42,8 @@ export interface ModelDownloads<State, Id extends string> {
   /** Why the last download failed, until the next try. */
   readonly problem: string | null;
   readonly press: (request: ModelRequest<Id>) => void;
+  /** Reads the list again, such as after the install of the program that uses the models. */
+  readonly reload: () => void;
 }
 
 export function useModelDownloads<State extends ModelList, Id extends string>(options: {
@@ -129,6 +131,9 @@ export function useModelDownloads<State extends ModelList, Id extends string>(op
     // A failure shows until the next try, also after the page was closed during the download.
     problem: typeof state === "string" || download !== null || note !== null ? null : state.problem,
     // The button only looks off: a press during a download plays the problem sound and does nothing.
+    reload: () => {
+      read().then(setState, () => setStale(true));
+    },
     press: (request) => {
       if (!busy) void ask(request);
     },

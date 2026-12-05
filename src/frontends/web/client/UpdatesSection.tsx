@@ -106,7 +106,7 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
   /** False until the latest versions answer or fail, so no Update button flickers on and off. */
   const [latestRead, setLatestRead] = useState(false);
   /** The tool that this page installs now. */
-  const [installing, setInstalling] = useState<InstallableTool | "voice notes" | null>(null);
+  const [installing, setInstalling] = useState<InstallableTool | "voice notes" | "piper" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   /** Null when no claude program was found when Eva started. */
   const [engineUpdate, setEngineUpdate] = useState<EngineUpdateStatus | null | "loading">("loading");
@@ -175,10 +175,14 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
   }, [engineUpdate, engineReadFailures]);
 
   /** Installs one tool and gives its result. It never throws. */
-  const runInstall = async (program: InstallableTool | "voice notes"): Promise<Note> => {
+  const runInstall = async (program: InstallableTool | "voice notes" | "piper"): Promise<Note> => {
     setInstalling(program);
     try {
-      const result = await (program === "voice notes" ? api.installVoiceNotes() : api.installTool(program));
+      const result = await (program === "voice notes"
+        ? api.installVoiceNotes()
+        : program === "piper"
+          ? api.installReadAloud()
+          : api.installTool(program));
       return { ok: result.ok, text: result.message };
     } catch (error) {
       return { ok: false, text: errorText(error) };
@@ -188,7 +192,7 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
     }
   };
 
-  const install = async (program: InstallableTool | "voice notes"): Promise<void> => {
+  const install = async (program: InstallableTool | "voice notes" | "piper"): Promise<void> => {
     setNote(null);
     setNote(await runInstall(program));
   };
@@ -303,7 +307,10 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
           </dd>
           {versions.tools.map((tool) => {
             const newest = latest.get(tool.program);
-            const action = toolAction(tool, newest);
+            // Piper installs through read aloud, and only when it is missing: Eva pins its last release. It stays out of
+            // Update all, as the person may never read aloud on this computer.
+            const ownInstall = tool.program === "piper";
+            const action = ownInstall ? (tool.version === null ? "Install" : null) : toolAction(tool, newest);
             const viaEngine = action === "Update" && usesEngineUpdate(tool.program);
             const working = viaEngine ? engineRuns || engineStarting : installing === tool.program;
             const waitsForLatest = action === "Update" && !tool.tooOld && !latestRead;
@@ -317,7 +324,11 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
                       className={needsAction(tool, newest) ? "primary small" : "ghost small"}
                       disabled={holdsInstalls || waitsForLatest}
                       aria-busy={working}
-                      onClick={() => void (viaEngine ? updateEngine() : install(tool.program as InstallableTool))}
+                      onClick={() =>
+                        void (viaEngine
+                          ? updateEngine()
+                          : install(ownInstall ? "piper" : (tool.program as InstallableTool)))
+                      }
                     >
                       {/* An install and `claude update` say nothing until they end, so their share is unknown. */}
                       {working && <ButtonSpinner />}

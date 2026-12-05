@@ -18,6 +18,7 @@ import type {
 } from "../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../core/setup/progress.ts";
 import type { PageSecretName, PublicSettings } from "../../../core/settings/live-settings.ts";
+import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../core/voice/speech-voice-chooser.ts";
 import type { VoiceModelAnswer, VoiceModelsState } from "../../../core/voice/voice-model-chooser.ts";
 import type { VoiceModelId } from "../../../core/voice/voice-models.ts";
 import type {
@@ -101,6 +102,7 @@ export type { ComputerSummary };
 export type { WidgetFrame, WidgetInputValue, WidgetItem, WidgetReview, PreviewMode, PreviewPlace, WidgetPreview };
 export type { PageFrame };
 export type { VoiceModelAnswer, VoiceModelId, VoiceModelsState };
+export type { SpeechVoiceAnswer, SpeechVoicesState };
 /** Where the person is, for scripts: a recent point from a phone, or the home place. */
 export type CurrentPlaceView = CurrentPlace;
 
@@ -212,6 +214,28 @@ async function openEncryptedFile(path: string): Promise<OpenedEncryptedFile> {
 /** The address of one repository of a clone: each one has its own pull and push. */
 function repositoryAddress(projectId: string, clone: string, repository: string): string {
   return `/api/projects/${encodeURIComponent(projectId)}/clones/${encodeURIComponent(clone)}/repos/${encodeURIComponent(repository)}`;
+}
+
+/**
+ * The WAV audio of one part of read aloud, made on Eva's computer (#1253), or null when it has no voice for the part.
+ * No time limit: a part waits for the parts before it. The page aborts a part that it no longer wants.
+ */
+async function speechPart(
+  text: string,
+  choice: { readonly language?: string; readonly voice?: string },
+  signal?: AbortSignal,
+): Promise<Blob | null> {
+  const response = await fetch("/api/speech", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, ...choice }),
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (response.ok) return response.blob();
+  const failure = await failureOf(response);
+  if (failure.code === "voice_unavailable") return null;
+  throw failure;
 }
 
 export const api = {
@@ -580,6 +604,14 @@ export const api = {
   /** Uses the model, or starts its download: the list then shows the share. */
   chooseVoiceModel: (id: VoiceModelId): Promise<VoiceModelAnswer> => request("POST", `/api/voice-models/${id}`, {}),
   deleteVoiceModel: (id: VoiceModelId): Promise<VoiceModelAnswer> => request("DELETE", `/api/voice-models/${id}`),
+  /** Waits for the whole install, which downloads Piper for read aloud on Eva's computer. */
+  installReadAloud: (): Promise<ToolInstallResult> => request("POST", "/api/speech/install", {}),
+  /** The Piper voices of Eva's computer, with the share of a download that runs. */
+  speechVoices: (): Promise<SpeechVoicesState> => request("GET", "/api/speech-voices", undefined, { limit: quickRead }),
+  /** Uses the voice for its language, or starts its download: the list then shows the share. */
+  chooseSpeechVoice: (id: string): Promise<SpeechVoiceAnswer> => request("POST", `/api/speech-voices/${id}`, {}),
+  deleteSpeechVoice: (id: string): Promise<SpeechVoiceAnswer> => request("DELETE", `/api/speech-voices/${id}`),
+  speechPart,
   updateEngine: (): Promise<EngineUpdateStatus> => request("POST", "/api/update/engine", {}),
   installTailscale: (): Promise<RemoteAccess> => request("POST", "/api/remote-access/install", {}),
   signInToTailscale: (): Promise<RemoteAccess> => request("POST", "/api/remote-access/sign-in", {}),

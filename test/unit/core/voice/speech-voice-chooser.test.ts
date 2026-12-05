@@ -147,4 +147,9 @@ describe("SpeechVoiceChooser", () => {
   test("says when Piper is missing", () => {
     expect(setup({ piperFound: () => false }).chooser.list().piper).toBe(false);
   });
+
+  test("says when Piper has no build for this computer, so the page offers no install", () => {
+    expect(setup().chooser.list().supported).toBe(true);
+    expect(setup({ piperBuilt: false }).chooser.list().supported).toBe(false);
+  });
 });

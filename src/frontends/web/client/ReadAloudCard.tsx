@@ -184,6 +184,12 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
   const share = download === null ? null : downloadShare(download);
   // Only the languages that Eva reads: the Languages choice above adds one.
   const shown = [...new Set(languages.map(baseLanguage))];
+  if (!state.supported)
+    return (
+      <div role="status" className="callout warning">
+        Piper, the program that reads aloud, has no build for Eva's computer. Eva reads with the voice of this device.
+      </div>
+    );
   return (
     <>
       {!state.piper && (
@@ -197,6 +203,7 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
               {installing ? "Installing Piper…" : "Install Piper"}
             </button>
           </div>
+          {installing && <ProgressBar label="Installing Piper. This can take a few minutes." />}
         </>
       )}
       {installNote !== null && (

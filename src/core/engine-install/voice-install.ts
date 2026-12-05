@@ -110,6 +110,11 @@ const piperBuilds: Readonly<Record<string, { readonly file: string; readonly sha
   },
 };
 
+/** True when Piper has a ready build for this computer. On another one, Eva reads only with the browser's voice. */
+export function piperHasBuild(platform: NodeJS.Platform, arch: string): boolean {
+  return piperBuilds[`${platform}-${arch}`] !== undefined;
+}
+
 type ProgramFolder = "ffmpeg" | "whisper.cpp" | "piper";
 
 /** The folder of Eva's own copy of a voice program. Every Eva on the computer shares it. */

@@ -242,6 +242,7 @@ import {
   installFfmpeg,
   installPiper,
   installSpeechVoice,
+  piperHasBuild,
   ownVoicePrograms,
   installVoiceModel,
   installWhisper,
@@ -1148,6 +1149,10 @@ export class Eva {
       lock: installLock,
       redact: (text) => this.redact(text),
       piperFound: () => this.piperProgram() !== null,
+      piperBuilt: piperHasBuild(
+        options.toolPlaces?.platform ?? process.platform,
+        options.toolInstall?.arch ?? process.arch,
+      ),
     });
     // Piper reads no secret and reaches no network, so it gets the base environment only.
     this.speak = createSpeaker({

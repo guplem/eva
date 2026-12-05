@@ -72,6 +72,14 @@ describe("readToolVersions", () => {
     expect(versions.find((tool) => tool.program === "piper")?.version).toBe("1.0.0");
   });
 
+  test("leaves out Piper on a computer that has no Piper build, as no install can help there", async () => {
+    const runner: ProcessRunner = { run: () => Promise.reject(new Error("not found")) };
+    const on = async (platform: NodeJS.Platform, arch: string): Promise<boolean> =>
+      (await readToolVersions({ ...places, platform, arch, runner })).some((tool) => tool.program === "piper");
+    expect(await on("linux", "x64")).toBe(true);
+    expect(await on("darwin", "arm64")).toBe(false);
+  });
+
   test("says which tools Eva installs, and when gh is too old for her login", async () => {
     // A git older than 2.31 would count as too old too (#1131).
     const versionLine = (program: string): string =>

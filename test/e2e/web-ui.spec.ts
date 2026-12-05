@@ -10272,6 +10272,7 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   let hasVoice = true;
   const parts: string[] = [];
   const voices = (): object => ({
+    supported: true,
     piper: installed,
     voices: [
       {

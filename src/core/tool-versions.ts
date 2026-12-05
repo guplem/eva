@@ -5,7 +5,7 @@
 import type { EngineName } from "../shared/engine-port.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { engineProgramCandidates, ghTooOld, runnableCommand } from "./engine-install/engine-install.ts";
-import { ownVoicePrograms, type VoicePrograms } from "./engine-install/voice-install.ts";
+import { ownVoicePrograms, piperHasBuild, type VoicePrograms } from "./engine-install/voice-install.ts";
 
 export interface ToolCheck {
   readonly program: string;
@@ -147,6 +147,8 @@ export interface ToolPlaces {
   readonly userHome: string;
   /** True when Eva runs as one executable, which carries its own Bun. */
   readonly standalone: boolean;
+  /** The processor of this computer, such as x64. The default is the one that Eva runs on. */
+  readonly arch?: string;
   /** The engine programs that the settings name; they come before the usual places. */
   readonly executables?: Partial<Record<EngineName, string>>;
 }
@@ -170,17 +172,20 @@ export function usedTools(standalone: boolean): readonly ToolCheck[] {
 /** Asks every tool at once, so a slow tool does not hold up the others. */
 export function readToolVersions(places: ToolPlaces): Promise<ToolVersion[]> {
   return Promise.all(
-    usedTools(places.standalone).map(async (tool) => {
-      const line = await readToolLine(tool, places);
-      const version = line === null ? null : shortVersion(line);
-      return {
-        program: tool.program,
-        feature: tool.feature,
-        version,
-        installable: tool.evaInstalls === true,
-        tooOld: version !== null && (tool.tooOld?.(version) ?? false),
-      };
-    }),
+    usedTools(places.standalone)
+      // With no Piper build, no install can help, so the row would only confuse.
+      .filter((tool) => tool.program !== "piper" || piperHasBuild(places.platform, places.arch ?? process.arch))
+      .map(async (tool) => {
+        const line = await readToolLine(tool, places);
+        const version = line === null ? null : shortVersion(line);
+        return {
+          program: tool.program,
+          feature: tool.feature,
+          version,
+          installable: tool.evaInstalls === true,
+          tooOld: version !== null && (tool.tooOld?.(version) ?? false),
+        };
+      }),
   );
 }
 

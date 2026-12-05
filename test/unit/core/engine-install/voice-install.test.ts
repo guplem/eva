@@ -20,6 +20,7 @@ import {
   installWhisper,
   locateVoiceProgram,
   ownVoicePrograms,
+  piperHasBuild,
   voiceInstallSteps,
   type VoiceInstallInputs,
 } from "../../../../src/core/engine-install/voice-install.ts";
@@ -288,6 +289,33 @@ describe("the voice installs", () => {
     );
     expect(String(wrong)).toContain("Eva could not install the voice");
     expect(readdirSync(speechVoiceFolder(join(home, "eva-ana")))).toEqual([]);
+  });
+
+  test("a good settings file with a bad model saves neither file, and leaves no partial download", async () => {
+    const good = "the voice settings";
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (request) => new Response(new URL(request.url).pathname.endsWith(".json") ? good : "a broken model"),
+    });
+    const voice = findSpeechVoice("es_ES-davefx-medium");
+    if (voice === null) throw new Error("The list has no Spanish voice.");
+    const wrong = await caught(
+      installSpeechVoice(join(home, "eva-ana"), voice, {
+        ...inputs(tarRunner([], []), `http://127.0.0.1:${String(server.port)}`),
+        speechVoiceSource: `http://127.0.0.1:${String(server.port)}`,
+        speechVoiceSha256: createHash("sha256").update(good).digest("hex"),
+      }),
+    );
+    expect(String(wrong)).toContain("Eva could not install the voice");
+    expect(readdirSync(speechVoiceFolder(join(home, "eva-ana")))).toEqual([]);
+  });
+
+  test("names the computers that have a Piper build", () => {
+    expect(piperHasBuild("linux", "x64")).toBe(true);
+    expect(piperHasBuild("win32", "x64")).toBe(true);
+    expect(piperHasBuild("darwin", "arm64")).toBe(false);
+    expect(piperHasBuild("win32", "arm64")).toBe(false);
   });
 
   test("a new install replaces an old copy", async () => {

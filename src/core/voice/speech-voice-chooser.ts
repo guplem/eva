@@ -18,6 +18,8 @@ export interface SpeechVoiceChooserOptions {
   readonly lock: { readonly take: () => boolean; readonly release: () => void };
   readonly redact: (text: string) => string;
   readonly piperFound: () => boolean;
+  /** False when Piper has no build for this computer. */
+  readonly piperBuilt?: boolean;
 }
 
 export interface SpeechVoiceState {
@@ -32,6 +34,8 @@ export interface SpeechVoiceState {
 }
 
 export interface SpeechVoicesState {
+  /** False when Piper has no build for this computer: the page then offers no install and no voice. */
+  readonly supported: boolean;
   /** True when Piper is on this machine. */
   readonly piper: boolean;
   readonly voices: readonly SpeechVoiceState[];
@@ -69,7 +73,13 @@ export class SpeechVoiceChooser {
       onDisk: this.onDisk(voice),
       inUse: this.voiceFor(voice.language)?.id === voice.id,
     }));
-    return { piper: this.options.piperFound(), voices, download: this.download, problem: this.problem };
+    return {
+      supported: this.options.piperBuilt ?? true,
+      piper: this.options.piperFound(),
+      voices,
+      download: this.download,
+      problem: this.problem,
+    };
   }
 
   /** The voice that reads a language, such as `es` or `pt-BR`, or null when the machine has none. */

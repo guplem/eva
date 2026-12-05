@@ -3845,7 +3845,7 @@ test("Settings: each engine has a Test that runs a tiny real prompt", async ({ p
   await expect(page.getByText("Only the Tailscale account that owns this machine.")).toBeVisible();
 });
 
-test("Settings: the model and the effort of each mode save at once, and a new chat starts with them (#550, #1261)", async ({
+test("Settings: the model and the effort of each mode save at once, and a new Assistant chat starts with its own (#550, #1261)", async ({
   page,
 }) => {
   await logIn(page);
@@ -3864,11 +3864,16 @@ test("Settings: the model and the effort of each mode save at once, and a new ch
     );
     await page.getByLabel("Model for Project chats").selectOption("haiku");
     await projectSaved;
+    const projectEffortSaved = page.waitForResponse(
+      (response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT",
+    );
+    await page.getByLabel("Effort for Project chats").selectOption("low");
+    await projectEffortSaved;
     await page.reload();
     await expect(page.getByLabel("Model for Assistant chats")).toHaveValue("sonnet");
     await expect(page.getByLabel("Effort for Assistant chats")).toHaveValue("high");
     await expect(page.getByLabel("Model for Project chats")).toHaveValue("haiku");
-    await expect(page.getByLabel("Effort for Project chats")).toHaveValue("medium");
+    await expect(page.getByLabel("Effort for Project chats")).toHaveValue("low");
     await page
       .getByRole("navigation", { name: "Main" })
       .getByRole("button", { name: /^Chats/ })

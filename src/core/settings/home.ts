@@ -360,9 +360,9 @@ export const configSchema = z.object({
       withOldEngineSettings,
       z.object({
         default: z.enum(["claude-code", "pi"]).default("claude-code"),
-        /** The model tier of a new chat. */
+        /** The model tier of a new Assistant chat. */
         defaultModel: z.enum(modelAliases).default("opus"),
-        /** The effort of a new chat. A model with no effort level ignores it. */
+        /** The effort of a new Assistant chat. A model with no effort level ignores it. */
         defaultEffort: z.enum(effortLevels).default("medium"),
         /** The model tier of a new Project chat (#1261). `defaultModel` serves Assistant chats. */
         projectDefaultModel: z.enum(modelAliases).default("opus"),

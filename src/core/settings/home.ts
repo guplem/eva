@@ -268,9 +268,10 @@ function isJsonObject(value: unknown): value is JsonObject {
 /**
  * Reads the engine settings from before #550: `claudeCode.defaultModel` became `defaultModel`, and its
  * `default` reads as Smart. pi's one `default` model fills each tier that names none. A satellite
- * reads an old vault until the hub migrates it, so the old form wins when both are there.
+ * reads an old vault until the hub migrates it, so the old form wins when both are there. A Project
+ * default that is missing takes the Assistant default (#1261).
  */
-function withOldEngineSettings(value: unknown): unknown {
+export function withOldEngineSettings(value: unknown): unknown {
   if (!isJsonObject(value)) return value;
   const engines: JsonObject = { ...value };
   const claudeCode = engines["claudeCode"];
@@ -286,6 +287,12 @@ function withOldEngineSettings(value: unknown): unknown {
     const filled = Object.fromEntries(modelAliases.map((alias) => [alias, tiers[alias] ?? old]));
     engines["pi"] = { ...pi, models: filled };
   }
+  // Before #1261, one default served every chat. Project chats keep it until the person picks another.
+  // An older Eva that saves the vault drops these keys, so the fill also runs after the update.
+  if (!("projectDefaultModel" in engines) && "defaultModel" in engines)
+    engines["projectDefaultModel"] = engines["defaultModel"];
+  if (!("projectDefaultEffort" in engines) && "defaultEffort" in engines)
+    engines["projectDefaultEffort"] = engines["defaultEffort"];
   return engines;
 }
 
@@ -357,6 +364,10 @@ export const configSchema = z.object({
         defaultModel: z.enum(modelAliases).default("opus"),
         /** The effort of a new chat. A model with no effort level ignores it. */
         defaultEffort: z.enum(effortLevels).default("medium"),
+        /** The model tier of a new Project chat (#1261). `defaultModel` serves Assistant chats. */
+        projectDefaultModel: z.enum(modelAliases).default("opus"),
+        /** The effort of a new Project chat. */
+        projectDefaultEffort: z.enum(effortLevels).default("medium"),
         claudeCode: z
           .object({
             executable: z.string().min(1).nullable().default(null),
@@ -408,6 +419,8 @@ export const configSchema = z.object({
       default: "claude-code",
       defaultModel: "opus",
       defaultEffort: "medium",
+      projectDefaultModel: "opus",
+      projectDefaultEffort: "medium",
       claudeCode: { executable: null, permissionMode: "auto", provider: null },
       pi: { executable: null, models: { opus: null, sonnet: null, haiku: null } },
     }),

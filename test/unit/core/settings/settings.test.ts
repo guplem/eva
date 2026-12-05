@@ -10,6 +10,7 @@ import {
   type HomePaths,
 } from "../../../../src/core/settings/home.ts";
 import {
+  applySettingsChange,
   changeSettings,
   describeSettings,
   isSettingKey,
@@ -176,6 +177,35 @@ describe("security settings stay on the machine", () => {
     expect(isSharedSettingKey("trust.trustedRepositoryOwners")).toBe(false);
     expect(isSharedSettingKey("google.access.calendar")).toBe(false);
     expect(isSharedSettingKey("google.email")).toBe(true);
+  });
+});
+
+describe("the model and the effort of new Project chats (#1261)", () => {
+  test("the vault holds them, and a new instance gives them Smart and Medium", () => {
+    expect(defaultConfig.engines).toMatchObject({ projectDefaultModel: "opus", projectDefaultEffort: "medium" });
+    expect(isSharedSettingKey("engines.projectDefaultModel")).toBe(true);
+    expect(isSharedSettingKey("engines.projectDefaultEffort")).toBe(true);
+  });
+
+  test("a vault from before them gives Project chats the old default, and a save writes it", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(
+      vaultSettingsPath(vault),
+      JSON.stringify({ engines: { defaultModel: "sonnet", defaultEffort: "high" } }),
+    );
+    const config = loadSettings(paths).config;
+    expect(config.engines).toMatchObject({ projectDefaultModel: "sonnet", projectDefaultEffort: "high" });
+    saveSettings(paths, applySettingsChange(config, { engines: { defaultModel: "haiku" } }));
+    expect(readJson(vaultSettingsPath(vault))).toMatchObject({
+      engines: { defaultModel: "haiku", projectDefaultModel: "sonnet", projectDefaultEffort: "high" },
+    });
+    expect(loadSettings(paths).config.engines).toMatchObject({ defaultModel: "haiku", projectDefaultModel: "sonnet" });
+  });
+
+  test("an old vault's Claude Code model also fills the Project default", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ engines: { claudeCode: { defaultModel: "sonnet" } } }));
+    expect(loadSettings(paths).config.engines).toMatchObject({ defaultModel: "sonnet", projectDefaultModel: "sonnet" });
   });
 });
 

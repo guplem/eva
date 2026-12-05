@@ -31,6 +31,8 @@ The structure of the vault has a version. **A `[Vault structure: version N is av
 For each question or task, and for each step of a bigger task:
 
 1. **Search the vault first** (grep and glob). The pinned files are already in your context. The person's own notes come before general knowledge: their recorded answer fits them, a generic one does not.
+   - **List the folders of the Life kinds by name first,** such as the people and the inventory. The folder of a person, a case or an item holds its name, so this search is cheap and sure.
+   - **Never conclude that the vault has nothing about a subject from a cut search,** such as a list cut with `head`. Count the matches, or make the search narrower, and read the rest. A search for an answer can stay short.
 2. **Name the note that the answer came from,** by its full path from the vault root, in a code span, such as `Projects/2025-03-02-1015-example-app/plan.md`. The web app links that path to the file. When no note holds the answer, answer from general knowledge. Say that only when it matters, such as for a fact about the person.
 3. **Watch for knowledge that aged.** When the person says something that contradicts a note, or a note looks out of date, say so and propose the update. Never keep two versions. A dated record, such as a diary day or a meeting note, is history: never rewrite it.
 4. **Keep the result of heavy reasoning** when it is worth it: propose to store it where `AGENTS.md` says.

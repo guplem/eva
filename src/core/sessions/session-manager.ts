@@ -133,9 +133,9 @@ export type RetryFiles = "keep" | "undo";
 export interface NewSessionInput {
   readonly mode: SessionMode;
   readonly engine: EngineName;
-  /** Without one, the settings' model for new chats. */
+  /** Without one, the default model of the chat's mode in the settings. */
   readonly model?: ModelAlias;
-  /** Without one, the settings' effort for new chats. */
+  /** Without one, the default effort of the chat's mode in the settings. */
   readonly effort?: EffortLevel;
   readonly startFolder: string;
   readonly source: SessionRecord["source"];

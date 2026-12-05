@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readAloudFrom, readAloudLanguages, readAloudSpeeds } from "../../../src/shared/read-aloud.ts";
+import { languageCodeOf, readAloudFrom, readAloudLanguages, readAloudSpeeds } from "../../../src/shared/read-aloud.ts";
 
 describe("readAloudFrom", () => {
   test("keeps each good value", () => {
@@ -22,6 +22,30 @@ describe("readAloudFrom", () => {
       "es",
       "pt-BR",
     ]);
+  });
+});
+
+describe("keys of a newer Eva", () => {
+  test("stay, so a save of an older Eva does not drop a choice that a newer one made", () => {
+    expect(readAloudFrom({ speed: 1, engine: "local" })).toMatchObject({ speed: 1, engine: "local" });
+  });
+
+  test("a language code in capitals is read as its usual form", () => {
+    expect(readAloudFrom({ languages: ["ES", "PT-BR"] }).languages).toEqual(["es", "pt-BR"]);
+  });
+});
+
+describe("languageCodeOf", () => {
+  test("finds the code of the answer language, as a person writes it", () => {
+    expect(languageCodeOf("Spanish")).toBe("es");
+    expect(languageCodeOf(" español ")).toBe("es");
+    expect(languageCodeOf("Català")).toBe("ca");
+    expect(languageCodeOf("de")).toBe("de");
+  });
+
+  test("gives null for a language that read aloud does not know", () => {
+    expect(languageCodeOf("Japanese")).toBeNull();
+    expect(languageCodeOf(null)).toBeNull();
   });
 });
 

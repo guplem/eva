@@ -18,15 +18,27 @@ export type AutoRead = (typeof autoReadChoices)[number];
 
 /** The languages whose words the page knows, so it can tell them apart. */
 export const readAloudLanguages = [
-  { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "ca", name: "Catalan" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "it", name: "Italian" },
-  { code: "pt", name: "Portuguese" },
-  { code: "nl", name: "Dutch" },
+  { code: "en", name: "English", ownName: "English" },
+  { code: "es", name: "Spanish", ownName: "Español" },
+  { code: "ca", name: "Catalan", ownName: "Català" },
+  { code: "fr", name: "French", ownName: "Français" },
+  { code: "de", name: "German", ownName: "Deutsch" },
+  { code: "it", name: "Italian", ownName: "Italiano" },
+  { code: "pt", name: "Portuguese", ownName: "Português" },
+  { code: "nl", name: "Dutch", ownName: "Nederlands" },
 ] as const;
+
+/**
+ * The code of a language as a person writes it, such as the answer language "Spanish" or "español", or null when
+ * read aloud does not know it.
+ */
+export function languageCodeOf(written: string | null): string | null {
+  const wanted = written?.trim().toLowerCase() ?? "";
+  const found = readAloudLanguages.find((language) =>
+    [language.code, language.name, language.ownName].some((name) => name.toLowerCase() === wanted),
+  );
+  return found?.code ?? null;
+}
 
 export interface ReadAloudSettings {
   readonly speed: number;
@@ -51,6 +63,8 @@ export function readAloudFrom(value: unknown): ReadAloudSettings {
   const speed = saved["speed"];
   const languages = Array.isArray(saved["languages"]) ? saved["languages"] : [];
   return {
+    // A key of a newer Eva, such as the engine of #1253, stays, so a save here does not drop it.
+    ...saved,
     speed:
       typeof speed === "number" && speed >= minReadAloudSpeed && speed <= maxReadAloudSpeed
         ? speed
@@ -59,10 +73,19 @@ export function readAloudFrom(value: unknown): ReadAloudSettings {
     autoRead: oneOf(autoReadChoices, saved["autoRead"]) ?? defaultReadAloud.autoRead,
     languages: [
       ...new Set(
-        languages.filter((code): code is string => typeof code === "string" && languageCodePattern.test(code)),
+        languages
+          .filter((code): code is string => typeof code === "string")
+          .map(usualCode)
+          .filter((code) => languageCodePattern.test(code)),
       ),
     ],
   };
+}
+
+/** `PT-BR` gives `pt-BR`: the language in small letters. */
+function usualCode(code: string): string {
+  const [language = "", ...region] = code.split("-");
+  return [language.toLowerCase(), ...region].join("-");
 }
 
 function oneOf<T extends string>(choices: readonly T[], value: unknown): T | null {

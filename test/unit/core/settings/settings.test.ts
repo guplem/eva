@@ -478,6 +478,13 @@ describe("the read aloud settings (#1252)", () => {
     expect(loaded.config.readAloud).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: ["es"] });
   });
 
+  test("a save keeps a read aloud key that a newer Eva wrote", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ readAloud: { speed: 1.5, engine: "local" } }));
+    saveSettings(paths, loadSettings(paths).config);
+    expect(readJson(vaultSettingsPath(vault))["readAloud"]).toMatchObject({ speed: 1.5, engine: "local" });
+  });
+
   test("a change refuses a speed out of range", () => {
     expect(() => changeSettings(paths, { readAloud: { speed: 5 } })).toThrow();
   });

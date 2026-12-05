@@ -447,7 +447,8 @@ export const configSchema = z.object({
     .default(null),
   /** How the web app reads Eva's answers aloud (#1252). The voice stays in each browser. */
   readAloud: z
-    .object({
+    // A key of a newer Eva stays, so a save here does not drop it.
+    .looseObject({
       speed: z.number().min(minReadAloudSpeed).max(maxReadAloudSpeed).default(defaultReadAloud.speed),
       scope: z.enum(readAloudScopes).default(defaultReadAloud.scope),
       autoRead: z.enum(autoReadChoices).default(defaultReadAloud.autoRead),

@@ -58,9 +58,15 @@ export function useBrowserVoices(): readonly VoiceInfo[] {
   return voices;
 }
 
+/** True when an answer can be read: with the browser's voice, or with a voice on Eva's computer. */
+function canReadNow(): boolean {
+  return canReadAloud() || (readAloudSettings().engine === "local" && typeof Audio !== "undefined");
+}
+
 /** A browser with no voice gets a speech that says nothing, so the player needs no other path. */
 const silentSpeech: BrowserSpeech = {
-  speak: () => undefined,
+  // A part that Eva's computer cannot read lands here: the player must stop, not wait forever.
+  speak: (part) => queueMicrotask(() => part.onError("This browser cannot read aloud.")),
   cancel: () => undefined,
   unlock: () => undefined,
   stalled: () => false,
@@ -306,12 +312,12 @@ export function ReadAloudButton({
     [readId],
   );
   useEffect(() => {
-    if (!isNew || !canReadAloud()) return;
+    if (!isNew || !canReadNow()) return;
     const { autoRead } = readAloudSettings();
     if (autoReads(autoRead, takeSentFor(chatId, firstTurn), document.visibilityState === "visible")) startRef.current();
     // The settings and the chat are read when the answer arrives: a later change must not start it.
   }, [isNew]);
-  if (!canReadAloud()) return null;
+  if (!canReadNow()) return null;
   // Only an icon, so the actions of an answer keep one row. The name and the tooltip say what a press does.
   const name = { idle: "Read aloud", playing: "Pause", paused: "Resume", finished: "Read again" }[shown];
   return (

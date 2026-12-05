@@ -10095,3 +10095,114 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
   await expect(card.getByText("Polish", { exact: true })).toBeVisible();
   await expect(card.getByText("Summary", { exact: true })).toBeVisible();
 });
+
+/**
+ * A voice for the browser of the tests, which has none. It keeps each spoken text, says the first two words of
+ * each part at once, and ends a part only when the test asks.
+ */
+function useFakeVoice(page: Page): Promise<void> {
+  return page.addInitScript(() => {
+    interface FakeUtterance {
+      text: string;
+      lang: string;
+      rate: number;
+      voice: unknown;
+      onboundary: ((event: { name: string; charIndex: number }) => void) | null;
+      onend: (() => void) | null;
+      onerror: ((event: { error: string }) => void) | null;
+    }
+    const spoken: string[] = [];
+    let current: FakeUtterance | null = null;
+    const voice = { voiceURI: "fake-en", name: "Fake English", lang: "en-US", localService: true, default: true };
+    class Utterance {
+      text: string;
+      lang = "";
+      rate = 1;
+      voice: unknown = null;
+      onboundary = null;
+      onend = null;
+      onerror = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    const synthesis = {
+      getVoices: () => [voice],
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      speak(utterance: FakeUtterance) {
+        spoken.push(utterance.text);
+        current = utterance;
+        const second = utterance.text.indexOf(" ") + 1;
+        setTimeout(() => {
+          utterance.onboundary?.({ name: "word", charIndex: 0 });
+          if (second > 0) utterance.onboundary?.({ name: "word", charIndex: second });
+        }, 0);
+      },
+      cancel() {
+        const canceled = current;
+        current = null;
+        canceled?.onerror?.({ error: "interrupted" });
+      },
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: synthesis, configurable: true });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance, configurable: true });
+    Object.assign(window, { fakeVoice: { spoken, end: () => current?.onend?.() } });
+  });
+}
+
+function spokenTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { fakeVoice: { spoken: string[] } }).fakeVoice.spoken);
+}
+
+test("Read aloud reads an answer, shows a bar to move in it, and marks the word that Eva says (#1252)", async ({
+  page,
+}) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  const title = await newAnsweredChat(page, "Spoken answer");
+  const answer = page.locator(".message.answer").first();
+  await answer.getByRole("button", { name: "Read aloud" }).click();
+  const bar = answer.getByRole("group", { name: "Read aloud" });
+  await expect(bar).toBeVisible();
+  await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain(title.split(" ")[0]);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(true);
+  // A drag to the end of the bar reads from the last word.
+  const slider = bar.getByRole("slider", { name: "Place in the answer" });
+  const last = await slider.getAttribute("max");
+  await slider.fill(last ?? "0");
+  await expect.poll(async () => (await spokenTexts(page)).length).toBeGreaterThan(1);
+  await bar.getByRole("button", { name: "Pause" }).click();
+  await expect(answer.getByRole("button", { name: "Resume" })).toBeVisible();
+  await bar.getByRole("button", { name: "Close" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(false);
+});
+
+test("Settings sets the speed of read aloud in the vault, and a reading uses it (#1252)", async ({ page }) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const card = page.getByRole("region", { name: "Read aloud", exact: true });
+  const speed = card.getByRole("group", { name: "Speed" });
+  await speed.getByRole("button", { name: "1.5×" }).click();
+  await expect(speed.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("combobox", { name: "Voice for English" })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("button", { name: "1.5×" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await newChat(page);
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill(`Faster answer (${test.info().project.name})`);
+  await box.press("Control+Enter");
+  const answer = page.locator(".message.answer").first();
+  await answer.getByRole("button", { name: "Read aloud" }).click();
+  await expect(answer.getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
+  // The speed is back to its default, so no other test hears a faster voice.
+  await page.goto("/#/settings/personalize/read-aloud");
+  await page
+    .getByRole("region", { name: "Read aloud", exact: true })
+    .getByRole("button", { name: "1×", exact: true })
+    .click();
+});

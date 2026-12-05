@@ -261,13 +261,6 @@ const drawings = {
   ),
   /** A bookmark: keep a page of a chat (#1130). */
   bookmark: <path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z" />,
-  /** A map pin: the person's location (#1232). The push pin below keeps a page in view. */
-  place: (
-    <>
-      <path d="M12 20.5s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0c0 4.9-6.5 10.5-6.5 10.5z" />
-      <circle cx="12" cy="10" r="2.3" />
-    </>
-  ),
   /** A push pin: keep a page of a chat in view beside it (#1130). */
   pin: (
     <>

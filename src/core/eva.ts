@@ -1512,7 +1512,7 @@ export class Eva {
   /**
    * True when the phone's recent point is near the home place of `Life/About me.md`, false when it
    * is far. Null with no recent point or no home place. Eva asks no outside service for a place name,
-   * so this is the only "where" that the home page can show (#1232).
+   * so this is the only "where" that the Status card of Settings can show (#1251).
    */
   nearHome(): boolean | null {
     const place = this.currentPlace();

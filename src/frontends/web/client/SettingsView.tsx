@@ -43,6 +43,7 @@ import { TrustSection } from "./TrustSection.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
 import { VaultSection } from "./VaultSection.tsx";
 import { ProgressBar, SettingsSkeleton } from "./Loading.tsx";
+import { LocationFacts } from "./LocationFacts.tsx";
 import { noteActionLabels, noteParts, restartNote, type Note } from "./notes.ts";
 import { goTo, goUp } from "./back-layers.ts";
 import { tabLinkProps } from "./new-tab.ts";
@@ -494,6 +495,7 @@ function SettingsHome({ context }: { readonly context: SettingsContext }): React
                 <dd>{fact.value}</dd>
               </Fragment>
             ))}
+            <LocationFacts onOpenCard={() => context.navigate({ section: "personalize", item: "location" })} />
           </dl>
         </section>
       )}

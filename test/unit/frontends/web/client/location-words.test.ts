@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { placeChip, placeWords, readShareChoice } from "../../../../../src/frontends/web/client/location-words.ts";
+import { locationFacts, placeWords, readShareChoice } from "../../../../../src/frontends/web/client/location-words.ts";
 
 const now = new Date("2026-10-22T08:00:00.000Z");
 
@@ -24,23 +24,36 @@ describe("placeWords", () => {
   });
 });
 
-describe("placeChip (#1232)", () => {
+describe("locationFacts (#1251)", () => {
   const at = (minutes: number): string => new Date(now.getTime() - minutes * 60_000).toISOString();
-  const place = { latitude: 1, longitude: 2, accuracy: null, source: "telegram" as const, at: at(12) };
+  const place = { latitude: 40.41678, longitude: -3.70379, accuracy: 20, source: "telegram" as const, at: at(4) };
 
-  test("says home or away, and how old the point is", () => {
-    expect(placeChip(place, true, now)).toEqual({ where: "At home", age: "12 min ago" });
-    expect(placeChip({ ...place, at: at(0) }, false, now)).toEqual({ where: "Away from home", age: "just now" });
-    expect(placeChip({ ...place, at: at(185) }, null, now)).toEqual({ where: "Location shared", age: "3 h ago" });
-    // An hour and a half is still "1 h", and a phone clock ahead of this one says "just now".
-    expect(placeChip({ ...place, at: at(90) }, true, now)?.age).toBe("1 h ago");
-    expect(placeChip({ ...place, at: at(-5) }, true, now)?.age).toBe("just now");
+  test("says home or away, the source, the age and the error radius, then the coordinates", () => {
+    expect(locationFacts(place, true, now)).toEqual([
+      { label: "Location", value: "At home. From Telegram, 4 minutes ago, within 20 m." },
+      { label: "Coordinates", value: "40.4168, -3.7038" },
+    ]);
+    expect(locationFacts({ ...place, source: "web", accuracy: 1480.4, at: at(0) }, false, now)[0]?.value).toBe(
+      "Away from home. From this web app, just now, within 1.5 km.",
+    );
   });
 
-  test("names the home place when the phone sent nothing recent, and shows nothing with no place", () => {
-    const home = { latitude: 1, longitude: 2, accuracy: null, source: "home" as const, at: null };
-    expect(placeChip(home, null, now)).toEqual({ where: "Home place", age: "no recent location" });
-    expect(placeChip(null, null, now)).toBeNull();
+  test("leaves out what Eva does not know: home or away, and the error radius", () => {
+    expect(locationFacts({ ...place, accuracy: null, at: at(185) }, null, now)[0]?.value).toBe(
+      "From Telegram, 3 hours ago.",
+    );
+  });
+
+  test("names the home place when the phone sent nothing recent", () => {
+    const home = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home" as const, at: null };
+    expect(locationFacts(home, null, now)).toEqual([
+      { label: "Location", value: "Home place of Life/About me.md. No phone sent a location in the last day." },
+      { label: "Coordinates", value: "40.4000, -3.7000" },
+    ]);
+  });
+
+  test("says that Eva knows no place, with no coordinates", () => {
+    expect(locationFacts(null, null, now)).toEqual([{ label: "Location", value: "Not known yet" }]);
   });
 });
 

@@ -24,7 +24,7 @@ export interface SpeakerOptions {
 }
 
 /** The WAV audio of a text. A signal that aborts before the part's turn skips it. */
-export type Speak = (text: string, voice: SpeechVoice, signal?: AbortSignal) => Promise<Uint8Array>;
+export type Speak = (text: string, voice: SpeechVoice, signal?: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
 
 /** A part is about 160 characters. A longer text is no part of a reading, and would hold the queue. */
 export const maxSpokenCharacters = 1000;
@@ -51,7 +51,7 @@ export function createSpeaker(options: SpeakerOptions): Speak {
   };
 }
 
-async function speakOnce(options: SpeakerOptions, text: string, voice: SpeechVoice): Promise<Uint8Array> {
+async function speakOnce(options: SpeakerOptions, text: string, voice: SpeechVoice): Promise<Uint8Array<ArrayBuffer>> {
   const piper = options.piper();
   if (piper === null)
     throw new EvaError("voice_unavailable", "Piper is not on this machine. Install it in Settings › Read aloud.");

@@ -107,6 +107,16 @@ export const tools: readonly ToolCheck[] = [
     update: "download a newer release, or build it again",
   },
   {
+    program: "piper",
+    versionArguments: ["--version"],
+    feature: "read aloud on Eva's computer",
+    required: false,
+    voiceProgram: "piper",
+    install: "https://github.com/rhasspy/piper, or Install on the Read aloud card in Settings",
+    // Eva pins the last release with ready builds: the project is archived.
+    update: "none: Eva installs the last release of Piper",
+  },
+  {
     program: "tailscale",
     versionArguments: ["version"],
     feature: "opening Eva on your phone and other computers",

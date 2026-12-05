@@ -47,13 +47,16 @@ describe("readToolVersions", () => {
     const runner: ProcessRunner = {
       run: (command) =>
         command[0] === "/srv/person/.local/lib/ffmpeg/bin/ffmpeg" ||
-        command[0] === "/srv/person/.local/lib/whisper.cpp/whisper-cli"
+        command[0] === "/srv/person/.local/lib/whisper.cpp/whisper-cli" ||
+        command[0] === "/srv/person/.local/lib/piper/piper"
           ? Promise.resolve({ exitCode: 0, stdout: "ffmpeg version 7.1\n", stderr: "" })
           : Promise.reject(new Error("not found")),
     };
     const versions = await readToolVersions({ ...places, runner });
     expect(versions.find((tool) => tool.program === "ffmpeg")?.version).toBe("7.1");
     expect(versions.find((tool) => tool.program === "whisper-cli")?.version).toBe("7.1");
+    // Piper reads aloud on Eva's computer (#1253).
+    expect(versions.find((tool) => tool.program === "piper")?.version).toBe("7.1");
   });
 
   test("says which tools Eva installs, and when gh is too old for her login", async () => {

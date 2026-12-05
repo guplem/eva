@@ -183,6 +183,8 @@ export function useLocalApiFixture(): void {
         ffmpegReleaseUrl: "http://127.0.0.1:1/ffmpeg",
         whisperReleaseUrl: "http://127.0.0.1:1/whisper",
         voiceModelSource: "http://127.0.0.1:1/models",
+        piperReleaseUrl: "http://127.0.0.1:1/piper",
+        speechVoiceSource: "http://127.0.0.1:1/speech",
       },
       toolLatestSources: { npmBaseUrl: "http://127.0.0.1:1", githubApiBaseUrl: "http://127.0.0.1:1" },
       // GitHub gives the token at once: no test waits for a person.

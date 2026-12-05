@@ -2122,7 +2122,7 @@ export class Eva {
     text: string,
     choice: { readonly language?: string; readonly voice?: string },
     signal?: AbortSignal,
-  ): Promise<Uint8Array> {
+  ): Promise<Uint8Array<ArrayBuffer>> {
     if (choice.voice !== undefined) {
       const named = findSpeechVoice(choice.voice);
       if (named === null)

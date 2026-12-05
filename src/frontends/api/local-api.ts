@@ -29,6 +29,7 @@ import type {
   DeviceLoginRequest,
 } from "../../core/remote-access/device-logins.ts";
 import type { TailnetSnapshot } from "../../core/remote-access/remote-access.ts";
+import { maxSpokenCharacters } from "../../core/voice/speaker.ts";
 import { maxWriteBytes } from "../../core/widgets/widget-data.ts";
 import { widgetSizes } from "../../core/widgets/widget-kinds.ts";
 import { maxCardRows } from "../../core/widgets/widget-layout.ts";
@@ -110,6 +111,18 @@ const messageSchema = z.object({
 const maxVoiceNoteBytes = 25 * 1024 * 1024;
 /** Above the 20 MB that Telegram lets Eva download, so the web chat takes at least what Telegram takes. */
 const maxReceivedFileBytes = 25 * 1024 * 1024;
+/** A part of read aloud: its text, and the voice that the card names or the language of the part. */
+const speechSchema = z.object({
+  text: z.string(),
+  language: z
+    .string()
+    .regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
+    .optional(),
+  voice: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,100}$/)
+    .optional(),
+});
 /** Without `files`, a fork stays in the clone of its chat and a retry keeps the files, as before issue 523. */
 const forkSchema = z.object({
   atMessageId: z.string().min(1),
@@ -537,6 +550,9 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
         url.pathname === "/api/update" ||
         url.pathname === "/api/tools/install" ||
         url.pathname === "/api/voice-notes/install" ||
+        // A part of read aloud waits for the parts before it in the queue, and the Piper install for its download.
+        url.pathname === "/api/speech" ||
+        url.pathname === "/api/speech/install" ||
         url.pathname.startsWith("/api/checks/") ||
         url.pathname.startsWith("/api/vault/") ||
         url.pathname.startsWith("/api/google/") ||
@@ -1418,6 +1434,27 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   const voiceModel = /^\/api\/voice-models\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
   if (voiceModel !== undefined && method === "POST") return json(eva.voiceModels.choose(voiceModel));
   if (voiceModel !== undefined && method === "DELETE") return json(eva.voiceModels.remove(voiceModel));
+  if (method === "POST" && url.pathname === "/api/speech") {
+    const part = speechSchema.parse(await request.json());
+    if (part.text.length > maxSpokenCharacters) return json({ error: "The part is too long to read." }, 413);
+    // The audio stays in memory: no lasting file holds it (lesson 123).
+    const audio = await eva.speakText(
+      part.text,
+      {
+        ...(part.language === undefined ? {} : { language: part.language }),
+        ...(part.voice === undefined ? {} : { voice: part.voice }),
+      },
+      // A page that stops reading drops its request, and a part that waits in the queue never runs.
+      request.signal,
+    );
+    return new Response(audio, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
+  }
+  if (method === "POST" && url.pathname === "/api/speech/install") return json(await eva.installReadAloud());
+  if (method === "GET" && url.pathname === "/api/speech-voices") return json(eva.speechVoices.list());
+  // A voice id has only letters, digits, dashes and underscores, so it needs no decode, and is never a path.
+  const speechVoice = /^\/api\/speech-voices\/([A-Za-z0-9_-]+)$/.exec(url.pathname)?.[1];
+  if (speechVoice !== undefined && method === "POST") return json(eva.speechVoices.choose(speechVoice));
+  if (speechVoice !== undefined && method === "DELETE") return json(eva.speechVoices.remove(speechVoice));
   if (method === "GET" && url.pathname === "/api/logs") {
     const query = logsQuerySchema.parse({
       level: url.searchParams.get("level") ?? undefined,

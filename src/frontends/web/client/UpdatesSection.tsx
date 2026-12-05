@@ -278,7 +278,7 @@ function VersionsCard({ eva }: { readonly eva: EvaUpdate }): ReactElement {
     <Card item="versions" title="Versions" description="The version of Eva and of each tool that she uses.">
       {versions === "loading" ? (
         // Eva, the tools of `usedTools` in an installed Eva, which carries its own Bun, and voice notes.
-        <FactsSkeleton label="Reading the versions…" rows={11} />
+        <FactsSkeleton label="Reading the versions…" rows={12} />
       ) : versions === "failed" ? (
         <div role="status">Eva could not read the versions. Open this page again to retry.</div>
       ) : (

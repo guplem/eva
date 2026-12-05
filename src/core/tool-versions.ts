@@ -5,7 +5,7 @@
 import type { EngineName } from "../shared/engine-port.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { engineProgramCandidates, ghTooOld, runnableCommand } from "./engine-install/engine-install.ts";
-import { ownVoicePrograms, type VoicePrograms } from "./engine-install/voice-install.ts";
+import { ownVoicePrograms, piperHasBuild, type VoicePrograms } from "./engine-install/voice-install.ts";
 
 export interface ToolCheck {
   readonly program: string;
@@ -22,6 +22,8 @@ export interface ToolCheck {
   readonly evaInstalls?: true;
   /** Eva's own copy of a voice program, which a running service may not have on its PATH. */
   readonly voiceProgram?: keyof VoicePrograms;
+  /** Only Eva's own copy counts: a program of the same name on the PATH is another program. */
+  readonly ownOnly?: true;
   /** True for a version that Eva cannot use. */
   readonly tooOld?: (version: string) => boolean;
 }
@@ -107,6 +109,18 @@ export const tools: readonly ToolCheck[] = [
     update: "download a newer release, or build it again",
   },
   {
+    program: "piper",
+    versionArguments: ["--version"],
+    feature: "read aloud on Eva's computer",
+    required: false,
+    voiceProgram: "piper",
+    // On a Linux desktop, `piper` on the PATH is often a mouse settings program.
+    ownOnly: true,
+    install: "https://github.com/rhasspy/piper, or Install on the Read aloud card in Settings",
+    // Eva pins the last release with ready builds: the project is archived.
+    update: "none: Eva installs the last release of Piper",
+  },
+  {
     program: "tailscale",
     versionArguments: ["version"],
     feature: "opening Eva on your phone and other computers",
@@ -133,6 +147,8 @@ export interface ToolPlaces {
   readonly userHome: string;
   /** True when Eva runs as one executable, which carries its own Bun. */
   readonly standalone: boolean;
+  /** The processor of this computer, such as x64. The default is the one that Eva runs on. */
+  readonly arch?: string;
   /** The engine programs that the settings name; they come before the usual places. */
   readonly executables?: Partial<Record<EngineName, string>>;
 }
@@ -148,15 +164,22 @@ export interface ToolVersion {
   readonly tooOld: boolean;
 }
 
-/** The tools that this Eva uses: the single executable carries its own Bun. */
-export function usedTools(standalone: boolean): readonly ToolCheck[] {
-  return tools.filter((tool) => !(standalone && tool.program === "bun"));
+/**
+ * The tools that this Eva uses: the single executable carries its own Bun. With no Piper build for the computer, no
+ * install can help, so a Piper line would only confuse.
+ */
+export function usedTools(places: Pick<ToolPlaces, "standalone" | "platform" | "arch">): readonly ToolCheck[] {
+  return tools.filter(
+    (tool) =>
+      !(places.standalone && tool.program === "bun") &&
+      (tool.program !== "piper" || piperHasBuild(places.platform, places.arch ?? process.arch)),
+  );
 }
 
 /** Asks every tool at once, so a slow tool does not hold up the others. */
 export function readToolVersions(places: ToolPlaces): Promise<ToolVersion[]> {
   return Promise.all(
-    usedTools(places.standalone).map(async (tool) => {
+    usedTools(places).map(async (tool) => {
       const line = await readToolLine(tool, places);
       const version = line === null ? null : shortVersion(line);
       return {
@@ -175,7 +198,10 @@ export async function readToolLine(tool: ToolCheck, places: ToolPlaces): Promise
   const named = tool.engine === undefined ? undefined : places.executables?.[tool.engine];
   const programs =
     tool.voiceProgram !== undefined
-      ? [tool.program, ownVoicePrograms(places.platform, places.userHome, places.environment)[tool.voiceProgram]]
+      ? [
+          ...(tool.ownOnly === true ? [] : [tool.program]),
+          ownVoicePrograms(places.platform, places.userHome, places.environment)[tool.voiceProgram],
+        ]
       : tool.engine === undefined
         ? [tool.program]
         : [

@@ -148,6 +148,9 @@ import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
 import { ClaudeLogin } from "./setup/claude-login.ts";
 import { googleScopes } from "./google/google-scopes.ts";
 import { googleStep } from "./google/google-steps.ts";
+import { createSpeaker, type Speak } from "./voice/speaker.ts";
+import { SpeechVoiceChooser } from "./voice/speech-voice-chooser.ts";
+import { findSpeechVoice } from "./voice/speech-voices.ts";
 import { createTranscriber, type Transcribe } from "./voice/transcriber.ts";
 import { VoiceModelChooser } from "./voice/voice-model-chooser.ts";
 import { listedModelAt } from "./voice/voice-models.ts";
@@ -243,6 +246,10 @@ import {
 import { findGh, ghTooOld, installEngine, installGh, installUv } from "./engine-install/engine-install.ts";
 import {
   installFfmpeg,
+  installPiper,
+  installSpeechVoice,
+  piperHasBuild,
+  ownVoicePrograms,
   installVoiceModel,
   installWhisper,
   voiceProgramFound,
@@ -394,6 +401,10 @@ export interface EvaOptions {
       | "whisperReleaseUrl"
       | "voiceModelSource"
       | "voiceModelSha256"
+      | "piperReleaseUrl"
+      | "piperSha256"
+      | "speechVoiceSource"
+      | "speechVoiceSha256"
     >
   >;
   /** Where Eva looks for ffmpeg and whisper-cli; a test gives a fake PATH. Default: this machine. */
@@ -572,6 +583,9 @@ export class Eva {
   readonly transcribe: Transcribe;
   /** The voice model of this machine, as Settings shows it and changes it (#1236). */
   readonly voiceModels: VoiceModelChooser;
+  /** The Piper voices of this machine, as the Read aloud card shows them and changes them (#1253). */
+  readonly speechVoices: SpeechVoiceChooser;
+  private readonly speak: Speak;
   /** The web UI's device logins, which the Telegram bot confirms. */
   readonly deviceLogins: DeviceLogins;
   /** The encryption of the vault's secret files (#707): only a device's own request decrypts. */
@@ -1109,23 +1123,47 @@ export class Eva {
       temporaryRoot: options.paths.stateFolder,
     });
     this.transcribe = (audio) => this.transcribeVoiceNote(audio);
+    // The tool installs and the model downloads share one lock: one download at a time.
+    const installLock = {
+      take: (): boolean => {
+        if (this.toolInstallRuns) return false;
+        this.toolInstallRuns = true;
+        return true;
+      },
+      release: (): void => {
+        this.toolInstallRuns = false;
+      },
+    };
     this.voiceModels = new VoiceModelChooser({
       homeRoot: options.paths.root,
       modelPath: () => this.voiceModelInUse(),
       saveModelPath: (path) => this.settings.update({ voice: { modelPath: path } }),
       download: (model, path, onProgress) => installVoiceModel(path, this.toolInstallInputs(), { model, onProgress }),
-      lock: {
-        take: () => {
-          if (this.toolInstallRuns) return false;
-          this.toolInstallRuns = true;
-          return true;
-        },
-        release: () => {
-          this.toolInstallRuns = false;
-        },
-      },
+      lock: installLock,
       redact: (text) => this.redact(text),
       missingPrograms: () => this.missingVoicePrograms(),
+    });
+    this.speechVoices = new SpeechVoiceChooser({
+      homeRoot: options.paths.root,
+      chosen: () => this.settings.config.speech.voices,
+      saveChosen: (voices) => this.settings.update({ speech: { voices } }),
+      download: (voice, onProgress) =>
+        installSpeechVoice(options.paths.root, voice, this.toolInstallInputs(), onProgress),
+      lock: installLock,
+      redact: (text) => this.redact(text),
+      piperFound: () => this.piperProgram() !== null,
+      piperBuilt: piperHasBuild(
+        options.toolPlaces?.platform ?? process.platform,
+        options.toolInstall?.arch ?? process.arch,
+      ),
+    });
+    // Piper reads no secret and reaches no network, so it gets the base environment only.
+    this.speak = createSpeaker({
+      piper: () => this.piperProgram(),
+      homeRoot: options.paths.root,
+      runner: options.runner,
+      environment: buildChildEnvironment(options.processEnvironment, baseEnvironmentAllowlist),
+      temporaryRoot: options.paths.stateFolder,
     });
 
     this.sessions.subscribe((event) => {
@@ -2067,6 +2105,63 @@ export class Eva {
   /** The model that voice notes use now, or null: a model chosen in Settings applies at once. */
   private voiceModelInUse(): string | null {
     return this.settings.config.voice.modelPath;
+  }
+
+  /**
+   * Piper: the program that the settings name, else Eva's own copy, never the PATH. Read at each part, so
+   * an install from the Read aloud card needs no restart. Null when the machine has none.
+   */
+  private piperProgram(): string | null {
+    const places = this.options.voiceProgramPlaces ?? { which: (name: string) => Bun.which(name), exists: existsSync };
+    const own = ownVoicePrograms(
+      this.options.toolPlaces?.platform ?? process.platform,
+      this.options.toolPlaces?.userHome ?? homedir(),
+      this.options.processEnvironment,
+    ).piper;
+    // Never a bare `piper` from the PATH: on a Linux desktop it is often a mouse settings program.
+    const configured = this.settings.config.speech.piperExecutable;
+    if (configured === null) return places.exists(own) ? own : null;
+    return voiceProgramFound(configured, places) ? configured : null;
+  }
+
+  /**
+   * The WAV audio of one part of an answer, with the voice that the card names, else the voice of the language.
+   * It fails with `voice_unavailable` when this machine has no voice for it, so the page reads that part itself.
+   */
+  speakText(
+    text: string,
+    choice: { readonly language?: string; readonly voice?: string },
+    signal?: AbortSignal,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    if (choice.voice !== undefined) {
+      const named = findSpeechVoice(choice.voice);
+      if (named === null)
+        return Promise.reject(new EvaError("request_failed", `Eva has no voice named ${choice.voice}.`));
+      return this.speak(text, named, signal);
+    }
+    const voice = choice.language === undefined ? null : this.speechVoices.voiceFor(choice.language);
+    if (voice === null)
+      return Promise.reject(
+        new EvaError("voice_unavailable", "This computer has no voice for this language. Download one in Settings."),
+      );
+    return this.speak(text, voice, signal);
+  }
+
+  /** Installs Piper for read aloud, from the Read aloud card or the Versions row. A failure gives the reason. */
+  async installReadAloud(): Promise<ToolInstallResult> {
+    if (this.toolInstallRuns)
+      return { ok: false, message: "Eva is installing another tool. Try again when it is done." };
+    // No chat runs Piper, so the install does not wait for the turns to end.
+    this.toolInstallRuns = true;
+    try {
+      await installPiper(this.toolInstallInputs());
+      return { ok: true, message: "Installed Piper. Download a voice to read aloud on this computer." };
+    } catch (error) {
+      if (!isEvaError(error, "engine_install_failed")) throw error;
+      return { ok: false, message: this.redact(error.message) };
+    } finally {
+      this.toolInstallRuns = false;
+    }
   }
 
   /**

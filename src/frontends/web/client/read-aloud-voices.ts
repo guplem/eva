@@ -2,7 +2,7 @@
  * The voice of each language. Each browser keeps its own choice in `localStorage`, as it keeps its cue levels: each
  * device has other voices (#1252).
  */
-import { baseLanguage } from "./read-aloud-text.ts";
+import { baseLanguage } from "../../../shared/read-aloud.ts";
 
 /** What the page needs of a `SpeechSynthesisVoice`. */
 export interface VoiceInfo {

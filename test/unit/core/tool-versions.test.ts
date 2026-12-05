@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { gitTooOld, readToolVersions, shortVersion, tools } from "../../../src/core/tool-versions.ts";
+import { gitTooOld, readToolVersions, shortVersion, tools, usedTools } from "../../../src/core/tool-versions.ts";
 import type { ProcessRunner } from "../../../src/shared/process-runner.ts";
 
 describe("shortVersion", () => {
@@ -47,13 +47,44 @@ describe("readToolVersions", () => {
     const runner: ProcessRunner = {
       run: (command) =>
         command[0] === "/srv/person/.local/lib/ffmpeg/bin/ffmpeg" ||
-        command[0] === "/srv/person/.local/lib/whisper.cpp/whisper-cli"
+        command[0] === "/srv/person/.local/lib/whisper.cpp/whisper-cli" ||
+        command[0] === "/srv/person/.local/lib/piper/piper"
           ? Promise.resolve({ exitCode: 0, stdout: "ffmpeg version 7.1\n", stderr: "" })
           : Promise.reject(new Error("not found")),
     };
     const versions = await readToolVersions({ ...places, runner });
     expect(versions.find((tool) => tool.program === "ffmpeg")?.version).toBe("7.1");
     expect(versions.find((tool) => tool.program === "whisper-cli")?.version).toBe("7.1");
+    // Piper reads aloud on Eva's computer (#1253).
+    expect(versions.find((tool) => tool.program === "piper")?.version).toBe("7.1");
+  });
+
+  test("never runs a piper from the PATH: on a Linux desktop it is often a mouse settings program", async () => {
+    const ran: string[] = [];
+    const runner: ProcessRunner = {
+      run: (command) => {
+        ran.push(command[0] ?? "");
+        return Promise.resolve({ exitCode: 0, stdout: "1.0.0\n", stderr: "" });
+      },
+    };
+    const versions = await readToolVersions({ ...places, runner });
+    expect(ran).not.toContain("piper");
+    expect(versions.find((tool) => tool.program === "piper")?.version).toBe("1.0.0");
+  });
+
+  test("eva doctor also leaves out Piper on a computer with no Piper build", () => {
+    const programs = (platform: NodeJS.Platform): string[] =>
+      usedTools({ standalone: false, platform, arch: "arm64" }).map((tool) => tool.program);
+    expect(programs("linux")).toContain("piper");
+    expect(programs("darwin")).not.toContain("piper");
+  });
+
+  test("leaves out Piper on a computer that has no Piper build, as no install can help there", async () => {
+    const runner: ProcessRunner = { run: () => Promise.reject(new Error("not found")) };
+    const on = async (platform: NodeJS.Platform, arch: string): Promise<boolean> =>
+      (await readToolVersions({ ...places, platform, arch, runner })).some((tool) => tool.program === "piper");
+    expect(await on("linux", "x64")).toBe(true);
+    expect(await on("darwin", "arm64")).toBe(false);
   });
 
   test("says which tools Eva installs, and when gh is too old for her login", async () => {

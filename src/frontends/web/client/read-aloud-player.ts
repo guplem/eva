@@ -8,6 +8,10 @@ import { wordAt, type Reading } from "./read-aloud-text.ts";
 /** One utterance, with the callbacks of its events. */
 export interface SpokenPart {
   readonly text: string;
+  /** The whole part, of which `text` is the end. A voice that makes the audio of a whole part makes it once (#1253). */
+  readonly whole: string;
+  /** The place in `whole` where `text` starts. */
+  readonly offset: number;
   readonly language: string;
   /** The id of the voice, or null for the browser's voice of the language. */
   readonly voiceId: string | null;
@@ -22,6 +26,8 @@ export interface Speech {
   speak(part: SpokenPart): void;
   /** Stops the speech. The browser may still end the canceled part, with or without an error. */
   cancel(): void;
+  /** Gets the next part ready while a part speaks, so no silence waits for it. */
+  prepare?(part: { readonly whole: string; readonly language: string }): void;
 }
 
 export interface PlayerState {
@@ -140,6 +146,8 @@ export class ReadAloudPlayer {
     this.set({ word: wordAt(reading.words, start), playing: true, problem: null, finished: false });
     this.speech.speak({
       text: reading.text.slice(start, part.end),
+      whole: reading.text.slice(part.start, part.end),
+      offset: start - part.start,
       language: part.language,
       voiceId: this.voiceOf(part.language),
       rate: this.current.speed,
@@ -162,6 +170,12 @@ export class ReadAloudPlayer {
         this.set({ playing: false, problem: interruptions.has(error) ? null : error });
       },
     });
+    const following = reading.parts[Math.max(0, partIndex) + 1];
+    if (following !== undefined)
+      this.speech.prepare?.({
+        whole: reading.text.slice(following.start, following.end),
+        language: following.language,
+      });
   }
 
   /** Ends the current run, so the events of its part change nothing. */

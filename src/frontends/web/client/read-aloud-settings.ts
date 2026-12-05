@@ -54,23 +54,21 @@ export function noteSent(chatId: string | null, byVoice: boolean): void {
   sent = { chatId, byVoice };
 }
 
-export function lastSent(): SentMessage | null {
-  return sent;
+/**
+ * The message that this page sent, for a new answer of a chat, and only once: a later turn of the chat, such as one
+ * from Telegram or another tab, is no answer to this page. A message of a new chat had no id, so it goes to the first
+ * answer of a chat.
+ */
+export function takeSentFor(chatId: string, firstTurn: boolean): SentMessage | null {
+  if (sent === null) return null;
+  if (sent.chatId !== chatId && !(sent.chatId === null && firstTurn)) return null;
+  const taken = sent;
+  sent = null;
+  return taken;
 }
 
-/**
- * True when a new answer starts to read by itself. Only the page that sent the message speaks, and only for the chat
- * of that message: a phone on the desk must not speak for a message from the computer. A hidden page never speaks.
- */
-export function autoReads(
-  autoRead: AutoRead,
-  last: SentMessage | null,
-  chatId: string,
-  /** True for the first answer of the chat. */
-  firstTurn: boolean,
-  visible: boolean,
-): boolean {
-  if (!visible || last === null) return false;
-  if (last.chatId !== chatId && !(last.chatId === null && firstTurn)) return false;
-  return autoRead === "always" || (autoRead === "voiceNote" && last.byVoice);
+/** True when a new answer starts to read by itself. A hidden page never speaks: the person is not there. */
+export function autoReads(autoRead: AutoRead, sentHere: SentMessage | null, visible: boolean): boolean {
+  if (!visible || sentHere === null) return false;
+  return autoRead === "always" || (autoRead === "voiceNote" && sentHere.byVoice);
 }

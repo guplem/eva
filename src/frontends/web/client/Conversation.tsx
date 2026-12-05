@@ -784,7 +784,8 @@ function StoredAnswer({
                 <ReadAloudButton
                   readId={readId}
                   earlier={earlier}
-                  isNew={settled}
+                  // The answer key belongs to the chat: an older turn can take it when the chat opens again.
+                  isNew={settled && owner.turns.at(-1) === turn}
                   chatId={owner.id}
                   firstTurn={owner.turns[0] === turn}
                 />

@@ -9,10 +9,10 @@ import { Icon } from "./icons.tsx";
 import { ReadAloudPlayer, type PlayerState, type Speech } from "./read-aloud-player.ts";
 import {
   autoReads,
-  lastSent,
   readAloudAnswerLanguage,
   readAloudSettings,
   subscribeReadAloudSettings,
+  takeSentFor,
 } from "./read-aloud-settings.ts";
 import { languagesToRead, paragraphJoint, readingOf, readingTimeMs, type Reading } from "./read-aloud-text.ts";
 import { readChosenVoices, voiceFor, type VoiceInfo } from "./read-aloud-voices.ts";
@@ -265,7 +265,7 @@ export function ReadAloudButton({
   useEffect(() => {
     if (!isNew || !canReadAloud()) return;
     const { autoRead } = readAloudSettings();
-    if (autoReads(autoRead, lastSent(), chatId, firstTurn, document.visibilityState === "visible")) startRef.current();
+    if (autoReads(autoRead, takeSentFor(chatId, firstTurn), document.visibilityState === "visible")) startRef.current();
     // The settings and the chat are read when the answer arrives: a later change must not start it.
   }, [isNew]);
   if (!canReadAloud()) return null;

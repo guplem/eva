@@ -72,4 +72,52 @@ already run whisper.cpp on the machine, so the audio never leaves it. The local 
 
 ## Decisions
 
-(Filled in step 3.)
+Three agents (two mid-tier, one top-tier) checked each gap. The person answered G1 and G10.
+
+1. **G1 Program: Piper `2023.11.14-2`.** The person chose it. It is a ready-built program, as lesson 71 asks, and
+   it ran here. Its project is archived: Eva owns the pin. sherpa-onnx reads the same voices and stays an option
+   for later, such as for Windows arm64.
+2. **G2 Checksums: SHA-256 pinned in the code** for each Piper build and for each voice file, as `voice-models.ts`
+   does. The voices are pinned to commit `375a0fe641dea077c2a47b4e9a056d6da521eed3` (tag `v1.0.0`), because a
+   tag can move. All pinned files matched their published MD5 when hashed.
+3. **G3 Home of the chosen voice: the machine** (`config.json`), next to `voice.modelPath`. The voice files are
+   on the machine, and a satellite has its own files. Each language with no choice uses its first downloaded voice,
+   so the default needs no setting.
+4. **G4 Voices offered: a short list in the code**, one or two medium voices for each of the eight languages:
+   `en_US-lessac`, `en_GB-alba`, `es_ES-davefx`, `es_MX-claude`, `ca_ES-upc_ona`, `fr_FR-siwis`,
+   `de_DE-thorsten`, `it_IT-paola`, `pt_BR-faber`, `pt_PT-tugão`, `nl_NL-pim`, `nl_BE-nathalie`. Each id is
+   plain ASCII, so a file name on Windows has no accent.
+5. **G5 Speed: `playbackRate`.** One audio serves every speed.
+6. **G6 Seam: extend `Speech`, keep one player.**
+   - `SpokenPart` gets the whole text of its part and the offset of the first word, so the local engine asks for
+     the audio of the whole part once and starts at a share of it. A pause, a drag or a new speed inside a part
+     needs no new synthesis.
+   - `Speech` gets an optional `prepare(part)` for the lookahead of the next part.
+   - A routing `Speech` picks the local engine or the browser's voice for each part, so the player stays the same.
+7. **G7 Engine key: `readAloud.engine`**, `browser` or `local`, in the vault, with `browser` by default. A new
+   key with a default needs no migration.
+8. **G8 Platforms: Linux x64, Linux arm64 and Windows x64.** Elsewhere the install says that no build fits, the
+   card says so, and the browser's voice reads. macOS is not first-class here.
+9. **G9 Limits.**
+   - Synthesis has its own queue, apart from the voice notes: one part at a time.
+   - At most 1,000 characters for each request (parts are about 160), or the route answers 413.
+   - A timeout of 30 seconds plus 50 ms for each character.
+   - A request that the page dropped, such as after Stop, leaves the queue without a run.
+   - Voice downloads and the Piper install use the shared install lock.
+10. **G10 Install: both places.** The person chose an Install button in the Read aloud card and in the Versions
+    row, with one route and one installer.
+
+### Facts the agents added
+
+- **Program path:** Eva looks for Piper at each synthesis (a machine setting, the PATH, then her own copy), so an
+  install needs no restart.
+- **Two files for each voice:** the `.onnx` model and its `.onnx.json` config. Each has its checksum and the same
+  safe rename.
+- **Audio files:** lesson 123 keeps voice audio out of lasting files. The WAV of a part lives in a private temporary
+  folder and is deleted at once, even on a failure, as in the transcriber.
+- **iOS:** Safari plays `<audio>` only after a press, so the unlock at Send also unlocks the audio element.
+- **API rules:** the new routes check the token, `Host` and `Origin` as all routes do. The voice id must be one of
+  the list, never a path.
+- **Scope:** the web app only. Telegram and the terminal do not read aloud.
+- **Windows:** the text goes to Piper as UTF-8 through stdin. A test on a real Windows computer becomes an issue
+  with the `requires-human-intervention` label.

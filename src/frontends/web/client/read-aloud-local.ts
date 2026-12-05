@@ -89,13 +89,13 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
         return url;
       }),
     };
-    // A failed part leaves, so the next try asks Eva again.
-    part.url.then(
-      (url) => {
-        if (url === null) kept.delete(key);
-      },
-      () => kept.delete(key),
-    );
+    // A failed part leaves, so the next try asks Eva again. Only this part: a new ask can hold its key by now.
+    const leave = (): void => {
+      if (kept.get(key) === part) kept.delete(key);
+    };
+    part.url.then((url) => {
+      if (url === null) leave();
+    }, leave);
     kept.set(key, part);
     for (const old of kept.keys()) {
       if (kept.size <= keptParts) break;

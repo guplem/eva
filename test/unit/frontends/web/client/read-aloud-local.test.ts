@@ -249,6 +249,19 @@ describe("createLocalSpeech", () => {
     expect(asked.find((one) => one.text === "Muy lejos.")?.signal.aborted).toBe(false);
   });
 
+  test("a dropped part that fails late does not drop the new ask for the same text", async () => {
+    const { asked, answer, speech } = setup();
+    speech.speak(part([]));
+    speech.prepare?.({ whole: "Segunda parte.", language: "es" });
+    // A jump drops the waiting second part, and a prepare asks for it again before the first ask fails.
+    speech.speak(part([], { whole: "Muy lejos.", text: "Muy lejos." }));
+    speech.prepare?.({ whole: "Segunda parte.", language: "es" });
+    answer(1, new Error("Aborted."));
+    await settle();
+    speech.prepare?.({ whole: "Segunda parte.", language: "es" });
+    expect(asked.filter((one) => one.text === "Segunda parte.")).toHaveLength(2);
+  });
+
   test("a browser that refuses to play names the problem", async () => {
     const { audio, answer, speech } = setup();
     const events: string[] = [];

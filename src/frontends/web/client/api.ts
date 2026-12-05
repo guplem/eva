@@ -233,6 +233,8 @@ async function speechPart(
     ...(signal === undefined ? {} : { signal }),
   });
   if (response.ok) return response.blob();
+  // A part of one long word, such as a link, cannot be cut at a space: the browser's voice reads it.
+  if (response.status === 413) return null;
   const failure = await failureOf(response);
   if (failure.code === "voice_unavailable") return null;
   throw failure;

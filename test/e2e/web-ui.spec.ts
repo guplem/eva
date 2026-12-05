@@ -5024,7 +5024,7 @@ test("the Settings home page shows Eva's status", async ({ page }) => {
   await logIn(page);
   await openSettings(page);
   const card = page.getByRole("region", { name: "Status" });
-  for (const label of ["Version", "This machine", "Chats", "Vault sync", "Phone access", "Problems"]) {
+  for (const label of ["Version", "This machine", "Chats", "Vault sync", "Phone access", "Problems", "Location"]) {
     await expect(card.getByRole("term").filter({ hasText: label })).toBeVisible();
   }
 });
@@ -8142,33 +8142,35 @@ test("Settings: an old link to the Access page opens the card at its new place (
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
 });
 
-test("Home: the location chip says where the person is, and opens the location card (#1232)", async ({ page }) => {
-  await logIn(page);
-  await page.evaluate(() => (window.location.hash = "#/home"));
-  const greeting = page.locator(".day-panel .day-greeting");
-  await expect(greeting).toBeVisible();
-  // The demo knows no location, so the home page shows no chip.
-  await expect(greeting.getByRole("link", { name: /Your location/ })).toHaveCount(0);
-
+test("Settings: the Status card says where the person is, with the details, and opens the location card (#1251)", async ({
+  page,
+}) => {
   const at = new Date(Date.now() - 12 * 60_000).toISOString();
-  const place = { latitude: 40.4, longitude: -3.7, accuracy: 20, source: "telegram", at };
+  const place = { latitude: 40.41678, longitude: -3.70379, accuracy: 20, source: "telegram", at };
   await page.route("**/api/location", (route) =>
     route.request().method() === "GET"
       ? route.fulfill({ json: { place, isHub: true, nearHome: true } })
       : route.fallback(),
   );
-  await page.reload();
-  const chip = page.locator(".day-panel .day-greeting").getByRole("link", { name: /Your location/ });
-  await expect(chip).toHaveText(/^Your location: At home\s*· 12 min ago$/);
-  await chip.click();
+  await logIn(page);
+  // The location is a state of Eva, so the home page no longer shows it.
+  await page.evaluate(() => (window.location.hash = "#/home"));
+  await expect(page.locator(".day-panel .day-greeting")).toBeVisible();
+  await expect(page.locator(".day-panel .day-greeting")).not.toContainText("At home");
+
+  await openSettings(page);
+  const card = page.getByRole("region", { name: "Status" });
+  const location = card.getByRole("term").filter({ hasText: "Location" }).locator("+ dd");
+  await expect(location).toContainText("At home. From Telegram, 12 minutes ago, within 20 m.");
+  await expect(card.getByRole("term").filter({ hasText: "Coordinates" }).locator("+ dd")).toHaveText(
+    "40.4168, -3.7038",
+  );
+  await location.getByRole("button", { name: "How to share" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personalize");
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
 });
 
-test("Home: with no widget on, the chip shows under the centred greeting, and says when only the home place is known (#1232)", async ({
-  page,
-}) => {
-  await showNoWidgets(page);
+test("Settings: the Status card names the home place when no phone sent a location (#1251)", async ({ page }) => {
   const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
   await page.route("**/api/location", (route) =>
     route.request().method() === "GET"
@@ -8176,9 +8178,11 @@ test("Home: with no widget on, the chip shows under the centred greeting, and sa
       : route.fallback(),
   );
   await logIn(page);
-  await page.evaluate(() => (window.location.hash = "#/home"));
-  const chip = page.locator(".new-chat:not(.day-panel)").getByRole("link", { name: /Your location/ });
-  await expect(chip).toHaveText(/^Your location: Home place\s*· no recent location$/);
+  await openSettings(page);
+  const card = page.getByRole("region", { name: "Status" });
+  await expect(card.getByRole("term").filter({ hasText: "Location" }).locator("+ dd")).toContainText(
+    "Home place of Life/About me.md.",
+  );
 });
 
 test("Settings: a first location that fails ends the wait and says why (issue 1072)", async ({ page }) => {

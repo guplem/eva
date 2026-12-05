@@ -3845,23 +3845,30 @@ test("Settings: each engine has a Test that runs a tiny real prompt", async ({ p
   await expect(page.getByText("Only the Tailscale account that owns this machine.")).toBeVisible();
 });
 
-test("Settings: the model and the effort of new chats save at once, and a new chat starts with them (#550)", async ({
+test("Settings: the model and the effort of each mode save at once, and a new chat starts with them (#550, #1261)", async ({
   page,
 }) => {
   await logIn(page);
   try {
     await openSettings(page, "AI engines");
-    await page.getByLabel("Model for new chats").selectOption("sonnet");
+    await page.getByLabel("Model for Assistant chats").selectOption("sonnet");
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     // The status already says "Saved.", so the reload waits for the save itself.
     const effortSaved = page.waitForResponse(
       (response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT",
     );
-    await page.getByLabel("Effort for new chats").selectOption("high");
+    await page.getByLabel("Effort for Assistant chats").selectOption("high");
     await effortSaved;
+    const projectSaved = page.waitForResponse(
+      (response) => response.url().endsWith("/api/settings") && response.request().method() === "PUT",
+    );
+    await page.getByLabel("Model for Project chats").selectOption("haiku");
+    await projectSaved;
     await page.reload();
-    await expect(page.getByLabel("Model for new chats")).toHaveValue("sonnet");
-    await expect(page.getByLabel("Effort for new chats")).toHaveValue("high");
+    await expect(page.getByLabel("Model for Assistant chats")).toHaveValue("sonnet");
+    await expect(page.getByLabel("Effort for Assistant chats")).toHaveValue("high");
+    await expect(page.getByLabel("Model for Project chats")).toHaveValue("haiku");
+    await expect(page.getByLabel("Effort for Project chats")).toHaveValue("medium");
     await page
       .getByRole("navigation", { name: "Main" })
       .getByRole("button", { name: /^Chats/ })
@@ -3872,7 +3879,16 @@ test("Settings: the model and the effort of new chats save at once, and a new ch
     await expect(picker.locator(".chip-effort")).toHaveText("· High effort");
   } finally {
     // Later tests share the demo vault.
-    await page.request.put("/api/settings", { data: { engines: { defaultModel: "opus", defaultEffort: "medium" } } });
+    await page.request.put("/api/settings", {
+      data: {
+        engines: {
+          defaultModel: "opus",
+          defaultEffort: "medium",
+          projectDefaultModel: "opus",
+          projectDefaultEffort: "medium",
+        },
+      },
+    });
   }
 });
 

@@ -65,7 +65,7 @@ import { UnsentTexts } from "./unsent-texts.ts";
 import { clearTextSource, onTextSource, takeFocusAsk, textSourceOf } from "./text-sources.ts";
 import { settingsHash } from "./settings-routes.ts";
 import { recordingTime, recordingType, withHeardText } from "./voice-notes.ts";
-import { noteSent, readAloudSettings } from "./read-aloud-settings.ts";
+import { forgetSent, noteSent } from "./read-aloud-settings.ts";
 import { unlockSpeech } from "./ReadAloud.tsx";
 import { goTo } from "./back-layers.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
@@ -230,6 +230,10 @@ export function Composer({
     voiceInBox.current = true;
   };
   const voice = useVoiceNote((heard) => hear.current(heard));
+  // A box that the person emptied holds no words of the note any more.
+  useEffect(() => {
+    if (text.trim() === "") voiceInBox.current = false;
+  }, [text]);
 
   const menu = useComposerMenu();
   /** The text action that runs now, or null. */
@@ -314,7 +318,8 @@ export function Composer({
     const morph = shell.current === null ? null : startSendMorph(shell.current);
     playCue("send");
     noteSent(session.id ?? null, voiceInBox.current);
-    if (readAloudSettings().autoRead !== "never") unlockSpeech();
+    // The setting can change before the answer comes, so each send unlocks. Only the first one does anything.
+    unlockSpeech();
     voiceInBox.current = false;
     setSending(true);
     setText("");
@@ -324,6 +329,7 @@ export function Composer({
     morph?.play();
     // The person must not type the message again, nor pick the files again.
     if (!(await onSend(message))) {
+      forgetSent();
       morph?.cancel();
       restore(text);
       files.set(attached);

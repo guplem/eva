@@ -3,6 +3,7 @@ import { defaultReadAloud } from "../../../../../src/shared/read-aloud.ts";
 import {
   autoReads,
   loadReadAloudSettings,
+  forgetSent,
   noteSent,
   readAloudAnswerLanguage,
   readAloudSettings,
@@ -43,6 +44,12 @@ describe("takeSentFor", () => {
     expect(takeSentFor("chat-1", false)).toBeNull();
   });
 
+  test("forgets a message that failed to send, so no later answer takes it", () => {
+    noteSent("chat-4", true);
+    forgetSent();
+    expect(takeSentFor("chat-4", false)).toBeNull();
+  });
+
   test("gives the first message of a new chat, which had no id, to the first answer of a chat", () => {
     noteSent(null, false);
     expect(takeSentFor("chat-3", false)).toBeNull();
@@ -64,6 +71,21 @@ describe("the settings of this page", () => {
     expect(readAloudSettings().autoRead).toBe("always");
     expect(calls).toBe(2);
     unsubscribe();
+  });
+
+  test("a load that ends after a change in Settings keeps the change", async () => {
+    setReadAloudSettings(defaultReadAloud);
+    let answer = (_: { config: { readAloud: unknown } }): void => undefined;
+    const loading = loadReadAloudSettings(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    setReadAloudSettings({ ...defaultReadAloud, speed: 2 });
+    answer({ config: { readAloud: { speed: 0.75 } } });
+    await loading;
+    expect(readAloudSettings().speed).toBe(2);
   });
 
   test("a failed load keeps the settings", async () => {

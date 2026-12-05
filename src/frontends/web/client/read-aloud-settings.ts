@@ -16,6 +16,8 @@ export interface SentMessage {
 }
 
 let sent: SentMessage | null = null;
+/** The count of changes, so a load that started before a change does not undo it. */
+let changes = 0;
 
 export function readAloudSettings(): ReadAloudSettings {
   return settings;
@@ -31,6 +33,7 @@ export function subscribeReadAloudSettings(listener: () => void): () => void {
 }
 
 export function setReadAloudSettings(next: ReadAloudSettings): void {
+  changes += 1;
   settings = next;
   for (const listener of listeners) listener();
 }
@@ -41,10 +44,11 @@ export async function loadReadAloudSettings(
     readonly config: { readonly readAloud?: unknown; readonly language?: string | null };
   }>,
 ): Promise<void> {
+  const before = changes;
   try {
     const { config } = await fetchSettings();
     answerLanguage = config.language ?? null;
-    setReadAloudSettings(readAloudFrom(config.readAloud));
+    if (changes === before) setReadAloudSettings(readAloudFrom(config.readAloud));
   } catch {
     // The page reads with the settings that it has, and the next load tries again.
   }
@@ -52,6 +56,11 @@ export async function loadReadAloudSettings(
 
 export function noteSent(chatId: string | null, byVoice: boolean): void {
   sent = { chatId, byVoice };
+}
+
+/** The send failed, so no answer will come for it. */
+export function forgetSent(): void {
+  sent = null;
 }
 
 /**

@@ -1,19 +1,17 @@
 /**
- * The location chip of the home page (#1232): where the person is, how old that point is, and a
- * link to the location card in Settings. It shows nothing when Eva knows no location.
+ * The location rows of the Status card on the Settings home page (#1251): where the person is, the
+ * source, the age, the error radius and the coordinates. A button opens the location card.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { Fragment, useEffect, useState, type ReactElement } from "react";
 import { api, type CurrentPlaceView } from "./api.ts";
-import { Icon } from "./icons.tsx";
-import { locationSentEvent, placeChip } from "./location-words.ts";
-import { settingsHash } from "./settings-routes.ts";
+import { locationFacts, locationSentEvent } from "./location-words.ts";
 
 /** Another device, or Telegram, can send a point while the page stays open. */
 const reloadEveryMs = 5 * 60_000;
-/** The age in the chip counts in minutes. */
+/** The age counts in minutes. */
 const tickEveryMs = 60_000;
 
-export function LocationChip(): ReactElement | null {
+export function LocationFacts({ onOpenCard }: { readonly onOpenCard: () => void }): ReactElement | null {
   const [state, setState] = useState<{ place: CurrentPlaceView | null; nearHome: boolean | null } | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -28,7 +26,7 @@ export function LocationChip(): ReactElement | null {
           setNow(new Date());
           setState({ place, nearHome: nearHome ?? null });
         })
-        // The chip is a hint: with no answer, the page shows no chip, and the Location card says why.
+        // The rows are a hint: with no answer, the card shows none, and the Location card says why.
         .catch(() => undefined);
     };
     load();
@@ -43,14 +41,24 @@ export function LocationChip(): ReactElement | null {
     };
   }, []);
 
-  const chip = state === null ? null : placeChip(state.place, state.nearHome, now);
-  if (chip === null) return null;
+  if (state === null) return null;
+  const [where, ...rest] = locationFacts(state.place, state.nearHome, now);
+  if (where === undefined) return null;
   return (
-    <a className="mode-chip link-chip location-chip" href={settingsHash({ section: "personalize", item: "location" })}>
-      <Icon name="place" />
-      <span className="visually-hidden">Your location: </span>
-      {chip.where}
-      <span className="link-chip-site">· {chip.age}</span>
-    </a>
+    <>
+      <dt>{where.label}</dt>
+      <dd className="fact-with-action">
+        {where.value}
+        <button className="ghost small" onClick={onOpenCard}>
+          How to share
+        </button>
+      </dd>
+      {rest.map((fact) => (
+        <Fragment key={fact.label}>
+          <dt>{fact.label}</dt>
+          <dd>{fact.value}</dd>
+        </Fragment>
+      ))}
+    </>
   );
 }

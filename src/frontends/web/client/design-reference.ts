@@ -333,7 +333,6 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   star: "A favorite file or folder: filled when it is one",
   bookmark: "Save a page of a chat, so it stays after 7 days",
   pin: "Pin a page of a chat beside the chat, or unpin it",
-  place: "The person's location, in the chip of the home page",
   command: "Open the text actions and saved prompts of the message box",
   wand: "The text actions, which change the typed text",
   clipboard: "The saved prompts",

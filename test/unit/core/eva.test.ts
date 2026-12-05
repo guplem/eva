@@ -419,6 +419,11 @@ describe("Eva", () => {
     expect(projectChat).toMatchObject({ modelAlias: "opus", effort: "high" });
     expect(instance.sessions.get(work.id)).toMatchObject({ modelAlias: "opus", effort: "high" });
     expect(assistantChat).toMatchObject({ modelAlias: "sonnet", effort: "low" });
+    // The next new chat reads the change, so it needs no restart.
+    const change = { defaultModel: "haiku", projectDefaultModel: "sonnet", projectDefaultEffort: "max" };
+    expect(instance.updateSettings({ engines: change }).restartNeeded).toBe(false);
+    expect(instance.createAssistantSession({ source: "web" }).modelAlias).toBe("haiku");
+    expect(instance.chatDefaults("project")).toEqual({ model: "sonnet", effort: "max" });
     await instance.idle();
   });
 

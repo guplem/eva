@@ -74,6 +74,11 @@ const liveSettingKeys: readonly string[] = [
   "telegram.setupDismissed",
   // The next voice note reads it.
   "voice.modelPath",
+  // Each new chat reads them (#1261).
+  "engines.defaultModel",
+  "engines.defaultEffort",
+  "engines.projectDefaultModel",
+  "engines.projectDefaultEffort",
 ];
 
 export class LiveSettings {

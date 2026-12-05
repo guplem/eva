@@ -10159,8 +10159,11 @@ async function useFakeVoice(page: Page): Promise<void> {
   });
 }
 
+/** The texts that the fake voice said, without the silent space that unlocks the voice at a send. */
 function spokenTexts(page: Page): Promise<string[]> {
-  return page.evaluate(() => (window as unknown as { fakeVoice: { spoken: string[] } }).fakeVoice.spoken);
+  return page.evaluate(() =>
+    (window as unknown as { fakeVoice: { spoken: string[] } }).fakeVoice.spoken.filter((text) => text.trim() !== ""),
+  );
 }
 
 test("Read aloud reads an answer, shows a bar to move in it, and marks the word that Eva says (#1252)", async ({
@@ -10188,6 +10191,8 @@ test("Read aloud reads an answer, shows a bar to move in it, and marks the word 
   await expect(answer.getByRole("button", { name: "Resume" })).toHaveCount(2);
   await bar.getByRole("button", { name: "Stop reading" }).click();
   await expect(bar).toHaveCount(0);
+  // The focus goes back to the button of the answer, not to the page.
+  await expect(answer.getByRole("button", { name: "Read aloud" })).toBeFocused();
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(false);
 });
 

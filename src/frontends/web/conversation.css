@@ -670,6 +670,11 @@
   color: var(--warn-ink);
 }
 
+/* With no problem, the status stays on the page for a screen reader, but takes no row. */
+.read-aloud-problem:empty {
+  position: absolute;
+}
+
 /* The word that the voice says. */
 ::highlight(eva-read-aloud) {
   background-color: var(--soft);
@@ -1630,6 +1635,11 @@ button.ghost .icon {
   .answer-actions button.ghost {
     gap: 4px;
     padding-inline: 4px;
+  }
+
+  /* The actions reach into the padding of the card, so the bar under them starts after it. */
+  .answer-actions + .read-aloud-bar {
+    margin-top: calc(var(--bubble-padding-block) + var(--space-2));
   }
 
   /* The tasks button shows only its number. Its words stay for a screen reader. */

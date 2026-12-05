@@ -6,7 +6,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement } from "react";
 import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
 import { Icon } from "./icons.tsx";
-import { ReadAloudPlayer, type PlayerState, type Speech } from "./read-aloud-player.ts";
+import { ReadAloudPlayer, type PlayerState } from "./read-aloud-player.ts";
+import {
+  createBrowserSpeech,
+  type BrowserSpeech,
+  type SynthesisLike,
+  type UtteranceLike,
+} from "./read-aloud-speech.ts";
 import {
   autoReads,
   readAloudAnswerLanguage,
@@ -49,58 +55,29 @@ export function useBrowserVoices(): readonly VoiceInfo[] {
   return voices;
 }
 
-/**
- * The part that the browser speaks. Chrome can free an utterance that nothing holds before it ends, and then it never
- * sends `end`, so the next part never starts.
- */
-let speaking: SpeechSynthesisUtterance | null = null;
-/** A speak that waits a moment after a cancel: Chrome can drop a speak that comes just after one. */
-let waiting: ReturnType<typeof setTimeout> | null = null;
-let cancelledAt = 0;
-const afterCancelMs = 60;
-
-/** The browser's `speechSynthesis` behind the speech seam of the player. */
-const browserSpeech: Speech = {
-  speak(part) {
-    const utterance = new SpeechSynthesisUtterance(part.text);
-    utterance.lang = part.language;
-    utterance.rate = part.rate;
-    const voice = speechSynthesis.getVoices().find((candidate) => candidate.voiceURI === part.voiceId);
-    if (voice !== undefined) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    }
-    utterance.onboundary = (event) => {
-      if (event.name === "word") part.onWord(event.charIndex);
-    };
-    utterance.onend = () => {
-      if (speaking === utterance) speaking = null;
-      part.onEnd();
-    };
-    utterance.onerror = (event) => {
-      if (speaking === utterance) speaking = null;
-      part.onError(event.error);
-    };
-    speaking = utterance;
-    const wait = cancelledAt + afterCancelMs - Date.now();
-    if (wait <= 0) {
-      speechSynthesis.speak(utterance);
-      return;
-    }
-    waiting = setTimeout(() => {
-      waiting = null;
-      speechSynthesis.speak(utterance);
-    }, wait);
-  },
-  cancel() {
-    speaking = null;
-    if (waiting !== null) clearTimeout(waiting);
-    waiting = null;
-    if (!canReadAloud() || !(speechSynthesis.speaking || speechSynthesis.pending)) return;
-    speechSynthesis.cancel();
-    cancelledAt = Date.now();
-  },
+/** A browser with no voice gets a speech that says nothing, so the player needs no other path. */
+const silentSpeech: BrowserSpeech = {
+  speak: () => undefined,
+  cancel: () => undefined,
+  unlock: () => undefined,
+  stalled: () => false,
 };
+
+const browserSpeech: BrowserSpeech = canReadAloud()
+  ? createBrowserSpeech(
+      // The DOM types name the event types in full. These are the same objects, seen through the seam.
+      speechSynthesis as unknown as SynthesisLike,
+      (text) => new SpeechSynthesisUtterance(text) as unknown as UtteranceLike,
+      {
+        now: () => Date.now(),
+        later: (run, ms) => setTimeout(run, ms),
+        clear: (handle) => clearTimeout(handle as number),
+      },
+    )
+  : silentSpeech;
+
+// Chrome lists its voices only after a first ask, so the first reading of a page can find the chosen voice.
+if (canReadAloud()) speechSynthesis.getVoices();
 
 /** One player for the whole page: a new reading stops the old one. */
 const player = new ReadAloudPlayer(browserSpeech, (language) => {
@@ -113,8 +90,7 @@ const player = new ReadAloudPlayer(browserSpeech, (language) => {
  */
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !player.state.playing || !canReadAloud()) return;
-    if (waiting === null && !speechSynthesis.speaking && !speechSynthesis.pending) player.play();
+    if (document.visibilityState === "visible" && player.state.playing && browserSpeech.stalled()) player.play();
   });
 }
 
@@ -124,21 +100,28 @@ export function readSample(text: string, languages: readonly string[], speed: nu
   player.start("sample", readingOf(text.split(/\n\s*\n/), languages), speed);
 }
 
-let unlocked = false;
-
-/**
- * Safari on iOS speaks only after a press. An empty utterance in the press of Send lets a new answer read by itself
- * later.
- */
+/** Safari on iOS speaks only after a press. A call in the press of Send lets a new answer read by itself later. */
 export function unlockSpeech(): void {
-  // One press unlocks the page. A second empty utterance would only wait behind a reading.
-  if (unlocked || !canReadAloud() || speechSynthesis.speaking) return;
-  unlocked = true;
-  speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  browserSpeech.unlock();
 }
 
 export function stopReading(): void {
   player.stop();
+}
+
+/** What the button of one answer shows. A word of the voice changes nothing here, so the buttons of a chat do not draw again. */
+type ButtonState = "idle" | "playing" | "paused" | "finished";
+
+function useButtonState(readId: string): ButtonState {
+  return useSyncExternalStore(
+    (listener) => player.subscribe(listener),
+    () => {
+      const state = player.state;
+      if (state.id !== readId) return "idle";
+      if (state.playing) return "playing";
+      return state.finished ? "finished" : "paused";
+    },
+  );
 }
 
 function usePlayer(): PlayerState {
@@ -255,6 +238,9 @@ player.subscribe(() => {
   highlightWord(player.state);
 });
 
+/** A key or a screen reader moves the place in steps: the voice waits this long after the last one. */
+const dropAfterMs = 400;
+
 /** The name of the button that plays: after the end, play starts again from the first word. */
 function playName(state: PlayerState): string {
   return state.finished ? "Read again" : "Resume";
@@ -286,8 +272,7 @@ export function ReadAloudButton({
   readonly firstTurn: boolean;
 }): ReactElement | null {
   const button = useRef<HTMLButtonElement>(null);
-  const state = usePlayer();
-  const reading = state.id === readId;
+  const shown = useButtonState(readId);
   const start = (): void => {
     const body = answerBodyNear(button.current);
     if (body === null) return;
@@ -310,20 +295,21 @@ export function ReadAloudButton({
   }, [isNew]);
   if (!canReadAloud()) return null;
   // Only an icon, so the actions of an answer keep one row. The name and the tooltip say what a press does.
-  const name = reading ? (state.playing ? "Pause" : playName(state)) : "Read aloud";
+  const name = { idle: "Read aloud", playing: "Pause", paused: "Resume", finished: "Read again" }[shown];
   return (
     <button
       ref={button}
       className="ghost"
       aria-label={name}
       data-tooltip={name}
+      data-read-aloud=""
       onClick={() => {
-        if (!reading) start();
-        else if (state.playing) player.pause();
+        if (shown === "idle") start();
+        else if (shown === "playing") player.pause();
         else player.play();
       }}
     >
-      <Icon name={reading && state.playing ? "pause" : "speaker"} />
+      <Icon name={shown === "playing" ? "pause" : "speaker"} />
     </button>
   );
 }
@@ -332,6 +318,15 @@ export function ReadAloudButton({
 export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElement | null {
   const state = usePlayer();
   const settings = useSettings();
+  const bar = useRef<HTMLDivElement>(null);
+  const pointerDown = useRef(false);
+  const dropLater = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (dropLater.current !== null) clearTimeout(dropLater.current);
+    },
+    [],
+  );
   const reading = state.reading;
   if (state.id !== readId || reading === null) return null;
   const lastWord = Math.max(0, reading.words.length - 1);
@@ -340,7 +335,7 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
   const total = readingTimeMs(reading.text.length, state.speed);
   const speeds = [...new Set<number>([...readAloudSpeeds, settings.speed, state.speed])].sort((a, b) => a - b);
   return (
-    <div className="read-aloud-bar" role="group" aria-label="Read aloud">
+    <div className="read-aloud-bar" role="group" aria-label="Read aloud" ref={bar}>
       <button
         className="ghost"
         aria-label={state.playing ? "Pause" : playName(state)}
@@ -359,11 +354,22 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
         aria-label="Place in the answer"
         aria-valuetext={`${recordingTime(elapsed)} of ${recordingTime(total)}`}
         style={{ "--share": lastWord === 0 ? 0 : Math.min(state.word, lastWord) / lastWord } as CSSProperties}
-        // Each step of a drag only moves the place. The voice starts again when the drag or the key press ends.
-        onChange={(event) => player.drag(Number(event.target.value))}
-        onPointerUp={() => player.drop()}
-        onPointerCancel={() => player.drop()}
-        onKeyUp={() => player.drop()}
+        // Each step of a drag only moves the place. The voice starts again when the pointer lifts, or a moment after
+        // the last change by a key or a screen reader, which sends no pointer event.
+        onChange={(event) => {
+          player.drag(Number(event.target.value));
+          if (dropLater.current !== null) clearTimeout(dropLater.current);
+          dropLater.current = pointerDown.current ? null : setTimeout(() => player.drop(), dropAfterMs);
+        }}
+        onPointerDown={() => (pointerDown.current = true)}
+        onPointerUp={() => {
+          pointerDown.current = false;
+          player.drop();
+        }}
+        onPointerCancel={() => {
+          pointerDown.current = false;
+          player.drop();
+        }}
         onBlur={() => player.drop()}
       />
       <span className="read-aloud-time">{recordingTime(total)}</span>
@@ -379,14 +385,26 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
           </option>
         ))}
       </select>
-      <button className="ghost" aria-label="Stop reading" onClick={() => player.stop()}>
+      <button
+        className="ghost"
+        aria-label="Stop reading"
+        onClick={() => {
+          // The bar goes away, so the focus goes to the button that reads the answer, not to the page.
+          const readButton = bar.current?.closest(".message")?.querySelector<HTMLElement>("[data-read-aloud]");
+          player.stop();
+          readButton?.focus();
+        }}
+      >
         <Icon name="x" />
       </button>
-      {state.problem !== null && (
-        <span className="read-aloud-problem" role="status">
-          <Icon name="alert" /> The voice stopped: {state.problem}
-        </span>
-      )}
+      {/* Always on the page, so a screen reader hears the problem when it comes. */}
+      <span className="read-aloud-problem" role="status">
+        {state.problem !== null && (
+          <>
+            <Icon name="alert" /> The voice stopped: {state.problem}
+          </>
+        )}
+      </span>
     </div>
   );
 }

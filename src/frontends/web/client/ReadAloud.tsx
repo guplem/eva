@@ -309,10 +309,14 @@ export function ReadAloudButton({
     // The settings and the chat are read when the answer arrives: a later change must not start it.
   }, [isNew]);
   if (!canReadAloud()) return null;
+  // Only an icon, so the actions of an answer keep one row. The name and the tooltip say what a press does.
+  const name = reading ? (state.playing ? "Pause" : playName(state)) : "Read aloud";
   return (
     <button
       ref={button}
       className="ghost"
+      aria-label={name}
+      data-tooltip={name}
       onClick={() => {
         if (!reading) start();
         else if (state.playing) player.pause();
@@ -320,7 +324,6 @@ export function ReadAloudButton({
       }}
     >
       <Icon name={reading && state.playing ? "pause" : "speaker"} />
-      {reading ? (state.playing ? "Pause" : playName(state)) : "Read aloud"}
     </button>
   );
 }

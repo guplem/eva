@@ -794,7 +794,11 @@ function StoredAnswer({
               {turn.taskCount > 0 && (
                 <button className="ghost answer-tasks" onClick={onShowTasks}>
                   <Icon name={tasksStillRun(tasksOfTurn(turn.steps, owner.id, endedWork)) ? "sync" : "check"} />
-                  {counted(turn.taskCount, "background task")}
+                  {String(turn.taskCount)}
+                  {/* A phone shows only the number, so the actions keep one row. A screen reader hears the words. */}
+                  <span className="answer-tasks-words">
+                    {turn.taskCount === 1 ? " background task" : " background tasks"}
+                  </span>
                 </button>
               )}
             </div>

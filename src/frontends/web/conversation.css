@@ -1632,6 +1632,16 @@ button.ghost .icon {
     padding-inline: 4px;
   }
 
+  /* The tasks button shows only its number. Its words stay for a screen reader. */
+  .answer-tasks-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .message.user {
     max-width: 85%;
   }

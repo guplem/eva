@@ -40,6 +40,11 @@ export function languageCodeOf(written: string | null): string | null {
   return found?.code ?? null;
 }
 
+/** `pt-BR` gives `pt`. */
+export function baseLanguage(code: string): string {
+  return code.split("-")[0]?.toLowerCase() ?? code;
+}
+
 export interface ReadAloudSettings {
   readonly speed: number;
   readonly scope: ReadAloudScope;

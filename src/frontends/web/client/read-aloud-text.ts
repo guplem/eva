@@ -2,7 +2,7 @@
  * The text of a reading (#1252): its words, its language and its parts. The browser speaks one part at a time, so
  * speech starts at once, and each paragraph can have its own language.
  */
-import { languageCodeOf, readAloudLanguages } from "../../../shared/read-aloud.ts";
+import { baseLanguage, languageCodeOf, readAloudLanguages } from "../../../shared/read-aloud.ts";
 
 /** A word, by its place in the text of the reading. */
 export interface ReadingWord {
@@ -119,11 +119,6 @@ export function languagesToRead(
     ...new Set([...(answerCode === null ? [] : [answerCode]), ...browserLanguages.map(baseLanguage)]),
   ].filter((code) => known.has(code));
   return found.length > 0 ? found : ["en"];
-}
-
-/** `pt-BR` gives `pt`. */
-export function baseLanguage(code: string): string {
-  return code.split("-")[0]?.toLowerCase() ?? code;
 }
 
 /** The reading of some paragraphs. A paragraph with no known word takes the language of the one before it. */

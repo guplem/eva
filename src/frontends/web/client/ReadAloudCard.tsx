@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import {
   autoReadChoices,
+  baseLanguage,
   readAloudFrom,
   readAloudLanguages,
   readAloudScopes,
@@ -16,7 +17,7 @@ import {
 import { Icon } from "./icons.tsx";
 import { canReadAloud, readSample, stopReading, useBrowserVoices } from "./ReadAloud.tsx";
 import { setReadAloudSettings } from "./read-aloud-settings.ts";
-import { baseLanguage, languagesToRead } from "./read-aloud-text.ts";
+import { languagesToRead } from "./read-aloud-text.ts";
 import { readChosenVoices, saveChosenVoice, voicesOf, type ChosenVoices } from "./read-aloud-voices.ts";
 import { Card, ChoiceChips, SelectField, type SettingsContext } from "./SettingsParts.tsx";
 

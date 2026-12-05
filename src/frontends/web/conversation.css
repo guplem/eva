@@ -635,10 +635,10 @@
   padding-inline: var(--space-2);
 }
 
-/* The place keeps room for a drag, so a narrow bubble wraps the speed to a new line instead. */
+/* The place keeps room for a drag. The bar of a short answer still fits on one row. */
 .read-aloud-bar .range-slider {
-  flex: 1 1 120px;
-  min-width: 120px;
+  flex: 1 1 72px;
+  min-width: 72px;
 }
 
 @media (pointer: coarse) {

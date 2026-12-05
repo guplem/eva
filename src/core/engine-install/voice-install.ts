@@ -3,11 +3,15 @@
  * voice notes on with one button, also from a phone. ffmpeg and whisper.cpp come from the builds
  * of their GitHub releases, checked against the checksum that GitHub keeps for each file. The
  * model comes from Hugging Face, checked against a fixed checksum. No install needs an administrator.
+ *
+ * Read aloud on Eva's machine (#1253) needs Piper and a voice. Piper's project is archived, and its
+ * last release lists no checksums, so each build is pinned here with its own.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, posix, win32 } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
+import { speechVoiceFiles, speechVoiceSource, type SpeechVoice } from "../voice/speech-voices.ts";
 import { defaultVoiceModel, voiceModelSource, type VoiceModel } from "../voice/voice-models.ts";
 import {
   download,
@@ -30,6 +34,14 @@ export interface VoiceInstallInputs extends EngineInstallInputs {
   readonly voiceModelSha256?: string;
   /** How long a model download may receive nothing before it stops; a test makes it short. */
   readonly voiceModelQuietMs?: number;
+  /** The folder of the Piper builds; a test points it at a fake server. */
+  readonly piperReleaseUrl?: string;
+  /** The checksum of the Piper build; a test gives the checksum of its fake archive. */
+  readonly piperSha256?: string;
+  /** The folder of the Piper voices; a test points it at a fake server. */
+  readonly speechVoiceSource?: string;
+  /** The checksum of each voice file; a test gives the checksum of its fake file. */
+  readonly speechVoiceSha256?: string;
 }
 
 /** The bytes of a model download so far. */
@@ -50,6 +62,7 @@ export type VoicePart = "ffmpeg" | "whisper-cli" | "speech model";
 export interface VoicePrograms {
   readonly ffmpeg: string;
   readonly whisper: string;
+  readonly piper: string;
 }
 
 const defaultFfmpegReleaseUrl = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest";
@@ -77,9 +90,31 @@ const whisperBuilds: Readonly<Record<string, string>> = {
   "win32-arm64": "whisper-bin-win-cpu-arm64.zip",
 };
 
+/**
+ * Piper 2023.11.14-2, the last release with ready builds. Each build holds the program, its libraries and the
+ * espeak-ng data, in one folder.
+ */
+const defaultPiperReleaseUrl = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2";
+const piperBuilds: Readonly<Record<string, { readonly file: string; readonly sha256: string }>> = {
+  "linux-x64": {
+    file: "piper_linux_x86_64.tar.gz",
+    sha256: "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992",
+  },
+  "linux-arm64": {
+    file: "piper_linux_aarch64.tar.gz",
+    sha256: "fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb",
+  },
+  "win32-x64": {
+    file: "piper_windows_amd64.zip",
+    sha256: "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
+  },
+};
+
+type ProgramFolder = "ffmpeg" | "whisper.cpp" | "piper";
+
 /** The folder of Eva's own copy of a voice program. Every Eva on the computer shares it. */
 function ownFolder(
-  name: "ffmpeg" | "whisper.cpp",
+  name: ProgramFolder,
   platform: NodeJS.Platform,
   homeFolder: string,
   environment: Readonly<Record<string, string | undefined>>,
@@ -99,6 +134,7 @@ export function ownVoicePrograms(
   return {
     ffmpeg: path.join(ownFolder("ffmpeg", platform, homeFolder, environment), "bin", `ffmpeg${exe}`),
     whisper: path.join(ownFolder("whisper.cpp", platform, homeFolder, environment), `whisper-cli${exe}`),
+    piper: path.join(ownFolder("piper", platform, homeFolder, environment), `piper${exe}`),
   };
 }
 
@@ -148,7 +184,7 @@ export async function installFfmpeg(inputs: VoiceInstallInputs): Promise<string>
     const archive = buildName(ffmpegBuilds, "ffmpeg", inputs);
     const exe = inputs.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
     // The archive holds bin/ffmpeg in a folder named after the archive.
-    await installArchive(release, archive, "ffmpeg", inputs, (folder) =>
+    await installArchive(releaseAsset(release, archive, "ffmpeg"), archive, "ffmpeg", inputs, (folder) =>
       existsSync(pathOf(inputs).join(folder, "bin", exe)),
     );
   });
@@ -164,7 +200,7 @@ export async function installWhisper(inputs: VoiceInstallInputs): Promise<string
     const release = newestWithFile(await readReleases(inputs.whisperReleaseUrl ?? defaultWhisperReleaseUrl), archive);
     const exe = inputs.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";
     // The program finds its libraries next to it, so the whole folder moves.
-    await installArchive(release, archive, "whisper.cpp", inputs, (folder) =>
+    await installArchive(releaseAsset(release, archive, "whisper.cpp"), archive, "whisper.cpp", inputs, (folder) =>
       existsSync(pathOf(inputs).join(folder, exe)),
     );
     // Start the program once, so a missing library shows now and not on the first voice note.
@@ -180,6 +216,85 @@ export async function installWhisper(inputs: VoiceInstallInputs): Promise<string
   });
   if (inputs.platform !== "win32") linkForTerminal(program, inputs.homeFolder, "whisper-cli");
   return program;
+}
+
+/** Installs Piper and returns Eva's own copy. Throws EvaError `engine_install_failed` with the steps. */
+export async function installPiper(inputs: VoiceInstallInputs): Promise<string> {
+  const program = ownVoicePrograms(inputs.platform, inputs.homeFolder, inputs.environment).piper;
+  await installStep("Piper", async () => {
+    const build = piperBuilds[`${inputs.platform}-${inputs.arch}`];
+    if (build === undefined) throw new Error(`Piper has no build for ${inputs.platform} on ${inputs.arch}.`);
+    const exe = inputs.platform === "win32" ? "piper.exe" : "piper";
+    // The program finds its libraries and its espeak-ng data next to it, so the whole folder moves.
+    await installArchive(
+      {
+        url: `${inputs.piperReleaseUrl ?? defaultPiperReleaseUrl}/${build.file}`,
+        sha256: inputs.piperSha256 ?? build.sha256,
+      },
+      build.file,
+      "piper",
+      inputs,
+      // The archive's top folder is also named piper, so only a file counts.
+      (folder) => isFile(pathOf(inputs).join(folder, exe)),
+    );
+    // Start the program once, so a missing library shows now and not at the first reading.
+    if (inputs.platform !== "win32") {
+      const started = await inputs.runner.run([program, "--help"], {
+        cwd: inputs.homeFolder,
+        environment: inputs.environment,
+        timeoutMs: commandTimeoutMs,
+      });
+      const help = missingLibraryHelp("piper", started.stderr);
+      if (help !== null) throw new Error(help);
+    }
+  });
+  return program;
+}
+
+/** The bytes of a voice download so far, for both of its files. */
+export type SpeechVoiceProgress = ModelDownloadProgress;
+
+/**
+ * Downloads the two files of a Piper voice to the speech folder of the instance. Both pass their checksum before
+ * either takes its place, and the model goes last: a voice with a model is whole.
+ */
+export async function installSpeechVoice(
+  homeRoot: string,
+  voice: SpeechVoice,
+  inputs: VoiceInstallInputs,
+  onProgress?: (progress: SpeechVoiceProgress) => void,
+): Promise<void> {
+  const files = speechVoiceFiles(homeRoot, voice);
+  const source = inputs.speechVoiceSource ?? speechVoiceSource;
+  const totalBytes = voice.config.sizeBytes + voice.model.sizeBytes;
+  const partials = [`${files.config}.download`, `${files.model}.download`] as const;
+  await installStep(`the voice ${voice.id}`, async () => {
+    await saving(() => mkdirSync(dirname(files.model), { recursive: true }));
+    try {
+      let before = 0;
+      for (const [file, partial] of [
+        [voice.config, partials[0]],
+        [voice.model, partials[1]],
+      ] as const) {
+        const done = before;
+        const hash = await downloadToFile(
+          `${source}/${encodeURI(file.path)}`,
+          partial,
+          file.sizeBytes,
+          inputs.voiceModelQuietMs ?? modelQuietMs,
+          (progress) => onProgress?.({ receivedBytes: done + progress.receivedBytes, totalBytes }),
+        );
+        if (hash !== (inputs.speechVoiceSha256 ?? file.sha256))
+          throw new Error("The download does not match its checksum, so Eva saved nothing.");
+        before += file.sizeBytes;
+      }
+      await saving(() => renameHeldFile(partials[0], files.config));
+      await saving(() => renameHeldFile(partials[1], files.model));
+      onProgress?.({ receivedBytes: totalBytes, totalBytes });
+    } finally {
+      for (const partial of partials) removeQuietly(partial);
+    }
+  });
 }
 
 /** Downloads a whisper model to `modelPath`. Throws EvaError `engine_install_failed` with the steps. */
@@ -360,20 +475,38 @@ function buildName(builds: Readonly<Record<string, string>>, name: string, input
   return build;
 }
 
-/** Downloads the archive, checks it, and puts the folder that `holdsProgram` picks in place of Eva's copy. */
-async function installArchive(
-  release: Release,
-  archive: string,
-  name: "ffmpeg" | "whisper.cpp",
-  inputs: VoiceInstallInputs,
-  holdsProgram: (folder: string) => boolean,
-): Promise<void> {
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Where a build of a release is, and its checksum. */
+interface CheckedAsset {
+  readonly url: string;
+  readonly sha256: string;
+}
+
+function releaseAsset(release: Release, archive: string, name: ProgramFolder): CheckedAsset {
   const asset = release.assets?.find((candidate) => candidate.name === archive);
   if (typeof asset?.browser_download_url !== "string") throw new Error(`The ${name} release lists no ${archive}.`);
   const expected = typeof asset.digest === "string" ? /^sha256:([0-9a-f]{64})$/i.exec(asset.digest)?.[1] : undefined;
   if (expected === undefined) throw new Error(`The ${name} release lists no checksum for ${archive}.`);
-  const bytes = new Uint8Array(await (await download(asset.browser_download_url)).arrayBuffer());
-  if (sha256(bytes) !== expected.toLowerCase())
+  return { url: asset.browser_download_url, sha256: expected };
+}
+
+/** Downloads the archive, checks it, and puts the folder that `holdsProgram` picks in place of Eva's copy. */
+async function installArchive(
+  asset: CheckedAsset,
+  archive: string,
+  name: ProgramFolder,
+  inputs: VoiceInstallInputs,
+  holdsProgram: (folder: string) => boolean,
+): Promise<void> {
+  const bytes = new Uint8Array(await (await download(asset.url)).arrayBuffer());
+  if (sha256(bytes) !== asset.sha256.toLowerCase())
     throw new Error(`The ${name} download does not match its checksum, so Eva installed nothing.`);
 
   const path = pathOf(inputs);

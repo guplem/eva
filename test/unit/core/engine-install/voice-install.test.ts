@@ -14,6 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   installFfmpeg,
+  installPiper,
+  installSpeechVoice,
   installVoiceModel,
   installWhisper,
   locateVoiceProgram,
@@ -22,6 +24,7 @@ import {
   type VoiceInstallInputs,
 } from "../../../../src/core/engine-install/voice-install.ts";
 import { defaultVoiceModel, findVoiceModel, type VoiceModel } from "../../../../src/core/voice/voice-models.ts";
+import { findSpeechVoice, speechVoiceFiles, speechVoiceFolder } from "../../../../src/core/voice/speech-voices.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import type { ProcessRunner } from "../../../../src/shared/process-runner.ts";
 
@@ -44,10 +47,12 @@ describe("ownVoicePrograms", () => {
     expect(ownVoicePrograms("linux", "/srv/example", {})).toEqual({
       ffmpeg: "/srv/example/.local/lib/ffmpeg/bin/ffmpeg",
       whisper: "/srv/example/.local/lib/whisper.cpp/whisper-cli",
+      piper: "/srv/example/.local/lib/piper/piper",
     });
     expect(ownVoicePrograms("win32", "D:\\Homes\\example", { LOCALAPPDATA: "D:\\Local" })).toEqual({
       ffmpeg: "D:\\Local\\Programs\\ffmpeg\\bin\\ffmpeg.exe",
       whisper: "D:\\Local\\Programs\\whisper.cpp\\whisper-cli.exe",
+      piper: "D:\\Local\\Programs\\piper\\piper.exe",
     });
   });
 });
@@ -175,6 +180,10 @@ describe("the voice installs", () => {
       whisperReleaseUrl: `${base}/whisper`,
       voiceModelSource: `${base}/models`,
       voiceModelSha256: modelHash,
+      piperReleaseUrl: `${base}/files`,
+      piperSha256: archiveHash,
+      speechVoiceSource: `${base}/models`,
+      speechVoiceSha256: modelHash,
     };
   }
 
@@ -229,6 +238,56 @@ describe("the voice installs", () => {
     const failure = String(await caught(installWhisper(inputs(runner, serve()))));
     expect(failure).toContain("whisper-cli cannot start: this computer lacks the library libgomp.so.1.");
     expect(failure).toContain("sudo apt-get update && sudo apt-get install libgomp1");
+  });
+
+  test("piper comes from its pinned build with its voice data, checked, in ~/.local/lib/piper", async () => {
+    const commands: string[][] = [];
+    const runner = tarRunner(commands, ["piper/piper", "piper/libpiper_phonemize.so", "piper/espeak-ng-data/es_dict"]);
+    const program = await installPiper(inputs(runner, serve()));
+    expect(program).toBe(`${home}/.local/lib/piper/piper`);
+    expect(existsSync(join(home, ".local", "lib", "piper", "espeak-ng-data", "es_dict"))).toBe(true);
+    expect(commands[0]?.slice(0, 2)).toEqual(["tar", "-xzf"]);
+    // It starts once, so a missing library shows now.
+    expect(commands.at(-1)).toEqual([program, "--help"]);
+  });
+
+  test("a piper download that does not match its pinned checksum, or a system with no build, installs nothing", async () => {
+    const base = serve();
+    const runner = tarRunner([], ["piper/piper"]);
+    const wrong = await caught(installPiper({ ...inputs(runner, base), piperSha256: "0".repeat(64) }));
+    expect(String(wrong)).toContain("Eva could not install Piper");
+    expect(existsSync(join(home, ".local", "lib", "piper"))).toBe(false);
+    const none = await caught(installPiper({ ...inputs(runner, base), platform: "win32", arch: "arm64" }));
+    expect(String(none)).toContain("Piper has no build for win32 on arm64");
+  });
+
+  test("a voice downloads its model and its settings to the speech folder, with one share for both", async () => {
+    const base = serve();
+    const voice = findSpeechVoice("es_ES-davefx-medium");
+    if (voice === null) throw new Error("The list has no Spanish voice.");
+    const shares: number[] = [];
+    await installSpeechVoice(join(home, "eva-ana"), voice, inputs(tarRunner([], []), base), (progress) =>
+      shares.push(progress.receivedBytes / progress.totalBytes),
+    );
+    const files = speechVoiceFiles(join(home, "eva-ana"), voice);
+    expect(readFileSync(files.model, "utf8")).toBe("a pretend whisper model");
+    expect(readFileSync(files.config, "utf8")).toBe("a pretend whisper model");
+    expect(shares.at(-1)).toBe(1);
+    expect(shares.every((share, index) => index === 0 || share >= (shares[index - 1] ?? 0))).toBe(true);
+  });
+
+  test("a voice that does not match its checksum saves neither file", async () => {
+    const base = serve();
+    const voice = findSpeechVoice("es_ES-davefx-medium");
+    if (voice === null) throw new Error("The list has no Spanish voice.");
+    const wrong = await caught(
+      installSpeechVoice(join(home, "eva-ana"), voice, {
+        ...inputs(tarRunner([], []), base),
+        speechVoiceSha256: "0".repeat(64),
+      }),
+    );
+    expect(String(wrong)).toContain("Eva could not install the voice");
+    expect(readdirSync(speechVoiceFolder(join(home, "eva-ana")))).toEqual([]);
   });
 
   test("a new install replaces an old copy", async () => {

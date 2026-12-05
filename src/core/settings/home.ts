@@ -18,6 +18,7 @@ import {
   defaultReadAloud,
   maxReadAloudSpeed,
   minReadAloudSpeed,
+  readAloudEngines,
   readAloudScopes,
 } from "../../shared/read-aloud.ts";
 
@@ -454,6 +455,7 @@ export const configSchema = z.object({
       autoRead: z.enum(autoReadChoices).default(defaultReadAloud.autoRead),
       /** Language codes, such as `es`. Empty: Eva's answer language, then the languages of the browser. */
       languages: z.array(z.string().min(1)).default([]),
+      engine: z.enum(readAloudEngines).default(defaultReadAloud.engine),
     })
     .default({ ...defaultReadAloud, languages: [] }),
   telegram: z
@@ -522,6 +524,14 @@ export const configSchema = z.object({
       ffmpegExecutable: "ffmpeg",
       language: null,
     }),
+  /** Read aloud with Piper on this machine (#1253). The voice files are on the machine, so the choice is too. */
+  speech: z
+    .object({
+      piperExecutable: z.string().min(1).default("piper"),
+      /** The chosen voice of each language, such as `{ "es": "es_ES-davefx-medium" }`. Else the first on the disk. */
+      voices: z.record(z.string(), z.string()).default({}),
+    })
+    .default({ piperExecutable: "piper", voices: {} }),
   /**
    * The command that prints the data of the person's task app, for the widget input `eva-task-app`
    * (#1144), as a program and its arguments, with no shell. Null: no task app. It runs with Eva's

@@ -3,18 +3,31 @@ import { languageCodeOf, readAloudFrom, readAloudLanguages, readAloudSpeeds } fr
 
 describe("readAloudFrom", () => {
   test("keeps each good value", () => {
-    const settings = { speed: 1.25, scope: "turn" as const, autoRead: "always" as const, languages: ["es", "en"] };
+    const settings = {
+      speed: 1.25,
+      scope: "turn" as const,
+      autoRead: "always" as const,
+      languages: ["es", "en"],
+      engine: "local" as const,
+    };
     expect(readAloudFrom(settings)).toEqual(settings);
   });
 
   test("gives the default of each bad or missing value", () => {
-    expect(readAloudFrom({ speed: "fast", scope: 1, autoRead: "sometimes" })).toEqual({
+    expect(readAloudFrom({ speed: "fast", scope: 1, autoRead: "sometimes", engine: "cloud" })).toEqual({
       speed: 1,
       scope: "last",
       autoRead: "never",
       languages: [],
+      engine: "browser",
     });
-    expect(readAloudFrom("loud")).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: [] });
+    expect(readAloudFrom("loud")).toEqual({
+      speed: 1,
+      scope: "last",
+      autoRead: "never",
+      languages: [],
+      engine: "browser",
+    });
   });
 
   test("keeps each language code once, and leaves out a bad one", () => {
@@ -27,7 +40,7 @@ describe("readAloudFrom", () => {
 
 describe("keys of a newer Eva", () => {
   test("stay, so a save of an older Eva does not drop a choice that a newer one made", () => {
-    expect(readAloudFrom({ speed: 1, engine: "local" })).toMatchObject({ speed: 1, engine: "local" });
+    expect(readAloudFrom({ speed: 1, pitch: 2 })).toMatchObject({ speed: 1, pitch: 2 });
   });
 
   test("a language code in capitals is read as its usual form", () => {

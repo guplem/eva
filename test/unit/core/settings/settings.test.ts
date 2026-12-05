@@ -455,12 +455,24 @@ describe("the message suggestions of an empty chat (#1231)", () => {
 
 describe("the read aloud settings (#1252)", () => {
   test("the vault holds them: speed 1, the last message, no reading by itself, and the browser's languages", () => {
-    expect(defaultConfig.readAloud).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: [] });
+    expect(defaultConfig.readAloud).toEqual({
+      speed: 1,
+      scope: "last",
+      autoRead: "never",
+      languages: [],
+      engine: "browser",
+    });
     expect(isSharedSettingKey("readAloud.speed")).toBe(true);
   });
 
   test("a save writes them to the vault, and a load reads them back", () => {
-    const readAloud = { speed: 1.5, scope: "turn" as const, autoRead: "voiceNote" as const, languages: ["es", "en"] };
+    const readAloud = {
+      speed: 1.5,
+      scope: "turn" as const,
+      autoRead: "voiceNote" as const,
+      languages: ["es", "en"],
+      engine: "local" as const,
+    };
     saveSettings(paths, { ...defaultConfig, vaultPath: vault, readAloud });
     expect(readJson(vaultSettingsPath(vault))["readAloud"]).toEqual(readAloud);
     expect(loadSettings(paths).config.readAloud).toEqual(readAloud);
@@ -475,14 +487,20 @@ describe("the read aloud settings (#1252)", () => {
     const loaded = loadSettings(paths);
     expect(loaded.problem).toBeNull();
     expect(loaded.config.language).toBe("Spanish");
-    expect(loaded.config.readAloud).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: ["es"] });
+    expect(loaded.config.readAloud).toEqual({
+      speed: 1,
+      scope: "last",
+      autoRead: "never",
+      languages: ["es"],
+      engine: "browser",
+    });
   });
 
   test("a save keeps a read aloud key that a newer Eva wrote", () => {
     saveConfig(paths, { ...defaultConfig, vaultPath: vault });
-    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ readAloud: { speed: 1.5, engine: "local" } }));
+    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ readAloud: { speed: 1.5, pitch: 2 } }));
     saveSettings(paths, loadSettings(paths).config);
-    expect(readJson(vaultSettingsPath(vault))["readAloud"]).toMatchObject({ speed: 1.5, engine: "local" });
+    expect(readJson(vaultSettingsPath(vault))["readAloud"]).toMatchObject({ speed: 1.5, pitch: 2 });
   });
 
   test("a change refuses a speed out of range", () => {

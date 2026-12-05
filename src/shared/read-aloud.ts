@@ -1,5 +1,5 @@
 /**
- * The settings of read aloud (#1252). The vault holds them, so every device reads at the same speed.
+ * The settings of read aloud (#1252). The vault holds them, so every device reads at the same speed and with the same engine.
  * The voice stays in each browser: each device has other voices.
  */
 
@@ -15,6 +15,10 @@ export type ReadAloudScope = (typeof readAloudScopes)[number];
 /** When Eva reads a new answer by herself. `voiceNote`: after a message that came from a voice note. */
 export const autoReadChoices = ["never", "voiceNote", "always"] as const;
 export type AutoRead = (typeof autoReadChoices)[number];
+
+/** `browser`: the voice of each device. `local`: Piper on Eva's computer (#1253). */
+export const readAloudEngines = ["browser", "local"] as const;
+export type ReadAloudEngine = (typeof readAloudEngines)[number];
 
 /** The languages whose words the page knows, so it can tell them apart. */
 export const readAloudLanguages = [
@@ -51,9 +55,16 @@ export interface ReadAloudSettings {
   readonly autoRead: AutoRead;
   /** Language codes, such as `es`. Empty: Eva's answer language, then the languages of the browser. */
   readonly languages: readonly string[];
+  readonly engine: ReadAloudEngine;
 }
 
-export const defaultReadAloud: ReadAloudSettings = { speed: 1, scope: "last", autoRead: "never", languages: [] };
+export const defaultReadAloud: ReadAloudSettings = {
+  speed: 1,
+  scope: "last",
+  autoRead: "never",
+  languages: [],
+  engine: "browser",
+};
 
 /** A language code, such as `es` or `pt-BR`. */
 const languageCodePattern = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
@@ -84,6 +95,7 @@ export function readAloudFrom(value: unknown): ReadAloudSettings {
           .filter((code) => languageCodePattern.test(code)),
       ),
     ],
+    engine: oneOf(readAloudEngines, saved["engine"]) ?? defaultReadAloud.engine,
   };
 }
 

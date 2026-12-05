@@ -131,14 +131,16 @@ describe("SpeechVoiceChooser", () => {
     expect(chooser.choose("../../etc").ok).toBe(false);
   });
 
-  test("deletes both files of a voice, and forgets it as the choice of its language", () => {
-    const { chooser, saved } = setup();
+  test("deletes both files of a voice, and its language then reads with its other voice", () => {
+    const { chooser } = setup();
     placeVoice("es_ES-davefx-medium");
+    placeVoice("es_MX-claude-high");
     chooser.choose("es_ES-davefx-medium");
     expect(chooser.remove("es_ES-davefx-medium").ok).toBe(true);
     const files = speechVoiceFiles(home, { id: "es_ES-davefx-medium" } as SpeechVoice);
     expect(existsSync(files.model) || existsSync(files.config)).toBe(false);
-    expect(saved.at(-1)).toEqual({});
+    expect(chooser.voiceFor("es")?.id).toBe("es_MX-claude-high");
+    expect(chooser.list().voices.find((voice) => voice.id === "es_ES-davefx-medium")?.inUse).toBe(false);
     expect(chooser.remove("es_ES-davefx-medium").ok).toBe(false);
   });
 

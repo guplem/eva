@@ -2184,6 +2184,7 @@ describe("describeStatusLines", () => {
     setupMissing: 0,
     chatBlocker: null,
     voiceNotes: false,
+    readAloudLocal: false,
     format: { clock: null, weekStart: null, units: null, language: null },
     lifePlaces: defaultLifePlaces,
   };

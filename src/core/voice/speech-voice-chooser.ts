@@ -134,11 +134,7 @@ export class SpeechVoiceChooser {
         return { ok: false, message: "The system still uses the file. Try again in a moment." };
       throw error;
     }
-    const chosen = this.options.chosen();
-    if (chosen[voice.language] === voice.id)
-      this.options.saveChosen(
-        Object.fromEntries(Object.entries(chosen).filter(([language]) => language !== voice.language)),
-      );
+    // The choice stays: a language whose chosen voice is gone reads with its first voice on the disk.
     return { ok: true, message: `Deleted the voice ${voice.name}.` };
   }
 

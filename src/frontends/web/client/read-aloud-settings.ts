@@ -5,6 +5,8 @@
 import { defaultReadAloud, readAloudFrom, type AutoRead, type ReadAloudSettings } from "../../../shared/read-aloud.ts";
 
 let settings: ReadAloudSettings = defaultReadAloud;
+/** Eva's answer language, such as "Spanish": the first language to read when the person chose none. */
+let answerLanguage: string | null = null;
 const listeners = new Set<() => void>();
 /** The last message that this page sent: its chat, and whether it held text from a voice note. */
 export interface SentMessage {
@@ -19,6 +21,10 @@ export function readAloudSettings(): ReadAloudSettings {
   return settings;
 }
 
+export function readAloudAnswerLanguage(): string | null {
+  return answerLanguage;
+}
+
 export function subscribeReadAloudSettings(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -31,10 +37,14 @@ export function setReadAloudSettings(next: ReadAloudSettings): void {
 
 /** Takes the settings of the core. A failed load keeps the ones that the page has. */
 export async function loadReadAloudSettings(
-  fetchSettings: () => Promise<{ readonly config: { readonly readAloud?: unknown } }>,
+  fetchSettings: () => Promise<{
+    readonly config: { readonly readAloud?: unknown; readonly language?: string | null };
+  }>,
 ): Promise<void> {
   try {
-    setReadAloudSettings(readAloudFrom((await fetchSettings()).config.readAloud));
+    const { config } = await fetchSettings();
+    answerLanguage = config.language ?? null;
+    setReadAloudSettings(readAloudFrom(config.readAloud));
   } catch {
     // The page reads with the settings that it has, and the next load tries again.
   }

@@ -44,7 +44,7 @@ export interface ReadAloudSettings {
   readonly speed: number;
   readonly scope: ReadAloudScope;
   readonly autoRead: AutoRead;
-  /** Language codes, such as `es`. Empty: the languages of the browser. */
+  /** Language codes, such as `es`. Empty: Eva's answer language, then the languages of the browser. */
   readonly languages: readonly string[];
 }
 

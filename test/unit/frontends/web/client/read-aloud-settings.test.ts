@@ -5,6 +5,7 @@ import {
   loadReadAloudSettings,
   lastSent,
   noteSent,
+  readAloudAnswerLanguage,
   readAloudSettings,
   setReadAloudSettings,
   subscribeReadAloudSettings,
@@ -46,7 +47,10 @@ describe("the settings of this page", () => {
     expect(readAloudSettings()).toEqual(defaultReadAloud);
     let calls = 0;
     const unsubscribe = subscribeReadAloudSettings(() => (calls += 1));
-    await loadReadAloudSettings(() => Promise.resolve({ config: { readAloud: { speed: 1.5, scope: "turn" } } }));
+    await loadReadAloudSettings(() =>
+      Promise.resolve({ config: { language: "Spanish", readAloud: { speed: 1.5, scope: "turn" } } }),
+    );
+    expect(readAloudAnswerLanguage()).toBe("Spanish");
     expect(readAloudSettings()).toMatchObject({ speed: 1.5, scope: "turn", autoRead: "never" });
     setReadAloudSettings({ ...defaultReadAloud, autoRead: "always" });
     expect(readAloudSettings().autoRead).toBe("always");

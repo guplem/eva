@@ -2,7 +2,7 @@
  * The text of a reading (#1252): its words, its language and its parts. The browser speaks one part at a time, so
  * speech starts at once, and each paragraph can have its own language.
  */
-import { readAloudLanguages } from "../../../shared/read-aloud.ts";
+import { languageCodeOf, readAloudLanguages } from "../../../shared/read-aloud.ts";
 
 /** A word, by its place in the text of the reading. */
 export interface ReadingWord {
@@ -96,12 +96,22 @@ export function detectLanguage(text: string, languages: readonly string[]): stri
   return best;
 }
 
-/** The chosen languages, or the known languages of the browser, or English. */
-export function languagesToRead(chosen: readonly string[], browserLanguages: readonly string[]): readonly string[] {
+/**
+ * The chosen languages. With none chosen: Eva's answer language first, so a phone in English reads a Spanish answer
+ * with a Spanish voice, then the known languages of the browser, or English.
+ */
+export function languagesToRead(
+  chosen: readonly string[],
+  answerLanguage: string | null,
+  browserLanguages: readonly string[],
+): readonly string[] {
   if (chosen.length > 0) return chosen;
   const known = new Set<string>(readAloudLanguages.map((language) => language.code));
-  const fromBrowser = [...new Set(browserLanguages.map(baseLanguage))].filter((code) => known.has(code));
-  return fromBrowser.length > 0 ? fromBrowser : ["en"];
+  const answerCode = languageCodeOf(answerLanguage);
+  const found = [
+    ...new Set([...(answerCode === null ? [] : [answerCode]), ...browserLanguages.map(baseLanguage)]),
+  ].filter((code) => known.has(code));
+  return found.length > 0 ? found : ["en"];
 }
 
 /** `pt-BR` gives `pt`. */

@@ -59,7 +59,7 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
     setReadAloudSettings(merged);
     void context.saveNow({ readAloud: merged });
   };
-  const languages = languagesToRead(settings.languages, navigator.languages);
+  const languages = languagesToRead(settings.languages, context.settings.config.language, navigator.languages);
   // A speed that a hand edit of the vault file saved gets its own chip, so a chip always shows the speed in use.
   const speedChoices = [...new Set<number>([...readAloudSpeeds, settings.speed])]
     .sort((first, second) => first - second)
@@ -96,7 +96,7 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
         choices={languageChoices}
         hint={
           settings.languages.length === 0
-            ? `None chosen: Eva uses the languages of this browser (${languages.map(languageName).join(", ")}).`
+            ? `None chosen: Eva uses her answer language and the languages of this browser (${languages.map(languageName).join(", ")}).`
             : "Eva finds the language of each paragraph among these."
         }
         onChange={(chosen) => change({ languages: chosen })}

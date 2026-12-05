@@ -7,7 +7,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
 import { Icon } from "./icons.tsx";
 import { ReadAloudPlayer, type PlayerState, type Speech } from "./read-aloud-player.ts";
-import { autoReads, lastSent, readAloudSettings, subscribeReadAloudSettings } from "./read-aloud-settings.ts";
+import {
+  autoReads,
+  lastSent,
+  readAloudAnswerLanguage,
+  readAloudSettings,
+  subscribeReadAloudSettings,
+} from "./read-aloud-settings.ts";
 import { languagesToRead, paragraphJoint, readingOf, readingTimeMs, type Reading } from "./read-aloud-text.ts";
 import { readChosenVoices, voiceFor, type VoiceInfo } from "./read-aloud-voices.ts";
 import { recordingTime } from "./voice-notes.ts";
@@ -182,7 +188,7 @@ function readingOfAnswer(body: Element, earlier: readonly string[]): Reading {
   roots.push(body);
   const { paragraphs, found } = paragraphsOf(roots);
   places = found;
-  return readingOf(paragraphs, languagesToRead(settings.languages, navigator.languages));
+  return readingOf(paragraphs, languagesToRead(settings.languages, readAloudAnswerLanguage(), navigator.languages));
 }
 
 /** A DOM range for the text between two places of the reading, or null. */

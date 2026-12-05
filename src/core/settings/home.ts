@@ -452,7 +452,7 @@ export const configSchema = z.object({
       speed: z.number().min(minReadAloudSpeed).max(maxReadAloudSpeed).default(defaultReadAloud.speed),
       scope: z.enum(readAloudScopes).default(defaultReadAloud.scope),
       autoRead: z.enum(autoReadChoices).default(defaultReadAloud.autoRead),
-      /** Language codes, such as `es`. Empty: the languages of the browser. */
+      /** Language codes, such as `es`. Empty: Eva's answer language, then the languages of the browser. */
       languages: z.array(z.string().min(1)).default([]),
     })
     .default({ ...defaultReadAloud, languages: [] }),

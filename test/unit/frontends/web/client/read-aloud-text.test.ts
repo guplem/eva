@@ -36,12 +36,17 @@ describe("detectLanguage", () => {
 
 describe("languagesToRead", () => {
   test("uses the chosen languages first", () => {
-    expect(languagesToRead(["ca", "es"], ["en-US"])).toEqual(["ca", "es"]);
+    expect(languagesToRead(["ca", "es"], "French", ["en-US"])).toEqual(["ca", "es"]);
   });
 
-  test("with none chosen, uses the known languages of the browser, then English", () => {
-    expect(languagesToRead([], ["es-ES", "es", "ja", "en-GB"])).toEqual(["es", "en"]);
-    expect(languagesToRead([], ["ja"])).toEqual(["en"]);
+  test("with none chosen, uses Eva's answer language, then the known languages of the browser", () => {
+    expect(languagesToRead([], "Spanish", ["en-US"])).toEqual(["es", "en"]);
+    expect(languagesToRead([], "español", ["es-ES", "en"])).toEqual(["es", "en"]);
+  });
+
+  test("with no known answer language, uses the known languages of the browser, then English", () => {
+    expect(languagesToRead([], null, ["es-ES", "es", "ja", "en-GB"])).toEqual(["es", "en"]);
+    expect(languagesToRead([], "Japanese", ["ja"])).toEqual(["en"]);
   });
 });
 

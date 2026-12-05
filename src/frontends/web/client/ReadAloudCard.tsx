@@ -53,6 +53,12 @@ function languageName(code: string): string {
 
 export function ReadAloudCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const [settings, setSettings] = useState<ReadAloudSettings>(() => readAloudFrom(context.settings.config.readAloud));
+  // The settings can load again while the page is open, such as after a change on another device. A key would draw
+  // the card again at each save and lose the sample text, so the card takes the saved settings when they change.
+  const saved = JSON.stringify(context.settings.config.readAloud);
+  useEffect(() => {
+    setSettings(readAloudFrom(JSON.parse(saved)));
+  }, [saved]);
   const change = (next: Partial<ReadAloudSettings>): void => {
     const merged = { ...settings, ...next };
     setSettings(merged);

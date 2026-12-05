@@ -303,7 +303,8 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - The agent steps fold into one line that shows the last step.
 - While Eva works, the send button becomes Stop, at the same place.
 - The context is a ring.
-- Retry, Fork and Copy show under each answer, with no menu.
+- Retry, Fork, Copy and Read aloud show under each answer, with no menu.
+- While Eva reads an answer aloud (#1252), a bar sits at the bottom of its bubble, under a `--line` border: play or pause, the time, the shared range slider, the speed and close. The word that she says has `--soft` behind it, in `--soft-ink`.
 - The background tasks of an answer show at the right end of that row. They are information, not an action. A check shows when they all ended.
 - A page of an answer (#1129) shows under its text, at the full width of the bubble and 320 px high, with a `--line` border, the 14 px radius and `--bg` behind it. The corner button opens full screen, as for a widget. A page that Eva cannot show is a `--chip` note with an info icon.
 - A row under the page holds Save and Pin as small ghost pills, outside the frame, so they never cover the page (#1130). Save reads "Save to files". A saved page shows a check and "Saved to files" in `--ok`, and its menu shows it in Files (#1235). A page in the notes shows "In your notes" in `--ok`, as a link to the note in Files. A pinned page shows "Pinned" on `--soft`. On a phone, a pinned page is a `--soft` pill bar above the message box, with its name, a full-screen icon and an unpin button.

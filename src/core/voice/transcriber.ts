@@ -62,7 +62,7 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
   const tools = options.tools();
   // A new instance has no state folder until it saves its first file.
   mkdirSync(options.temporaryRoot, { recursive: true });
-  removeLeftAudio(options.temporaryRoot);
+  removeLeftAudio(options.temporaryRoot, "voice-");
   const folder = mkdtempSync(join(options.temporaryRoot, "voice-"));
   try {
     const input = join(folder, "note.ogg");
@@ -98,7 +98,7 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
       throw failure("whisper-cli", "whisper could not transcribe the voice note", result.stderr);
     return result.stdout.replace(nonSpeechPattern, " ").replace(/\s+/g, " ").trim();
   } finally {
-    await removeNoteFolder(folder);
+    await removeAudioFolder(folder);
   }
 }
 
@@ -119,7 +119,7 @@ const removeRetryDelayMs = 200;
  * stopped can still hold a file for a moment, so the delete tries again. Bun ignores the
  * `maxRetries` option of `rmSync`, and a wait inside it would block the event loop.
  */
-async function removeNoteFolder(folder: string): Promise<void> {
+export async function removeAudioFolder(folder: string): Promise<void> {
   for (let attempt = 1; attempt <= removeTries; attempt += 1) {
     if (removeFolder(folder)) return;
     if (attempt < removeTries) await Bun.sleep(removeRetryDelayMs);
@@ -138,21 +138,21 @@ function removeFolder(folder: string): boolean {
 }
 
 /**
- * One note runs at a time, so every voice folder that exists now is left from an earlier note.
- * One try each: a folder that is still busy goes at a later note.
+ * One note runs at a time, so every voice folder that exists now is left from an earlier note. Read aloud
+ * runs one part at a time too, in folders of its own prefix. One try each: a folder that is still busy goes later.
  */
-function removeLeftAudio(root: string): void {
+export function removeLeftAudio(root: string, prefix: "voice-" | "speech-"): void {
   let names: string[];
   try {
     names = readdirSync(root);
   } catch {
     return;
   }
-  for (const name of names) if (name.startsWith("voice-")) removeFolder(join(root, name));
+  for (const name of names) if (name.startsWith(prefix)) removeFolder(join(root, name));
 }
 
 /** The program's own last line says why it failed, so the person can act without a terminal. */
-function failure(program: string, summary: string, stderr: string): EvaError {
+export function failure(program: string, summary: string, stderr: string): EvaError {
   const help = missingLibraryHelp(program, stderr);
   if (help !== null) return new EvaError("process_failed", help);
   const lastLine = stderr

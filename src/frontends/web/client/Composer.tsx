@@ -65,6 +65,7 @@ import { UnsentTexts } from "./unsent-texts.ts";
 import { clearTextSource, onTextSource, takeFocusAsk, textSourceOf } from "./text-sources.ts";
 import { settingsHash } from "./settings-routes.ts";
 import { recordingTime, recordingType, withHeardText } from "./voice-notes.ts";
+import { noteSentByVoice } from "./read-aloud-settings.ts";
 import { goTo } from "./back-layers.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
@@ -218,11 +219,14 @@ export function Composer({
   const cameraPicker = useRef<HTMLInputElement>(null);
   const photoPicker = useRef<HTMLInputElement>(null);
   const heardText = useRef(false);
+  /** True when the text of the box holds words from a voice note, so read aloud can answer aloud. */
+  const voiceInBox = useRef(false);
   // The box can show another chat when Eva hears the note, so the text goes to the chat of the newest render.
   const hear = useRef((_heard: string): void => undefined);
   hear.current = (heard) => {
     setText(withHeardText(typed.current, heard));
     heardText.current = true;
+    voiceInBox.current = true;
   };
   const voice = useVoiceNote((heard) => hear.current(heard));
 
@@ -244,6 +248,7 @@ export function Composer({
     actionRun.current += 1;
     caret.current = null;
     touched.current = false;
+    voiceInBox.current = false;
     setRewriting(null);
     setUndoText(null);
     // The large editor belongs to the old chat's text.
@@ -307,6 +312,8 @@ export function Composer({
     // The picture of the box is taken before it clears, so the morph starts from what the person saw (#943).
     const morph = shell.current === null ? null : startSendMorph(shell.current);
     playCue("send");
+    noteSentByVoice(voiceInBox.current);
+    voiceInBox.current = false;
     setSending(true);
     setText("");
     setUndoText(null);
@@ -1076,7 +1083,7 @@ function EffortSlider({
       {/* The slider is never disabled while it saves: a disabled slider drops the drag and the focus. */}
       <input
         ref={input}
-        className="effort-slider"
+        className="range-slider"
         type="range"
         min={0}
         max={effortLevels.length - 1}

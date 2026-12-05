@@ -1,0 +1,304 @@
+/**
+ * Read aloud (#1252): a button in the actions of an answer, and a bar at the bottom of its bubble. The browser's
+ * voice speaks the answer one part at a time. The bar shows the place, and a drag moves the reading. The word that
+ * the voice says shows highlighted, with the CSS Custom Highlight API, so the rendered answer stays as it is.
+ */
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement } from "react";
+import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
+import { Icon } from "./icons.tsx";
+import { ReadAloudPlayer, type PlayerState, type Speech } from "./read-aloud-player.ts";
+import { autoReads, readAloudSettings, sentByVoice, subscribeReadAloudSettings } from "./read-aloud-settings.ts";
+import { languagesToRead, paragraphJoint, readingOf, readingTimeMs, type Reading } from "./read-aloud-text.ts";
+import { readChosenVoices, voiceFor, type VoiceInfo } from "./read-aloud-voices.ts";
+import { recordingTime } from "./voice-notes.ts";
+import { toWebHtml } from "./web-format.ts";
+
+/** True when this browser can speak. */
+export function canReadAloud(): boolean {
+  return typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+}
+
+/** The voices of this browser. Chrome lists them only after `voiceschanged`. */
+export function browserVoices(): VoiceInfo[] {
+  if (!canReadAloud()) return [];
+  return speechSynthesis.getVoices().map((voice) => ({
+    id: voice.voiceURI,
+    name: voice.name,
+    lang: voice.lang,
+    local: voice.localService,
+    isDefault: voice.default,
+  }));
+}
+
+export function useBrowserVoices(): readonly VoiceInfo[] {
+  const [voices, setVoices] = useState<readonly VoiceInfo[]>(browserVoices);
+  useEffect(() => {
+    if (!canReadAloud()) return;
+    const update = (): void => setVoices(browserVoices());
+    speechSynthesis.addEventListener("voiceschanged", update);
+    update();
+    return () => speechSynthesis.removeEventListener("voiceschanged", update);
+  }, []);
+  return voices;
+}
+
+/** The browser's `speechSynthesis` behind the speech seam of the player. */
+const browserSpeech: Speech = {
+  speak(part) {
+    const utterance = new SpeechSynthesisUtterance(part.text);
+    utterance.lang = part.language;
+    utterance.rate = part.rate;
+    const voice = speechSynthesis.getVoices().find((candidate) => candidate.voiceURI === part.voiceId);
+    if (voice !== undefined) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    }
+    utterance.onboundary = (event) => {
+      if (event.name === "word") part.onWord(event.charIndex);
+    };
+    utterance.onend = () => part.onEnd();
+    utterance.onerror = (event) => part.onError(event.error);
+    speechSynthesis.speak(utterance);
+  },
+  cancel() {
+    if (canReadAloud()) speechSynthesis.cancel();
+  },
+};
+
+/** One player for the whole page: a new reading stops the old one. */
+const player = new ReadAloudPlayer(browserSpeech, (language) => {
+  return voiceFor(browserVoices(), language, readChosenVoices())?.id ?? null;
+});
+
+/** Speaks a sample text, for the voice test in Settings. */
+export function readSample(text: string, languages: readonly string[], speed: number): void {
+  places = [];
+  player.start("sample", readingOf(text.split(/\n\s*\n/), languages), speed);
+}
+
+export function stopReading(): void {
+  player.stop();
+}
+
+function usePlayer(): PlayerState {
+  return useSyncExternalStore(
+    (listener) => player.subscribe(listener),
+    () => player.state,
+  );
+}
+
+function useSettings(): ReturnType<typeof readAloudSettings> {
+  return useSyncExternalStore(subscribeReadAloudSettings, readAloudSettings);
+}
+
+/** A text node, by its place in the text of the reading. */
+interface TextPlace {
+  readonly node: Text;
+  readonly start: number;
+}
+
+/** The text nodes of the reading on the page, so a word becomes a range to highlight. */
+let places: readonly TextPlace[] = [];
+
+/** Elements whose text is not read: code, and the buttons that the page adds. */
+const unreadSelector = "pre, .code-box, button, [aria-hidden='true']";
+const blockSelector = "p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, div";
+
+/** The paragraphs of some rendered answers, with the place of each text node in the joined text. */
+function paragraphsOf(roots: readonly Element[]): { paragraphs: string[]; found: TextPlace[] } {
+  const paragraphs: string[] = [];
+  const found: TextPlace[] = [];
+  let offset = 0;
+  let current = "";
+  let block: Element | null = null;
+  const close = (): void => {
+    if (current.trim() === "") return;
+    paragraphs.push(current);
+    offset += current.length + paragraphJoint.length;
+    current = "";
+  };
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (parent?.closest(unreadSelector) !== null || !(node instanceof Text)) continue;
+      const nodeBlock = parent.closest(blockSelector) ?? root;
+      if (nodeBlock !== block) {
+        close();
+        block = nodeBlock;
+      }
+      // A text node of only space between two blocks adds nothing.
+      if (current === "" && node.data.trim() === "") continue;
+      found.push({ node, start: offset + current.length });
+      current += node.data;
+    }
+    close();
+    block = null;
+  }
+  return { paragraphs, found };
+}
+
+/** The reading of an answer: the earlier messages first when the scope is the whole turn. */
+function readingOfAnswer(body: Element, earlier: readonly string[]): Reading {
+  const settings = readAloudSettings();
+  const roots: Element[] = [];
+  if (settings.scope === "turn") {
+    for (const text of earlier) {
+      // Off the page: the step list folds these messages, so their words have no highlight.
+      const element = document.createElement("div");
+      element.innerHTML = toWebHtml(text);
+      roots.push(element);
+    }
+  }
+  roots.push(body);
+  const { paragraphs, found } = paragraphsOf(roots);
+  places = found;
+  return readingOf(paragraphs, languagesToRead(settings.languages, navigator.languages));
+}
+
+/** A DOM range for the text between two places of the reading, or null. */
+function rangeOf(start: number, end: number): Range | null {
+  const at = (place: number): { node: Text; offset: number } | null => {
+    const found = places.findLast((candidate) => candidate.start <= place);
+    if (found === undefined) return null;
+    return { node: found.node, offset: Math.min(place - found.start, found.node.length) };
+  };
+  const from = at(start);
+  const to = at(end);
+  if (from === null || to === null || !from.node.isConnected) return null;
+  const range = document.createRange();
+  range.setStart(from.node, from.offset);
+  range.setEnd(to.node, to.offset);
+  return range;
+}
+
+const highlightName = "eva-read-aloud";
+
+/** Marks the word that the voice says, where the browser has the Custom Highlight API. */
+function highlightWord(state: PlayerState): void {
+  if (typeof CSS === "undefined" || !("highlights" in CSS)) return;
+  const word = state.reading?.words[state.word];
+  const range = word === undefined || state.id === null ? null : rangeOf(word.start, word.end);
+  if (range === null) CSS.highlights.delete(highlightName);
+  else CSS.highlights.set(highlightName, new Highlight(range));
+}
+
+player.subscribe(() => highlightWord(player.state));
+
+/** The answer body of the bubble that holds an element. */
+function answerBodyNear(element: Element | null): Element | null {
+  return element?.closest(".message")?.querySelector(":scope > .answer-body") ?? null;
+}
+
+/**
+ * The Read aloud button of an answer. A new answer in this page can start to read by itself, by the settings.
+ */
+export function ReadAloudButton({
+  readId,
+  earlier,
+  isNew,
+}: {
+  /** The answer, such as its turn key. */
+  readonly readId: string;
+  /** The earlier messages of the turn, as Markdown. */
+  readonly earlier: readonly string[];
+  /** True when the answer just came in this page, so it can start to read by itself. */
+  readonly isNew: boolean;
+}): ReactElement | null {
+  const button = useRef<HTMLButtonElement>(null);
+  const state = usePlayer();
+  const reading = state.id === readId;
+  const start = (): void => {
+    const body = answerBodyNear(button.current);
+    if (body === null) return;
+    player.start(readId, readingOfAnswer(body, earlier), readAloudSettings().speed);
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+  // A reading of an answer that left the page would go on with no bar to stop it.
+  useEffect(
+    () => () => {
+      if (player.state.id === readId) player.stop();
+    },
+    [readId],
+  );
+  useEffect(() => {
+    if (!isNew || !canReadAloud()) return;
+    const { autoRead } = readAloudSettings();
+    if (autoReads(autoRead, sentByVoice(), document.visibilityState === "visible")) startRef.current();
+  }, [isNew]);
+  if (!canReadAloud()) return null;
+  return (
+    <button
+      ref={button}
+      className="ghost"
+      aria-pressed={reading}
+      onClick={() => {
+        if (!reading) start();
+        else if (state.playing) player.pause();
+        else player.play();
+      }}
+    >
+      <Icon name={reading && state.playing ? "pause" : "speaker"} />
+      {reading ? (state.playing ? "Pause" : "Resume") : "Read aloud"}
+    </button>
+  );
+}
+
+/** The bar at the bottom of a bubble that the player reads: play or pause, the place, the speed, and close. */
+export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElement | null {
+  const state = usePlayer();
+  const settings = useSettings();
+  const reading = state.reading;
+  if (state.id !== readId || reading === null) return null;
+  const lastWord = Math.max(0, reading.words.length - 1);
+  const placeOf = (word: number): number => reading.words[word]?.start ?? 0;
+  const elapsed = readingTimeMs(placeOf(state.word), state.speed);
+  const total = readingTimeMs(reading.text.length, state.speed);
+  const speeds = [...new Set<number>([...readAloudSpeeds, settings.speed, state.speed])].sort((a, b) => a - b);
+  return (
+    <div className="read-aloud-bar" role="group" aria-label="Read aloud">
+      <button
+        className="ghost"
+        aria-label={state.playing ? "Pause" : "Play"}
+        onClick={() => (state.playing ? player.pause() : player.play())}
+      >
+        <Icon name={state.playing ? "pause" : "play"} />
+      </button>
+      <span className="read-aloud-time">{recordingTime(elapsed)}</span>
+      <input
+        className="range-slider"
+        type="range"
+        min={0}
+        max={lastWord}
+        step={1}
+        value={Math.min(state.word, lastWord)}
+        aria-label="Place in the answer"
+        aria-valuetext={`${recordingTime(elapsed)} of ${recordingTime(total)}`}
+        style={{ "--share": lastWord === 0 ? 0 : Math.min(state.word, lastWord) / lastWord } as CSSProperties}
+        onChange={(event) => player.seek(Number(event.target.value))}
+      />
+      <span className="read-aloud-time">{recordingTime(total)}</span>
+      <select
+        className="read-aloud-speed"
+        aria-label="Speed"
+        value={String(state.speed)}
+        onChange={(event) => player.setSpeed(Number(event.target.value))}
+      >
+        {speeds.map((speed) => (
+          <option key={speed} value={String(speed)}>
+            {`${String(speed)}×`}
+          </option>
+        ))}
+      </select>
+      <button className="ghost" aria-label="Close" onClick={() => player.stop()}>
+        <Icon name="x" />
+      </button>
+      {state.problem !== null && (
+        <span className="read-aloud-problem" role="status">
+          <Icon name="alert" /> The voice stopped: {state.problem}
+        </span>
+      )}
+    </div>
+  );
+}

@@ -650,6 +650,22 @@ describe("models (lesson 41)", () => {
     });
   });
 
+  test("a new chat takes the defaults of its mode (#1261)", () => {
+    const manager = createManager(new FakeEngine(), {
+      chatDefaults: (mode) =>
+        mode === "project" ? { model: "opus", effort: "high" } : { model: "sonnet", effort: "low" },
+    });
+    const input = { engine: "claude-code", startFolder: "/vault", source: "web" } as const;
+    expect(manager.createSession({ ...input, mode: "assistant" })).toMatchObject({
+      modelAlias: "sonnet",
+      effort: "low",
+    });
+    expect(manager.createSession({ ...input, mode: "project", startFolder: "/clone" })).toMatchObject({
+      modelAlias: "opus",
+      effort: "high",
+    });
+  });
+
   test("Claude Code's Fast model gets no effort level, and the chat keeps its choice (#550)", async () => {
     const engine = new FakeEngine();
     const manager = createManager(engine);

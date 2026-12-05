@@ -171,8 +171,8 @@ export interface SessionManagerOptions {
    */
   readonly nameChat?: (turn: FirstTurn) => Promise<string | null>;
   readonly engines: readonly EnginePort[];
-  /** The model and the effort of a new chat that names none, read at each new chat. Default: Smart, Medium. */
-  readonly chatDefaults?: () => ChatDefaults;
+  /** The model and the effort of a new chat of a mode that names none, read at each new chat. Default: Smart, Medium. */
+  readonly chatDefaults?: (mode: SessionMode) => ChatDefaults;
   /** The level of each outward action, read at each tool call. Default: every level on Ask. */
   readonly outwardActionLevels?: () => OutwardActionLevels;
   readonly store: SessionStore;
@@ -366,7 +366,7 @@ export class SessionManager {
   }
 
   createSession(input: NewSessionInput): SessionRecord {
-    const defaults = this.options.chatDefaults?.() ?? { model: "opus", effort: "medium" };
+    const defaults = this.options.chatDefaults?.(input.mode) ?? { model: "opus", effort: "medium" };
     const record: SessionRecord = {
       id: this.options.newId(),
       engineSessionId: this.options.newId(),

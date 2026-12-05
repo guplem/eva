@@ -6,7 +6,7 @@ import { googleClientIdProblem } from "./google/google-client.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort, McpServerSpec, WallRoots } from "../shared/engine-port.ts";
+import type { EngineName, EnginePort, McpServerSpec, SessionMode, WallRoots } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
 import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
@@ -174,7 +174,13 @@ import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
 import { StepExplainer } from "./sessions/step-explainer.ts";
 import { AssistantRules } from "./modes/assistant-rules.ts";
-import { assertPinnable, SessionManager, type AnswerTimeouts, type FirstTurn } from "./sessions/session-manager.ts";
+import {
+  assertPinnable,
+  SessionManager,
+  type AnswerTimeouts,
+  type ChatDefaults,
+  type FirstTurn,
+} from "./sessions/session-manager.ts";
 import { answersToUndo, refsStillNamed } from "./sessions/retry-undo.ts";
 import { ModelCalls, type ModelCallResult } from "./model-calls/model-calls.ts";
 import { ComposerMenu } from "./composer-menu/composer-menu.ts";
@@ -902,10 +908,7 @@ export class Eva {
     this.sessions = new SessionManager({
       ...(chatNamer === null ? {} : { nameChat: (turn: FirstTurn) => chatNamer.name(turn) }),
       engines: options.engines,
-      chatDefaults: () => ({
-        model: this.settings.config.engines.defaultModel,
-        effort: this.settings.config.engines.defaultEffort,
-      }),
+      chatDefaults: (mode) => this.chatDefaults(mode),
       outwardActionLevels: () => this.settings.config.outwardActions,
       store: new SessionStore(options.paths.sessions, {
         now: options.now,
@@ -2229,15 +2232,23 @@ export class Eva {
     return searchProjects(discoverProjects({ vaultPath, extraRoots: this.options.config.projectRoots }), query);
   }
 
+  /** The model and effort from Settings for a new chat of a mode, read at each call (#1261). */
+  chatDefaults(mode: SessionMode): ChatDefaults {
+    const engines = this.settings.config.engines;
+    return mode === "project"
+      ? { model: engines.projectDefaultModel, effort: engines.projectDefaultEffort }
+      : { model: engines.defaultModel, effort: engines.defaultEffort };
+  }
+
   /**
    * A scheduled run ended. The schedule's model fits its cheap check, but the person's reply is a
    * real conversation, so it gets the model and effort of a new chat (#1260).
    */
   private useChatDefaults(sessionId: string): void {
-    const { defaultModel, defaultEffort } = this.settings.config.engines;
     try {
-      if (this.sessions.get(sessionId).modelAlias !== defaultModel) this.sessions.setModel(sessionId, defaultModel);
-      this.sessions.setEffort(sessionId, defaultEffort);
+      const defaults = this.chatDefaults(this.sessions.get(sessionId).mode);
+      if (this.sessions.get(sessionId).modelAlias !== defaults.model) this.sessions.setModel(sessionId, defaults.model);
+      this.sessions.setEffort(sessionId, defaults.effort);
     } catch (error) {
       // The chat is gone, or the person's reply already runs: it keeps the model it has.
       this.options.logger?.log("warn", "Eva could not give a scheduled chat the default model.", {

@@ -85,18 +85,14 @@ export class ReadAloudPlayer {
 
   play(): void {
     if (this.current.reading === null) return;
+    this.dragFromPlaying = null;
     this.speakFrom(this.current.finished ? 0 : this.current.word);
   }
 
   pause(): void {
     this.cancel();
+    this.dragFromPlaying = null;
     this.set({ playing: false });
-  }
-
-  /** Moves the place to a word. A playing reading goes on from there. */
-  seek(word: number): void {
-    if (this.current.playing) this.speakFrom(word);
-    else this.set({ word, finished: false });
   }
 
   /** Moves the place during a drag of the bar, with no speech: each step of a drag would restart the voice. */

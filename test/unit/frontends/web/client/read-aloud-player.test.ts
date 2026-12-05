@@ -55,10 +55,11 @@ describe("ReadAloudPlayer", () => {
     expect(reading.text.slice(reading.words[reader.state.word]?.start)).toStartWith("is ready");
   });
 
-  test("a seek speaks from the picked word, to the end of its part", () => {
+  test("a drop speaks from the picked word, to the end of its part", () => {
     const { player: reader, speech } = player();
     reader.start("answer-1", reading, 1);
-    reader.seek(2);
+    reader.drag(2);
+    reader.drop();
     expect(speech.last.text).toBe("is ready.");
     expect(reader.state.word).toBe(2);
     // The canceled part's error does not stop the new one.
@@ -100,7 +101,8 @@ describe("ReadAloudPlayer", () => {
   test("a word in the next part starts that part", () => {
     const { player: reader, speech } = player();
     reader.start("answer-1", reading, 1);
-    reader.seek(5);
+    reader.drag(5);
+    reader.drop();
     expect(speech.last.text).toBe("plan está listo.");
   });
 
@@ -110,7 +112,8 @@ describe("ReadAloudPlayer", () => {
     speech.last.onWord(4);
     reader.pause();
     expect(reader.state).toMatchObject({ playing: false, word: 1 });
-    reader.seek(3);
+    reader.drag(3);
+    reader.drop();
     expect(speech.spoken).toHaveLength(1);
     reader.play();
     expect(speech.last.text).toBe("ready.");
@@ -183,6 +186,20 @@ describe("ReadAloudPlayer", () => {
     reader.pause();
     reader.drop();
     expect(speech.spoken).toHaveLength(2);
+  });
+
+  test("play and pause end a drag that no pointer or key ended, as a screen reader moves a slider", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    reader.drag(2);
+    reader.pause();
+    reader.drop();
+    expect(speech.spoken).toHaveLength(1);
+    reader.drag(3);
+    reader.play();
+    reader.drop();
+    expect(speech.spoken).toHaveLength(2);
+    expect(speech.last.text).toBe("ready.");
   });
 
   test("a reading with no words does nothing", () => {

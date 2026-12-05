@@ -1,5 +1,5 @@
 /**
- * The personalize page: this browser's look, navigation, sounds and send keys, the person's rules for Eva, the widgets, then the location, the time
+ * The personalize page: this browser's look, navigation, sounds and send keys, read aloud, the person's rules for Eva, the widgets, then the location, the time
  * zone, the language and formats, the rules for chat names, and the message box menu. The text fields wait for Save; the choices of this browser
  * apply at once. Each item of the message box menu saves on its own.
  */
@@ -8,6 +8,7 @@ import { api, ApiError, type EvaStatus } from "./api.ts";
 import { AssistantRulesCard } from "./AssistantRulesCard.tsx";
 import { ChatSuggestionsCard } from "./ChatSuggestionsCard.tsx";
 import { ComposerMenuCard } from "./ComposerMenuCard.tsx";
+import { ReadAloudCard } from "./ReadAloudCard.tsx";
 import { LocationCard } from "./LocationCard.tsx";
 import { WidgetsCard } from "./WidgetsCard.tsx";
 import { readAppearance, saveAppearance, type Appearance } from "./appearance.ts";
@@ -114,6 +115,7 @@ export function PersonalizeSection({ context }: { readonly context: SettingsCont
       <CuesCard />
       <SendKeyCard />
       <SuggestedRepliesCard />
+      <ReadAloudCard context={context} />
       {/* A save gives a new list, so the form starts again from it. */}
       <ChatSuggestionsCard key={JSON.stringify(context.settings.config.chatSuggestions)} context={context} />
       <AssistantRulesCard context={context} />

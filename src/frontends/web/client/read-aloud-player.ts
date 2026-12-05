@@ -34,16 +34,27 @@ export interface PlayerState {
   readonly speed: number;
   /** Why the voice stopped, or null. */
   readonly problem: string | null;
+  /** True after the last part ended: play starts again from the first word. */
+  readonly finished: boolean;
 }
 
-const idle: PlayerState = { id: null, reading: null, word: 0, playing: false, speed: 1, problem: null };
+const idle: PlayerState = {
+  id: null,
+  reading: null,
+  word: 0,
+  playing: false,
+  speed: 1,
+  problem: null,
+  finished: false,
+};
+
+/** Errors that only stop the voice, such as a phone call or another tab that speaks: they pause the reading. */
+const interruptions: ReadonlySet<string> = new Set(["interrupted", "canceled"]);
 
 export class ReadAloudPlayer {
   private current: PlayerState = idle;
   /** The number of the newest run. A part of an older run is canceled, so its events change nothing. */
   private run = 0;
-  /** True after the last part ended, so play starts again from the first word. */
-  private ended = false;
   /** While the person drags the bar: null, or whether the reading played before the drag. */
   private dragFromPlaying: boolean | null = null;
   private readonly listeners = new Set<() => void>();
@@ -67,16 +78,14 @@ export class ReadAloudPlayer {
   /** Reads an answer from its first word. Another answer stops. */
   start(id: string, reading: Reading, speed: number): void {
     this.cancel();
-    this.ended = false;
-    this.set({ id, reading, word: 0, playing: false, speed, problem: null });
+    this.dragFromPlaying = null;
+    this.set({ id, reading, word: 0, playing: false, speed, problem: null, finished: false });
     this.speakFrom(0);
   }
 
   play(): void {
     if (this.current.reading === null) return;
-    const from = this.ended ? 0 : this.current.word;
-    this.ended = false;
-    this.speakFrom(from);
+    this.speakFrom(this.current.finished ? 0 : this.current.word);
   }
 
   pause(): void {
@@ -86,9 +95,8 @@ export class ReadAloudPlayer {
 
   /** Moves the place to a word. A playing reading goes on from there. */
   seek(word: number): void {
-    this.ended = false;
     if (this.current.playing) this.speakFrom(word);
-    else this.set({ word });
+    else this.set({ word, finished: false });
   }
 
   /** Moves the place during a drag of the bar, with no speech: each step of a drag would restart the voice. */
@@ -97,8 +105,7 @@ export class ReadAloudPlayer {
       this.dragFromPlaying = this.current.playing;
       if (this.current.playing) this.cancel();
     }
-    this.ended = false;
-    this.set({ word, playing: false });
+    this.set({ word, playing: false, finished: false });
   }
 
   /** Ends a drag. A reading that played goes on from the new place. */
@@ -115,6 +122,7 @@ export class ReadAloudPlayer {
 
   stop(): void {
     this.cancel();
+    this.dragFromPlaying = null;
     this.set(idle);
   }
 
@@ -133,7 +141,7 @@ export class ReadAloudPlayer {
     else this.cancel();
     const run = this.run;
     const start = Math.max(first.start, part.start);
-    this.set({ word: wordAt(reading.words, start), playing: true, problem: null });
+    this.set({ word: wordAt(reading.words, start), playing: true, problem: null, finished: false });
     this.speech.speak({
       text: reading.text.slice(start, part.end),
       language: part.language,
@@ -149,14 +157,13 @@ export class ReadAloudPlayer {
           this.speakFrom(next.firstWord, true);
           return;
         }
-        this.ended = true;
         this.run += 1;
-        this.set({ playing: false, word: Math.max(0, reading.words.length - 1) });
+        this.set({ playing: false, finished: true, word: Math.max(0, reading.words.length - 1) });
       },
       onError: (error) => {
         if (run !== this.run) return;
         this.run += 1;
-        this.set({ playing: false, problem: error });
+        this.set({ playing: false, problem: interruptions.has(error) ? null : error });
       },
     });
   }

@@ -157,6 +157,34 @@ describe("ReadAloudPlayer", () => {
     expect(reader.state).toMatchObject({ playing: false, problem: "synthesis-failed" });
   });
 
+  test("an interruption, such as a phone call, pauses the reading and names no problem", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    speech.last.onError("interrupted");
+    expect(reader.state).toMatchObject({ playing: false, problem: null });
+  });
+
+  test("says when the reading came to its end, until it plays again", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    expect(reader.state.finished).toBe(false);
+    speech.last.onEnd();
+    speech.last.onEnd();
+    expect(reader.state.finished).toBe(true);
+    reader.play();
+    expect(reader.state.finished).toBe(false);
+  });
+
+  test("a new start forgets a drag that the browser never ended", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    reader.drag(2);
+    reader.start("answer-2", reading, 1);
+    reader.pause();
+    reader.drop();
+    expect(speech.spoken).toHaveLength(2);
+  });
+
   test("a reading with no words does nothing", () => {
     const { player: reader, speech } = player();
     reader.start("answer-1", readingOf(["…"], ["en"]), 1);

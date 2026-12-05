@@ -61,6 +61,8 @@ const liveSettingKeys: readonly string[] = [
   "answerTimeouts",
   // The web app reads them at each open of an empty chat.
   "chatSuggestions",
+  // The web app reads them at each open of a chat.
+  "readAloud",
   // A new chat reads them at its first turn, and the web app with the status.
   "language",
   "units",

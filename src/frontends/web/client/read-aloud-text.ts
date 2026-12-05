@@ -31,13 +31,13 @@ export interface Reading {
 export const paragraphJoint = "\n\n";
 
 /**
- * About 200 characters is one or two sentences: the first part starts fast, and Chrome cuts an utterance after about
+ * About 160 characters is one or two sentences: the first part starts fast, and Chrome cuts an utterance after about
  * 15 seconds.
  */
-const partLength = 200;
+const partLength = 160;
 
 /** Letters and digits, with an inner apostrophe, dot, hyphen or Catalan middle dot: "l'any", "3.5", "col·legi". */
-const wordPattern = /[\p{L}\p{N}]+(?:['’.·-][\p{L}\p{N}]+)*/gu;
+const wordPattern = /[\p{L}\p{M}\p{N}]+(?:['’.·-][\p{L}\p{M}\p{N}]+)*/gu;
 
 /** The end of a sentence: its marks, any closing quote or bracket, then a space or the end. */
 const sentenceEndPattern = /[.!?…]+["'”’»)\]]*(?=\s|$)/g;
@@ -48,7 +48,7 @@ const commonWords: Readonly<Record<string, ReadonlySet<string>>> = {
     "the and is are of to in that it you for with this was have be on not your can will what i my we there here from they at or an has do does",
   ),
   es: words(
-    "el la los las de que y en un una es está están por para con no su lo se del al como pero más muy también hay ya este esta tu te yo puedes son",
+    "a o el la los las de que y en un una es está están por para con no su lo se del al como pero más muy también hay ya este esta tu te yo puedes son",
   ),
   ca: words(
     "el la els les de que i un una és està estan per amb no del al com però més molt també hi ja aquest aquesta són ho teu pots seu fer a",
@@ -72,20 +72,27 @@ function words(list: string): ReadonlySet<string> {
   return new Set(list.split(" "));
 }
 
-/** The chosen language with the most common words in the text, or null when it has none. A tie goes to the first. */
+/**
+ * The chosen language with the most common words in the text, or null when it has none. A word that n chosen
+ * languages share gives each of them 1/n, so "a" and "la" do not make Spanish read as Catalan. A tie goes to the first.
+ */
 export function detectLanguage(text: string, languages: readonly string[]): string | null {
-  const found = (text.toLowerCase().match(wordPattern) ?? []).filter((word) => word.length > 0);
-  let best: string | null = null;
-  let bestCount = 0;
-  for (const language of languages) {
-    const known = commonWords[baseLanguage(language)];
-    if (known === undefined) continue;
-    const count = found.filter((word) => known.has(word)).length;
-    if (count > bestCount) {
-      best = language;
-      bestCount = count;
-    }
+  const found = text.toLowerCase().match(wordPattern) ?? [];
+  const known = languages.map((language) => commonWords[baseLanguage(language)] ?? new Set<string>());
+  const scores = languages.map(() => 0);
+  for (const word of found) {
+    const holders = known.flatMap((words, index) => (words.has(word) ? [index] : []));
+    for (const index of holders) scores[index] = (scores[index] ?? 0) + 1 / holders.length;
   }
+  let best: string | null = null;
+  let bestScore = 0;
+  languages.forEach((language, index) => {
+    const score = scores[index] ?? 0;
+    if (score > bestScore) {
+      best = language;
+      bestScore = score;
+    }
+  });
   return best;
 }
 
@@ -145,13 +152,19 @@ function partsOfParagraph(paragraph: string): (readonly [number, number])[] {
   return parts.map(([from, to]) => [from, from + paragraph.slice(from, to).trimEnd().length] as const);
 }
 
-/** A sentence longer than a part, cut at the last space before the limit. */
+/**
+ * A sentence longer than a part, cut after the last space before the limit. A word longer than a part, such as a
+ * link, stays whole: a cut inside it would drop its end.
+ */
 function cutLong(paragraph: string, [start, end]: readonly [number, number]): [number, number][] {
   const pieces: [number, number][] = [];
   let from = start;
   while (end - from > partLength) {
-    const space = paragraph.lastIndexOf(" ", from + partLength);
-    const cut = space > from ? space + 1 : from + partLength;
+    const window = paragraph.slice(from, from + partLength + 1);
+    const lastSpace = window.search(/\s\S*$/);
+    const nextSpace = paragraph.slice(from + partLength).search(/\s/);
+    const cut = lastSpace > 0 ? from + lastSpace + 1 : nextSpace === -1 ? end : from + partLength + nextSpace + 1;
+    if (cut >= end) break;
     pieces.push([from, cut]);
     from = cut;
   }

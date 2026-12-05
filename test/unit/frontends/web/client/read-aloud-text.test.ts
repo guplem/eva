@@ -18,6 +18,12 @@ describe("detectLanguage", () => {
     expect(detectLanguage("Der Plan ist fertig und die Dateien sind im Ordner.", all)).toBe("de");
   });
 
+  test("a word that several languages share counts less than a word of one language", () => {
+    expect(detectLanguage("Voy a la casa de la playa", ["es", "ca"])).toBe("es");
+    expect(detectLanguage("Voy a ver a los niños", ["es", "pt"])).toBe("es");
+    expect(detectLanguage("Quiero ir a la playa o a la montaña", ["es", "ca", "pt"])).toBe("es");
+  });
+
   test("picks only among the chosen languages", () => {
     expect(detectLanguage("Le plan est prêt et les fichiers sont là.", ["en", "es"])).not.toBe("fr");
   });
@@ -72,6 +78,18 @@ describe("readingOf", () => {
     const texts = reading.parts.map((part) => reading.text.slice(part.start, part.end));
     expect(texts.every((text) => !text.startsWith("ord"))).toBe(true);
     expect(texts.join(" ")).toBe("word ".repeat(120).trim());
+  });
+
+  test("never drops the text of a long word, such as a link", () => {
+    const long = "x".repeat(450);
+    const reading = readingOf([`See ${long} now.`], ["en"]);
+    const spoken = reading.parts.map((part) => reading.text.slice(part.start, part.end)).join(" ");
+    expect(spoken).toBe(`See ${long} now.`);
+  });
+
+  test("keeps a word with an accent written as a combining mark whole", () => {
+    const reading = readingOf(["cafe\u0301 caliente"], ["es"]);
+    expect(reading.words).toHaveLength(2);
   });
 
   test("skips an empty paragraph", () => {

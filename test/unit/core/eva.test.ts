@@ -51,6 +51,31 @@ describe("Eva", () => {
     expect(engine.requests[0]?.prompt).toContain("\n\nLunch ideas?\n\n[A scheduled run.");
   });
 
+  test("a scheduled run uses the schedule's model, and the person's reply the default chat model (#1260)", async () => {
+    const engine = new FakeEngine();
+    sandbox.write(
+      vault,
+      ".eva/schedules.json",
+      JSON.stringify({
+        version: 1,
+        schedules: [{ id: "mail", name: "Mail", at: "12:45", prompt: "Any mail?", model: "haiku" }],
+      }),
+    );
+    const instance = start(engine);
+    instance.schedules?.subscribe(() => true);
+    await instance.schedules?.tick();
+    setClock(new Date("2026-10-14T10:45:00Z"));
+    await instance.schedules?.tick();
+    await waitFor(() => engine.requests.length === 1);
+    await instance.idle();
+    const [session] = instance.sessions.list();
+    if (session === undefined) throw new Error("The run made no chat.");
+    await waitFor(() => instance.sessions.get(session.id).modelAlias === "opus");
+    expect(instance.sessions.get(session.id)).toMatchObject({ modelAlias: "opus", effort: "medium" });
+    await instance.sessions.send(session.id, "Yes, draft the reminder.");
+    expect(engine.requests.map((request) => request.model)).toEqual(["haiku", "opus"]);
+  });
+
   test("a quiet scheduled run deletes its chat and sends nothing (#687)", async () => {
     const engine = new FakeEngine((request) => FakeEngine.answer(request, "[[quiet]]"));
     sandbox.write(

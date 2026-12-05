@@ -1210,7 +1210,10 @@ export class Eva {
               endRun: (sessionId, deliver) => {
                 scheduledRuns.delete(sessionId);
                 chatNotifications.endRun(sessionId, deliver);
-                if (deliver) return;
+                if (deliver) {
+                  this.useChatDefaults(sessionId);
+                  return;
+                }
                 // A quiet run leaves nothing behind. A chat that cannot go stays, and still sends nothing.
                 try {
                   this.sessions.delete(sessionId);
@@ -2224,6 +2227,24 @@ export class Eva {
     const vaultPath = this.options.config.vaultPath;
     if (vaultPath === null) return [];
     return searchProjects(discoverProjects({ vaultPath, extraRoots: this.options.config.projectRoots }), query);
+  }
+
+  /**
+   * A scheduled run ended. The schedule's model fits its cheap check, but the person's reply is a
+   * real conversation, so it gets the model and effort of a new chat (#1260).
+   */
+  private useChatDefaults(sessionId: string): void {
+    const { defaultModel, defaultEffort } = this.settings.config.engines;
+    try {
+      if (this.sessions.get(sessionId).modelAlias !== defaultModel) this.sessions.setModel(sessionId, defaultModel);
+      this.sessions.setEffort(sessionId, defaultEffort);
+    } catch (error) {
+      // The chat is gone, or the person's reply already runs: it keeps the model it has.
+      this.options.logger?.log("warn", "Eva could not give a scheduled chat the default model.", {
+        sessionId,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   createAssistantSession(input: NewChatInput): SessionRecord {

@@ -1106,11 +1106,13 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     }
     if (action === "model") {
       const { model } = z.object({ model: modelSchema }).parse(await request.json());
-      return json(eva.sessions.setModel(sessionId, model ?? eva.publicSettings().config.engines.defaultModel));
+      return json(eva.sessions.setModel(sessionId, model ?? eva.chatDefaults(eva.sessions.get(sessionId).mode).model));
     }
     if (action === "effort") {
       const { effort } = z.object({ effort: effortSchema }).parse(await request.json());
-      return json(eva.sessions.setEffort(sessionId, effort ?? eva.publicSettings().config.engines.defaultEffort));
+      return json(
+        eva.sessions.setEffort(sessionId, effort ?? eva.chatDefaults(eva.sessions.get(sessionId).mode).effort),
+      );
     }
     if (action === "engine") {
       const { engine } = z.object({ engine: engineSchema }).parse(await request.json());

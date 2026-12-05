@@ -96,7 +96,7 @@ function DefaultEngineCard({ context }: { readonly context: SettingsContext }): 
     <Card
       item="default-engine"
       title="New chats"
-      description="The engine, the model and the effort that each new chat starts with. The engine is the AI program that answers you. One with a login is enough."
+      description="The engine that each new chat starts with, and the model and effort for each kind of chat. The engine is the AI program that answers you. One with a login is enough."
     >
       <SelectField
         label="Engine for new chats"
@@ -105,18 +105,31 @@ function DefaultEngineCard({ context }: { readonly context: SettingsContext }): 
         onChange={(value) => void context.saveNow({ engines: { default: value } })}
       />
       <SelectField
-        label="Model for new chats"
+        label="Model for Assistant chats"
         value={config.engines.defaultModel}
         choices={modelChoices}
         hint="Each chat can still pick another model in its chip."
         onChange={(value) => void context.saveNow({ engines: { defaultModel: value } })}
       />
       <SelectField
-        label="Effort for new chats"
+        label="Effort for Assistant chats"
         value={config.engines.defaultEffort}
         choices={effortChoices}
         hint="How much the model reasons before it answers. A model with no effort choice, such as Fast in Claude Code, ignores it."
         onChange={(value) => void context.saveNow({ engines: { defaultEffort: value } })}
+      />
+      <SelectField
+        label="Model for Project chats"
+        value={config.engines.projectDefaultModel}
+        choices={modelChoices}
+        hint="The work that Eva gives to a project uses it too."
+        onChange={(value) => void context.saveNow({ engines: { projectDefaultModel: value } })}
+      />
+      <SelectField
+        label="Effort for Project chats"
+        value={config.engines.projectDefaultEffort}
+        choices={effortChoices}
+        onChange={(value) => void context.saveNow({ engines: { projectDefaultEffort: value } })}
       />
       <SelectField
         label="Claude Code permission mode"

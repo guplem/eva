@@ -391,6 +391,42 @@ describe("Eva", () => {
     expect(session.clone).toBe("clone-1");
   });
 
+  test("Project chats and eva work take the Project default, and Assistant chats their own (#1261)", async () => {
+    sandbox.write(
+      vault,
+      "Projects/2025-03-02-1015-example-app/AGENTS.md",
+      `---\ncreated: 2025-03-02T10:15\nstatus: active\nrepos:\n  - ${sandbox.remote}\n---\n# Example app\n`,
+    );
+    const instance = start(new FakeEngine(), {
+      engines: {
+        ...defaultConfig.engines,
+        defaultModel: "sonnet",
+        defaultEffort: "low",
+        projectDefaultModel: "opus",
+        projectDefaultEffort: "high",
+      },
+    });
+    const projectChat = await instance.createProjectSession({
+      projectId: "2025-03-02-1015-example-app",
+      source: "web",
+    });
+    const work = await instance.startProjectWork({
+      projectId: "2025-03-02-1015-example-app",
+      request: "Fix the login bug.",
+      reportToSessionId: null,
+    });
+    const assistantChat = instance.createAssistantSession({ source: "web" });
+    expect(projectChat).toMatchObject({ modelAlias: "opus", effort: "high" });
+    expect(instance.sessions.get(work.id)).toMatchObject({ modelAlias: "opus", effort: "high" });
+    expect(assistantChat).toMatchObject({ modelAlias: "sonnet", effort: "low" });
+    // The next new chat reads the change, so it needs no restart.
+    const change = { defaultModel: "haiku", projectDefaultModel: "sonnet", projectDefaultEffort: "max" };
+    expect(instance.updateSettings({ engines: change }).restartNeeded).toBe(false);
+    expect(instance.createAssistantSession({ source: "web" }).modelAlias).toBe("haiku");
+    expect(instance.chatDefaults("project")).toEqual({ model: "sonnet", effort: "max" });
+    await instance.idle();
+  });
+
   test("the assistant gives work to a project, and the result comes back to its chat", async () => {
     sandbox.write(
       vault,

@@ -181,7 +181,7 @@ export const searchEntries: readonly SearchEntry[] = [
     section: "engines",
     title: "New chats",
     words:
-      "default claude pi model smart balanced fast opus sonnet haiku effort reasoning permissions mode auto bypass",
+      "default claude pi model smart balanced fast opus sonnet haiku effort reasoning assistant project permissions mode auto bypass",
   },
   {
     item: "permissions",
@@ -455,9 +455,15 @@ export const settingPlaces: readonly SettingPlace[] = [
     link: { section: "engines", item: "default-engine" },
   },
   {
-    title: "Model and effort for new chats",
+    title: "Model and effort for Assistant chats",
     home: "vault",
     keys: ["engines.defaultModel", "engines.defaultEffort"],
+    link: { section: "engines", item: "default-engine" },
+  },
+  {
+    title: "Model and effort for Project chats",
+    home: "vault",
+    keys: ["engines.projectDefaultModel", "engines.projectDefaultEffort"],
     link: { section: "engines", item: "default-engine" },
   },
   {

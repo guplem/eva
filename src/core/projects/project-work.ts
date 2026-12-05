@@ -73,9 +73,9 @@ import { manifestPath } from "../widgets/widget-contract.ts";
 
 export interface NewChatInput {
   readonly source: SessionRecord["source"];
-  /** Without one, the settings' model for new chats. */
+  /** Without one, the default model of the chat's mode in the settings. */
   readonly model?: ModelAlias;
-  /** Without one, the settings' effort for new chats. */
+  /** Without one, the default effort of the chat's mode in the settings. */
   readonly effort?: EffortLevel;
   /** The engine of this chat; without one, the configured default. */
   readonly engine?: EngineName;

@@ -10,7 +10,14 @@ import { chatSuggestionsFrom } from "../../shared/chat-suggestions.ts";
 import { readAloudFrom } from "../../shared/read-aloud.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
-import { defaultConfig, parseConfig, saveConfig, type EvaConfig, type HomePaths } from "./home.ts";
+import {
+  defaultConfig,
+  parseConfig,
+  saveConfig,
+  withOldEngineSettings,
+  type EvaConfig,
+  type HomePaths,
+} from "./home.ts";
 import { withMachineDefaults } from "./machine-defaults.ts";
 import { assertVaultWritable, vaultAhead } from "../migrations/migrations.ts";
 
@@ -29,6 +36,8 @@ export const sharedSettingKeys: readonly string[] = [
   "engines.default",
   "engines.defaultModel",
   "engines.defaultEffort",
+  "engines.projectDefaultModel",
+  "engines.projectDefaultEffort",
   "engines.pi.models",
   "google.email",
   "voice.language",
@@ -86,6 +95,9 @@ export function withVaultSettings(config: EvaConfig): LoadedSettings {
     if ("chatSuggestions" in vaultSettings)
       vaultSettings["chatSuggestions"] = chatSuggestionsFrom(vaultSettings["chatSuggestions"]);
     if ("readAloud" in vaultSettings) vaultSettings["readAloud"] = readAloudFrom(vaultSettings["readAloud"]);
+    // Before the merge: the machine's config already holds a Project default, so a vault from before
+    // #1261 would otherwise give Project chats the machine's default in place of its own.
+    if ("engines" in vaultSettings) vaultSettings["engines"] = withOldEngineSettings(vaultSettings["engines"]);
     return { config: parseConfig(mergeSettings(config, vaultSettings), file), problem: null };
   } catch (error) {
     return { config, problem: error instanceof Error ? error.message : String(error) };

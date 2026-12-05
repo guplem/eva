@@ -1,0 +1,179 @@
+/**
+ * The text of a reading (#1252): its words, its language and its parts. The browser speaks one part at a time, so
+ * speech starts at once, and each paragraph can have its own language.
+ */
+import { readAloudLanguages } from "../../../shared/read-aloud.ts";
+
+/** A word, by its place in the text of the reading. */
+export interface ReadingWord {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** One utterance: whole sentences of one paragraph, in one language. */
+export interface ReadingPart {
+  readonly start: number;
+  readonly end: number;
+  /** A language code, such as `es`. */
+  readonly language: string;
+  /** The index of the part's first word. */
+  readonly firstWord: number;
+}
+
+export interface Reading {
+  /** The paragraphs, joined by an empty line. */
+  readonly text: string;
+  readonly words: readonly ReadingWord[];
+  readonly parts: readonly ReadingPart[];
+}
+
+/** The text that joins two paragraphs. The DOM walk counts the same characters. */
+export const paragraphJoint = "\n\n";
+
+/**
+ * About 200 characters is one or two sentences: the first part starts fast, and Chrome cuts an utterance after about
+ * 15 seconds.
+ */
+const partLength = 200;
+
+/** Letters and digits, with an inner apostrophe, dot, hyphen or Catalan middle dot: "l'any", "3.5", "col·legi". */
+const wordPattern = /[\p{L}\p{N}]+(?:['’.·-][\p{L}\p{N}]+)*/gu;
+
+/** The end of a sentence: its marks, any closing quote or bracket, then a space or the end. */
+const sentenceEndPattern = /[.!?…]+["'”’»)\]]*(?=\s|$)/g;
+
+/** Common short words of each language. Their count tells the languages apart. */
+const commonWords: Readonly<Record<string, ReadonlySet<string>>> = {
+  en: words(
+    "the and is are of to in that it you for with this was have be on not your can will what i my we there here from they at or an has do does",
+  ),
+  es: words(
+    "el la los las de que y en un una es está están por para con no su lo se del al como pero más muy también hay ya este esta tu te yo puedes son",
+  ),
+  ca: words(
+    "el la els les de que i un una és està estan per amb no del al com però més molt també hi ja aquest aquesta són ho teu pots seu fer a",
+  ),
+  fr: words(
+    "le la les de des du et est un une que qui dans pour avec pas ne sur au ce cette sont vous je il elle nous mais plus très aussi être à",
+  ),
+  de: words(
+    "der die das und ist sind ein eine nicht mit im in zu den dem von auf für ich du sie es wir auch aber noch wie bei oder",
+  ),
+  it: words(
+    "il lo la gli le di che e è un una per con non sono del della nel anche ma più molto questo questa ho hai ci",
+  ),
+  pt: words(
+    "o os a as de que e é um uma para com não em no na do da dos das por mais muito também você está são eu isso este",
+  ),
+  nl: words("de het een en is zijn van in op dat die niet met voor ik je we ook maar er aan bij nog wat dit"),
+};
+
+function words(list: string): ReadonlySet<string> {
+  return new Set(list.split(" "));
+}
+
+/** The chosen language with the most common words in the text, or null when it has none. A tie goes to the first. */
+export function detectLanguage(text: string, languages: readonly string[]): string | null {
+  const found = (text.toLowerCase().match(wordPattern) ?? []).filter((word) => word.length > 0);
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const language of languages) {
+    const known = commonWords[baseLanguage(language)];
+    if (known === undefined) continue;
+    const count = found.filter((word) => known.has(word)).length;
+    if (count > bestCount) {
+      best = language;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/** The chosen languages, or the known languages of the browser, or English. */
+export function languagesToRead(chosen: readonly string[], browserLanguages: readonly string[]): readonly string[] {
+  if (chosen.length > 0) return chosen;
+  const known = new Set<string>(readAloudLanguages.map((language) => language.code));
+  const fromBrowser = [...new Set(browserLanguages.map(baseLanguage))].filter((code) => known.has(code));
+  return fromBrowser.length > 0 ? fromBrowser : ["en"];
+}
+
+/** `pt-BR` gives `pt`. */
+export function baseLanguage(code: string): string {
+  return code.split("-")[0]?.toLowerCase() ?? code;
+}
+
+/** The reading of some paragraphs. A paragraph with no known word takes the language of the one before it. */
+export function readingOf(paragraphs: readonly string[], languages: readonly string[]): Reading {
+  const text = paragraphs.join(paragraphJoint);
+  const allWords = [...text.matchAll(wordPattern)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+  const parts: ReadingPart[] = [];
+  let offset = 0;
+  let language = languages[0] ?? "en";
+  for (const paragraph of paragraphs) {
+    language = detectLanguage(paragraph, languages) ?? language;
+    for (const [start, end] of partsOfParagraph(paragraph)) {
+      const firstWord = allWords.findIndex((word) => word.start >= offset + start);
+      const first = allWords[firstWord];
+      // A part of marks alone, such as "…", has no word to say.
+      if (first === undefined || first.start >= offset + end) continue;
+      parts.push({ start: first.start, end: offset + end, language, firstWord });
+    }
+    offset += paragraph.length + paragraphJoint.length;
+  }
+  return { text, words: allWords, parts };
+}
+
+/** The spans of one paragraph's parts: whole sentences up to `partLength`, or one long sentence cut between words. */
+function partsOfParagraph(paragraph: string): (readonly [number, number])[] {
+  const sentences: [number, number][] = [];
+  let start = 0;
+  for (const match of paragraph.matchAll(sentenceEndPattern)) {
+    const end = match.index + match[0].length;
+    sentences.push([start, end]);
+    start = end;
+  }
+  if (paragraph.slice(start).trim() !== "") sentences.push([start, paragraph.length]);
+  const parts: [number, number][] = [];
+  for (const sentence of sentences.flatMap((span) => cutLong(paragraph, span))) {
+    const last = parts.at(-1);
+    if (last !== undefined && sentence[1] - last[0] <= partLength) last[1] = sentence[1];
+    else parts.push([sentence[0], sentence[1]]);
+  }
+  return parts.map(([from, to]) => [from, from + paragraph.slice(from, to).trimEnd().length] as const);
+}
+
+/** A sentence longer than a part, cut at the last space before the limit. */
+function cutLong(paragraph: string, [start, end]: readonly [number, number]): [number, number][] {
+  const pieces: [number, number][] = [];
+  let from = start;
+  while (end - from > partLength) {
+    const space = paragraph.lastIndexOf(" ", from + partLength);
+    const cut = space > from ? space + 1 : from + partLength;
+    pieces.push([from, cut]);
+    from = cut;
+  }
+  pieces.push([from, end]);
+  return pieces;
+}
+
+/** The index of the word at a place in the text, or of the word before it. */
+export function wordAt(words: readonly ReadingWord[], place: number): number {
+  let low = 0;
+  let high = words.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if ((words[middle]?.start ?? 0) <= place) low = middle;
+    else high = middle - 1;
+  }
+  return Math.max(0, low);
+}
+
+/** About 15 characters a second at speed 1. The browser tells no length, so the bar shows this estimate. */
+const charactersPerSecond = 15;
+
+export function readingTimeMs(characters: number, speed: number): number {
+  return Math.round((characters / charactersPerSecond / speed) * 1000);
+}

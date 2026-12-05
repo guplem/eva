@@ -635,6 +635,20 @@
   padding-inline: var(--space-2);
 }
 
+/* The place keeps room for a drag, so a narrow bubble wraps the speed to a new line instead. */
+.read-aloud-bar .range-slider {
+  flex: 1 1 120px;
+  min-width: 120px;
+}
+
+@media (pointer: coarse) {
+  .read-aloud-bar button.ghost,
+  .read-aloud-speed {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
 .read-aloud-time {
   font-size: var(--text-xs);
   color: var(--muted);
@@ -643,7 +657,7 @@
 
 .read-aloud-speed {
   width: auto;
-  padding: 2px var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);
 }
 

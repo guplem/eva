@@ -10131,6 +10131,10 @@ async function useFakeVoice(page: Page): Promise<void> {
       }
     }
     const synthesis = {
+      get speaking() {
+        return current !== null;
+      },
+      pending: false,
       getVoices: () => [voice],
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -10180,8 +10184,9 @@ test("Read aloud reads an answer, shows a bar to move in it, and marks the word 
   await slider.blur();
   await expect.poll(async () => (await spokenTexts(page)).length).toBeGreaterThan(1);
   await bar.getByRole("button", { name: "Pause" }).click();
-  await expect(answer.getByRole("button", { name: "Resume" })).toBeVisible();
-  await bar.getByRole("button", { name: "Close" }).click();
+  // The button in the actions and the button of the bar both say what a press does.
+  await expect(answer.getByRole("button", { name: "Resume" })).toHaveCount(2);
+  await bar.getByRole("button", { name: "Stop reading" }).click();
   await expect(bar).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(false);
 });
@@ -10193,23 +10198,27 @@ test("Settings sets the speed of read aloud in the vault, and a reading uses it 
   const card = page.getByRole("region", { name: "Read aloud", exact: true });
   const speed = card.getByRole("group", { name: "Speed" });
   await speed.getByRole("button", { name: "1.5×" }).click();
-  await expect(speed.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("combobox", { name: "Voice for English" })).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("button", { name: "1.5×" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await newChat(page);
-  const box = page.getByRole("textbox", { name: "Message" });
-  await box.fill(`Faster answer (${test.info().project.name})`);
-  await box.press("Control+Enter");
-  const answer = page.locator(".message.answer").first();
-  await answer.getByRole("button", { name: "Read aloud" }).click();
-  await expect(answer.getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
-  // The speed is back to its default, so no other test hears a faster voice.
-  await page.goto("/#/settings/personalize/read-aloud");
-  await page
-    .getByRole("region", { name: "Read aloud", exact: true })
-    .getByRole("button", { name: "1×", exact: true })
-    .click();
+  try {
+    await expect(speed.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByRole("combobox", { name: "Voice for English" })).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("button", { name: "1.5×" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await newChat(page);
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill(`Faster answer (${test.info().project.name})`);
+    await box.press("Control+Enter");
+    const answer = page.locator(".message.answer").first();
+    await answer.getByRole("button", { name: "Read aloud" }).click();
+    await expect(answer.getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
+  } finally {
+    // The speed goes back to its default, even after a failure, so no other test hears a faster voice.
+    await page.goto("/#/settings/personalize/read-aloud");
+    const reset = page
+      .getByRole("region", { name: "Read aloud", exact: true })
+      .getByRole("button", { name: "1×", exact: true });
+    await reset.click();
+    await expect(reset).toHaveAttribute("aria-pressed", "true");
+  }
 });

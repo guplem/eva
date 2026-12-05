@@ -54,6 +54,10 @@ export function useBrowserVoices(): readonly VoiceInfo[] {
  * sends `end`, so the next part never starts.
  */
 let speaking: SpeechSynthesisUtterance | null = null;
+/** A speak that waits a moment after a cancel: Chrome can drop a speak that comes just after one. */
+let waiting: ReturnType<typeof setTimeout> | null = null;
+let cancelledAt = 0;
+const afterCancelMs = 60;
 
 /** The browser's `speechSynthesis` behind the speech seam of the player. */
 const browserSpeech: Speech = {
@@ -78,12 +82,23 @@ const browserSpeech: Speech = {
       part.onError(event.error);
     };
     speaking = utterance;
-    speechSynthesis.speak(utterance);
+    const wait = cancelledAt + afterCancelMs - Date.now();
+    if (wait <= 0) {
+      speechSynthesis.speak(utterance);
+      return;
+    }
+    waiting = setTimeout(() => {
+      waiting = null;
+      speechSynthesis.speak(utterance);
+    }, wait);
   },
   cancel() {
     speaking = null;
-    // Some versions of Chrome drop a speak that comes just after a cancel, so cancel only when there is speech.
-    if (canReadAloud() && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+    if (waiting !== null) clearTimeout(waiting);
+    waiting = null;
+    if (!canReadAloud() || !(speechSynthesis.speaking || speechSynthesis.pending)) return;
+    speechSynthesis.cancel();
+    cancelledAt = Date.now();
   },
 };
 
@@ -92,18 +107,34 @@ const player = new ReadAloudPlayer(browserSpeech, (language) => {
   return voiceFor(browserVoices(), language, readChosenVoices())?.id ?? null;
 });
 
+/**
+ * Safari on iOS and Chrome on Android stop the voice of a hidden page, often with no event. When the page shows
+ * again, a reading that still says it plays goes on from its place.
+ */
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !player.state.playing || !canReadAloud()) return;
+    if (waiting === null && !speechSynthesis.speaking && !speechSynthesis.pending) player.play();
+  });
+}
+
 /** Speaks a sample text, for the voice test in Settings. */
 export function readSample(text: string, languages: readonly string[], speed: number): void {
   places = [];
   player.start("sample", readingOf(text.split(/\n\s*\n/), languages), speed);
 }
 
+let unlocked = false;
+
 /**
  * Safari on iOS speaks only after a press. An empty utterance in the press of Send lets a new answer read by itself
  * later.
  */
 export function unlockSpeech(): void {
-  if (canReadAloud() && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  // One press unlocks the page. A second empty utterance would only wait behind a reading.
+  if (unlocked || !canReadAloud() || speechSynthesis.speaking) return;
+  unlocked = true;
+  speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 
 export function stopReading(): void {
@@ -200,7 +231,7 @@ function rangeOf(start: number, end: number): Range | null {
   };
   const from = at(start);
   const to = at(end);
-  if (from === null || to === null || !from.node.isConnected) return null;
+  if (from === null || to === null || !from.node.isConnected || !to.node.isConnected) return null;
   const range = document.createRange();
   range.setStart(from.node, from.offset);
   range.setEnd(to.node, to.offset);
@@ -218,7 +249,16 @@ function highlightWord(state: PlayerState): void {
   else CSS.highlights.set(highlightName, new Highlight(range));
 }
 
-player.subscribe(() => highlightWord(player.state));
+player.subscribe(() => {
+  // A stopped reading lets go of the text nodes, so a chat that left the page can be freed.
+  if (player.state.id === null) places = [];
+  highlightWord(player.state);
+});
+
+/** The name of the button that plays: after the end, play starts again from the first word. */
+function playName(state: PlayerState): string {
+  return state.finished ? "Read again" : "Resume";
+}
 
 /** The answer body of the bubble that holds an element. */
 function answerBodyNear(element: Element | null): Element | null {
@@ -273,7 +313,6 @@ export function ReadAloudButton({
     <button
       ref={button}
       className="ghost"
-      aria-pressed={reading}
       onClick={() => {
         if (!reading) start();
         else if (state.playing) player.pause();
@@ -281,7 +320,7 @@ export function ReadAloudButton({
       }}
     >
       <Icon name={reading && state.playing ? "pause" : "speaker"} />
-      {reading ? (state.playing ? "Pause" : "Resume") : "Read aloud"}
+      {reading ? (state.playing ? "Pause" : playName(state)) : "Read aloud"}
     </button>
   );
 }
@@ -301,7 +340,7 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
     <div className="read-aloud-bar" role="group" aria-label="Read aloud">
       <button
         className="ghost"
-        aria-label={state.playing ? "Pause" : "Play"}
+        aria-label={state.playing ? "Pause" : playName(state)}
         onClick={() => (state.playing ? player.pause() : player.play())}
       >
         <Icon name={state.playing ? "pause" : "play"} />
@@ -320,6 +359,7 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
         // Each step of a drag only moves the place. The voice starts again when the drag or the key press ends.
         onChange={(event) => player.drag(Number(event.target.value))}
         onPointerUp={() => player.drop()}
+        onPointerCancel={() => player.drop()}
         onKeyUp={() => player.drop()}
         onBlur={() => player.drop()}
       />
@@ -336,7 +376,7 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
           </option>
         ))}
       </select>
-      <button className="ghost" aria-label="Close" onClick={() => player.stop()}>
+      <button className="ghost" aria-label="Stop reading" onClick={() => player.stop()}>
         <Icon name="x" />
       </button>
       {state.problem !== null && (

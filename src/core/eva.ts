@@ -481,8 +481,6 @@ export interface EvaStatus {
   readonly chatBlocker: ChatBlocker | null;
   /** True when this machine can turn a voice note into text. */
   readonly voiceNotes: boolean;
-  /** True when Piper and at least one voice are on this machine, so read aloud can use Eva's computer (#1253). */
-  readonly readAloudLocal: boolean;
   /** The clock and the first day of the week that the screens follow, and the units (#770). */
   readonly format: StatusFormat;
   /** Where the About me note and the Life kinds live (#1182): the web app links paths and opens widgets by them. */
@@ -2289,7 +2287,6 @@ export class Eva {
       setupMissing: missingSteps(progress),
       chatBlocker: this.chatBlocker(progress),
       voiceNotes: this.voiceNotesOn(),
-      readAloudLocal: this.piperProgram() !== null && this.speechVoices.list().voices.some((voice) => voice.onDisk),
       format: this.displayFormat(),
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),

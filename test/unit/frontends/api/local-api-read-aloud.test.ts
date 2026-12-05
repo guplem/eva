@@ -81,10 +81,6 @@ describe("read aloud on Eva's computer (#1253)", () => {
         body: JSON.stringify(body),
       });
     try {
-      const status = await json<{ readAloudLocal: boolean }>(
-        await fetch(`${speakingApi.url}/api/status`, { headers: headers() }),
-      );
-      expect(status.readAloudLocal).toBe(true);
       const part = await speak({ text: "Hola.", language: "es" });
       expect(part.headers.get("content-type")).toBe("audio/wav");
       expect(await part.text()).toBe("RIFF Hola.");

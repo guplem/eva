@@ -57,7 +57,6 @@ describe("read aloud on Eva's computer (#1253)", () => {
           },
         },
       );
-      expect(instance.status().readAloudLocal).toBe(false);
       expect(instance.speechVoices.list().piper).toBe(true);
       expect(isEvaError(await caught(instance.speakText("Hola.", { language: "es" })), "voice_unavailable")).toBe(true);
 
@@ -67,7 +66,6 @@ describe("read aloud on Eva's computer (#1253)", () => {
         speech: { voices: Record<string, string> };
       };
       expect(saved.speech.voices).toEqual({ es: "es_ES-davefx-medium" });
-      expect(instance.status().readAloudLocal).toBe(true);
 
       const audio = await instance.speakText("Hola.", { language: "es-ES" });
       expect(new TextDecoder().decode(audio)).toBe("RIFF Hola.");
@@ -88,12 +86,11 @@ describe("read aloud on Eva's computer (#1253)", () => {
     }
   });
 
-  test("with no Piper anywhere, the list says so and read aloud stays with the browser", () => {
+  test("with no Piper anywhere, the list says so", () => {
     const instance = start(new FakeEngine(), {
       speech: { piperExecutable: join(home, "gone", "piper"), voices: {} },
     });
     expect(instance.speechVoices.list().piper).toBe(false);
-    expect(instance.status().readAloudLocal).toBe(false);
   });
 
   test("the install puts Piper in Eva's own folder, and the list finds it with no restart", async () => {

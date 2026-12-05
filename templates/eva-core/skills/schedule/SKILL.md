@@ -45,7 +45,7 @@ Each schedule is one object in `schedules`:
   "text": "Drink water. Check the calendar.",
   "file": "Projects/2025-03-02-1015-example-app/checklist.md",
   "prompt": "Summarize my calendar for today.",
-  "model": "haiku"
+  "model": "sonnet"
 }
 ```
 
@@ -64,7 +64,13 @@ Each schedule is one object in `schedules`:
   - Never fake a one-off with a long interval, such as `"every": "999w"`.
 - **`until`**: optional, for a schedule that repeats. Write its last day as `YYYY-MM-DD`, such as `2026-11-30`. The last day still runs. After it, the schedule does not run, and the Schedules page shows it as "Ended".
 - **At least one step.** `text` is a fixed message. `file` is a path from the vault root, as an `[[attach:]]` marker names it. Never use `.eva/scratch/`, because that folder empties after a week, and Eva skips such an entry. `prompt` is a message that you answer, in a fresh chat, at that time. The steps run in that order.
-- **`model`**: optional, for a `prompt` only. Use `opus` (Smart), `sonnet` (Balanced) or `haiku` (Fast). Without it, or with any other value, the chat uses the model from the settings.
+- **`model`**: optional, for a `prompt` only. Pick the tier by the work:
+  - `sonnet` (Balanced): simple reasoning, such as a watch, a reminder that reads the inbox, or a daily briefing. Use it by default.
+  - `haiku` (Fast): text work with no reasoning, such as a fixed rewrite.
+  - `opus` (Smart): a complex problem.
+
+  Without `model`, or with any other value, the chat uses the model from the settings.
+
 - **`enabled`**: optional. Write `false` to turn the schedule off. It then never runs, and it keeps its fields. Leave the key out to turn it on. Use only `true` or `false` as the value. Never write it in quotes.
 
 **Prefer `text` or `file` for fixed content.** They cost nothing. A `prompt` costs a full model turn with no cache on every run. Use a `prompt` only when the content must change each time, such as a calendar summary or the news. Write the prompt so it stands alone, because each run starts with no memory of the last one.
@@ -72,7 +78,7 @@ Each schedule is one object in `schedules`:
 **Watch for an event.** The person can ask "tell me when X happens", such as "tell me when the bank replies to my email". Write a watch: a schedule that checks, and stops by itself.
 
 - Use `every` and `from`, with a `prompt` and no `text`. Check no more often than every hour (`1h`). Once a day (`1d`) is often enough.
-- Use `"model": "haiku"`, because the check is small and runs many times.
+- Use `"model": "sonnet"`. A check must reason. It decides whether a reply answers the matter. A wrong call stays quiet or bothers the person.
 - Write `until`: the last day to check. Pick it from the request, or about one month after the `[Local time: ...]` line.
 - Write each fact of the check in the prompt, such as the sender, the subject, and "sent after 2026-11-03". Each run starts with no memory.
 - Tell the prompt to change nothing, with one exception. When the reply belongs to a matter in the vault, such as a case, tell the prompt to record the reply in that file, and to mark the step done. Name the file in the prompt.
@@ -92,7 +98,7 @@ Example:
   "every": "1d",
   "from": "2026-11-04T09:00",
   "until": "2026-12-04",
-  "model": "haiku",
+  "model": "sonnet",
   "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Only read. If one came, summarize it in two sentences and add a line [[done]]. If none came, answer only [[quiet]]."
 }
 ```

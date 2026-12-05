@@ -22,7 +22,7 @@ function placeVoice(id: string): void {
 
 interface Setup {
   readonly chooser: SpeechVoiceChooser;
-  readonly saved: Record<string, string>[];
+  readonly saved: Readonly<Record<string, string | undefined>>[];
   readonly finish: () => void;
   readonly fail: (error: Error) => void;
   readonly progress: (progress: SpeechVoiceProgress) => void;
@@ -30,8 +30,8 @@ interface Setup {
 }
 
 function setup(extra: Partial<SpeechVoiceChooserOptions> = {}): Setup {
-  const saved: Record<string, string>[] = [];
-  let chosen: Record<string, string> = {};
+  const saved: Readonly<Record<string, string | undefined>>[] = [];
+  let chosen: Readonly<Record<string, string | undefined>> = {};
   const lock = { held: false };
   let finish = (): void => undefined;
   let fail = (_error: Error): void => undefined;

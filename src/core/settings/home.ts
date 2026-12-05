@@ -19,6 +19,7 @@ import {
   maxReadAloudSpeed,
   minReadAloudSpeed,
   readAloudEngines,
+  readAloudLanguages,
   readAloudScopes,
 } from "../../shared/read-aloud.ts";
 
@@ -529,7 +530,10 @@ export const configSchema = z.object({
     .object({
       piperExecutable: z.string().min(1).default("piper"),
       /** The chosen voice of each language, such as `{ "es": "es_ES-davefx-medium" }`. Else the first on the disk. */
-      voices: z.record(z.string(), z.string()).default({}),
+      // One key for each language, not a record: the stored-name check lists each key.
+      voices: z
+        .object(Object.fromEntries(readAloudLanguages.map((language) => [language.code, z.string().min(1).optional()])))
+        .default({}),
     })
     .default({ piperExecutable: "piper", voices: {} }),
   /**

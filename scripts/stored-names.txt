@@ -115,6 +115,9 @@ machine config.json readAloud.autoRead
 machine config.json readAloud.autoRead=always
 machine config.json readAloud.autoRead=never
 machine config.json readAloud.autoRead=voiceNote
+machine config.json readAloud.engine
+machine config.json readAloud.engine=browser
+machine config.json readAloud.engine=local
 machine config.json readAloud.languages
 machine config.json readAloud.scope
 machine config.json readAloud.scope=last
@@ -124,6 +127,17 @@ machine config.json remoteAccess
 machine config.json remoteAccess.allowedTailscaleIdentities
 machine config.json remoteAccess.hostNames
 machine config.json remoteAccess.tailscaleServe
+machine config.json speech
+machine config.json speech.piperExecutable
+machine config.json speech.voices
+machine config.json speech.voices.ca
+machine config.json speech.voices.de
+machine config.json speech.voices.en
+machine config.json speech.voices.es
+machine config.json speech.voices.fr
+machine config.json speech.voices.it
+machine config.json speech.voices.nl
+machine config.json speech.voices.pt
 machine config.json sync
 machine config.json sync.enabled
 machine config.json sync.pullIntervalMinutes
@@ -567,6 +581,9 @@ vault .eva/settings/settings.json readAloud.autoRead
 vault .eva/settings/settings.json readAloud.autoRead=always
 vault .eva/settings/settings.json readAloud.autoRead=never
 vault .eva/settings/settings.json readAloud.autoRead=voiceNote
+vault .eva/settings/settings.json readAloud.engine
+vault .eva/settings/settings.json readAloud.engine=browser
+vault .eva/settings/settings.json readAloud.engine=local
 vault .eva/settings/settings.json readAloud.languages
 vault .eva/settings/settings.json readAloud.scope
 vault .eva/settings/settings.json readAloud.scope=last

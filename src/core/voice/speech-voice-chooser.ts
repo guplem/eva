@@ -11,8 +11,8 @@ import { findSpeechVoice, speechVoiceFiles, speechVoices, speechVoicesOf, type S
 export interface SpeechVoiceChooserOptions {
   readonly homeRoot: string;
   /** The chosen voice of each language, such as `{ es: "es_ES-davefx-medium" }`. A machine setting. */
-  readonly chosen: () => Readonly<Record<string, string>>;
-  readonly saveChosen: (chosen: Readonly<Record<string, string>>) => void;
+  readonly chosen: () => Readonly<Record<string, string | undefined>>;
+  readonly saveChosen: (chosen: Readonly<Record<string, string | undefined>>) => void;
   readonly download: (voice: SpeechVoice, onProgress: (progress: SpeechVoiceProgress) => void) => Promise<void>;
   /** The lock of the tool installs: one download or install at a time. */
   readonly lock: { readonly take: () => boolean; readonly release: () => void };

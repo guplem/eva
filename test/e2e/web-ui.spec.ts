@@ -10255,3 +10255,105 @@ test("Read aloud reads the answer to a sent message by itself, when Settings say
     await expect(never).toHaveAttribute("aria-pressed", "true");
   }
 });
+
+/** 10 ms of silence: the audio of each part that the fake Eva's computer speaks. */
+const silentWave = Buffer.from(
+  "UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "base64",
+);
+
+test("Read aloud installs Piper, downloads a voice, and reads with Eva's computer, or with the browser for a language with no voice (#1253)", async ({
+  page,
+}) => {
+  await useFakeVoice(page);
+  // The demo machine has no Piper, and a test downloads nothing: Eva's side is faked here.
+  let installed = false;
+  let downloaded = false;
+  let hasVoice = true;
+  const parts: string[] = [];
+  const voices = (): object => ({
+    piper: installed,
+    voices: [
+      {
+        id: "en_US-lessac-medium",
+        language: "en",
+        name: "Lessac, United States",
+        sizeBytes: 63_000_000,
+        onDisk: downloaded,
+        inUse: downloaded,
+      },
+      {
+        id: "en_GB-alba-medium",
+        language: "en",
+        name: "Alba, United Kingdom",
+        sizeBytes: 63_000_000,
+        onDisk: false,
+        inUse: false,
+      },
+    ],
+    download: null,
+    problem: null,
+  });
+  await page.route("**/api/speech-voices", (route) => route.fulfill({ json: voices() }));
+  await page.route("**/api/speech-voices/en_US-lessac-medium", (route) => {
+    downloaded = true;
+    return route.fulfill({
+      json: { ok: true, message: "Read aloud now uses Lessac, United States for this language." },
+    });
+  });
+  await page.route("**/api/speech/install", (route) => {
+    installed = true;
+    return route.fulfill({
+      json: { ok: true, message: "Installed Piper. Download a voice to read aloud on this computer." },
+    });
+  });
+  await page.route("**/api/speech", (route) => {
+    const body = route.request().postDataJSON() as { text: string };
+    parts.push(body.text);
+    return hasVoice
+      ? route.fulfill({ body: silentWave, contentType: "audio/wav" })
+      : route.fulfill({ status: 409, json: { error: "No voice.", code: "voice_unavailable" } });
+  });
+  // The engine comes from the settings answer, not from the vault: a vault change would reach the read aloud tests
+  // that run at the same time.
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: { readAloud: object } };
+    settings.config.readAloud = { ...settings.config.readAloud, engine: "local" };
+    return route.fulfill({ response, json: settings });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const card = page.getByRole("region", { name: "Read aloud", exact: true });
+  await expect(
+    card.getByRole("group", { name: "Voice" }).getByRole("button", { name: "Eva's computer" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // The voices of the browser give way to the voices of Eva's computer.
+  await expect(card.getByRole("combobox", { name: "Voice for English" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Install Piper" }).click();
+  await expect(card.getByText("Installed Piper.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Install Piper" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Download and use" }).first().click();
+  await expect(card.getByText("In use", { exact: true })).toBeVisible();
+
+  await newChat(page);
+  const sent = `Locally spoken answer (${test.info().project.name})`;
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill(sent);
+  await box.press("Control+Enter");
+  const answer = page.locator(".message.answer").first();
+  await answer.getByRole("button", { name: "Read aloud" }).click();
+  await expect(answer.getByRole("group", { name: "Read aloud" })).toBeVisible();
+  await expect.poll(() => parts.join(" ")).toContain("Locally spoken answer");
+  // The audio of each part plays to its end, so the reading finishes with no voice of the browser.
+  await expect(answer.getByRole("button", { name: "Read again" }).first()).toBeVisible();
+  expect(await spokenTexts(page)).toEqual([]);
+
+  // A language with no voice on Eva's computer reads with the voice of this device.
+  hasVoice = false;
+  // A new page keeps no audio of an earlier reading.
+  await page.reload();
+  await answer.getByRole("button", { name: "Read aloud" }).click();
+  await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Locally spoken answer");
+});

@@ -187,13 +187,17 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
   return (
     <>
       {!state.piper && (
-        <div className="callout warning fact-with-action">
-          Eva's computer needs Piper, the program that reads aloud. It takes about 25 MB.
-          <button className="primary small" disabled={installing} aria-busy={installing} onClick={() => void install()}>
-            {installing && <ButtonSpinner />}
-            {installing ? "Installing…" : "Install"}
-          </button>
-        </div>
+        <>
+          <div className="callout warning">
+            Eva's computer needs Piper, the program that reads aloud. It takes about 25 MB.
+          </div>
+          <div className="button-row">
+            <button className="primary" disabled={installing} aria-busy={installing} onClick={() => void install()}>
+              {installing && <ButtonSpinner />}
+              {installing ? "Installing Piper…" : "Install Piper"}
+            </button>
+          </div>
+        </>
       )}
       {installNote !== null && (
         <div role="status" className={installNote.ok ? "callout" : "callout warning"}>

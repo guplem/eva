@@ -36,7 +36,7 @@ export interface DoctorOptions {
 /** Prints one line per tool. Returns false when a required tool is missing. */
 export async function runDoctor(options: DoctorOptions): Promise<boolean> {
   let healthy = true;
-  const needed = usedTools(options.standalone).map((tool) => ({
+  const needed = usedTools(options).map((tool) => ({
     ...tool,
     required: tool.required || tool.engine === options.defaultEngine,
   }));

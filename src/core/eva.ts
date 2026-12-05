@@ -2102,7 +2102,7 @@ export class Eva {
   }
 
   /**
-   * Piper: the program that the settings name, else the one on the PATH, else Eva's own copy. Read at each part, so
+   * Piper: the program that the settings name, else Eva's own copy, never the PATH. Read at each part, so
    * an install from the Read aloud card needs no restart. Null when the machine has none.
    */
   private piperProgram(): string | null {

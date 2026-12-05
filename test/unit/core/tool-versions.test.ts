@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { gitTooOld, readToolVersions, shortVersion, tools } from "../../../src/core/tool-versions.ts";
+import { gitTooOld, readToolVersions, shortVersion, tools, usedTools } from "../../../src/core/tool-versions.ts";
 import type { ProcessRunner } from "../../../src/shared/process-runner.ts";
 
 describe("shortVersion", () => {
@@ -70,6 +70,13 @@ describe("readToolVersions", () => {
     const versions = await readToolVersions({ ...places, runner });
     expect(ran).not.toContain("piper");
     expect(versions.find((tool) => tool.program === "piper")?.version).toBe("1.0.0");
+  });
+
+  test("eva doctor also leaves out Piper on a computer with no Piper build", () => {
+    const programs = (platform: NodeJS.Platform): string[] =>
+      usedTools({ standalone: false, platform, arch: "arm64" }).map((tool) => tool.program);
+    expect(programs("linux")).toContain("piper");
+    expect(programs("darwin")).not.toContain("piper");
   });
 
   test("leaves out Piper on a computer that has no Piper build, as no install can help there", async () => {

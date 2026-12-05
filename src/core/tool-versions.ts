@@ -164,28 +164,32 @@ export interface ToolVersion {
   readonly tooOld: boolean;
 }
 
-/** The tools that this Eva uses: the single executable carries its own Bun. */
-export function usedTools(standalone: boolean): readonly ToolCheck[] {
-  return tools.filter((tool) => !(standalone && tool.program === "bun"));
+/**
+ * The tools that this Eva uses: the single executable carries its own Bun. With no Piper build for the computer, no
+ * install can help, so a Piper line would only confuse.
+ */
+export function usedTools(places: Pick<ToolPlaces, "standalone" | "platform" | "arch">): readonly ToolCheck[] {
+  return tools.filter(
+    (tool) =>
+      !(places.standalone && tool.program === "bun") &&
+      (tool.program !== "piper" || piperHasBuild(places.platform, places.arch ?? process.arch)),
+  );
 }
 
 /** Asks every tool at once, so a slow tool does not hold up the others. */
 export function readToolVersions(places: ToolPlaces): Promise<ToolVersion[]> {
   return Promise.all(
-    usedTools(places.standalone)
-      // With no Piper build, no install can help, so the row would only confuse.
-      .filter((tool) => tool.program !== "piper" || piperHasBuild(places.platform, places.arch ?? process.arch))
-      .map(async (tool) => {
-        const line = await readToolLine(tool, places);
-        const version = line === null ? null : shortVersion(line);
-        return {
-          program: tool.program,
-          feature: tool.feature,
-          version,
-          installable: tool.evaInstalls === true,
-          tooOld: version !== null && (tool.tooOld?.(version) ?? false),
-        };
-      }),
+    usedTools(places).map(async (tool) => {
+      const line = await readToolLine(tool, places);
+      const version = line === null ? null : shortVersion(line);
+      return {
+        program: tool.program,
+        feature: tool.feature,
+        version,
+        installable: tool.evaInstalls === true,
+        tooOld: version !== null && (tool.tooOld?.(version) ?? false),
+      };
+    }),
   );
 }
 

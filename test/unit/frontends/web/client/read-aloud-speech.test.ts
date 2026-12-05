@@ -59,6 +59,8 @@ function utterance(text: string): UtteranceLike {
 function part(events: string[], voiceId: string | null = null): SpokenPart {
   return {
     text: "Hola, buenos días.",
+    whole: "Hola, buenos días.",
+    offset: 0,
     language: "es",
     voiceId,
     rate: 1.5,

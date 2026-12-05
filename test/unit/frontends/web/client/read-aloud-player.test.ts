@@ -218,3 +218,28 @@ describe("ReadAloudPlayer", () => {
     expect(calls).toBe(0);
   });
 });
+
+describe("the seam of a voice that reads a whole part (#1253)", () => {
+  test("each part gives its whole text and the place where the speech starts, so one audio serves each start", () => {
+    const { player: reader, speech } = player();
+    reader.start("answer-1", reading, 1);
+    expect(speech.last).toMatchObject({ whole: "The plan is ready.", offset: 0 });
+    reader.drag(2);
+    reader.drop();
+    expect(speech.last).toMatchObject({ text: "is ready.", whole: "The plan is ready.", offset: 9 });
+  });
+
+  test("a speech that prepares gets the next part while the first one speaks", () => {
+    const prepared: string[] = [];
+    const speech = new FakeSpeech();
+    const reader = new ReadAloudPlayer(
+      Object.assign(speech, { prepare: (part: { whole: string; language: string }) => prepared.push(part.whole) }),
+      () => null,
+    );
+    reader.start("answer-1", reading, 1);
+    expect(prepared).toEqual(["El plan está listo."]);
+    speech.last.onEnd();
+    // The last part has no next part.
+    expect(prepared).toEqual(["El plan está listo."]);
+  });
+});

@@ -60,6 +60,8 @@ const designIcons: readonly IconName[] = [
   "forward",
   "play",
   "stop",
+  "pause",
+  "speaker",
   "user",
   "home",
   "mic",

@@ -780,7 +780,15 @@ function StoredAnswer({
                 </button>
               )}
               {shown.body !== "" && <CopyButton text={shown.body} />}
-              {shown.body !== "" && <ReadAloudButton readId={readId} earlier={earlier} isNew={settled} />}
+              {shown.body !== "" && (
+                <ReadAloudButton
+                  readId={readId}
+                  earlier={earlier}
+                  isNew={settled}
+                  chatId={owner.id}
+                  firstTurn={owner.turns[0] === turn}
+                />
+              )}
               {/* Information, not an action on the message, so it stands apart at the right (#864). */}
               {turn.taskCount > 0 && (
                 <button className="ghost answer-tasks" onClick={onShowTasks}>

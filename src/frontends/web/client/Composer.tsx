@@ -65,7 +65,8 @@ import { UnsentTexts } from "./unsent-texts.ts";
 import { clearTextSource, onTextSource, takeFocusAsk, textSourceOf } from "./text-sources.ts";
 import { settingsHash } from "./settings-routes.ts";
 import { recordingTime, recordingType, withHeardText } from "./voice-notes.ts";
-import { noteSentByVoice } from "./read-aloud-settings.ts";
+import { noteSent, readAloudSettings } from "./read-aloud-settings.ts";
+import { unlockSpeech } from "./ReadAloud.tsx";
 import { goTo } from "./back-layers.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
@@ -312,7 +313,8 @@ export function Composer({
     // The picture of the box is taken before it clears, so the morph starts from what the person saw (#943).
     const morph = shell.current === null ? null : startSendMorph(shell.current);
     playCue("send");
-    noteSentByVoice(voiceInBox.current);
+    noteSent(session.id ?? null, voiceInBox.current);
+    if (readAloudSettings().autoRead !== "never") unlockSpeech();
     voiceInBox.current = false;
     setSending(true);
     setText("");

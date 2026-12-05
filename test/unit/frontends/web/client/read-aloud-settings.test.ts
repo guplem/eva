@@ -3,26 +3,41 @@ import { defaultReadAloud } from "../../../../../src/shared/read-aloud.ts";
 import {
   autoReads,
   loadReadAloudSettings,
-  noteSentByVoice,
+  lastSent,
+  noteSent,
   readAloudSettings,
-  sentByVoice,
   setReadAloudSettings,
   subscribeReadAloudSettings,
 } from "../../../../../src/frontends/web/client/read-aloud-settings.ts";
 
 describe("autoReads", () => {
+  const typed = { chatId: "chat-1", byVoice: false };
+  const spoken = { chatId: "chat-1", byVoice: true };
+
   test("never reads by itself on never, nor in a hidden page", () => {
-    expect(autoReads("never", true, true)).toBe(false);
-    expect(autoReads("always", true, false)).toBe(false);
+    expect(autoReads("never", spoken, "chat-1", false, true)).toBe(false);
+    expect(autoReads("always", spoken, "chat-1", false, false)).toBe(false);
   });
 
-  test("always reads a new answer on always", () => {
-    expect(autoReads("always", false, true)).toBe(true);
+  test("always reads a new answer of the chat that this page sent to", () => {
+    expect(autoReads("always", typed, "chat-1", false, true)).toBe(true);
+  });
+
+  test("never reads an answer to a message from another page or another chat", () => {
+    expect(autoReads("always", null, "chat-1", false, true)).toBe(false);
+    expect(autoReads("always", typed, "chat-2", false, true)).toBe(false);
+    expect(autoReads("voiceNote", spoken, "chat-2", false, true)).toBe(false);
+  });
+
+  test("a message from the box of a new chat matches the first answer of a chat", () => {
+    const fromNewChat = { chatId: null, byVoice: true };
+    expect(autoReads("voiceNote", fromNewChat, "chat-3", true, true)).toBe(true);
+    expect(autoReads("voiceNote", fromNewChat, "chat-3", false, true)).toBe(false);
   });
 
   test("reads after a voice note only when the last message came from one", () => {
-    expect(autoReads("voiceNote", true, true)).toBe(true);
-    expect(autoReads("voiceNote", false, true)).toBe(false);
+    expect(autoReads("voiceNote", spoken, "chat-1", false, true)).toBe(true);
+    expect(autoReads("voiceNote", typed, "chat-1", false, true)).toBe(false);
   });
 });
 
@@ -45,10 +60,9 @@ describe("the settings of this page", () => {
     expect(readAloudSettings()).toEqual(defaultReadAloud);
   });
 
-  test("remember whether the last message came from a voice note", () => {
-    noteSentByVoice(true);
-    expect(sentByVoice()).toBe(true);
-    noteSentByVoice(false);
-    expect(sentByVoice()).toBe(false);
+  test("remember the chat of the last message of this page, and whether it came from a voice note", () => {
+    expect(lastSent()).toBeNull();
+    noteSent("chat-1", true);
+    expect(lastSent()).toEqual({ chatId: "chat-1", byVoice: true });
   });
 });

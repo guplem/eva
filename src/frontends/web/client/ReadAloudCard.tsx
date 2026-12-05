@@ -2,7 +2,7 @@
  * The read aloud settings (#1252). The vault holds the speed, the scope, the automatic reading and the languages, so
  * every device reads the same way. Each browser keeps its own voice for each language.
  */
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import {
   autoReadChoices,
   readAloudFrom,
@@ -43,7 +43,6 @@ const sampleTexts: Readonly<Record<string, string>> = {
   nl: "Hallo, ik ben Eva. Zo lees ik mijn antwoorden voor.",
 };
 
-const speedChoices = readAloudSpeeds.map((speed) => ({ value: String(speed), label: `${String(speed)}×` }));
 const scopeChoices = readAloudScopes.map((scope) => ({ value: scope, label: scopeLabels[scope] }));
 const autoReadChoiceList = autoReadChoices.map((choice) => ({ value: choice, label: autoReadLabels[choice] }));
 const languageChoices = readAloudLanguages.map((language) => ({ value: language.code, label: language.name }));
@@ -61,6 +60,10 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
     void context.saveNow({ readAloud: merged });
   };
   const languages = languagesToRead(settings.languages, navigator.languages);
+  // A speed that a hand edit of the vault file saved gets its own chip, so a chip always shows the speed in use.
+  const speedChoices = [...new Set<number>([...readAloudSpeeds, settings.speed])]
+    .sort((first, second) => first - second)
+    .map((speed) => ({ value: String(speed), label: `${String(speed)}×` }));
   return (
     <Card
       item="read-aloud"
@@ -112,6 +115,8 @@ function VoicesAndSample({
   readonly speed: number;
 }): ReactElement {
   const voices = useBrowserVoices();
+  // The voice test must not go on after the person leaves Settings.
+  useEffect(() => stopReading, []);
   const [chosen, setChosen] = useState<ChosenVoices>(readChosenVoices);
   const [sample, setSample] = useState(
     () => sampleTexts[baseLanguage(languages[0] ?? "en")] ?? sampleTexts["en"] ?? "",

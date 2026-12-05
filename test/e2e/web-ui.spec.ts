@@ -10100,8 +10100,8 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
  * A voice for the browser of the tests, which has none. It keeps each spoken text, says the first two words of
  * each part at once, and ends a part only when the test asks.
  */
-function useFakeVoice(page: Page): Promise<void> {
-  return page.addInitScript(() => {
+async function useFakeVoice(page: Page): Promise<void> {
+  await page.addInitScript(() => {
     interface FakeUtterance {
       text: string;
       lang: string;
@@ -10171,6 +10171,9 @@ test("Read aloud reads an answer, shows a bar to move in it, and marks the word 
   const slider = bar.getByRole("slider", { name: "Place in the answer" });
   const last = await slider.getAttribute("max");
   await slider.fill(last ?? "0");
+  // The voice waits for the end of the drag.
+  expect(await spokenTexts(page)).toHaveLength(1);
+  await slider.blur();
   await expect.poll(async () => (await spokenTexts(page)).length).toBeGreaterThan(1);
   await bar.getByRole("button", { name: "Pause" }).click();
   await expect(answer.getByRole("button", { name: "Resume" })).toBeVisible();

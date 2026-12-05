@@ -7,11 +7,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
 import { Icon } from "./icons.tsx";
 import { ReadAloudPlayer, type PlayerState, type Speech } from "./read-aloud-player.ts";
-import { autoReads, readAloudSettings, sentByVoice, subscribeReadAloudSettings } from "./read-aloud-settings.ts";
+import { autoReads, lastSent, readAloudSettings, subscribeReadAloudSettings } from "./read-aloud-settings.ts";
 import { languagesToRead, paragraphJoint, readingOf, readingTimeMs, type Reading } from "./read-aloud-text.ts";
 import { readChosenVoices, voiceFor, type VoiceInfo } from "./read-aloud-voices.ts";
 import { recordingTime } from "./voice-notes.ts";
 import { toWebHtml } from "./web-format.ts";
+import { shownAnswerText } from "../../../shared/file-markers.ts";
 
 /** True when this browser can speak. */
 export function canReadAloud(): boolean {
@@ -42,6 +43,12 @@ export function useBrowserVoices(): readonly VoiceInfo[] {
   return voices;
 }
 
+/**
+ * The part that the browser speaks. Chrome can free an utterance that nothing holds before it ends, and then it never
+ * sends `end`, so the next part never starts.
+ */
+let speaking: SpeechSynthesisUtterance | null = null;
+
 /** The browser's `speechSynthesis` behind the speech seam of the player. */
 const browserSpeech: Speech = {
   speak(part) {
@@ -56,12 +63,21 @@ const browserSpeech: Speech = {
     utterance.onboundary = (event) => {
       if (event.name === "word") part.onWord(event.charIndex);
     };
-    utterance.onend = () => part.onEnd();
-    utterance.onerror = (event) => part.onError(event.error);
+    utterance.onend = () => {
+      if (speaking === utterance) speaking = null;
+      part.onEnd();
+    };
+    utterance.onerror = (event) => {
+      if (speaking === utterance) speaking = null;
+      part.onError(event.error);
+    };
+    speaking = utterance;
     speechSynthesis.speak(utterance);
   },
   cancel() {
-    if (canReadAloud()) speechSynthesis.cancel();
+    speaking = null;
+    // Some versions of Chrome drop a speak that comes just after a cancel, so cancel only when there is speech.
+    if (canReadAloud() && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   },
 };
 
@@ -74,6 +90,14 @@ const player = new ReadAloudPlayer(browserSpeech, (language) => {
 export function readSample(text: string, languages: readonly string[], speed: number): void {
   places = [];
   player.start("sample", readingOf(text.split(/\n\s*\n/), languages), speed);
+}
+
+/**
+ * Safari on iOS speaks only after a press. An empty utterance in the press of Send lets a new answer read by itself
+ * later.
+ */
+export function unlockSpeech(): void {
+  if (canReadAloud() && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 
 export function stopReading(): void {
@@ -118,8 +142,13 @@ function paragraphsOf(roots: readonly Element[]): { paragraphs: string[]; found:
     current = "";
   };
   for (const root of roots) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      // A single line break of the Markdown is a `<br>`: without a space, the words on each side would join.
+      if (node instanceof HTMLBRElement) {
+        if (current !== "") current += "\n";
+        continue;
+      }
       const parent = node.parentElement;
       if (parent?.closest(unreadSelector) !== null || !(node instanceof Text)) continue;
       const nodeBlock = parent.closest(blockSelector) ?? root;
@@ -146,7 +175,7 @@ function readingOfAnswer(body: Element, earlier: readonly string[]): Reading {
     for (const text of earlier) {
       // Off the page: the step list folds these messages, so their words have no highlight.
       const element = document.createElement("div");
-      element.innerHTML = toWebHtml(text);
+      element.innerHTML = toWebHtml(shownAnswerText(text, false));
       roots.push(element);
     }
   }
@@ -197,6 +226,8 @@ export function ReadAloudButton({
   readId,
   earlier,
   isNew,
+  chatId,
+  firstTurn,
 }: {
   /** The answer, such as its turn key. */
   readonly readId: string;
@@ -204,6 +235,9 @@ export function ReadAloudButton({
   readonly earlier: readonly string[];
   /** True when the answer just came in this page, so it can start to read by itself. */
   readonly isNew: boolean;
+  /** The chat of the answer, so only the page that sent its message reads it by itself. */
+  readonly chatId: string;
+  readonly firstTurn: boolean;
 }): ReactElement | null {
   const button = useRef<HTMLButtonElement>(null);
   const state = usePlayer();
@@ -225,7 +259,8 @@ export function ReadAloudButton({
   useEffect(() => {
     if (!isNew || !canReadAloud()) return;
     const { autoRead } = readAloudSettings();
-    if (autoReads(autoRead, sentByVoice(), document.visibilityState === "visible")) startRef.current();
+    if (autoReads(autoRead, lastSent(), chatId, firstTurn, document.visibilityState === "visible")) startRef.current();
+    // The settings and the chat are read when the answer arrives: a later change must not start it.
   }, [isNew]);
   if (!canReadAloud()) return null;
   return (
@@ -276,7 +311,11 @@ export function ReadAloudBar({ readId }: { readonly readId: string }): ReactElem
         aria-label="Place in the answer"
         aria-valuetext={`${recordingTime(elapsed)} of ${recordingTime(total)}`}
         style={{ "--share": lastWord === 0 ? 0 : Math.min(state.word, lastWord) / lastWord } as CSSProperties}
-        onChange={(event) => player.seek(Number(event.target.value))}
+        // Each step of a drag only moves the place. The voice starts again when the drag or the key press ends.
+        onChange={(event) => player.drag(Number(event.target.value))}
+        onPointerUp={() => player.drop()}
+        onKeyUp={() => player.drop()}
+        onBlur={() => player.drop()}
       />
       <span className="read-aloud-time">{recordingTime(total)}</span>
       <select

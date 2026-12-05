@@ -6,8 +6,14 @@ import { defaultReadAloud, readAloudFrom, type AutoRead, type ReadAloudSettings 
 
 let settings: ReadAloudSettings = defaultReadAloud;
 const listeners = new Set<() => void>();
-/** True when the last message that this page sent held text from a voice note. */
-let lastSentByVoice = false;
+/** The last message that this page sent: its chat, and whether it held text from a voice note. */
+export interface SentMessage {
+  /** Null for the first message of a new chat, which has no id yet. */
+  readonly chatId: string | null;
+  readonly byVoice: boolean;
+}
+
+let sent: SentMessage | null = null;
 
 export function readAloudSettings(): ReadAloudSettings {
   return settings;
@@ -34,16 +40,27 @@ export async function loadReadAloudSettings(
   }
 }
 
-export function noteSentByVoice(byVoice: boolean): void {
-  lastSentByVoice = byVoice;
+export function noteSent(chatId: string | null, byVoice: boolean): void {
+  sent = { chatId, byVoice };
 }
 
-export function sentByVoice(): boolean {
-  return lastSentByVoice;
+export function lastSent(): SentMessage | null {
+  return sent;
 }
 
-/** True when a new answer starts to read by itself. A hidden page never speaks: the person is not there. */
-export function autoReads(autoRead: AutoRead, byVoice: boolean, visible: boolean): boolean {
-  if (!visible) return false;
-  return autoRead === "always" || (autoRead === "voiceNote" && byVoice);
+/**
+ * True when a new answer starts to read by itself. Only the page that sent the message speaks, and only for the chat
+ * of that message: a phone on the desk must not speak for a message from the computer. A hidden page never speaks.
+ */
+export function autoReads(
+  autoRead: AutoRead,
+  last: SentMessage | null,
+  chatId: string,
+  /** True for the first answer of the chat. */
+  firstTurn: boolean,
+  visible: boolean,
+): boolean {
+  if (!visible || last === null) return false;
+  if (last.chatId !== chatId && !(last.chatId === null && firstTurn)) return false;
+  return autoRead === "always" || (autoRead === "voiceNote" && last.byVoice);
 }

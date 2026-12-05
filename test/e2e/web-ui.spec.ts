@@ -10227,3 +10227,31 @@ test("Settings sets the speed of read aloud in the vault, and a reading uses it 
     await expect(reset).toHaveAttribute("aria-pressed", "true");
   }
 });
+
+test("Read aloud reads the answer to a sent message by itself, when Settings says always (#1252)", async ({ page }) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const byItself = page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("group", {
+    name: "Read by itself",
+  });
+  await byItself.getByRole("button", { name: "Always" }).click();
+  try {
+    await expect(byItself.getByRole("button", { name: "Always" })).toHaveAttribute("aria-pressed", "true");
+    await newChat(page);
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill(`Unprompted reading (${test.info().project.name})`);
+    await box.press("Control+Enter");
+    await expect(page.locator(".message.answer").first().getByRole("group", { name: "Read aloud" })).toBeVisible();
+    await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Unprompted reading");
+  } finally {
+    // Back to the default, even after a failure, so no other test hears an answer by itself.
+    await page.goto("/#/settings/personalize/read-aloud");
+    const never = page
+      .getByRole("region", { name: "Read aloud", exact: true })
+      .getByRole("group", { name: "Read by itself" })
+      .getByRole("button", { name: "Never" });
+    await never.click();
+    await expect(never).toHaveAttribute("aria-pressed", "true");
+  }
+});

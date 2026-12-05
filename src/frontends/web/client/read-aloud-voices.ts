@@ -26,11 +26,19 @@ const storageKey = "eva.readAloud.voices";
  */
 const betterVoicePattern = /natural|neural|premium|enhanced/i;
 
-/** The voices of a language, the best first: a better voice name, then the browser's default. */
+/**
+ * The voices of a language, the best first: a voice of the asked region, such as `pt-BR`, then a better voice name,
+ * then a voice on the device, then the browser's default.
+ */
 export function voicesOf(voices: readonly VoiceInfo[], language: string): VoiceInfo[] {
   const wanted = baseLanguage(language);
+  const sameRegion = (voice: VoiceInfo): boolean =>
+    language.includes("-") && voice.lang.replace("_", "-").toLowerCase() === language.toLowerCase();
   const score = (voice: VoiceInfo): number =>
-    (betterVoicePattern.test(voice.name) ? 2 : 0) + (voice.local ? 1 : 0) + (voice.isDefault ? 0.5 : 0);
+    (sameRegion(voice) ? 4 : 0) +
+    (betterVoicePattern.test(voice.name) ? 2 : 0) +
+    (voice.local ? 1 : 0) +
+    (voice.isDefault ? 0.5 : 0);
   return voices
     .filter((voice) => baseLanguage(voice.lang.replace("_", "-")) === wanted)
     .map((voice, index) => ({ voice, index }))

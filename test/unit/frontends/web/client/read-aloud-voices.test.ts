@@ -38,6 +38,13 @@ test("puts a voice of this device before a Google voice of Chrome, which tells n
   expect(voicesOf(voices, "es")[0]?.name).toBe("Mónica");
 });
 
+describe("voicesOf with a region", () => {
+  test("puts a voice of the region first, as pt-BR before pt-PT", () => {
+    const voices = [voice("Portugal (Natural)", "pt-PT"), voice("Brasil", "pt_BR")];
+    expect(voicesOf(voices, "pt-BR").map((found) => found.name)).toEqual(["Brasil", "Portugal (Natural)"]);
+  });
+});
+
 describe("voiceFor", () => {
   const voices = [voice("Basic", "es-ES"), voice("Premium Mónica", "es-ES"), voice("Daniel", "en-GB")];
 

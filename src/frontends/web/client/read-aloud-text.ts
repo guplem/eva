@@ -45,22 +45,22 @@ const sentenceEndPattern = /[.!?…]+["'”’»)\]]*(?=\s|$)/g;
 /** Common short words of each language. Their count tells the languages apart. */
 const commonWords: Readonly<Record<string, ReadonlySet<string>>> = {
   en: words(
-    "the and is are of to in that it you for with this was have be on not your can will what i my we there here from they at or an has do does",
+    "the and is are of to in that it you for with this was have be on not your can will what i my we there here from they at or an has do does but if so as he she me it's don't i'm can't isn't that's i've you're we're doesn't won't",
   ),
   es: words(
     "a o el la los las de que y en un una es está están por para con no su lo se del al como pero más muy también hay ya este esta tu te yo puedes son",
   ),
   ca: words(
-    "el la els les de que i un una és està estan per amb no del al com però més molt també hi ja aquest aquesta són ho teu pots seu fer a",
+    "el la els les de que i un una és està estan per amb no del al com però més molt també hi ja aquest aquesta són ho teu pots seu fer a l d",
   ),
   fr: words(
-    "le la les de des du et est un une que qui dans pour avec pas ne sur au ce cette sont vous je il elle nous mais plus très aussi être à",
+    "le la les de des du et est un une que qui dans pour avec pas ne sur au ce cette sont vous je il elle nous mais plus très aussi être à l d qu j n c",
   ),
   de: words(
     "der die das und ist sind ein eine nicht mit im in zu den dem von auf für ich du sie es wir auch aber noch wie bei oder",
   ),
   it: words(
-    "il lo la gli le di che e è un una per con non sono del della nel anche ma più molto questo questa ho hai ci",
+    "il lo la gli le di che e è un una per con non sono del della nel anche ma più molto questo questa ho hai ci l d",
   ),
   pt: words(
     "o os a as de que e é um uma para com não em no na do da dos das por mais muito também você está são eu isso este",
@@ -72,20 +72,27 @@ function words(list: string): ReadonlySet<string> {
   return new Set(list.split(" "));
 }
 
+/** Fewer common words than this say nothing: "No errors." is not Spanish. */
+const minScore = 2;
+
 /**
- * The chosen language with the most common words in the text, or null when it has none. A word that n chosen
+ * The chosen language with the most common words in the text, or null when it has fewer than two. A word that n chosen
  * languages share gives each of them 1/n, so "a" and "la" do not make Spanish read as Catalan. A tie goes to the first.
  */
 export function detectLanguage(text: string, languages: readonly string[]): string | null {
-  const found = text.toLowerCase().match(wordPattern) ?? [];
   const known = languages.map((language) => commonWords[baseLanguage(language)] ?? new Set<string>());
+  const isKnown = (word: string): boolean => known.some((list) => list.has(word));
+  // "don't" is a word of its own. "l'any" and "d'una" count by their pieces: "l" and "d" are Catalan.
+  const found = (text.toLowerCase().replaceAll("’", "'").match(wordPattern) ?? []).flatMap((word) =>
+    isKnown(word) ? [word] : word.split("'"),
+  );
   const scores = languages.map(() => 0);
   for (const word of found) {
     const holders = known.flatMap((words, index) => (words.has(word) ? [index] : []));
     for (const index of holders) scores[index] = (scores[index] ?? 0) + 1 / holders.length;
   }
   let best: string | null = null;
-  let bestScore = 0;
+  let bestScore = minScore - Number.EPSILON;
   languages.forEach((language, index) => {
     const score = scores[index] ?? 0;
     if (score > bestScore) {

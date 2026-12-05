@@ -24,6 +24,17 @@ describe("detectLanguage", () => {
     expect(detectLanguage("Quiero ir a la playa o a la montaña", ["es", "ca", "pt"])).toBe("es");
   });
 
+  test("one common word is not enough: a short line such as 'Done. No errors.' keeps the language it had", () => {
+    expect(detectLanguage("Done. No errors.", ["en", "es"])).toBeNull();
+    const reading = readingOf(["The plan is ready for you.", "Done. No errors."], ["en", "es"]);
+    expect(reading.parts.map((part) => part.language)).toEqual(["en", "en"]);
+  });
+
+  test("knows English contractions and the elisions of Catalan, French and Italian", () => {
+    expect(detectLanguage("It’s fine, I don’t mind.", ["es", "en"])).toBe("en");
+    expect(detectLanguage("L'any que ve farem d'una altra manera.", ["es", "ca"])).toBe("ca");
+  });
+
   test("picks only among the chosen languages", () => {
     expect(detectLanguage("Le plan est prêt et les fichiers sont là.", ["en", "es"])).not.toBe("fr");
   });
@@ -66,13 +77,13 @@ describe("readingOf", () => {
     expect(reading.parts.map((part) => part.language)).toEqual(["es", "es"]);
   });
 
-  test("joins whole sentences into parts of about 200 characters, and never splits a sentence", () => {
+  test("joins whole sentences into parts of about 160 characters, and never splits a sentence", () => {
     const sentence = "This is a sentence of about forty chars. ";
     const reading = readingOf([sentence.repeat(10).trim()], ["en"]);
     expect(reading.parts.length).toBeGreaterThan(1);
     for (const part of reading.parts) {
       const text = reading.text.slice(part.start, part.end);
-      expect(text.length).toBeLessThanOrEqual(200);
+      expect(text.length).toBeLessThanOrEqual(160);
       expect(text.trim().endsWith(".")).toBe(true);
     }
   });

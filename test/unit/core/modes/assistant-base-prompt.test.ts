@@ -51,6 +51,14 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("`@file:<vault path>`");
   });
 
+  test("never says that the vault has nothing about a subject from a cut search (#1249)", () => {
+    // A search cut with `| head` can hide the one note that matches, and Eva then offers to create it again.
+    expect(assistantBasePrompt).toContain("List the folders of the Life kinds by name first");
+    expect(assistantBasePrompt).toContain(
+      "Never conclude that the vault has nothing about a subject from a cut search",
+    );
+  });
+
   test("asks for each vault path from the vault root, so the web app links it to the right file (#821)", () => {
     expect(assistantBasePrompt).toContain("full path from the vault root");
   });

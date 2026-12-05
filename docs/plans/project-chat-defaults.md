@@ -29,4 +29,10 @@ Settings holds one default model and effort for Assistant chats, and one for Pro
 
 ## Decisions
 
-(Filled after the gap review.)
+1. **Keys:** `engines.projectDefaultModel` and `engines.projectDefaultEffort`, beside the old keys. The old keys stay and hold the Assistant default: a rename needs the owner.
+   - **Upgrade:** a read-time fill in `withOldEngineSettings` copies each missing Project key from its Assistant key. No dated migration: no stored value moves or changes, and an old file reads the same. The next save writes both keys.
+   - **Known limit:** an older Eva that saves the vault settings drops the new nested keys. The next read fills them again from the Assistant keys, so nothing breaks, but a separate Project value is lost. A migration would not prevent this.
+2. **Settings layout:** the same "New chats" card. Order: engine, Assistant model and effort, Project model and effort, permission mode. Labels "Model for Assistant chats", "Effort for Assistant chats", "Model for Project chats", "Effort for Project chats".
+   - `settings-routes.ts`: two entries, one for each mode, both linked to `default-engine`. The card's search words get "assistant project".
+   - The e2e test that uses the old labels changes with them. The design guide captures do not show this page.
+   - Telegram `/new` and the home page draft open Assistant chats only, so they keep the Assistant default. A new Project chat in the web app takes its model from the server.

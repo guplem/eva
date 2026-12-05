@@ -620,6 +620,67 @@
   margin-left: -12px;
 }
 
+/* The read aloud bar sits at the bottom of the bubble, under a line, so it reads as part of the answer. */
+.read-aloud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.read-aloud-bar button.ghost {
+  padding-inline: var(--space-2);
+}
+
+/* The place keeps room for a drag. The bar of a short answer still fits on one row. */
+.read-aloud-bar .range-slider {
+  flex: 1 1 72px;
+  min-width: 72px;
+}
+
+@media (pointer: coarse) {
+  .read-aloud-bar button.ghost,
+  .read-aloud-speed {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+.read-aloud-time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.read-aloud-speed {
+  width: auto;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.read-aloud-problem {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--warn-ink);
+}
+
+/* With no problem, the status stays on the page for a screen reader, but takes no row. */
+.read-aloud-problem:empty {
+  position: absolute;
+}
+
+/* The word that the voice says. */
+::highlight(eva-read-aloud) {
+  background-color: var(--soft);
+  color: var(--soft-ink);
+}
+
 /* The tasks of an answer are information, so they sit at the right end, apart from the actions. */
 .answer-actions .answer-tasks {
   margin-left: auto;
@@ -1385,8 +1446,8 @@ button.ghost .icon {
   color: var(--muted);
 }
 
-/* The track takes the progress bar's look. */
-.effort-slider {
+/* A slider: the effort of a chat and the place of a reading. The track takes the progress bar's look. */
+.range-slider {
   --thumb: 18px;
   /* The filled part ends at the centre of the thumb, which travels one thumb less than the track. */
   --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--share));
@@ -1402,25 +1463,25 @@ button.ghost .icon {
   cursor: pointer;
 }
 
-.effort-slider:focus-visible {
+.range-slider:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: var(--radius-pill);
 }
 
-.effort-slider::-webkit-slider-runnable-track {
+.range-slider::-webkit-slider-runnable-track {
   height: var(--space-2);
   border-radius: var(--radius-pill);
   background: linear-gradient(to right, var(--accent) var(--fill), var(--chip) var(--fill));
 }
 
-.effort-slider::-moz-range-track {
+.range-slider::-moz-range-track {
   height: var(--space-2);
   border-radius: var(--radius-pill);
   background: linear-gradient(to right, var(--accent) var(--fill), var(--chip) var(--fill));
 }
 
-.effort-slider::-webkit-slider-thumb {
+.range-slider::-webkit-slider-thumb {
   box-sizing: border-box;
   width: var(--thumb);
   height: var(--thumb);
@@ -1433,7 +1494,7 @@ button.ghost .icon {
   box-shadow: 0 0 8px var(--glow);
 }
 
-.effort-slider::-moz-range-thumb {
+.range-slider::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb);
   height: var(--thumb);
@@ -1576,6 +1637,21 @@ button.ghost .icon {
     padding-inline: 4px;
   }
 
+  /* The actions reach into the padding of the card, so the bar under them starts after it. */
+  .answer-actions + .read-aloud-bar {
+    margin-top: calc(var(--bubble-padding-block) + var(--space-2));
+  }
+
+  /* The tasks button shows only its number. Its words stay for a screen reader. */
+  .answer-tasks-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .message.user {
     max-width: 85%;
   }
@@ -1633,7 +1709,7 @@ button.ghost .icon {
     padding: 4px 14px;
   }
 
-  .effort-slider {
+  .range-slider {
     height: 44px;
   }
 

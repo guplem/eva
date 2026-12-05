@@ -67,6 +67,8 @@ import { answerPages } from "./page-frames.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { ReadAloudBar, ReadAloudButton } from "./ReadAloud.tsx";
+import { loadReadAloudSettings } from "./read-aloud-settings.ts";
 import { stepsWithDraft, type LiveState } from "./live-state.ts";
 import { runningCount, TasksDialog, tasksOf } from "./ChatPanel.tsx";
 import { NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
@@ -127,6 +129,10 @@ export function Conversation({
   aboveComposer,
 }: ConversationProps): ReactElement {
   const branch = tree.find((session) => session.id === shown.id) ?? root;
+  // A change on another device applies at the next open of a chat.
+  useEffect(() => {
+    void loadReadAloudSettings(api.settings);
+  }, [root.id]);
   const states = useBranchStates(tree, branch.id, approvals.pending, live);
   const answers = useAnswerActions(onChanged, `${root.id} ${branch.id}`);
   const scroller = useRef<HTMLDivElement>(null);
@@ -385,6 +391,7 @@ function Branch({
           <div key={stepKey(owner.id, index)} style={{ display: "contents" }}>
             <TurnWordsView turn={turn} turnKey={stepKey(owner.id, index)} />
             <StoredAnswer
+              readId={stepKey(owner.id, index)}
               owner={owner}
               turn={turn}
               endedWork={endedWork}
@@ -720,6 +727,7 @@ function EvaMessage({
 
 /** A stored answer of Eva, with its actions under it. */
 function StoredAnswer({
+  readId,
   owner,
   turn,
   endedWork,
@@ -727,6 +735,8 @@ function StoredAnswer({
   onRetry,
   onFork,
 }: {
+  /** The key of the turn, so the read aloud player knows the answer that it reads. */
+  readonly readId: string;
   readonly owner: SessionRecord;
   readonly turn: SessionRecord["turns"][number];
   readonly endedWork: ReadonlyMap<string, boolean>;
@@ -739,6 +749,11 @@ function StoredAnswer({
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
   // A closed chat takes no new turn, so it offers no way to start one.
   const { retry: canRetry, fork: canFork } = answerActions(owner, turn);
+  // The step list folds the earlier messages of the turn. Read aloud reads them first when the scope is the whole turn.
+  const earlier = useMemo(
+    () => shown.listed.filter((step) => step.kind === "message" && step !== shown.lastMessage).map((step) => step.text),
+    [shown.listed, shown.lastMessage],
+  );
   return (
     <EvaMessage face={stateFaces.idle} mode={owner.mode} settled={settled}>
       <AnswerBody
@@ -750,28 +765,46 @@ function StoredAnswer({
         endedWork={endedWork}
         vaultLinks={owner.mode === "assistant"}
         actions={
-          <div className="answer-actions">
-            {canRetry && (
-              <button className="ghost" onClick={onRetry} data-tooltip={retryHint}>
-                <Icon name="restart" />
-                Retry
-              </button>
-            )}
-            {canFork && (
-              <button className="ghost" onClick={onFork} data-tooltip={forkHint}>
-                <Icon name="fork" />
-                Fork
-              </button>
-            )}
-            {shown.body !== "" && <CopyButton text={shown.body} />}
-            {/* Information, not an action on the message, so it stands apart at the right (#864). */}
-            {turn.taskCount > 0 && (
-              <button className="ghost answer-tasks" onClick={onShowTasks}>
-                <Icon name={tasksStillRun(tasksOfTurn(turn.steps, owner.id, endedWork)) ? "sync" : "check"} />
-                {counted(turn.taskCount, "background task")}
-              </button>
-            )}
-          </div>
+          <>
+            <div className="answer-actions">
+              {canRetry && (
+                <button className="ghost" onClick={onRetry} data-tooltip={retryHint}>
+                  <Icon name="restart" />
+                  Retry
+                </button>
+              )}
+              {canFork && (
+                <button className="ghost" onClick={onFork} data-tooltip={forkHint}>
+                  <Icon name="fork" />
+                  Fork
+                </button>
+              )}
+              {shown.body !== "" && <CopyButton text={shown.body} />}
+              {shown.body !== "" && (
+                <ReadAloudButton
+                  readId={readId}
+                  earlier={earlier}
+                  // The answer key belongs to the chat: an older turn can take it when the chat opens again.
+                  isNew={settled && owner.turns.at(-1) === turn}
+                  chatId={owner.id}
+                  firstTurn={owner.turns[0] === turn}
+                />
+              )}
+              {/* Information, not an action on the message, so it stands apart at the right (#864). */}
+              {turn.taskCount > 0 && (
+                <button className="ghost answer-tasks" onClick={onShowTasks}>
+                  <Icon name={tasksStillRun(tasksOfTurn(turn.steps, owner.id, endedWork)) ? "sync" : "check"} />
+                  {String(turn.taskCount)}
+                  {/* A phone shows only the number, so the actions keep one row. A screen reader hears the words. */}
+                  <span className="answer-tasks-words">
+                    {turn.taskCount === 1 ? " background task" : " background tasks"}
+                  </span>
+                </button>
+              )}
+            </div>
+            {/* At the bottom of the bubble, while the player reads this answer. */}
+            <ReadAloudBar readId={readId} />
+          </>
         }
         failure={turn.failure}
       />

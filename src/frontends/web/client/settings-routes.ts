@@ -320,6 +320,12 @@ export const searchEntries: readonly SearchEntry[] = [
     words: "suggestions chips reply replies answers type typing hide keep tab message box chat",
   },
   {
+    item: "read-aloud",
+    section: "personalize",
+    title: "Read aloud",
+    words: "read aloud speak speech voice voices listen audio speed language languages text to speech tts",
+  },
+  {
     item: "chat-suggestions",
     section: "personalize",
     title: "Chat suggestions",
@@ -503,6 +509,7 @@ export const settingPlaces: readonly SettingPlace[] = [
   },
   { title: "The hub machine", home: "vault", keys: [], link: { section: "devices", item: "machine" } },
   { title: "Voice note language", home: "vault", keys: ["voice.language"], link: null },
+  { title: "Read aloud", home: "vault", keys: ["readAloud"], link: { section: "personalize", item: "read-aloud" } },
   {
     title: "Voice model",
     home: "machine",
@@ -567,6 +574,7 @@ export const settingPlaces: readonly SettingPlace[] = [
   { title: "Sounds and vibration", home: "browser", keys: [], link: { section: "personalize", item: "sounds" } },
   { title: "Navigation", home: "browser", keys: [], link: { section: "personalize", item: "navigation" } },
   { title: "Send key", home: "browser", keys: [], link: { section: "personalize", item: "send-key" } },
+  { title: "Read aloud voices", home: "browser", keys: [], link: { section: "personalize", item: "read-aloud" } },
   {
     title: "Suggested replies",
     home: "browser",

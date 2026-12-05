@@ -61,6 +61,8 @@ Eva's web page shows your chats, your projects, your files, your schedules (remi
 
 On Eva's own computer, run `eva open` to open her page. On Windows, her icon next to the clock opens it too: see [Open Eva on her own computer](docs/guide/setup.md#open-eva-on-her-own-computer).
 
+Eva can read her answers aloud on the web page, with a bar to move back and forth: see [Chats](docs/guide/reference.md#chats).
+
 A device without Tailscale cannot open Eva. That is on purpose: Eva can act on your computer, so only your own devices may reach her.
 
 [Settings](docs/guide/reference.md#settings) explains each setting.

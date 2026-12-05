@@ -10099,3 +10099,159 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
   await expect(card.getByText("Polish", { exact: true })).toBeVisible();
   await expect(card.getByText("Summary", { exact: true })).toBeVisible();
 });
+
+/**
+ * A voice for the browser of the tests, which has none. It keeps each spoken text, says the first two words of
+ * each part at once, and ends a part only when the test asks.
+ */
+async function useFakeVoice(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    interface FakeUtterance {
+      text: string;
+      lang: string;
+      rate: number;
+      voice: unknown;
+      onboundary: ((event: { name: string; charIndex: number }) => void) | null;
+      onend: (() => void) | null;
+      onerror: ((event: { error: string }) => void) | null;
+    }
+    const spoken: string[] = [];
+    let current: FakeUtterance | null = null;
+    const voice = { voiceURI: "fake-en", name: "Fake English", lang: "en-US", localService: true, default: true };
+    class Utterance {
+      text: string;
+      lang = "";
+      rate = 1;
+      voice: unknown = null;
+      onboundary = null;
+      onend = null;
+      onerror = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    const synthesis = {
+      get speaking() {
+        return current !== null;
+      },
+      pending: false,
+      getVoices: () => [voice],
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      speak(utterance: FakeUtterance) {
+        spoken.push(utterance.text);
+        current = utterance;
+        const second = utterance.text.indexOf(" ") + 1;
+        setTimeout(() => {
+          utterance.onboundary?.({ name: "word", charIndex: 0 });
+          if (second > 0) utterance.onboundary?.({ name: "word", charIndex: second });
+        }, 0);
+      },
+      cancel() {
+        const canceled = current;
+        current = null;
+        canceled?.onerror?.({ error: "interrupted" });
+      },
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: synthesis, configurable: true });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance, configurable: true });
+    Object.assign(window, { fakeVoice: { spoken, end: () => current?.onend?.() } });
+  });
+}
+
+/** The texts that the fake voice said, without the silent space that unlocks the voice at a send. */
+function spokenTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (window as unknown as { fakeVoice: { spoken: string[] } }).fakeVoice.spoken.filter((text) => text.trim() !== ""),
+  );
+}
+
+test("Read aloud reads an answer, shows a bar to move in it, and marks the word that Eva says (#1252)", async ({
+  page,
+}) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  const title = await newAnsweredChat(page, "Spoken answer");
+  const answer = page.locator(".message.answer").first();
+  await answer.getByRole("button", { name: "Read aloud" }).click();
+  const bar = answer.getByRole("group", { name: "Read aloud" });
+  await expect(bar).toBeVisible();
+  await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain(title.split(" ")[0]);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(true);
+  // A drag to the end of the bar reads from the last word.
+  const slider = bar.getByRole("slider", { name: "Place in the answer" });
+  const last = await slider.getAttribute("max");
+  await slider.fill(last ?? "0");
+  // The voice waits for the end of the drag.
+  expect(await spokenTexts(page)).toHaveLength(1);
+  await slider.blur();
+  await expect.poll(async () => (await spokenTexts(page)).length).toBeGreaterThan(1);
+  await bar.getByRole("button", { name: "Pause" }).click();
+  // The button in the actions and the button of the bar both say what a press does.
+  await expect(answer.getByRole("button", { name: "Resume" })).toHaveCount(2);
+  await bar.getByRole("button", { name: "Stop reading" }).click();
+  await expect(bar).toHaveCount(0);
+  // The focus goes back to the button of the answer, not to the page.
+  await expect(answer.getByRole("button", { name: "Read aloud" })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.has("eva-read-aloud"))).toBe(false);
+});
+
+test("Settings sets the speed of read aloud in the vault, and a reading uses it (#1252)", async ({ page }) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const card = page.getByRole("region", { name: "Read aloud", exact: true });
+  const speed = card.getByRole("group", { name: "Speed" });
+  await speed.getByRole("button", { name: "1.5×" }).click();
+  try {
+    await expect(speed.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByRole("combobox", { name: "Voice for English" })).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("button", { name: "1.5×" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await newChat(page);
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill(`Faster answer (${test.info().project.name})`);
+    await box.press("Control+Enter");
+    const answer = page.locator(".message.answer").first();
+    await answer.getByRole("button", { name: "Read aloud" }).click();
+    await expect(answer.getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
+  } finally {
+    // The speed goes back to its default, even after a failure, so no other test hears a faster voice.
+    await page.goto("/#/settings/personalize/read-aloud");
+    const reset = page
+      .getByRole("region", { name: "Read aloud", exact: true })
+      .getByRole("button", { name: "1×", exact: true });
+    await reset.click();
+    await expect(reset).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
+test("Read aloud reads the answer to a sent message by itself, when Settings says always (#1252)", async ({ page }) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const byItself = page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("group", {
+    name: "Read by itself",
+  });
+  await byItself.getByRole("button", { name: "Always" }).click();
+  try {
+    await expect(byItself.getByRole("button", { name: "Always" })).toHaveAttribute("aria-pressed", "true");
+    await newChat(page);
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill(`Unprompted reading (${test.info().project.name})`);
+    await box.press("Control+Enter");
+    await expect(page.locator(".message.answer").first().getByRole("group", { name: "Read aloud" })).toBeVisible();
+    await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Unprompted reading");
+  } finally {
+    // Back to the default, even after a failure, so no other test hears an answer by itself.
+    await page.goto("/#/settings/personalize/read-aloud");
+    const never = page
+      .getByRole("region", { name: "Read aloud", exact: true })
+      .getByRole("group", { name: "Read by itself" })
+      .getByRole("button", { name: "Never" });
+    await never.click();
+    await expect(never).toHaveAttribute("aria-pressed", "true");
+  }
+});

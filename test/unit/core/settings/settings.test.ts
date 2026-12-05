@@ -453,6 +453,43 @@ describe("the message suggestions of an empty chat (#1231)", () => {
   });
 });
 
+describe("the read aloud settings (#1252)", () => {
+  test("the vault holds them: speed 1, the last message, no reading by itself, and the browser's languages", () => {
+    expect(defaultConfig.readAloud).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: [] });
+    expect(isSharedSettingKey("readAloud.speed")).toBe(true);
+  });
+
+  test("a save writes them to the vault, and a load reads them back", () => {
+    const readAloud = { speed: 1.5, scope: "turn" as const, autoRead: "voiceNote" as const, languages: ["es", "en"] };
+    saveSettings(paths, { ...defaultConfig, vaultPath: vault, readAloud });
+    expect(readJson(vaultSettingsPath(vault))["readAloud"]).toEqual(readAloud);
+    expect(loadSettings(paths).config.readAloud).toEqual(readAloud);
+  });
+
+  test("a bad value keeps the other vault settings, and Eva reads what she can of it", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(
+      vaultSettingsPath(vault),
+      JSON.stringify({ language: "Spanish", readAloud: { speed: 9, scope: "all", languages: ["es", 3, ""] } }),
+    );
+    const loaded = loadSettings(paths);
+    expect(loaded.problem).toBeNull();
+    expect(loaded.config.language).toBe("Spanish");
+    expect(loaded.config.readAloud).toEqual({ speed: 1, scope: "last", autoRead: "never", languages: ["es"] });
+  });
+
+  test("a save keeps a read aloud key that a newer Eva wrote", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(vaultSettingsPath(vault), JSON.stringify({ readAloud: { speed: 1.5, engine: "local" } }));
+    saveSettings(paths, loadSettings(paths).config);
+    expect(readJson(vaultSettingsPath(vault))["readAloud"]).toMatchObject({ speed: 1.5, engine: "local" });
+  });
+
+  test("a change refuses a speed out of range", () => {
+    expect(() => changeSettings(paths, { readAloud: { speed: 5 } })).toThrow();
+  });
+});
+
 describe("the time to answer a permission or a question (#938)", () => {
   test("a permission waits 10 minutes, a question has no limit, and the vault holds both", () => {
     expect(defaultConfig.answerTimeouts).toEqual({ permissionMinutes: 10, questionMinutes: null });

@@ -13,6 +13,13 @@ import { googleAccessLevels } from "../google/google-access.ts";
 import { cleanVaultPath, defaultLifePlaces, lifePlacesProblem } from "../../shared/life-places.ts";
 import { clocks, unitSystems, weekStarts } from "../../shared/time-format.ts";
 import { maxChatSuggestionLength, maxChatSuggestions } from "../../shared/chat-suggestions.ts";
+import {
+  autoReadChoices,
+  defaultReadAloud,
+  maxReadAloudSpeed,
+  minReadAloudSpeed,
+  readAloudScopes,
+} from "../../shared/read-aloud.ts";
 
 const outwardActionLevel = z.enum(outwardActionLevelValues).default("ask");
 /** 12 hours at most: a turn never runs longer, waits included (#938). */
@@ -438,6 +445,17 @@ export const configSchema = z.object({
     .max(maxChatSuggestions)
     .nullable()
     .default(null),
+  /** How the web app reads Eva's answers aloud (#1252). The voice stays in each browser. */
+  readAloud: z
+    // A key of a newer Eva stays, so a save here does not drop it.
+    .looseObject({
+      speed: z.number().min(minReadAloudSpeed).max(maxReadAloudSpeed).default(defaultReadAloud.speed),
+      scope: z.enum(readAloudScopes).default(defaultReadAloud.scope),
+      autoRead: z.enum(autoReadChoices).default(defaultReadAloud.autoRead),
+      /** Language codes, such as `es`. Empty: Eva's answer language, then the languages of the browser. */
+      languages: z.array(z.string().min(1)).default([]),
+    })
+    .default({ ...defaultReadAloud, languages: [] }),
   telegram: z
     .object({
       allowedChatId: z.number().int().nullable().default(null),

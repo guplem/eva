@@ -8,11 +8,12 @@ import {
 import type { SpokenPart } from "../../../../../src/frontends/web/client/read-aloud-player.ts";
 import type { BrowserSpeech } from "../../../../../src/frontends/web/client/read-aloud-speech.ts";
 
-/** An audio element that loads at once and plays when a test says so. */
+/** An audio element that loads when a test says so, and plays at once. A new address starts with no data. */
 class FakeAudio implements AudioLike {
-  src = "";
+  private address = "";
   currentTime = 0;
   duration = Number.NaN;
+  readyState = 0;
   playbackRate = 1;
   paused = true;
   playRefusal: Error | null = null;
@@ -20,12 +21,24 @@ class FakeAudio implements AudioLike {
   ontimeupdate: (() => void) | null = null;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  /** The seconds of each audio, by its address. */
-  readonly lengths = new Map<string, number>();
 
+  get src(): string {
+    return this.address;
+  }
+  set src(address: string) {
+    this.address = address;
+    this.readyState = 0;
+    this.duration = Number.NaN;
+    this.paused = true;
+  }
   load(): void {
-    this.duration = this.lengths.get(this.src) ?? 10;
+    this.duration = 10;
+    this.readyState = 1;
     this.onloadedmetadata?.();
+  }
+  /** The address holds no audio that the browser can play. */
+  fail(): void {
+    this.onerror?.();
   }
   play(): Promise<void> {
     if (this.playRefusal !== null) return Promise.reject(this.playRefusal);
@@ -174,8 +187,66 @@ describe("createLocalSpeech", () => {
     speech.cancel();
     answer(0, new Blob(["RIFF"]));
     await settle();
-    expect(audio.src).toBe("");
+    expect(audio.src).not.toStartWith("blob:");
     expect(events).toEqual([]);
+  });
+
+  test("a press on Read unlocks the audio at once, before the audio of the part arrives, as Safari on iOS needs", () => {
+    const { audio, speech } = setup();
+    speech.speak(part([]));
+    expect(audio.src).toStartWith("data:audio/wav;base64,");
+    expect(audio.paused).toBe(false);
+  });
+
+  test("an unlock never cuts a part that plays", async () => {
+    const { audio, answer, speech } = setup();
+    const events: string[] = [];
+    // The first press played no sound: the unlock still waits.
+    audio.playRefusal = new Error("No press.");
+    speech.speak(part(events));
+    audio.playRefusal = null;
+    answer(0, new Blob(["RIFF"]));
+    await settle();
+    audio.load();
+    await settle();
+    const playing = audio.src;
+    speech.unlock();
+    expect(audio.src).toBe(playing);
+    expect(events).toEqual([]);
+  });
+
+  test("a resume while the audio still loads waits for it, and starts at the place of the part", async () => {
+    const { audio, answer, speech } = setup();
+    speech.speak(part([]));
+    answer(0, new Blob(["RIFF"]));
+    await settle();
+    speech.cancel();
+    speech.speak(part([], { text: "buenos días.", offset: 6 }));
+    await settle();
+    audio.load();
+    await settle();
+    expect(audio.currentTime).toBeCloseTo((10 * 6) / 18);
+    expect(audio.paused).toBe(false);
+  });
+
+  test("an audio that the browser cannot load stops the part with a problem", async () => {
+    const { audio, answer, speech } = setup();
+    const events: string[] = [];
+    speech.speak(part(events));
+    answer(0, new Blob(["not audio"]));
+    await settle();
+    audio.fail();
+    expect(events).toEqual(["error The audio of this part could not play."]);
+  });
+
+  test("a jump to another part drops the parts that wait for Eva and that no reading needs now", async () => {
+    const { asked, speech } = setup();
+    speech.speak(part([]));
+    speech.prepare?.({ whole: "Segunda parte.", language: "es" });
+    speech.speak(part([], { whole: "Muy lejos.", text: "Muy lejos." }));
+    await settle();
+    expect(asked.find((one) => one.text === "Segunda parte.")?.signal.aborted).toBe(true);
+    expect(asked.find((one) => one.text === "Muy lejos.")?.signal.aborted).toBe(false);
   });
 
   test("a browser that refuses to play names the problem", async () => {

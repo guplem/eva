@@ -43,7 +43,7 @@ export function createSpeaker(options: SpeakerOptions): Speak {
       );
     const run = queue.then(() => {
       // The page stopped reading, or moved on, before this part's turn.
-      signal?.throwIfAborted();
+      if (signal?.aborted === true) throw new EvaError("request_failed", "The page stopped reading before this part.");
       return speakOnce(options, spoken, voice);
     });
     queue = run.catch(() => undefined);

@@ -14,6 +14,8 @@ export interface AudioLike {
   currentTime: number;
   readonly duration: number;
   readonly paused: boolean;
+  /** 1 or more once the browser knows the length of the audio. */
+  readonly readyState: number;
   playbackRate: number;
   play(): Promise<void>;
   pause(): void;
@@ -102,6 +104,18 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
     return part;
   };
 
+  /** Plays a silent sound once, in a press. Never over a part that plays, and again after a press that played nothing. */
+  const unlockNow = (): void => {
+    if (unlocked || !audio.paused) return;
+    audio.src = silentWave;
+    audio.play().then(
+      () => {
+        unlocked = true;
+      },
+      () => undefined,
+    );
+  };
+
   const play = (part: SpokenPart, mine: number): void => {
     const length = Math.max(1, part.whole.length);
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -115,9 +129,6 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
     audio.onended = () => {
       if (mine === run) part.onEnd();
     };
-    audio.onerror = () => {
-      if (mine === run) part.onError("The audio of this part could not play.");
-    };
     audio.play().catch((error: unknown) => {
       if (mine !== run) return;
       // Safari plays only after a press, and says so with this name.
@@ -130,7 +141,12 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
       run += 1;
       const mine = run;
       audio.pause();
-      speakingKey = `${part.language}\n${part.whole}`;
+      // In the press of Read: Safari on iOS plays the audio later, when it arrives, only after a sound in a press.
+      unlockNow();
+      const key = `${part.language}\n${part.whole}`;
+      // A jump to another part: the parts that still wait for Eva would hold her queue before this one.
+      if (!kept.has(key)) for (const [other, waitingPart] of kept) if (waitingPart.loaded === null) drop(other);
+      speakingKey = key;
       waiting = true;
       partFor(part.whole, part.language).url.then(
         (url) => {
@@ -140,14 +156,19 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
             part.onError(noLocalVoice);
             return;
           }
-          if (audio.src === url) {
+          // Before the address: a file that the browser cannot read never sends `loadedmetadata`.
+          audio.onerror = () => {
+            if (mine === run) part.onError("The audio of this part could not play.");
+          };
+          // The same audio, loaded: a pause, a drag or a new speed plays it again from another place.
+          if (audio.src === url && audio.readyState >= 1) {
             play(part, mine);
             return;
           }
           audio.onloadedmetadata = () => {
             if (mine === run) play(part, mine);
           };
-          audio.src = url;
+          if (audio.src !== url) audio.src = url;
         },
         (error: unknown) => {
           if (mine !== run) return;
@@ -165,10 +186,7 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
       partFor(part.whole, part.language);
     },
     unlock() {
-      if (unlocked) return;
-      unlocked = true;
-      audio.src = silentWave;
-      audio.play().catch(() => undefined);
+      unlockNow();
     },
     stalled() {
       return !waiting && audio.paused;

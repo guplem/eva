@@ -104,7 +104,8 @@ describe("createSpeaker", () => {
     const dropped = speak("Dos.", voice, stop.signal);
     stop.abort();
     await first;
-    expect(await caught(dropped)).not.toBeNull();
+    // An EvaError, so the API answers the gone page with no bug in its log.
+    expect(isEvaError(await caught(dropped), "request_failed")).toBe(true);
     expect(runs.map((run) => run.options.stdin)).toEqual(["Uno."]);
   });
 

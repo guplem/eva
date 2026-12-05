@@ -460,7 +460,7 @@ describe("the read aloud settings (#1252)", () => {
   });
 
   test("a save writes them to the vault, and a load reads them back", () => {
-    const readAloud = { speed: 1.5, scope: "turn", autoRead: "voiceNote", languages: ["es", "en"] } as const;
+    const readAloud = { speed: 1.5, scope: "turn" as const, autoRead: "voiceNote" as const, languages: ["es", "en"] };
     saveSettings(paths, { ...defaultConfig, vaultPath: vault, readAloud });
     expect(readJson(vaultSettingsPath(vault))["readAloud"]).toEqual(readAloud);
     expect(loadSettings(paths).config.readAloud).toEqual(readAloud);

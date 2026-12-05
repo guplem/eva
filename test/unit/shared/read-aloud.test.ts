@@ -3,7 +3,7 @@ import { readAloudFrom, readAloudLanguages, readAloudSpeeds } from "../../../src
 
 describe("readAloudFrom", () => {
   test("keeps each good value", () => {
-    const settings = { speed: 1.25, scope: "turn", autoRead: "always", languages: ["es", "en"] };
+    const settings = { speed: 1.25, scope: "turn" as const, autoRead: "always" as const, languages: ["es", "en"] };
     expect(readAloudFrom(settings)).toEqual(settings);
   });
 

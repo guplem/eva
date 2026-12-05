@@ -423,8 +423,10 @@ export class SessionManager {
     if (this.isBusy(sessionId)) {
       throw new EvaError("session_busy", "The model of a chat cannot change while a turn runs.");
     }
+    if (session.modelAlias === model) return session;
     const updated = { ...session, modelAlias: model };
     this.options.store.save(updated);
+    this.emit(sessionId, { kind: "session_model_changed" });
     return updated;
   }
 
@@ -433,8 +435,11 @@ export class SessionManager {
    * can change at any time. A running turn keeps the effort it started with.
    */
   setEffort(sessionId: string, effort: EffortLevel): SessionRecord {
-    const updated = { ...this.get(sessionId), effort };
+    const session = this.get(sessionId);
+    if (session.effort === effort) return session;
+    const updated = { ...session, effort };
     this.options.store.save(updated);
+    this.emit(sessionId, { kind: "session_model_changed" });
     return updated;
   }
 
@@ -2160,6 +2165,7 @@ function redactPayload(
     case "session_seen":
     case "session_archived":
     case "session_closed":
+    case "session_model_changed":
       return payload;
     // `drain` builds the message from redacted texts, and the snapshot keeps the same object.
     case "turn_started":

@@ -1004,13 +1004,14 @@ export class TelegramBot {
     // Telegram sends finished blocks only. A growing message would hit the edit limits and show
     // half-written Markdown. A piece must also never release a held block (issue 117).
     if (event.kind === "text_delta") return;
-    // Only the web app shows unread and archived chats, fork names and pinned pages. A mark can come during a turn, and
+    // Only the web app shows unread and archived chats, fork names, pinned pages and a model header. A mark can come during a turn, and
     // must not release a held block.
     if (
       event.kind === "session_seen" ||
       event.kind === "session_archived" ||
       event.kind === "fork_named" ||
-      event.kind === "page_pinned"
+      event.kind === "page_pinned" ||
+      event.kind === "session_model_changed"
     )
       return;
     if (event.kind === "approval_resolved") {

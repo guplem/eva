@@ -114,6 +114,8 @@ export type EngineEventPayload =
   | { readonly kind: "session_archived"; readonly archived: boolean }
   /** Eva closed the chat to reuse its clone. It keeps its history, but takes no message (issue 521). */
   | { readonly kind: "session_closed" }
+  /** The chat's next turn gets another model or effort, such as after a scheduled run (#1260). */
+  | { readonly kind: "session_model_changed" }
   | { readonly kind: "notice"; readonly text: string }
   /** The subscription is near the limit of a usage window, or past it, so the engine refused the turn. */
   | {

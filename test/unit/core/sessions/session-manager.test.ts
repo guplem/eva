@@ -1041,6 +1041,23 @@ describe("a chat that continues another chat from a summary (#522)", () => {
   });
 });
 
+describe("the model of a chat (#1260)", () => {
+  test("a new model or effort tells every front end, and a choice that changes nothing tells none", () => {
+    const manager = createManager(new FakeEngine());
+    const sessionId = newAssistantSession(manager);
+    const { modelAlias, effort } = manager.get(sessionId);
+    manager.setModel(sessionId, modelAlias);
+    manager.setEffort(sessionId, effort);
+    expect(events).toEqual([]);
+    manager.setModel(sessionId, "haiku");
+    manager.setEffort(sessionId, "high");
+    expect(events).toMatchObject([
+      { kind: "session_model_changed", sessionId },
+      { kind: "session_model_changed", sessionId },
+    ]);
+  });
+});
+
 describe("archived chats (issue 388)", () => {
   test("an archive saves the flag, tells every front end, and survives a restart", () => {
     const manager = createManager(new FakeEngine());

@@ -80,6 +80,7 @@ import { stateFaces, type Face } from "./visor-faces.ts";
 import { toWebHtml } from "./web-format.ts";
 import { shownAnswerText } from "../../../shared/file-markers.ts";
 import {
+  fromSchedule,
   personWords,
   reportHasMore,
   reportHeadline,
@@ -92,6 +93,7 @@ import {
 import { storedSteps, type TurnStep } from "../../../shared/turn-steps.ts";
 import { describeUsageLimit, hasReset } from "../../../shared/usage-limit.ts";
 import { displayFormat } from "./display-format.ts";
+import { ScheduledPrompt } from "./ScheduledPrompt.tsx";
 
 interface ConversationProps {
   readonly root: OpenedSession;
@@ -546,7 +548,12 @@ function TurnWordsView({
           turnKey={words === null ? turnKey : undefined}
         />
       ))}
-      {words !== null && <UserMessage text={words} fromEva={turn.fromEva === true} turnKey={turnKey} />}
+      {words !== null &&
+        (fromSchedule(turn) ? (
+          <ScheduledPrompt prompt={words} turnKey={turnKey} />
+        ) : (
+          <UserMessage text={words} fromEva={turn.fromEva === true} turnKey={turnKey} />
+        ))}
     </>
   );
 }

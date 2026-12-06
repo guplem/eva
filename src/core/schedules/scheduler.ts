@@ -23,6 +23,7 @@ import { ScheduleStateStore, type ScheduleState } from "./schedule-state.ts";
 import { dueSlot, isLate, nextSlot, runsOnDay, wallClockOf } from "./schedule-timing.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
+import { lateRunNote, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
 
 export type ScheduleEvent =
   | {
@@ -342,7 +343,7 @@ export class Scheduler {
     this.options.reportFiring?.(schedule, null);
     if (sessionId !== null && schedule.prompt !== null) {
       // Nobody awaits the turn, so its failure goes to the log here (lesson 50).
-      const prompt = `${schedule.prompt}\n\n${runNote}`;
+      const prompt = `${schedule.prompt}\n\n${scheduledRunNote}`;
       void this.options.chats
         .send(sessionId, late === null ? prompt : `${late.prompt}\n\n${prompt}`)
         .catch((error: unknown) => errorText(error))
@@ -505,19 +506,12 @@ function errorText(error: unknown): string {
  */
 function lateNotes(slot: string): { text: string; prompt: string } {
   // No cause: Eva was off, or a chat could not start.
-  const due = `it was due at ${slot.replace("T", " ")}`;
+  const due = slot.replace("T", " ");
   return {
-    text: `This message comes late: ${due}.`,
-    prompt: `[This scheduled run comes late: ${due}. Say so in one short sentence at the start of your answer.]`,
+    text: `This message comes late: it was due at ${due}.`,
+    prompt: lateRunNote(due),
   };
 }
-
-/**
- * Each scheduled prompt ends with this note, so the agent learns the markers. A normal chat gets
- * no note and pays no tokens for it (#687).
- */
-const runNote =
-  "[A scheduled run. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this schedule is over for good, add a line [[done]]: Eva turns the schedule off.]";
 
 /**
  * When Eva first saw the time of a one-off. A time that she did not check yet counts as seen now,

@@ -314,6 +314,69 @@
   margin-bottom: 3px;
 }
 
+/* The prompt of a scheduled run: a quiet, folded line, apart from the person's own bubbles (#1274). */
+.message.scheduled-prompt {
+  max-width: 72%;
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.scheduled-prompt summary {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: var(--touch-target);
+  cursor: pointer;
+  list-style: none;
+}
+
+.scheduled-prompt summary::-webkit-details-marker {
+  display: none;
+}
+
+.scheduled-prompt-label {
+  flex: none;
+  font-weight: 700;
+}
+
+.scheduled-prompt-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-prompt[open] .scheduled-prompt-preview {
+  display: none;
+}
+
+/* The arrow says that the line opens. A flex summary loses the marker of the browser. */
+.scheduled-prompt-chevron {
+  flex: none;
+  margin-left: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.scheduled-prompt[open] .scheduled-prompt-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scheduled-prompt-chevron {
+    transition: none;
+  }
+}
+
+.scheduled-prompt-text {
+  padding-bottom: var(--space-3);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
 /* A message that Eva does not have yet: its state line sits under the bubble (#945). */
 .msg.me.sending,
 .msg.me.waiting,
@@ -1652,7 +1715,8 @@ button.ghost .icon {
     white-space: nowrap;
   }
 
-  .message.user {
+  .message.user,
+  .message.scheduled-prompt {
     max-width: 85%;
   }
 

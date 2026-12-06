@@ -26,6 +26,7 @@ export interface SpeechVoiceState {
   readonly id: string;
   readonly language: string;
   readonly name: string;
+  readonly gender: SpeechVoice["gender"];
   /** The model and its settings together. */
   readonly sizeBytes: number;
   readonly onDisk: boolean;
@@ -69,6 +70,7 @@ export class SpeechVoiceChooser {
       id: voice.id,
       language: voice.language,
       name: voice.name,
+      gender: voice.gender,
       sizeBytes: voice.model.sizeBytes + voice.config.sizeBytes,
       onDisk: this.onDisk(voice),
       inUse: this.voiceFor(voice.language)?.id === voice.id,

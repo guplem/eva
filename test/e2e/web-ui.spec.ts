@@ -4468,6 +4468,23 @@ test("Settings: Development links to a GitHub report and opens the design refere
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Development");
 });
 
+test("only the This one pill of a device glows: the In use dot of a project has no glow (#1281)", async ({ page }) => {
+  const dotGlow = (pill: Locator): Promise<string> =>
+    pill.evaluate((element) => getComputedStyle(element, "::before").boxShadow);
+  await logIn(page);
+  await openProjects(page);
+  const inUse = page.locator(".pill.dot.live", { hasText: "In use" }).first();
+  await expect(inUse).toBeVisible();
+  expect(await dotGlow(inUse)).toBe("none");
+  await openSettings(page, "Development");
+  await page.getByRole("button", { name: "Open the design reference" }).click();
+  expect(await dotGlow(page.locator(".pill.dot.live", { hasText: "In use" }))).toBe("none");
+  await page.goto("/#/settings/devices");
+  const thisOne = page.locator(".pill.live", { hasText: "This one" });
+  await expect(thisOne).toBeVisible();
+  expect(await dotGlow(thisOne)).not.toBe("none");
+});
+
 test("Settings: a token saved on a step's page shows at once in that step", async ({ page }) => {
   await logIn(page);
   await page.request.delete("/api/secrets/githubToken");

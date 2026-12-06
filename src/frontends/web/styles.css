@@ -3485,14 +3485,14 @@ button.small {
 
 .pill.live.dot::before {
   background: var(--accent);
+  /* devices.css gives the "This one" pill of a device a glowing dot, and its rule reaches every live pill. */
+  box-shadow: none;
 }
 
 /* A voice or a model in use is on the computer and ready, so its dot is green (#1276). A project in use keeps the
    accent dot: green there would read as its "Active" status. */
 .pill.live.dot.ready::before {
   background: var(--ok);
-  /* The accent glow of a live pill (devices.css) would ring the green dot in blue. */
-  box-shadow: none;
 }
 
 .mode-chip {

@@ -52,7 +52,7 @@
   font-size: var(--text-xs);
 }
 
-/* The current device: the soft accent, with a glowing dot, as the reference's `.st.live`. */
+/* The current device: the soft accent, with a glowing dot, as the reference's `.st.live`. styles.css turns the glow off on a `.pill.live.dot`, such as "In use". */
 .pill.live {
   gap: 6px;
   background: var(--soft);

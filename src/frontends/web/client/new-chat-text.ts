@@ -7,8 +7,10 @@
 import { goTo } from "./back-layers.ts";
 import { unsentTexts } from "./Composer.tsx";
 import { assistantChatAddressOf, newChatPageId } from "./navigation.ts";
-import { askFocus, noteFill } from "./text-sources.ts";
+import { isTextField } from "./keyboard-watch.ts";
+import { askFocus, clearTextSource, noteFill } from "./text-sources.ts";
 import { filledText } from "./new-chat.ts";
+import { isTouchScreen } from "./touch-focus.ts";
 
 /** The key of the unsent text of a new chat, which has no chat yet. A chat id never takes it. */
 export const newChatTextKey = "new-chat";
@@ -28,10 +30,16 @@ export function fillNewChat(
 }
 
 /**
- * Puts a message suggestion in the box with this draft key, after the typed text, and focuses the box (#1231). Eva
- * sends nothing: the person checks the text and sends it. `summary` is the text that the box starts with, if any.
+ * Puts a message suggestion in the box with this draft key, after the typed text (#1231). Eva sends nothing: the
+ * person checks the text and sends it. `summary` is the text that the box starts with, if any. `button` is the
+ * suggestion that the person tapped. On a computer the box takes the focus. On a touch screen it takes the focus
+ * only when a text field or the button has it, so the tap never raises the keyboard (#1282).
  */
-export function fillSuggestion(draftKey: string, text: string, summary: string | null = null): void {
+export function fillSuggestion(draftKey: string, text: string, summary: string | null = null, button?: Element): void {
+  // Before the fill: the render of the new text can move the focus.
+  const focused = document.activeElement;
+  const takesFocus = !isTouchScreen() || isTextField(focused) || (button !== undefined && focused === button);
   unsentTexts.set(draftKey, filledText(unsentTexts.find(draftKey), summary, text));
-  askFocus(draftKey);
+  if (takesFocus) askFocus(draftKey);
+  else clearTextSource(draftKey);
 }

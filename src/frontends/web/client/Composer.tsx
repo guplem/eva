@@ -18,7 +18,6 @@ import {
   useState,
   type ChangeEvent,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -71,6 +70,7 @@ import { goTo } from "./back-layers.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
 import { isTextField } from "./keyboard-watch.ts";
+import { isTouchScreen, keepFocus } from "./touch-focus.ts";
 
 /**
  * What the composer shows of a chat. A new chat has no record until its first message, so it has
@@ -435,10 +435,6 @@ export function Composer({
       </div>
     );
   }
-  const keepFocus = (event: ReactPointerEvent): void => {
-    // A tap on these buttons keeps the focus in the text, so a phone keyboard stays open.
-    event.preventDefault();
-  };
   /**
    * Puts a suggested reply in the box, so the person can polish it before the send (#1161). A kept reply replaces any
    * typed text (#1191). The text removes the control that the keyboard used, so the focus goes to the text, with the
@@ -1244,10 +1240,6 @@ function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
   };
 
   return { state, isSupported, start, finish: () => stop(true), cancel: () => stop(false) };
-}
-
-function isTouchScreen(): boolean {
-  return window.matchMedia("(pointer: coarse)").matches;
 }
 
 /** True on a screen whose short side is a phone's, so a tablet keeps the settings row. */

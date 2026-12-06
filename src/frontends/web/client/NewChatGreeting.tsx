@@ -28,6 +28,7 @@ import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 import { goTo } from "./back-layers.ts";
 import { settingsHash } from "./settings-routes.ts";
 import type { SpecialDayId } from "./special-days.ts";
+import { keepFocus } from "./touch-focus.ts";
 
 export function NewChatGreeting({
   onPick,
@@ -108,7 +109,8 @@ export function ChatSuggestions({
             <button
               key={`${String(index)}-${text}`}
               className="card suggestion"
-              onClick={() => fillSuggestion(draftKey, text, summary)}
+              onPointerDown={keepFocus}
+              onClick={(event) => fillSuggestion(draftKey, text, summary, event.currentTarget)}
             >
               <Icon name="chat" />
               <span className="suggestion-text">{text}</span>

@@ -5,7 +5,7 @@
 - Use a temporary folder, never the real home. Write no absolute home path in a fixture.
 - For git, use `createGitSandbox` (it clears `GIT_*`). In a git environment that you build by hand, set `GIT_CONFIG_NOSYSTEM: "1"`: the Windows system config runs the credential manager, which opens a sign-in window. When a `beforeEach` or `afterEach` function runs git, pass `gitHookTimeoutMs` as its timeout: Bun gives these functions 5 seconds.
 - When you run `bun test <file>` directly, pass `--timeout 30000`: without it, each test gets 5 seconds.
-- After a timeout, Bun runs the hooks and the next test while the body still runs. In a block with shared state, make `afterEach` wait for the body, as `setupTest` in `cli.test.ts` does (#1287).
+- After a timeout, Bun runs the hooks and the next test while the body still runs. In a block with shared state, make the hooks wait for the body, as `setupTest` in `cli.test.ts` does (#1287).
 - The test scripts run the files in parallel worker processes. Keep each test file independent of the others. Listen on port 0. Write only in the file's own temporary folder.
 - A call that blocks the thread, such as `Bun.spawnSync`, stops every timer, the test timeout too. With `--parallel`, `test/support/file-watchdog.ts` ends such a worker after 10 minutes and names its file (#742).
 - Turn the vault sync off in a test that runs Assistant turns but does not check the sync: each turn runs git, which is slow on Windows.

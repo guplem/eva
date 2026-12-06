@@ -348,21 +348,12 @@ describe("runSetup", () => {
   let root: string;
   let home: string;
   let existingVault: string;
-  beforeEach(() => {
-    // The home sits in a folder of its own, as eva-<name>, so its siblings are only this test's other Evas.
-    root = mkdtempSync(join(tmpdir(), "eva-setup-"));
-    home = join(root, "eva-test");
-    mkdirSync(home);
-    existingVault = join(home, "existing-vault");
-    mkdirSync(existingVault);
-    writeFileSync(join(existingVault, "AGENTS.md"), "# Vault\n");
-  }, gitHookTimeoutMs);
   /**
-   * The body of the current test. After a timeout, Bun runs the hooks and the next test while the
+   * The body of the last test. After a timeout, Bun runs the hooks and the next test while the
    * body still runs. A late body then shared the next test's fake GitHub API and held its folder (#1287).
    */
   let runningBody: Promise<void> = Promise.resolve();
-  /** A test of this block: its `afterEach` waits for its body. */
+  /** A test of this block: its hooks wait for its body. */
   function setupTest(name: string, body: () => Promise<void> | void): void {
     test(name, () => {
       runningBody = (async () => {
@@ -371,17 +362,31 @@ describe("runSetup", () => {
       return runningBody;
     });
   }
-  afterEach(async () => {
-    // At the timeout, Bun stops the body's child processes, so the body ends soon after.
-    const ended = await Promise.race([
+  /** False when the last body still runs after the wait. At the timeout, Bun stops the body's child processes. */
+  function lastBodyEnded(): Promise<boolean> {
+    return Promise.race([
       runningBody.then(
         () => true,
         () => true,
       ),
       Bun.sleep(lateBodyWaitMs).then(() => false),
     ]);
-    // The next test gets a new folder, so a body that still runs keeps its own.
-    if (!ended) throw new Error(`The test body still runs ${String(lateBodyWaitMs)} ms after its timeout.`);
+  }
+  beforeEach(async () => {
+    // A body that still runs reads the shared state below, so this test does not start.
+    if (!(await lastBodyEnded())) throw new Error("The body of the last test still runs.");
+    // The home sits in a folder of its own, as eva-<name>, so its siblings are only this test's other Evas.
+    root = mkdtempSync(join(tmpdir(), "eva-setup-"));
+    home = join(root, "eva-test");
+    mkdirSync(home);
+    existingVault = join(home, "existing-vault");
+    mkdirSync(existingVault);
+    writeFileSync(join(existingVault, "AGENTS.md"), "# Vault\n");
+  }, gitHookTimeoutMs);
+  afterEach(async () => {
+    // A body that still runs keeps its folder. The next beforeEach waits for it again.
+    if (!(await lastBodyEnded()))
+      throw new Error(`The test body still runs ${String(lateBodyWaitMs)} ms after its end.`);
     // On Windows a git process that just ended can hold the folder for a moment. Bun ignores `maxRetries`.
     for (let attempt = 1; attempt <= removeTries; attempt += 1) {
       try {

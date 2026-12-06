@@ -10410,6 +10410,7 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
         id: "en_US-lessac-medium",
         language: "en",
         name: "Lessac, United States",
+        gender: "woman",
         sizeBytes: 63_000_000,
         onDisk: downloaded,
         inUse: downloaded,
@@ -10418,6 +10419,7 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
         id: "en_GB-alba-medium",
         language: "en",
         name: "Alba, United Kingdom",
+        gender: "woman",
         sizeBytes: 63_000_000,
         onDisk: false,
         inUse: false,
@@ -10472,6 +10474,8 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   await card.getByRole("button", { name: "Download and use" }).first().click();
   await expect(card.getByText("In use", { exact: true })).toBeVisible();
   await expect(english.locator("summary")).toContainText("Lessac, United States");
+  // Each voice says whether it is a woman's or a man's voice (#1286).
+  await expect(english.getByText("Woman, 63 MB, not downloaded")).toBeVisible();
   // The sample names its voice, so any downloaded voice can play, not only the voice in use.
   await english.getByRole("button", { name: "Play a sample of Lessac, United States" }).click();
   await expect.poll(() => parts.join(" ")).toContain("Hello, I am Eva.");

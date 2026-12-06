@@ -457,7 +457,7 @@ function LocalVoices({
                 <VoiceRow
                   key={voice.id}
                   name={voice.name}
-                  detail={voice.onDisk ? megabytes(voice.sizeBytes) : `${megabytes(voice.sizeBytes)}, not downloaded`}
+                  detail={`${voice.gender === "woman" ? "Woman" : "Man"}, ${megabytes(voice.sizeBytes)}${voice.onDisk ? "" : ", not downloaded"}`}
                   play={
                     <PlayButton
                       engine="local"

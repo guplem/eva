@@ -82,7 +82,7 @@ describe("SpeechVoiceChooser", () => {
     const list = chooser.list();
     expect(list.piper).toBe(true);
     const spanish = list.voices.find((voice) => voice.id === "es_ES-davefx-medium");
-    expect(spanish).toMatchObject({ language: "es", onDisk: false, inUse: false });
+    expect(spanish).toMatchObject({ language: "es", gender: "man", onDisk: false, inUse: false });
     expect(spanish?.sizeBytes).toBeGreaterThan(60_000_000);
   });
 
@@ -95,6 +95,13 @@ describe("SpeechVoiceChooser", () => {
     expect(chooser.choose("es_ES-davefx-medium").ok).toBe(true);
     expect(chooser.voiceFor("es")?.id).toBe("es_ES-davefx-medium");
     expect(chooser.list().voices.find((voice) => voice.inUse)?.id).toBe("es_ES-davefx-medium");
+  });
+
+  test("keeps reading with a voice on the disk when the first voice of its language is another one (#1286)", () => {
+    const { chooser } = setup();
+    placeVoice("es_ES-davefx-medium");
+    expect(chooser.voiceToRead("es")?.id).toBe("es_ES-davefx-medium");
+    expect(chooser.list().download).toBeNull();
   });
 
   test("downloads a missing voice in the background, shows its share, then uses it", async () => {

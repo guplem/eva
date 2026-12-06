@@ -60,18 +60,18 @@ describe("read aloud on Eva's computer (#1253)", () => {
       expect(instance.speechVoices.list().piper).toBe(true);
       expect(isEvaError(await caught(instance.speakText("Hola.", { language: "es" })), "voice_unavailable")).toBe(true);
 
-      expect(instance.speechVoices.list().download?.id).toBe("es_ES-davefx-medium");
+      expect(instance.speechVoices.list().download?.id).toBe("es_MX-claude-high");
       await instance.speechVoices.idle();
       const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as {
         speech: { voices: Record<string, string> };
       };
-      expect(saved.speech.voices).toEqual({ es: "es_ES-davefx-medium" });
+      expect(saved.speech.voices).toEqual({ es: "es_MX-claude-high" });
 
       const audio = await instance.speakText("Hola.", { language: "es-ES" });
       expect(new TextDecoder().decode(audio)).toBe("RIFF Hola.");
-      expect(piper.voices[0]).toEndWith("es_ES-davefx-medium.onnx");
+      expect(piper.voices[0]).toEndWith("es_MX-claude-high.onnx");
       // The test text of the card names its voice.
-      expect(new TextDecoder().decode(await instance.speakText("Hola.", { voice: "es_ES-davefx-medium" }))).toBe(
+      expect(new TextDecoder().decode(await instance.speakText("Hola.", { voice: "es_MX-claude-high" }))).toBe(
         "RIFF Hola.",
       );
       // A language with no voice on the machine, and a voice that is not in the list.

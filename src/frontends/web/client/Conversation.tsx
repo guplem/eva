@@ -89,6 +89,7 @@ import {
   type ProjectReport,
   type TurnWords,
 } from "../../../shared/project-report.ts";
+import { scheduledPrompt } from "../../../shared/scheduled-prompt.ts";
 import { storedSteps, type TurnStep } from "../../../shared/turn-steps.ts";
 import { describeUsageLimit, hasReset } from "../../../shared/usage-limit.ts";
 import { displayFormat } from "./display-format.ts";
@@ -528,7 +529,7 @@ function Branch({
  * Who wrote the message of a turn, and what: a card for each project work result, and the person's
  * words. A running turn shows its message with it too. Without `turnKey`, the branch map cannot scroll to it.
  */
-function TurnWordsView({
+export function TurnWordsView({
   turn,
   turnKey,
 }: {
@@ -536,6 +537,7 @@ function TurnWordsView({
   readonly turnKey: string | undefined;
 }): ReactElement {
   const words = personWords(turn);
+  const scheduled = words === null ? null : scheduledPrompt(words);
   return (
     <>
       {/* A project work result shows as a card of the Project side, not as a message of the person. */}
@@ -546,8 +548,37 @@ function TurnWordsView({
           turnKey={words === null ? turnKey : undefined}
         />
       ))}
-      {words !== null && <UserMessage text={words} fromEva={turn.fromEva === true} turnKey={turnKey} />}
+      {scheduled !== null ? (
+        <ScheduledPrompt prompt={scheduled} turnKey={turnKey} />
+      ) : (
+        words !== null && <UserMessage text={words} fromEva={turn.fromEva === true} turnKey={turnKey} />
+      )}
     </>
+  );
+}
+
+/**
+ * The prompt of a scheduled run. The person wrote it once, in the schedule, and rarely needs it
+ * again, so it starts folded, apart from the person's messages (#1274).
+ */
+function ScheduledPrompt({
+  prompt,
+  turnKey,
+}: {
+  readonly prompt: string;
+  readonly turnKey: string | undefined;
+}): ReactElement {
+  return (
+    <div className="msg me" data-turn={turnKey}>
+      <details className="message scheduled-prompt">
+        <summary>
+          <Icon name="clock" />
+          <span className="scheduled-prompt-label">Scheduled prompt</span>
+          <span className="scheduled-prompt-preview">{prompt}</span>
+        </summary>
+        <div className="scheduled-prompt-text">{prompt}</div>
+      </details>
+    </div>
   );
 }
 

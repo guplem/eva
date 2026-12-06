@@ -2126,6 +2126,7 @@ export class Eva {
 
   /**
    * The WAV audio of one part of an answer, with the voice that the card names, else the voice of the language.
+   * A language with no voice starts its download, so a later part reads with it.
    * It fails with `voice_unavailable` when this machine has no voice for it, so the page reads that part itself.
    */
   speakText(
@@ -2139,10 +2140,10 @@ export class Eva {
         return Promise.reject(new EvaError("request_failed", `Eva has no voice named ${choice.voice}.`));
       return this.speak(text, named, signal);
     }
-    const voice = choice.language === undefined ? null : this.speechVoices.voiceFor(choice.language);
+    const voice = choice.language === undefined ? null : this.speechVoices.voiceToRead(choice.language);
     if (voice === null)
       return Promise.reject(
-        new EvaError("voice_unavailable", "This computer has no voice for this language. Download one in Settings."),
+        new EvaError("voice_unavailable", "This computer has no voice for this language yet. Choose one in Settings."),
       );
     return this.speak(text, voice, signal);
   }

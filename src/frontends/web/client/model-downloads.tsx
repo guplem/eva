@@ -4,6 +4,7 @@
  * again each second until the download ends. A press sends one request at a time.
  */
 import { useEffect, useState, type ReactElement } from "react";
+import { Icon } from "./icons.tsx";
 import { ButtonSpinner } from "./Loading.tsx";
 import { errorText } from "./SettingsParts.tsx";
 
@@ -140,7 +141,7 @@ export function useModelDownloads<State extends ModelList, Id extends string>(op
   };
 }
 
-/** The buttons of one model: In use, or Use, or Download and use, and Delete for a model on the disk. */
+/** The buttons of one model: In use, or Use, or Download and use, and Delete for a model on the disk. Each button has an icon and a fill, so it reads as a button (#1269). */
 export function ModelButtons<Id extends string>({
   id,
   onDisk,
@@ -163,26 +164,30 @@ export function ModelButtons<Id extends string>({
     <>
       {/* A model in use whose file went away gets its button back, so the card can download it again. */}
       {inUse && onDisk ? (
-        <span className="status-pill ok">In use</span>
+        <span className="pill dot live">In use</span>
       ) : (
         <button
-          className="ghost small"
+          className="soft small"
           aria-disabled={busy}
           aria-busy={choosing}
           onClick={() => press({ id, action: "choose" })}
         >
-          {choosing && <ButtonSpinner share={download?.id === id ? share : null} />}
+          {choosing ? (
+            <ButtonSpinner share={download?.id === id ? share : null} />
+          ) : (
+            <Icon name={onDisk ? "check" : "download"} />
+          )}
           {download?.id === id ? "Downloading…" : onDisk ? "Use" : "Download and use"}
         </button>
       )}
       {onDisk && !inUse && (
         <button
-          className="ghost small"
+          className="outline small"
           aria-disabled={busy}
           aria-busy={deleting}
           onClick={() => press({ id, action: "delete" })}
         >
-          {deleting && <ButtonSpinner />}
+          {deleting ? <ButtonSpinner /> : <Icon name="trash" />}
           {deleting ? "Deleting…" : "Delete"}
         </button>
       )}

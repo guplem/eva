@@ -66,7 +66,7 @@ describe("the settings of this page", () => {
       Promise.resolve({ config: { language: "Spanish", readAloud: { speed: 1.5, scope: "turn" } } }),
     );
     expect(readAloudAnswerLanguage()).toBe("Spanish");
-    expect(readAloudSettings()).toMatchObject({ speed: 1.5, scope: "turn", autoRead: "never" });
+    expect(readAloudSettings()).toMatchObject({ speed: 1.5, scope: "turn", autoRead: "voiceNote" });
     setReadAloudSettings({ ...defaultReadAloud, autoRead: "always" });
     expect(readAloudSettings().autoRead).toBe("always");
     expect(calls).toBe(2);

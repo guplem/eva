@@ -41,7 +41,7 @@ async function caught(work: Promise<unknown>): Promise<unknown> {
 }
 
 describe("read aloud on Eva's computer (#1253)", () => {
-  test("a voice chosen in Settings downloads, then a part in its language reads with it, with no restart", async () => {
+  test("the first part of a language with no voice downloads its first voice, then the next part reads with it, with no restart (#1269)", async () => {
     const file = new TextEncoder().encode("a pretend voice file");
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(file) });
     const piper = pretendPiper();
@@ -60,7 +60,7 @@ describe("read aloud on Eva's computer (#1253)", () => {
       expect(instance.speechVoices.list().piper).toBe(true);
       expect(isEvaError(await caught(instance.speakText("Hola.", { language: "es" })), "voice_unavailable")).toBe(true);
 
-      expect(instance.speechVoices.choose("es_ES-davefx-medium").ok).toBe(true);
+      expect(instance.speechVoices.list().download?.id).toBe("es_ES-davefx-medium");
       await instance.speechVoices.idle();
       const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as {
         speech: { voices: Record<string, string> };
@@ -78,6 +78,7 @@ describe("read aloud on Eva's computer (#1253)", () => {
       expect(isEvaError(await caught(instance.speakText("Hello.", { language: "en" })), "voice_unavailable")).toBe(
         true,
       );
+      await instance.speechVoices.idle();
       expect(isEvaError(await caught(instance.speakText("Hola.", { voice: "../../etc" })), "request_failed")).toBe(
         true,
       );

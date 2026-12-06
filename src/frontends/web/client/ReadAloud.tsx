@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { readAloudSpeeds } from "../../../shared/read-aloud.ts";
 import { api } from "./api.ts";
 import { Icon } from "./icons.tsx";
-import { createLocalSpeech, createRoutingSpeech, type AudioLike } from "./read-aloud-local.ts";
+import { createLocalSpeech, createRoutingSpeech, silentWave, type AudioLike } from "./read-aloud-local.ts";
+import { VoicePreview, type PreviewAudio, type PreviewRequest, type PreviewState } from "./read-aloud-preview.ts";
 import { ReadAloudPlayer, type PlayerState } from "./read-aloud-player.ts";
 import {
   createBrowserSpeech,
@@ -118,19 +119,66 @@ if (typeof document !== "undefined") {
   });
 }
 
-/** Speaks a sample text, for the voice test in Settings. */
-export function readSample(text: string, languages: readonly string[], speed: number): void {
-  places = [];
-  player.start("sample", readingOf(text.split(/\n\s*\n/), languages), speed);
+/** A browser with no audio element: a sample of Eva's computer then names the problem. */
+const silentAudio: PreviewAudio = {
+  src: "",
+  onended: null,
+  onerror: null,
+  play: () => Promise.reject(new Error("This browser cannot play audio.")),
+  pause: () => undefined,
+};
+
+/** The sample of one voice in Settings (#1269). Its own audio element, so it never cuts a part of an answer. */
+const preview = new VoicePreview({
+  // A cancel or another tab that speaks stops the sample with no problem to name.
+  // Through the same browser speech as the answers, so a sample gets its fixes for Chrome: a wait after a cancel, and
+  // a held utterance.
+  speakBrowser: (text, voiceId, rate, done) =>
+    browserSpeech.speak({
+      text,
+      whole: text,
+      offset: 0,
+      language: "",
+      voiceId,
+      rate,
+      onWord: () => undefined,
+      onEnd: () => done(null),
+      onError: (error) => done(error === "interrupted" || error === "canceled" ? null : `The voice stopped: ${error}`),
+    }),
+  cancelBrowser: () => browserSpeech.cancel(),
+  fetchLocal: (text, voiceId, signal) => api.speechPart(text, { voice: voiceId }, signal),
+  // The DOM types name the event types in full. This is the same object, seen through the seam.
+  audio: typeof Audio === "undefined" ? silentAudio : (new Audio() as unknown as PreviewAudio),
+  urlOf: (blob) => URL.createObjectURL(blob),
+  revoke: (url) => URL.revokeObjectURL(url),
+  silence: silentWave,
+});
+
+/** Plays the sample of one voice. A reading of an answer stops first. */
+export function previewVoice(request: PreviewRequest): void {
+  player.stop();
+  preview.play(request);
+}
+
+export function stopPreview(): void {
+  preview.stop();
+}
+
+/** Names why a voice cannot play its sample, such as a voice that is not downloaded. */
+export function refusePreview(engine: PreviewRequest["engine"], voiceId: string, problem: string): void {
+  preview.refuse(engine, voiceId, problem);
+}
+
+export function useVoicePreview(): PreviewState {
+  return useSyncExternalStore(
+    (listener) => preview.subscribe(listener),
+    () => preview.state,
+  );
 }
 
 /** Safari on iOS speaks only after a press. A call in the press of Send lets a new answer read by itself later. */
 export function unlockSpeech(): void {
   speech.unlock();
-}
-
-export function stopReading(): void {
-  player.stop();
 }
 
 /** What the button of one answer shows. A word of the voice changes nothing here, so the buttons of a chat do not draw again. */
@@ -300,6 +348,8 @@ export function ReadAloudButton({
   const start = (): void => {
     const body = answerBodyNear(button.current);
     if (body === null) return;
+    // A sample of Settings plays on its own audio element: it must not speak over the answer.
+    preview.stop();
     player.start(readId, readingOfAnswer(body, earlier), readAloudSettings().speed);
   };
   const startRef = useRef(start);

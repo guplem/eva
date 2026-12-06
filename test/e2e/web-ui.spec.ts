@@ -10226,7 +10226,6 @@ test("Settings sets the speed of read aloud in the vault, and a reading uses it 
   await speed.getByRole("button", { name: "1.5×" }).click();
   try {
     await expect(speed.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true");
-    await expect(card.getByRole("combobox", { name: "Voice for English" })).toBeVisible();
     await page.reload();
     await expect(
       page.getByRole("region", { name: "Read aloud", exact: true }).getByRole("button", { name: "1.5×" }),
@@ -10249,6 +10248,26 @@ test("Settings sets the speed of read aloud in the vault, and a reading uses it 
   }
 });
 
+test("Settings shows the browser voices of each language, and plays a sample of a voice (#1269)", async ({ page }) => {
+  await useFakeVoice(page);
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const card = page.getByRole("region", { name: "Read aloud", exact: true });
+  await expect(
+    card.getByRole("group", { name: "Voice" }).getByRole("button", { name: "Browser voice" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const english = card.getByRole("group", { name: "Voices" }).locator("details", { hasText: "English" });
+  // A closed section names the voice in use.
+  await expect(english.locator("summary")).toContainText("Fake English");
+  await english.locator("summary").click();
+  await expect(english.getByText("In use", { exact: true })).toBeVisible();
+  await english.getByRole("button", { name: "Play a sample of Fake English" }).click();
+  await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Hello, I am Eva.");
+  await expect(english.getByRole("button", { name: "Stop the sample of Fake English" })).toBeVisible();
+  await english.getByRole("button", { name: "Stop the sample of Fake English" }).click();
+  await expect(english.getByRole("button", { name: "Play a sample of Fake English" })).toBeVisible();
+});
+
 test("Read aloud reads the answer to a sent message by itself, when Settings says always (#1252)", async ({ page }) => {
   await useFakeVoice(page);
   await logIn(page);
@@ -10266,14 +10285,14 @@ test("Read aloud reads the answer to a sent message by itself, when Settings say
     await expect(page.locator(".message.answer").first().getByRole("group", { name: "Read aloud" })).toBeVisible();
     await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Unprompted reading");
   } finally {
-    // Back to the default, even after a failure, so no other test hears an answer by itself.
+    // Back to the default, even after a failure, so no other test hears a typed answer by itself.
     await page.goto("/#/settings/personalize/read-aloud");
-    const never = page
+    const afterVoiceNote = page
       .getByRole("region", { name: "Read aloud", exact: true })
       .getByRole("group", { name: "Read by itself" })
-      .getByRole("button", { name: "Never" });
-    await never.click();
-    await expect(never).toHaveAttribute("aria-pressed", "true");
+      .getByRole("button", { name: "After a voice note" });
+    await afterVoiceNote.click();
+    await expect(afterVoiceNote).toHaveAttribute("aria-pressed", "true");
   }
 });
 
@@ -10349,15 +10368,28 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   await page.goto("/#/settings/personalize/read-aloud");
   const card = page.getByRole("region", { name: "Read aloud", exact: true });
   await expect(
-    card.getByRole("group", { name: "Voice" }).getByRole("button", { name: "Eva's computer" }),
+    card.getByRole("group", { name: "Voice" }).getByRole("button", { name: "Pre-computed audio" }),
   ).toHaveAttribute("aria-pressed", "true");
-  // The voices of the browser give way to the voices of Eva's computer.
-  await expect(card.getByRole("combobox", { name: "Voice for English" })).toHaveCount(0);
+  // The voices of the browser give way to the voices of Eva's computer. A language with none warns, open.
+  const english = card.getByRole("group", { name: "Voices" }).locator("details", { hasText: "English" });
+  await expect(english.locator("summary")).toContainText("No voice");
+  await expect(english.getByText("Install Piper, then download one.")).toBeVisible();
+  await expect(card.getByText("Fake English")).toHaveCount(0);
   await card.getByRole("button", { name: "Install Piper" }).click();
   await expect(card.getByText("Installed Piper.")).toBeVisible();
   await expect(card.getByRole("button", { name: "Install Piper" })).toHaveCount(0);
   await card.getByRole("button", { name: "Download and use" }).first().click();
   await expect(card.getByText("In use", { exact: true })).toBeVisible();
+  await expect(english.locator("summary")).toContainText("Lessac, United States");
+  // The sample names its voice, so any downloaded voice can play, not only the voice in use.
+  await english.getByRole("button", { name: "Play a sample of Lessac, United States" }).click();
+  await expect.poll(() => parts.join(" ")).toContain("Hello, I am Eva.");
+  // A voice that is not on the computer says why it cannot play.
+  const alba = english.getByRole("button", { name: "Play a sample of Alba, United Kingdom" });
+  await expect(alba).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for a button with aria-disabled to turn on, so the press is forced, as a person can press it.
+  await alba.click({ force: true });
+  await expect(english.getByText("The sample did not play: Download this voice first.")).toBeVisible();
 
   await newChat(page);
   const sent = `Locally spoken answer (${test.info().project.name})`;

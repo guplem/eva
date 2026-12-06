@@ -61,7 +61,7 @@ export interface ReadAloudSettings {
 export const defaultReadAloud: ReadAloudSettings = {
   speed: 1,
   scope: "last",
-  autoRead: "never",
+  autoRead: "voiceNote",
   languages: [],
   engine: "browser",
 };

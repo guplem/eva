@@ -10266,14 +10266,14 @@ test("Read aloud reads the answer to a sent message by itself, when Settings say
     await expect(page.locator(".message.answer").first().getByRole("group", { name: "Read aloud" })).toBeVisible();
     await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Unprompted reading");
   } finally {
-    // Back to the default, even after a failure, so no other test hears an answer by itself.
+    // Back to the default, even after a failure, so no other test hears a typed answer by itself.
     await page.goto("/#/settings/personalize/read-aloud");
-    const never = page
+    const afterVoiceNote = page
       .getByRole("region", { name: "Read aloud", exact: true })
       .getByRole("group", { name: "Read by itself" })
-      .getByRole("button", { name: "Never" });
-    await never.click();
-    await expect(never).toHaveAttribute("aria-pressed", "true");
+      .getByRole("button", { name: "After a voice note" });
+    await afterVoiceNote.click();
+    await expect(afterVoiceNote).toHaveAttribute("aria-pressed", "true");
   }
 });
 

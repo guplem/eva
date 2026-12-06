@@ -17,14 +17,14 @@ describe("readAloudFrom", () => {
     expect(readAloudFrom({ speed: "fast", scope: 1, autoRead: "sometimes", engine: "cloud" })).toEqual({
       speed: 1,
       scope: "last",
-      autoRead: "never",
+      autoRead: "voiceNote",
       languages: [],
       engine: "browser",
     });
     expect(readAloudFrom("loud")).toEqual({
       speed: 1,
       scope: "last",
-      autoRead: "never",
+      autoRead: "voiceNote",
       languages: [],
       engine: "browser",
     });

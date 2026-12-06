@@ -130,25 +130,22 @@ const silentAudio: PreviewAudio = {
 
 /** The sample of one voice in Settings (#1269). Its own audio element, so it never cuts a part of an answer. */
 const preview = new VoicePreview({
-  speakBrowser: (text, voiceId, rate, done) => {
-    if (!canReadAloud()) {
-      done();
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(text);
-    const voice = speechSynthesis.getVoices().find((one) => one.voiceURI === voiceId);
-    if (voice !== undefined) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    }
-    utterance.rate = rate;
-    utterance.onend = done;
-    utterance.onerror = done;
-    speechSynthesis.speak(utterance);
-  },
-  cancelBrowser: () => {
-    if (canReadAloud()) speechSynthesis.cancel();
-  },
+  // A cancel or another tab that speaks stops the sample with no problem to name.
+  // Through the same browser speech as the answers, so a sample gets its fixes for Chrome: a wait after a cancel, and
+  // a held utterance.
+  speakBrowser: (text, voiceId, rate, done) =>
+    browserSpeech.speak({
+      text,
+      whole: text,
+      offset: 0,
+      language: "",
+      voiceId,
+      rate,
+      onWord: () => undefined,
+      onEnd: () => done(null),
+      onError: (error) => done(error === "interrupted" || error === "canceled" ? null : `The voice stopped: ${error}`),
+    }),
+  cancelBrowser: () => browserSpeech.cancel(),
   fetchLocal: (text, voiceId, signal) => api.speechPart(text, { voice: voiceId }, signal),
   // The DOM types name the event types in full. This is the same object, seen through the seam.
   audio: typeof Audio === "undefined" ? silentAudio : (new Audio() as unknown as PreviewAudio),

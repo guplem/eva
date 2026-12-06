@@ -89,6 +89,8 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
   // A sample must not go on after the person leaves Settings.
   useEffect(() => stopPreview, []);
   const change = (next: Partial<ReadAloudSettings>): void => {
+    // A sample of the other engine would go on with no Stop button on the page.
+    if (next.engine !== undefined && next.engine !== settings.engine) stopPreview();
     const merged = { ...settings, ...next };
     setSettings(merged);
     setReadAloudSettings(merged);
@@ -437,9 +439,12 @@ function LocalVoices({
           const warning =
             inUse !== null || first === undefined
               ? null
-              : state.piper
-                ? `Eva's computer has no voice for ${languageName(language)} yet. Download one, or Eva downloads ${first.name} the first time she reads ${languageName(language)}. Until then, the browser voice reads it.`
-                : `Eva's computer has no voice for ${languageName(language)} yet. Install Piper, then download one.`;
+              : !state.piper
+                ? `Eva's computer has no voice for ${languageName(language)} yet. Install Piper, then download one.`
+                : // After a failed download, the first reading starts no other one: the server waits for a press here.
+                  state.problem === null
+                  ? `Eva's computer has no voice for ${languageName(language)} yet. Download one, or Eva downloads ${first.name} the first time she reads ${languageName(language)}. Until then, the browser voice reads it.`
+                  : `Eva's computer has no voice for ${languageName(language)} yet. Download one. Until then, the browser voice reads it.`;
           return (
             <VoiceLanguage
               key={language}

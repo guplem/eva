@@ -35,13 +35,13 @@ function fakeAudio(): FakeAudio {
 function setup(): {
   preview: VoicePreview;
   audio: FakeAudio;
-  spoken: { text: string; voiceId: string; rate: number; done: () => void }[];
+  spoken: { text: string; voiceId: string; rate: number; done: (problem: string | null) => void }[];
   canceled: { count: number };
   fetched: { text: string; voiceId: string; signal: AbortSignal; answer: (blob: Blob | null) => void }[];
   revoked: string[];
 } {
   const audio = fakeAudio();
-  const spoken: { text: string; voiceId: string; rate: number; done: () => void }[] = [];
+  const spoken: { text: string; voiceId: string; rate: number; done: (problem: string | null) => void }[] = [];
   const canceled = { count: 0 };
   const fetched: { text: string; voiceId: string; signal: AbortSignal; answer: (blob: Blob | null) => void }[] = [];
   const revoked: string[] = [];
@@ -68,7 +68,7 @@ describe("VoicePreview (#1269)", () => {
       { text: "Hello.", voiceId: "voice-a", rate: 1.5 },
     ]);
     expect(preview.state.playing).toBe("browser:voice-a");
-    spoken[0]?.done();
+    spoken[0]?.done(null);
     expect(preview.state.playing).toBeNull();
     expect(calls).toBe(2);
   });
@@ -78,7 +78,7 @@ describe("VoicePreview (#1269)", () => {
     preview.play({ engine: "browser", voiceId: "voice-a", text: "One.", rate: 1 });
     preview.play({ engine: "browser", voiceId: "voice-b", text: "Two.", rate: 1 });
     expect(canceled.count).toBeGreaterThan(0);
-    spoken[0]?.done();
+    spoken[0]?.done(null);
     expect(preview.state.playing).toBe("browser:voice-b");
   });
 
@@ -141,6 +141,13 @@ describe("VoicePreview (#1269)", () => {
     preview.play({ engine: "browser", voiceId: "voice-b", text: "Hello.", rate: 1 });
     preview.stop();
     expect(canceled.count).toBe(1);
+  });
+
+  test("a browser voice that fails names its problem", () => {
+    const { preview, spoken } = setup();
+    preview.play({ engine: "browser", voiceId: "voice-a", text: "Hello.", rate: 1 });
+    spoken[0]?.done("The voice stopped: network.");
+    expect(preview.state).toEqual({ playing: null, problem: "The voice stopped: network.", failed: "browser:voice-a" });
   });
 
   test("a refused press names the problem of its voice", () => {

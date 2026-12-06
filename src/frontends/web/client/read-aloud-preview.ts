@@ -16,8 +16,8 @@ export interface PreviewAudio {
 }
 
 export interface VoicePreviewDeps {
-  /** Speaks a text with the browser voice of this id. `done` runs at the end, or after an error. */
-  readonly speakBrowser: (text: string, voiceId: string, rate: number, done: () => void) => void;
+  /** Speaks a text with the browser voice of this id. `done` runs at the end with null, or with the problem. */
+  readonly speakBrowser: (text: string, voiceId: string, rate: number, done: (problem: string | null) => void) => void;
   readonly cancelBrowser: () => void;
   /** The audio of a text with a voice of Eva's computer, or null when her computer does not have the voice. */
   readonly fetchLocal: (text: string, voiceId: string, signal: AbortSignal) => Promise<Blob | null>;
@@ -76,7 +76,7 @@ export class VoicePreview {
     const run = this.run;
     this.set({ playing: previewKey(request.engine, request.voiceId), problem: null, failed: null });
     if (request.engine === "browser") {
-      this.deps.speakBrowser(request.text, request.voiceId, request.rate, () => this.finish(run, null));
+      this.deps.speakBrowser(request.text, request.voiceId, request.rate, (problem) => this.finish(run, problem));
       return;
     }
     const { audio } = this.deps;

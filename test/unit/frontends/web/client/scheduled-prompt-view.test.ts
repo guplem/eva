@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TurnWordsView } from "../../../../../src/frontends/web/client/Conversation.tsx";
-import { scheduledRunNote } from "../../../../../src/shared/scheduled-prompt.ts";
+import { lateRunNote, scheduledRunNote } from "../../../../../src/shared/scheduled-prompt.ts";
 
 function markupOf(userText: string): string {
   return renderToStaticMarkup(createElement(TurnWordsView, { turn: { userText }, turnKey: "t0" }));
@@ -18,6 +18,13 @@ describe("TurnWordsView", () => {
     expect(markup).toContain("Check the mail.");
     expect(markup).not.toContain("[[quiet]]");
     expect(markup).not.toContain("You</div>");
+  });
+
+  test("drops the note of a late run, and reads only its name while folded", () => {
+    const markup = markupOf(`${lateRunNote("2026-12-06 09:00")}\n\nCheck the mail.\n\n${scheduledRunNote}`);
+    expect(markup).not.toContain("comes late");
+    expect(markup).toContain('class="scheduled-prompt-preview" aria-hidden="true"');
+    expect(markup).toContain("scheduled-prompt-chevron");
   });
 
   test("shows a message of the person as a bubble", () => {

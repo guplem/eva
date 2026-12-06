@@ -6,9 +6,11 @@ import {
   reportPlace,
   reportPreview,
   reportResultText,
+  fromSchedule,
   turnLine,
   type ProjectReport,
 } from "../../../src/shared/project-report.ts";
+import { lateRunNote, scheduledRunNote } from "../../../src/shared/scheduled-prompt.ts";
 
 const report: ProjectReport = {
   projectId: "2025-03-02-1015-example-app",
@@ -111,5 +113,19 @@ describe("reportResultText", () => {
     expect(reportResultText(withMarker)).toBe("Fixed it.");
     expect(reportPreview(withMarker)).toBe("Fixed it.");
     expect(reportHasMore(withMarker)).toBe(false);
+  });
+});
+
+describe("a scheduled prompt", () => {
+  const text = `${lateRunNote("2026-12-06 09:00")}\n\nCheck the mail.\n\n${scheduledRunNote}`;
+
+  test("its words and its line drop Eva's notes", () => {
+    expect(personWords({ userText: text })).toBe("Check the mail.");
+    expect(turnLine({ userText: text })).toBe("Check the mail.");
+  });
+
+  test("a schedule sent it, not the person", () => {
+    expect(fromSchedule({ userText: text })).toBe(true);
+    expect(fromSchedule({ userText: "Check the mail." })).toBe(false);
   });
 });

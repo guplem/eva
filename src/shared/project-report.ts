@@ -3,6 +3,7 @@
  * that gave the work. Each front end shows it as the Project side's own message, with these words.
  */
 import { shownAnswerText } from "./file-markers.ts";
+import { scheduledPrompt } from "./scheduled-prompt.ts";
 
 /** The facts of one result. The session store keeps them, so their names are a schema. */
 export interface ProjectReport {
@@ -88,10 +89,17 @@ export interface TurnWords {
 /**
  * The person's own words in a turn, or null when Eva sent a result alone: its summary then stands
  * for the whole message. A turn that gathered a result and a message of the person keeps their words apart.
+ * A scheduled prompt drops the notes that Eva adds for the agent.
  */
 export function personWords(turn: TurnWords): string | null {
   if (turn.fromEva === true && (turn.projectReports?.length ?? 0) > 0) return null;
-  return turn.personText ?? turn.userText;
+  const text = turn.personText ?? turn.userText;
+  return scheduledPrompt(text) ?? text;
+}
+
+/** A schedule sent the message of the turn, not the person (#1274). */
+export function fromSchedule(turn: TurnWords): boolean {
+  return scheduledPrompt(turn.personText ?? turn.userText) !== null;
 }
 
 /** One line for a turn in a list, such as the branch map. */

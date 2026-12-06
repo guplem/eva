@@ -144,6 +144,31 @@ describe("SpeechVoiceChooser", () => {
     expect(chooser.remove("es_ES-davefx-medium").ok).toBe(false);
   });
 
+  test("the first reading of a language with no voice downloads its first voice, and the next one uses it (#1269)", async () => {
+    const { chooser, finish, saved } = setup();
+    expect(chooser.voiceToRead("ca")).toBeNull();
+    expect(chooser.list().download?.id).toBe("ca_ES-upc_ona-medium");
+    // A second part during the download starts no other download.
+    expect(chooser.voiceToRead("ca")).toBeNull();
+    // The download starts one tick after the answer.
+    await Bun.sleep(0);
+    finish();
+    await chooser.idle();
+    expect(saved.at(-1)).toEqual({ ca: "ca_ES-upc_ona-medium" });
+    expect(chooser.voiceToRead("ca")?.id).toBe("ca_ES-upc_ona-medium");
+  });
+
+  test("the first reading downloads nothing with no Piper, during another install, or for a language with no voice", () => {
+    expect(setup({ piperFound: () => false }).chooser.voiceToRead("ca")).toBeNull();
+    const busy = setup();
+    busy.lock.held = true;
+    expect(busy.chooser.voiceToRead("ca")).toBeNull();
+    expect(busy.chooser.list().download).toBeNull();
+    const unknown = setup();
+    expect(unknown.chooser.voiceToRead("xx")).toBeNull();
+    expect(unknown.chooser.list().download).toBeNull();
+  });
+
   test("says when Piper is missing", () => {
     expect(setup({ piperFound: () => false }).chooser.list().piper).toBe(false);
   });

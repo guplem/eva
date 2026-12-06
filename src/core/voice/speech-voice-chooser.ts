@@ -89,6 +89,18 @@ export class SpeechVoiceChooser {
     return onDisk.find((voice) => voice.id === chosen) ?? onDisk[0] ?? null;
   }
 
+  /**
+   * The voice that reads a part, as `voiceFor`. A language with no voice on the disk starts the download of its first
+   * voice, so the first reading needs no visit to Settings (#1269). The browser's voice reads it until the end.
+   */
+  voiceToRead(language: string): SpeechVoice | null {
+    const voice = this.voiceFor(language);
+    if (voice !== null) return voice;
+    const first = speechVoicesOf(language)[0];
+    if (first !== undefined && this.download === null && this.options.piperFound()) this.choose(first.id);
+    return null;
+  }
+
   /** Uses the voice for its language, after a download in the background when it is missing. */
   choose(id: string): SpeechVoiceAnswer {
     const voice = findSpeechVoice(id);

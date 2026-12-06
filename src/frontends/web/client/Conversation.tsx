@@ -93,6 +93,7 @@ import {
 import { storedSteps, type TurnStep } from "../../../shared/turn-steps.ts";
 import { describeUsageLimit, hasReset } from "../../../shared/usage-limit.ts";
 import { displayFormat } from "./display-format.ts";
+import { ScheduledPrompt } from "./ScheduledPrompt.tsx";
 
 interface ConversationProps {
   readonly root: OpenedSession;
@@ -529,7 +530,7 @@ function Branch({
  * Who wrote the message of a turn, and what: a card for each project work result, and the person's
  * words. A running turn shows its message with it too. Without `turnKey`, the branch map cannot scroll to it.
  */
-export function TurnWordsView({
+function TurnWordsView({
   turn,
   turnKey,
 }: {
@@ -554,35 +555,6 @@ export function TurnWordsView({
           <UserMessage text={words} fromEva={turn.fromEva === true} turnKey={turnKey} />
         ))}
     </>
-  );
-}
-
-/**
- * The prompt of a scheduled run. The person wrote it once, in the schedule, and rarely needs it
- * again, so it starts folded, apart from the person's messages (#1274).
- */
-function ScheduledPrompt({
-  prompt,
-  turnKey,
-}: {
-  readonly prompt: string;
-  readonly turnKey: string | undefined;
-}): ReactElement {
-  return (
-    <div className="msg me" data-turn={turnKey}>
-      <details className="message scheduled-prompt">
-        <summary>
-          <Icon name="clock" />
-          <span className="scheduled-prompt-label">Scheduled prompt</span>
-          {/* A screen reader reads the name only, and the whole prompt once it opens. */}
-          <span className="scheduled-prompt-preview" aria-hidden="true">
-            {prompt}
-          </span>
-          <Icon name="down" className="scheduled-prompt-chevron" />
-        </summary>
-        <div className="scheduled-prompt-text">{prompt}</div>
-      </details>
-    </div>
   );
 }
 

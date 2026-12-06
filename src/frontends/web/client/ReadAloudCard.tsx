@@ -330,7 +330,7 @@ function BrowserVoices({
                 }
               >
                 {voice.id === inUse?.id ? (
-                  <span className="pill dot live">In use</span>
+                  <span className="pill dot live ready">In use</span>
                 ) : (
                   <button
                     type="button"

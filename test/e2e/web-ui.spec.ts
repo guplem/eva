@@ -7817,6 +7817,10 @@ test.describe("on a touch screen", () => {
     await newChat(page);
     const tabs = page.getByRole("navigation", { name: "Main" });
     await page.setViewportSize({ width: 375, height: 450 });
+    // The resize event comes at the next frame. A focus before it would look like a keyboard that opens (#1275).
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
     await page.getByLabel("Message").first().focus();
     await expect(tabs).toBeVisible();
   });

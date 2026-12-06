@@ -3,6 +3,7 @@ import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { applyAppearance, readAppearance } from "./appearance.ts";
 import { startCues } from "./cues.ts";
+import { watchKeyboard } from "./keyboard-watch.ts";
 import { watchLeaving } from "./leave-guard.ts";
 import { watchLayers } from "./back-layers.ts";
 import { logInWithLink, loginLinkOf } from "./login-link.ts";
@@ -27,6 +28,7 @@ if (link !== null) window.history.replaceState(null, "", link.address);
 watchLeaving(window, (oldURL, newURL) => sameSettingsPage(new URL(oldURL).hash, new URL(newURL).hash));
 watchLayers(window);
 watchSheetDrags(window);
+watchKeyboard(window);
 const loginNotice =
   link === null
     ? Promise.resolve(null)

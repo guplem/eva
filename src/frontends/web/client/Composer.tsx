@@ -70,6 +70,7 @@ import { unlockSpeech } from "./ReadAloud.tsx";
 import { goTo } from "./back-layers.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
+import { isTextField } from "./keyboard-watch.ts";
 
 /**
  * What the composer shows of a chat. A new chat has no record until its first message, so it has
@@ -370,6 +371,7 @@ export function Composer({
   const lineHeight = useLineHeight(box, [folded, block === null, voice.state.phase]);
   const locked = block !== null;
   // On a computer the person types into a chat at once. On a touch screen the focus would raise the keyboard over the chat.
+  // The box never takes the focus from another text field, such as a title being renamed.
   useEffect(() => {
     if (locked || isTouchScreen() || isTextField(document.activeElement)) return;
     box.current?.focus({ preventScroll: true });
@@ -1281,16 +1283,6 @@ function useLineHeight(box: RefObject<HTMLTextAreaElement | null>, changes: read
     if (element !== null) setLine(Number.parseFloat(getComputedStyle(element).lineHeight));
   }, [box, ...changes]);
   return line;
-}
-
-/** True for a field that takes text. The box never takes the focus from one, such as a title being renamed. */
-function isTextField(element: Element | null): boolean {
-  return (
-    element instanceof HTMLTextAreaElement ||
-    element instanceof HTMLSelectElement ||
-    (element instanceof HTMLElement && element.isContentEditable) ||
-    (element instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "range"].includes(element.type))
-  );
 }
 
 const noMenuItems: ComposerMenuItems = { textActions: [], savedPrompts: [] };

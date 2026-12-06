@@ -7781,15 +7781,47 @@ test.describe("on a touch screen", () => {
     await expect(page.getByLabel("Message").first()).not.toBeFocused();
   });
 
-  test("the tab bar hides while the keyboard is up, and comes back after", async ({ page }) => {
+  test("the tab bar hides while the keyboard is up, and comes back when it closes, also with the focus kept (#1272)", async ({
+    page,
+  }) => {
     await logIn(page);
     await newChat(page);
     const tabs = page.getByRole("navigation", { name: "Main" });
+    const composer = page.getByLabel("Message").first();
     await expect(tabs).toBeVisible();
-    await page.getByLabel("Message").first().focus();
+    // A keyboard makes the visible part of the page lower. Playwright has no keyboard, so a lower view stands in for it.
+    await composer.focus();
+    await page.setViewportSize({ width: 375, height: 450 });
     await expect(tabs).toBeHidden();
-    await page.getByLabel("Message").first().blur();
+    // The keyboard's own button and Back close it, and the focus stays in the box.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(composer).toBeFocused();
     await expect(tabs).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 450 });
+    await expect(tabs).toBeHidden();
+    await composer.blur();
+    await expect(tabs).toBeVisible();
+  });
+
+  test("a focused text field with no keyboard keeps the tab bar (#1272)", async ({ page }) => {
+    await logIn(page);
+    await newChat(page);
+    await page.getByLabel("Message").first().focus();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  });
+
+  test("the page shrinks above the keyboard, so the message box and Send show over it (#1272)", async ({ page }) => {
+    await logIn(page);
+    await newChat(page);
+    // Android Chrome shrinks only the visible part by default, and the keyboard covers the box at the foot of the page.
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+      "content",
+      /interactive-widget=resizes-content/,
+    );
+    await page.getByLabel("Message").first().focus();
+    await page.setViewportSize({ width: 375, height: 450 });
+    const box = await page.locator(".composer-box").first().boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(450);
   });
 });
 

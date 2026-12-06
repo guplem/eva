@@ -10416,10 +10416,10 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
         inUse: downloaded,
       },
       {
-        id: "en_GB-alba-medium",
+        id: "en_GB-alan-medium",
         language: "en",
-        name: "Alba, United Kingdom",
-        gender: "woman",
+        name: "Alan, United Kingdom",
+        gender: "man",
         sizeBytes: 63_000_000,
         onDisk: false,
         inUse: false,
@@ -10475,15 +10475,16 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   await expect(card.getByText("In use", { exact: true })).toBeVisible();
   await expect(english.locator("summary")).toContainText("Lessac, United States");
   // Each voice says whether it is a woman's or a man's voice (#1286).
-  await expect(english.getByText("Woman, 63 MB, not downloaded")).toBeVisible();
+  await expect(english.getByText("Woman, 63 MB", { exact: true })).toBeVisible();
+  await expect(english.getByText("Man, 63 MB, not downloaded")).toBeVisible();
   // The sample names its voice, so any downloaded voice can play, not only the voice in use.
   await english.getByRole("button", { name: "Play a sample of Lessac, United States" }).click();
   await expect.poll(() => parts.join(" ")).toContain("Hello, I am Eva.");
   // A voice that is not on the computer says why it cannot play.
-  const alba = english.getByRole("button", { name: "Play a sample of Alba, United Kingdom" });
-  await expect(alba).toHaveAttribute("aria-disabled", "true");
+  const alan = english.getByRole("button", { name: "Play a sample of Alan, United Kingdom" });
+  await expect(alan).toHaveAttribute("aria-disabled", "true");
   // Playwright waits for a button with aria-disabled to turn on, so the press is forced, as a person can press it.
-  await alba.click({ force: true });
+  await alan.click({ force: true });
   await expect(english.getByText("The sample did not play: Download this voice first.")).toBeVisible();
 
   await newChat(page);

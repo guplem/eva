@@ -3491,6 +3491,8 @@ button.small {
    accent dot: green there would read as its "Active" status. */
 .pill.live.dot.ready::before {
   background: var(--ok);
+  /* The accent glow of a live pill (devices.css) would ring the green dot in blue. */
+  box-shadow: none;
 }
 
 .mode-chip {

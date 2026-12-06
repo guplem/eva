@@ -4253,3 +4253,97 @@ a.link-chip {
   align-items: stretch;
   gap: var(--space-3);
 }
+
+/* ==========================================================================
+   Settings: the voices of read aloud (#1269). One section for each language, one row for each voice.
+   ========================================================================== */
+
+.voice-language {
+  margin-top: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+.voice-language > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.voice-language-name {
+  font-weight: 600;
+}
+
+/* The arrow says that the section opens. A flex summary loses the marker of the browser. */
+.voice-language-chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.voice-language[open] > summary > .voice-language-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-language-chevron {
+    transition: none;
+  }
+}
+
+/* The voice in use is the answer that a closed section gives, so it stays readable but second. */
+.voice-language-voice {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* The summary sets the pill's place: the chat list's grid place does not apply here. */
+.voice-language .status-pill {
+  grid-row: auto;
+  grid-column: auto;
+}
+
+.voice-language > .callout {
+  margin: 0 var(--space-4) var(--space-2);
+}
+
+.voice-rows {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  list-style: none;
+}
+
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.voice-row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.voice-row-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.voice-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

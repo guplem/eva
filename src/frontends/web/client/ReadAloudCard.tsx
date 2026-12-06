@@ -1,9 +1,10 @@
 /**
  * The read aloud settings (#1252). The vault holds the engine, the speed, the scope, the automatic reading and the
  * languages, so every device reads the same way. Each browser keeps its own voice for each language, and Eva's
- * computer keeps its Piper voices (#1253).
+ * computer keeps its Piper voices (#1253). Both engines show one section for each language, with a row for each
+ * voice and a sample to play (#1269).
  */
-import { Fragment, useEffect, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { downloadShare } from "../../cli/client.ts";
 import { api, type SpeechVoicesState } from "./api.ts";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
@@ -22,11 +23,12 @@ import {
   type ReadAloudSettings,
 } from "../../../shared/read-aloud.ts";
 import { Icon } from "./icons.tsx";
-import { canReadAloud, readSample, stopReading, useBrowserVoices } from "./ReadAloud.tsx";
+import { canReadAloud, previewVoice, stopPreview, useBrowserVoices, useVoicePreview } from "./ReadAloud.tsx";
+import { previewKey } from "./read-aloud-preview.ts";
 import { setReadAloudSettings } from "./read-aloud-settings.ts";
 import { languagesToRead } from "./read-aloud-text.ts";
-import { readChosenVoices, saveChosenVoice, voicesOf, type ChosenVoices } from "./read-aloud-voices.ts";
-import { Card, ChoiceChips, SelectField, errorText, type SettingsContext } from "./SettingsParts.tsx";
+import { readChosenVoices, saveChosenVoice, voiceFor, voicesOf, type ChosenVoices } from "./read-aloud-voices.ts";
+import { Card, ChoiceChips, errorText, type SettingsContext } from "./SettingsParts.tsx";
 
 const scopeLabels: Readonly<Record<ReadAloudScope, string>> = {
   last: "The last message",
@@ -39,7 +41,7 @@ const autoReadLabels: Readonly<Record<AutoRead, string>> = {
   always: "Always",
 };
 
-/** A first text to try each voice. The person can change it. */
+/** The text that the Play button of a voice reads, in the language of the voice. */
 const sampleTexts: Readonly<Record<string, string>> = {
   en: "Hello, I am Eva. This is how I read my answers aloud.",
   es: "Hola, soy Eva. Así leo mis respuestas en voz alta.",
@@ -51,9 +53,13 @@ const sampleTexts: Readonly<Record<string, string>> = {
   nl: "Hallo, ik ben Eva. Zo lees ik mijn antwoorden voor.",
 };
 
+function sampleOf(language: string): string {
+  return sampleTexts[baseLanguage(language)] ?? sampleTexts["en"] ?? "";
+}
+
 const engineLabels: Readonly<Record<ReadAloudEngine, string>> = {
-  browser: "This device",
-  local: "Eva's computer",
+  browser: "Browser voice",
+  local: "Pre-computed audio",
 };
 
 const engineChoices = readAloudEngines.map((engine) => ({ value: engine, label: engineLabels[engine] }));
@@ -68,11 +74,13 @@ function languageName(code: string): string {
 export function ReadAloudCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const [settings, setSettings] = useState<ReadAloudSettings>(() => readAloudFrom(context.settings.config.readAloud));
   // The settings can load again while the page is open, such as after a change on another device. A key would draw
-  // the card again at each save and lose the sample text, so the card takes the saved settings when they change.
+  // the card again at each save and close each open section, so the card takes the saved settings when they change.
   const saved = JSON.stringify(context.settings.config.readAloud);
   useEffect(() => {
     setSettings(readAloudFrom(JSON.parse(saved)));
   }, [saved]);
+  // A sample must not go on after the person leaves Settings.
+  useEffect(() => stopPreview, []);
   const change = (next: Partial<ReadAloudSettings>): void => {
     const merged = { ...settings, ...next };
     setSettings(merged);
@@ -88,21 +96,16 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
     <Card
       item="read-aloud"
       title="Read aloud"
-      description="Eva reads her answers with the voice of this device, or with a voice on her computer. A bar at the bottom of the answer shows the place, and you drag it to move. Your vault keeps these settings for every device."
+      description="Eva reads her answers with a voice of the browser, or with audio that her computer makes. A bar at the bottom of the answer shows the place, and you drag it to move. Your vault keeps these settings for every device."
     >
-      {!canReadAloud() && settings.engine === "browser" && (
-        <p className="callout" role="status">
-          This browser cannot read aloud.
-        </p>
-      )}
       <ChoiceChips
         label="Voice"
         value={settings.engine}
         choices={engineChoices}
         hint={
           settings.engine === "browser"
-            ? "The voice of each device. Its quality changes from device to device."
-            : "The same voice on every device. Eva makes the audio on her computer, and a part with no voice there reads with the voice of this device."
+            ? "The voices of the browser on each device. They need no download, but they change from device to device."
+            : "Eva makes the audio on her computer, so each device hears the same voice. Each voice is a download."
         }
         onChange={(engine) => change({ engine })}
       />
@@ -132,19 +135,202 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
         }
         onChange={(chosen) => change({ languages: chosen })}
       />
-      {settings.engine === "local" && <LocalVoices languages={languages} />}
-      {(canReadAloud() || settings.engine === "local") && (
-        <VoicesAndSample languages={languages} speed={settings.speed} browserVoices={settings.engine === "browser"} />
+      {settings.engine === "local" ? (
+        <LocalVoices languages={languages} speed={settings.speed} />
+      ) : (
+        <BrowserVoices languages={languages} speed={settings.speed} />
       )}
     </Card>
+  );
+}
+
+/** The frame of the voices: a title and a hint, then one section for each language. */
+function VoiceList({ hint, children }: { readonly hint: string; readonly children: ReactNode }): ReactElement {
+  return (
+    <div className="field voice-list" role="group" aria-label="Voices">
+      <span className="field-label">Voices</span>
+      <span className="field-hint">{hint}</span>
+      {children}
+      <PreviewProblem />
+    </div>
+  );
+}
+
+/**
+ * The voices of one language. The summary names the voice in use, or warns. A section with a warning starts open,
+ * so the person sees what to do.
+ */
+function VoiceLanguage({
+  language,
+  inUse,
+  warning,
+  children,
+}: {
+  readonly language: string;
+  /** The name of the voice in use, or null when the language has none. */
+  readonly inUse: string | null;
+  /** What the person must know, such as a voice to download, or null. */
+  readonly warning: string | null;
+  readonly children: ReactNode;
+}): ReactElement {
+  // Only the first draw opens the section: a later change must not close a section that the person opened.
+  const [startsOpen] = useState(warning !== null);
+  return (
+    <details className="voice-language" open={startsOpen}>
+      <summary>
+        <span className="voice-language-name">{languageName(language)}</span>
+        {inUse === null ? (
+          <span className="status-pill needs-you">No voice</span>
+        ) : (
+          <span className="voice-language-voice">{inUse}</span>
+        )}
+        <Icon name="down" className="voice-language-chevron" />
+      </summary>
+      {warning !== null && <div className="callout warning">{warning}</div>}
+      <ul className="voice-rows">{children}</ul>
+    </details>
+  );
+}
+
+/** One voice: its name, a detail, the Play button and the buttons that manage it. */
+function VoiceRow({
+  name,
+  detail,
+  play,
+  children,
+}: {
+  readonly name: string;
+  readonly detail: string;
+  readonly play: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <li className="voice-row">
+      <span className="voice-row-name">
+        {name}
+        <span className="voice-row-detail">{detail}</span>
+      </span>
+      <span className="voice-row-actions">
+        {play}
+        {children}
+      </span>
+    </li>
+  );
+}
+
+/** Plays the sample of one voice, or stops it. */
+function PlayButton({
+  engine,
+  voiceId,
+  voiceName,
+  language,
+  speed,
+  disabled = false,
+}: {
+  readonly engine: ReadAloudEngine;
+  readonly voiceId: string;
+  readonly voiceName: string;
+  readonly language: string;
+  readonly speed: number;
+  readonly disabled?: boolean;
+}): ReactElement {
+  const playing = useVoicePreview().playing === previewKey(engine, voiceId);
+  return (
+    <button
+      type="button"
+      className="soft small"
+      disabled={disabled}
+      aria-label={playing ? `Stop the sample of ${voiceName}` : `Play a sample of ${voiceName}`}
+      onClick={() =>
+        playing ? stopPreview() : previewVoice({ engine, voiceId, text: sampleOf(language), rate: speed })
+      }
+    >
+      <Icon name={playing ? "stop" : "play"} />
+      {playing ? "Stop" : "Play"}
+    </button>
+  );
+}
+
+function PreviewProblem(): ReactElement | null {
+  const { problem } = useVoicePreview();
+  if (problem === null) return null;
+  return (
+    <div role="status" className="callout warning">
+      The sample did not play: {problem}
+    </div>
+  );
+}
+
+/** The voices of this browser for each language. They need no download. */
+function BrowserVoices({
+  languages,
+  speed,
+}: {
+  readonly languages: readonly string[];
+  readonly speed: number;
+}): ReactElement {
+  const voices = useBrowserVoices();
+  const [chosen, setChosen] = useState<ChosenVoices>(readChosenVoices);
+  if (!canReadAloud())
+    return (
+      <p className="callout warning" role="status">
+        This browser cannot read aloud. Choose pre-computed audio, or use another browser.
+      </p>
+    );
+  return (
+    <VoiceList hint="Each device has its own voices. This browser keeps its choice for each language.">
+      {languages.map((language) => {
+        const options = voicesOf(voices, language);
+        const inUse = voiceFor(voices, language, chosen);
+        return (
+          <VoiceLanguage
+            key={language}
+            language={language}
+            inUse={inUse?.name ?? null}
+            warning={options.length === 0 ? `This browser has no voice for ${languageName(language)}.` : null}
+          >
+            {options.map((voice) => (
+              <VoiceRow
+                key={voice.id}
+                name={voice.name}
+                detail={voice.local ? voice.lang : `${voice.lang}, online`}
+                play={
+                  <PlayButton
+                    engine="browser"
+                    voiceId={voice.id}
+                    voiceName={voice.name}
+                    language={language}
+                    speed={speed}
+                  />
+                }
+              >
+                {voice.id === inUse?.id ? (
+                  <span className="status-pill ok">In use</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="soft small"
+                    onClick={() => {
+                      saveChosenVoice(baseLanguage(language), voice.id);
+                      setChosen(readChosenVoices());
+                    }}
+                  >
+                    <Icon name="check" />
+                    Use
+                  </button>
+                )}
+              </VoiceRow>
+            ))}
+          </VoiceLanguage>
+        );
+      })}
+    </VoiceList>
   );
 }
 
 function megabytes(bytes: number): string {
   return `${String(Math.round(bytes / 1_000_000))} MB`;
 }
-
-type SpeechVoiceView = SpeechVoicesState["voices"][number];
 
 function speechVoiceDone(state: SpeechVoicesState, id: string): Note {
   if (state.problem !== null) return { ok: false, text: state.problem };
@@ -153,7 +339,13 @@ function speechVoiceDone(state: SpeechVoicesState, id: string): Note {
 }
 
 /** Piper and its voices on Eva's computer (#1253): an install, then one voice for each language to read. */
-function LocalVoices({ languages }: { readonly languages: readonly string[] }): ReactElement {
+function LocalVoices({
+  languages,
+  speed,
+}: {
+  readonly languages: readonly string[];
+  readonly speed: number;
+}): ReactElement {
   const downloads = useModelDownloads<SpeechVoicesState, string>({
     read: api.speechVoices,
     choose: api.chooseSpeechVoice,
@@ -179,23 +371,26 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
   if (state === "loading") return <FactsSkeleton label="Reading the voices of Eva's computer…" rows={3} />;
   if (state === "failed")
     return <div role="status">Eva could not read the voices of her computer. Open this page again to retry.</div>;
+  if (!state.supported)
+    return (
+      <>
+        <div role="status" className="callout warning">
+          Piper, the program that makes the audio, has no build for Eva's computer. Eva reads with the browser voice.
+        </div>
+        <BrowserVoices languages={languages} speed={speed} />
+      </>
+    );
   const download = state.download;
   const downloading = state.voices.find((voice) => voice.id === download?.id);
   const share = download === null ? null : downloadShare(download);
   // Only the languages that Eva reads: the Languages choice above adds one.
   const shown = [...new Set(languages.map(baseLanguage))];
-  if (!state.supported)
-    return (
-      <div role="status" className="callout warning">
-        Piper, the program that reads aloud, has no build for Eva's computer. Eva reads with the voice of this device.
-      </div>
-    );
   return (
     <>
       {!state.piper && (
         <>
           <div className="callout warning">
-            Eva's computer needs Piper, the program that reads aloud. It takes about 25 MB.
+            Eva's computer needs Piper, the program that makes the audio. It takes about 25 MB.
           </div>
           <div className="button-row">
             <button className="primary" disabled={installing} aria-busy={installing} onClick={() => void install()}>
@@ -211,29 +406,48 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
           {installNote.text}
         </div>
       )}
-      <dl className="facts">
-        {shown.map((language) => (
-          <Fragment key={language}>
-            {state.voices
-              .filter((voice) => voice.language === language)
-              .map((voice: SpeechVoiceView) => (
-                <Fragment key={voice.id}>
-                  <dt>{`${languageName(language)}: ${voice.name}`}</dt>
-                  <dd className="fact-with-action">
-                    {voice.onDisk ? megabytes(voice.sizeBytes) : `${megabytes(voice.sizeBytes)}, not downloaded`}
-                    <ModelButtons
-                      id={voice.id}
-                      onDisk={voice.onDisk}
-                      inUse={voice.inUse}
-                      downloads={downloads}
-                      share={share}
+      <VoiceList hint="Eva keeps these voices on her computer. Choose one for each language, and delete the others to free space.">
+        {shown.map((language) => {
+          const options = state.voices.filter((voice) => voice.language === language);
+          const inUse = options.find((voice) => voice.inUse && voice.onDisk) ?? null;
+          const first = options[0];
+          const warning =
+            inUse !== null || first === undefined
+              ? null
+              : state.piper
+                ? `Eva's computer has no voice for ${languageName(language)} yet. Download one, or Eva downloads ${first.name} the first time she reads ${languageName(language)}. Until then, the browser voice reads it.`
+                : `Eva's computer has no voice for ${languageName(language)} yet. Install Piper, then download one.`;
+          return (
+            <VoiceLanguage key={language} language={language} inUse={inUse?.name ?? null} warning={warning}>
+              {options.map((voice) => (
+                <VoiceRow
+                  key={voice.id}
+                  name={voice.name}
+                  detail={voice.onDisk ? megabytes(voice.sizeBytes) : `${megabytes(voice.sizeBytes)}, not downloaded`}
+                  play={
+                    <PlayButton
+                      engine="local"
+                      voiceId={voice.id}
+                      voiceName={voice.name}
+                      language={language}
+                      speed={speed}
+                      disabled={!voice.onDisk || !state.piper}
                     />
-                  </dd>
-                </Fragment>
+                  }
+                >
+                  <ModelButtons
+                    id={voice.id}
+                    onDisk={voice.onDisk}
+                    inUse={voice.inUse}
+                    downloads={downloads}
+                    share={download?.id === voice.id ? share : null}
+                  />
+                </VoiceRow>
               ))}
-          </Fragment>
-        ))}
-      </dl>
+            </VoiceLanguage>
+          );
+        })}
+      </VoiceList>
       {download !== null && (
         <ProgressBar
           label={`Downloading the voice ${downloading?.name ?? download.id}: ${megabytes(download.receivedBytes)} of ${megabytes(download.totalBytes)}…`}
@@ -250,71 +464,6 @@ function LocalVoices({ languages }: { readonly languages: readonly string[] }): 
           {note.text}
         </div>
       )}
-    </>
-  );
-}
-
-/** The voice of each language in this browser, and a text to try the voices. */
-function VoicesAndSample({
-  languages,
-  speed,
-  browserVoices,
-}: {
-  readonly languages: readonly string[];
-  readonly speed: number;
-  /** False when Eva's computer reads: the browser's voices then only read a part that her computer cannot. */
-  readonly browserVoices: boolean;
-}): ReactElement {
-  const voices = useBrowserVoices();
-  // The voice test must not go on after the person leaves Settings.
-  useEffect(() => stopReading, []);
-  const [chosen, setChosen] = useState<ChosenVoices>(readChosenVoices);
-  const [sample, setSample] = useState(
-    () => sampleTexts[baseLanguage(languages[0] ?? "en")] ?? sampleTexts["en"] ?? "",
-  );
-  return (
-    <>
-      {(browserVoices ? languages : []).map((language) => {
-        const options = voicesOf(voices, language);
-        return (
-          <SelectField
-            key={language}
-            label={`Voice for ${languageName(language)}`}
-            value={chosen[baseLanguage(language)] ?? ""}
-            choices={[
-              { value: "", label: "The best voice of this browser" },
-              ...options.map((voice) => ({
-                value: voice.id,
-                label: voice.local ? voice.name : `${voice.name} (online)`,
-              })),
-            ]}
-            hint={
-              options.length === 0
-                ? "This browser has no voice for this language."
-                : "This browser keeps its own voice."
-            }
-            onChange={(id) => {
-              saveChosenVoice(baseLanguage(language), id === "" ? null : id);
-              setChosen(readChosenVoices());
-            }}
-          />
-        );
-      })}
-      <label className="field">
-        <span className="field-label">Try the voice</span>
-        <textarea value={sample} onChange={(event) => setSample(event.target.value)} />
-        <span className="field-hint">Eva finds the language of the text, and reads it with its voice.</span>
-      </label>
-      <div className="button-row">
-        <button type="button" disabled={sample.trim() === ""} onClick={() => readSample(sample, languages, speed)}>
-          <Icon name="play" />
-          Play
-        </button>
-        <button type="button" className="ghost" onClick={stopReading}>
-          <Icon name="stop" />
-          Stop
-        </button>
-      </div>
     </>
   );
 }

@@ -1575,11 +1575,29 @@ describe("runSetup", () => {
 
   test("a script with a token makes the new vault's repository through the GitHub API too", async () => {
     const bare = emptyRepository("scripted");
-    githubApi.create = (name) => ({ status: 201, body: { full_name: `you/${name}`, clone_url: bare, private: true } });
+    const started = performance.now();
+    const marks: string[] = [];
+    const mark = (label: string): void => {
+      marks.push(`${String(Math.round(performance.now() - started))} ms: ${label}`);
+    };
+    githubApi.create = (name) => {
+      mark("create call");
+      return { status: 201, body: { full_name: `you/${name}`, clone_url: bare, private: true } };
+    };
+    const timedRunner: ProcessRunner = {
+      run: async (command, options) => {
+        const before = performance.now();
+        const result = await gitRunner.run(command, options);
+        mark(`${command.join(" ")} took ${String(Math.round(performance.now() - before))} ms`);
+        return result;
+      },
+    };
     await setup(
       { githubToken: "a-script-token", vault: join(home, "scripted"), createVault: "y", githubRepository: "scripted" },
-      { interactive: false, runner: gitRunner },
+      { interactive: false, runner: timedRunner },
     );
+    mark("setup done");
+    console.log(`TIMING-1287\n${marks.join("\n")}`);
     expect(githubApi.created).toEqual(["scripted"]);
     const pushed = Bun.spawnSync(["git", "log", "--format=%s", "main"], { cwd: bare, env: gitEnvironment });
     expect(pushed.stdout.toString()).toContain("Start the vault");

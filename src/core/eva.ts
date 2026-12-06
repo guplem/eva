@@ -2143,10 +2143,7 @@ export class Eva {
     const voice = choice.language === undefined ? null : this.speechVoices.voiceToRead(choice.language);
     if (voice === null)
       return Promise.reject(
-        new EvaError(
-          "voice_unavailable",
-          "This computer has no voice for this language yet. Eva downloads one, or you choose one in Settings.",
-        ),
+        new EvaError("voice_unavailable", "This computer has no voice for this language yet. Choose one in Settings."),
       );
     return this.speak(text, voice, signal);
   }

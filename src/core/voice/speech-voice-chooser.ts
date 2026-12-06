@@ -92,12 +92,17 @@ export class SpeechVoiceChooser {
   /**
    * The voice that reads a part, as `voiceFor`. A language with no voice on the disk starts the download of its first
    * voice, so the first reading needs no visit to Settings (#1269). The browser's voice reads it until the end.
+   * Never after a failed download, which would start again at each part, and never for a language with a choice:
+   * the person deleted its voice on purpose, such as to free space.
    */
   voiceToRead(language: string): SpeechVoice | null {
     const voice = this.voiceFor(language);
     if (voice !== null) return voice;
     const first = speechVoicesOf(language)[0];
-    if (first !== undefined && this.download === null && this.options.piperFound()) this.choose(first.id);
+    const chosen = this.options.chosen()[baseLanguage(language)];
+    const canStart =
+      this.download === null && this.problem === null && chosen === undefined && this.options.piperFound();
+    if (first !== undefined && canStart) this.choose(first.id);
     return null;
   }
 

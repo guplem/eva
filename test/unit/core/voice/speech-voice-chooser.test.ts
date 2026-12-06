@@ -158,6 +158,24 @@ describe("SpeechVoiceChooser", () => {
     expect(chooser.voiceToRead("ca")?.id).toBe("ca_ES-upc_ona-medium");
   });
 
+  test("the first reading downloads nothing after a failed download, nor for a language whose voice was chosen and deleted", async () => {
+    const failed = setup();
+    failed.chooser.voiceToRead("ca");
+    await Bun.sleep(0);
+    failed.fail(new Error("No space left."));
+    await failed.chooser.idle();
+    expect(failed.chooser.voiceToRead("ca")).toBeNull();
+    expect(failed.chooser.list().download).toBeNull();
+    expect(failed.chooser.list().problem).toBe("No space left.");
+
+    const deleted = setup();
+    placeVoice("es_MX-claude-high");
+    deleted.chooser.choose("es_MX-claude-high");
+    deleted.chooser.remove("es_MX-claude-high");
+    expect(deleted.chooser.voiceToRead("es")).toBeNull();
+    expect(deleted.chooser.list().download).toBeNull();
+  });
+
   test("the first reading downloads nothing with no Piper, during another install, or for a language with no voice", () => {
     expect(setup({ piperFound: () => false }).chooser.voiceToRead("ca")).toBeNull();
     const busy = setup();

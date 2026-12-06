@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- resizes-content: an Android keyboard makes the page lower, so the message box sits above it (#1272). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <!-- A frame of this page loads only from Eva herself. The client narrows it to the widget paths (#691). -->
     <!-- A PDF of the Files page shows in a blob: frame (#1064). -->
     <meta http-equiv="Content-Security-Policy" content="frame-src 'self' blob:" />

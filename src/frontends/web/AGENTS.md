@@ -19,6 +19,11 @@
   - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content.
   - A button label such as "Testing…" is not enough. While the button waits, put a `ButtonSpinner` before its label, give the button `aria-busy`, and show a `ProgressBar` below it. Give both the same share.
 
+## Phone keyboard
+
+- A focused text field does not mean that the keyboard is up. The keyboard's own button and Back close it, and the focus stays (#1272). To react to the keyboard, read `:root[data-keyboard="up"]` from `client/keyboard-watch.ts`.
+- An Android keyboard makes the page lower (`interactive-widget=resizes-content` in `index.html`). Do not add a fix that moves content above the keyboard by hand.
+
 ## Settings
 
 - Add a setting to its section's file (`*Section.tsx`) as a `Card` with an `item` id. Add the same id to `searchEntries` in `client/settings-routes.ts`, so the search finds it.

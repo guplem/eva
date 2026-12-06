@@ -1921,7 +1921,10 @@ textarea {
     overflow: visible;
   }
 
-  /* A focused text field on a touch screen means the keyboard is up. The tab bar then only takes room from the text. */
+  /*
+   * While the keyboard is up, the tab bar only takes room from the text. A focused field alone is no proof: the keyboard
+   * closes with its own button or Back, and the focus stays (#1272). `keyboard-watch.ts` sets the mark.
+   */
   @media (pointer: coarse) {
     /*
      * A tap on Send blurs the text first. A tab bar that came back at once would push Send away from the finger.
@@ -1934,21 +1937,7 @@ textarea {
         visibility 0s 250ms allow-discrete;
     }
 
-    .app:has(
-        textarea:focus,
-        [contenteditable]:focus,
-        input:focus:not(
-            [type="checkbox"],
-            [type="radio"],
-            [type="range"],
-            [type="color"],
-            [type="file"],
-            [type="button"],
-            [type="submit"],
-            [type="reset"]
-          )
-      )
-      .main-nav {
+    :root[data-keyboard="up"] .main-nav {
       position: fixed;
       visibility: hidden;
       transition: none;

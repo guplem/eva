@@ -7810,18 +7810,28 @@ test.describe("on a touch screen", () => {
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   });
 
-  test("the page shrinks above the keyboard, so the message box and Send show over it (#1272)", async ({ page }) => {
+  test("a split screen that makes the window lower keeps the tab bar while the person types (#1272)", async ({
+    page,
+  }) => {
     await logIn(page);
     await newChat(page);
-    // Android Chrome shrinks only the visible part by default, and the keyboard covers the box at the foot of the page.
+    const tabs = page.getByRole("navigation", { name: "Main" });
+    await page.setViewportSize({ width: 375, height: 450 });
+    await page.getByLabel("Message").first().focus();
+    await expect(tabs).toBeVisible();
+  });
+
+  test("an Android keyboard makes the page lower, so the message box and Send show over it (#1272)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await newChat(page);
+    // By default, Android Chrome makes only the visible part lower, and the keyboard covers the foot of the page.
+    // Playwright cannot show that resize, so the viewport tag is the check.
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
       "content",
       /interactive-widget=resizes-content/,
     );
-    await page.getByLabel("Message").first().focus();
-    await page.setViewportSize({ width: 375, height: 450 });
-    const box = await page.locator(".composer-box").first().boundingBox();
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(450);
   });
 });
 

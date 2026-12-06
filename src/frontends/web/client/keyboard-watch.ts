@@ -3,7 +3,10 @@
  * react to the keyboard, such as the one that hides the tab bar, reads this mark, never a focused field: the keyboard
  * closes with its own button or Back, and the focus stays in the field. `keyboard.ts` decides.
  */
-import { fullHeightAfter, keyboardIsUp, type View } from "./keyboard.ts";
+import { fullHeightsAfter, keyboardIsUp, type View } from "./keyboard.ts";
+
+/** The input types that take no typed text. */
+const noTextInputs = ["button", "checkbox", "radio", "submit", "reset", "range", "color", "file"];
 
 /** True for a field that takes text, so a phone may show its keyboard for it. */
 export function isTextField(element: Element | null): boolean {
@@ -11,7 +14,7 @@ export function isTextField(element: Element | null): boolean {
     element instanceof HTMLTextAreaElement ||
     element instanceof HTMLSelectElement ||
     (element instanceof HTMLElement && element.isContentEditable) ||
-    (element instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "range"].includes(element.type))
+    (element instanceof HTMLInputElement && !noTextInputs.includes(element.type))
   );
 }
 
@@ -24,14 +27,15 @@ function viewOf(window: Window): View {
 
 export function watchKeyboard(window: Window): void {
   const root = window.document.documentElement;
-  let full: View | null = null;
+  let full = new Map<number, number>();
   const update = (): void => {
     const view = viewOf(window);
-    full = fullHeightAfter(full, view);
+    const textFieldFocused = isTextField(window.document.activeElement);
+    full = fullHeightsAfter(full, view, textFieldFocused);
     const up = keyboardIsUp({
-      textFieldFocused: isTextField(window.document.activeElement),
+      textFieldFocused,
       visibleHeight: view.height,
-      fullHeight: full.height,
+      fullHeight: full.get(view.width) ?? view.height,
     });
     if (up) root.dataset["keyboard"] = "up";
     else delete root.dataset["keyboard"];

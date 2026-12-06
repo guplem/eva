@@ -18,12 +18,19 @@ export interface View {
 export const keyboardRoom = 120;
 
 /**
- * The full height of the page: the tallest view at this width. A keyboard and an address bar only make the view lower.
- * A new width is a turned phone or a resized window, which has another full height.
+ * The full height of the page for each width. Each width keeps its own: a phone turned with the keyboard up comes back
+ * to a width it knows. With no text field focused, no keyboard is up, so the view is the full height, also a lower one,
+ * such as a split screen. With a field focused, a keyboard only makes the view lower, so the tallest view counts.
  */
-export function fullHeightAfter(previous: View | null, view: View): View {
-  if (previous?.width !== view.width || view.height > previous.height) return view;
-  return previous;
+export function fullHeightsAfter(
+  previous: ReadonlyMap<number, number>,
+  view: View,
+  textFieldFocused: boolean,
+): Map<number, number> {
+  const heights = new Map(previous);
+  const known = previous.get(view.width);
+  heights.set(view.width, textFieldFocused && known !== undefined ? Math.max(known, view.height) : view.height);
+  return heights;
 }
 
 /** True while a phone keyboard takes the lower part of the page. */

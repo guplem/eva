@@ -7753,6 +7753,34 @@ test.describe("on a touch screen", () => {
     await expect(composer).not.toBeFocused();
   });
 
+  test("a tap on a chat suggestion with the keyboard down leaves it down (#1282)", async ({ page }) => {
+    await showNoWidgets(page);
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    const card = page.getByRole("group", { name: "Suggestions" }).getByRole("button").first();
+    const text = (await card.innerText()).trim();
+    await composer.blur();
+    await card.tap();
+    await expect(composer).toHaveValue(text);
+    // The focus would raise the keyboard and move the page. A tap on the box raises it when the person wants to edit.
+    await expect(composer).not.toBeFocused();
+    await expect(page.locator(".message.user")).toHaveCount(0);
+  });
+
+  test("a tap on a chat suggestion with the keyboard up keeps it up (#1282)", async ({ page }) => {
+    await showNoWidgets(page);
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    const card = page.getByRole("group", { name: "Suggestions" }).getByRole("button").first();
+    const text = (await card.innerText()).trim();
+    await composer.focus();
+    await card.tap();
+    await expect(composer).toHaveValue(text);
+    await expect(composer).toBeFocused();
+  });
+
   test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
     page,
   }) => {

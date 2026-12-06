@@ -26,8 +26,9 @@ export function noteFill(key: string, source: string | undefined): void {
 }
 
 /**
- * The person put a text in the box with a tap, such as on a suggestion (#1231). The box takes the focus, so the
- * person sends it or edits it. The person chose the text, so the box names no source.
+ * The person put a text in the box with a tap, such as on a suggestion (#1231), and the box must take the focus, so the
+ * person sends it or edits it. A tap that must leave the focus calls `clearTextSource`. The person chose the text, so
+ * the box names no source.
  */
 export function askFocus(key: string): void {
   sources.delete(key);

@@ -167,6 +167,11 @@ export function stopPreview(): void {
   preview.stop();
 }
 
+/** Names why a voice cannot play its sample, such as a voice that is not downloaded. */
+export function refusePreview(engine: PreviewRequest["engine"], voiceId: string, problem: string): void {
+  preview.refuse(engine, voiceId, problem);
+}
+
 export function useVoicePreview(): PreviewState {
   return useSyncExternalStore(
     (listener) => preview.subscribe(listener),
@@ -346,6 +351,8 @@ export function ReadAloudButton({
   const start = (): void => {
     const body = answerBodyNear(button.current);
     if (body === null) return;
+    // A sample of Settings plays on its own audio element: it must not speak over the answer.
+    preview.stop();
     player.start(readId, readingOfAnswer(body, earlier), readAloudSettings().speed);
   };
   const startRef = useRef(start);

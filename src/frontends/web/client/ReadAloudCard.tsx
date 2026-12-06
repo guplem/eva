@@ -23,7 +23,14 @@ import {
   type ReadAloudSettings,
 } from "../../../shared/read-aloud.ts";
 import { Icon } from "./icons.tsx";
-import { canReadAloud, previewVoice, stopPreview, useBrowserVoices, useVoicePreview } from "./ReadAloud.tsx";
+import {
+  canReadAloud,
+  previewVoice,
+  refusePreview,
+  stopPreview,
+  useBrowserVoices,
+  useVoicePreview,
+} from "./ReadAloud.tsx";
 import { previewKey } from "./read-aloud-preview.ts";
 import { setReadAloudSettings } from "./read-aloud-settings.ts";
 import { languagesToRead } from "./read-aloud-text.ts";
@@ -147,46 +154,55 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
 /** The frame of the voices: a title and a hint, then one section for each language. */
 function VoiceList({ hint, children }: { readonly hint: string; readonly children: ReactNode }): ReactElement {
   return (
-    <div className="field voice-list" role="group" aria-label="Voices">
+    <div className="field" role="group" aria-label="Voices">
       <span className="field-label">Voices</span>
       <span className="field-hint">{hint}</span>
       {children}
-      <PreviewProblem />
     </div>
   );
 }
 
 /**
  * The voices of one language. The summary names the voice in use, or warns. A section with a warning starts open,
- * so the person sees what to do.
+ * so the person sees what to do. A sample that did not play shows its problem in the section of its voice.
  */
 function VoiceLanguage({
   language,
   inUse,
   warning,
+  voiceKeys,
   children,
 }: {
   readonly language: string;
-  /** The name of the voice in use, or null when the language has none. */
+  /** The name of the voice in use, or null. */
   readonly inUse: string | null;
   /** What the person must know, such as a voice to download, or null. */
   readonly warning: string | null;
+  /** The preview keys of the voices of the section. */
+  readonly voiceKeys: readonly string[];
   readonly children: ReactNode;
 }): ReactElement {
   // Only the first draw opens the section: a later change must not close a section that the person opened.
   const [startsOpen] = useState(warning !== null);
+  const { problem, failed } = useVoicePreview();
+  const shownProblem = failed !== null && voiceKeys.includes(failed) ? problem : null;
   return (
     <details className="voice-language" open={startsOpen}>
       <summary>
         <span className="voice-language-name">{languageName(language)}</span>
-        {inUse === null ? (
-          <span className="status-pill needs-you">No voice</span>
+        {warning !== null ? (
+          <span className="pill dot warn">No voice</span>
         ) : (
-          <span className="voice-language-voice">{inUse}</span>
+          inUse !== null && <span className="voice-language-voice">{inUse}</span>
         )}
         <Icon name="down" className="voice-language-chevron" />
       </summary>
       {warning !== null && <div className="callout warning">{warning}</div>}
+      {shownProblem !== null && (
+        <div role="status" className="callout warning">
+          The sample did not play: {shownProblem}
+        </div>
+      )}
       <ul className="voice-rows">{children}</ul>
     </details>
   );
@@ -225,25 +241,30 @@ function PlayButton({
   voiceName,
   language,
   speed,
-  disabled = false,
+  unavailable = null,
 }: {
   readonly engine: ReadAloudEngine;
   readonly voiceId: string;
   readonly voiceName: string;
   readonly language: string;
   readonly speed: number;
-  readonly disabled?: boolean;
+  /** Why the voice cannot play now, such as a voice that is not downloaded, or null. */
+  readonly unavailable?: string | null;
 }): ReactElement {
   const playing = useVoicePreview().playing === previewKey(engine, voiceId);
+  const press = (): void => {
+    if (playing) stopPreview();
+    else if (unavailable !== null) refusePreview(engine, voiceId, unavailable);
+    else previewVoice({ engine, voiceId, text: sampleOf(language), rate: speed });
+  };
   return (
     <button
       type="button"
       className="soft small"
-      disabled={disabled}
+      // Not `disabled`: a press must say why the voice cannot play, with the problem sound.
+      aria-disabled={unavailable !== null}
       aria-label={playing ? `Stop the sample of ${voiceName}` : `Play a sample of ${voiceName}`}
-      onClick={() =>
-        playing ? stopPreview() : previewVoice({ engine, voiceId, text: sampleOf(language), rate: speed })
-      }
+      onClick={press}
     >
       <Icon name={playing ? "stop" : "play"} />
       {playing ? "Stop" : "Play"}
@@ -251,30 +272,25 @@ function PlayButton({
   );
 }
 
-function PreviewProblem(): ReactElement | null {
-  const { problem } = useVoicePreview();
-  if (problem === null) return null;
-  return (
-    <div role="status" className="callout warning">
-      The sample did not play: {problem}
-    </div>
-  );
-}
-
 /** The voices of this browser for each language. They need no download. */
 function BrowserVoices({
   languages,
   speed,
+  insteadOfLocal = false,
 }: {
   readonly languages: readonly string[];
   readonly speed: number;
+  /** True when the browser reads because Eva's computer cannot: the card then offers no other engine. */
+  readonly insteadOfLocal?: boolean;
 }): ReactElement {
   const voices = useBrowserVoices();
   const [chosen, setChosen] = useState<ChosenVoices>(readChosenVoices);
   if (!canReadAloud())
     return (
       <p className="callout warning" role="status">
-        This browser cannot read aloud. Choose pre-computed audio, or use another browser.
+        {insteadOfLocal
+          ? "This browser cannot read aloud either. Use another browser."
+          : "This browser cannot read aloud. Choose pre-computed audio, or use another browser."}
       </p>
     );
   return (
@@ -284,10 +300,17 @@ function BrowserVoices({
         const inUse = voiceFor(voices, language, chosen);
         return (
           <VoiceLanguage
-            key={language}
+            // Chrome lists its voices a moment after the page opens. The section draws again then, so an empty first
+            // list does not open every section with a false warning.
+            key={`${language}-${String(voices.length > 0)}`}
             language={language}
             inUse={inUse?.name ?? null}
-            warning={options.length === 0 ? `This browser has no voice for ${languageName(language)}.` : null}
+            warning={
+              voices.length > 0 && options.length === 0
+                ? `This browser has no voice for ${languageName(language)}.`
+                : null
+            }
+            voiceKeys={options.map((voice) => previewKey("browser", voice.id))}
           >
             {options.map((voice) => (
               <VoiceRow
@@ -305,7 +328,7 @@ function BrowserVoices({
                 }
               >
                 {voice.id === inUse?.id ? (
-                  <span className="status-pill ok">In use</span>
+                  <span className="pill dot live">In use</span>
                 ) : (
                   <button
                     type="button"
@@ -377,7 +400,7 @@ function LocalVoices({
         <div role="status" className="callout warning">
           Piper, the program that makes the audio, has no build for Eva's computer. Eva reads with the browser voice.
         </div>
-        <BrowserVoices languages={languages} speed={speed} />
+        <BrowserVoices languages={languages} speed={speed} insteadOfLocal />
       </>
     );
   const download = state.download;
@@ -418,7 +441,13 @@ function LocalVoices({
                 ? `Eva's computer has no voice for ${languageName(language)} yet. Download one, or Eva downloads ${first.name} the first time she reads ${languageName(language)}. Until then, the browser voice reads it.`
                 : `Eva's computer has no voice for ${languageName(language)} yet. Install Piper, then download one.`;
           return (
-            <VoiceLanguage key={language} language={language} inUse={inUse?.name ?? null} warning={warning}>
+            <VoiceLanguage
+              key={language}
+              language={language}
+              inUse={inUse?.name ?? null}
+              warning={warning}
+              voiceKeys={options.map((voice) => previewKey("local", voice.id))}
+            >
               {options.map((voice) => (
                 <VoiceRow
                   key={voice.id}
@@ -431,7 +460,15 @@ function LocalVoices({
                       voiceName={voice.name}
                       language={language}
                       speed={speed}
-                      disabled={!voice.onDisk || !state.piper}
+                      unavailable={
+                        !state.piper
+                          ? "Install Piper first."
+                          : !voice.onDisk
+                            ? "Download this voice first."
+                            : typeof Audio === "undefined"
+                              ? "This browser cannot play audio."
+                              : null
+                      }
                     />
                   }
                 >

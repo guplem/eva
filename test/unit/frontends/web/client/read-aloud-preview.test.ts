@@ -21,7 +21,9 @@ function fakeAudio(): FakeAudio {
     onerror: null,
     play() {
       audio.played.push(audio.src);
-      return audio.fail ? Promise.reject(new Error("NotAllowedError")) : Promise.resolve();
+      return audio.fail
+        ? Promise.reject(Object.assign(new Error("Denied."), { name: "NotAllowedError" }))
+        : Promise.resolve();
     },
     pause() {
       audio.paused += 1;
@@ -119,7 +121,7 @@ describe("VoicePreview (#1269)", () => {
     preview.play({ engine: "local", voiceId: "voice-a", text: "Hola.", rate: 1 });
     fetched[0]?.answer(null);
     await Bun.sleep(0);
-    expect(preview.state).toEqual({ playing: null, problem: "Download this voice first." });
+    expect(preview.state).toEqual({ playing: null, problem: "Download this voice first.", failed: "local:voice-a" });
 
     audio.fail = true;
     preview.play({ engine: "local", voiceId: "voice-a", text: "Hola.", rate: 1 });
@@ -128,5 +130,25 @@ describe("VoicePreview (#1269)", () => {
     await Bun.sleep(0);
     expect(preview.state.playing).toBeNull();
     expect(preview.state.problem).toContain("could not play");
+  });
+
+  test("a stop with no browser sample leaves the speech of the browser alone, so a reading of an answer goes on", () => {
+    const { preview, canceled } = setup();
+    preview.stop();
+    preview.play({ engine: "local", voiceId: "voice-a", text: "Hola.", rate: 1 });
+    preview.stop();
+    expect(canceled.count).toBe(0);
+    preview.play({ engine: "browser", voiceId: "voice-b", text: "Hello.", rate: 1 });
+    preview.stop();
+    expect(canceled.count).toBe(1);
+  });
+
+  test("a refused press names the problem of its voice", () => {
+    const { preview, spoken } = setup();
+    preview.refuse("local", "voice-a", "Download this voice first.");
+    expect(preview.state).toEqual({ playing: null, problem: "Download this voice first.", failed: "local:voice-a" });
+    preview.play({ engine: "browser", voiceId: "voice-b", text: "Hello.", rate: 1 });
+    expect(preview.state).toEqual({ playing: "browser:voice-b", problem: null, failed: null });
+    expect(spoken).toHaveLength(1);
   });
 });

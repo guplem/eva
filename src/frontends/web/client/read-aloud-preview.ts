@@ -40,6 +40,8 @@ export interface PreviewState {
   readonly playing: string | null;
   /** Why the last sample did not play, or null. */
   readonly problem: string | null;
+  /** The voice of that problem, as `engine:id`, so the card shows the problem in its section. */
+  readonly failed: string | null;
 }
 
 /** The key of a voice in the state, so each row knows whether it plays. */
@@ -48,7 +50,7 @@ export function previewKey(engine: ReadAloudEngine, voiceId: string): string {
 }
 
 export class VoicePreview {
-  private current: PreviewState = { playing: null, problem: null };
+  private current: PreviewState = { playing: null, problem: null, failed: null };
   /** The number of the newest sample. The events of an older one change nothing. */
   private run = 0;
   private controller: AbortController | null = null;
@@ -72,7 +74,7 @@ export class VoicePreview {
   play(request: PreviewRequest): void {
     this.halt();
     const run = this.run;
-    this.set({ playing: previewKey(request.engine, request.voiceId), problem: null });
+    this.set({ playing: previewKey(request.engine, request.voiceId), problem: null, failed: null });
     if (request.engine === "browser") {
       this.deps.speakBrowser(request.text, request.voiceId, request.rate, () => this.finish(run, null));
       return;
@@ -97,7 +99,11 @@ export class VoicePreview {
         audio.onerror = () => this.finish(run, "The audio could not play.");
         audio.src = this.url;
         audio.playbackRate = request.rate;
-        audio.play().catch(() => this.finish(run, "The browser could not play the audio. Press Play again."));
+        audio.play().catch((error: unknown) => {
+          // A refusal of the press, such as on Safari, can pass with a new press. Another error names itself.
+          const refused = !(error instanceof Error) || error.name === "NotAllowedError";
+          this.finish(run, refused ? "The browser could not play the audio. Press Play again." : error.message);
+        });
       },
       (error: unknown) => {
         if (run !== this.run) return;
@@ -108,14 +114,22 @@ export class VoicePreview {
 
   stop(): void {
     this.halt();
-    this.set({ playing: null, problem: null });
+    this.set({ playing: null, problem: null, failed: null });
+  }
+
+  /** Names why a voice cannot play, such as a voice that is not downloaded, after a press on its Play button. */
+  refuse(engine: ReadAloudEngine, voiceId: string, problem: string): void {
+    this.halt();
+    this.set({ playing: null, problem, failed: previewKey(engine, voiceId) });
   }
 
   private halt(): void {
     this.run += 1;
     this.controller?.abort();
     this.controller = null;
-    this.deps.cancelBrowser();
+    // The speech of the browser is one queue for the whole page: only a sample of the browser may cancel it, or a
+    // stop would cut the reading of an answer.
+    if (this.current.playing?.startsWith("browser:") === true) this.deps.cancelBrowser();
     this.deps.audio.onended = null;
     this.deps.audio.onerror = null;
     this.deps.audio.pause();
@@ -126,7 +140,7 @@ export class VoicePreview {
     if (run !== this.run) return;
     this.controller = null;
     this.freeUrl();
-    this.set({ playing: null, problem });
+    this.set({ playing: null, problem, failed: problem === null ? null : this.current.playing });
   }
 
   private freeUrl(): void {
@@ -136,7 +150,11 @@ export class VoicePreview {
   }
 
   private set(next: PreviewState): void {
-    if (next.playing === this.current.playing && next.problem === this.current.problem) return;
+    const same =
+      next.playing === this.current.playing &&
+      next.problem === this.current.problem &&
+      next.failed === this.current.failed;
+    if (same) return;
     this.current = next;
     for (const listener of this.listeners) listener();
   }

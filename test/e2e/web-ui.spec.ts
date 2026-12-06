@@ -10384,7 +10384,12 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   // The sample names its voice, so any downloaded voice can play, not only the voice in use.
   await english.getByRole("button", { name: "Play a sample of Lessac, United States" }).click();
   await expect.poll(() => parts.join(" ")).toContain("Hello, I am Eva.");
-  await expect(english.getByRole("button", { name: "Play a sample of Alba, United Kingdom" })).toBeDisabled();
+  // A voice that is not on the computer says why it cannot play.
+  const alba = english.getByRole("button", { name: "Play a sample of Alba, United Kingdom" });
+  await expect(alba).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for a button with aria-disabled to turn on, so the press is forced, as a person can press it.
+  await alba.click({ force: true });
+  await expect(english.getByText("The sample did not play: Download this voice first.")).toBeVisible();
 
   await newChat(page);
   const sent = `Locally spoken answer (${test.info().project.name})`;

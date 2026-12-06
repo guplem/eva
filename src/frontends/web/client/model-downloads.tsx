@@ -164,7 +164,7 @@ export function ModelButtons<Id extends string>({
     <>
       {/* A model in use whose file went away gets its button back, so the card can download it again. */}
       {inUse && onDisk ? (
-        <span className="status-pill ok">In use</span>
+        <span className="pill dot live">In use</span>
       ) : (
         <button
           className="soft small"

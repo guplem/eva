@@ -4302,16 +4302,11 @@ a.link-chip {
   font-size: var(--text-sm);
 }
 
-/* The summary sets the pill's place: the chat list's grid place does not apply here. */
-.voice-language .status-pill {
-  grid-row: auto;
-  grid-column: auto;
-}
-
 .voice-language > .callout {
   margin: 0 var(--space-4) var(--space-2);
 }
 
+/* Not `.facts`: a voice has a name of two lines and up to three buttons that wrap under it on a phone. */
 .voice-rows {
   margin: 0;
   padding: 0 var(--space-4) var(--space-2);
@@ -4338,7 +4333,7 @@ a.link-chip {
 
 .voice-row-detail {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .voice-row-actions {

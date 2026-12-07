@@ -7781,6 +7781,34 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".message.answer").first()).toContainText("second line");
   });
 
+  test("a box hides the browser's scrollbar and shows the pearl pill only while it scrolls (#1307)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    // A box of known size, so the test does not depend on how much demo content a page holds.
+    const gutter = await page.evaluate(() => {
+      const box = document.createElement("div");
+      box.id = "scroll-test";
+      box.style.cssText = "position: fixed; left: 20px; top: 100px; width: 200px; height: 300px; overflow: auto;";
+      box.innerHTML = '<div style="height: 1200px"></div>';
+      document.body.append(box);
+      return box.offsetWidth - box.clientWidth;
+    });
+    expect(gutter).toBe(0);
+    const pill = page.locator(".scroll-pill");
+    await page.locator("#scroll-test").evaluate((box) => {
+      box.scrollTop = 450;
+    });
+    await expect(pill).toHaveCSS("opacity", "1");
+    const place = await pill.boundingBox();
+    // Inside the right edge of the box, and clear of its ends.
+    expect(place?.x).toBe(210);
+    expect(place?.width).toBe(6);
+    expect(place?.y ?? 0).toBeGreaterThan(116);
+    expect((place?.y ?? 0) + (place?.height ?? 0)).toBeLessThan(384);
+    await expect(pill).toHaveCSS("opacity", "0");
+  });
+
   test("a tap on a suggested reply puts it in the box, and the keyboard stays up (#1166)", async ({ page }) => {
     await logIn(page);
     await newChat(page);

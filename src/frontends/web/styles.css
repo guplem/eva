@@ -277,7 +277,7 @@ samp {
 /*
  * The pearl scrollbar: a pill with no track and no arrow buttons, so it does not cut the page gradient.
  * A transparent border insets the pill. The track keeps clear of the round corners of each box.
- * Only a mouse gets it. On a phone, a scrollbar with a size stops floating and takes room.
+ * Only a mouse gets it. On a phone, a scrollbar with a size stops floating and takes room: see the rules below.
  */
 @media (hover: hover) and (pointer: fine) {
   ::-webkit-scrollbar {
@@ -341,6 +341,36 @@ samp {
       scrollbar-width: none;
     }
   }
+}
+
+/*
+ * A phone hides its own scrollbar: Chrome on Android draws a flat grey strip that looks like a broken border.
+ * `client/scroll-pill-watch.ts` draws the pearl pill instead, only while a box scrolls (#1307).
+ * Keep this query the complement of the one above.
+ */
+@media not all and (hover: hover) and (pointer: fine) {
+  * {
+    scrollbar-width: none;
+  }
+
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.scroll-pill {
+  position: fixed;
+  z-index: 50;
+  border-radius: var(--radius-pill);
+  background-color: var(--scrollbar-thumb);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+.scroll-pill[data-shown] {
+  opacity: 1;
+  transition-duration: var(--dur-fast);
 }
 
 /* Compact: smaller text and less space, so more fits on a small screen. */

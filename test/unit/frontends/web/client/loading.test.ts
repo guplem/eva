@@ -35,6 +35,13 @@ describe("ButtonSpinner", () => {
 });
 
 describe("ProgressBar", () => {
+  test("shows a detail, such as the time left, beside the percentage", () => {
+    const markup = renderToStaticMarkup(
+      createElement(ProgressBar, { label: "Working", share: 0.4, detail: "About 20 s left" }),
+    );
+    expect(markup).toContain("40% · About 20 s left");
+  });
+
   test("a known share fills the bar and shows the percentage", () => {
     const markup = renderToStaticMarkup(createElement(ProgressBar, { label: "Installing", share: 0.42 }));
     expect(markup).toContain('aria-valuenow="42"');

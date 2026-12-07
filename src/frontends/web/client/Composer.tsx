@@ -32,6 +32,7 @@ import {
 } from "../../../shared/engine-port.ts";
 import { chatKind } from "../../../shared/chat-kind.ts";
 import { api, type ChatBlocker, type ComposerMenuItems, type SessionRecord } from "./api.ts";
+import type { NoteWait } from "../../../core/voice/note-wait.ts";
 import { messageWithFiles, pastedFiles } from "./attachments.ts";
 import { markdownLink } from "./pasted-link.ts";
 import {
@@ -63,7 +64,7 @@ import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
 import { UnsentTexts } from "./unsent-texts.ts";
 import { clearTextSource, onTextSource, takeFocusAsk, textSourceOf } from "./text-sources.ts";
 import { settingsHash } from "./settings-routes.ts";
-import { recordingTime, recordingType, withHeardText } from "./voice-notes.ts";
+import { recordingTime, recordingType, timeLeft, withHeardText } from "./voice-notes.ts";
 import { forgetSent, noteSent } from "./read-aloud-settings.ts";
 import { unlockSpeech } from "./ReadAloud.tsx";
 import { goTo } from "./back-layers.ts";
@@ -429,7 +430,11 @@ export function Composer({
               </button>
             </div>
           ) : (
-            <ProgressBar label="Eva turns the voice note into text" />
+            <ProgressBar
+              label="Eva turns the voice note into text"
+              share={voice.state.wait?.share ?? null}
+              detail={timeLeft(voice.state.wait?.leftMs ?? null)}
+            />
           )}
         </div>
       </div>
@@ -1153,7 +1158,7 @@ function useAttachments(sessionId: string | null): Attachments {
 type VoiceState =
   | { readonly phase: "idle" }
   | { readonly phase: "recording"; readonly elapsedMs: number }
-  | { readonly phase: "transcribing" };
+  | { readonly phase: "transcribing"; readonly noteId: string; readonly wait: NoteWait | null };
 
 interface VoiceNote {
   readonly state: VoiceState;
@@ -1164,6 +1169,9 @@ interface VoiceNote {
   readonly finish: () => void;
   readonly cancel: () => void;
 }
+
+/** The time between two reads of the progress of a voice note, as for a model download. */
+const voiceNotePollMs = 1_000;
 
 /** Records a voice note in the browser, and hands Eva's text to `deliver`. */
 function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
@@ -1192,10 +1200,32 @@ function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
     return () => clearInterval(timer);
   }, [state.phase]);
 
+  // whisper runs on Eva's computer, so the page reads how far the note is each second (#1303).
+  const noteId = state.phase === "transcribing" ? state.noteId : null;
+  useEffect(() => {
+    if (noteId === null) return;
+    let current = true;
+    const timer = setInterval(() => {
+      // A failed read keeps the last progress: the text still comes.
+      void api.voiceNoteWait(noteId).then(
+        ({ wait }) => {
+          if (!current) return;
+          setState((now) => (now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait } : now));
+        },
+        () => undefined,
+      );
+    }, voiceNotePollMs);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [noteId]);
+
   const transcribe = async (audio: Blob): Promise<void> => {
-    setState({ phase: "transcribing" });
+    const noteId = crypto.randomUUID();
+    setState({ phase: "transcribing", noteId, wait: null });
     try {
-      const { text } = await api.transcribe(audio);
+      const { text } = await api.transcribe(audio, noteId);
       if (text === "") throw new Error("Eva heard no speech in the voice note.");
       deliver(text);
     } catch (caught) {

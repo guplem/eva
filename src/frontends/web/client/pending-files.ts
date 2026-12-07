@@ -3,8 +3,13 @@
  * (#1300). The box takes them when it can attach files: before the login it does not show yet.
  */
 export class PendingFiles {
-  private readonly waiting = new Map<string, File[]>();
-  private readonly listeners = new Map<string, Set<() => void>>();
+  private readonly waiting: Map<string, File[]>;
+  private readonly listeners: Map<string, Set<() => void>>;
+
+  constructor() {
+    this.waiting = new Map();
+    this.listeners = new Map();
+  }
 
   offer(key: string, files: readonly File[]): void {
     if (files.length === 0) return;

@@ -42,6 +42,7 @@ import icon192 from "../web/icons/icon-192.png" with { type: "file" };
 import icon512 from "../web/icons/icon-512.png" with { type: "file" };
 import iconSvg from "../web/icons/icon.svg" with { type: "file" };
 import { serviceWorkerScript } from "../web/service-worker-script.ts";
+import { shareAction } from "../web/share-target.ts";
 import { compressedJson } from "./json-compression.ts";
 import { bundledWebRoutes } from "./web-bundle-routes.ts";
 import type { SessionEvent } from "../../shared/events.ts";
@@ -508,6 +509,9 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
       "/sw.js": new Response(serviceWorkerScript, {
         headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" },
       }),
+      // The service worker takes a share from the Android share menu (#1300). With no worker, as on the first load,
+      // the share opens Eva, and the shared items are lost. This route reads no data.
+      [shareAction]: { POST: () => new Response(null, { status: 303, headers: { location: "/" } }) },
     },
     development: false,
     // Bun closes a request after 10 idle seconds by default. Most routes run git or gh for a short

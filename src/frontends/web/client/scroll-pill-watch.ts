@@ -16,6 +16,12 @@ const noPill = ".main-nav-scroll, .files-favorites ul, .files-trail, .composer-r
 /** How long the pill stays after the last scroll, before it fades. */
 const shownMs = 700;
 
+/** How long after a touch, a wheel or a key a scroll still counts as the person's own. */
+const inputMs = 1000;
+
+/** The inputs that scroll a box by the person's hand. */
+const scrollInputs = ["touchstart", "touchmove", "wheel", "keydown"] as const;
+
 function scrolledBox(document: Document, target: EventTarget | null): Element | null {
   if (target === document) return document.scrollingElement;
   return target instanceof Element ? target : null;
@@ -43,6 +49,8 @@ export function watchScrollPills(window: Window): void {
   pill.setAttribute("aria-hidden", "true");
   const last = new WeakMap<Element, { left: number; top: number }>();
   let hide: ReturnType<typeof setTimeout> | undefined;
+  let inputAt = Number.NEGATIVE_INFINITY;
+  let shownFor: Element | null = null;
 
   const show = (element: Element): void => {
     const before = last.get(element);
@@ -51,9 +59,9 @@ export function watchScrollPills(window: Window): void {
     // The axis that moved. On the first scroll of a box, the pill tries the vertical axis first.
     const direction: Direction = before?.top === now.top && before.left !== now.left ? "horizontal" : "vertical";
     const content = { left: now.left, top: now.top, width: element.scrollWidth, height: element.scrollHeight };
+    const box = boxOf(element, window);
     const place =
-      pillOf(boxOf(element, window), content, direction) ??
-      pillOf(boxOf(element, window), content, direction === "vertical" ? "horizontal" : "vertical");
+      pillOf(box, content, direction) ?? pillOf(box, content, direction === "vertical" ? "horizontal" : "vertical");
     if (place === null) return;
     if (!pill.isConnected) document.body.append(pill);
     pill.style.left = `${String(place.left)}px`;
@@ -61,11 +69,23 @@ export function watchScrollPills(window: Window): void {
     pill.style.width = `${String(place.width)}px`;
     pill.style.height = `${String(place.height)}px`;
     pill.dataset["shown"] = "true";
+    shownFor = element;
     clearTimeout(hide);
     hide = setTimeout(() => {
       delete pill.dataset["shown"];
+      shownFor = null;
     }, shownMs);
   };
+
+  for (const input of scrollInputs) {
+    window.addEventListener(
+      input,
+      () => {
+        inputAt = window.performance.now();
+      },
+      { capture: true, passive: true },
+    );
+  }
 
   // A scroll event does not bubble, but the document catches each one on its way down.
   document.addEventListener(
@@ -75,6 +95,10 @@ export function watchScrollPills(window: Window): void {
       const element = scrolledBox(document, event.target);
       if (element === null) return;
       if (element.closest(noPill) !== null) return;
+      // A scroll that the app makes, such as a chat that follows a new answer, shows no pill.
+      // A fling goes on after the finger lifts, so a box that shows its pill keeps it.
+      const byHand = window.performance.now() - inputAt < inputMs;
+      if (!byHand && element !== shownFor) return;
       show(element);
     },
     { capture: true, passive: true },

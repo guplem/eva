@@ -7796,9 +7796,14 @@ test.describe("on a touch screen", () => {
     });
     expect(gutter).toBe(0);
     const pill = page.locator(".scroll-pill");
+    // A scroll that the app makes, such as a chat that follows a new answer, shows no pill.
     await page.locator("#scroll-test").evaluate((box) => {
-      box.scrollTop = 450;
+      box.scrollTop = 100;
     });
+    await page.waitForTimeout(300);
+    expect(await pill.count()).toBe(0);
+    await page.mouse.move(100, 250);
+    await page.mouse.wheel(0, 350);
     await expect(pill).toHaveCSS("opacity", "1");
     const place = await pill.boundingBox();
     // Inside the right edge of the box, and clear of its ends.

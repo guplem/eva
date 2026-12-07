@@ -3,6 +3,7 @@
  * The core picks the turns with these functions, and the drawing in Settings shows the same pick.
  */
 import { modelAliases, type ModelAlias } from "./engine-port.ts";
+import { splitReceivedFiles } from "./received-files.ts";
 
 export interface ChatNameSettings {
   /**
@@ -112,6 +113,7 @@ export function cutTitle(title: string): string {
 
 /** The title that the first line of a message gives, with its spaces collapsed as a rename does. */
 export function firstLineTitle(text: string): string {
-  const firstLine = text.split("\n")[0]?.replace(/\s+/g, " ").trim() ?? "";
+  // The note of a sent file is for the agent, and its path says nothing of the chat (#1302).
+  const firstLine = splitReceivedFiles(text).text.split("\n")[0]?.replace(/\s+/g, " ").trim() ?? "";
   return cutTitle(firstLine) || defaultChatTitle;
 }

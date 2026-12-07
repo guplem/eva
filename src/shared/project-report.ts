@@ -3,6 +3,7 @@
  * that gave the work. Each front end shows it as the Project side's own message, with these words.
  */
 import { shownAnswerText } from "./file-markers.ts";
+import { splitReceivedFiles } from "./received-files.ts";
 import { scheduledPrompt } from "./scheduled-prompt.ts";
 
 /** The facts of one result. The session store keeps them, so their names are a schema. */
@@ -102,10 +103,16 @@ export function fromSchedule(turn: TurnWords): boolean {
   return scheduledPrompt(turn.personText ?? turn.userText) !== null;
 }
 
-/** One line for a turn in a list, such as the branch map. */
+/**
+ * One line for a turn in a list, such as the branch map. A sent file shows by its name, not by the
+ * note that tells the agent its path (#1302).
+ */
 export function turnLine(turn: TurnWords): string {
   const report = turn.projectReports?.[0];
-  return personWords(turn) ?? (report === undefined ? turn.userText : reportHeadline(report));
+  const line = personWords(turn) ?? (report === undefined ? turn.userText : reportHeadline(report));
+  const { text, files } = splitReceivedFiles(line);
+  if (text.trim() !== "" || files.length === 0) return text;
+  return files.map((path) => path.split(/[/\\]/).at(-1) ?? path).join(", ");
 }
 
 /** The summary of a result in plain text, as Telegram shows it. */

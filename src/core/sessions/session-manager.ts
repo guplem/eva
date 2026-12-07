@@ -352,6 +352,8 @@ export class SessionManager {
   private readonly turnDrafts = new Map<string, string>();
   /** The message of each running turn, by session id, from the turn start: the steps start later. */
   private readonly turnMessages = new Map<string, TurnMessage>();
+  /** The count of turns that a branch delete put before each running turn (issue 1312). */
+  private readonly movedBeforeTurn = new Map<string, number>();
   private readonly sequence = new SequenceCounter();
   /** The last failure reason of each session, for the history. */
   private readonly lastFailure = new Map<string, string>();
@@ -857,8 +859,9 @@ export class SessionManager {
       .sort((first, second) => first.createdAt.localeCompare(second.createdAt));
     const [oldest] = forks;
     if (oldest === undefined) return { deleted: this.delete(sessionId), heirId: null };
-    // A running turn would end on a record whose turns moved.
-    if ([branch, ...forks].some((session) => this.isActive(session.id)))
+    // A running turn would end on a record that is gone. A turn in a fork may run: it reads its
+    // record again when it ends, so the turns that move before its own do not break it (issue 1312).
+    if (this.isActive(branch.id))
       throw new EvaError("session_busy", "Eva is still working in this chat. Try again when she finishes.");
     const heir = forks.find((fork) => fork.forkAtMessageId !== null) ?? oldest;
     // The heir shares the turns up to this index; -1 when it shares none.
@@ -899,7 +902,11 @@ export class SessionManager {
       });
     }
     const kept = Math.max(...receivers.map((receiver) => receiver.end));
-    for (const update of updates) this.options.store.save(update);
+    for (const update of updates) {
+      const before = this.get(update.id).turns.length;
+      this.options.store.save(update);
+      this.shiftRunningTurn(update.id, update.turns.length - before);
+    }
     // Other chats that name the branch, such as a Project chat that reports to it, now name the heir.
     for (const session of this.list()) {
       const moved = {
@@ -946,6 +953,25 @@ export class SessionManager {
     return gone.size === 0 ? {} : { snapshotsOf: [...gone] };
   }
 
+  /** A running turn ends after the turns that moved before it, so a front end shows its answer in the right place. */
+  private shiftRunningTurn(sessionId: string, moved: number): void {
+    const message = this.turnMessages.get(sessionId);
+    if (message === undefined || moved === 0) return;
+    this.turnMessages.set(sessionId, { ...message, turnIndex: message.turnIndex + moved });
+    this.movedBeforeTurn.set(sessionId, (this.movedBeforeTurn.get(sessionId) ?? 0) + moved);
+  }
+
+  /**
+   * Where the running turn started, when a branch delete put turns before it. Its vault snapshots carry
+   * that index, so an undo still finds them. Empty when no turn moved.
+   */
+  private ranInOf(current: SessionRecord): Pick<Turn, "ranIn"> | Record<string, never> {
+    const moved = this.movedBeforeTurn.get(current.id) ?? 0;
+    return moved === 0
+      ? {}
+      : { ranIn: { sessionId: current.id, turnIndex: current.turns.length - moved, engineSessionId: null } };
+  }
+
   /** The snapshots that a branch still waits to bring back. */
   private pendingRestores(): Set<string> {
     return new Set(this.list().flatMap((session) => (session.pendingRestore === null ? [] : [session.pendingRestore])));
@@ -959,6 +985,7 @@ export class SessionManager {
     this.lastRefusal.delete(id);
     this.lastActivity.delete(id);
     this.clientSends.delete(id);
+    this.movedBeforeTurn.delete(id);
   }
 
   /**
@@ -1373,6 +1400,7 @@ export class SessionManager {
         } finally {
           // The end event forgets the message too. This also covers a turn that throws before it.
           this.turnMessages.delete(sessionId);
+          this.movedBeforeTurn.delete(sessionId);
         }
         // After a stop, the person wants Eva to end the work, not to go on with the mode's next step.
         if (followUp !== null && !runtime.stopped && followUps < maxFollowUps) {
@@ -1870,7 +1898,10 @@ ${engineText}`,
       forkFromEngineSessionId: null,
       historyLost: false,
       lastTurnAt: at,
-      turns: [...current.turns, { ...turn, failure: null, lastMessageId: finished.lastMessageId ?? lastText, at }],
+      turns: [
+        ...current.turns,
+        { ...turn, failure: null, lastMessageId: finished.lastMessageId ?? lastText, at, ...this.ranInOf(current) },
+      ],
     });
   }
 
@@ -1926,6 +1957,7 @@ ${engineText}`,
           lastMessageId: null,
           at,
           ...snapshots,
+          ...this.ranInOf(current),
         },
       ],
     });

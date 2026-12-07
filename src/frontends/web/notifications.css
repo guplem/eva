@@ -101,22 +101,6 @@
   font-weight: 700;
 }
 
-/* The arrow says that the list opens. A flex summary loses the marker of the browser. */
-.center-elsewhere-chevron {
-  color: var(--muted);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.center-elsewhere[open] > summary > .center-elsewhere-chevron {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .center-elsewhere-chevron {
-    transition: none;
-  }
-}
-
 .center-time {
   font-size: var(--text-xs);
   color: var(--muted);

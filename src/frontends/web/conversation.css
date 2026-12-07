@@ -354,23 +354,6 @@
   display: none;
 }
 
-/* The arrow says that the line opens. A flex summary loses the marker of the browser. */
-.scheduled-prompt-chevron {
-  flex: none;
-  margin-left: auto;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.scheduled-prompt[open] .scheduled-prompt-chevron {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scheduled-prompt-chevron {
-    transition: none;
-  }
-}
-
 .scheduled-prompt-text {
   padding-bottom: var(--space-3);
   color: var(--ink);

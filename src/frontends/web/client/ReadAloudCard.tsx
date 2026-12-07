@@ -197,7 +197,7 @@ function VoiceLanguage({
         ) : (
           inUse !== null && <span className="voice-language-voice">{inUse}</span>
         )}
-        <Icon name="down" className="voice-language-chevron" />
+        <Icon name="down" className="fold-chevron" />
       </summary>
       {warning !== null && <div className="callout warning">{warning}</div>}
       {shownProblem !== null && (

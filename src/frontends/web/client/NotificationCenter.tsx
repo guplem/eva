@@ -77,7 +77,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
       .catch(() => setCanUpgradeVault(false));
   }, [hasStructureNews]);
 
-  /** One open problem, with the button that fixes it and its Mark as read. */
+  /** Needs you and Other computers show a problem in the same box. */
   const problemBox = (problem: EvaStatus["problemDetails"][number]): ReactElement => {
     const action = problemAction(problem.key, syncStatus);
     const help = helpOfProblem(problem.key);
@@ -178,7 +178,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             <details className="center-elsewhere">
               <summary>
                 <h2>Other computers ({otherComputers.length})</h2>
-                <Icon name="down" className="center-elsewhere-chevron" />
+                <Icon name="down" className="fold-chevron" />
               </summary>
               <section className="center-section" aria-label="Other computers">
                 {otherComputers.map(problemBox)}

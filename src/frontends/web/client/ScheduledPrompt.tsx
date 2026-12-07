@@ -22,7 +22,7 @@ export function ScheduledPrompt({
           <span className="scheduled-prompt-preview" aria-hidden="true">
             {prompt}
           </span>
-          <Icon name="down" className="scheduled-prompt-chevron" />
+          <Icon name="down" className="fold-chevron" />
         </summary>
         <div className="scheduled-prompt-text">{prompt}</div>
       </details>

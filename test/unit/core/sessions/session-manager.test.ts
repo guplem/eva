@@ -2520,6 +2520,8 @@ describe("delete one branch (issue 647)", () => {
     release();
     await turn;
     expect(manager.get(fork.id).turns.map((recorded) => recorded.userText)).toEqual(["one", "two", "long work"]);
+    // Its vault snapshots carry the index where it started, so an undo still finds them.
+    expect(manager.get(fork.id).turns[2]?.ranIn).toEqual({ sessionId: fork.id, turnIndex: 0, engineSessionId: null });
   });
 
   test("the step details of the moved turns go with them", async () => {

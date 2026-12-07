@@ -352,6 +352,8 @@ export class SessionManager {
   private readonly turnDrafts = new Map<string, string>();
   /** The message of each running turn, by session id, from the turn start: the steps start later. */
   private readonly turnMessages = new Map<string, TurnMessage>();
+  /** The count of turns that a branch delete put before each running turn (issue 1312). */
+  private readonly movedBeforeTurn = new Map<string, number>();
   private readonly sequence = new SequenceCounter();
   /** The last failure reason of each session, for the history. */
   private readonly lastFailure = new Map<string, string>();
@@ -956,6 +958,18 @@ export class SessionManager {
     const message = this.turnMessages.get(sessionId);
     if (message === undefined || moved === 0) return;
     this.turnMessages.set(sessionId, { ...message, turnIndex: message.turnIndex + moved });
+    this.movedBeforeTurn.set(sessionId, (this.movedBeforeTurn.get(sessionId) ?? 0) + moved);
+  }
+
+  /**
+   * Where the running turn started, when a branch delete put turns before it. Its vault snapshots carry
+   * that index, so an undo still finds them. Empty when no turn moved.
+   */
+  private ranInOf(current: SessionRecord): Pick<Turn, "ranIn"> | Record<string, never> {
+    const moved = this.movedBeforeTurn.get(current.id) ?? 0;
+    return moved === 0
+      ? {}
+      : { ranIn: { sessionId: current.id, turnIndex: current.turns.length - moved, engineSessionId: null } };
   }
 
   /** The snapshots that a branch still waits to bring back. */
@@ -971,6 +985,7 @@ export class SessionManager {
     this.lastRefusal.delete(id);
     this.lastActivity.delete(id);
     this.clientSends.delete(id);
+    this.movedBeforeTurn.delete(id);
   }
 
   /**
@@ -1385,6 +1400,7 @@ export class SessionManager {
         } finally {
           // The end event forgets the message too. This also covers a turn that throws before it.
           this.turnMessages.delete(sessionId);
+          this.movedBeforeTurn.delete(sessionId);
         }
         // After a stop, the person wants Eva to end the work, not to go on with the mode's next step.
         if (followUp !== null && !runtime.stopped && followUps < maxFollowUps) {
@@ -1882,7 +1898,10 @@ ${engineText}`,
       forkFromEngineSessionId: null,
       historyLost: false,
       lastTurnAt: at,
-      turns: [...current.turns, { ...turn, failure: null, lastMessageId: finished.lastMessageId ?? lastText, at }],
+      turns: [
+        ...current.turns,
+        { ...turn, failure: null, lastMessageId: finished.lastMessageId ?? lastText, at, ...this.ranInOf(current) },
+      ],
     });
   }
 
@@ -1938,6 +1957,7 @@ ${engineText}`,
           lastMessageId: null,
           at,
           ...snapshots,
+          ...this.ranInOf(current),
         },
       ],
     });

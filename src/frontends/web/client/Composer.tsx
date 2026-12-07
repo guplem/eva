@@ -44,6 +44,7 @@ import {
   engineLabel,
   modelLabel,
   modelNote,
+  newMessageId,
   restoredText,
   sendsOnEnter,
 } from "./conversation-parts.ts";
@@ -1205,24 +1206,35 @@ function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
   useEffect(() => {
     if (noteId === null) return;
     let current = true;
-    const timer = setInterval(() => {
-      // A failed read keeps the last progress: the text still comes.
-      void api.voiceNoteWait(noteId).then(
-        ({ wait }) => {
-          if (!current) return;
-          setState((now) => (now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait } : now));
-        },
-        () => undefined,
-      );
-    }, voiceNotePollMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // One read at a time, as for a model download: a slow answer never comes after a newer one.
+    const readLater = (): void => {
+      timer = setTimeout(() => {
+        void api
+          .voiceNoteWait(noteId)
+          .then(
+            ({ wait }) => {
+              if (!current) return;
+              setState((now) => (now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait } : now));
+            },
+            // A failed read keeps the last progress: the text still comes.
+            () => undefined,
+          )
+          .finally(() => {
+            if (current) readLater();
+          });
+      }, voiceNotePollMs);
+    };
+    readLater();
     return () => {
       current = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [noteId]);
 
   const transcribe = async (audio: Blob): Promise<void> => {
-    const noteId = crypto.randomUUID();
+    // A page on plain http has no `crypto.randomUUID`, and the id needs no strength.
+    const noteId = newMessageId();
     setState({ phase: "transcribing", noteId, wait: null });
     try {
       const { text } = await api.transcribe(audio, noteId);

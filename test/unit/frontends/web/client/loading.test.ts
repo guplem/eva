@@ -40,6 +40,8 @@ describe("ProgressBar", () => {
       createElement(ProgressBar, { label: "Working", share: 0.4, detail: "About 20 s left" }),
     );
     expect(markup).toContain("40% · About 20 s left");
+    // The visible detail is hidden from a screen reader, so the bar itself says it.
+    expect(markup).toContain('aria-valuetext="40% · About 20 s left"');
   });
 
   test("a known share fills the bar and shows the percentage", () => {

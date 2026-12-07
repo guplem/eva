@@ -304,8 +304,10 @@ export const api = {
   /** The effort changes no history, so a chat takes a new one at any time. The next turn uses it. */
   setEffort: (sessionId: string, effort: EffortLevel): Promise<SessionRecord> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/effort`, { effort }),
-  /** Turns a recording into text on Eva's machine. Eva keeps no audio. */
-  /** `noteId` names the note, so the page can read its progress while it waits for the text (#1303). */
+  /**
+   * Turns a recording into text on Eva's machine. Eva keeps no audio. `noteId` names the note, so the page can
+   * read its progress while it waits for the text (#1303).
+   */
   transcribe: (audio: Blob, noteId: string): Promise<{ text: string }> =>
     request("POST", `/api/transcribe?note=${encodeURIComponent(noteId)}`, audio),
   /** How far the note is, or null when no note with this id runs. */

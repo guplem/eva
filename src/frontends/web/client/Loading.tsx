@@ -46,6 +46,7 @@ export function ProgressBar({
         aria-valuemin={0}
         aria-valuemax={100}
         {...(percent === null ? {} : { "aria-valuenow": percent })}
+        {...(detail === null ? {} : { "aria-valuetext": side })}
       >
         <span className="progress-fill" style={percent === null ? undefined : { width: `${String(percent)}%` }} />
       </div>

@@ -245,15 +245,15 @@ describe("web routes", () => {
     expect(both.status).toBe(400);
   });
 
-  test("chat names: the rules read back as saved, with the default rules and the state, and a long or bad body is refused (issue 50, #1288)", async () => {
+  test("chat names: the rules read back as saved, with the default rules and the state that the setting chooses, and a long or bad body is refused (issue 50, #1288)", async () => {
     expect(await json(await call("/api/chat-names"))).toEqual({
       rules: "",
       defaultRules: defaultChatNameRules,
-      enabled: true,
+      enabled: false,
     });
     const saved = await call("/api/chat-names", { method: "PUT", body: { rules: "Lead with an emoji." } });
     expect(await json(saved)).toMatchObject({ rules: "Lead with an emoji." });
-    expect(await json(await call("/api/chat-names"))).toMatchObject({ rules: "Lead with an emoji.", enabled: true });
+    expect(await json(await call("/api/chat-names"))).toMatchObject({ rules: "Lead with an emoji.", enabled: false });
     expect((await call("/api/chat-names", { method: "PUT", body: { rules: "x".repeat(5_000) } })).status).toBe(400);
     expect((await call("/api/chat-names", { method: "PUT", body: {} })).status).toBe(400);
     expect((await call("/api/chat-names", { method: "DELETE" })).status).toBe(404);

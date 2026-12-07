@@ -1,6 +1,7 @@
 /**
  * The note that tells the agent where a file that the person sent is. The core writes it in the
- * message, and the web app reads it back to show the file as a file (#1302).
+ * message, and the web app reads it back to show the file as a file (#1302). Stored messages hold
+ * this text, so a new wording needs a parser that still reads the old one.
  */
 
 const notePrefix = "[The person sent a file, saved as ";
@@ -47,7 +48,8 @@ export function splitReceivedFiles(message: string): { text: string; files: stri
 export function receivedVaultPath(path: string): string | null {
   const slashed = path.replaceAll("\\", "/");
   const full = slashed.startsWith("/") || /^[A-Za-z]:\//.test(slashed);
-  if (!full) return /^(\.eva\/scratch|Scratch)\//.test(slashed) ? slashed : null;
-  const start = slashed.lastIndexOf("/.eva/scratch/");
+  // The core finds a scratch folder with any case of its name, as Windows and macOS do.
+  if (!full) return /^(\.eva\/scratch|Scratch)\//i.test(slashed) ? slashed : null;
+  const start = slashed.toLowerCase().lastIndexOf("/.eva/scratch/");
   return start === -1 ? null : slashed.slice(start + 1);
 }

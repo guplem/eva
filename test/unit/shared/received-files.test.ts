@@ -57,6 +57,8 @@ describe("receivedVaultPath", () => {
     expect(receivedVaultPath(".eva/scratch/received/a-1.jpg")).toBe(".eva/scratch/received/a-1.jpg");
     // A vault from before #767 kept the files in `Scratch/`.
     expect(receivedVaultPath("Scratch/received/a-1.jpg")).toBe("Scratch/received/a-1.jpg");
+    expect(receivedVaultPath(".EVA/Scratch/received/a-1.jpg")).toBe(".EVA/Scratch/received/a-1.jpg");
+    expect(receivedVaultPath("/vault/.Eva/scratch/received/a-1.jpg")).toBe(".Eva/scratch/received/a-1.jpg");
   });
 
   test("the full path of a chat in a project folder gives the part from the vault root", () => {

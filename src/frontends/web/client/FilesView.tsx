@@ -45,7 +45,7 @@ import {
   splitFrontMatter,
 } from "./file-paths.ts";
 import { decryptedNameOf, nameEnds, shownMediaOf } from "./file-kinds.ts";
-import { FileIcon } from "./FileChips.tsx";
+import { FileIcon } from "./FileIcon.tsx";
 import { MediaPreview } from "./FileMedia.tsx";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";

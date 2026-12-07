@@ -36,7 +36,6 @@ import { isGliding, markFollowing } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
 import {
   answerFiles,
-  isPreviewedImage,
   sentFiles,
   wholeMessages,
   composerPlaceholder,
@@ -63,7 +62,6 @@ import {
 import type { OutboxState } from "./outbox.ts";
 import { outbox, useOutbox } from "./page-outbox.ts";
 import { CopyButton } from "./CopyButton.tsx";
-import { DownloadButton } from "./DownloadButton.tsx";
 import { FileChips } from "./FileChips.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { answerPages } from "./page-frames.ts";
@@ -907,17 +905,7 @@ function AnswerBody({
       {pages.map((path) => (
         <PageFrame key={path} path={path} />
       ))}
-      {/* An image shows small, and a tap shows it whole. Another file keeps its download button. */}
-      <FileChips files={files.filter(isPreviewedImage)} />
-      {files.some((file) => !isPreviewedImage(file)) && (
-        <div className="answer-files">
-          {files
-            .filter((file) => !isPreviewedImage(file))
-            .map((file) => (
-              <DownloadButton key={file.path} path={file.path} folder={false} label={file.name} />
-            ))}
-        </div>
-      )}
+      <FileChips files={files} download />
       {failure !== null && <div className="turn-failure">The turn failed: {failure}</div>}
       {actions}
     </>

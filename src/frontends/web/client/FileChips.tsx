@@ -2,34 +2,42 @@
  * The files of a chat message: the files that the person sent, and the images that Eva sent (#1302).
  * An image shows small, and a tap shows it whole over the page. Another file shows its type and name.
  */
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { downloadAddress } from "./api.ts";
-import { DownloadWait, useDownload } from "./DownloadButton.tsx";
+import { DownloadButton, DownloadWait, useDownload } from "./DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "./conversation-parts.ts";
-import { fileBadgeOf } from "./file-kinds.ts";
+import { FileIcon } from "./FileIcon.tsx";
 import { fileAddressOf } from "./file-paths.ts";
 import { FullScreenFrame } from "./FullScreenFrame.tsx";
 import { Icon } from "./icons.tsx";
 import { closeImage, showImage, useShownImage } from "./image-viewer.ts";
 
-export function FileChips({ files }: { readonly files: readonly ChatFile[] }): ReactElement | null {
+export function FileChips({
+  files,
+  download = false,
+}: {
+  readonly files: readonly ChatFile[];
+  /** True for the files of Eva: a file that does not show as an image is a download button, as it was before #1302. */
+  readonly download?: boolean;
+}): ReactElement | null {
   if (files.length === 0) return null;
   return (
     <ul className="file-chips" aria-label="Files">
       {files.map((file, index) => (
         <li key={`${String(index)}-${file.path ?? file.name}`}>
-          <FileChip file={file} />
+          <FileChip file={file} download={download} />
         </li>
       ))}
     </ul>
   );
 }
 
-function FileChip({ file }: { readonly file: ChatFile }): ReactElement {
+function FileChip({ file, download }: { readonly file: ChatFile; readonly download: boolean }): ReactElement {
   // An image that does not load, such as one that the weekly clean of the scratch folder removed, shows as a file.
   const [broken, setBroken] = useState(false);
   if (file.path !== null && isPreviewedImage(file) && !broken)
     return <ImageChip path={file.path} name={file.name} onBroken={() => setBroken(true)} />;
+  if (download && file.path !== null) return <DownloadButton path={file.path} folder={false} label={file.name} />;
   const inside = (
     <>
       <FileIcon name={file.name} />
@@ -69,6 +77,8 @@ function ImageChip({
 /** The one image of the page that shows whole. The app holds it, so a chat bubble that changes does not close it. */
 export function ImageViewer(): ReactElement | null {
   const image = useShownImage();
+  // A log out removes the host. The image must not open again at the next login.
+  useEffect(() => closeImage, []);
   // A new key gives each image its own download state.
   return image === null ? null : (
     <ImageFullScreen key={image.path} path={image.path} name={image.name} onClose={closeImage} />
@@ -108,16 +118,5 @@ function ImageFullScreen({
         </div>
       </div>
     </FullScreenFrame>
-  );
-}
-
-/** A file with a known short extension shows it on a small page, in the colour of its type. */
-export function FileIcon({ name }: { readonly name: string }): ReactElement {
-  const badge = fileBadgeOf(name);
-  if (badge === null) return <Icon name="file" />;
-  return (
-    <span className={`files-badge type-${badge.tone}`} aria-hidden="true">
-      {badge.label}
-    </span>
   );
 }

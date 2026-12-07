@@ -489,10 +489,19 @@ function SettingsHome({ context }: { readonly context: SettingsContext }): React
         <section className="card" aria-label="Status">
           <h2>Status</h2>
           <dl className="facts">
-            {statusFacts(context.status).map((fact) => (
-              <Fragment key={fact.label}>
-                <dt>{fact.label}</dt>
-                <dd>{fact.value}</dd>
+            {statusFacts(context.status).map(({ label, value, action }) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                {action === undefined ? (
+                  <dd>{value}</dd>
+                ) : (
+                  <dd className="fact-with-action">
+                    {value}
+                    <button className="ghost small" onClick={() => context.navigate(action.route)}>
+                      {action.label}
+                    </button>
+                  </dd>
+                )}
               </Fragment>
             ))}
             <LocationFacts onOpenCard={() => context.navigate({ section: "personalize", item: "location" })} />

@@ -5,11 +5,13 @@ import { applyAppearance, readAppearance } from "./appearance.ts";
 import { startCues } from "./cues.ts";
 import { watchKeyboard } from "./keyboard-watch.ts";
 import { watchLeaving } from "./leave-guard.ts";
-import { watchLayers } from "./back-layers.ts";
+import { goTo, watchLayers } from "./back-layers.ts";
 import { logInWithLink, loginLinkOf } from "./login-link.ts";
 import { sameSettingsPage } from "./settings-routes.ts";
 import { watchSheetDrags } from "./sheet-drag-watch.ts";
 import { framePolicy } from "./widget-frames.ts";
+import { sharedQuery } from "../share-target.ts";
+import { assistantChatAddressOf, newChatPageId } from "./navigation.ts";
 
 // Before the first render, so the page never flashes the other theme.
 applyAppearance(readAppearance());
@@ -29,6 +31,7 @@ watchLeaving(window, (oldURL, newURL) => sameSettingsPage(new URL(oldURL).hash, 
 watchLayers(window);
 watchSheetDrags(window);
 watchKeyboard(window);
+openShare();
 const loginNotice =
   link === null
     ? Promise.resolve(null)
@@ -44,6 +47,19 @@ void loginNotice.then((notice) => {
   const root = document.getElementById("root");
   if (root !== null) createRoot(root).render(<App loginNotice={notice} />);
 });
+
+/**
+ * The service worker opens the page with this query after a share from the Android share menu (#1300). The New chat
+ * page takes the share once the person is logged in.
+ */
+function openShare(): void {
+  const address = new URL(window.location.href);
+  if (!address.searchParams.has(sharedQuery)) return;
+  // A clean address, so a bookmark or a reload never carries the query.
+  address.searchParams.delete(sharedQuery);
+  window.history.replaceState(window.history.state, "", address.pathname + address.search + address.hash);
+  goTo(assistantChatAddressOf(newChatPageId));
+}
 
 // The service worker shows Eva's alerts while the app is closed. A browser without one still runs the page.
 if ("serviceWorker" in navigator) {

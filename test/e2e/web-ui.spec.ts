@@ -5922,7 +5922,7 @@ test("without voice notes, the microphone leads to the button that installs them
 /** Plays the status with these open problems, and with the sync state changed as given. */
 async function routeProblems(
   page: Page,
-  problems: readonly { key: string; level: "warn" | "error"; message: string }[],
+  problems: readonly { key: string; level: "warn" | "error"; message: string; hidden?: boolean }[],
   vaultSync: Record<string, unknown> = {},
 ): Promise<void> {
   await page.route("**/api/status", async (route) => {
@@ -6062,6 +6062,50 @@ test("the person marks a problem as read: it stays listed, and the visor stops c
   await expect(needs).toContainText("Eva could not check for updates");
   await expect(visor).toHaveAccessibleName(/^Eva: 2 open problems/);
   await expect(visor.locator(".nav-badge")).toHaveCount(0);
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a read problem of another computer waits folded under Other computers (#1292)", async ({ page }) => {
+  await routeProblems(page, [
+    { key: "machine:laptop:windows_search", level: "warn", message: "On laptop: Windows Search failed.", hidden: true },
+    { key: "machine:laptop:update", level: "warn", message: "On laptop: No update check." },
+  ]);
+  await logIn(page);
+  await openCenter(page);
+  const needs = page.getByRole("region", { name: "Problems" });
+  await expect(needs).toContainText("On laptop: No update check.");
+  await expect(needs).not.toContainText("Windows Search");
+  const elsewhere = page.locator(".center-elsewhere");
+  await expect(elsewhere.locator("summary")).toHaveText("Other computers (1)");
+  const folded = page.getByRole("region", { name: "Other computers" });
+  await expect(folded).toBeHidden();
+  await elsewhere.locator("summary").click();
+  await expect(folded).toContainText("On laptop: Windows Search failed.");
+  await expect(folded.getByRole("button")).toHaveCount(0);
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("read problems of other computers alone leave no empty Needs you (#1292)", async ({ page }) => {
+  await routeProblems(page, [
+    { key: "machine:laptop:windows_search", level: "warn", message: "On laptop: Windows Search failed.", hidden: true },
+  ]);
+  await page.route("**/api/notifications", (route) => route.fulfill({ json: { entries: [] } }));
+  // A setup step that is left also shows in Needs you, and an earlier test can leave one.
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...setup, progress: [] } });
+  });
+  await logIn(page);
+  // Without the wait, the checks below could pass before the steps arrive.
+  const setupRead = page.waitForResponse("**/api/settings/setup");
+  await openCenter(page);
+  await setupRead;
+  await expect(page.locator(".center-elsewhere summary")).toHaveText("Other computers (1)");
+  await expect(page.getByRole("region", { name: "Problems" })).toHaveCount(0);
+  await expect(page.getByText("Nothing here.")).toHaveCount(0);
   // A status read can still be in the route when the page closes.
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
@@ -8282,6 +8326,24 @@ test("Settings: the Status card says where the person is, with the details, and 
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
 });
 
+test("Settings: the Version row of the Status card opens the Eva updates card (#1295)", async ({ page }) => {
+  await page.route("**/api/status", async (route) => {
+    const response = await route.fetch();
+    const status = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...status, update: { available: true, target: "99.0.0" } } });
+  });
+  await logIn(page);
+  await openSettings(page);
+  const card = page.getByRole("region", { name: "Status" });
+  const version = card.getByRole("term").filter({ hasText: "Version" }).locator("+ dd");
+  await expect(version).toContainText("99.0.0 waits to install");
+  await version.getByRole("button", { name: "Install" }).click();
+  await expect(page).toHaveURL(/#\/settings\/updates\/eva-updates$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Updates");
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("Settings: the Status card names the home place when no phone sent a location (#1251)", async ({ page }) => {
   const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
   await page.route("**/api/location", (route) =>
@@ -10410,14 +10472,16 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
         id: "en_US-lessac-medium",
         language: "en",
         name: "Lessac, United States",
+        gender: "woman",
         sizeBytes: 63_000_000,
         onDisk: downloaded,
         inUse: downloaded,
       },
       {
-        id: "en_GB-alba-medium",
+        id: "en_GB-alan-medium",
         language: "en",
-        name: "Alba, United Kingdom",
+        name: "Alan, United Kingdom",
+        gender: "man",
         sizeBytes: 63_000_000,
         onDisk: false,
         inUse: false,
@@ -10472,14 +10536,17 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   await card.getByRole("button", { name: "Download and use" }).first().click();
   await expect(card.getByText("In use", { exact: true })).toBeVisible();
   await expect(english.locator("summary")).toContainText("Lessac, United States");
+  // Each voice says whether it is a woman's or a man's voice (#1286).
+  await expect(english.getByText("Woman, 63 MB", { exact: true })).toBeVisible();
+  await expect(english.getByText("Man, 63 MB, not downloaded")).toBeVisible();
   // The sample names its voice, so any downloaded voice can play, not only the voice in use.
   await english.getByRole("button", { name: "Play a sample of Lessac, United States" }).click();
   await expect.poll(() => parts.join(" ")).toContain("Hello, I am Eva.");
   // A voice that is not on the computer says why it cannot play.
-  const alba = english.getByRole("button", { name: "Play a sample of Alba, United Kingdom" });
-  await expect(alba).toHaveAttribute("aria-disabled", "true");
+  const alan = english.getByRole("button", { name: "Play a sample of Alan, United Kingdom" });
+  await expect(alan).toHaveAttribute("aria-disabled", "true");
   // Playwright waits for a button with aria-disabled to turn on, so the press is forced, as a person can press it.
-  await alba.click({ force: true });
+  await alan.click({ force: true });
   await expect(english.getByText("The sample did not play: Download this voice first.")).toBeVisible();
 
   await newChat(page);

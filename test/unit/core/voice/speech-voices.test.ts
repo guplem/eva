@@ -17,7 +17,7 @@ describe("speechVoices", () => {
   test("gives each voice a plain id, a pinned checksum and a size for each of its two files", () => {
     const ids = new Set<string>();
     for (const voice of speechVoices) {
-      expect(voice.id).toMatch(/^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(low|medium|high)$/);
+      expect(voice.id).toMatch(/^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$/);
       ids.add(voice.id);
       for (const file of [voice.model, voice.config]) {
         expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
@@ -27,6 +27,19 @@ describe("speechVoices", () => {
       expect(voice.config.path).toBe(`${voice.model.path}.json`);
     }
     expect(ids.size).toBe(speechVoices.length);
+  });
+
+  test("reads each language with a woman's voice first, and offers a man's voice too (#1286)", () => {
+    for (const language of readAloudLanguages) {
+      const genders = speechVoicesOf(language.code).map((voice) => voice.gender);
+      // Piper v1.0.0 has no woman's voice in Portuguese.
+      if (language.code === "pt") {
+        expect(genders.every((gender) => gender === "man")).toBe(true);
+        continue;
+      }
+      expect(genders[0]).toBe("woman");
+      expect(genders).toContain("man");
+    }
   });
 
   test("finds a voice by its id only", () => {

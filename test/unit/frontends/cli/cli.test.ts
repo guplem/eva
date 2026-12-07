@@ -341,10 +341,40 @@ describe("runDoctor", () => {
 });
 
 describe("runSetup", () => {
+  /** Inside the hook's own limit, `gitHookTimeoutMs`, with time left to remove the folder. */
+  const lateBodyWaitMs = 20_000;
+  const removeTries = 10;
+  const removeRetryDelayMs = 200;
   let root: string;
   let home: string;
   let existingVault: string;
-  beforeEach(() => {
+  /**
+   * The body of the last test. After a timeout, Bun runs the hooks and the next test while the
+   * body still runs. A late body then shared the next test's fake GitHub API and held its folder (#1287).
+   */
+  let runningBody: Promise<void> = Promise.resolve();
+  /** A test of this block: its hooks wait for its body. */
+  function setupTest(name: string, body: () => Promise<void> | void): void {
+    test(name, () => {
+      runningBody = (async () => {
+        await body();
+      })();
+      return runningBody;
+    });
+  }
+  /** False when the last body still runs after the wait. At the timeout, Bun stops the body's child processes. */
+  function lastBodyEnded(): Promise<boolean> {
+    return Promise.race([
+      runningBody.then(
+        () => true,
+        () => true,
+      ),
+      Bun.sleep(lateBodyWaitMs).then(() => false),
+    ]);
+  }
+  beforeEach(async () => {
+    // A body that still runs reads the shared state below, so this test does not start.
+    if (!(await lastBodyEnded())) throw new Error("The body of the last test still runs.");
     // The home sits in a folder of its own, as eva-<name>, so its siblings are only this test's other Evas.
     root = mkdtempSync(join(tmpdir(), "eva-setup-"));
     home = join(root, "eva-test");
@@ -353,8 +383,20 @@ describe("runSetup", () => {
     mkdirSync(existingVault);
     writeFileSync(join(existingVault, "AGENTS.md"), "# Vault\n");
   }, gitHookTimeoutMs);
-  afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+  afterEach(async () => {
+    // A body that still runs keeps its folder. The next beforeEach waits for it again.
+    if (!(await lastBodyEnded()))
+      throw new Error(`The test body still runs ${String(lateBodyWaitMs)} ms after its end.`);
+    // On Windows a git process that just ended can hold the folder for a moment. Bun ignores `maxRetries`.
+    for (let attempt = 1; attempt <= removeTries; attempt += 1) {
+      try {
+        rmSync(root, { recursive: true, force: true });
+        return;
+      } catch {
+        await Bun.sleep(removeRetryDelayMs);
+      }
+    }
+    // A temporary folder left behind is harmless: the operating system empties it later.
   }, gitHookTimeoutMs);
 
   /**
@@ -455,7 +497,7 @@ describe("runSetup", () => {
     });
   }
 
-  test("writes the answers to the config and the secrets, and creates the local API token", async () => {
+  setupTest("writes the answers to the config and the secrets, and creates the local API token", async () => {
     await setup(
       { vault: existingVault, timeZone: "Europe/Madrid", port: "7421", trustedOwners: "owner, other" },
       { interactive: false },
@@ -469,37 +511,40 @@ describe("runSetup", () => {
     expect(loadSecrets(homePaths(home))).toEqual({ localApiToken: "generated-token" });
   });
 
-  test("an empty answer keeps the current value, and a Claude token is stored as a secret", async () => {
+  setupTest("an empty answer keeps the current value, and a Claude token is stored as a secret", async () => {
     await setup({ claudeToken: "a-claude-setup-token-value" });
     expect(loadSettings(homePaths(home)).config.port).toBe(defaultConfig.port);
     expect(loadSecrets(homePaths(home)).claudeOauthToken).toBe("a-claude-setup-token-value");
   });
 
-  test("a vault that a newer Eva migrated can refuse the settings, but the typed tokens stay saved (#119)", async () => {
-    mkdirSync(join(existingVault, ".eva"));
-    writeFileSync(
-      join(existingVault, ".eva", "migrations.json"),
-      JSON.stringify({ applied: [{ id: "2099-01-01-from-the-future", at: "", version: "9.0.0" }] }),
-    );
-    let caught: unknown = null;
-    try {
-      await setup(
-        { vault: existingVault, timeZone: "Europe/Madrid", telegramToken: "123456:telegram-token-value" },
-        { interactive: false },
+  setupTest(
+    "a vault that a newer Eva migrated can refuse the settings, but the typed tokens stay saved (#119)",
+    async () => {
+      mkdirSync(join(existingVault, ".eva"));
+      writeFileSync(
+        join(existingVault, ".eva", "migrations.json"),
+        JSON.stringify({ applied: [{ id: "2099-01-01-from-the-future", at: "", version: "9.0.0" }] }),
       );
-    } catch (error) {
-      caught = error;
-    }
-    expect(isEvaError(caught, "vault_ahead")).toBe(true);
-    expect(loadSecrets(homePaths(home)).telegramBotToken).toBe("123456:telegram-token-value");
-  });
+      let caught: unknown = null;
+      try {
+        await setup(
+          { vault: existingVault, timeZone: "Europe/Madrid", telegramToken: "123456:telegram-token-value" },
+          { interactive: false },
+        );
+      } catch (error) {
+        caught = error;
+      }
+      expect(isEvaError(caught, "vault_ahead")).toBe(true);
+      expect(loadSecrets(homePaths(home)).telegramBotToken).toBe("123456:telegram-token-value");
+    },
+  );
 
-  test("a Telegram token is stored as a secret", async () => {
+  setupTest("a Telegram token is stored as a secret", async () => {
     await setup({ telegramToken: "123456:telegram-token-value" });
     expect(loadSecrets(homePaths(home)).telegramBotToken).toBe("123456:telegram-token-value");
   });
 
-  test("Google and voice answers reach the config and the secrets", async () => {
+  setupTest("Google and voice answers reach the config and the secrets", async () => {
     await setup({
       googleEmail: "person@example.com",
       googleClientId: googleId,
@@ -518,28 +563,34 @@ describe("runSetup", () => {
     });
   });
 
-  test("a Google client id pasted as a link is saved bare; one that is no client id is not saved (#323)", async () => {
-    await setup({
-      googleEmail: "person@example.com",
-      googleClientId: `https://${googleId}/`,
-      googleClientSecret: " x ",
-    });
-    expect(loadSecrets(homePaths(home))).toMatchObject({ googleOauthClientId: googleId, googleOauthClientSecret: "x" });
-    const lines: string[] = [];
-    rmSync(homePaths(home).secrets, { force: true });
-    await setup({ googleEmail: "person@example.com", googleClientId: "GOCSPX-not-an-id" }, { lines });
-    expect(lines.join("\n")).toContain("not a Google client id");
-    expect(loadSecrets(homePaths(home)).googleOauthClientId).toBeUndefined();
-  });
+  setupTest(
+    "a Google client id pasted as a link is saved bare; one that is no client id is not saved (#323)",
+    async () => {
+      await setup({
+        googleEmail: "person@example.com",
+        googleClientId: `https://${googleId}/`,
+        googleClientSecret: " x ",
+      });
+      expect(loadSecrets(homePaths(home))).toMatchObject({
+        googleOauthClientId: googleId,
+        googleOauthClientSecret: "x",
+      });
+      const lines: string[] = [];
+      rmSync(homePaths(home).secrets, { force: true });
+      await setup({ googleEmail: "person@example.com", googleClientId: "GOCSPX-not-an-id" }, { lines });
+      expect(lines.join("\n")).toContain("not a Google client id");
+      expect(loadSecrets(homePaths(home)).googleOauthClientId).toBeUndefined();
+    },
+  );
 
-  test("without a Google account, the OAuth client is not asked", async () => {
+  setupTest("without a Google account, the OAuth client is not asked", async () => {
     const lines: string[] = [];
     await setup({ googleClientId: googleId }, { lines });
     expect(lines.join("\n")).toContain("Settings on Eva's page show each Google step");
     expect(loadSecrets(homePaths(home)).googleOauthClientId).toBeUndefined();
   });
 
-  test("setup asks no default engine; a script still sets it, and a wrong one stops the script", async () => {
+  setupTest("setup asks no default engine; a script still sets it, and a wrong one stops the script", async () => {
     const asked: SetupQuestion[] = [];
     await setup({ engine: "pi" }, { asked });
     expect(asked).not.toContain("engine");
@@ -555,7 +606,7 @@ describe("runSetup", () => {
     expect(isEvaError(caught, "config_invalid")).toBe(true);
   });
 
-  test("the default engine follows the login, and Claude Code stays when both have one", async () => {
+  setupTest("the default engine follows the login, and Claude Code stays when both have one", async () => {
     const piLogin = (): void => {
       mkdirSync(join(home, "engines", "pi-agent"), { recursive: true });
       writeFileSync(join(home, "engines", "pi-agent", "auth.json"), JSON.stringify({ openai: { type: "oauth" } }));
@@ -641,7 +692,7 @@ describe("runSetup", () => {
       };
     };
 
-    test("with neither harness, setup installs both with no question, before the token question", async () => {
+    setupTest("with neither harness, setup installs both with no question, before the token question", async () => {
       const commands: string[][] = [];
       const lines: string[] = [];
       const asked: SetupQuestion[] = [];
@@ -658,7 +709,7 @@ describe("runSetup", () => {
       expect(text).toContain("run `claude setup-token`");
     });
 
-    test("with no uv, setup installs it after the harnesses, for the Google tools", async () => {
+    setupTest("with no uv, setup installs it after the harnesses, for the Google tools", async () => {
       const commands: string[][] = [];
       const lines: string[] = [];
       await setup({}, { runner: installRunner(commands), lines, piReleasesBaseUrl: serveRelease() });
@@ -666,7 +717,7 @@ describe("runSetup", () => {
       expect(lines.join("\n")).toContain("Installing uv");
     });
 
-    test("with no gh, setup installs it after uv, for the agents' pushes", async () => {
+    setupTest("with no gh, setup installs it after uv, for the agents' pushes", async () => {
       const commands: string[][] = [];
       const lines: string[] = [];
       const base = serveRelease();
@@ -680,7 +731,7 @@ describe("runSetup", () => {
       expect(text).toContain(`Installed gh: ${posix.join(home, ".local", "lib", "gh", "bin", "gh")}.`);
     });
 
-    test("a gh too old for Eva's login gets a new one; a failed install lets setup go on", async () => {
+    setupTest("a gh too old for Eva's login gets a new one; a failed install lets setup go on", async () => {
       const lines: string[] = [];
       const installing = installRunner([]);
       const runner: ProcessRunner = {
@@ -696,7 +747,7 @@ describe("runSetup", () => {
       expect(text).toContain("Setup goes on without it.");
     });
 
-    test("a script can skip the installs; a person is never asked", async () => {
+    setupTest("a script can skip the installs; a person is never asked", async () => {
       const commands: string[][] = [];
       const asked: SetupQuestion[] = [];
       await setup({ installEngines: "no" }, { interactive: false, runner: installRunner(commands), asked });
@@ -706,7 +757,7 @@ describe("runSetup", () => {
       expect(asked).not.toContain("installEngines");
     });
 
-    test("a failed Claude Code install does not stop the pi install", async () => {
+    setupTest("a failed Claude Code install does not stop the pi install", async () => {
       const lines: string[] = [];
       await setup({}, { runner: installRunner([], true), lines, piReleasesBaseUrl: serveRelease() });
       const text = lines.join("\n");
@@ -715,7 +766,7 @@ describe("runSetup", () => {
       expect(text).toContain("Installed pi:");
     });
 
-    test("each instance logs in to pi in its own folder", async () => {
+    setupTest("each instance logs in to pi in its own folder", async () => {
       const lines: string[] = [];
       await setup(
         {},
@@ -728,7 +779,7 @@ describe("runSetup", () => {
       expect(lines.join("\n")).toContain(`PI_CODING_AGENT_DIR='${join(home, "engines", "pi-agent")}' '`);
     });
 
-    test("only the missing harness installs", async () => {
+    setupTest("only the missing harness installs", async () => {
       const commands: string[][] = [];
       const installing = installRunner(commands);
       const runner: ProcessRunner = {
@@ -740,7 +791,7 @@ describe("runSetup", () => {
       expect(commands.some((command) => command[0] === "tar")).toBe(true);
     });
 
-    test("a script answers yes or no to the installs, and nothing else", async () => {
+    setupTest("a script answers yes or no to the installs, and nothing else", async () => {
       let caught: unknown;
       try {
         await setup({ installEngines: "false" }, { interactive: false, runner: scriptedRunner([]) });
@@ -750,13 +801,13 @@ describe("runSetup", () => {
       expect(isEvaError(caught, "config_invalid")).toBe(true);
     });
 
-    test("an installed harness stays as it is", async () => {
+    setupTest("an installed harness stays as it is", async () => {
       const commands: string[][] = [];
       await setup({}, { runner: scriptedRunner(commands) });
       expect(commands.some((command) => command[0] === "bash" || command[0] === "tar")).toBe(false);
     });
 
-    test("a failed install gives the steps, and setup goes on, in a script too", async () => {
+    setupTest("a failed install gives the steps, and setup goes on, in a script too", async () => {
       for (const interactive of [true, false]) {
         const lines: string[] = [];
         await setup(
@@ -773,7 +824,7 @@ describe("runSetup", () => {
     });
   });
 
-  test("a port that another program uses is not suggested", async () => {
+  setupTest("a port that another program uses is not suggested", async () => {
     const taken = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
     try {
       const port = taken.port ?? 0;
@@ -784,7 +835,7 @@ describe("runSetup", () => {
     }
   });
 
-  test("the port of another Eva on this computer is not suggested, even while she is stopped", async () => {
+  setupTest("the port of another Eva on this computer is not suggested, even while she is stopped", async () => {
     mkdirSync(join(root, "eva-other"));
     writeFileSync(join(root, "eva-other", "config.json"), JSON.stringify({ port: defaultConfig.port }));
     await setup({});
@@ -792,7 +843,7 @@ describe("runSetup", () => {
     expect(await firstFreePort(defaultConfig.port, new Set([defaultConfig.port]))).toBeGreaterThan(defaultConfig.port);
   });
 
-  test("Eva clones the vault from its repository into her home, with the GitHub token", async () => {
+  setupTest("Eva clones the vault from its repository into her home, with the GitHub token", async () => {
     const remote = createGitSandbox();
     try {
       const commands: { command: string[]; token: string | undefined }[] = [];
@@ -828,13 +879,16 @@ describe("runSetup", () => {
     }
   });
 
-  test("a setup that keeps a saved token reads its account, so an older install gets its commit identity", async () => {
-    saveSecrets(homePaths(home), { githubToken: "token-for-the-test" });
-    await setup({ vault: existingVault }, { interactive: false });
-    expect(loadGitHubAccount(homePaths(home))?.login).toBe("example-user");
-  });
+  setupTest(
+    "a setup that keeps a saved token reads its account, so an older install gets its commit identity",
+    async () => {
+      saveSecrets(homePaths(home), { githubToken: "token-for-the-test" });
+      await setup({ vault: existingVault }, { interactive: false });
+      expect(loadGitHubAccount(homePaths(home))?.login).toBe("example-user");
+    },
+  );
 
-  test("a repository that git cannot read is asked again, with git's reason, and nothing is lost", async () => {
+  setupTest("a repository that git cannot read is asked again, with git's reason, and nothing is lost", async () => {
     const remote = createGitSandbox();
     try {
       const lines: string[] = [];
@@ -855,7 +909,7 @@ describe("runSetup", () => {
     }
   });
 
-  test("without a person to ask, a repository that git cannot read stops setup", async () => {
+  setupTest("without a person to ask, a repository that git cannot read stops setup", async () => {
     const missing = join(home, "no-such-repository");
     let caught: unknown;
     try {
@@ -883,26 +937,29 @@ describe("runSetup", () => {
       };
     };
 
-    test("Enter logs in with the browser: setup says the access, shows the code, and saves the token", async () => {
-      const lines: string[] = [];
-      const logins: string[] = [];
-      const tokens: (string | undefined)[] = [];
-      await setup(
-        { vaultRepository: githubVault },
-        { lines, runner: tokenRunner(tokens), githubLogin: browserLogin(logins) },
-      );
-      const text = lines.join("\n");
-      expect(text).toContain("read and write all your GitHub repositories");
-      expect(text).toContain(
-        ">> Your turn: open https://github.com/login/device on any device, and enter the code ABCD-1234.",
-      );
-      expect(text).toContain("Setup goes on by itself when you are done.");
-      expect(logins).toEqual(["login"]);
-      expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_browser_token_1");
-      expect(tokens.every((token) => token === "gho_browser_token_1")).toBe(true);
-    });
+    setupTest(
+      "Enter logs in with the browser: setup says the access, shows the code, and saves the token",
+      async () => {
+        const lines: string[] = [];
+        const logins: string[] = [];
+        const tokens: (string | undefined)[] = [];
+        await setup(
+          { vaultRepository: githubVault },
+          { lines, runner: tokenRunner(tokens), githubLogin: browserLogin(logins) },
+        );
+        const text = lines.join("\n");
+        expect(text).toContain("read and write all your GitHub repositories");
+        expect(text).toContain(
+          ">> Your turn: open https://github.com/login/device on any device, and enter the code ABCD-1234.",
+        );
+        expect(text).toContain("Setup goes on by itself when you are done.");
+        expect(logins).toEqual(["login"]);
+        expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_browser_token_1");
+        expect(tokens.every((token) => token === "gho_browser_token_1")).toBe(true);
+      },
+    );
 
-    test("the login also logs in the agents' gh, and setup says so (#244)", async () => {
+    setupTest("the login also logs in the agents' gh, and setup says so (#244)", async () => {
       const lines: string[] = [];
       const gh = fakeGh(okRunner);
       await setup({ vaultRepository: githubVault }, { lines, runner: gh, githubLogin: browserLogin([]) });
@@ -911,7 +968,7 @@ describe("runSetup", () => {
       expect(lines.join("\n")).toContain("Your agents use the same GitHub login.");
     });
 
-    test("a token that gh refuses stays saved, and setup says how to fix the agents' login", async () => {
+    setupTest("a token that gh refuses stays saved, and setup says how to fix the agents' login", async () => {
       const lines: string[] = [];
       const gh = fakeGh(okRunner, "error validating token: missing required scope 'read:org'");
       await setup(
@@ -925,7 +982,7 @@ describe("runSetup", () => {
       expect(text).not.toContain("Your agents use the same GitHub login.");
     });
 
-    test("a rerun with the same token leaves the agents' gh alone", async () => {
+    setupTest("a rerun with the same token leaves the agents' gh alone", async () => {
       saveSecrets(homePaths(home), { githubToken: "gho_saved" });
       const gh = fakeGh(okRunner);
       const lines: string[] = [];
@@ -935,7 +992,7 @@ describe("runSetup", () => {
       expect(lines.join("\n")).not.toContain("Your agents use the same GitHub login.");
     });
 
-    test("with a saved token, Enter keeps it, and login logs in again", async () => {
+    setupTest("with a saved token, Enter keeps it, and login logs in again", async () => {
       const logins: string[] = [];
       await setup(
         { githubToken: "a-pasted-token", vaultRepository: githubVault },
@@ -953,7 +1010,7 @@ describe("runSetup", () => {
       expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_browser_token_1");
     });
 
-    test("skip skips the login, and a failed login offers a pasted token instead", async () => {
+    setupTest("skip skips the login, and a failed login offers a pasted token instead", async () => {
       const logins: string[] = [];
       await setup({ githubToken: "Skip", vaultRepository: githubVault }, { githubLogin: browserLogin(logins) });
       expect(logins).toEqual([]);
@@ -974,7 +1031,7 @@ describe("runSetup", () => {
       expect(loadSecrets(homePaths(home)).githubToken).toBe("a-pasted-token");
     });
 
-    test("a script gets the token question, never the login", async () => {
+    setupTest("a script gets the token question, never the login", async () => {
       const logins: string[] = [];
       const lines: string[] = [];
       await setup(
@@ -985,7 +1042,7 @@ describe("runSetup", () => {
       expect(logins).toEqual([]);
     });
 
-    test("a token pasted at the login question serves a vault on another host", async () => {
+    setupTest("a token pasted at the login question serves a vault on another host", async () => {
       const logins: string[] = [];
       await setup(
         { vaultRepository: "https://git.example.com/you/vault", githubToken: "a-pasted-token" },
@@ -996,19 +1053,25 @@ describe("runSetup", () => {
       expect(loadSettings(homePaths(home)).config.vaultPath).toBe(join(home, "vault"));
     });
 
-    test("the login comes before the vault question: Enter logs in, and skip leaves an SSH vault without it", async () => {
-      const logins: string[] = [];
-      const githubLogin = browserLogin(logins);
-      const asked: SetupQuestion[] = [];
-      await setup({ githubToken: "skip", vaultRepository: "git@github.com:example/vault.git" }, { githubLogin, asked });
-      expect(logins).toEqual([]);
-      expect(asked.indexOf("githubToken")).toBeLessThan(asked.indexOf("vaultRepository"));
-      rmSync(join(home, "vault"), { recursive: true, force: true });
-      await setup({ vaultRepository: "ssh://git@github.com/example/vault.git" }, { githubLogin });
-      expect(logins).toEqual(["login"]);
-    });
+    setupTest(
+      "the login comes before the vault question: Enter logs in, and skip leaves an SSH vault without it",
+      async () => {
+        const logins: string[] = [];
+        const githubLogin = browserLogin(logins);
+        const asked: SetupQuestion[] = [];
+        await setup(
+          { githubToken: "skip", vaultRepository: "git@github.com:example/vault.git" },
+          { githubLogin, asked },
+        );
+        expect(logins).toEqual([]);
+        expect(asked.indexOf("githubToken")).toBeLessThan(asked.indexOf("vaultRepository"));
+        rmSync(join(home, "vault"), { recursive: true, force: true });
+        await setup({ vaultRepository: "ssh://git@github.com/example/vault.git" }, { githubLogin });
+        expect(logins).toEqual(["login"]);
+      },
+    );
 
-    test("with a ready vault, as in a rerun, Enter skips the login and login starts it", async () => {
+    setupTest("with a ready vault, as in a rerun, Enter skips the login and login starts it", async () => {
       const logins: string[] = [];
       const githubLogin = browserLogin(logins);
       await setup({ githubToken: "skip", vault: existingVault }, { githubLogin });
@@ -1031,7 +1094,7 @@ describe("runSetup", () => {
       ...extra,
     });
 
-    test("the person picks the vault by its number or its name, and a wrong number is asked again", async () => {
+    setupTest("the person picks the vault by its number or its name, and a wrong number is asked again", async () => {
       const remote = createGitSandbox();
       try {
         githubApi.list = {
@@ -1057,7 +1120,7 @@ describe("runSetup", () => {
       }
     });
 
-    test("only the 15 repositories pushed most recently are shown, and a name reaches the others", async () => {
+    setupTest("only the 15 repositories pushed most recently are shown, and a name reaches the others", async () => {
       githubApi.list = {
         status: 200,
         body: Array.from({ length: 20 }, (_, index) =>
@@ -1080,54 +1143,60 @@ describe("runSetup", () => {
       );
     });
 
-    test("an unknown or shared name is asked again, owner/name reaches any repository, and Enter skips", async () => {
-      githubApi.list = {
-        status: 200,
-        body: [
-          listed("you/vault", "https://github.com/you/vault.git"),
-          listed("team/vault", "https://github.com/team/vault.git"),
-        ],
-      };
-      const commands: string[][] = [];
-      const recording: ProcessRunner = {
-        run: (command, options) => {
-          commands.push([...command]);
-          return okRunner.run(command, options);
-        },
-      };
-      const lines: string[] = [];
-      await setup(
-        { githubToken: "a-pasted-token", vaultRepository: ["vualt", "vault", "old/notes.git"] },
-        { runner: recording, lines },
-      );
-      const text = lines.join("\n");
-      expect(text).toContain("No repository is named vualt.");
-      expect(text).toContain("Several repositories are named vault: you/vault, team/vault.");
-      expect(commands.find((command) => command.includes("clone"))).toContain("https://github.com/old/notes.git");
-      expect(commands.some((command) => command.includes("vualt"))).toBe(false);
-      rmSync(join(home, "vault"), { recursive: true, force: true });
-      rmSync(homePaths(home).config);
-      const asked: SetupQuestion[] = [];
-      await setup({}, { asked });
-      expect(asked).not.toContain("vault");
-      expect(asked).not.toContain("createVault");
-      expect(loadSettings(homePaths(home)).config.vaultPath).toBeNull();
-    });
+    setupTest(
+      "an unknown or shared name is asked again, owner/name reaches any repository, and Enter skips",
+      async () => {
+        githubApi.list = {
+          status: 200,
+          body: [
+            listed("you/vault", "https://github.com/you/vault.git"),
+            listed("team/vault", "https://github.com/team/vault.git"),
+          ],
+        };
+        const commands: string[][] = [];
+        const recording: ProcessRunner = {
+          run: (command, options) => {
+            commands.push([...command]);
+            return okRunner.run(command, options);
+          },
+        };
+        const lines: string[] = [];
+        await setup(
+          { githubToken: "a-pasted-token", vaultRepository: ["vualt", "vault", "old/notes.git"] },
+          { runner: recording, lines },
+        );
+        const text = lines.join("\n");
+        expect(text).toContain("No repository is named vualt.");
+        expect(text).toContain("Several repositories are named vault: you/vault, team/vault.");
+        expect(commands.find((command) => command.includes("clone"))).toContain("https://github.com/old/notes.git");
+        expect(commands.some((command) => command.includes("vualt"))).toBe(false);
+        rmSync(join(home, "vault"), { recursive: true, force: true });
+        rmSync(homePaths(home).config);
+        const asked: SetupQuestion[] = [];
+        await setup({}, { asked });
+        expect(asked).not.toContain("vault");
+        expect(asked).not.toContain("createVault");
+        expect(loadSettings(homePaths(home)).config.vaultPath).toBeNull();
+      },
+    );
 
-    test("Enter at the list after a repository that git cannot read means no vault, with no other question", async () => {
-      const missing = join(home, "no-such-repository");
-      const lines: string[] = [];
-      const asked: SetupQuestion[] = [];
-      await setup(
-        { githubToken: "a-pasted-token", vaultRepository: [missing, ""] },
-        { runner: gitRunner, lines, asked },
-      );
-      expect(lines.join("\n")).toContain(`git could not read ${missing}`);
-      expect(asked).not.toContain("createVault");
-      expect(existsSync(join(home, "vault", "AGENTS.md"))).toBe(false);
-    });
+    setupTest(
+      "Enter at the list after a repository that git cannot read means no vault, with no other question",
+      async () => {
+        const missing = join(home, "no-such-repository");
+        const lines: string[] = [];
+        const asked: SetupQuestion[] = [];
+        await setup(
+          { githubToken: "a-pasted-token", vaultRepository: [missing, ""] },
+          { runner: gitRunner, lines, asked },
+        );
+        expect(lines.join("\n")).toContain(`git could not read ${missing}`);
+        expect(asked).not.toContain("createVault");
+        expect(existsSync(join(home, "vault", "AGENTS.md"))).toBe(false);
+      },
+    );
 
-    test("a token that cannot list the repositories gets the address question instead", async () => {
+    setupTest("a token that cannot list the repositories gets the address question instead", async () => {
       githubApi.list = { status: 403, body: { message: "Resource not accessible by personal access token" } };
       const lines: string[] = [];
       const asked: SetupQuestion[] = [];
@@ -1144,7 +1213,7 @@ describe("runSetup", () => {
     });
   });
 
-  test("the GitHub token is saved before the clone, so a failed clone keeps it", async () => {
+  setupTest("the GitHub token is saved before the clone, so a failed clone keeps it", async () => {
     const cloneFails: ProcessRunner = {
       run: (command) =>
         Promise.resolve(
@@ -1166,7 +1235,7 @@ describe("runSetup", () => {
     expect(loadSecrets(homePaths(home)).githubToken).toBe("token-for-the-test");
   });
 
-  test("with no time zone set or answered, setup keeps the computer's own time zone", async () => {
+  setupTest("with no time zone set or answered, setup keeps the computer's own time zone", async () => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     await setup({});
     expect(loadSettings(homePaths(home)).config.timeZone).toBe(detected);
@@ -1175,7 +1244,7 @@ describe("runSetup", () => {
     expect(loadSettings(homePaths(home)).config.timeZone).toBe(detected);
   });
 
-  test("a rerun while this home's Eva runs keeps her port", async () => {
+  setupTest("a rerun while this home's Eva runs keeps her port", async () => {
     const taken = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
     try {
       const port = taken.port ?? 0;
@@ -1189,7 +1258,7 @@ describe("runSetup", () => {
   });
 
   describe("each answer is saved at once (#137)", () => {
-    test("a change from the web page during setup stays", async () => {
+    setupTest("a change from the web page during setup stays", async () => {
       const paths = homePaths(home);
       await runSetup({
         paths,
@@ -1221,7 +1290,7 @@ describe("runSetup", () => {
       expect(loadSettings(paths).config.trust.trustedRepositoryOwners).toEqual(["owner"]);
     });
 
-    test("Ctrl+C at a question keeps every answer before it", async () => {
+    setupTest("Ctrl+C at a question keeps every answer before it", async () => {
       const failing = runSetup({
         paths: homePaths(home),
         ask: (key) =>
@@ -1251,7 +1320,7 @@ describe("runSetup", () => {
       });
     });
 
-    test("a person is not asked again for a step done already; a script still sets it", async () => {
+    setupTest("a person is not asked again for a step done already; a script still sets it", async () => {
       saveSecrets(homePaths(home), { claudeOauthToken: "a-saved-token-value" });
       const asked: SetupQuestion[] = [];
       await setup({}, { asked });
@@ -1261,37 +1330,43 @@ describe("runSetup", () => {
       expect(loadSecrets(homePaths(home)).claudeOauthToken).toBe("a-new-token-value");
     });
 
-    test("setup points to Settings for a provider, and a saved provider counts as the Claude login (#1215)", async () => {
-      const lines: string[] = [];
-      await setup({}, { lines });
-      expect(lines.join("\n")).toContain("DeepSeek or OpenRouter");
-      const paths = homePaths(home);
-      changeSettings(paths, {
-        engines: {
-          claudeCode: {
-            provider: {
-              baseUrl: "https://api.example.com/anthropic",
-              models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+    setupTest(
+      "setup points to Settings for a provider, and a saved provider counts as the Claude login (#1215)",
+      async () => {
+        const lines: string[] = [];
+        await setup({}, { lines });
+        expect(lines.join("\n")).toContain("DeepSeek or OpenRouter");
+        const paths = homePaths(home);
+        changeSettings(paths, {
+          engines: {
+            claudeCode: {
+              provider: {
+                baseUrl: "https://api.example.com/anthropic",
+                models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
+              },
             },
           },
-        },
-      });
-      saveSecrets(paths, { ...loadSecrets(paths), claudeProviderKey: "sk-example" });
-      const asked: SetupQuestion[] = [];
-      await setup({}, { asked });
-      expect(asked).not.toContain("claudeToken");
-    });
+        });
+        saveSecrets(paths, { ...loadSecrets(paths), claudeProviderKey: "sk-example" });
+        const asked: SetupQuestion[] = [];
+        await setup({}, { asked });
+        expect(asked).not.toContain("claudeToken");
+      },
+    );
 
-    test("a ready vault still lets a rerun give the GitHub token, and a half Google client is asked again", async () => {
-      await setup({ vault: existingVault, googleEmail: "person@example.com", googleClientId: googleId });
-      const asked: SetupQuestion[] = [];
-      await setup({ githubToken: "ghp_a-token-for-projects" }, { asked });
-      expect(asked).not.toContain("vaultRepository");
-      expect(loadSecrets(homePaths(home)).githubToken).toBe("ghp_a-token-for-projects");
-      expect(asked).toContain("googleClientSecret");
-    });
+    setupTest(
+      "a ready vault still lets a rerun give the GitHub token, and a half Google client is asked again",
+      async () => {
+        await setup({ vault: existingVault, googleEmail: "person@example.com", googleClientId: googleId });
+        const asked: SetupQuestion[] = [];
+        await setup({ githubToken: "ghp_a-token-for-projects" }, { asked });
+        expect(asked).not.toContain("vaultRepository");
+        expect(loadSecrets(homePaths(home)).githubToken).toBe("ghp_a-token-for-projects");
+        expect(asked).toContain("googleClientSecret");
+      },
+    );
 
-    test("a ready vault offers the GitHub browser login for private projects", async () => {
+    setupTest("a ready vault offers the GitHub browser login for private projects", async () => {
       await setup({ vault: existingVault }, { interactive: false });
       await setup(
         { githubToken: "login" },
@@ -1305,7 +1380,7 @@ describe("runSetup", () => {
       expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_from_browser");
     });
 
-    test("an existing vault keeps its own shared settings", async () => {
+    setupTest("an existing vault keeps its own shared settings", async () => {
       mkdirSync(join(existingVault, ".eva", "settings"), { recursive: true });
       writeFileSync(
         join(existingVault, ".eva", "settings", "settings.json"),
@@ -1315,7 +1390,7 @@ describe("runSetup", () => {
       expect(loadSettings(homePaths(home)).config.updates.frequency).toBe("weekly");
     });
 
-    test("a script's engine answer wins over the engine that a vault brings", async () => {
+    setupTest("a script's engine answer wins over the engine that a vault brings", async () => {
       mkdirSync(join(existingVault, ".eva", "settings"), { recursive: true });
       writeFileSync(
         join(existingVault, ".eva", "settings", "settings.json"),
@@ -1325,7 +1400,7 @@ describe("runSetup", () => {
       expect(loadSettings(homePaths(home)).config.engines.default).toBe("pi");
     });
 
-    test("setup reports whether it changed anything after Eva started", async () => {
+    setupTest("setup reports whether it changed anything after Eva started", async () => {
       const run = (
         answers: Partial<Record<SetupQuestion, string>>,
       ): Promise<{ changedAfterStart: boolean; finishOnPage: boolean }> =>
@@ -1352,7 +1427,7 @@ describe("runSetup", () => {
       expect(await run({})).toEqual({ changedAfterStart: false, finishOnPage: false });
     });
 
-    test("a person who finishes on the web page gets no more questions here", async () => {
+    setupTest("a person who finishes on the web page gets no more questions here", async () => {
       const asked: SetupQuestion[] = [];
       const lines: string[] = [];
       const result = await runSetup({
@@ -1379,7 +1454,7 @@ describe("runSetup", () => {
     });
   });
 
-  test("a Telegram chat id skips the pairing code; a wrong one is refused", async () => {
+  setupTest("a Telegram chat id skips the pairing code; a wrong one is refused", async () => {
     const lines: string[] = [];
     await setup({ telegramToken: "123456:telegram-token-value", telegramChatId: "my chat" }, { lines });
     expect(lines.join("\n")).toContain("whole number");
@@ -1394,14 +1469,14 @@ describe("runSetup", () => {
     expect(isEvaError(caught, "config_invalid")).toBe(true);
   });
 
-  test("a person is not asked for the port: setup takes a free one", async () => {
+  setupTest("a person is not asked for the port: setup takes a free one", async () => {
     const asked: SetupQuestion[] = [];
     await setup({ port: "7500" }, { asked });
     expect(asked).not.toContain("port");
     expect(loadSettings(homePaths(home)).config.port).not.toBe(7500);
   });
 
-  test("without a person to ask, a bad port stops setup", async () => {
+  setupTest("without a person to ask, a bad port stops setup", async () => {
     let caught: unknown;
     try {
       await setup({ port: "high" }, { interactive: false });
@@ -1411,135 +1486,147 @@ describe("runSetup", () => {
     expect(isEvaError(caught, "config_invalid")).toBe(true);
   });
 
-  test("Create a new vault makes a private repository through the GitHub API and pushes the template, with no gh", async () => {
-    const bare = emptyRepository("my-vault");
-    githubApi.create = (name) => ({
-      status: 201,
-      body: { full_name: `you/${name}`, clone_url: bare, private: true },
-    });
-    const commands: string[][] = [];
-    const recordingRunner: ProcessRunner = {
-      run: (command, options) => {
-        commands.push([...command]);
-        return gitRunner.run(command, options);
-      },
-    };
-    const lines: string[] = [];
-    const asked: SetupQuestion[] = [];
-    await setup(
-      {
-        githubToken: "a-pasted-token",
-        vaultRepository: "0",
-        name: "Alex",
-        notesLanguage: "Catalan",
-        topics: "Work, music",
-        githubRepository: "my-vault",
-      },
-      { runner: recordingRunner, lines, asked },
-    );
-    const newVault = join(home, "vault");
-    const about = readFileSync(join(newVault, "Life", "About me.md"), "utf8");
-    expect(about).toContain("# About Alex");
-    expect(about).toContain("- Work\n- music\n");
-    // The answer language goes to the vault's settings, with this computer's time zone (#770).
-    const settings = JSON.parse(readFileSync(join(newVault, ".eva", "settings", "settings.json"), "utf8")) as Record<
-      string,
-      unknown
-    >;
-    expect(settings["language"]).toBe("English");
-    expect(settings["timeZone"]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    expect(readFileSync(join(newVault, "AGENTS.md"), "utf8")).toContain("**Write all notes in Catalan,**");
-    // Before the questions, the person sees each folder of the new vault, and how to change them.
-    const said = lines.join("\n");
-    expect(said).toContain("Principles/");
-    expect(said).toContain("Projects/");
-    expect(said).toContain("ask Eva");
-    // "0" already answers both questions: a new vault, in Eva's home.
-    expect(asked).not.toContain("createVault");
-    expect(asked).not.toContain("vault");
-    expect(githubApi.created).toEqual(["my-vault"]);
-    // gh only checks the instance's own login, after the install check; the vault needs none of it.
-    expect(
-      commands
-        .filter((command) => command[0] === "gh" && command[1] !== "--version")
-        .every((command) => command[1] === "auth"),
-    ).toBe(true);
-    expect(lines.join("\n")).toContain("Created the private repository you/my-vault.");
-    const pushed = Bun.spawnSync(["git", "log", "--format=%s", "main"], { cwd: bare, env: gitEnvironment });
-    expect(pushed.stdout.toString()).toContain("Start the vault");
-  });
+  setupTest(
+    "Create a new vault makes a private repository through the GitHub API and pushes the template, with no gh",
+    async () => {
+      const bare = emptyRepository("my-vault");
+      githubApi.create = (name) => ({
+        status: 201,
+        body: { full_name: `you/${name}`, clone_url: bare, private: true },
+      });
+      const commands: string[][] = [];
+      const recordingRunner: ProcessRunner = {
+        run: (command, options) => {
+          commands.push([...command]);
+          return gitRunner.run(command, options);
+        },
+      };
+      const lines: string[] = [];
+      const asked: SetupQuestion[] = [];
+      await setup(
+        {
+          githubToken: "a-pasted-token",
+          vaultRepository: "0",
+          name: "Alex",
+          notesLanguage: "Catalan",
+          topics: "Work, music",
+          githubRepository: "my-vault",
+        },
+        { runner: recordingRunner, lines, asked },
+      );
+      const newVault = join(home, "vault");
+      const about = readFileSync(join(newVault, "Life", "About me.md"), "utf8");
+      expect(about).toContain("# About Alex");
+      expect(about).toContain("- Work\n- music\n");
+      // The answer language goes to the vault's settings, with this computer's time zone (#770).
+      const settings = JSON.parse(readFileSync(join(newVault, ".eva", "settings", "settings.json"), "utf8")) as Record<
+        string,
+        unknown
+      >;
+      expect(settings["language"]).toBe("English");
+      expect(settings["timeZone"]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+      expect(readFileSync(join(newVault, "AGENTS.md"), "utf8")).toContain("**Write all notes in Catalan,**");
+      // Before the questions, the person sees each folder of the new vault, and how to change them.
+      const said = lines.join("\n");
+      expect(said).toContain("Principles/");
+      expect(said).toContain("Projects/");
+      expect(said).toContain("ask Eva");
+      // "0" already answers both questions: a new vault, in Eva's home.
+      expect(asked).not.toContain("createVault");
+      expect(asked).not.toContain("vault");
+      expect(githubApi.created).toEqual(["my-vault"]);
+      // gh only checks the instance's own login, after the install check; the vault needs none of it.
+      expect(
+        commands
+          .filter((command) => command[0] === "gh" && command[1] !== "--version")
+          .every((command) => command[1] === "auth"),
+      ).toBe(true);
+      expect(lines.join("\n")).toContain("Created the private repository you/my-vault.");
+      const pushed = Bun.spawnSync(["git", "log", "--format=%s", "main"], { cwd: bare, env: gitEnvironment });
+      expect(pushed.stdout.toString()).toContain("Start the vault");
+    },
+  );
 
-  test("a refused new vault leaves the folder empty, and a name that exists asks again, or takes an address", async () => {
-    const emptyFolder = join(home, "empty");
-    await setup({ vault: emptyFolder, createVault: "no" });
-    expect(existsSync(join(emptyFolder, "AGENTS.md"))).toBe(false);
-    githubApi.create = () => ({
-      status: 422,
-      body: { message: "Repository creation failed.", errors: [{ message: "name already exists on this account" }] },
-    });
-    const bare = emptyRepository("made-by-hand");
-    const lines: string[] = [];
-    await setup(
-      {
-        githubToken: "a-pasted-token",
-        vaultRepository: "0",
-        githubRepository: ["vault", pathToFileURL(bare).href],
-      },
-      { runner: gitRunner, lines },
-    );
-    const text = lines.join("\n");
-    expect(text).toContain("name already exists on this account");
-    expect(text).toContain("create an empty private repository on github.com, and paste its address");
-    expect(text).toContain(`Pushed the vault to ${pathToFileURL(bare).href}.`);
-    expect(githubApi.created).toEqual(["vault"]);
-  });
+  setupTest(
+    "a refused new vault leaves the folder empty, and a name that exists asks again, or takes an address",
+    async () => {
+      const emptyFolder = join(home, "empty");
+      await setup({ vault: emptyFolder, createVault: "no" });
+      expect(existsSync(join(emptyFolder, "AGENTS.md"))).toBe(false);
+      githubApi.create = () => ({
+        status: 422,
+        body: { message: "Repository creation failed.", errors: [{ message: "name already exists on this account" }] },
+      });
+      const bare = emptyRepository("made-by-hand");
+      const lines: string[] = [];
+      await setup(
+        {
+          githubToken: "a-pasted-token",
+          vaultRepository: "0",
+          githubRepository: ["vault", pathToFileURL(bare).href],
+        },
+        { runner: gitRunner, lines },
+      );
+      const text = lines.join("\n");
+      expect(text).toContain("name already exists on this account");
+      expect(text).toContain("create an empty private repository on github.com, and paste its address");
+      expect(text).toContain(`Pushed the vault to ${pathToFileURL(bare).href}.`);
+      expect(githubApi.created).toEqual(["vault"]);
+    },
+  );
 
-  test("a push that fails after the create pushes to the same repository on a retry with the same name", async () => {
-    const bare = emptyRepository("vault");
-    githubApi.create = (name) => ({
-      status: 201,
-      body: { full_name: `you/${name}`, clone_url: pathToFileURL(bare).href, private: true },
-    });
-    let pushes = 0;
-    const firstPushFails: ProcessRunner = {
-      run: (command, options) => {
-        if (command.includes("push") && (pushes += 1) === 1)
-          return Promise.resolve({ exitCode: 128, stdout: "", stderr: "network down" });
-        return gitRunner.run(command, options);
-      },
-    };
-    const lines: string[] = [];
-    await setup(
-      { githubToken: "a-pasted-token", vaultRepository: "0", githubRepository: ["vault", "vault"] },
-      { runner: firstPushFails, lines },
-    );
-    expect(lines.join("\n")).toContain("Type the same name to push again");
-    expect(githubApi.created).toEqual(["vault"]);
-    const pushed = Bun.spawnSync(["git", "log", "--format=%s", "main"], { cwd: bare, env: gitEnvironment });
-    expect(pushed.stdout.toString()).toContain("Start the vault");
-  });
+  setupTest(
+    "a push that fails after the create pushes to the same repository on a retry with the same name",
+    async () => {
+      const bare = emptyRepository("vault");
+      githubApi.create = (name) => ({
+        status: 201,
+        body: { full_name: `you/${name}`, clone_url: pathToFileURL(bare).href, private: true },
+      });
+      let pushes = 0;
+      const firstPushFails: ProcessRunner = {
+        run: (command, options) => {
+          if (command.includes("push") && (pushes += 1) === 1)
+            return Promise.resolve({ exitCode: 128, stdout: "", stderr: "network down" });
+          return gitRunner.run(command, options);
+        },
+      };
+      const lines: string[] = [];
+      await setup(
+        { githubToken: "a-pasted-token", vaultRepository: "0", githubRepository: ["vault", "vault"] },
+        { runner: firstPushFails, lines },
+      );
+      expect(lines.join("\n")).toContain("Type the same name to push again");
+      expect(githubApi.created).toEqual(["vault"]);
+      const pushed = Bun.spawnSync(["git", "log", "--format=%s", "main"], { cwd: bare, env: gitEnvironment });
+      expect(pushed.stdout.toString()).toContain("Start the vault");
+    },
+  );
 
-  test("a new vault asks for its password twice, asks again after a mistake, and keeps the key (#707)", async () => {
-    const lines: string[] = [];
-    const vault = join(home, "with-key");
-    await setup(
-      {
-        githubToken: "",
-        vault,
-        createVault: "y",
-        vaultPassword: ["a long vault password", vaultPassword],
-        vaultPasswordAgain: ["a long vault passw0rd", vaultPassword],
-      },
-      { runner: gitRunner, lines },
-    );
-    expect(lines.join("\n")).toContain("The two passwords are not the same.");
-    expect(lines.join("\n")).toContain("Nobody can recover a lost password");
-    const key = readVaultKey(vault);
-    expect(key).not.toBeNull();
-    if (key !== null) expect(await unlockVaultKey(key, vaultPassword)).toBeDefined();
-  });
+  setupTest(
+    "a new vault asks for its password twice, asks again after a mistake, and keeps the key (#707)",
+    async () => {
+      const lines: string[] = [];
+      const vault = join(home, "with-key");
+      await setup(
+        {
+          githubToken: "",
+          vault,
+          createVault: "y",
+          vaultPassword: ["a long vault password", vaultPassword],
+          vaultPasswordAgain: ["a long vault passw0rd", vaultPassword],
+        },
+        { runner: gitRunner, lines },
+      );
+      expect(lines.join("\n")).toContain("The two passwords are not the same.");
+      expect(lines.join("\n")).toContain("Nobody can recover a lost password");
+      const key = readVaultKey(vault);
+      expect(key).not.toBeNull();
+      if (key !== null) expect(await unlockVaultKey(key, vaultPassword)).toBeDefined();
+    },
+  );
 
-  test("a script with a short vault password stops setup and makes no vault (#707)", async () => {
+  setupTest("a script with a short vault password stops setup and makes no vault (#707)", async () => {
     const vault = join(home, "short");
     let caught: unknown = null;
     try {
@@ -1554,7 +1641,7 @@ describe("runSetup", () => {
     expect(existsSync(join(vault, ".git"))).toBe(false);
   });
 
-  test("a new vault with no GitHub login stays local, and a rerun offers the push again", async () => {
+  setupTest("a new vault with no GitHub login stays local, and a rerun offers the push again", async () => {
     const lines: string[] = [];
     await setup({ githubToken: "", vault: join(home, "local"), createVault: "y" }, { runner: gitRunner, lines });
     expect(lines.join("\n")).toContain("To keep the vault in a private GitHub repository, log in to GitHub");
@@ -1573,7 +1660,7 @@ describe("runSetup", () => {
     expect(asked).not.toContain("githubRepository");
   });
 
-  test("a script with a token makes the new vault's repository through the GitHub API too", async () => {
+  setupTest("a script with a token makes the new vault's repository through the GitHub API too", async () => {
     const bare = emptyRepository("scripted");
     githubApi.create = (name) => ({ status: 201, body: { full_name: `you/${name}`, clone_url: bare, private: true } });
     await setup(
@@ -1591,7 +1678,7 @@ describe("runSetup", () => {
     expect(author.stdout.toString().trim()).toBe("Example User <1234+example-user@users.noreply.github.com>");
   });
 
-  test("a setup with a new token never keeps the old account when GitHub does not answer", async () => {
+  setupTest("a setup with a new token never keeps the old account when GitHub does not answer", async () => {
     saveGitHubAccount(homePaths(home), { id: 1, login: "old-account", name: "Old Account" });
     githubApi.user = { status: 401, body: { message: "Bad credentials" } };
     await setup({ vault: existingVault, githubToken: "a-new-token" });
@@ -1599,45 +1686,51 @@ describe("runSetup", () => {
     expect(loadGitHubAccount(homePaths(home))).toBeNull();
   });
 
-  test("each instance hears about its own engine logins in the AI login step, and gets a login report at the end", async () => {
-    const lines: string[] = [];
-    const ghEnvironments: Readonly<Record<string, string>>[] = [];
-    const runner: ProcessRunner = {
-      run: (command, options) => {
-        if (command[0] === "gh" && command[1] !== "--version") ghEnvironments.push(options.environment);
-        return Promise.resolve({ exitCode: command[0] === "gh" ? 1 : 0, stdout: "", stderr: "not logged in" });
-      },
-    };
-    const emptyFolder = join(home, "empty");
-    await setup(
-      { vault: emptyFolder, createVault: "y", githubRepository: "my-vault", claudeToken: "a-claude-token" },
-      { lines, runner },
-    );
-    const ghFolder = join(home, "engines", "gh");
-    const firstStep = lines.findIndex((line) => line.includes("keeps her own logins"));
-    // The login steps come under their own step, before its first question.
-    expect(firstStep).toBeGreaterThan(lines.indexOf("Step 7 of 9: AI login"));
-    expect(lines.indexOf("Step 7 of 9: AI login")).toBeGreaterThan(-1);
-    expect(firstStep).toBeLessThan(lines.indexOf("Step 8 of 9: Telegram (optional)"));
-    expect(lines.join("\n")).toContain(`GH_CONFIG_DIR='${ghFolder}' gh auth login --insecure-storage`);
-    // The gh login check uses this instance's gh folder.
-    expect(ghEnvironments.length).toBeGreaterThan(0);
-    expect(ghEnvironments.every((environment) => environment["GH_CONFIG_DIR"] === ghFolder)).toBe(true);
-    expect(lines.join("\n")).toContain("- Claude: token saved.");
-    expect(lines.join("\n")).toContain("- GitHub: not logged in.");
-  });
+  setupTest(
+    "each instance hears about its own engine logins in the AI login step, and gets a login report at the end",
+    async () => {
+      const lines: string[] = [];
+      const ghEnvironments: Readonly<Record<string, string>>[] = [];
+      const runner: ProcessRunner = {
+        run: (command, options) => {
+          if (command[0] === "gh" && command[1] !== "--version") ghEnvironments.push(options.environment);
+          return Promise.resolve({ exitCode: command[0] === "gh" ? 1 : 0, stdout: "", stderr: "not logged in" });
+        },
+      };
+      const emptyFolder = join(home, "empty");
+      await setup(
+        { vault: emptyFolder, createVault: "y", githubRepository: "my-vault", claudeToken: "a-claude-token" },
+        { lines, runner },
+      );
+      const ghFolder = join(home, "engines", "gh");
+      const firstStep = lines.findIndex((line) => line.includes("keeps her own logins"));
+      // The login steps come under their own step, before its first question.
+      expect(firstStep).toBeGreaterThan(lines.indexOf("Step 7 of 9: AI login"));
+      expect(lines.indexOf("Step 7 of 9: AI login")).toBeGreaterThan(-1);
+      expect(firstStep).toBeLessThan(lines.indexOf("Step 8 of 9: Telegram (optional)"));
+      expect(lines.join("\n")).toContain(`GH_CONFIG_DIR='${ghFolder}' gh auth login --insecure-storage`);
+      // The gh login check uses this instance's gh folder.
+      expect(ghEnvironments.length).toBeGreaterThan(0);
+      expect(ghEnvironments.every((environment) => environment["GH_CONFIG_DIR"] === ghFolder)).toBe(true);
+      expect(lines.join("\n")).toContain("- Claude: token saved.");
+      expect(lines.join("\n")).toContain("- GitHub: not logged in.");
+    },
+  );
 
-  test("a missing Claude token names how to run setup again: this Eva for a person, the variable for a script", async () => {
-    const lines: string[] = [];
-    await setup({}, { lines });
-    expect(lines.join("\n")).toContain("run `eva --instance test setup` again");
-    const scriptLines: string[] = [];
-    await setup({}, { lines: scriptLines, interactive: false });
-    expect(scriptLines.join("\n")).not.toContain("Setup keeps going");
-    expect(scriptLines.join("\n")).toContain("run setup again with the token in EVA_CLAUDE_TOKEN");
-  });
+  setupTest(
+    "a missing Claude token names how to run setup again: this Eva for a person, the variable for a script",
+    async () => {
+      const lines: string[] = [];
+      await setup({}, { lines });
+      expect(lines.join("\n")).toContain("run `eva --instance test setup` again");
+      const scriptLines: string[] = [];
+      await setup({}, { lines: scriptLines, interactive: false });
+      expect(scriptLines.join("\n")).not.toContain("Setup keeps going");
+      expect(scriptLines.join("\n")).toContain("run setup again with the token in EVA_CLAUDE_TOKEN");
+    },
+  );
 
-  test("each question has its own environment variable for --non-interactive", () => {
+  setupTest("each question has its own environment variable for --non-interactive", () => {
     const names = Object.values(setupEnvironmentNames);
     expect(new Set(names).size).toBe(names.length);
     expect(names.every((name) => name.startsWith("EVA_"))).toBe(true);

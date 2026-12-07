@@ -3,6 +3,7 @@
  * each state without a browser.
  */
 import type { EvaStatus, VaultSyncState } from "./api.ts";
+import type { SettingsRoute } from "./settings-routes.ts";
 
 export const syncStatusLabels: Readonly<Record<VaultSyncState["status"], string>> = {
   ok: "Up to date",
@@ -16,17 +17,30 @@ export const syncStatusLabels: Readonly<Record<VaultSyncState["status"], string>
 export interface StatusFact {
   readonly label: string;
   readonly value: string;
+  /** A link beside the value to the card that acts on the fact. */
+  readonly action?: { readonly label: string; readonly route: SettingsRoute };
 }
+
+const evaUpdatesCard: SettingsRoute = { section: "updates", item: "eva-updates" };
 
 export function statusFacts(status: EvaStatus): StatusFact[] {
   return [
-    { label: "Version", value: versionWords(status) },
+    // The card installs, not the row: an install restarts Eva and stops the running chats (#1295).
+    {
+      label: "Version",
+      value: versionWords(status),
+      action: { label: versionWaits(status) ? "Install" : "Check", route: evaUpdatesCard },
+    },
     { label: "This machine", value: machineWords(status) },
     { label: "Chats", value: chatWords(status) },
     { label: "Vault sync", value: syncWords(status) },
     { label: "Phone access", value: phoneWords(status) },
     { label: "Problems", value: status.problems.length === 0 ? "None" : `${String(status.problems.length)} open` },
   ];
+}
+
+function versionWaits(status: EvaStatus): boolean {
+  return status.update?.available === true;
 }
 
 function versionWords(status: EvaStatus): string {

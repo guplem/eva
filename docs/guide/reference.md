@@ -682,13 +682,13 @@ Each feature stays off until you set it up. `eva doctor` shows which tools are m
   - Eva's own skills ship with Eva, so each update brings their newest version: `eva-rules`, `about-me`, `schedule`, `show-page`, `maps-link`, `eva-help`, `eva-issue`, `clarify` and `vault-upgrade`. Your own skills live in `.eva/skills/` in the vault. A skill there with the name of one of Eva's skills replaces it.
 - **Explain a step.** Tap a command or a tool step in an answer to open its dialog. The **Details** tab shows the input and the output. The **Explanation** tab tells you in plain words what the step does, as a numbered list. Eva asks the fast model with your engine login only when you open that tab, and keeps the answer while the dialog stays open. A new dialog asks again.
 - **Chat names.** A chat takes the first line of its first message as its name, as soon as you send it. Then a small AI call with your engine login gives it a better name:
-  - **When:** after the first answer, and again after every 10 turns. A turn is your message and Eva's answer. The model can keep the name when it still fits.
+  - **When:** after the first answer, and again after every 10 turns. A turn is your message and Eva's answer. A turn that failed or that you stopped does not count. The model can keep the name when it still fits.
   - **What it reads:** the first turn, the 3 newest turns, and 30% of the other turns, at most 15, spread over the chat. It also reads the earlier names of the chat.
   - **Your choices:** open **Settings > Personalize > Chat names**. Turn the names off, pick the model (Fast, Balanced or Smart), and change the numbers. A drawing of a sample chat shows which turns the model reads and when Eva asks.
   - **Your rules:** write them in the same card, or ask Eva to, such as "Lead every name with an emoji". With no rules, Eva's default rules apply. The card shows them in grey.
   - **Forks:** each fork gets its own name at the same turn numbers.
-  - **Your own name wins.** A rename by hand, on the web page or with `/rename` in Telegram, stops the automatic names of that chat or fork. **Chat info** says so. **Rename automatically** in the menu lets Eva name it again.
-  - **Telegram:** a topic that Eva opened follows each name. A topic that you opened keeps your name.
+  - **Your own name wins.** A rename by hand, on the web page or with `/rename` in Telegram, stops the automatic names of that chat or fork. A schedule run and a continued chat keep their names too. **Chat info** says so. **Rename automatically** in the menu lets Eva name it again.
+  - **Telegram:** a topic that Eva opened follows each name from a model. A topic that you opened keeps your name. A topic that already has a name, such as one for project work, keeps it at the first message.
   - **Older chats:** a chat from before this version gets automatic names only when its name is still the first line of its first message. Eva cannot tell an older name from a model from one that you gave by hand, so she keeps it.
 - **Text actions and saved prompts.** Tap the command button (a slash in a square) in the message box of a web chat to open its menu.
   - A text action, such as **Polish**, asks a model to rewrite the text in the box. It sends nothing. The model sees only that text. **Undo** brings back your text.

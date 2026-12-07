@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Eva",
   "short_name": "Eva",
   "start_url": "/",
@@ -21,5 +22,27 @@
       "url": "url",
       "files": [{ "name": "files", "accept": ["*/*"] }]
     }
-  }
+  },
+  "shortcuts": [
+    {
+      "name": "New chat",
+      "url": "/#/chats/new",
+      "icons": [{ "src": "/shortcut-chat.png", "sizes": "96x96", "type": "image/png", "purpose": "any maskable" }]
+    },
+    {
+      "name": "Files",
+      "url": "/#/files",
+      "icons": [{ "src": "/shortcut-files.png", "sizes": "96x96", "type": "image/png", "purpose": "any maskable" }]
+    },
+    {
+      "name": "Projects",
+      "url": "/#/projects",
+      "icons": [{ "src": "/shortcut-projects.png", "sizes": "96x96", "type": "image/png", "purpose": "any maskable" }]
+    },
+    {
+      "name": "Cases",
+      "url": "/#/cases",
+      "icons": [{ "src": "/shortcut-cases.png", "sizes": "96x96", "type": "image/png", "purpose": "any maskable" }]
+    }
+  ]
 }

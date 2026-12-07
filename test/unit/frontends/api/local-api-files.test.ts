@@ -12,6 +12,14 @@ describe("web routes", () => {
     expect(await response.text()).toContain('addEventListener("push"');
   });
 
+  test("the icons of the app shortcuts load before the login (#1304)", async () => {
+    for (const name of ["chat", "files", "projects", "cases"]) {
+      const response = await fetch(`${api.url}/shortcut-${name}.png`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/png");
+    }
+  });
+
   test("a share that no service worker took opens Eva, before the login (#1300)", async () => {
     const response = await fetch(`${api.url}/share`, { method: "POST", body: new FormData(), redirect: "manual" });
     expect(response.status).toBe(303);

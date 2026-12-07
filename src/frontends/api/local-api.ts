@@ -41,6 +41,10 @@ import webPage from "../web/index.html";
 import icon192 from "../web/icons/icon-192.png" with { type: "file" };
 import icon512 from "../web/icons/icon-512.png" with { type: "file" };
 import iconSvg from "../web/icons/icon.svg" with { type: "file" };
+import shortcutCases from "../web/icons/shortcut-cases.png" with { type: "file" };
+import shortcutChat from "../web/icons/shortcut-chat.png" with { type: "file" };
+import shortcutFiles from "../web/icons/shortcut-files.png" with { type: "file" };
+import shortcutProjects from "../web/icons/shortcut-projects.png" with { type: "file" };
 import { serviceWorkerScript } from "../web/service-worker-script.ts";
 import { shareAction } from "../web/share-target.ts";
 import { compressedJson } from "./json-compression.ts";
@@ -505,6 +509,11 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
       "/icon.svg": staticFile(iconSvg, "image/svg+xml"),
       "/icon-192.png": staticFile(icon192, "image/png"),
       "/icon-512.png": staticFile(icon512, "image/png"),
+      // The shortcuts of the installed app, on a long press of its icon (#1304).
+      "/shortcut-chat.png": staticFile(shortcutChat, "image/png"),
+      "/shortcut-files.png": staticFile(shortcutFiles, "image/png"),
+      "/shortcut-projects.png": staticFile(shortcutProjects, "image/png"),
+      "/shortcut-cases.png": staticFile(shortcutCases, "image/png"),
       // The worker must load from the root, so its scope is the whole app. It holds no data.
       "/sw.js": new Response(serviceWorkerScript, {
         headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" },

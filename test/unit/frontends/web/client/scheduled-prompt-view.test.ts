@@ -21,6 +21,6 @@ describe("ScheduledPrompt", () => {
   test("a screen reader reads only its name while folded, and a chevron says it opens", () => {
     const markup = markupOf("Check the mail.");
     expect(markup).toContain('class="scheduled-prompt-preview" aria-hidden="true"');
-    expect(markup).toContain("scheduled-prompt-chevron");
+    expect(markup).toContain("fold-chevron");
   });
 });

@@ -81,6 +81,26 @@
   flex-basis: 260px;
 }
 
+/* The read problems of other computers wait folded: only that computer fixes them (#1292). */
+.center-elsewhere > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  cursor: pointer;
+  list-style: none;
+}
+
+.center-elsewhere > summary::-webkit-details-marker {
+  display: none;
+}
+
+.center-elsewhere > summary h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
 .center-time {
   font-size: var(--text-xs);
   color: var(--muted);

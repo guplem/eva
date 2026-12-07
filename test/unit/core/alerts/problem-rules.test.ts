@@ -221,9 +221,9 @@ describe("relayedProblem", () => {
     const dayMs = 24 * 60 * 60_000;
     const aged = (ageMs: number | null): string => relayedProblem("laptop", "desktop", file, problem, ageMs).message;
     expect(aged(5 * dayMs + 60_000)).toBe(
-      "On laptop: No update check. laptop last reported 5 days ago. Fix it in Eva on laptop, not on desktop. If laptop no longer runs Eva, ask the Assistant to delete .eva/machines/laptop.json.",
+      "On laptop: No update check. laptop last reported 5 days ago, so the problem may already be fixed. Fix it in Eva on laptop, not on desktop. If laptop no longer runs Eva, ask the Assistant to delete .eva/machines/laptop.json.",
     );
-    expect(aged(dayMs + 60_000)).toContain(" laptop last reported 1 day ago. ");
+    expect(aged(dayMs + 60_000)).toContain(" laptop last reported 1 day ago, so the problem may already be fixed. ");
     for (const fresh of [null, dayMs, -5 * dayMs]) expect(aged(fresh)).not.toContain("last reported");
   });
 });

@@ -60,9 +60,26 @@ describe("shownNeeds", () => {
       { key: "a", hidden: true },
       { key: "b", hidden: false },
     ];
-    expect(shownNeeds(problems, "unread").map((problem) => problem.key)).toEqual(["b"]);
-    expect(shownNeeds(problems, "all")).toHaveLength(2);
-    expect(shownNeeds(problems, "problems")).toHaveLength(2);
+    expect(shownNeeds(problems, "unread").needs.map((problem) => problem.key)).toEqual(["b"]);
+    expect(shownNeeds(problems, "all").needs).toHaveLength(2);
+    expect(shownNeeds(problems, "problems").needs).toHaveLength(2);
+  });
+
+  test("a read problem of another computer moves to its own list (#1292)", () => {
+    const problems = [
+      { key: "machine:laptop:windows_search", hidden: true },
+      { key: "machine:laptop:update", hidden: false },
+      { key: "update", hidden: true },
+    ];
+    for (const filter of ["all", "problems"] as const) {
+      const shown = shownNeeds(problems, filter);
+      expect(shown.needs.map((problem) => problem.key)).toEqual(["machine:laptop:update", "update"]);
+      expect(shown.otherComputers.map((problem) => problem.key)).toEqual(["machine:laptop:windows_search"]);
+    }
+    expect(shownNeeds(problems, "unread")).toEqual({
+      needs: [{ key: "machine:laptop:update", hidden: false }],
+      otherComputers: [],
+    });
   });
 });
 

@@ -4276,23 +4276,6 @@ a.link-chip {
   font-weight: 600;
 }
 
-/* The arrow says that the section opens. A flex summary loses the marker of the browser. */
-.voice-language-chevron {
-  margin-left: auto;
-  color: var(--muted);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.voice-language[open] > summary > .voice-language-chevron {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .voice-language-chevron {
-    transition: none;
-  }
-}
-
 /* The voice in use is the answer that a closed section gives, so it stays readable but second. */
 .voice-language-voice {
   color: var(--muted);
@@ -4338,4 +4321,25 @@ a.link-chip {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* ==========================================================================
+   A folded part: a flex summary loses the marker of the browser, so an arrow at its end says that the part opens.
+   ========================================================================== */
+
+.fold-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+details[open] > summary > .fold-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-chevron {
+    transition: none;
+  }
 }

@@ -61,7 +61,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
   /** The `seq` of the entry whose details show. One at a time keeps a phone screen short. */
   const [openSeq, setOpenSeq] = useState<number | null>(null);
   const now = new Date();
-  const needs = shownNeeds(problems, filter);
+  const { needs, otherComputers } = shownNeeds(problems, filter);
   const shownSteps = filter === "problems" ? [] : steps;
   const groups = historyGroups(entries, filter, now);
   const unread = shownProblems(problems).length + entries.filter((entry) => !entry.read).length;
@@ -76,6 +76,37 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
       .then((structure) => setCanUpgradeVault(structure.canUpgrade && structure.available > structure.current))
       .catch(() => setCanUpgradeVault(false));
   }, [hasStructureNews]);
+
+  /** Needs you and Other computers show a problem in the same box. */
+  const problemBox = (problem: EvaStatus["problemDetails"][number]): ReactElement => {
+    const action = problemAction(problem.key, syncStatus);
+    const help = helpOfProblem(problem.key);
+    const read = problem.hidden;
+    // An older Eva sends no start time.
+    const since = (problem as Partial<typeof problem>).since;
+    return (
+      <div key={problem.key} className={`notice ${problem.level === "error" ? "bad" : "warn"}`}>
+        <Icon name="alert" />
+        <span className="notice-text">
+          {!read && <UnreadMark />}
+          <span className="visually-hidden">{problem.level === "error" ? "Error: " : "Warning: "}</span>
+          {problem.message}
+          {help !== null && <HelpLink topic={help} place="this problem" />}
+          {since !== undefined && <span className="center-time"> · since {timeLabel(since, now)}</span>}
+        </span>
+        {action !== null && (
+          <button className="primary" onClick={() => onAction(action, problem.key)}>
+            {problemActionLabels[action]}
+          </button>
+        )}
+        {!read && (
+          <button className="ghost" onClick={() => props.onReadProblem(problem.key)}>
+            Mark as read
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="main">
@@ -127,35 +158,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
                   </button>
                 </div>
               )}
-              {needs.map((problem) => {
-                const action = problemAction(problem.key, syncStatus);
-                const help = helpOfProblem(problem.key);
-                const read = problem.hidden;
-                // An older Eva sends no start time.
-                const since = (problem as Partial<typeof problem>).since;
-                return (
-                  <div key={problem.key} className={`notice ${problem.level === "error" ? "bad" : "warn"}`}>
-                    <Icon name="alert" />
-                    <span className="notice-text">
-                      {!read && <UnreadMark />}
-                      <span className="visually-hidden">{problem.level === "error" ? "Error: " : "Warning: "}</span>
-                      {problem.message}
-                      {help !== null && <HelpLink topic={help} place="this problem" />}
-                      {since !== undefined && <span className="center-time"> · since {timeLabel(since, now)}</span>}
-                    </span>
-                    {action !== null && (
-                      <button className="primary" onClick={() => onAction(action, problem.key)}>
-                        {problemActionLabels[action]}
-                      </button>
-                    )}
-                    {!read && (
-                      <button className="ghost" onClick={() => props.onReadProblem(problem.key)}>
-                        Mark as read
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+              {needs.map(problemBox)}
               {shownSteps.map((step) => (
                 <div key={step.key} className="notice">
                   <Icon name="gear" />
@@ -168,6 +171,19 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
                 </div>
               ))}
             </section>
+          )}
+
+          {otherComputers.length > 0 && (
+            // Only that computer fixes them, and the person read them, so they wait folded (#1292).
+            <details className="center-elsewhere">
+              <summary>
+                <h2>Other computers ({otherComputers.length})</h2>
+                <Icon name="down" className="fold-chevron" />
+              </summary>
+              <section className="center-section" aria-label="Other computers">
+                {otherComputers.map(problemBox)}
+              </section>
+            </details>
           )}
 
           {groups.length > 0 && (
@@ -226,7 +242,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             </section>
           )}
 
-          {needs.length === 0 && shownSteps.length === 0 && groups.length === 0 && (
+          {needs.length === 0 && otherComputers.length === 0 && shownSteps.length === 0 && groups.length === 0 && (
             <div className="center-empty">
               <Visor size={76} face={stateFaces.resting} />
               <strong>Nothing here.</strong>

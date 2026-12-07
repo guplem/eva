@@ -2220,10 +2220,19 @@ a.page-action {
   text-decoration: none;
 }
 
+/* A file outside the vault opens nowhere, so its chip looks quiet. */
+span.file-chip {
+  background: transparent;
+  color: var(--muted);
+}
+
 /* The whole image, as large as the screen lets it be. */
 .image-full {
   display: grid;
   place-items: center;
+  /* A track of minmax(0, 1fr) keeps a tall photo inside the screen: an auto track grows to the photo. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
   height: 100%;
   padding: calc(env(safe-area-inset-top, 0px) + var(--touch-target) + var(--space-4)) var(--space-3) var(--space-3);
   box-sizing: border-box;

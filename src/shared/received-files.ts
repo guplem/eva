@@ -16,7 +16,9 @@ export function receivedFileNote(savedPath: string, inProjectFolder = false): st
 }
 
 /** The path of a whole line that is a note, or null. */
-function notedPath(line: string): string | null {
+function notedPath(ending: string): string | null {
+  // A message from Windows can end each line with a carriage return.
+  const line = ending.endsWith("\r") ? ending.slice(0, -1) : ending;
   if (!line.startsWith(notePrefix) || !line.endsWith("]")) return null;
   const inside = line.slice(notePrefix.length, -1);
   const path = inside.endsWith(projectFolderEnd) ? inside.slice(0, -projectFolderEnd.length) : inside;

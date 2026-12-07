@@ -37,6 +37,11 @@ describe("splitReceivedFiles", () => {
     expect(splitReceivedFiles("  Hello  ")).toEqual({ text: "  Hello  ", files: [] });
   });
 
+  test("reads a note on a line that ends with a carriage return", () => {
+    const message = `Look\r\n${receivedFileNote(".eva/scratch/received/a-1.jpg")}\r\n`;
+    expect(splitReceivedFiles(message)).toEqual({ text: "Look", files: [".eva/scratch/received/a-1.jpg"] });
+  });
+
   test("keeps the other note lines, such as a mention", () => {
     const mention = "[@file:Notes/a.md is the file Notes/a.md of the vault]";
     const message = `Read this\n\n${mention}\n${receivedFileNote(".eva/scratch/received/a-1.jpg")}`;

@@ -20,6 +20,12 @@ describe("web routes", () => {
     }
   });
 
+  test("a share that no service worker took opens Eva, before the login (#1300)", async () => {
+    const response = await fetch(`${api.url}/share`, { method: "POST", body: new FormData(), redirect: "manual" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/");
+  });
+
   test("assistant rules: read with the built-in prompt, save by version, and restore the default after a backup", async () => {
     interface Rules {
       text: string;

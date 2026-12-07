@@ -1,12 +1,27 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { shareAction } from "../../../../src/frontends/web/share-target.ts";
 
 const manifest = JSON.parse(
   readFileSync(join(import.meta.dir, "../../../../src/frontends/web/manifest.webmanifest"), "utf8"),
-) as { readonly id?: unknown; readonly start_url?: unknown; readonly shortcuts?: unknown };
+) as {
+  readonly id?: unknown;
+  readonly start_url?: unknown;
+  readonly share_target?: unknown;
+  readonly shortcuts?: unknown;
+};
 
 describe("the web app manifest", () => {
+  test("puts Eva in the Android share menu for text, links and every kind of file (#1300)", () => {
+    expect(manifest.share_target).toEqual({
+      action: shareAction,
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["*/*"] }] },
+    });
+  });
+
   test("keeps the identity that Chrome gave the app before the manifest had an id (#1304)", () => {
     expect(manifest.id).toBe("/");
     expect(manifest.start_url).toBe("/");

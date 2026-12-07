@@ -120,6 +120,18 @@ describe("systemProcessRunner", () => {
     expect(result.stderr).toBe("progress =  40%\r\nsecond");
   });
 
+  test("a line handler that throws does not stop the read of the output", async () => {
+    const result = await systemProcessRunner.run([bun, "-e", "process.stderr.write('a\\nb')"], {
+      cwd: process.cwd(),
+      environment,
+      timeoutMs: 10_000,
+      onErrorLine: () => {
+        throw new Error("broken handler");
+      },
+    });
+    expect(result.stderr).toBe("a\nb");
+  });
+
   test("hands the lines to onErrorLine under an output limit too", async () => {
     const lines: string[] = [];
     const result = await systemProcessRunner.run([bun, "-e", "process.stderr.write('a\\nb\\n')"], {

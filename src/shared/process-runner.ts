@@ -130,10 +130,10 @@ async function readLimited(
     if (onLine === undefined) continue;
     const lines = (partLine + decoder.decode(chunk, { stream: true })).split(/\r?\n/);
     partLine = lines.pop() ?? "";
-    for (const line of lines) onLine(line);
+    for (const line of lines) handLine(onLine, line);
   }
   const last = partLine + decoder.decode();
-  if (onLine !== undefined && last !== "") onLine(last);
+  if (onLine !== undefined && last !== "") handLine(onLine, last);
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
@@ -179,5 +179,17 @@ export function signalGroup(pid: number, signal: NodeJS.Signals): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A handler that throws must not stop the read: the timeout timer would then end, and nobody would stop
+ * the process. The line only informs the caller, so its loss is safe.
+ */
+function handLine(onLine: (line: string) => void, line: string): void {
+  try {
+    onLine(line);
+  } catch {
+    // The output still reaches the result.
   }
 }

@@ -1956,6 +1956,61 @@ test("a file that an answer sends shows as a download button, not as a marker (#
   expect((await download).suggestedFilename()).toBe("2027-trips.md");
 });
 
+test("an image that an answer sends shows small, and a tap shows it whole (#1302)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("frame the vista");
+  await composer.press("Control+Enter");
+  const answer = page.locator(".message.answer").first();
+  const thumb = answer.getByRole("button", { name: "Show landscape.png" });
+  await expect(thumb).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Download landscape.png" })).toHaveCount(0);
+  await expect
+    .poll(() => thumb.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await thumb.click();
+  const whole = page.getByRole("dialog", { name: "landscape.png" });
+  await expect(whole.getByRole("img", { name: "landscape.png" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await whole.getByRole("button", { name: "Download landscape.png" }).click();
+  expect((await download).suggestedFilename()).toBe("landscape.png");
+  await page.keyboard.press("Escape");
+  await expect(whole).toHaveCount(0);
+});
+
+test("an image that the person sends shows small in their bubble, and a tap shows it whole (#1302)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await newChat(page);
+  await page.locator(".composer input[type=file]:not([accept])").setInputFiles([
+    {
+      name: "view.png",
+      mimeType: "image/png",
+      buffer: readFileSync(new URL("demo-landscape.png", import.meta.url)),
+    },
+  ]);
+  await expect(page.getByRole("list", { name: "Attached files" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const message = page.locator(".message.user").last();
+  const thumb = message.getByRole("button", { name: /^Show view-[0-9a-f]{12}\.png$/ });
+  await expect(thumb).toBeVisible();
+  await expect(message).not.toContainText("saved as");
+  await expect
+    .poll(() => thumb.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await thumb.click();
+  const whole = page.getByRole("dialog", { name: /^view-[0-9a-f]{12}\.png$/ });
+  await expect(whole.getByRole("img")).toBeVisible();
+  // The stored turn gives the bubble a new element, and the image stays open.
+  await expect(page.locator(".message.answer").last()).toContainText("view-");
+  await expect(whole.getByRole("img")).toBeVisible();
+  await whole.getByRole("button", { name: "Close full screen" }).click();
+  await expect(whole).toHaveCount(0);
+  await waitUntilNewestChatSeen(page);
+});
+
 test("an answer that suggests replies shows them as chips, and Tab puts the first in the box (#1166)", async ({
   page,
 }) => {
@@ -5751,7 +5806,10 @@ test("an attached file reaches the agent as its vault path, and a removed one do
 
   const message = page.locator(".message.user").last();
   await expect(message).toContainText("What is this?");
-  await expect(message).toContainText(/saved as \.eva\/scratch\/received\/receipt-[0-9a-f]{12}\.pdf/);
+  // The bubble shows the file, not the note that tells the agent where it is (#1302).
+  const file = message.getByRole("link", { name: /^Open receipt-[0-9a-f]{12}\.pdf$/ });
+  await expect(file).toBeVisible();
+  await expect(message).not.toContainText("saved as");
   await expect(message).not.toContainText("extra");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);
   await expect(page.locator(".message.answer").first()).toContainText(".eva/scratch/received/receipt-");
@@ -5860,8 +5918,9 @@ test("a pasted image and a dropped file attach like a picked file", async ({ pag
   await expect(attached).toContainText("notes.txt");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const message = page.locator(".message.user").last();
-  await expect(message).toContainText(/saved as \.eva\/scratch\/received\/image-[0-9a-f]{12}\.png/);
-  await expect(message).toContainText(/saved as \.eva\/scratch\/received\/notes-[0-9a-f]{12}\.txt/);
+  // These bytes are no real image, so the image shows as a file too (#1302).
+  await expect(message.getByRole("link", { name: /^Open image-[0-9a-f]{12}\.png$/ })).toBeVisible();
+  await expect(message.getByRole("link", { name: /^Open notes-[0-9a-f]{12}\.txt$/ })).toBeVisible();
   await waitUntilNewestChatSeen(page);
 });
 

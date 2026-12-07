@@ -2169,6 +2169,77 @@ a.page-action {
   max-width: 100%;
 }
 
+/* The files of a message (#1302): a small image, or a chip with the type and the name. */
+.file-chips {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  white-space: normal;
+}
+
+.file-chips > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.file-thumb {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  overflow: hidden;
+  background: var(--chip);
+  cursor: zoom-in;
+}
+
+/* A fixed height keeps the chat still while the image loads. */
+.file-thumb img {
+  display: block;
+  height: 120px;
+  width: auto;
+  min-width: 60px;
+  max-width: min(240px, 100%);
+  object-fit: cover;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+/* The whole image, as large as the screen lets it be. */
+.image-full {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--touch-target) + var(--space-4)) var(--space-3) var(--space-3);
+  box-sizing: border-box;
+}
+
+.image-full img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.image-full-wait {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+}
+
 .named-download button.ghost {
   max-width: 100%;
   border: 1px solid var(--line);

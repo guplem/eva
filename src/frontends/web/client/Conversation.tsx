@@ -36,6 +36,8 @@ import { isGliding, markFollowing } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
 import {
   answerFiles,
+  isPreviewedImage,
+  sentFiles,
   wholeMessages,
   composerPlaceholder,
   elapsedText,
@@ -62,6 +64,7 @@ import type { OutboxState } from "./outbox.ts";
 import { outbox, useOutbox } from "./page-outbox.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { DownloadButton } from "./DownloadButton.tsx";
+import { FileChips } from "./FileChips.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { answerPages } from "./page-frames.ts";
 import { useShowError } from "./error-toast.tsx";
@@ -603,11 +606,14 @@ export function UserMessage({
   useEffect(() => {
     if (waits) noteShown(sentKey(text));
   }, [waits, text]);
+  // The note of each sent file tells the agent where it is. The person sees the file itself (#1302).
+  const shown = useMemo(() => sentFiles(text), [text]);
   return (
     <div className={`msg me${delivery === null ? "" : ` ${delivery.state}`}`} data-turn={turnKey}>
       <div className={`message user${settled ? " settled" : ""}`}>
         <div className="who">{senderName(fromEva)}</div>
-        {text}
+        {shown.text}
+        <FileChips files={shown.files} />
       </div>
       {delivery !== null && <DeliveryLine delivery={delivery} />}
     </div>
@@ -901,11 +907,15 @@ function AnswerBody({
       {pages.map((path) => (
         <PageFrame key={path} path={path} />
       ))}
-      {files.length > 0 && (
+      {/* An image shows small, and a tap shows it whole. Another file keeps its download button. */}
+      <FileChips files={files.filter(isPreviewedImage)} />
+      {files.some((file) => !isPreviewedImage(file)) && (
         <div className="answer-files">
-          {files.map((file) => (
-            <DownloadButton key={file.path} path={file.path} folder={false} label={file.name} />
-          ))}
+          {files
+            .filter((file) => !isPreviewedImage(file))
+            .map((file) => (
+              <DownloadButton key={file.path} path={file.path} folder={false} label={file.name} />
+            ))}
         </div>
       )}
       {failure !== null && <div className="turn-failure">The turn failed: {failure}</div>}

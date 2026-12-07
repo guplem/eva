@@ -1,9 +1,11 @@
 /** The rules of the conversation view that need no React: the step line, the faces and the chips. */
 import { modelTierName, type EffortLevel, type EngineName, type ModelAlias } from "../../../shared/engine-port.ts";
 import { extractFileMarkers, shownAnswerText } from "../../../shared/file-markers.ts";
+import { receivedVaultPath, splitReceivedFiles } from "../../../shared/received-files.ts";
 import type { TurnMessage } from "../../../shared/events.ts";
 import type { TurnStep } from "../../../shared/turn-steps.ts";
 import type { UndoPreview } from "./api.ts";
+import { mediaOf } from "./file-kinds.ts";
 import type { IconName } from "./icons.tsx";
 import type { OutboxEntry, OutboxState } from "./outbox.ts";
 import type { SendKey } from "./send-key.ts";
@@ -104,20 +106,41 @@ function lastStart(wholeAnswer: string, known: string, from: number): number {
   return at;
 }
 
+/** A file of a chat message. */
+export interface ChatFile {
+  readonly name: string;
+  /** The path from the vault root, or null for a file outside the vault, such as in a clone. */
+  readonly path: string | null;
+}
+
+/** The name at the end of a path, with either kind of slash. */
+function fileNameOf(path: string): string {
+  return (
+    path
+      .split(/[/\\]/)
+      .filter((part) => part !== "")
+      .at(-1) ?? path
+  );
+}
+
 /**
- * The files that the markers of a whole answer name, for the download buttons under it. Telegram
+ * The files that the markers of a whole answer name, for the buttons under it. Telegram
  * also reads every message of the turn, so a file from an earlier message is not lost.
  */
 export function answerFiles(answer: string): { path: string; name: string }[] {
   const { attach, offer } = extractFileMarkers(answer);
-  return [...attach, ...offer].map((path) => ({
-    path,
-    name:
-      path
-        .split(/[/\\]/)
-        .filter((part) => part !== "")
-        .at(-1) ?? path,
-  }));
+  return [...attach, ...offer].map((path) => ({ path, name: fileNameOf(path) }));
+}
+
+/** The person's text without the note of each sent file, and the files, to show as files (#1302). */
+export function sentFiles(message: string): { text: string; files: ChatFile[] } {
+  const { text, files } = splitReceivedFiles(message);
+  return { text, files: files.map((path) => ({ name: fileNameOf(path), path: receivedVaultPath(path) })) };
+}
+
+/** True for a file that shows as a small image. An SVG is no such image (`mediaOf`). */
+export function isPreviewedImage(file: ChatFile): boolean {
+  return file.path !== null && mediaOf(file.name)?.kind === "image";
 }
 
 /**

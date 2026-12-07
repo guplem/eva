@@ -466,6 +466,10 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, "See `Journal/2027-trips.md` and `Paperwork/`.");
     return;
   }
+  if (lastLine.includes("frame the vista")) {
+    yield* FakeEngine.answer(request, "Here is the view.\n[[attach: Media/landscape.png]]");
+    return;
+  }
   if (lastLine.includes("hand me the parcel")) {
     yield* FakeEngine.answer(request, "Here are the trips.\n[[attach: Journal/2027-trips.md]]");
     return;

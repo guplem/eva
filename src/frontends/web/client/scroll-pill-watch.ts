@@ -5,13 +5,7 @@
  * as on Android and iOS: the cut content already shows that the box scrolls. It is only a sign, so a
  * finger cannot drag it. `scroll-pill.ts` decides its place.
  */
-import { pillOf, type Direction, type Rect } from "./scroll-pill.ts";
-
-/** The complement of the desktop query of the pearl scrollbar in `styles.css`. */
-export const phoneScrollbarQuery = "not all and (hover: hover) and (pointer: fine)";
-
-/** The boxes that hide their scrollbar on the desktop too. Keep in step with the pearl scrollbar rules of `styles.css`. */
-const noPill = ".main-nav-scroll, .files-favorites ul, .files-trail, .composer-replies";
+import { noPill, phoneScrollbarQuery, pillOf, type Direction, type Rect } from "./scroll-pill.ts";
 
 /** How long the pill stays after the last scroll, before it fades. */
 const shownMs = 700;

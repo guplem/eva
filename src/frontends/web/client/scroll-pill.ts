@@ -4,6 +4,12 @@
  * 16 px clear of each end of the box, so the pill never touches a round corner.
  */
 
+/** The complement of the desktop query of the pearl scrollbar in `styles.css`. */
+export const phoneScrollbarQuery = "not all and (hover: hover) and (pointer: fine)";
+
+/** The boxes that hide their scrollbar on the desktop too. A test keeps it in step with the Firefox rules of `styles.css`. */
+export const noPill = ".main-nav-scroll, .files-favorites ul, .files-trail, .composer-replies";
+
 const thickness = 6;
 const edgeGap = 4;
 const endGap = 16;

@@ -3,6 +3,7 @@ import {
   chatNamesDrawing,
   chatNamesFormOf,
   chatNamesFromForm,
+  chatNamesToSend,
 } from "../../../../../src/frontends/web/client/chat-names-form.ts";
 import { defaultChatNameSettings } from "../../../../../src/shared/chat-names.ts";
 
@@ -35,5 +36,25 @@ describe("the drawing of a sample chat", () => {
     const drawing = chatNamesDrawing({ ...defaultChatNameSettings, everyTurns: 0 });
     expect(drawing.asks).toEqual([1]);
     expect(drawing.summary).toContain("Eva asks after turn 1.");
+  });
+});
+
+describe("the chat names to save (#1288)", () => {
+  const form = chatNamesFormOf(defaultChatNameSettings, false);
+  const saved = chatNamesFromForm(form);
+
+  test("a form that changed nothing sends nothing", () => {
+    expect(chatNamesToSend(form, saved, { rulesChanged: false, vaultChose: false })).toBeNull();
+  });
+
+  test("new rules in a vault that chose nothing send the switch as shown, so the rules file does not turn the names on", () => {
+    expect(chatNamesToSend(form, saved, { rulesChanged: true, vaultChose: false })).toMatchObject({ enabled: false });
+    expect(chatNamesToSend(form, saved, { rulesChanged: true, vaultChose: true })).toBeNull();
+  });
+
+  test("a changed field sends the settings", () => {
+    expect(
+      chatNamesToSend({ ...form, everyTurns: "4" }, saved, { rulesChanged: false, vaultChose: true }),
+    ).toMatchObject({ everyTurns: 4 });
   });
 });

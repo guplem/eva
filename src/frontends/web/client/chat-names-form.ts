@@ -60,6 +60,20 @@ export function chatNamesFromForm(form: ChatNamesForm): ChatNameSettings {
   });
 }
 
+/**
+ * The settings to send with a save, or null for none. While the vault chose nothing, its rules file decides whether
+ * names are on, so new rules also send the switch as the page shows it.
+ */
+export function chatNamesToSend(
+  form: ChatNamesForm,
+  saved: ChatNameSettings | null,
+  { rulesChanged, vaultChose }: { readonly rulesChanged: boolean; readonly vaultChose: boolean },
+): ChatNameSettings | null {
+  const settings = chatNamesFromForm(form);
+  const changed = JSON.stringify(settings) !== JSON.stringify(saved);
+  return changed || (rulesChanged && !vaultChose) ? settings : null;
+}
+
 export interface ChatNamesDrawing {
   readonly turnCount: number;
   /** One entry for each turn: true when the model reads it at the last turn. */

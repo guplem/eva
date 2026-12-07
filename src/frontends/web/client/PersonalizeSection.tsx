@@ -38,7 +38,7 @@ import { restartNote } from "./notes.ts";
 import { knownTimeZones, timeZoneChoices } from "./time-zones.ts";
 import type { Clock, Units, WeekStart } from "../../../shared/time-format.ts";
 import { ChatNamesCard } from "./ChatNamesCard.tsx";
-import { chatNamesFormOf, chatNamesFromForm, type ChatNamesForm } from "./chat-names-form.ts";
+import { chatNamesFormOf, chatNamesFromForm, chatNamesToSend, type ChatNamesForm } from "./chat-names-form.ts";
 import type { ChatNameSettings } from "../../../shared/chat-names.ts";
 import { displayFormat, setDisplayFormat } from "./display-format.ts";
 import { formatChange, formatFormChanged, formatFormOf, type FormatForm } from "./format-form.ts";
@@ -379,6 +379,9 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
   // The settings as the page opened, so a reload of the settings does not reload the rules.
   const [loadedNames] = useState(config.chatNames);
   const [savedChatNames, setSavedChatNames] = useState<ChatNameSettings | null>(null);
+  // While the vault chose nothing, the rules file decides whether names are on. A save of the rules then also
+  // saves the switch as shown, so the core does not turn the names on or off behind the page.
+  const [vaultChoseNames, setVaultChoseNames] = useState(config.chatNames.enabled !== null);
   const { notify } = context;
 
   useEffect(() => {
@@ -403,9 +406,14 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
 
   /** True only when all of it saved: a half save shows no check. */
   const save = async (): Promise<boolean> => {
+    const rulesChanged = chatNameRules !== null && chatNameRules !== savedChatNameRules;
+    const namesToSend =
+      chatNames === null
+        ? null
+        : chatNamesToSend(chatNames, savedChatNames, { rulesChanged, vaultChose: vaultChoseNames });
     // The rules save on their own, so a vault that Eva cannot write still lets the other settings save.
     let rulesProblem = "";
-    if (chatNameRules !== null && chatNameRules !== savedChatNameRules) {
+    if (rulesChanged) {
       try {
         const saved = (await api.saveChatNameRules(chatNameRules)).rules;
         setChatNameRules(saved);
@@ -418,10 +426,15 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
       const result = await api.saveSettings({
         timeZone: timeZone === "" ? null : timeZone,
         ...formatChange(form),
-        ...(namesChanged ? { chatNames: namesToSave } : {}),
+        ...(namesToSend === null ? {} : { chatNames: namesToSend }),
       });
       setBaseline(form);
-      if (namesToSave !== null) setSavedChatNames(namesToSave);
+      if (namesToSave !== null && chatNames !== null) {
+        setSavedChatNames(namesToSave);
+        // The form starts again from what the vault holds now, so an empty field falls back to the saved value.
+        setChatNames(chatNamesFormOf(namesToSave, namesToSave.enabled ?? chatNames.enabled));
+        if (namesToSend !== null) setVaultChoseNames(true);
+      }
       notify(
         result.restartNeeded
           ? restartNote(`Saved. Press Restart Eva to use the new settings.${rulesProblem}`)

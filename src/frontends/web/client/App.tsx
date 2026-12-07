@@ -543,8 +543,9 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
           pendingOf(event),
         ]);
       } else if (event.kind === "session_deleted") {
-        // Another front end deleted a chat: the list drops it.
-        void refreshSessions();
+        // Another front end deleted a chat: the list drops it. A deleted branch moves its turns to its
+        // heir, before a turn that may run there: read that turn's new place too (issue 1312).
+        void (event.heirId === undefined ? refreshSessions() : recover());
       } else if (event.kind === "session_renamed" || event.kind === "fork_named") {
         // A rename can come from Telegram, the terminal or another device.
         void refreshSessions();

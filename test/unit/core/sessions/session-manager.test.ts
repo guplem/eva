@@ -2478,20 +2478,48 @@ describe("delete one branch (issue 647)", () => {
     expect(manager.list()).toEqual([]);
   });
 
-  test("a branch is not deleted while a turn runs in it or in one of its forks", async () => {
-    const engine = new FakeEngine(async function* (request) {
-      await new Promise<void>((resolve) => request.signal.addEventListener("abort", () => resolve()));
-      yield { kind: "turn_failed", reason: "The turn was stopped." };
+  /** An engine that waits on a message "long work" until the test lets it go, and answers the rest at once. */
+  function gatedEngine(): { engine: FakeEngine; release: () => void } {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const engine = new FakeEngine(async function* (request, turnNumber) {
+      if (request.prompt === "long work") await gate;
+      yield* FakeEngine.answer(request, `answer ${String(turnNumber)}`);
     });
+    return { engine, release };
+  }
+
+  test("a branch is not deleted while a turn runs in it", async () => {
+    const { engine, release } = gatedEngine();
     const manager = createManager(engine);
     const rootId = newAssistantSession(manager);
-    const fork = manager.fork(rootId, "message-1");
-    const turn = manager.send(fork.id, "long work");
+    await manager.send(rootId, "one");
+    manager.fork(rootId, manager.get(rootId).turns[0]!.lastMessageId!);
+    const turn = manager.send(rootId, "long work");
+    for (let attempt = 0; attempt < 200 && !manager.isTurnRunning(rootId); attempt += 1) await Bun.sleep(5);
 
     expect(() => manager.deleteBranch(rootId)).toThrow("Eva is still working");
     expect(manager.list()).toHaveLength(2);
-    for (let attempt = 0; attempt < 200 && !manager.stop(fork.id); attempt += 1) await Bun.sleep(5);
+    release();
     await turn;
+  });
+
+  test("a branch is deleted while a turn runs in one of its forks, and the turn ends in the fork (issue 1312)", async () => {
+    const { engine, release } = gatedEngine();
+    const manager = createManager(engine);
+    const rootId = newAssistantSession(manager);
+    for (const text of ["one", "two"]) await manager.send(rootId, text);
+    const fork = manager.fork(rootId, manager.get(rootId).turns[1]!.lastMessageId!);
+    const turn = manager.send(fork.id, "long work");
+    for (let attempt = 0; attempt < 200 && !manager.isTurnRunning(fork.id); attempt += 1) await Bun.sleep(5);
+    expect(manager.runningTurns().turns[0]?.message?.turnIndex).toBe(0);
+
+    expect(manager.deleteBranch(rootId)).toEqual({ deleted: [rootId], heirId: fork.id });
+    // The fork took the two turns of the main line, so the running turn is now its third.
+    expect(manager.runningTurns().turns[0]?.message?.turnIndex).toBe(2);
+    release();
+    await turn;
+    expect(manager.get(fork.id).turns.map((recorded) => recorded.userText)).toEqual(["one", "two", "long work"]);
   });
 
   test("the step details of the moved turns go with them", async () => {

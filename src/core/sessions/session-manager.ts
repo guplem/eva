@@ -857,8 +857,9 @@ export class SessionManager {
       .sort((first, second) => first.createdAt.localeCompare(second.createdAt));
     const [oldest] = forks;
     if (oldest === undefined) return { deleted: this.delete(sessionId), heirId: null };
-    // A running turn would end on a record whose turns moved.
-    if ([branch, ...forks].some((session) => this.isActive(session.id)))
+    // A running turn would end on a record that is gone. A turn in a fork may run: it reads its
+    // record again when it ends, so the turns that move before its own do not break it (issue 1312).
+    if (this.isActive(branch.id))
       throw new EvaError("session_busy", "Eva is still working in this chat. Try again when she finishes.");
     const heir = forks.find((fork) => fork.forkAtMessageId !== null) ?? oldest;
     // The heir shares the turns up to this index; -1 when it shares none.
@@ -899,7 +900,11 @@ export class SessionManager {
       });
     }
     const kept = Math.max(...receivers.map((receiver) => receiver.end));
-    for (const update of updates) this.options.store.save(update);
+    for (const update of updates) {
+      const before = this.get(update.id).turns.length;
+      this.options.store.save(update);
+      this.shiftRunningTurn(update.id, update.turns.length - before);
+    }
     // Other chats that name the branch, such as a Project chat that reports to it, now name the heir.
     for (const session of this.list()) {
       const moved = {
@@ -944,6 +949,13 @@ export class SessionManager {
       ),
     );
     return gone.size === 0 ? {} : { snapshotsOf: [...gone] };
+  }
+
+  /** A running turn ends after the turns that moved before it, so a front end shows its answer in the right place. */
+  private shiftRunningTurn(sessionId: string, moved: number): void {
+    const message = this.turnMessages.get(sessionId);
+    if (message === undefined || moved === 0) return;
+    this.turnMessages.set(sessionId, { ...message, turnIndex: message.turnIndex + moved });
   }
 
   /** The snapshots that a branch still waits to bring back. */

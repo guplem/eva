@@ -1892,11 +1892,32 @@ async function secretsRoute(request: Request, url: URL, eva: Eva, deviceToken: s
  * A saved file, never a shown page: a vault HTML file must not run as Eva's page. The plain name
  * is for an old browser, so a quote or an accent there turns into `_`.
  */
+/**
+ * The raster image types that a chat shows from this route (#1302). Safari may refuse an image sent
+ * as plain bytes. An SVG stays out: it can run scripts.
+ */
+const imageTypes: Readonly<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+};
+
+function downloadType(download: VaultDownload): string {
+  if (download.zip) return "application/zip";
+  const extension = /\.([^.]+)$/.exec(download.name)?.[1]?.toLowerCase() ?? "";
+  return imageTypes[extension] ?? "application/octet-stream";
+}
+
 function downloadResponse(download: VaultDownload): Response {
   const plainName = download.name.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return new Response(download.bytes, {
     headers: {
-      "content-type": download.zip ? "application/zip" : "application/octet-stream",
+      "content-type": downloadType(download),
       "content-disposition": `attachment; filename="${plainName}"; filename*=UTF-8''${headerName(download.name)}`,
       "x-content-type-options": "nosniff",
     },

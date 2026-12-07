@@ -55,8 +55,8 @@ function FileChip({ file, download }: { readonly file: ChatFile; readonly downlo
 }
 
 /**
- * The image comes straight from the download route. The browser reads its bytes for an `<img>`
- * whatever their type, and a lazy image loads only near the view, so a long chat stays light.
+ * The image comes straight from the download route, which sends it with its image type. A lazy
+ * image loads only near the view, so a long chat stays light.
  */
 function ImageChip({
   path,

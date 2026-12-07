@@ -34,7 +34,6 @@ import {
   locationThanks,
   receivedFileOf,
   threadOf,
-  titleOf,
   topicOf,
   unreadableContentOf,
   type TelegramFile,
@@ -838,15 +837,6 @@ export class TelegramBot {
       entry = { sessionId: session.id, openedByEva: false, renamed: true };
       this.state.topics[key] = entry;
       this.saveState();
-    }
-    if (topicId !== null && entry.openedByEva && !entry.renamed) {
-      entry.renamed = true;
-      this.saveState();
-      await this.sender.quietCall("editForumTopic", {
-        chat_id: chatId,
-        message_thread_id: topicId,
-        name: titleOf(text),
-      });
     }
     // Eva reused the clone of a closed chat (issue 521): the core refuses the message, so the phone hears why.
     if (this.options.eva.sessions.get(entry.sessionId).closed) {

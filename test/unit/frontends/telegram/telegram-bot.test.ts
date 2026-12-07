@@ -35,6 +35,8 @@ let paired: number[];
 let clock: Date;
 let sleeps: number[];
 let logs: { level: LogLevel; message: string }[];
+// A chat name is one more model call after a turn, which a test that counts calls would see (#1288).
+let chatNamesOn: boolean;
 
 function createEva(
   script?: FakeTurnScript,
@@ -55,6 +57,7 @@ function createEva(
       vaultPath,
       timeZone: "UTC",
       sync: { ...defaultConfig.sync, enabled: false },
+      chatNames: { ...defaultConfig.chatNames, enabled: chatNamesOn },
     },
     secrets: extra.secrets ?? {},
     engines: [engine],
@@ -116,6 +119,7 @@ async function settle(bot: TelegramBot, until: () => boolean): Promise<void> {
 }
 
 beforeEach(() => {
+  chatNamesOn = false;
   sandbox = createGitSandbox();
   const vault = sandbox.clone("vault");
   sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
@@ -736,6 +740,7 @@ describe("topics", () => {
   });
 
   test("a model's chat name renames only a topic that Eva opened (issue 50, lesson 125)", async () => {
+    chatNamesOn = true;
     mkdirSync(join(sandbox.root, "vault", ".eva", "settings"), { recursive: true });
     writeFileSync(join(sandbox.root, "vault", ".eva", "settings", "chat-names.md"), "Lead with an emoji.\n");
     createEva((request, turnNumber) =>

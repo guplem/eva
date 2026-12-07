@@ -105,6 +105,34 @@ describe("systemProcessRunner", () => {
     expect(result).toEqual({ exitCode: 0, stdout: "é".repeat(10), stderr: "" });
   });
 
+  test("hands each line of the error output to onErrorLine while the program runs", async () => {
+    const lines: string[] = [];
+    const result = await systemProcessRunner.run(
+      [
+        bun,
+        "-e",
+        // A line can come in two parts.
+        "process.stderr.write('progress =  4'); setTimeout(() => process.stderr.write('0%\\r\\nsecond'), 50);",
+      ],
+      { cwd: process.cwd(), environment, timeoutMs: 10_000, onErrorLine: (line) => lines.push(line) },
+    );
+    expect(lines).toEqual(["progress =  40%", "second"]);
+    expect(result.stderr).toBe("progress =  40%\r\nsecond");
+  });
+
+  test("hands the lines to onErrorLine under an output limit too", async () => {
+    const lines: string[] = [];
+    const result = await systemProcessRunner.run([bun, "-e", "process.stderr.write('a\\nb\\n')"], {
+      cwd: process.cwd(),
+      environment,
+      timeoutMs: 10_000,
+      maxOutputBytes: 100,
+      onErrorLine: (line) => lines.push(line),
+    });
+    expect(lines).toEqual(["a", "b"]);
+    expect(result.stderr).toBe("a\nb\n");
+  });
+
   test("reports a program that cannot start", async () => {
     const error: unknown = await systemProcessRunner
       .run(["eva-program-that-does-not-exist"], { cwd: process.cwd(), environment, timeoutMs: 5_000 })

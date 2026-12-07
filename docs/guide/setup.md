@@ -165,7 +165,7 @@ Each device needs the Tailscale app, signed in with the account that this Eva le
 
 1. Open Eva's address. To find it, run `eva link` on Eva's computer, send `/link` to your bot, or open **Settings > Access > Use Eva from any device**.
 2. The first time, the page shows a short code. Allow the device, for example with `eva devices allow <code>` on Eva's computer, or with **Allow** in Telegram. [Logging in to the web page](reference.md#logging-in-to-the-web-page) lists every way.
-3. On a phone, choose "Add to Home screen" in the browser menu. Eva then opens like an app. On Android, a long press of her icon shows shortcuts to **New chat**, **Files**, **Projects** and **Cases**. Drag a shortcut to the home screen to keep it there.
+3. On a phone, choose "Add to Home screen" in the browser menu. Eva then opens like an app. On Android with Chrome, a long press of her icon shows shortcuts to **New chat**, **Files**, **Projects** and **Cases**. Drag a shortcut to the home screen to keep it there. An Eva that you added before gets them when Chrome updates her, some time after she opens. To get them at once, remove her from the home screen and add her again.
 
 You can also set up Tailscale later, from your phone: send `/link` to your bot, or open the **Phone access (Tailscale)** step in **Settings > Setup**.
 

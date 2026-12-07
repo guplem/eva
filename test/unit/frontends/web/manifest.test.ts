@@ -14,7 +14,7 @@ describe("the web app manifest", () => {
 
   test("offers shortcuts to New chat, Files, Projects and Cases on a long press of the icon (#1304)", () => {
     const icon = (name: string): unknown => [
-      { src: `/shortcut-${name}.png`, sizes: "96x96", type: "image/png", purpose: "any" },
+      { src: `/shortcut-${name}.png`, sizes: "96x96", type: "image/png", purpose: "any maskable" },
     ];
     expect(manifest.shortcuts).toEqual([
       { name: "New chat", url: "/#/chats/new", icons: icon("chat") },

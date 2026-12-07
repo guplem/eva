@@ -448,6 +448,7 @@ describe("Eva", () => {
     // The record says that Eva made the chat for another chat, so the web app never lists it as unread (#614).
     expect(work).toMatchObject({ mode: "project", clone: "clone-0", reportsTo: assistantChat.id });
     // The asking chat learns of the Project chat before its first message, so a front end can show both.
+    // The first message then names the Project chat at once (#1288).
     expect(events).toMatchObject([
       {
         kind: "project_work_started",
@@ -456,6 +457,7 @@ describe("Eva", () => {
         projectSessionId: work.id,
         request: "Fix the login bug.",
       },
+      { kind: "session_renamed", sessionId: work.id, title: "Fix the login bug.", automatic: true },
     ]);
     await waitFor(() => instance.sessions.get(assistantChat.id).turns.length === 1, 20_000);
     await instance.idle();

@@ -7,6 +7,7 @@ import { copyFileSync } from "node:fs";
 import { z } from "zod";
 import { effortLevels, modelAliases } from "../../shared/engine-port.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
+import { defaultChatTitle, firstLineTitle, keptEarlierNames } from "../../shared/chat-names.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { ProjectReport } from "../../shared/project-report.ts";
 import { stepKinds } from "../../shared/turn-steps.ts";
@@ -182,8 +183,41 @@ export const sessionSchema = z
      * fork starts with none. A record from before the field, or a bad value, has no pin.
      */
     pinnedPage: z.string().nullable().default(null).catch(null),
+    /**
+     * True when the person gave the title by hand (#1288), so no automatic name replaces it. A record from
+     * before the field, or a bad value, gets it from `titleLockOf`.
+     */
+    titleByHand: z.boolean().optional().catch(undefined),
+    /** True when the person gave the fork name by hand. A record from before the field has it when it has a name. */
+    forkNameByHand: z.boolean().optional().catch(undefined),
+    /** The newest automatic names of this branch, oldest first, so a later name can read them. */
+    autoNames: z.array(z.string()).max(keptEarlierNames).default([]).catch([]),
   })
-  .transform((session) => ({ ...session, seenTurns: session.seenTurns ?? session.turns.length }));
+  .transform((session) => ({
+    ...session,
+    seenTurns: session.seenTurns ?? session.turns.length,
+    titleByHand: session.titleByHand ?? titleLockOf(session),
+    forkNameByHand: session.forkNameByHand ?? session.forkName !== null,
+  }));
+
+/**
+ * Whether the person gave the title of a record from before #1288 by hand. Eva cannot know, so a title
+ * that a first message gave is free, and every other title is locked: no old chat changes its name by surprise.
+ */
+function titleLockOf(session: {
+  readonly title: string;
+  readonly source: string;
+  readonly continuedFrom: string | null;
+  readonly parentId: string | null;
+  readonly turns: readonly { readonly userText: string }[];
+}): boolean {
+  if (session.source === "schedule" || session.continuedFrom !== null) return true;
+  // A fork's title is a copy of its chat's: the chat holds the lock.
+  if (session.parentId !== null) return false;
+  const [first] = session.turns;
+  if (first === undefined || session.title === defaultChatTitle) return false;
+  return session.title.replace(/\s+/g, " ").trim() !== firstLineTitle(first.userText);
+}
 
 export type SessionRecord = z.infer<typeof sessionSchema>;
 

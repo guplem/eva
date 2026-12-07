@@ -38,9 +38,18 @@ export function setClock(now: Date): void {
 // The turn sync runs git many times, and git is slow on Windows (#203). A test of the sync turns it on.
 export const syncOff = { ...defaultConfig.sync, enabled: false };
 export const syncOn = { ...defaultConfig.sync, enabled: true };
+// A chat name is one more model call after a turn, which a test that counts calls or events would see (#1288).
+const namesOff = { ...defaultConfig.chatNames, enabled: false };
 
 export function config(overrides: Partial<EvaConfig> = {}): EvaConfig {
-  return { ...defaultConfig, vaultPath: vault, timeZone: "Europe/Madrid", sync: syncOff, ...overrides };
+  return {
+    ...defaultConfig,
+    vaultPath: vault,
+    timeZone: "Europe/Madrid",
+    sync: syncOff,
+    chatNames: namesOff,
+    ...overrides,
+  };
 }
 
 export function start(engine: FakeEngine, overrides: Partial<EvaConfig> = {}, options: Partial<EvaOptions> = {}): Eva {

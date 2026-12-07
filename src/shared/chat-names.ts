@@ -99,3 +99,19 @@ function count(value: unknown, max: number): number | null {
 function flag(value: unknown): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
+
+/** The title of a chat before its first message. */
+export const defaultChatTitle = "New chat";
+const titleLength = 60;
+
+/** A title of at most 60 characters. It counts code points, not UTF-16 units, so a cut never leaves half an emoji. */
+export function cutTitle(title: string): string {
+  const characters = Array.from(title);
+  return characters.length > titleLength ? `${characters.slice(0, titleLength - 1).join("")}…` : title;
+}
+
+/** The title that the first line of a message gives, with its spaces collapsed as a rename does. */
+export function firstLineTitle(text: string): string {
+  const firstLine = text.split("\n")[0]?.replace(/\s+/g, " ").trim() ?? "";
+  return cutTitle(firstLine) || defaultChatTitle;
+}

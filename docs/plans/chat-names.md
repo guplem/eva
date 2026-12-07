@@ -38,3 +38,21 @@ A chat shows the first line of its first message as soon as the person sends it.
 - **G3. Text size.** `chatTranscript` cuts by characters (12,000 in all, 300 per turn). Keep the same caps, after the turn pick. Turns stay the unit of the pick. The cap only protects the call.
 - **G4. Telegram.** `renameTopic` already follows `session_renamed` with `automatic`. A fork name emits `fork_named` and renames no topic, as today.
 - **G5. "Rename automatically" for a fork.** It clears the fork's lock, as for a chat.
+
+## Decisions after the gap review
+
+- **Two locks, not one.** A root branch has a `title` and can have a `forkName` (issue 647). `titleByHand` locks the title. `forkNameByHand` locks the fork name.
+- **Old records** (tolerant read in the `.transform`, as `seenTurns`):
+  - `titleByHand` is on for a schedule run or a continued chat. It is off for a chat with no turn, the title "New chat", or the first line of its first turn (whitespace collapsed). Every other root title is on. A fork's title is a copy, so it counts as off.
+  - `forkNameByHand` is on when `forkName` is set.
+- **Paths that set a name:**
+  - `createSession` with a `title` sets `titleByHand`.
+  - `continueFrom` sets `titleByHand`.
+  - `createMovedBranch` copies the title lock of its source.
+  - `fork`, `retryBranch` and `retryFromStart` start with `forkNameByHand` off and an empty `autoNames`.
+  - `chatFields` copies `titleByHand` and `autoNames` to the heir.
+- **Telegram `forward`** no longer renames the topic itself. The core event at send does it, with the redacted text.
+- **The menu** saves the cleared lock and emits the event, even when the name stays the same, so Chat info updates on every device. It uses the same turn pick as the periodic names. Before, it read the whole chat.
+- **`saveRules("")` deletes the file.** An empty rules box then means "use the default prompt".
+- **`chatTranscript`** gets the picked turns with their numbers, and a gap note between turns that are not in a row. `keepFirst` follows `includeFirst`.
+- `titleOf` and `cutTitle` move to `src/shared/chat-names.ts`, so the store and the manager share them.

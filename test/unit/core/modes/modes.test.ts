@@ -100,6 +100,9 @@ function session(overrides: Partial<SessionRecord> = {}): SessionRecord {
     reportsTo: null,
     forkName: null,
     pinnedPage: null,
+    titleByHand: false,
+    forkNameByHand: false,
+    autoNames: [],
     turns: [],
     ...overrides,
   };

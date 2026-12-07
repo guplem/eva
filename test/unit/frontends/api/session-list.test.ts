@@ -58,6 +58,9 @@ function session(turns: Turn[]): SessionRecord {
     reportsTo: null,
     forkName: null,
     pinnedPage: null,
+    titleByHand: false,
+    forkNameByHand: false,
+    autoNames: [],
     turns,
   };
 }

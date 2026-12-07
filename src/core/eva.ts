@@ -177,13 +177,7 @@ import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
 import { StepExplainer } from "./sessions/step-explainer.ts";
 import { AssistantRules } from "./modes/assistant-rules.ts";
-import {
-  assertPinnable,
-  SessionManager,
-  type AnswerTimeouts,
-  type ChatDefaults,
-  type FirstTurn,
-} from "./sessions/session-manager.ts";
+import { assertPinnable, SessionManager, type AnswerTimeouts, type ChatDefaults } from "./sessions/session-manager.ts";
 import { answersToUndo, refsStillNamed } from "./sessions/retry-undo.ts";
 import { ModelCalls, type ModelCallResult } from "./model-calls/model-calls.ts";
 import { ComposerMenu } from "./composer-menu/composer-menu.ts";
@@ -887,6 +881,7 @@ export class Eva {
         : new ChatNamer({
             vaultPath,
             modelCalls: this.modelCalls,
+            settings: () => this.settings.config.chatNames,
             ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
     this.chatNames = chatNamer;
@@ -920,7 +915,7 @@ export class Eva {
           });
 
     this.sessions = new SessionManager({
-      ...(chatNamer === null ? {} : { nameChat: (turn: FirstTurn) => chatNamer.name(turn) }),
+      ...(chatNamer === null ? {} : { chatNaming: chatNamer }),
       engines: options.engines,
       chatDefaults: (mode) => this.chatDefaults(mode),
       outwardActionLevels: () => this.settings.config.outwardActions,
@@ -2446,24 +2441,27 @@ export class Eva {
   }
 
   /**
-   * Names a chat or one fork from the turns of a branch, by the person's chat name rules (#996).
-   * "chat" renames the whole chat, and "fork" names the branch itself. The person asked for it, so
-   * the name counts as theirs, and a Telegram topic follows it.
+   * Names a chat or one fork from the turns of a branch, by the chat name settings (#996, #1288).
+   * "chat" renames the whole chat, and "fork" names the branch itself. The person asked for it, so a
+   * Telegram topic follows it, and it removes the lock that a rename by hand set.
    */
   async renameAutomatically(branchId: string, target: "chat" | "fork"): Promise<SessionRecord> {
     const namer = this.chatNames;
     if (namer === null) throw new EvaError("vault_not_found", "Eva needs a vault to name a chat.");
     const branch = this.sessions.get(branchId);
+    const named = target === "fork" ? branch : this.sessions.chatOf(branch.id);
     const result = await namer.nameFromChat({
       engine: branch.engine,
       model: branch.modelAlias,
       turns: this.sessions.branchTurns(branch.id),
+      currentName: target === "fork" ? branch.forkName : named.title,
+      earlierNames: named.autoNames,
     });
     if (!result.ok) throw new EvaError("engine_failed", result.reason);
     // The call takes a while, and the person may delete the chat meanwhile: then get throws.
     return target === "fork"
-      ? this.sessions.nameFork(branch.id, result.text)
-      : this.sessions.rename(this.sessions.chatOf(branch.id).id, result.text);
+      ? this.sessions.nameForkAutomatically(branch.id, result.text)
+      : this.sessions.renameAutomatically(named.id, result.text);
   }
 
   /**

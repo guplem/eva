@@ -5922,7 +5922,7 @@ test("without voice notes, the microphone leads to the button that installs them
 /** Plays the status with these open problems, and with the sync state changed as given. */
 async function routeProblems(
   page: Page,
-  problems: readonly { key: string; level: "warn" | "error"; message: string }[],
+  problems: readonly { key: string; level: "warn" | "error"; message: string; hidden?: boolean }[],
   vaultSync: Record<string, unknown> = {},
 ): Promise<void> {
   await page.route("**/api/status", async (route) => {
@@ -6062,6 +6062,27 @@ test("the person marks a problem as read: it stays listed, and the visor stops c
   await expect(needs).toContainText("Eva could not check for updates");
   await expect(visor).toHaveAccessibleName(/^Eva: 2 open problems/);
   await expect(visor.locator(".nav-badge")).toHaveCount(0);
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a read problem of another computer waits folded under Other computers (#1292)", async ({ page }) => {
+  await routeProblems(page, [
+    { key: "machine:laptop:windows_search", level: "warn", message: "On laptop: Windows Search failed.", hidden: true },
+    { key: "machine:laptop:update", level: "warn", message: "On laptop: No update check." },
+  ]);
+  await logIn(page);
+  await openCenter(page);
+  const needs = page.getByRole("region", { name: "Problems" });
+  await expect(needs).toContainText("On laptop: No update check.");
+  await expect(needs).not.toContainText("Windows Search");
+  const elsewhere = page.locator(".center-elsewhere");
+  await expect(elsewhere.locator("summary")).toHaveText("Other computers (1)");
+  const folded = page.getByRole("region", { name: "Other computers" });
+  await expect(folded).toBeHidden();
+  await elsewhere.locator("summary").click();
+  await expect(folded).toContainText("On laptop: Windows Search failed.");
+  await expect(folded.getByRole("button")).toHaveCount(0);
   // A status read can still be in the route when the page closes.
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

@@ -2,6 +2,7 @@
 import type { HistoryEntry } from "../../../core/alerts/notification-history.ts";
 import { clockTime, type Clock } from "../../../shared/time-format.ts";
 import { displayFormat } from "./display-format.ts";
+import { isOtherMachineProblem } from "./problem-actions.ts";
 
 export type CenterFilter = "all" | "unread" | "problems";
 
@@ -60,12 +61,26 @@ export function historyGroups(entries: readonly HistoryEntry[], filter: CenterFi
   return groups;
 }
 
-/** The open problems that the filter shows. A read problem is a hidden one. */
-export function shownNeeds<Problem extends { readonly hidden?: boolean }>(
+/** The open problems that the filter shows, in "Needs you" and in the folded "Other computers" list. */
+export interface ShownNeeds<Problem> {
+  readonly needs: Problem[];
+  readonly otherComputers: Problem[];
+}
+
+/**
+ * The open problems that the filter shows. A read problem is a hidden one. A read problem of another
+ * computer leaves "Needs you": only that computer fixes it, and while it is off its report stays (#1292).
+ */
+export function shownNeeds<Problem extends { readonly key: string; readonly hidden?: boolean }>(
   problems: readonly Problem[],
   filter: CenterFilter,
-): Problem[] {
-  return filter === "unread" ? problems.filter((problem) => problem.hidden !== true) : [...problems];
+): ShownNeeds<Problem> {
+  const kept = filter === "unread" ? problems.filter((problem) => problem.hidden !== true) : problems;
+  const elsewhere = (problem: Problem): boolean => problem.hidden === true && isOtherMachineProblem(problem.key);
+  return {
+    needs: kept.filter((problem) => !elsewhere(problem)),
+    otherComputers: kept.filter(elsewhere),
+  };
 }
 
 /** The reads that the page sent and Eva has not answered yet. A hidden problem's key reads its entries. */

@@ -7,6 +7,7 @@ import { watchKeyboard } from "./keyboard-watch.ts";
 import { watchLeaving } from "./leave-guard.ts";
 import { goTo, watchLayers } from "./back-layers.ts";
 import { logInWithLink, loginLinkOf } from "./login-link.ts";
+import { watchScrollPills } from "./scroll-pill-watch.ts";
 import { sameSettingsPage } from "./settings-routes.ts";
 import { watchSheetDrags } from "./sheet-drag-watch.ts";
 import { framePolicy } from "./widget-frames.ts";
@@ -31,6 +32,7 @@ watchLeaving(window, (oldURL, newURL) => sameSettingsPage(new URL(oldURL).hash, 
 watchLayers(window);
 watchSheetDrags(window);
 watchKeyboard(window);
+watchScrollPills(window);
 openShare();
 const loginNotice =
   link === null

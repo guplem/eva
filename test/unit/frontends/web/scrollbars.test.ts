@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { noPill, phoneScrollbarQuery } from "../../../../src/frontends/web/client/scroll-pill.ts";
 
 const web = join(import.meta.dir, "../../../../src/frontends/web");
 const styles = readFileSync(join(web, "styles.css"), "utf8");
 const firefoxQuery = "@supports not selector(::-webkit-scrollbar) {";
+const phoneQuery = `@media ${phoneScrollbarQuery} {`;
 
 /** The text of the first block that starts with this prelude, up to its closing brace. */
 function block(css: string, prelude: string): string {
@@ -32,13 +34,20 @@ describe("the pearl scrollbar (issue 741)", () => {
     expect(styles).toMatch(/::-webkit-scrollbar-thumb:active \{[^}]*background-color: var\(--accent\);/);
   });
 
-  test("only a mouse gets it, so a phone keeps its floating scrollbar", () => {
-    const outside = styles.replace(
-      block(styles, "@media (hover: hover) and (pointer: fine) {\n  ::-webkit-scrollbar {"),
-      "",
-    );
+  test("only a mouse gets it, and a phone hides the browser's own bar (#1307)", () => {
+    const outside = styles
+      .replace(block(styles, "@media (hover: hover) and (pointer: fine) {\n  ::-webkit-scrollbar {"), "")
+      .replace(block(styles, phoneQuery), "");
     expect(outside).not.toContain("::-webkit-scrollbar");
     expect(outside).not.toContain(firefoxQuery);
+    const phone = block(styles, phoneQuery);
+    expect(phone).toContain("scrollbar-width: none;");
+    expect(block(phone, "::-webkit-scrollbar {")).toContain("display: none;");
+  });
+
+  test("the phone pill skips each box that hides its bar on the desktop too (#1307)", () => {
+    const hidden = block(block(styles, firefoxQuery), ".main-nav-scroll,");
+    for (const box of noPill.split(", ")) expect(hidden).toContain(box);
   });
 
   test("each theme defines the scrollbar tokens", () => {
@@ -74,10 +83,13 @@ describe("the pearl scrollbar (issue 741)", () => {
     expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".composer-replies");
   });
 
-  test("no style sheet sets a standard scrollbar property outside the Firefox query", () => {
+  test("no style sheet sets a standard scrollbar property outside the Firefox and phone queries", () => {
     // Chromium 121 and later ignore every ::-webkit-scrollbar rule on a box with one of these properties.
+    // A phone hides every bar, so there no ::-webkit-scrollbar rule matters.
     for (const file of readdirSync(web).filter((name) => name.endsWith(".css"))) {
-      const css = readFileSync(join(web, file), "utf8").replace(block(styles, firefoxQuery), "");
+      const css = readFileSync(join(web, file), "utf8")
+        .replace(block(styles, firefoxQuery), "")
+        .replace(block(styles, phoneQuery), "");
       expect(css, file).not.toMatch(/scrollbar-(width|color)\s*:/);
     }
   });

@@ -4276,10 +4276,6 @@ a.link-chip {
   font-weight: 600;
 }
 
-.voice-language > summary > .fold-chevron {
-  color: var(--muted);
-}
-
 /* The voice in use is the answer that a closed section gives, so it stays readable but second. */
 .voice-language-voice {
   color: var(--muted);
@@ -4334,6 +4330,7 @@ a.link-chip {
 .fold-chevron {
   flex: none;
   margin-left: auto;
+  color: var(--muted);
   transition: transform var(--dur-fast) var(--ease-out);
 }
 

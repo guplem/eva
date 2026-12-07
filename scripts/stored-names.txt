@@ -245,6 +245,7 @@ machine state/push-subscriptions.json version
 machine state/push-subscriptions.json version=1
 machine state/sessions.json sessions
 machine state/sessions.json sessions[].archived
+machine state/sessions.json sessions[].autoNames
 machine state/sessions.json sessions[].clone
 machine state/sessions.json sessions[].closed
 machine state/sessions.json sessions[].continuedFrom
@@ -263,6 +264,7 @@ machine state/sessions.json sessions[].firstMessageDraft
 machine state/sessions.json sessions[].forkAtMessageId
 machine state/sessions.json sessions[].forkFromEngineSessionId
 machine state/sessions.json sessions[].forkName
+machine state/sessions.json sessions[].forkNameByHand
 machine state/sessions.json sessions[].forkedFrom
 machine state/sessions.json sessions[].forkedFrom.atMessageId
 machine state/sessions.json sessions[].forkedFrom.clone
@@ -292,6 +294,7 @@ machine state/sessions.json sessions[].source=web
 machine state/sessions.json sessions[].startFolder
 machine state/sessions.json sessions[].telegramTopicId
 machine state/sessions.json sessions[].title
+machine state/sessions.json sessions[].titleByHand
 machine state/sessions.json sessions[].turns
 machine state/sessions.json sessions[].turns[].answerText
 machine state/sessions.json sessions[].turns[].at

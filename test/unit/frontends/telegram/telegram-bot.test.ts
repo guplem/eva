@@ -1433,6 +1433,8 @@ describe("project work from a Telegram chat (#9)", () => {
         telegram.sentTexts().some((text) => text.startsWith("Project work started")),
     );
     expect(telegram.callsTo("createForumTopic")[0]?.params["name"]).toBe("Example app: Fix the login bug.");
+    // Eva named the topic, so the first line of the first message keeps that name (lesson 125).
+    expect(telegram.callsTo("editForumTopic")).toEqual([]);
     const started = telegram.sentTexts().find((text) => text.startsWith("Project work started"));
     expect(started).toBe(
       [

@@ -1112,7 +1112,10 @@ export class TelegramBot {
         });
         return;
       case "session_renamed":
-        await this.renameTopic(target.chatId, target.topicId, event.title, event.automatic === true);
+        await this.renameTopic(target.chatId, target.topicId, event.title, {
+          automatic: event.automatic === true,
+          firstLine: event.firstLine === true,
+        });
         return;
       case "turn_finished":
       case "turn_failed": {
@@ -1250,11 +1253,17 @@ export class TelegramBot {
    * topics that Eva opened. A schedule's topic holds every run of the schedule, so a rename of one
    * run keeps the schedule's name.
    */
-  private async renameTopic(chatId: number, topicId: number | null, title: string, automatic: boolean): Promise<void> {
+  private async renameTopic(
+    chatId: number,
+    topicId: number | null,
+    title: string,
+    { automatic, firstLine }: { readonly automatic: boolean; readonly firstLine: boolean },
+  ): Promise<void> {
     if (topicId === null || isScheduleTopic(this.state, topicId)) return;
     const entry = this.state.topics[keyOf(chatId, topicId)];
     if (automatic && entry?.openedByEva !== true) return;
-    // The first message must not replace the name that the person chose.
+    // The first message must not replace a name that the topic already has, from Eva or from the person.
+    if (firstLine && entry?.renamed === true) return;
     if (entry !== undefined && !entry.renamed) {
       entry.renamed = true;
       this.saveState();

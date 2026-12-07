@@ -44,7 +44,8 @@ import {
   sizeWords,
   splitFrontMatter,
 } from "./file-paths.ts";
-import { decryptedNameOf, fileBadgeOf, nameEnds, shownMediaOf } from "./file-kinds.ts";
+import { decryptedNameOf, nameEnds, shownMediaOf } from "./file-kinds.ts";
+import { FileIcon } from "./FileIcon.tsx";
 import { MediaPreview } from "./FileMedia.tsx";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
@@ -1347,17 +1348,6 @@ function MenuDownload({
 /** The smart name of the Appearance setting, or the real name with no date. */
 function shownNameOf(real: string, smart: boolean, options: Parameters<typeof smartName>[1]): SmartName {
   return smart ? smartName(real, options) : { name: real, date: null };
-}
-
-/** A file with a known short extension shows it on a small page, in the colour of its type. */
-function FileIcon({ name }: { readonly name: string }): ReactElement {
-  const badge = fileBadgeOf(name);
-  if (badge === null) return <Icon name="file" />;
-  return (
-    <span className={`files-badge type-${badge.tone}`} aria-hidden="true">
-      {badge.label}
-    </span>
-  );
 }
 
 /**

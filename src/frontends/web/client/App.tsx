@@ -72,6 +72,7 @@ import { SchedulesView } from "./SchedulesView.tsx";
 import { SettingsView } from "./SettingsView.tsx";
 import { TooltipLayer } from "./Tooltip.tsx";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog.tsx";
+import { ImageViewer } from "./FileChips.tsx";
 import { AppSkeleton } from "./Loading.tsx";
 import { chatPanelKeptShown } from "./ChatPanel.tsx";
 import { SpecialDayProvider } from "./FestiveDay.tsx";
@@ -865,6 +866,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
         </div>
       )}
       <UnsavedChangesDialog />
+      <ImageViewer />
       {deviceRequest !== undefined && (
         <NewDeviceDialog
           request={deviceRequest}

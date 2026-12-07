@@ -97,6 +97,13 @@ describe("personWords and turnLine", () => {
     expect(personWords(plain)).toBe("hi");
     expect(personWords({ ...plain, fromEva: true })).toBe("hi");
   });
+
+  test("a line shows the name of each sent file, not its note (#1302)", () => {
+    const note = "[The person sent a file, saved as .eva/scratch/received/photo-1.jpg]";
+    const sent = { userText: `Look\n\n${note}`, fromEva: false, projectReports: [], personText: null };
+    expect(turnLine(sent)).toBe("Look");
+    expect(turnLine({ ...sent, userText: note })).toBe("photo-1.jpg");
+  });
 });
 
 describe("reportPreview with a heading", () => {

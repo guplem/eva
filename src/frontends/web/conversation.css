@@ -2156,17 +2156,91 @@ a.page-action {
   height: 18px;
 }
 
-.answer-files {
+/* The files of a message (#1302): a small image, or a chip with the type and the name. */
+.file-chips {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  white-space: normal;
 }
 
-.answer-files .files-download {
+.file-chips > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.file-chips .files-download {
   min-width: 0;
   align-items: flex-start;
   max-width: 100%;
+}
+
+.file-thumb {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  overflow: hidden;
+  background: var(--chip);
+  cursor: zoom-in;
+}
+
+/* A fixed height keeps the chat still while the image loads. */
+.file-thumb img {
+  display: block;
+  height: 120px;
+  width: auto;
+  min-width: 60px;
+  max-width: min(240px, 100%);
+  object-fit: cover;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+/* A file outside the vault opens nowhere, so its chip looks quiet. */
+span.file-chip {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* The whole image, as large as the screen lets it be. */
+.image-full {
+  display: grid;
+  place-items: center;
+  /* A track of minmax(0, 1fr) keeps a tall photo inside the screen: an auto track grows to the photo. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  height: 100%;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--touch-target) + var(--space-4)) var(--space-3) var(--space-3);
+  box-sizing: border-box;
+}
+
+/* A small image grows to the screen too, as in the photo app of a phone. */
+.image-full img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-full-wait {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
 }
 
 .named-download button.ghost {

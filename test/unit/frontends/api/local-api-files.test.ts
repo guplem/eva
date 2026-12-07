@@ -264,6 +264,19 @@ describe("web routes", () => {
     expect(outside.status).toBe(404);
   });
 
+  test("files: a raster image downloads with its image type, so a phone shows it in the chat (#1302)", async () => {
+    const vault = eva.status().vaultPath ?? "";
+    writeFileSync(join(vault, "photo.JPG"), "not really a photo");
+    writeFileSync(join(vault, "drawing.svg"), "<svg/>");
+    const photo = await call(`/api/files/download?path=${encodeURIComponent("photo.JPG")}`);
+    expect(photo.headers.get("content-type")).toBe("image/jpeg");
+    expect(photo.headers.get("content-disposition")).toContain("attachment;");
+    expect(photo.headers.get("x-content-type-options")).toBe("nosniff");
+    // An SVG can run scripts, so it stays plain bytes.
+    const drawing = await call(`/api/files/download?path=${encodeURIComponent("drawing.svg")}`);
+    expect(drawing.headers.get("content-type")).toBe("application/octet-stream");
+  });
+
   test("files: a download name keeps its accents, an apostrophe and its brackets", async () => {
     writeFileSync(join(eva.status().vaultPath ?? "", "Café 'plan' (1).md"), "# Plan\n");
     const file = await call(`/api/files/download?path=${encodeURIComponent("Café 'plan' (1).md")}`);

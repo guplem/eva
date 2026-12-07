@@ -142,7 +142,8 @@ import {
 import { downloadVaultPath, type VaultDownload } from "./files/file-download.ts";
 import { findBacklinks, type BacklinksResult } from "./files/vault-backlinks.ts";
 import { searchVault, type SearchResult } from "./files/vault-search.ts";
-import { cleanScratch, receivedFileNote, receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
+import { cleanScratch, receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
+import { receivedFileNote } from "../shared/received-files.ts";
 import { googleMcpServer } from "./google/google-mcp.ts";
 import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
 import { ClaudeLogin } from "./setup/claude-login.ts";

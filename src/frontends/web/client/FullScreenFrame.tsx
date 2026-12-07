@@ -1,7 +1,8 @@
 /**
- * The full-screen layer of a sandboxed frame: a widget of the home page (#691) or a page of a chat
- * answer (#1129). Back, Escape or the corner button closes it. It goes to the end of the body, so no
- * ancestor, such as a chat bubble that scrolls or moves, clips it or turns its place.
+ * The full-screen layer of a widget of the home page (#691), of a page of a chat answer (#1129), or
+ * of an image of a chat message (#1302). Back, Escape or the corner button closes it. It goes to
+ * the end of the body, so no ancestor, such as a chat bubble that scrolls or moves, clips it or
+ * turns its place.
  */
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";

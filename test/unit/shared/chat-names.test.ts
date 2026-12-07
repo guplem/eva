@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   chatNameSettingsFrom,
   defaultChatNameSettings,
+  firstLineTitle,
   namesAfterTurn,
   turnsToRead,
   type ChatNameSettings,
@@ -108,5 +109,15 @@ describe("turnsToRead", () => {
 
   test("reads nothing before a turn", () => {
     expect(turnsToRead(0, settings())).toEqual([]);
+  });
+});
+
+describe("firstLineTitle", () => {
+  test("names a chat by its first line", () => {
+    expect(firstLineTitle("Plan the trip\nand more")).toBe("Plan the trip");
+  });
+
+  test("a message with only a sent file takes its name, not its note (#1302)", () => {
+    expect(firstLineTitle("[The person sent a file, saved as .eva/scratch/received/a-1.jpg]")).toBe("a-1.jpg");
   });
 });

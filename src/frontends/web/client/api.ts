@@ -174,6 +174,11 @@ export type {
   VaultSyncState,
 };
 
+/** The address of the route that sends the bytes of a vault file. An `<img>` reads it with the cookie of the page. */
+export function downloadAddress(path: string): string {
+  return `/api/files/download?path=${encodeURIComponent(path)}`;
+}
+
 /**
  * A vault file, or a folder as a zip, with the name that the core gives it. The page reads it
  * before the save, so a failure shows on the page instead of as a broken file. `onShare` gets
@@ -184,7 +189,7 @@ async function download(
   onShare: (share: number) => void,
   signal?: AbortSignal,
 ): Promise<{ name: string; blob: Blob }> {
-  const response = await fetch(`/api/files/download?path=${encodeURIComponent(path)}`, {
+  const response = await fetch(downloadAddress(path), {
     credentials: "same-origin",
     ...(signal === undefined ? {} : { signal }),
   });

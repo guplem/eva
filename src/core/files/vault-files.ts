@@ -180,16 +180,6 @@ export function saveReceivedFile(
 }
 
 /**
- * The line that tells the agent where a received file is. Every front end sends the same line. A
- * chat in a project folder gets the full path, since the file is outside its folder, and one more
- * sentence: Eva adds no prompt to that chat, so the note says what the file is for (#768).
- */
-export function receivedFileNote(savedPath: string, inProjectFolder = false): string {
-  if (!inProjectFolder) return `[The person sent a file, saved as ${savedPath}]`;
-  return `[The person sent a file, saved as ${savedPath}. It is temporary and read-only: to keep it, copy it into the project folder.]`;
-}
-
-/**
  * Removes every file older than a week from each scratch folder. Returns how many it removed. Eva
  * writes no more in the old `Scratch/` of an old vault, so it goes once it is empty, and the Files
  * page no longer shows it.

@@ -3,6 +3,8 @@ import {
   answeredModel,
   commandFailure,
   answerFiles,
+  sentFiles,
+  isPreviewedImage,
   wholeMessages,
   engineLock,
   composerPlaceholder,
@@ -174,6 +176,32 @@ describe("answerFiles", () => {
 
   test("gives no file for a marker in a code fence", () => {
     expect(answerFiles("```\n[[attach: a.md]]\n```")).toEqual([]);
+  });
+});
+
+describe("sentFiles", () => {
+  test("gives the text without the notes, and each file with its vault path", () => {
+    const message =
+      "Look\n\n[The person sent a file, saved as .eva/scratch/received/a-1.jpg]\n" +
+      "[The person sent a file, saved as /v/.eva/scratch/received/p/b-2.pdf. It is temporary and read-only: to keep it, copy it into the project folder.]\n" +
+      "[The person sent a file, saved as .mentions/c-3.png]";
+    expect(sentFiles(message)).toEqual({
+      text: "Look",
+      files: [
+        { name: "a-1.jpg", path: ".eva/scratch/received/a-1.jpg" },
+        { name: "b-2.pdf", path: ".eva/scratch/received/p/b-2.pdf" },
+        { name: "c-3.png", path: null },
+      ],
+    });
+  });
+});
+
+describe("isPreviewedImage", () => {
+  test("an image of the vault shows small, other files and an SVG do not", () => {
+    expect(isPreviewedImage({ name: "a.JPG", path: "x/a.JPG" })).toBe(true);
+    expect(isPreviewedImage({ name: "a.png", path: null })).toBe(false);
+    expect(isPreviewedImage({ name: "a.pdf", path: "x/a.pdf" })).toBe(false);
+    expect(isPreviewedImage({ name: "a.svg", path: "x/a.svg" })).toBe(false);
   });
 });
 

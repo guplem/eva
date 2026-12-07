@@ -47,7 +47,7 @@ export function MediaPreview({
       .downloadFile(path, (share) => current && setBytes({ state: "loading", share }), reading.signal)
       .then(({ blob }) => {
         if (!current) return;
-        // The route sends every file as plain bytes, so the type comes from the name.
+        // The route sends most files as plain bytes, so the type comes from the name.
         const typed = new Blob([blob], { type: media.type });
         address = URL.createObjectURL(typed);
         setBytes({ state: "shown", address, blob: typed });

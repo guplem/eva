@@ -411,7 +411,26 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
       chatNames === null
         ? null
         : chatNamesToSend(chatNames, savedChatNames, { rulesChanged, vaultChose: vaultChoseNames });
-    // The rules save on their own, so a vault that Eva cannot write still lets the other settings save.
+    let result: Awaited<ReturnType<typeof api.saveSettings>>;
+    try {
+      result = await api.saveSettings({
+        timeZone: timeZone === "" ? null : timeZone,
+        ...formatChange(form),
+        ...(namesToSend === null ? {} : { chatNames: namesToSend }),
+      });
+    } catch (error) {
+      notify(errorText(error));
+      return false;
+    }
+    setBaseline(form);
+    if (namesToSave !== null && chatNames !== null) {
+      setSavedChatNames(namesToSave);
+      // The form starts again from what the vault holds now, so an empty field falls back to the saved value.
+      setChatNames(chatNamesFormOf(namesToSave, namesToSave.enabled ?? chatNames.enabled));
+      if (namesToSend !== null) setVaultChoseNames(true);
+    }
+    // The rules save after the settings: the switch is then saved before the rules file can turn the names on.
+    // They save on their own, so a vault that Eva cannot write still keeps the other settings.
     let rulesProblem = "";
     if (rulesChanged) {
       try {
@@ -422,35 +441,18 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
         rulesProblem = ` The rules for chat names were not saved: ${errorText(error)}`;
       }
     }
-    try {
-      const result = await api.saveSettings({
-        timeZone: timeZone === "" ? null : timeZone,
-        ...formatChange(form),
-        ...(namesToSend === null ? {} : { chatNames: namesToSend }),
-      });
-      setBaseline(form);
-      if (namesToSave !== null && chatNames !== null) {
-        setSavedChatNames(namesToSave);
-        // The form starts again from what the vault holds now, so an empty field falls back to the saved value.
-        setChatNames(chatNamesFormOf(namesToSave, namesToSave.enabled ?? chatNames.enabled));
-        if (namesToSend !== null) setVaultChoseNames(true);
-      }
-      notify(
-        result.restartNeeded
-          ? restartNote(`Saved. Press Restart Eva to use the new settings.${rulesProblem}`)
-          : `Saved.${rulesProblem}`,
-      );
-      context.reloadSettings();
-      // The times on the page follow the new clock at once, not at the next status poll.
-      void api.status().then(
-        (status) => setDisplayFormat((status as Partial<EvaStatus>).format),
-        () => undefined,
-      );
-      return rulesProblem === "";
-    } catch (error) {
-      notify(errorText(error) + rulesProblem);
-      return false;
-    }
+    notify(
+      result.restartNeeded
+        ? restartNote(`Saved. Press Restart Eva to use the new settings.${rulesProblem}`)
+        : `Saved.${rulesProblem}`,
+    );
+    context.reloadSettings();
+    // The times on the page follow the new clock at once, not at the next status poll.
+    void api.status().then(
+      (status) => setDisplayFormat((status as Partial<EvaStatus>).format),
+      () => undefined,
+    );
+    return rulesProblem === "";
   };
   useLeaveGuard(
     timeZone !== (config.timeZone ?? "") ||

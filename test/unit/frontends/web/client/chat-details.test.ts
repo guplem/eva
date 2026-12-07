@@ -363,4 +363,8 @@ describe("the name lock in Chat info (#1288)", () => {
   test("a chat that Eva names shows no line", () => {
     expect(nameLockText(record, { ...record, parentId: "one" })).toBeNull();
   });
+
+  test("a fork that Eva names shows no line, even when the chat keeps its name", () => {
+    expect(nameLockText({ ...record, titleByHand: true }, { ...record, parentId: "one" })).toBeNull();
+  });
 });

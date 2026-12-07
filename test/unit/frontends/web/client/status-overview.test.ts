@@ -1,7 +1,7 @@
 import { defaultLifePlaces } from "../../../../../src/shared/life-places.ts";
 import { describe, expect, test } from "bun:test";
 import type { EvaStatus } from "../../../../../src/frontends/web/client/api.ts";
-import { statusFacts } from "../../../../../src/frontends/web/client/status-overview.ts";
+import { statusFacts, type StatusFact } from "../../../../../src/frontends/web/client/status-overview.ts";
 
 function status(change: Partial<EvaStatus> = {}): EvaStatus {
   return {
@@ -58,6 +58,16 @@ describe("the status overview", () => {
   test("names the version that waits to install", () => {
     const update = { available: true, target: "1.5.0" } as EvaStatus["update"];
     expect(valueOf(statusFacts(status({ update })), "Version")).toBe("1.4.0, 1.5.0 waits to install");
+  });
+
+  test("the Version row opens the Eva updates card: Install when a version waits, Check when none does (#1295)", () => {
+    const card = { section: "updates", item: "eva-updates" } as const;
+    const versionAction = (change: Partial<EvaStatus>): StatusFact["action"] =>
+      statusFacts(status(change)).find((fact) => fact.label === "Version")?.action;
+    const update = { available: true, target: "1.5.0" } as EvaStatus["update"];
+    expect(versionAction({ update })).toEqual({ label: "Install", route: card });
+    expect(versionAction({})).toEqual({ label: "Check", route: card });
+    expect(statusFacts(status()).filter((fact) => fact.action !== undefined)).toHaveLength(1);
   });
 
   test("names the hub of a satellite", () => {

@@ -8326,6 +8326,24 @@ test("Settings: the Status card says where the person is, with the details, and 
   await expect(page.getByRole("region", { name: "Your location" })).toBeVisible();
 });
 
+test("Settings: the Version row of the Status card opens the Eva updates card (#1295)", async ({ page }) => {
+  await page.route("**/api/status", async (route) => {
+    const response = await route.fetch();
+    const status = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...status, update: { available: true, target: "99.0.0" } } });
+  });
+  await logIn(page);
+  await openSettings(page);
+  const card = page.getByRole("region", { name: "Status" });
+  const version = card.getByRole("term").filter({ hasText: "Version" }).locator("+ dd");
+  await expect(version).toContainText("99.0.0 waits to install");
+  await version.getByRole("button", { name: "Install" }).click();
+  await expect(page).toHaveURL(/#\/settings\/updates\/eva-updates$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Updates");
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("Settings: the Status card names the home place when no phone sent a location (#1251)", async ({ page }) => {
   const place = { latitude: 40.4, longitude: -3.7, accuracy: null, source: "home", at: null };
   await page.route("**/api/location", (route) =>

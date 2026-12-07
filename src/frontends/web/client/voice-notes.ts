@@ -26,3 +26,11 @@ export function withHeardText(typed: string, heard: string): string {
   if (typed.trim() === "") return heard;
   return /\s$/.test(typed) ? `${typed}${heard}` : `${typed} ${heard}`;
 }
+
+/** The time that a voice note still takes, in words, or null when Eva cannot tell (#1303). */
+export function timeLeft(leftMs: number | null): string | null {
+  if (leftMs === null) return null;
+  if (leftMs < 1_000) return "Almost done";
+  const seconds = Math.ceil(leftMs / 1_000);
+  return seconds < 60 ? `About ${String(seconds)} s left` : `About ${String(Math.round(seconds / 60))} min left`;
+}

@@ -15,7 +15,7 @@
 - Turn off a control with `aria-disabled`, not `disabled`, when a press must tell the person that the action cannot run. A press on it then plays the problem sound and vibration.
 - Give each bottom sheet a back layer (`useBackLayer`), or set `data-sheet-drag="off"` on it. A drag down closes a sheet through Back (`client/sheet-drag-watch.ts`).
 - Show each wait with a shared component of `client/Loading.tsx`, never with a sentence alone, such as "Loading…".
-  - Inside a card, show `ProgressBar`. Give it the share of the work when Eva knows it, so it fills and shows the percentage. With no share, two lines of light move across it again and again.
+  - Inside a card, show `ProgressBar`. Give it the share of the work when Eva knows it, so it fills and shows the percentage. With no share, two lines of light move across it again and again. Give it a `detail` for a short fact beside the percentage, such as the time left.
   - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content.
   - A button label such as "Testing…" is not enough. While the button waits, put a `ButtonSpinner` before its label, give the button `aria-busy`, and show a `ProgressBar` below it. Give both the same share.
 

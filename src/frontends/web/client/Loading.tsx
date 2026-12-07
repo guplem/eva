@@ -15,23 +15,27 @@ import { isLifeKind, type LifeKind } from "../../../shared/life-kinds.ts";
 /**
  * A pill bar with the sentence of the wait. A known share (0 to 1) fills the bar and shows the
  * percentage. With no share, lines run across the bar, so the person sees that the work goes on.
+ * A detail, such as the time left, goes beside the percentage.
  */
 export function ProgressBar({
   label,
   share = null,
+  detail = null,
 }: {
   readonly label: string;
   readonly share?: number | null;
+  readonly detail?: string | null;
 }): ReactElement {
   const percent = share === null ? null : Math.round(Math.min(1, Math.max(0, share)) * 100);
+  const side = [percent === null ? null : `${String(percent)}%`, detail].filter((part) => part !== null).join(" · ");
   return (
     <div className="progress">
       <div className="progress-text">
         {/* Only the sentence is a status: a percentage that changes each second would talk too much. */}
         <span role="status">{label}</span>
-        {percent !== null && (
+        {side !== "" && (
           <span className="progress-percent" aria-hidden="true">
-            {percent}%
+            {side}
           </span>
         )}
       </div>
@@ -42,6 +46,7 @@ export function ProgressBar({
         aria-valuemin={0}
         aria-valuemax={100}
         {...(percent === null ? {} : { "aria-valuenow": percent })}
+        {...(detail === null ? {} : { "aria-valuetext": side })}
       >
         <span className="progress-fill" style={percent === null ? undefined : { width: `${String(percent)}%` }} />
       </div>

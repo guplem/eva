@@ -15,6 +15,8 @@ export interface ProcessRunOptions {
    * throws `process_failed`. Absent: no limit.
    */
   readonly maxOutputBytes?: number;
+  /** Gets each line of the error output while the process runs, such as the progress of a long program. */
+  readonly onErrorLine?: (line: string) => void;
 }
 
 export interface ProcessResult {
@@ -83,7 +85,9 @@ export const systemProcessRunner: ProcessRunner = {
       };
       const [stdout, stderr, exitCode] = await Promise.all([
         limit === undefined ? new Response(child.stdout).text() : readLimited(child.stdout, output, limit, onOver),
-        limit === undefined ? new Response(child.stderr).text() : readLimited(child.stderr, output, limit, onOver),
+        limit === undefined && options.onErrorLine === undefined
+          ? new Response(child.stderr).text()
+          : readLimited(child.stderr, output, limit ?? Infinity, onOver, options.onErrorLine),
         child.exited,
       ]);
       // Never the output in the reason: the caller may not log it.
@@ -103,20 +107,33 @@ export const systemProcessRunner: ProcessRunner = {
 /**
  * Reads a stream as text while the shared count stays within the limit. Past it, the reader drops
  * the rest, so a huge output never fills the memory, and calls `onOver` to stop the process.
+ * With `onLine`, each whole line goes out as it arrives, without its line end.
  */
 async function readLimited(
   stream: ReadableStream<Uint8Array>,
   output: { bytes: number; over: boolean },
   limit: number,
   onOver: () => void,
+  onLine?: (line: string) => void,
 ): Promise<string> {
   const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder();
+  let partLine = "";
   for await (const chunk of stream) {
     if (output.over) continue;
     output.bytes += chunk.byteLength;
-    if (output.bytes > limit) onOver();
-    else chunks.push(chunk);
+    if (output.bytes > limit) {
+      onOver();
+      continue;
+    }
+    chunks.push(chunk);
+    if (onLine === undefined) continue;
+    const lines = (partLine + decoder.decode(chunk, { stream: true })).split(/\r?\n/);
+    partLine = lines.pop() ?? "";
+    for (const line of lines) handLine(onLine, line);
   }
+  const last = partLine + decoder.decode();
+  if (onLine !== undefined && last !== "") handLine(onLine, last);
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
@@ -162,5 +179,17 @@ export function signalGroup(pid: number, signal: NodeJS.Signals): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A handler that throws must not stop the read: the timeout timer would then end, and nobody would stop
+ * the process. The line only informs the caller, so its loss is safe.
+ */
+function handLine(onLine: (line: string) => void, line: string): void {
+  try {
+    onLine(line);
+  } catch {
+    // The output still reaches the result.
   }
 }

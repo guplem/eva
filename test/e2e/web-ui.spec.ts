@@ -5674,15 +5674,31 @@ test("a voice note puts what Eva heard in the box, and the person sends it as te
     await route.fulfill({ response, json: { ...status, voiceNotes: true } });
   });
   let audioType = "";
-  await page.route("**/api/transcribe", async (route) => {
+  let release = (): void => undefined;
+  const textWaits = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/transcribe\?note=/, async (route) => {
     audioType = (await route.request().headerValue("content-type")) ?? "";
+    await textWaits;
     await route.fulfill({ json: { text: "Hello from my voice" } });
+  });
+  await page.route(/\/api\/transcribe\/progress\?note=/, async (route) => {
+    await route.fulfill({ json: { wait: { share: 0.4, leftMs: 20_000 } } });
   });
   await logIn(page);
   await newChat(page);
   await page.getByRole("button", { name: "Record a voice note" }).first().click();
   await expect(page.getByRole("status").filter({ hasText: /Recording \d:\d\d/ })).toBeVisible();
   await page.getByRole("button", { name: "Stop the recording" }).click();
+
+  // While Eva works, the bar shows how far the note is and the time left (#1303).
+  await expect(page.locator(".progress-percent")).toHaveText("40% · About 20 s left");
+  await expect(page.getByRole("progressbar", { name: "Eva turns the voice note into text" })).toHaveAttribute(
+    "aria-valuenow",
+    "40",
+  );
+  release();
 
   // The text waits in the box, so the person can fix a word that Eva heard wrong.
   const composer = page.getByRole("textbox", { name: "Message" }).first();

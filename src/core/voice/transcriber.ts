@@ -6,12 +6,17 @@
  * Lesson 123 keeps audio in memory only. whisper.cpp reads a file, so the audio lives in a
  * private temporary folder for the run and is deleted right after, even on a failure. A folder
  * that Windows still holds is deleted at the start of the next note.
+ *
+ * Each note reports its progress (#1303). After each note, the transcriber keeps its length and its
+ * time with that model, so the next note can estimate its wait.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
+import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { missingLibraryHelp } from "../engine-install/voice-install.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
+import { expectedTime, keptNotes, whisperShare, withPastNote, type NoteFacts, type PastNote } from "./note-wait.ts";
 
 export interface VoiceTools {
   readonly ffmpegExecutable: string;
@@ -30,9 +35,14 @@ export interface TranscriberOptions {
   readonly environment: Readonly<Record<string, string>>;
   /** A folder that only this instance uses, such as the instance's state folder. */
   readonly temporaryRoot: string;
+  /** The clock that measures how fast this computer works. Absent: the system clock. */
+  readonly now?: () => number;
 }
 
-export type Transcribe = (audio: Uint8Array) => Promise<string>;
+/** Gets each new fact of a note while Eva turns it into text (#1303). */
+export type NoteReport = (fact: Partial<NoteFacts>) => void;
+
+export type Transcribe = (audio: Uint8Array, report?: NoteReport) => Promise<string>;
 
 const decodeTimeoutMs = 60_000;
 const transcribeTimeoutMs = 180_000;
@@ -50,19 +60,29 @@ const nonSpeechPattern = /\[[^\]]*\]|\([^)]*\)/g;
 
 export function createTranscriber(options: TranscriberOptions): Transcribe {
   let queue: Promise<unknown> = Promise.resolve();
-  return (audio) => {
-    const run = queue.then(() => transcribeOnce(options, audio));
+  return (audio, report) => {
+    const run = queue.then(() => transcribeOnce(options, audio, report));
     queue = run.catch(() => undefined);
     return run;
   };
 }
 
-async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): Promise<string> {
+async function transcribeOnce(
+  options: TranscriberOptions,
+  audio: Uint8Array,
+  report: NoteReport = () => undefined,
+): Promise<string> {
   const { runner, environment } = options;
+  const now = options.now ?? Date.now;
   const tools = options.tools();
   // A new instance has no state folder until it saves its first file.
   mkdirSync(options.temporaryRoot, { recursive: true });
   removeLeftAudio(options.temporaryRoot, "voice-");
+  const timesFile = join(options.temporaryRoot, timesFileName);
+  const model = basename(tools.modelPath);
+  const startedAtMs = now();
+  const past = readPastNotes(timesFile)[model] ?? [];
+  report({ startedAtMs });
   const folder = mkdtempSync(join(options.temporaryRoot, "voice-"));
   try {
     const input = join(folder, "note.ogg");
@@ -73,7 +93,11 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
       { cwd: folder, environment, timeoutMs: decodeTimeoutMs },
     );
     if (decode.exitCode !== 0) throw failure("ffmpeg", "ffmpeg could not decode the voice note", decode.stderr);
+    const seconds = audioSeconds(wave);
+    report({ expectedMs: expectedTime(past, seconds) });
     const vad = tools.vadModelPath === null ? [] : ["--vad", "--vad-model", tools.vadModelPath];
+    const whisperTimeoutMs =
+      transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, Math.ceil(seconds) * transcribeMsPerAudioSecond);
     const result = await runner.run(
       [
         tools.whisperExecutable,
@@ -85,27 +109,87 @@ async function transcribeOnce(options: TranscriberOptions, audio: Uint8Array): P
         tools.language ?? "auto",
         "--no-timestamps",
         "--no-prints",
+        "--print-progress",
         ...vad,
       ],
       {
         cwd: folder,
         environment,
-        timeoutMs:
-          transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, audioSeconds(wave) * transcribeMsPerAudioSecond),
+        timeoutMs: whisperTimeoutMs,
+        onErrorLine: (line) => {
+          const share = whisperShare(line);
+          if (share !== null) report({ whisperShare: share, whisperAtMs: now() });
+        },
       },
     );
     if (result.exitCode !== 0)
-      throw failure("whisper-cli", "whisper could not transcribe the voice note", result.stderr);
+      throw failure("whisper-cli", "whisper could not transcribe the voice note", withoutProgress(result.stderr));
+    const tookMs = now() - startedAtMs;
+    // A note cannot really take longer than its timeouts: the computer slept, or its clock jumped.
+    const notes = tookMs > decodeTimeoutMs + whisperTimeoutMs ? past : withPastNote(past, { seconds, tookMs });
+    if (notes !== past) savePastNotes(timesFile, model, notes);
     return result.stdout.replace(nonSpeechPattern, " ").replace(/\s+/g, " ").trim();
   } finally {
     await removeAudioFolder(folder);
   }
 }
 
-/** The length of the decoded note in whole seconds, or 0 when the file cannot be read. */
+/**
+ * The file of the last notes of each model on this computer: their length and their time. Its name
+ * must not start with `voice-`: `removeLeftAudio` deletes those.
+ */
+const timesFileName = "transcribe-times.json";
+
+/** The past notes, by model file name. A bad file or a bad note means fewer notes, never an error. */
+function readPastNotes(path: string): Record<string, PastNote[]> {
+  const read = readJsonTolerant(path);
+  if (!read.ok || typeof read.value !== "object" || read.value === null) return {};
+  return Object.fromEntries(
+    Object.entries(read.value).map(([model, notes]) => [
+      model,
+      Array.isArray(notes) ? notes.filter(isPastNote).slice(-keptNotes) : [],
+    ]),
+  );
+}
+
+function isPastNote(value: unknown): value is PastNote {
+  if (typeof value !== "object" || value === null) return false;
+  const { seconds, tookMs } = value as Record<string, unknown>;
+  return isTime(seconds, maxNoteSeconds) && isTime(tookMs, maxNoteMs);
+}
+
+/** A hand-edited file can hold any number. A real note is shorter than a day, and its timeouts stop it. */
+const maxNoteSeconds = 86_400;
+const maxNoteMs = decodeTimeoutMs + transcribeTimeoutMs + maxExtraTranscribeMs;
+
+function isTime(value: unknown, most: number): boolean {
+  return typeof value === "number" && value > 0 && value <= most;
+}
+
+/** Never throws: a lost note only makes the next estimate a little worse. */
+function savePastNotes(path: string, model: string, notes: readonly PastNote[]): void {
+  try {
+    writeFileAtomic(path, JSON.stringify({ ...readPastNotes(path), [model]: notes }));
+  } catch {
+    // The text of the note matters more than the estimate of the next one.
+  }
+}
+
+/** The progress lines hide the real error, which `failure` reads from the last line. */
+function withoutProgress(stderr: string): string {
+  return stderr
+    .split(/\r?\n/)
+    .filter((line) => whisperShare(line) === null)
+    .join("\n");
+}
+
+/** The header of the WAV file that ffmpeg writes, before the audio. */
+const waveHeaderBytes = 44;
+
+/** The length of the decoded note in seconds, or 0 when the file cannot be read. */
 function audioSeconds(wave: string): number {
   try {
-    return Math.ceil(statSync(wave).size / waveBytesPerSecond);
+    return Math.max(0, statSync(wave).size - waveHeaderBytes) / waveBytesPerSecond;
   } catch {
     return 0;
   }

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { recordingTime, recordingType, withHeardText } from "../../../../../src/frontends/web/client/voice-notes.ts";
+import {
+  recordingTime,
+  recordingType,
+  timeLeft,
+  withHeardText,
+} from "../../../../../src/frontends/web/client/voice-notes.ts";
 
 describe("recordingType", () => {
   test("picks Opus where the browser records it", () => {
@@ -32,5 +37,26 @@ describe("withHeardText", () => {
   test("adds what Eva heard after the text in the box, and never replaces it", () => {
     expect(withHeardText("Read this:", "Hello Eva")).toBe("Read this: Hello Eva");
     expect(withHeardText("Read this:\n", "Hello Eva")).toBe("Read this:\nHello Eva");
+  });
+});
+
+describe("timeLeft (#1303)", () => {
+  test("says nothing when Eva cannot tell", () => {
+    expect(timeLeft(null)).toBeNull();
+  });
+
+  test("says almost done in the last second", () => {
+    expect(timeLeft(0)).toBe("Almost done");
+    expect(timeLeft(900)).toBe("Almost done");
+  });
+
+  test("counts seconds under a minute", () => {
+    expect(timeLeft(1_200)).toBe("About 2 s left");
+    expect(timeLeft(20_000)).toBe("About 20 s left");
+  });
+
+  test("counts minutes from one minute", () => {
+    expect(timeLeft(60_000)).toBe("About 1 min left");
+    expect(timeLeft(150_000)).toBe("About 3 min left");
   });
 });

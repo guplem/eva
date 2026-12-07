@@ -152,6 +152,7 @@ import { createSpeaker, type Speak } from "./voice/speaker.ts";
 import { SpeechVoiceChooser } from "./voice/speech-voice-chooser.ts";
 import { findSpeechVoice } from "./voice/speech-voices.ts";
 import { createTranscriber, type Transcribe } from "./voice/transcriber.ts";
+import { noteWait, type NoteFacts, type NoteWait } from "./voice/note-wait.ts";
 import { VoiceModelChooser } from "./voice/voice-model-chooser.ts";
 import { listedModelAt } from "./voice/voice-models.ts";
 import { discoverProjects, searchProjects, type Project, type ProjectQuery } from "./projects/project-catalog.ts";
@@ -598,6 +599,8 @@ export class Eva {
   /** The gh logins and logouts, one after the other. */
   private githubCliChanges: Promise<void>;
   private toolInstallRuns: boolean;
+  /** The facts of each voice note that a web page follows, by the id that the page gave (#1303). */
+  private readonly followedVoiceNotes: Map<string, NoteFacts>;
   /** One note at a time, with the model that the live settings name. */
   private readonly transcriber: Transcribe;
   /**
@@ -846,6 +849,7 @@ export class Eva {
     });
     this.githubCliChanges = Promise.resolve();
     this.toolInstallRuns = false;
+    this.followedVoiceNotes = new Map();
     this.installedPrograms = new Map();
     this.uvAnswer = null;
     this.latestToolCache = new Map();
@@ -1116,6 +1120,7 @@ export class Eva {
       runner: options.runner,
       environment: ownGitEnvironment,
       temporaryRoot: options.paths.stateFolder,
+      now: () => options.now().getTime(),
     });
     this.transcribe = (audio) => this.transcribeVoiceNote(audio);
     // The tool installs and the model downloads share one lock: one download at a time.
@@ -2307,14 +2312,34 @@ export class Eva {
     return { clock, weekStart, units, language };
   }
 
-  /** Turns a voice note into text on this machine. Throws `voice_unavailable` with no whisper model. */
-  async transcribeVoiceNote(audio: Uint8Array): Promise<string> {
+  /**
+   * Turns a voice note into text on this machine. Throws `voice_unavailable` with no whisper model.
+   * With a `noteId`, `voiceNoteWait` tells the progress of this note until it ends (#1303).
+   */
+  async transcribeVoiceNote(audio: Uint8Array, noteId: string | null = null): Promise<string> {
     if (this.voiceModelInUse() === null)
       throw new EvaError(
         "voice_unavailable",
         "Voice notes are not set up on this machine. Open Settings, then Updates, and press Install voice notes.",
       );
-    return (await this.transcriber(audio)).trim();
+    if (noteId === null) return (await this.transcriber(audio)).trim();
+    const notes = this.followedVoiceNotes;
+    notes.set(noteId, { startedAtMs: null, expectedMs: null, whisperShare: null, whisperAtMs: null });
+    try {
+      const text = await this.transcriber(audio, (fact) => {
+        const facts = notes.get(noteId);
+        if (facts !== undefined) notes.set(noteId, { ...facts, ...fact });
+      });
+      return text.trim();
+    } finally {
+      notes.delete(noteId);
+    }
+  }
+
+  /** How far a followed voice note is, or null when no note with this id runs. */
+  voiceNoteWait(noteId: string): NoteWait | null {
+    const facts = this.followedVoiceNotes.get(noteId);
+    return facts === undefined ? null : noteWait(facts, this.options.now().getTime());
   }
 
   projects(query: ProjectQuery = {}): Project[] {

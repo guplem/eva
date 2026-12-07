@@ -21,6 +21,7 @@ import type { PageSecretName, PublicSettings } from "../../../core/settings/live
 import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../core/voice/speech-voice-chooser.ts";
 import type { VoiceModelAnswer, VoiceModelsState } from "../../../core/voice/voice-model-chooser.ts";
 import type { VoiceModelId } from "../../../core/voice/voice-models.ts";
+import type { NoteWait } from "../../../core/voice/note-wait.ts";
 import type {
   DeviceLoginEvent,
   DeviceLoginRequest,
@@ -303,8 +304,15 @@ export const api = {
   /** The effort changes no history, so a chat takes a new one at any time. The next turn uses it. */
   setEffort: (sessionId: string, effort: EffortLevel): Promise<SessionRecord> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/effort`, { effort }),
-  /** Turns a recording into text on Eva's machine. Eva keeps no audio. */
-  transcribe: (audio: Blob): Promise<{ text: string }> => request("POST", "/api/transcribe", audio),
+  /**
+   * Turns a recording into text on Eva's machine. Eva keeps no audio. `noteId` names the note, so the page can
+   * read its progress while it waits for the text (#1303).
+   */
+  transcribe: (audio: Blob, noteId: string): Promise<{ text: string }> =>
+    request("POST", `/api/transcribe?note=${encodeURIComponent(noteId)}`, audio),
+  /** How far the note is, or null when no note with this id runs. */
+  voiceNoteWait: (noteId: string): Promise<{ wait: NoteWait | null }> =>
+    request("GET", `/api/transcribe/progress?note=${encodeURIComponent(noteId)}`, undefined, { limit: quickRead }),
   /**
    * Keeps a file for the agent, and answers the note that the message carries: in the vault's
    * .eva/scratch/ folder, or in the clone of a chat in a clone, with a note that names no vault path (#706).

@@ -95,6 +95,8 @@ A Project chat cannot open the vault. Eva gives it a copy of each vault file tha
 
 **A model call** is one short question to a model, outside every chat, such as a name for a new chat. It runs with no tools, no settings and no saved session, because its text can come from other people.
 
+**Chat names** come from the core, so every front end shows the same name. The first message sets the first line as the title at once. After each turn, the core asks `ChatNamer` whether the `chatNames` setting wants a name now. If so, a model call reads the turns that `turnsToRead` in `src/shared/chat-names.ts` picks. The drawing in Settings uses the same function. A chat gets a new title, and a fork a new fork name. Each record keeps two locks, `titleByHand` and `forkNameByHand`, and its newest automatic names. A rename by hand sets a lock. An automatic name never replaces a locked name.
+
 ## The engines
 
 An engine adapter turns the harness's output into Eva's events, and turns Eva's settings into the harness's options. It reads only structured fields, never English text.

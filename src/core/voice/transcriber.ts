@@ -7,8 +7,8 @@
  * private temporary folder for the run and is deleted right after, even on a failure. A folder
  * that Windows still holds is deleted at the start of the next note.
  *
- * Each note reports its progress (#1303). After each note, the transcriber keeps how long this
- * computer took for each second of audio with that model, so the next note can estimate its wait.
+ * Each note reports its progress (#1303). After each note, the transcriber keeps its length and its
+ * time with that model, so the next note can estimate its wait.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -16,7 +16,7 @@ import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { missingLibraryHelp } from "../engine-install/voice-install.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
-import { learnedSpeed, whisperShare, type NoteFacts } from "./note-wait.ts";
+import { expectedTime, whisperShare, withPastNote, type NoteFacts, type PastNote } from "./note-wait.ts";
 
 export interface VoiceTools {
   readonly ffmpegExecutable: string;
@@ -78,11 +78,11 @@ async function transcribeOnce(
   // A new instance has no state folder until it saves its first file.
   mkdirSync(options.temporaryRoot, { recursive: true });
   removeLeftAudio(options.temporaryRoot, "voice-");
-  const speedFile = join(options.temporaryRoot, speedFileName);
+  const timesFile = join(options.temporaryRoot, timesFileName);
   const model = basename(tools.modelPath);
   const startedAtMs = now();
-  const speed = readSpeeds(speedFile)[model] ?? null;
-  report({ startedAtMs, msPerAudioSecond: speed });
+  const past = readPastNotes(timesFile)[model] ?? [];
+  report({ startedAtMs });
   const folder = mkdtempSync(join(options.temporaryRoot, "voice-"));
   try {
     const input = join(folder, "note.ogg");
@@ -94,7 +94,7 @@ async function transcribeOnce(
     );
     if (decode.exitCode !== 0) throw failure("ffmpeg", "ffmpeg could not decode the voice note", decode.stderr);
     const seconds = audioSeconds(wave);
-    report({ audioSeconds: seconds });
+    report({ expectedMs: expectedTime(past, seconds) });
     const vad = tools.vadModelPath === null ? [] : ["--vad", "--vad-model", tools.vadModelPath];
     const result = await runner.run(
       [
@@ -113,16 +113,18 @@ async function transcribeOnce(
       {
         cwd: folder,
         environment,
-        timeoutMs: transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, seconds * transcribeMsPerAudioSecond),
+        timeoutMs:
+          transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, Math.ceil(seconds) * transcribeMsPerAudioSecond),
         onErrorLine: (line) => {
           const share = whisperShare(line);
-          if (share !== null) report({ whisperShare: share });
+          if (share !== null) report({ whisperShare: share, whisperAtMs: now() });
         },
       },
     );
     if (result.exitCode !== 0)
       throw failure("whisper-cli", "whisper could not transcribe the voice note", withoutProgress(result.stderr));
-    saveSpeed(speedFile, model, learnedSpeed(speed, now() - startedAtMs, seconds));
+    const notes = withPastNote(past, { seconds, tookMs: now() - startedAtMs });
+    if (notes !== past) savePastNotes(timesFile, model, notes);
     return result.stdout.replace(nonSpeechPattern, " ").replace(/\s+/g, " ").trim();
   } finally {
     await removeAudioFolder(folder);
@@ -130,27 +132,30 @@ async function transcribeOnce(
 }
 
 /**
- * The file of the speed of each model on this computer. Its name must not start with `voice-`:
- * `removeLeftAudio` deletes those.
+ * The file of the last notes of each model on this computer: their length and their time. Its name
+ * must not start with `voice-`: `removeLeftAudio` deletes those.
  */
-const speedFileName = "transcribe-speed.json";
+const timesFileName = "transcribe-times.json";
 
-/** The time for each second of audio, by model file name. A bad file means no speed yet. */
-function readSpeeds(path: string): Record<string, number> {
+/** The past notes, by model file name. A bad file or a bad note means fewer notes, never an error. */
+function readPastNotes(path: string): Record<string, PastNote[]> {
   const read = readJsonTolerant(path);
   if (!read.ok || typeof read.value !== "object" || read.value === null) return {};
   return Object.fromEntries(
-    Object.entries(read.value).filter(
-      (entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0,
-    ),
+    Object.entries(read.value).map(([model, notes]) => [model, Array.isArray(notes) ? notes.filter(isPastNote) : []]),
   );
 }
 
-/** Never throws: a lost speed only makes the next estimate wait for one more note. */
-function saveSpeed(path: string, model: string, speed: number | null): void {
-  if (speed === null) return;
+function isPastNote(value: unknown): value is PastNote {
+  if (typeof value !== "object" || value === null) return false;
+  const { seconds, tookMs } = value as Record<string, unknown>;
+  return typeof seconds === "number" && seconds > 0 && typeof tookMs === "number" && tookMs > 0;
+}
+
+/** Never throws: a lost note only makes the next estimate a little worse. */
+function savePastNotes(path: string, model: string, notes: readonly PastNote[]): void {
   try {
-    writeFileAtomic(path, JSON.stringify({ ...readSpeeds(path), [model]: speed }));
+    writeFileAtomic(path, JSON.stringify({ ...readPastNotes(path), [model]: notes }));
   } catch {
     // The text of the note matters more than the estimate of the next one.
   }
@@ -164,10 +169,13 @@ function withoutProgress(stderr: string): string {
     .join("\n");
 }
 
-/** The length of the decoded note in whole seconds, or 0 when the file cannot be read. */
+/** The header of the WAV file that ffmpeg writes, before the audio. */
+const waveHeaderBytes = 44;
+
+/** The length of the decoded note in seconds, or 0 when the file cannot be read. */
 function audioSeconds(wave: string): number {
   try {
-    return Math.ceil(statSync(wave).size / waveBytesPerSecond);
+    return Math.max(0, statSync(wave).size - waveHeaderBytes) / waveBytesPerSecond;
   } catch {
     return 0;
   }

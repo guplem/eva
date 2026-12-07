@@ -2324,7 +2324,7 @@ export class Eva {
       );
     if (noteId === null) return (await this.transcriber(audio)).trim();
     const notes = this.followedVoiceNotes;
-    notes.set(noteId, { startedAtMs: null, audioSeconds: null, msPerAudioSecond: null, whisperShare: null });
+    notes.set(noteId, { startedAtMs: null, expectedMs: null, whisperShare: null, whisperAtMs: null });
     try {
       const text = await this.transcriber(audio, (fact) => {
         const facts = notes.get(noteId);

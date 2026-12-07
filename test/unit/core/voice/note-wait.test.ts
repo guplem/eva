@@ -1,38 +1,47 @@
 import { describe, expect, test } from "bun:test";
-import { learnedSpeed, noteWait, whisperShare, type NoteFacts } from "../../../../src/core/voice/note-wait.ts";
+import {
+  expectedTime,
+  noteWait,
+  whisperShare,
+  withPastNote,
+  type NoteFacts,
+  type PastNote,
+} from "../../../../src/core/voice/note-wait.ts";
 
-const started: NoteFacts = { startedAtMs: 1_000, audioSeconds: 10, msPerAudioSecond: 2_000, whisperShare: null };
+const started: NoteFacts = { startedAtMs: 1_000, expectedMs: 20_000, whisperShare: null, whisperAtMs: null };
 
 describe("noteWait (#1303)", () => {
   test("knows nothing while the note waits for another note", () => {
     expect(noteWait({ ...started, startedAtMs: null }, 5_000)).toEqual({ share: null, leftMs: null });
   });
 
-  test("knows nothing before Eva has the speed of this computer", () => {
-    expect(noteWait({ ...started, msPerAudioSecond: null }, 5_000)).toEqual({ share: null, leftMs: null });
+  test("knows nothing with no estimate and no progress of whisper", () => {
+    expect(noteWait({ ...started, expectedMs: null }, 5_000)).toEqual({ share: null, leftMs: null });
   });
 
-  test("knows nothing before the length of the note", () => {
-    expect(noteWait({ ...started, audioSeconds: null }, 5_000)).toEqual({ share: null, leftMs: null });
-  });
-
-  test("estimates from the length of the note and the speed of this computer", () => {
-    // 10 s of audio at 2 s each: 20 s in all, 5 s gone.
+  test("follows the estimate", () => {
+    // 20 s in all, 5 s gone.
     expect(noteWait(started, 6_000)).toEqual({ share: 0.25, leftMs: 15_000 });
   });
 
   test("follows whisper's own progress when it is ahead of the estimate", () => {
-    expect(noteWait({ ...started, whisperShare: 0.5 }, 6_000)).toEqual({ share: 0.5, leftMs: 5_000 });
+    // Whisper told 50% after 5 s, so 5 s were left then.
+    expect(noteWait({ ...started, whisperShare: 0.5, whisperAtMs: 6_000 }, 6_000)).toEqual({
+      share: 0.5,
+      leftMs: 5_000,
+    });
+  });
+
+  test("counts the time left down while whisper's share stays the same", () => {
+    const facts = { ...started, expectedMs: null, whisperShare: 0.5, whisperAtMs: 6_000 };
+    expect(noteWait(facts, 8_000)).toEqual({ share: 0.5, leftMs: 3_000 });
+    expect(noteWait(facts, 20_000)).toEqual({ share: 0.5, leftMs: 0 });
   });
 
   test("keeps the estimate when whisper's progress is behind it", () => {
-    expect(noteWait({ ...started, whisperShare: 0.1 }, 6_000)).toEqual({ share: 0.25, leftMs: 15_000 });
-  });
-
-  test("uses whisper's progress alone before Eva has the speed", () => {
-    expect(noteWait({ ...started, msPerAudioSecond: null, whisperShare: 0.5 }, 6_000)).toEqual({
-      share: 0.5,
-      leftMs: 5_000,
+    expect(noteWait({ ...started, whisperShare: 0.1, whisperAtMs: 3_000 }, 6_000)).toEqual({
+      share: 0.25,
+      leftMs: 15_000,
     });
   });
 
@@ -56,17 +65,45 @@ describe("whisperShare", () => {
   });
 });
 
-describe("learnedSpeed", () => {
-  test("takes the first note as it is", () => {
-    expect(learnedSpeed(null, 30_000, 10)).toBe(3_000);
+describe("expectedTime", () => {
+  test("knows nothing before the first note", () => {
+    expect(expectedTime([], 10)).toBeNull();
   });
 
-  test("moves half way to each new note, so one slow note does not ruin the estimate", () => {
-    expect(learnedSpeed(1_000, 30_000, 10)).toBe(2_000);
+  test("uses the average speed while the notes have one length", () => {
+    expect(expectedTime([{ seconds: 10, tookMs: 30_000 }], 20)).toBe(60_000);
   });
 
-  test("learns nothing from a note with no length", () => {
-    expect(learnedSpeed(1_000, 30_000, 0)).toBe(1_000);
-    expect(learnedSpeed(null, 30_000, 0)).toBeNull();
+  test("finds the fixed time and the time for each second, so short and long notes both fit", () => {
+    // 3 s to start, then 300 ms for each second of audio.
+    const past: PastNote[] = [
+      { seconds: 3, tookMs: 3_900 },
+      { seconds: 60, tookMs: 21_000 },
+    ];
+    expect(expectedTime(past, 3)).toBeCloseTo(3_900);
+    expect(expectedTime(past, 30)).toBeCloseTo(12_000);
+  });
+
+  test("uses the average speed when odd notes give a line that goes down", () => {
+    const past: PastNote[] = [
+      { seconds: 5, tookMs: 20_000 },
+      { seconds: 10, tookMs: 10_000 },
+    ];
+    expect(expectedTime(past, 10)).toBeCloseTo(20_000);
+  });
+});
+
+describe("withPastNote", () => {
+  test("adds the note, and keeps the last ten", () => {
+    const past = Array.from({ length: 10 }, (_, index) => ({ seconds: index + 1, tookMs: 1_000 }));
+    const kept = withPastNote(past, { seconds: 99, tookMs: 2_000 });
+    expect(kept).toHaveLength(10);
+    expect(kept[0]?.seconds).toBe(2);
+    expect(kept.at(-1)).toEqual({ seconds: 99, tookMs: 2_000 });
+  });
+
+  test("learns nothing from a note with no length, or when the clock went back", () => {
+    expect(withPastNote([], { seconds: 0, tookMs: 5_000 })).toEqual([]);
+    expect(withPastNote([], { seconds: 10, tookMs: -5_000 })).toEqual([]);
   });
 });

@@ -252,7 +252,8 @@ describe("createTranscriber (lessons 71, 123)", () => {
     /** ffmpeg writes `seconds` of audio, and whisper tells 40% and takes `whisperMs`. */
     function progressRunner(seconds: number, clock: { ms: number }, whisperMs = 0): ProcessRunner {
       return fakeRunner((command, options) => {
-        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(32_000 * seconds));
+        // A WAV file has a header of 44 bytes before the audio.
+        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(44 + 32_000 * seconds));
         else {
           options.onErrorLine?.("whisper_init_from_file: loading model");
           options.onErrorLine?.("whisper_print_progress_callback: progress =  40%");
@@ -262,7 +263,7 @@ describe("createTranscriber (lessons 71, 123)", () => {
       }).runner;
     }
 
-    test("tells when the note starts, its length and whisper's progress", async () => {
+    test("tells when the note starts, its expected time and whisper's progress", async () => {
       const clock = { ms: 5_000 };
       const facts: unknown[] = [];
       const transcribe = createTranscriber({
@@ -273,14 +274,11 @@ describe("createTranscriber (lessons 71, 123)", () => {
         now: () => clock.ms,
       });
       await transcribe(new Uint8Array([1]), (fact) => facts.push(fact));
-      expect(facts).toEqual([
-        { startedAtMs: 5_000, msPerAudioSecond: null },
-        { audioSeconds: 10 },
-        { whisperShare: 0.4 },
-      ]);
+      // The first note of a model has no past note, so no expected time.
+      expect(facts).toEqual([{ startedAtMs: 5_000 }, { expectedMs: null }, { whisperShare: 0.4, whisperAtMs: 5_000 }]);
     });
 
-    test("learns the speed of this computer for each model, and uses it for the next note", async () => {
+    test("keeps the time of each note for its model, and estimates the next note from it", async () => {
       const clock = { ms: 0 };
       let modelPath = "/models/ggml-base.bin";
       const transcribe = createTranscriber({
@@ -293,25 +291,31 @@ describe("createTranscriber (lessons 71, 123)", () => {
       await transcribe(new Uint8Array([1]));
       const second: unknown[] = [];
       await transcribe(new Uint8Array([1]), (fact) => second.push(fact));
-      expect(second[0]).toEqual({ startedAtMs: 20_000, msPerAudioSecond: 2_000 });
+      expect(second[1]).toEqual({ expectedMs: 20_000 });
       modelPath = "/models/ggml-small-q5_1.bin";
       const third: unknown[] = [];
       await transcribe(new Uint8Array([1]), (fact) => third.push(fact));
-      expect(third[0]).toEqual({ startedAtMs: 40_000, msPerAudioSecond: null });
+      expect(third[1]).toEqual({ expectedMs: null });
     });
 
     test("learns nothing from a failed note", async () => {
       const clock = { ms: 0 };
       const runner = fakeRunner((command) => {
-        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(32_000 * 10));
+        if (command[0] === "ffmpeg") fs.writeFileSync(command.at(-1) ?? "", new Uint8Array(44 + 32_000 * 10));
         clock.ms += 1_000;
         return command[0] === "whisper-cli" ? { exitCode: 2, stdout: "", stderr: "no model" } : ok();
       }).runner;
-      const transcribe = createTranscriber({ tools: () => tools, runner, environment: {}, temporaryRoot: folder });
+      const transcribe = createTranscriber({
+        tools: () => tools,
+        runner,
+        environment: {},
+        temporaryRoot: folder,
+        now: () => clock.ms,
+      });
       await transcribe(new Uint8Array([1])).catch(() => undefined);
       const facts: unknown[] = [];
       await transcribe(new Uint8Array([1]), (fact) => facts.push(fact)).catch(() => undefined);
-      expect(facts[0]).toMatchObject({ msPerAudioSecond: null });
+      expect(facts[1]).toEqual({ expectedMs: null });
     });
 
     test("a progress line does not hide why whisper failed", async () => {
@@ -328,18 +332,32 @@ describe("createTranscriber (lessons 71, 123)", () => {
       expect(String(failure)).toContain("whisper could not transcribe the voice note: no model");
     });
 
-    test("a bad speed file means no speed yet", async () => {
-      fs.writeFileSync(join(folder, "transcribe-speed.json"), "not json");
+    test("a bad file of past notes, or a bad note in it, means fewer notes", async () => {
       const clock = { ms: 0 };
-      const facts: unknown[] = [];
-      await createTranscriber({
-        tools: () => tools,
-        runner: progressRunner(10, clock),
-        environment: {},
-        temporaryRoot: folder,
-        now: () => clock.ms,
-      })(new Uint8Array([1]), (fact) => facts.push(fact));
-      expect(facts[0]).toEqual({ startedAtMs: 0, msPerAudioSecond: null });
+      const run = async (): Promise<unknown[]> => {
+        const facts: unknown[] = [];
+        await createTranscriber({
+          tools: () => tools,
+          runner: progressRunner(10, clock),
+          environment: {},
+          temporaryRoot: folder,
+          now: () => clock.ms,
+        })(new Uint8Array([1]), (fact) => facts.push(fact));
+        return facts;
+      };
+      fs.writeFileSync(join(folder, "transcribe-times.json"), "not json");
+      expect((await run())[1]).toEqual({ expectedMs: null });
+      fs.writeFileSync(
+        join(folder, "transcribe-times.json"),
+        JSON.stringify({
+          "ggml-base.bin": [
+            { seconds: "ten", tookMs: 1 },
+            { seconds: 10, tookMs: 30_000 },
+          ],
+          other: 3,
+        }),
+      );
+      expect((await run())[1]).toEqual({ expectedMs: 30_000 });
     });
   });
 

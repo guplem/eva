@@ -1215,7 +1215,10 @@ function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
           .then(
             ({ wait }) => {
               if (!current) return;
-              setState((now) => (now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait } : now));
+              // Eva forgets the note a moment before its text arrives: the bar keeps its last state.
+              setState((now) =>
+                now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait: wait ?? now.wait } : now,
+              );
             },
             // A failed read keeps the last progress: the text still comes.
             () => undefined,

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 import { serviceWorkerScript } from "../../../../src/frontends/web/service-worker-script.ts";
-import { sharedFileUrl, sharedIndexUrl } from "../../../../src/frontends/web/share-target.ts";
+import {
+  shareCache,
+  sharedFileUrl,
+  sharedIndexUrl,
+  sharedNameHeader,
+} from "../../../../src/frontends/web/share-target.ts";
 
 interface Shown {
   readonly title: string;
@@ -151,34 +156,34 @@ describe("the service worker", () => {
   });
 });
 
-/** Runs the worker script with a fake cache that keeps responses, to test the share target (#1300). */
+/** Runs the worker script with fake caches that keep responses by cache name, to test the share target (#1300). */
 function shareWorker(): {
-  readonly cache: Map<string, Response>;
+  readonly caches: Map<string, Map<string, Response>>;
   readonly fetch: (request: Request) => Promise<Response | null>;
 } {
   type FetchListener = (event: { request: Request; respondWith: (answer: Promise<Response>) => void }) => void;
   const listeners = new Map<string, FetchListener>();
-  const cache = new Map<string, Response>();
+  const stores = new Map<string, Map<string, Response>>();
   const self = {
     addEventListener: (name: string, listener: FetchListener) => listeners.set(name, listener),
     location: { origin: "https://eva.example.ts.net" },
   };
   const caches = {
-    delete: () => {
-      cache.clear();
-      return Promise.resolve(true);
-    },
-    open: () =>
-      Promise.resolve({
+    delete: (name: string) => Promise.resolve(stores.delete(name)),
+    open: (name: string) => {
+      const store = stores.get(name) ?? new Map<string, Response>();
+      stores.set(name, store);
+      return Promise.resolve({
         put: (url: string, response: Response) => {
-          cache.set(url, response);
+          store.set(url, response);
           return Promise.resolve();
         },
-      }),
+      });
+    },
   };
   runInNewContext(serviceWorkerScript, { self, caches, Response, URL, Promise, JSON, String });
   return {
-    cache,
+    caches: stores,
     fetch: (request) => {
       const answered: { answer: Promise<Response> | null } = { answer: null };
       listeners.get("fetch")?.({
@@ -194,43 +199,66 @@ function shareWorker(): {
 
 describe("the share target of the service worker (#1300)", () => {
   const shareUrl = "https://eva.example.ts.net/share";
+  const post = (form: FormData | string): Request => new Request(shareUrl, { method: "POST", body: form });
+  const kept = (sw: ReturnType<typeof shareWorker>, url: string): Response | undefined =>
+    sw.caches.get(shareCache)?.get(url);
 
   test("keeps the shared text and files, then opens Eva to take them", async () => {
     const sw = shareWorker();
-    sw.cache.set("/old", new Response("old share"));
+    sw.caches.set(shareCache, new Map([["/old", new Response("old share")]]));
+    sw.caches.set("eva-notifications", new Map([["/last-shown-alert", new Response("7")]]));
     const form = new FormData();
     form.append("title", "Example");
     form.append("text", "Look at this");
     form.append("url", "https://example.com/a");
     form.append("files", new File(["photo"], "a b.jpg", { type: "image/jpeg" }));
     form.append("files", new File(["note"], "notes.txt", { type: "text/plain" }));
-    const answer = await sw.fetch(new Request(shareUrl, { method: "POST", body: form }));
+    const answer = await sw.fetch(post(form));
     expect(answer?.status).toBe(303);
     expect(answer?.headers.get("location")).toBe("https://eva.example.ts.net/?shared=1");
-    expect(sw.cache.has("/old")).toBe(false);
-    expect(JSON.parse(await sw.cache.get(sharedIndexUrl)!.text())).toEqual({
+    expect(kept(sw, "/old")).toBeUndefined();
+    // The alerts that the worker showed stay.
+    expect(sw.caches.get("eva-notifications")?.has("/last-shown-alert")).toBe(true);
+    expect(JSON.parse(await kept(sw, sharedIndexUrl)!.text())).toEqual({
       title: "Example",
       text: "Look at this",
       url: "https://example.com/a",
       files: 2,
     });
-    const photo = sw.cache.get(sharedFileUrl(0))!;
+    const photo = kept(sw, sharedFileUrl(0))!;
     expect(photo.headers.get("content-type")).toBe("image/jpeg");
-    expect(decodeURIComponent(photo.headers.get("x-eva-name") ?? "")).toBe("a b.jpg");
+    expect(decodeURIComponent(photo.headers.get(sharedNameHeader) ?? "")).toBe("a b.jpg");
     expect(await photo.text()).toBe("photo");
-    expect(await sw.cache.get(sharedFileUrl(1))!.text()).toBe("note");
+    expect(await kept(sw, sharedFileUrl(1))!.text()).toBe("note");
   });
 
-  test("a share that the worker cannot read still opens Eva", async () => {
+  test("a share of only a link keeps no file, and a missing field is empty", async () => {
     const sw = shareWorker();
-    const answer = await sw.fetch(new Request(shareUrl, { method: "POST", body: "not a form" }));
+    const form = new FormData();
+    form.append("url", "https://example.com/a");
+    // A form with an empty file field sends a file with no name and no bytes.
+    form.append("files", new File([], ""));
+    await sw.fetch(post(form));
+    expect(JSON.parse(await kept(sw, sharedIndexUrl)!.text())).toEqual({
+      title: "",
+      text: "",
+      url: "https://example.com/a",
+      files: 0,
+    });
+  });
+
+  test("a share that the worker cannot read still opens Eva, and an old share goes", async () => {
+    const sw = shareWorker();
+    sw.caches.set(shareCache, new Map([["/old", new Response("old share")]]));
+    const answer = await sw.fetch(post("not a form"));
     expect(answer?.status).toBe(303);
-    expect(sw.cache.size).toBe(0);
+    expect(sw.caches.has(shareCache)).toBe(false);
   });
 
   test("leaves every other request to the network", async () => {
     const sw = shareWorker();
     expect(await sw.fetch(new Request(shareUrl))).toBeNull();
     expect(await sw.fetch(new Request("https://eva.example.ts.net/api/files", { method: "POST" }))).toBeNull();
+    expect(await sw.fetch(new Request("https://other.example.com/share", { method: "POST" }))).toBeNull();
   });
 });

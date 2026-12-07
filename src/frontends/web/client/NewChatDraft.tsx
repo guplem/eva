@@ -16,7 +16,7 @@ import { outbox } from "./page-outbox.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
 import { goTo } from "./back-layers.ts";
 import { withFixRequest, withProjectMention } from "./mentions.ts";
-import { fillNewChat, newChatTextKey } from "./new-chat-text.ts";
+import { fillNewChat, newChatTextKey, takeShareIntoNewChat } from "./new-chat-text.ts";
 import type { WidgetFrames } from "./WidgetGrid.tsx";
 import type { NavVisorState } from "./nav-visor.ts";
 import { Icon } from "./icons.tsx";
@@ -113,6 +113,11 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
       clearTimeout(timer);
     };
   }, [showError]);
+
+  // Only this page takes a share (#1300): the home page's box would lose the files when the page opens New chat.
+  useEffect(() => {
+    if (page.kind === "new-chat") takeShareIntoNewChat();
+  }, [page.kind]);
 
   const shown =
     defaults === null

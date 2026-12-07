@@ -115,6 +115,15 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+/** The name in a header holds ASCII only. A name that cannot encode, such as one with a broken character, gives none. */
+function headerName(name) {
+  try {
+    return encodeURIComponent(name);
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The share target of the manifest (#1300). The worker keeps the shared text and files in a cache, so no file passes
  * through the core before the person sends it. Then it opens the page, which takes them into the box of a new chat.
@@ -122,30 +131,37 @@ self.addEventListener("notificationclick", (event) => {
  */
 async function keepShare(request) {
   try {
+    // An old share that the page did not take gives way, also when this one cannot be read.
+    await caches.delete(${JSON.stringify(shareCache)});
     const form = await request.formData();
-    const files = form.getAll("files").filter((each) => typeof each !== "string");
+    // A form with an empty file field sends a file with no bytes, and an empty file is of no use in a chat.
+    const files = form
+      .getAll("files")
+      .filter((each) => typeof each !== "string" && each.size > 0);
     const field = (name) => {
       const value = form.get(name);
       return typeof value === "string" ? value : "";
     };
-    // A share that the page did not take yet gives way to the new one.
-    await caches.delete(${JSON.stringify(shareCache)});
     const cache = await caches.open(${JSON.stringify(shareCache)});
+    // The text first, so a file that fails to keep does not lose it.
+    const kept = { title: field("title"), text: field("text"), url: field("url"), files: files.length };
+    await cache.put(${JSON.stringify(sharedIndexUrl)}, new Response(JSON.stringify(kept)));
     await Promise.all(
       files.map((file, index) =>
-        cache.put(
-          ${JSON.stringify(sharedFilePrefix)} + String(index),
-          new Response(file, {
-            headers: {
-              "content-type": file.type || "application/octet-stream",
-              ${JSON.stringify(sharedNameHeader)}: encodeURIComponent(file.name),
-            },
-          }),
-        ),
+        cache
+          .put(
+            ${JSON.stringify(sharedFilePrefix)} + String(index),
+            new Response(file, {
+              headers: {
+                "content-type": file.type || "application/octet-stream",
+                ${JSON.stringify(sharedNameHeader)}: headerName(file.name),
+              },
+            }),
+          )
+          // The page leaves out a file that the cache does not hold.
+          .catch(() => undefined),
       ),
     );
-    const index = { title: field("title"), text: field("text"), url: field("url"), files: files.length };
-    await cache.put(${JSON.stringify(sharedIndexUrl)}, new Response(JSON.stringify(index)));
   } catch {
     // A share that the worker cannot read still opens Eva.
   }
@@ -154,7 +170,8 @@ async function keepShare(request) {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "POST" || url.pathname !== ${JSON.stringify(shareAction)}) return;
+  const share = url.origin === self.location.origin && url.pathname === ${JSON.stringify(shareAction)};
+  if (event.request.method !== "POST" || !share) return;
   event.respondWith(keepShare(event.request));
 });
 `;

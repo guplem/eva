@@ -11,14 +11,15 @@ export interface SharedParts {
   readonly url?: string;
 }
 
-/** The text for the message box: each part on its own line, without a part that another part already holds. */
+/**
+ * The text for the message box: each part on its own line. A part that shows twice shows once. A browser often puts
+ * the link in the text too, so the link shows only once.
+ */
 export function sharedText(parts: SharedParts): string {
-  const all = [parts.title, parts.text, parts.url].map((part) => (part ?? "").trim()).filter((part) => part !== "");
-  // A twin keeps its first copy.
-  const kept = all.filter((part, index) =>
-    all.every((other, at) => at === index || (other === part ? at > index : !other.includes(part))),
-  );
-  return kept.join("\n");
+  const clean = (part: string | undefined): string => (part ?? "").trim();
+  const [title, text, url] = [clean(parts.title), clean(parts.text), clean(parts.url)];
+  const lines = [title, text, title.includes(url) || text.includes(url) ? "" : url];
+  return lines.filter((line, index) => line !== "" && lines.indexOf(line) === index).join("\n");
 }
 
 /** The part of the browser's `CacheStorage` that a share needs. */
@@ -32,7 +33,17 @@ export interface SharedItems {
   readonly files: File[];
 }
 
-/** The share that waits in the worker's cache, or null. The cache is empty after. A bad entry gives null. */
+/** The name of a kept file. A file with no name, or with a bad one, gets a number. */
+function fileName(header: string | null, at: number): string {
+  try {
+    if (header !== null && header !== "") return decodeURIComponent(header);
+  } catch {
+    // The number below.
+  }
+  return `shared-${String(at + 1)}`;
+}
+
+/** The share that waits in the worker's cache, or null. The cache is empty after, also when it held a bad share. */
 export async function takeSharedItems(caches: ShareCaches): Promise<SharedItems | null> {
   try {
     const cache = await caches.open(shareCache);
@@ -43,12 +54,44 @@ export async function takeSharedItems(caches: ShareCaches): Promise<SharedItems 
     for (let at = 0; at < (kept.files ?? 0); at += 1) {
       const entry = await cache.match(sharedFileUrl(at));
       if (entry === undefined) continue;
-      const name = decodeURIComponent(entry.headers.get(sharedNameHeader) ?? `shared-${String(at + 1)}`);
-      files.push(new File([await entry.blob()], name, { type: entry.headers.get("content-type") ?? "" }));
+      const type = entry.headers.get("content-type") ?? "";
+      files.push(new File([await entry.blob()], fileName(entry.headers.get(sharedNameHeader), at), { type }));
     }
-    await caches.delete(shareCache);
     return { text: sharedText(kept), files };
   } catch {
     return null;
+  } finally {
+    await caches.delete(shareCache).catch(() => false);
+  }
+}
+
+/** What the New chat page does with a share. A test gives fakes. */
+export interface ShareTaker {
+  readonly caches: ShareCaches;
+  /** Reads the unsent texts from Eva, so the shared text goes after the newest typed text, from any device. */
+  readonly sync: () => Promise<void>;
+  readonly fillText: (text: string) => void;
+  readonly offerFiles: (files: readonly File[]) => void;
+}
+
+/** True while a take runs: two pages, or a render twice, must not take one share twice. */
+let taking = false;
+
+/**
+ * Puts a waiting share in the box of a new chat. The New chat page calls it once the person is logged in, so a share
+ * that waits for the login, or for the next open of the app, is not lost.
+ */
+export async function takeShare(taker: ShareTaker): Promise<void> {
+  if (taking) return;
+  taking = true;
+  try {
+    // A failed read keeps the copy of the tab, as at each sync.
+    await taker.sync().catch(() => undefined);
+    const items = await takeSharedItems(taker.caches);
+    if (items === null) return;
+    taker.offerFiles(items.files);
+    if (items.text !== "") taker.fillText(items.text);
+  } finally {
+    taking = false;
   }
 }

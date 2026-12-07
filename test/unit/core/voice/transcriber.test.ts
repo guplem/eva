@@ -298,6 +298,21 @@ describe("createTranscriber (lessons 71, 123)", () => {
       expect(third[1]).toEqual({ expectedMs: null });
     });
 
+    test("learns nothing from a note that took longer than its timeouts, such as when the computer slept", async () => {
+      const clock = { ms: 0 };
+      const transcribe = createTranscriber({
+        tools: () => tools,
+        runner: progressRunner(10, clock, 10 * 3_600_000),
+        environment: {},
+        temporaryRoot: folder,
+        now: () => clock.ms,
+      });
+      await transcribe(new Uint8Array([1]));
+      const facts: unknown[] = [];
+      await transcribe(new Uint8Array([1]), (fact) => facts.push(fact));
+      expect(facts[1]).toEqual({ expectedMs: null });
+    });
+
     test("learns nothing from a failed note", async () => {
       const clock = { ms: 0 };
       const runner = fakeRunner((command) => {
@@ -358,6 +373,12 @@ describe("createTranscriber (lessons 71, 123)", () => {
         }),
       );
       expect((await run())[1]).toEqual({ expectedMs: 30_000 });
+      // A number too large to be a time makes no estimate grow without end.
+      fs.writeFileSync(
+        join(folder, "transcribe-times.json"),
+        JSON.stringify({ "ggml-base.bin": [{ seconds: 10, tookMs: 1e308 }] }),
+      );
+      expect((await run())[1]).toEqual({ expectedMs: null });
     });
   });
 

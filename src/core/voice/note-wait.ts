@@ -33,7 +33,7 @@ export interface PastNote {
 /** An estimate can be too short, so the bar stops here until the text arrives. */
 const highestShare = 0.95;
 /** Enough notes to follow a change of the computer, such as a new GPU, and few enough to keep the file small. */
-const keptNotes = 10;
+export const keptNotes = 10;
 
 export function noteWait(facts: NoteFacts, nowMs: number): NoteWait {
   if (facts.startedAtMs === null) return { share: null, leftMs: null };
@@ -41,15 +41,12 @@ export function noteWait(facts: NoteFacts, nowMs: number): NoteWait {
   const estimate = facts.expectedMs === null || facts.expectedMs <= 0 ? null : elapsedMs / facts.expectedMs;
   const told = facts.whisperShare === null || facts.whisperAtMs === null ? null : facts.whisperShare;
   if (estimate === null && told === null) return { share: null, leftMs: null };
-  if (told !== null && told > (estimate ?? -1) && facts.whisperAtMs !== null) {
-    // Whisper tells its share only once per 30 s of audio. The time left counts down from when it told it.
-    const toldAfterMs = Math.max(0, facts.whisperAtMs - facts.startedAtMs);
-    const leftAtToldMs = told >= 1 ? 0 : told === 0 ? null : (toldAfterMs * (1 - told)) / told;
-    const sinceToldMs = Math.max(0, nowMs - facts.whisperAtMs);
-    return {
-      share: Math.min(highestShare, told),
-      leftMs: leftAtToldMs === null ? null : Math.max(0, Math.round(leftAtToldMs - sinceToldMs)),
-    };
+  if (told !== null && told > 0 && facts.whisperAtMs !== null) {
+    // Whisper measured the pace of this very note, so it is better than any estimate. It tells its share only
+    // once per 30 s of audio, so the bar and the time left move on at that pace until the next share.
+    const totalMs = Math.max(0, facts.whisperAtMs - facts.startedAtMs) / told;
+    const share = totalMs === 0 ? told : Math.max(told, elapsedMs / totalMs);
+    return { share: Math.min(highestShare, share), leftMs: Math.max(0, Math.round(totalMs - elapsedMs)) };
   }
   const share = estimate ?? 0;
   const leftMs =

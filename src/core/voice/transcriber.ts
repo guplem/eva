@@ -16,7 +16,7 @@ import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { missingLibraryHelp } from "../engine-install/voice-install.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
-import { expectedTime, whisperShare, withPastNote, type NoteFacts, type PastNote } from "./note-wait.ts";
+import { expectedTime, keptNotes, whisperShare, withPastNote, type NoteFacts, type PastNote } from "./note-wait.ts";
 
 export interface VoiceTools {
   readonly ffmpegExecutable: string;
@@ -96,6 +96,8 @@ async function transcribeOnce(
     const seconds = audioSeconds(wave);
     report({ expectedMs: expectedTime(past, seconds) });
     const vad = tools.vadModelPath === null ? [] : ["--vad", "--vad-model", tools.vadModelPath];
+    const whisperTimeoutMs =
+      transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, Math.ceil(seconds) * transcribeMsPerAudioSecond);
     const result = await runner.run(
       [
         tools.whisperExecutable,
@@ -113,8 +115,7 @@ async function transcribeOnce(
       {
         cwd: folder,
         environment,
-        timeoutMs:
-          transcribeTimeoutMs + Math.min(maxExtraTranscribeMs, Math.ceil(seconds) * transcribeMsPerAudioSecond),
+        timeoutMs: whisperTimeoutMs,
         onErrorLine: (line) => {
           const share = whisperShare(line);
           if (share !== null) report({ whisperShare: share, whisperAtMs: now() });
@@ -123,7 +124,9 @@ async function transcribeOnce(
     );
     if (result.exitCode !== 0)
       throw failure("whisper-cli", "whisper could not transcribe the voice note", withoutProgress(result.stderr));
-    const notes = withPastNote(past, { seconds, tookMs: now() - startedAtMs });
+    const tookMs = now() - startedAtMs;
+    // A note cannot really take longer than its timeouts: the computer slept, or its clock jumped.
+    const notes = tookMs > decodeTimeoutMs + whisperTimeoutMs ? past : withPastNote(past, { seconds, tookMs });
     if (notes !== past) savePastNotes(timesFile, model, notes);
     return result.stdout.replace(nonSpeechPattern, " ").replace(/\s+/g, " ").trim();
   } finally {
@@ -142,14 +145,25 @@ function readPastNotes(path: string): Record<string, PastNote[]> {
   const read = readJsonTolerant(path);
   if (!read.ok || typeof read.value !== "object" || read.value === null) return {};
   return Object.fromEntries(
-    Object.entries(read.value).map(([model, notes]) => [model, Array.isArray(notes) ? notes.filter(isPastNote) : []]),
+    Object.entries(read.value).map(([model, notes]) => [
+      model,
+      Array.isArray(notes) ? notes.filter(isPastNote).slice(-keptNotes) : [],
+    ]),
   );
 }
 
 function isPastNote(value: unknown): value is PastNote {
   if (typeof value !== "object" || value === null) return false;
   const { seconds, tookMs } = value as Record<string, unknown>;
-  return typeof seconds === "number" && seconds > 0 && typeof tookMs === "number" && tookMs > 0;
+  return isTime(seconds, maxNoteSeconds) && isTime(tookMs, maxNoteMs);
+}
+
+/** A hand-edited file can hold any number. A real note is shorter than a day, and its timeouts stop it. */
+const maxNoteSeconds = 86_400;
+const maxNoteMs = decodeTimeoutMs + transcribeTimeoutMs + maxExtraTranscribeMs;
+
+function isTime(value: unknown, most: number): boolean {
+  return typeof value === "number" && value > 0 && value <= most;
 }
 
 /** Never throws: a lost note only makes the next estimate a little worse. */

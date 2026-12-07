@@ -32,17 +32,26 @@ describe("noteWait (#1303)", () => {
     });
   });
 
-  test("counts the time left down while whisper's share stays the same", () => {
+  test("moves on at whisper's pace while its share stays the same", () => {
     const facts = { ...started, expectedMs: null, whisperShare: 0.5, whisperAtMs: 6_000 };
-    expect(noteWait(facts, 8_000)).toEqual({ share: 0.5, leftMs: 3_000 });
-    expect(noteWait(facts, 20_000)).toEqual({ share: 0.5, leftMs: 0 });
+    expect(noteWait(facts, 8_000)).toEqual({ share: 0.7, leftMs: 3_000 });
+    expect(noteWait(facts, 20_000)).toEqual({ share: 0.95, leftMs: 0 });
   });
 
-  test("keeps the estimate when whisper's progress is behind it", () => {
-    expect(noteWait({ ...started, whisperShare: 0.1, whisperAtMs: 3_000 }, 6_000)).toEqual({
-      share: 0.25,
-      leftMs: 15_000,
-    });
+  test("keeps the estimate for the bar when whisper's progress is behind it", () => {
+    expect(noteWait({ ...started, whisperShare: 0.1, whisperAtMs: 3_000 }, 6_000).share).toBe(0.25);
+  });
+
+  test("never makes the time left go up when the estimate passes whisper's share", () => {
+    const facts: NoteFacts = { startedAtMs: 0, expectedMs: 30_000, whisperShare: 0.5, whisperAtMs: 12_000 };
+    const times = [12_000, 14_900, 15_000, 20_000].map((now) => noteWait(facts, now).leftMs ?? 0);
+    expect(times).toEqual([12_000, 9_100, 9_000, 4_000]);
+  });
+
+  test("trusts whisper's pace when the estimate ran out but whisper says much is left", () => {
+    // Whisper told 30% after 9 s, so about 21 s were left then.
+    const facts: NoteFacts = { startedAtMs: 0, expectedMs: 10_000, whisperShare: 0.3, whisperAtMs: 9_000 };
+    expect(noteWait(facts, 11_000)).toEqual({ share: 11 / 30, leftMs: 19_000 });
   });
 
   test("never shows a full bar before the text arrives", () => {

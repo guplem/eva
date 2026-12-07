@@ -12,6 +12,14 @@ describe("web routes", () => {
     expect(await response.text()).toContain('addEventListener("push"');
   });
 
+  test("the icons of the app shortcuts load before the login (#1304)", async () => {
+    for (const name of ["chat", "files", "projects", "cases"]) {
+      const response = await fetch(`${api.url}/shortcut-${name}.png`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/png");
+    }
+  });
+
   test("assistant rules: read with the built-in prompt, save by version, and restore the default after a backup", async () => {
     interface Rules {
       text: string;

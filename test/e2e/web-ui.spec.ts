@@ -6092,8 +6092,17 @@ test("read problems of other computers alone leave no empty Needs you (#1292)", 
     { key: "machine:laptop:windows_search", level: "warn", message: "On laptop: Windows Search failed.", hidden: true },
   ]);
   await page.route("**/api/notifications", (route) => route.fulfill({ json: { entries: [] } }));
+  // A setup step that is left also shows in Needs you, and an earlier test can leave one.
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...setup, progress: [] } });
+  });
   await logIn(page);
+  // Without the wait, the checks below could pass before the steps arrive.
+  const setupRead = page.waitForResponse("**/api/settings/setup");
   await openCenter(page);
+  await setupRead;
   await expect(page.locator(".center-elsewhere summary")).toHaveText("Other computers (1)");
   await expect(page.getByRole("region", { name: "Problems" })).toHaveCount(0);
   await expect(page.getByText("Nothing here.")).toHaveCount(0);

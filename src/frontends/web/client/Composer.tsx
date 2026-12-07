@@ -34,6 +34,7 @@ import { chatKind } from "../../../shared/chat-kind.ts";
 import { api, type ChatBlocker, type ComposerMenuItems, type SessionRecord } from "./api.ts";
 import { messageWithFiles, pastedFiles } from "./attachments.ts";
 import { markdownLink } from "./pasted-link.ts";
+import { pendingFiles } from "./pending-files.ts";
 import {
   answeredModel,
   engineLock,
@@ -394,6 +395,18 @@ export function Composer({
   const mentions = useMentionPicker((kind === "assistant" || inClone) && block === null, box, text, setText, inClone);
   // A file picked during a send that fails would be lost when the box gets its files back.
   const takesFiles = canAttach && block === null && !sending;
+  // The files that wait for this box, such as a share from the Android share menu (#1300).
+  const addFiles = useRef(files.add);
+  addFiles.current = files.add;
+  useEffect(() => {
+    if (draftKey === undefined || !takesFiles) return;
+    const take = (): void => {
+      const waiting = pendingFiles.take(draftKey);
+      if (waiting.length > 0) addFiles.current(waiting);
+    };
+    take();
+    return pendingFiles.subscribe(draftKey, take);
+  }, [draftKey, takesFiles]);
   const replies = shownReplies(suggestions, {
     text,
     files: files.attachments.length,

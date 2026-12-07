@@ -1,0 +1,32 @@
+/**
+ * The files that wait for a message box, by its draft key, such as the files of a share from the Android share menu
+ * (#1300). The box takes them when it can attach files: before the login it does not show yet.
+ */
+export class PendingFiles {
+  private readonly waiting = new Map<string, File[]>();
+  private readonly listeners = new Map<string, Set<() => void>>();
+
+  offer(key: string, files: readonly File[]): void {
+    if (files.length === 0) return;
+    this.waiting.set(key, [...(this.waiting.get(key) ?? []), ...files]);
+    for (const listener of this.listeners.get(key) ?? []) listener();
+  }
+
+  /** The files that wait for the box with this key. They no longer wait. */
+  take(key: string): File[] {
+    const files = this.waiting.get(key) ?? [];
+    this.waiting.delete(key);
+    return files;
+  }
+
+  /** Tells the box of each new offer. Returns the function that stops it. */
+  subscribe(key: string, listener: () => void): () => void {
+    const set = this.listeners.get(key) ?? new Set();
+    set.add(listener);
+    this.listeners.set(key, set);
+    return () => set.delete(listener);
+  }
+}
+
+/** The files of the page that wait for a message box. */
+export const pendingFiles = new PendingFiles();

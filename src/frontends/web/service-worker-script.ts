@@ -6,7 +6,18 @@
  * Eva with the login cookie, so no alert text passes through the browser's push service. Each
  * alert has a number, and the worker keeps the last number that it showed. So two alerts that come
  * close together show twice, and a push that comes after them shows nothing twice.
+ *
+ * It also takes a share from the Android share menu (#1300).
  */
+import {
+  shareAction,
+  shareCache,
+  sharedFilePrefix,
+  sharedIndexUrl,
+  sharedNameHeader,
+  sharedQuery,
+} from "./share-target.ts";
+
 export const serviceWorkerScript = `
 const stateCache = "eva-notifications";
 const lastShownUrl = "/last-shown-alert";
@@ -102,5 +113,48 @@ self.addEventListener("notificationclick", (event) => {
       return open.focus();
     }),
   );
+});
+
+/**
+ * The share target of the manifest (#1300). The worker keeps the shared text and files in a cache, so no file passes
+ * through the core before the person sends it. Then it opens the page, which takes them into the box of a new chat.
+ * A worker answers this post, so the strict login cookie needs no change.
+ */
+async function keepShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll("files").filter((each) => typeof each !== "string");
+    const field = (name) => {
+      const value = form.get(name);
+      return typeof value === "string" ? value : "";
+    };
+    // A share that the page did not take yet gives way to the new one.
+    await caches.delete(${JSON.stringify(shareCache)});
+    const cache = await caches.open(${JSON.stringify(shareCache)});
+    await Promise.all(
+      files.map((file, index) =>
+        cache.put(
+          ${JSON.stringify(sharedFilePrefix)} + String(index),
+          new Response(file, {
+            headers: {
+              "content-type": file.type || "application/octet-stream",
+              ${JSON.stringify(sharedNameHeader)}: encodeURIComponent(file.name),
+            },
+          }),
+        ),
+      ),
+    );
+    const index = { title: field("title"), text: field("text"), url: field("url"), files: files.length };
+    await cache.put(${JSON.stringify(sharedIndexUrl)}, new Response(JSON.stringify(index)));
+  } catch {
+    // A share that the worker cannot read still opens Eva.
+  }
+  return Response.redirect(new URL("/?${sharedQuery}=1", self.location.origin).href, 303);
+}
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "POST" || url.pathname !== ${JSON.stringify(shareAction)}) return;
+  event.respondWith(keepShare(event.request));
 });
 `;

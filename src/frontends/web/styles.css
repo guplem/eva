@@ -4339,3 +4339,84 @@ a.link-chip {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* The Chat names card (#1288). The switch row is as tall as a finger. */
+.chat-names-switch {
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.chat-names-numbers {
+  display: grid;
+  /* min() keeps one column on a narrow phone. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--space-3);
+}
+
+.chat-names-number input {
+  width: 100%;
+}
+
+.chat-names-drawing {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* The columns share the width, so 30 turns fit a phone and a computer alike. */
+.chat-names-turns {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.chat-names-turn {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.chat-names-dot {
+  display: inline-block;
+  width: 100%;
+  max-width: 10px;
+  aspect-ratio: 1;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+/* A read turn is filled, so the state shows by shape, not by colour alone. */
+.chat-names-dot.read {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.chat-names-ask {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+
+.chat-names-ask.on {
+  border-bottom-color: var(--ink);
+}
+
+.chat-names-drawing figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.chat-names-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat-names-key .chat-names-dot {
+  width: 10px;
+}

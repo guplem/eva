@@ -23,6 +23,7 @@ import {
   chatLinks,
   latestContext,
   modelNames,
+  nameLockText,
   taskStatus,
 } from "./chat-details.ts";
 import { effortName } from "./conversation-parts.ts";
@@ -242,6 +243,7 @@ function ChatDetails({ tree, tasks, onChanged, shownId = null, sessions, project
   const root = tree[0];
   const shown = tree.find((session) => session.id === shownId) ?? root;
   const links = chatLinks(tree, sessions);
+  const nameLock = root === undefined ? null : nameLockText(root, shown ?? null);
   return (
     <>
       {root !== undefined && (
@@ -263,6 +265,12 @@ function ChatDetails({ tree, tasks, onChanged, shownId = null, sessions, project
             )}
             <dt>Mode</dt>
             <dd>{chatKindName(chatKind(root), projectType)}</dd>
+            {nameLock !== null && (
+              <>
+                <dt>Name</dt>
+                <dd>{nameLock}</dd>
+              </>
+            )}
             <dt>Answers</dt>
             <dd>
               {tree.reduce((sum, session) => sum + session.turns.length, 0)}

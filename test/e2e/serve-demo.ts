@@ -321,12 +321,8 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, "Goal: the demo summary.");
     return;
   }
-  // A name from the whole chat (#996). The name after the first turn sends no <chat> part.
-  if (
-    request.mode === "model-call" &&
-    request.prompt.startsWith("Name this chat.") &&
-    request.prompt.includes("<chat>")
-  ) {
+  // A name that the person asks for (#996). The demo turns the automatic names off.
+  if (request.mode === "model-call" && request.prompt.startsWith("Name this chat.")) {
     yield* FakeEngine.answer(request, "Kestrel field notes");
     return;
   }
@@ -609,7 +605,13 @@ const demoEngine = Object.assign(engine, {
 const eva = new Eva({
   remoteAccess: demoRemoteAccess,
   paths: homePaths(home),
-  config: { ...defaultConfig, vaultPath: vault, timeZone: "UTC" },
+  // The automatic chat names are off: the tests find each chat by the first line of its first message (#1288).
+  config: {
+    ...defaultConfig,
+    vaultPath: vault,
+    timeZone: "UTC",
+    chatNames: { ...defaultConfig.chatNames, enabled: false },
+  },
   secrets: { localApiToken: demoToken },
   engines: [demoEngine],
   runner: demoRunner,

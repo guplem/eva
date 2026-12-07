@@ -210,3 +210,15 @@ export function partIcon(part: ContextPart): IconName {
   if (part.group === "skills") return "command";
   return part.text === null && part.source === null ? "lock" : "file";
 }
+
+type NameLock = Pick<SessionRecord, "parentId" | "titleByHand" | "forkNameByHand">;
+
+/**
+ * The line of Chat info that says why Eva keeps a name (#1288), or null when Eva names the chat and the branch on
+ * screen. The fork on screen comes first: its name is the one that the person reads in the header.
+ */
+export function nameLockText(root: NameLock, shown: NameLock | null): string | null {
+  const tail = "so Eva keeps the name. Rename automatically lets her name it again.";
+  if (shown?.forkNameByHand === true && shown.parentId !== null) return `You named this fork by hand, ${tail}`;
+  return root.titleByHand ? `You named this chat by hand, ${tail}` : null;
+}

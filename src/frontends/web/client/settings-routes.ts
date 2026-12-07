@@ -353,7 +353,12 @@ export const searchEntries: readonly SearchEntry[] = [
     title: "Language and formats",
     words: "answer language units metric imperial clock 12h 24h am pm week start monday sunday",
   },
-  { item: "chat-names", section: "personalize", title: "Chat names", words: "rules title rename" },
+  {
+    item: "chat-names",
+    section: "personalize",
+    title: "Chat names",
+    words: "rules title rename automatic model fast every turns sample share first earlier names lock",
+  },
   {
     item: "widgets",
     section: "personalize",
@@ -488,7 +493,7 @@ export const settingPlaces: readonly SettingPlace[] = [
   { title: "pi models", home: "vault", keys: ["engines.pi.models"], link: { section: "engines", item: "pi" } },
   { title: "Google account", home: "vault", keys: ["google.email"], link: { section: "connections", item: "google" } },
   { title: "Eva's rules", home: "vault", keys: [], link: { section: "personalize", item: "assistant-rules" } },
-  { title: "Chat names", home: "vault", keys: [], link: { section: "personalize", item: "chat-names" } },
+  { title: "Chat names", home: "vault", keys: ["chatNames"], link: { section: "personalize", item: "chat-names" } },
   {
     title: "Message box menu",
     home: "vault",

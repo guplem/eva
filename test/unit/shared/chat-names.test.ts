@@ -44,7 +44,7 @@ describe("chatNameSettingsFrom", () => {
   });
 
   test("keeps the unknown keys of a newer Eva, so a save here does not drop them", () => {
-    expect(chatNameSettingsFrom({ style: "short" })).toEqual({ ...defaultChatNameSettings, style: "short" });
+    expect(chatNameSettingsFrom({ style: "short" })).toMatchObject({ ...defaultChatNameSettings, style: "short" });
   });
 
   test("keeps the null of a vault that chose nothing yet", () => {

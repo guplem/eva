@@ -22,6 +22,7 @@ import {
   withVaultSettings,
 } from "../../../../src/core/settings/settings.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
+import { defaultChatNameSettings } from "../../../../src/shared/chat-names.ts";
 
 let root: string;
 let paths: HomePaths;
@@ -535,6 +536,37 @@ describe("the read aloud settings (#1252)", () => {
 
   test("a change refuses a speed out of range", () => {
     expect(() => changeSettings(paths, { readAloud: { speed: 5 } })).toThrow();
+  });
+});
+
+describe("the chat name settings (#1288)", () => {
+  test("the vault holds them, and a vault that chose nothing has no choice yet", () => {
+    expect(defaultConfig.chatNames).toEqual({ ...defaultChatNameSettings });
+    expect(defaultConfig.chatNames.enabled).toBeNull();
+    expect(isSharedSettingKey("chatNames.everyTurns")).toBe(true);
+  });
+
+  test("a save writes them to the vault, and a load reads them back", () => {
+    const chatNames = { ...defaultChatNameSettings, enabled: true, model: "sonnet" as const, everyTurns: 5 };
+    saveSettings(paths, { ...defaultConfig, vaultPath: vault, chatNames });
+    expect(readJson(vaultSettingsPath(vault))["chatNames"]).toEqual(chatNames);
+    expect(loadSettings(paths).config.chatNames).toEqual(chatNames);
+  });
+
+  test("a bad value keeps the other vault settings, and Eva reads what she can of it", () => {
+    saveConfig(paths, { ...defaultConfig, vaultPath: vault });
+    writeFileSync(
+      vaultSettingsPath(vault),
+      JSON.stringify({ language: "Spanish", chatNames: { everyTurns: -3, lastTurns: 4, model: "gpt" } }),
+    );
+    const loaded = loadSettings(paths);
+    expect(loaded.problem).toBeNull();
+    expect(loaded.config.language).toBe("Spanish");
+    expect(loaded.config.chatNames).toEqual({ ...defaultChatNameSettings, lastTurns: 4 });
+  });
+
+  test("a change refuses a share over 100%", () => {
+    expect(() => changeSettings(paths, { chatNames: { samplePercent: 150 } })).toThrow();
   });
 });
 

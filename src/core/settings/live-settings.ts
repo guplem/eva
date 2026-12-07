@@ -63,6 +63,8 @@ const liveSettingKeys: readonly string[] = [
   "chatSuggestions",
   // The web app reads them at each open of a chat.
   "readAloud",
+  // The next chat name reads them.
+  "chatNames",
   // A new chat reads them at its first turn, and the web app with the status.
   "language",
   "units",

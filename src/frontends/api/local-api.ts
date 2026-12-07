@@ -110,6 +110,11 @@ const messageSchema = z.object({
 });
 /** About 20 minutes of the page's Opus recording: more than any voice note needs. */
 const maxVoiceNoteBytes = 25 * 1024 * 1024;
+/** The id that the page gives a voice note to follow its progress, or null. A strange id follows nothing. */
+function voiceNoteId(url: URL): string | null {
+  const id = url.searchParams.get("note");
+  return id !== null && /^[\w-]{1,64}$/.test(id) ? id : null;
+}
 /** Above the 20 MB that Telegram lets Eva download, so the web chat takes at least what Telegram takes. */
 const maxReceivedFileBytes = 25 * 1024 * 1024;
 /** A part of read aloud: its text, and the voice that the card names or the language of the part. */
@@ -1244,7 +1249,12 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     // The audio stays in memory and in the transcriber's own temporary folder (lesson 123).
     const audio = new Uint8Array(await request.arrayBuffer());
     if (audio.byteLength > maxVoiceNoteBytes) return json({ error: "The voice note is too long." }, 413);
-    return json({ text: await eva.transcribeVoiceNote(audio) });
+    return json({ text: await eva.transcribeVoiceNote(audio, voiceNoteId(url)) });
+  }
+  // The page reads how far its note is each second, while the request above waits for the text (#1303).
+  if (method === "GET" && url.pathname === "/api/transcribe/progress") {
+    const noteId = voiceNoteId(url);
+    return json({ wait: noteId === null ? null : eva.voiceNoteWait(noteId) });
   }
   if (method === "POST" && url.pathname === "/api/files/received") {
     // The body is the file as it is, like a voice note: no multipart form to parse.

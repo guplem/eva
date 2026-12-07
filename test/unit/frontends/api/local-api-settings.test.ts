@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Eva } from "../../../../src/core/eva.ts";
 import { defaultConfig, homePaths, loadSecrets } from "../../../../src/core/settings/home.ts";
 import { startLocalApi } from "../../../../src/frontends/api/local-api.ts";
-import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
+import { systemProcessRunner, type ProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
 import { defaultChatNameRules } from "../../../../src/core/sessions/chat-namer.ts";
 import { fakeGh } from "../../../support/fake-gh.ts";
@@ -622,8 +622,11 @@ describe("voice notes", () => {
     expect((await json<{ code: string }>(response)).code).toBe("voice_unavailable");
   });
 
-  test("the page's recording becomes text on this machine", async () => {
-    const decoded: string[] = [];
+  /** An Eva with voice notes on, whose programs answer through `run`. */
+  function listeningEva(run: ProcessRunner["run"]): {
+    url: string;
+    stop: () => void;
+  } {
     // Voice notes are on only when the model and both programs are files that exist.
     const [modelPath, ffmpegExecutable, whisperExecutable] = ["model.bin", "ffmpeg", "whisper-cli"].map((name) => {
       const path = join(home, "voice-files", name);
@@ -642,13 +645,7 @@ describe("voice notes", () => {
       config: { ...defaultConfig, vaultPath: null, voice },
       secrets: {},
       engines: [new FakeEngine()],
-      runner: {
-        run: (command) => {
-          if (command[0] === voice.ffmpegExecutable) decoded.push(command[command.indexOf("-i") + 1] ?? "");
-          const stdout = command[0] === voice.whisperExecutable ? " [BLANK_AUDIO] Hello Eva \n" : "";
-          return Promise.resolve({ exitCode: 0, stdout, stderr: "" });
-        },
-      },
+      runner: { run },
       processEnvironment: gitEnvironment,
       now: () => new Date("2026-10-14T10:30:00Z"),
       basePrompt: "Base.",
@@ -660,26 +657,77 @@ describe("voice notes", () => {
       extraHosts: [],
       allowedTailscaleIdentities: [],
     });
+    return {
+      url: listeningApi.url,
+      stop: () => {
+        listeningApi.stop();
+        listening.stop();
+      },
+    };
+  }
+
+  test("the page's recording becomes text on this machine", async () => {
+    const decoded: string[] = [];
+    const listening = listeningEva((command) => {
+      if (command[0]?.endsWith("ffmpeg") === true) decoded.push(command[command.indexOf("-i") + 1] ?? "");
+      const stdout = command[0]?.endsWith("whisper-cli") === true ? " [BLANK_AUDIO] Hello Eva \n" : "";
+      return Promise.resolve({ exitCode: 0, stdout, stderr: "" });
+    });
     try {
       expect(
-        (await json<{ voiceNotes: boolean }>(await fetch(`${listeningApi.url}/api/status`, { headers: headers() })))
+        (await json<{ voiceNotes: boolean }>(await fetch(`${listening.url}/api/status`, { headers: headers() })))
           .voiceNotes,
       ).toBe(true);
-      const response = await fetch(`${listeningApi.url}/api/transcribe`, {
+      const response = await fetch(`${listening.url}/api/transcribe`, {
         method: "POST",
         headers: headers({ "content-type": "audio/webm" }),
         body: new Uint8Array([1, 2, 3]),
       });
       expect(await json<unknown>(response)).toEqual({ text: "Hello Eva" });
       expect(decoded).toHaveLength(1);
-      const tooLong = await fetch(`${listeningApi.url}/api/transcribe`, {
+      const tooLong = await fetch(`${listening.url}/api/transcribe`, {
         method: "POST",
         headers: headers({ "content-type": "audio/webm" }),
         body: new Uint8Array(26 * 1024 * 1024),
       });
       expect(tooLong.status).toBe(413);
     } finally {
-      listeningApi.stop();
+      listening.stop();
+    }
+  });
+
+  test("the page reads the progress of its note while whisper runs (#1303)", async () => {
+    let release = (): void => undefined;
+    const whisperWaits = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const listening = listeningEva(async (command, options) => {
+      if (command[0]?.endsWith("whisper-cli") !== true) return { exitCode: 0, stdout: "", stderr: "" };
+      options.onErrorLine?.("whisper_print_progress_callback: progress =  40%");
+      await whisperWaits;
+      return { exitCode: 0, stdout: "Hello", stderr: "" };
+    });
+    const progress = async (note: string): Promise<unknown> =>
+      json<unknown>(await fetch(`${listening.url}/api/transcribe/progress?note=${note}`, { headers: headers() }));
+    try {
+      const text = fetch(`${listening.url}/api/transcribe?note=n1`, {
+        method: "POST",
+        headers: headers({ "content-type": "audio/webm" }),
+        body: new Uint8Array([1, 2, 3]),
+      });
+      let wait: unknown = null;
+      for (let tries = 0; tries < 100 && !JSON.stringify(wait).includes("0.4"); tries += 1) {
+        wait = await progress("n1");
+        await Bun.sleep(10);
+      }
+      // The test clock stands still, so the time left is 0.
+      expect(wait).toEqual({ wait: { share: 0.4, leftMs: 0 } });
+      expect(await progress("another-note")).toEqual({ wait: null });
+      release();
+      expect(await json<unknown>(await text)).toEqual({ text: "Hello" });
+      expect(await progress("n1")).toEqual({ wait: null });
+    } finally {
+      release();
       listening.stop();
     }
   });

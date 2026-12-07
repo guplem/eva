@@ -6087,6 +6087,20 @@ test("a read problem of another computer waits folded under Other computers (#12
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
+test("read problems of other computers alone leave no empty Needs you (#1292)", async ({ page }) => {
+  await routeProblems(page, [
+    { key: "machine:laptop:windows_search", level: "warn", message: "On laptop: Windows Search failed.", hidden: true },
+  ]);
+  await page.route("**/api/notifications", (route) => route.fulfill({ json: { entries: [] } }));
+  await logIn(page);
+  await openCenter(page);
+  await expect(page.locator(".center-elsewhere summary")).toHaveText("Other computers (1)");
+  await expect(page.getByRole("region", { name: "Problems" })).toHaveCount(0);
+  await expect(page.getByText("Nothing here.")).toHaveCount(0);
+  // A status read can still be in the route when the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("a mark as read that fails brings the problem back as unread and says why", async ({ page }) => {
   await routeProblems(page, [{ key: "update", level: "warn", message: "Eva could not check for updates." }]);
   await page.route("**/api/problems/hide", (route) =>

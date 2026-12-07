@@ -149,6 +149,8 @@ interface ComposerProps {
   readonly draftKey?: string;
   /** The replies that Eva suggests (#1127). The empty box offers the first, and Tab or a tap puts it in the box. */
   readonly suggestions?: readonly string[];
+  /** The key of the files that wait for this box, such as a share from the Android share menu (#1300). */
+  readonly filesKey?: string | undefined;
   /** A bar that stays above the box, such as the pinned page on a phone (#1130). */
   readonly above?: ReactNode;
 }
@@ -165,6 +167,7 @@ export function Composer({
   placeholder = composerPlaceholder(null),
   draftKey,
   suggestions = noSuggestions,
+  filesKey,
   above,
 }: ComposerProps): ReactElement {
   // A chat that goes on from a summary starts with it, so the person reads it before it goes (issue 522).
@@ -395,18 +398,18 @@ export function Composer({
   const mentions = useMentionPicker((kind === "assistant" || inClone) && block === null, box, text, setText, inClone);
   // A file picked during a send that fails would be lost when the box gets its files back.
   const takesFiles = canAttach && block === null && !sending;
-  // The files that wait for this box, such as a share from the Android share menu (#1300).
+  // A ref, so a new render does not subscribe again.
   const addFiles = useRef(files.add);
   addFiles.current = files.add;
   useEffect(() => {
-    if (draftKey === undefined || !takesFiles) return;
+    if (filesKey === undefined || !takesFiles) return;
     const take = (): void => {
-      const waiting = pendingFiles.take(draftKey);
+      const waiting = pendingFiles.take(filesKey);
       if (waiting.length > 0) addFiles.current(waiting);
     };
     take();
-    return pendingFiles.subscribe(draftKey, take);
-  }, [draftKey, takesFiles]);
+    return pendingFiles.subscribe(filesKey, take);
+  }, [filesKey, takesFiles]);
   const replies = shownReplies(suggestions, {
     text,
     files: files.attachments.length,

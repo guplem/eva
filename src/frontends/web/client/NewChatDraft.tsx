@@ -16,7 +16,7 @@ import { outbox } from "./page-outbox.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
 import { goTo } from "./back-layers.ts";
 import { withFixRequest, withProjectMention } from "./mentions.ts";
-import { fillNewChat, newChatTextKey, takeShareIntoNewChat } from "./new-chat-text.ts";
+import { fillNewChat, newChatTextKey, sharedFilesKey, takeShareIntoNewChat } from "./new-chat-text.ts";
 import type { WidgetFrames } from "./WidgetGrid.tsx";
 import type { NavVisorState } from "./nav-visor.ts";
 import { Icon } from "./icons.tsx";
@@ -114,10 +114,12 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
     };
   }, [showError]);
 
-  // Only this page takes a share (#1300): the home page's box would lose the files when the page opens New chat.
+  // Only this page takes a share (#1300): the home page's box would lose the files when the page opens New chat. The
+  // share waits until the box shows and can attach, so a setup step that blocks the box does not lose its files.
+  const takesShare = page.kind === "new-chat" && blocker === null && defaults !== null;
   useEffect(() => {
-    if (page.kind === "new-chat") takeShareIntoNewChat();
-  }, [page.kind]);
+    if (takesShare) takeShareIntoNewChat();
+  }, [takesShare]);
 
   const shown =
     defaults === null
@@ -245,6 +247,7 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
               voiceNotes={voiceNotes}
               // A switch to another page, or to another device, must not lose the first message (issue 652).
               draftKey={newChatTextKey}
+              filesKey={page.kind === "new-chat" ? sharedFilesKey : undefined}
             />
           )}
         </section>

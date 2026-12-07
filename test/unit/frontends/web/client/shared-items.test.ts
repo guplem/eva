@@ -47,6 +47,7 @@ function fakeCaches(entries: Map<string, Response>): ShareCaches & { readonly de
       deleted.push(name);
       return Promise.resolve(true);
     },
+    has: (name) => Promise.resolve(name === shareCache && entries.size > 0),
     open: (name) =>
       Promise.resolve({
         match: (url: string) => Promise.resolve(name === shareCache ? entries.get(url)?.clone() : undefined),
@@ -139,15 +140,19 @@ describe("takeShare (#1300)", () => {
     expect(texts).toEqual(["Look at this"]);
   });
 
-  test("a share of only files fills no text, and no share does nothing", async () => {
-    const texts: string[] = [];
+  test("a share of only files fills no text, and no share needs no read of the unsent texts", async () => {
+    const steps: string[] = [];
     const taker = {
-      sync: () => Promise.resolve(),
-      fillText: (text: string) => texts.push(text),
+      sync: () => {
+        steps.push("sync");
+        return Promise.resolve();
+      },
+      fillText: (text: string) => steps.push(`text: ${text}`),
       offerFiles: () => undefined,
     };
-    await takeShare({ ...taker, caches: fakeCaches(new Map([[sharedIndexUrl, index(0)]])) });
     await takeShare({ ...taker, caches: fakeCaches(new Map()) });
-    expect(texts).toEqual([]);
+    expect(steps).toEqual([]);
+    await takeShare({ ...taker, caches: fakeCaches(new Map([[sharedIndexUrl, index(0)]])) });
+    expect(steps).toEqual(["sync"]);
   });
 });

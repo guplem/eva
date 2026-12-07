@@ -26,6 +26,7 @@ export function sharedText(parts: SharedParts): string {
 export interface ShareCaches {
   open(name: string): Promise<Pick<Cache, "match">>;
   delete(name: string): Promise<boolean>;
+  has(name: string): Promise<boolean>;
 }
 
 export interface SharedItems {
@@ -85,6 +86,8 @@ export async function takeShare(taker: ShareTaker): Promise<void> {
   if (taking) return;
   taking = true;
   try {
+    // Most opens of New chat have no share, and need no read of the unsent texts.
+    if (!(await taker.caches.has(shareCache))) return;
     // A failed read keeps the copy of the tab, as at each sync.
     await taker.sync().catch(() => undefined);
     const items = await takeSharedItems(taker.caches);

@@ -18,6 +18,9 @@ import { textAfterTyped } from "./widget-asks.ts";
 /** The key of the unsent text of a new chat, which has no chat yet. A chat id never takes it. */
 export const newChatTextKey = "new-chat";
 
+/** The key of the shared files that wait for the box of the New chat page. The home page's box never takes them. */
+export const sharedFilesKey = "shared";
+
 /**
  * Changes the unsent text of a new chat and opens the page at `address`: the New chat page by default. A widget
  * gives the home page, where it shows. `source` names who wrote the new text, such as a widget, and the box shows it.
@@ -61,7 +64,7 @@ export function takeShareIntoNewChat(): void {
       fillNewChat((typed) => textAfterTyped(typed, text), "another app");
     },
     offerFiles: (files) => {
-      pendingFiles.offer(newChatTextKey, files);
+      pendingFiles.offer(sharedFilesKey, files);
     },
   });
 }

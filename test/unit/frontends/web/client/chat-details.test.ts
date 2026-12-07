@@ -348,9 +348,9 @@ describe("contextIsFull", () => {
 
 describe("the name lock in Chat info (#1288)", () => {
   const record = { parentId: null, titleByHand: false, forkNameByHand: false };
-  test("a chat named by hand says that Eva keeps its name", () => {
+  test("a locked chat says that Eva keeps its name, and not why: a schedule or a continued chat locks it too", () => {
     expect(nameLockText({ ...record, titleByHand: true }, null)).toBe(
-      "You named this chat by hand, so Eva keeps the name. Rename automatically lets her name it again.",
+      "Eva keeps the name of this chat. Rename automatically lets her name it again.",
     );
   });
 

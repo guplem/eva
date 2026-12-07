@@ -220,5 +220,6 @@ type NameLock = Pick<SessionRecord, "parentId" | "titleByHand" | "forkNameByHand
 export function nameLockText(root: NameLock, shown: NameLock | null): string | null {
   const tail = "so Eva keeps the name. Rename automatically lets her name it again.";
   if (shown?.forkNameByHand === true && shown.parentId !== null) return `You named this fork by hand, ${tail}`;
-  return root.titleByHand ? `You named this chat by hand, ${tail}` : null;
+  // A schedule run, a continued chat and an old chat are locked too, so the line does not say "by hand".
+  return root.titleByHand ? "Eva keeps the name of this chat. Rename automatically lets her name it again." : null;
 }

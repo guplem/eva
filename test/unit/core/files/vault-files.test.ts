@@ -17,7 +17,6 @@ import {
   cleanScratch,
   isClonePath,
   OfferStore,
-  receivedFileNote,
   resolveSendableFile,
   saveReceivedFile,
   scratchFolders,
@@ -247,12 +246,6 @@ describe("received files and the scratch cleanup", () => {
     const saved = saveReceivedFile(vault, `${"𠀀".repeat(100)}.jpeg`, new Uint8Array([5]));
     expect(saved).toMatch(/^\.eva\/scratch\/received\/(𠀀)+-[0-9a-f]{12}\.jpeg$/u);
     expect(existsSync(join(vault, saved))).toBe(true);
-  });
-
-  test("the note tells the agent where a received file is", () => {
-    expect(receivedFileNote(".eva/scratch/received/a-1.jpg")).toBe(
-      "[The person sent a file, saved as .eva/scratch/received/a-1.jpg]",
-    );
   });
 
   test("files older than a week are removed, newer ones stay", () => {

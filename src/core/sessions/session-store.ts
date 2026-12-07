@@ -7,7 +7,7 @@ import { copyFileSync } from "node:fs";
 import { z } from "zod";
 import { effortLevels, modelAliases } from "../../shared/engine-port.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
-import { defaultChatTitle, firstLineTitle, keptEarlierNames } from "../../shared/chat-names.ts";
+import { cutTitle, defaultChatTitle, firstLineTitle, keptEarlierNames } from "../../shared/chat-names.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { ProjectReport } from "../../shared/project-report.ts";
 import { stepKinds } from "../../shared/turn-steps.ts";
@@ -216,7 +216,9 @@ function titleLockOf(session: {
   if (session.parentId !== null) return false;
   const [first] = session.turns;
   if (first === undefined || session.title === defaultChatTitle) return false;
-  return session.title.replace(/\s+/g, " ").trim() !== firstLineTitle(first.userText);
+  // Before #1288, the title kept the spaces of the first line, and the cut came before any collapse.
+  const oldTitle = cutTitle(first.userText.split("\n")[0]?.trim() ?? "");
+  return session.title !== oldTitle && session.title.replace(/\s+/g, " ").trim() !== firstLineTitle(first.userText);
 }
 
 export type SessionRecord = z.infer<typeof sessionSchema>;

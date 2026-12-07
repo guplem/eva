@@ -365,6 +365,13 @@ describe("SessionStore", () => {
       expect(lockOf({ title: "Plan the trip", turns: [turn] })?.titleByHand).toBe(false);
     });
 
+    test("a long first line that the old cut kept with its spaces is not locked", () => {
+      const line = `Plan  the trip ${"to Rome ".repeat(10)}`;
+      const long = { ...turn, userText: line };
+      const oldTitle = `${Array.from(line.trim()).slice(0, 59).join("")}…`;
+      expect(lockOf({ title: oldTitle, turns: [long] })?.titleByHand).toBe(false);
+    });
+
     test("a chat with no turn, or with the default title, is not locked", () => {
       expect(lockOf({ title: "New chat", turns: [turn] })?.titleByHand).toBe(false);
       expect(lockOf({ title: "Anything", turns: [] })?.titleByHand).toBe(false);

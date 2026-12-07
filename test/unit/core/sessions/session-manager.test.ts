@@ -843,6 +843,7 @@ describe("chat names (issues 50 and 1288)", () => {
     await manager.send(rootId, "Plan a trip to Rome");
     await namer.answer("Rome trip");
     const fork = manager.fork(rootId, manager.get(rootId).turns[0]?.lastMessageId ?? "");
+    expect(fork).toMatchObject({ forkName: null, forkNameByHand: false, autoNames: [] });
     await manager.send(fork.id, "By train");
     expect(namer.asked[1]).toMatchObject({ currentName: null, earlierNames: [] });
     expect(namer.asked[1]?.turns).toHaveLength(2);
@@ -856,6 +857,51 @@ describe("chat names (issues 50 and 1288)", () => {
     expect(namer.asked).toHaveLength(2);
     manager.nameForkAutomatically(fork.id, "Train trip");
     expect(manager.get(fork.id).forkNameByHand).toBe(false);
+  });
+
+  test("a failed turn does not count, so the first answer still asks for a name", async () => {
+    const namer = handNamer(10);
+    const engine = new FakeEngine((request, turnNumber) =>
+      turnNumber === 1 ? [{ kind: "turn_failed", reason: "boom" }] : FakeEngine.answer(request, "ok"),
+    );
+    const manager = createManager(engine, { chatNaming: namer });
+    const sessionId = newAssistantSession(manager);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    expect(namer.asked).toEqual([]);
+    await manager.send(sessionId, "Again");
+    expect(namer.asked).toHaveLength(1);
+  });
+
+  test("a fork that becomes the chat while the model thinks takes the name as its title", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const rootId = newAssistantSession(manager);
+    await manager.send(rootId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    const fork = manager.fork(rootId, manager.get(rootId).turns[0]?.lastMessageId ?? "");
+    await manager.send(fork.id, "By train");
+    expect(manager.deleteBranch(rootId).heirId).toBe(fork.id);
+    await namer.answer("Rome by train");
+    expect(manager.get(fork.id)).toMatchObject({ parentId: null, title: "Rome by train", forkName: null });
+  });
+
+  test("a fork name of the first branch stays out of the earlier names of its title", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const rootId = newAssistantSession(manager);
+    await manager.send(rootId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    manager.nameForkAutomatically(rootId, "By plane");
+    expect(manager.get(rootId).autoNames).toEqual(["Rome trip"]);
+  });
+
+  test("with the names off, the first line still names the chat, and no model call runs", async () => {
+    const namer = { ...handNamer(), namesAfter: () => false };
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const sessionId = newAssistantSession(manager);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    expect(manager.get(sessionId).title).toBe("Plan a trip to Rome");
+    expect(namer.asked).toEqual([]);
   });
 
   test("a schedule's title and a continued chat's title are locked from the start", async () => {
@@ -1977,6 +2023,9 @@ describe("chats that move to another clone (issue 523)", () => {
 
     const moved = manager.createMovedBranch(parentId, point, { startFolder: "/clones/clone-1", clone: "clone-1" });
     expect(moved).toMatchObject({
+      titleByHand: parent.titleByHand,
+      autoNames: parent.autoNames,
+      forkNameByHand: false,
       parentId: null,
       forkAtMessageId: null,
       startFolder: "/clones/clone-1",
@@ -2190,6 +2239,8 @@ describe("delete one branch (issue 647)", () => {
     expect(manager.deleteBranch(root.id)).toEqual({ deleted: [root.id], heirId: first.id });
     const heir = manager.get(first.id);
     expect(heir).toMatchObject({ parentId: null, forkAtMessageId: null, title: "Trip plans", archived: true });
+    // The heir takes the chat's name, with its lock, and not the name of the old fork.
+    expect(heir).toMatchObject({ titleByHand: true, autoNames: [], forkName: null });
     expect(heir.turns.map((turn) => turn.userText)).toEqual(["one", "two", "first fork"]);
     expect(heir.turns.map((turn) => turn.ranIn)).toEqual([
       { sessionId: root.id, turnIndex: 0, engineSessionId: root.engineSessionId },

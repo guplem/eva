@@ -100,7 +100,11 @@ export type EngineEventPayload =
    * The chat has a new title; front ends show it, and Telegram renames the chat's topic.
    * `automatic`: a model named the chat, not the person (issue 50). An older event has no field.
    */
-  | { readonly kind: "session_renamed"; readonly title: string; readonly automatic?: true }
+  /**
+   * `automatic`: the person did not choose the name. `firstLine`: the name is the first line of the first
+   * message (#1288), so a topic that already has a name keeps it.
+   */
+  | { readonly kind: "session_renamed"; readonly title: string; readonly automatic?: true; readonly firstLine?: true }
   /** The person gave a fork its own name (issue 637). Only the web app shows it. */
   | { readonly kind: "fork_named"; readonly name: string }
   /** The person pinned a saved page beside the chat, or unpinned it: `path` is null (#1130). Only the web app shows it. */

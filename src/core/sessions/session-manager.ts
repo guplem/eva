@@ -509,7 +509,9 @@ export class SessionManager {
       ...session,
       forkName: cleaned,
       forkNameByHand: source === "by hand",
-      autoNames: source === "by hand" ? session.autoNames : withName(session.autoNames, cleaned),
+      // The first branch keeps its earlier names for its title, so its own fork names stay out of them.
+      autoNames:
+        source === "by hand" || session.parentId === null ? session.autoNames : withName(session.autoNames, cleaned),
     };
     this.options.store.save(updated);
     this.emit(session.id, { kind: "fork_named", name: cleaned });
@@ -611,7 +613,12 @@ export class SessionManager {
     this.options.store.save(updated);
     // Lesson 125: only a topic that Eva opened follows a name that the person did not choose.
     const automatic = source === "automatic" || source === "first line";
-    this.emit(session.id, { kind: "session_renamed", title: cleaned, ...(automatic ? { automatic: true } : {}) });
+    this.emit(session.id, {
+      kind: "session_renamed",
+      title: cleaned,
+      ...(automatic ? { automatic: true } : {}),
+      ...(source === "first line" ? { firstLine: true } : {}),
+    });
     return updated;
   }
 
@@ -626,7 +633,8 @@ export class SessionManager {
     const fork = session.parentId !== null;
     if (fork ? session.forkNameByHand : session.titleByHand) return;
     const turns = this.branchTurns(sessionId);
-    if (!naming.namesAfter(turns.length)) return;
+    // A failed turn has no answer to name, so it does not move the next name further away.
+    if (!naming.namesAfter(turns.filter((turn) => turn.failure === null).length)) return;
     void naming
       .name({
         engine: session.engine,
@@ -638,11 +646,12 @@ export class SessionManager {
       .then((name) => {
         const current = this.options.store.get(sessionId);
         if (name === null || current === undefined) return;
-        // The person may give a name while the model thinks.
-        if (fork ? current.forkNameByHand : current.titleByHand) return;
+        // While the model thinks, the person may give a name, or a deleted parent may make the fork the chat.
+        const nowFork = current.parentId !== null;
+        if (nowFork ? current.forkNameByHand : current.titleByHand) return;
         const cleaned = cleanName(name, this.options.redactor);
-        if (cleaned.length === 0 || cleaned === (fork ? current.forkName : current.title)) return;
-        if (fork) this.setForkName(current, cleaned, "automatic");
+        if (cleaned.length === 0 || cleaned === (nowFork ? current.forkName : current.title)) return;
+        if (nowFork) this.setForkName(current, cleaned, "automatic");
         else this.retitle(current, cleaned, "automatic");
       })
       .catch(() => undefined);

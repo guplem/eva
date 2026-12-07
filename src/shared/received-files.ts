@@ -53,3 +53,10 @@ export function receivedVaultPath(path: string): string | null {
   const start = slashed.toLowerCase().lastIndexOf("/.eva/scratch/");
   return start === -1 ? null : slashed.slice(start + 1);
 }
+
+/** The words of a message for one line, such as a title: the name of each sent file when it has no words. */
+export function shownWords(message: string): string {
+  const { text, files } = splitReceivedFiles(message);
+  if (text.trim() !== "" || files.length === 0) return text;
+  return files.map((path) => path.split(/[/\\]/).at(-1) ?? path).join(", ");
+}

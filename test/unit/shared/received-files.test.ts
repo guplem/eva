@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { receivedFileNote, receivedVaultPath, splitReceivedFiles } from "../../../src/shared/received-files.ts";
+import {
+  receivedFileNote,
+  receivedVaultPath,
+  shownWords,
+  splitReceivedFiles,
+} from "../../../src/shared/received-files.ts";
 
 describe("receivedFileNote", () => {
   test("the note tells the agent where a received file is", () => {
@@ -71,5 +76,16 @@ describe("receivedVaultPath", () => {
   test("a path in a clone is not a vault path", () => {
     expect(receivedVaultPath(".mentions/a-1.jpg")).toBeNull();
     expect(receivedVaultPath("/elsewhere/a-1.jpg")).toBeNull();
+  });
+});
+
+describe("shownWords", () => {
+  test("gives the person's words, or the name of each file when the message has none", () => {
+    const note = receivedFileNote(".eva/scratch/received/a-1.jpg");
+    expect(shownWords(`Look\n\n${note}`)).toBe("Look");
+    expect(shownWords(`${note}\n${receivedFileNote("C:\\vault\\.eva\\scratch\\received\\p\\b-2.pdf", true)}`)).toBe(
+      "a-1.jpg, b-2.pdf",
+    );
+    expect(shownWords("hi")).toBe("hi");
   });
 });

@@ -2156,12 +2156,6 @@ a.page-action {
   height: 18px;
 }
 
-.file-chips .files-download {
-  min-width: 0;
-  align-items: flex-start;
-  max-width: 100%;
-}
-
 /* The files of a message (#1302): a small image, or a chip with the type and the name. */
 .file-chips {
   list-style: none;
@@ -2175,6 +2169,12 @@ a.page-action {
 
 .file-chips > li {
   min-width: 0;
+  max-width: 100%;
+}
+
+.file-chips .files-download {
+  min-width: 0;
+  align-items: flex-start;
   max-width: 100%;
 }
 

@@ -11,9 +11,15 @@ import { isTextField } from "./keyboard-watch.ts";
 import { askFocus, clearTextSource, noteFill } from "./text-sources.ts";
 import { filledText } from "./new-chat.ts";
 import { isTouchScreen } from "./touch-focus.ts";
+import { pendingFiles } from "./pending-files.ts";
+import { takeShare } from "./shared-items.ts";
+import { textAfterTyped } from "./widget-asks.ts";
 
 /** The key of the unsent text of a new chat, which has no chat yet. A chat id never takes it. */
 export const newChatTextKey = "new-chat";
+
+/** The key of the shared files that wait for the box of the New chat page. The home page's box never takes them. */
+export const sharedFilesKey = "shared";
 
 /**
  * Changes the unsent text of a new chat and opens the page at `address`: the New chat page by default. A widget
@@ -42,4 +48,23 @@ export function fillSuggestion(draftKey: string, text: string, summary: string |
   unsentTexts.set(draftKey, filledText(unsentTexts.find(draftKey), summary, text));
   if (takesFocus) askFocus(draftKey);
   else clearTextSource(draftKey);
+}
+
+/**
+ * Puts a share from the Android share menu in the box of a new chat (#1300). The text goes after the typed text, and
+ * its chip says that it comes from another app, so a share that the person did not make shows as such. Eva sends
+ * nothing. A page without the browser's caches, such as one over plain HTTP, has no share.
+ */
+export function takeShareIntoNewChat(): void {
+  if (typeof caches === "undefined") return;
+  void takeShare({
+    caches,
+    sync: () => unsentTexts.sync(),
+    fillText: (text) => {
+      fillNewChat((typed) => textAfterTyped(typed, text), "another app");
+    },
+    offerFiles: (files) => {
+      pendingFiles.offer(sharedFilesKey, files);
+    },
+  });
 }

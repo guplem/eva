@@ -10,6 +10,14 @@ test.beforeEach(() => {
   test.skip(test.info().project.name !== "phone");
 });
 
+// Every test of the demo server shares the unsent text of a new chat, so it is empty again, also after a failure.
+test.afterEach(async ({ page }) => {
+  const { revision } = (await (await page.request.get("/api/unsent-texts")).json()) as { revision: number };
+  await page.request.put("/api/unsent-texts/new-chat", {
+    data: { text: "", keepEmpty: false, writer: "share-test", base: revision },
+  });
+});
+
 /** The unsent text of a new chat that Eva keeps. Every device and every test of the demo server shares it. */
 async function storedNewChatText(page: Page): Promise<string> {
   const stored = (await (await page.request.get("/api/unsent-texts")).json()) as {
@@ -75,5 +83,4 @@ test("a share opens a new chat with its text and its files in the message box", 
   await expect(box).toHaveValue("Typed before\n\nExample\nLook at this\nhttps://example.com/a");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);
   expect(await page.evaluate(() => caches.has("eva-share"))).toBe(false);
-  await emptyNewChat(page);
 });

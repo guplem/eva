@@ -509,8 +509,8 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
       "/sw.js": new Response(serviceWorkerScript, {
         headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" },
       }),
-      // The service worker takes a share from the Android share menu (#1300). Without a worker, as on the first
-      // load, the share reaches Eva: it opens the app, and the shared items are lost. It reads no data.
+      // The service worker takes a share from the Android share menu (#1300). With no worker, as on the first load,
+      // the share opens Eva, and the shared items are lost. This route reads no data.
       [shareAction]: { POST: () => new Response(null, { status: 303, headers: { location: "/" } }) },
     },
     development: false,

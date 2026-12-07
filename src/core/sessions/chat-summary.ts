@@ -87,14 +87,7 @@ const summaryLimits: TranscriptLimits = { maxLength: historyLength, textLength, 
 
 /** The newest turns that fit, oldest first. A note says when older turns are left out. */
 export function chatTranscript(turns: ChatSummaryInput["turns"], limits: TranscriptLimits = summaryLimits): string {
-  const part = (turn: ChatSummaryInput["turns"][number]): string => {
-    const answer =
-      turn.failure === null
-        ? cut(turn.answerText, limits.textLength)
-        : `The turn failed: ${cut(turn.failure, limits.textLength)}`;
-    // Eva sends some messages herself, such as a project work result. The person did not write them.
-    return `${turn.fromEva === true ? "Eva" : "Person"}: ${cut(turn.userText, limits.textLength)}\n\nAgent: ${answer}`;
-  };
+  const part = (turn: ChatSummaryInput["turns"][number]): string => turnText(turn, limits.textLength);
   const first = limits.keepFirst ? turns[0] : undefined;
   const firstPart = first === undefined ? null : part(first);
   const parts: string[] = [];
@@ -125,4 +118,12 @@ export function chatTranscript(turns: ChatSummaryInput["turns"], limits: Transcr
 function cut(text: string, limit: number): string {
   const characters = Array.from(text);
   return characters.length > limit ? `${characters.slice(0, limit).join("")}…` : text;
+}
+
+/** One turn as a model reads it: the message, then the answer or the failure, each cut short. */
+export function turnText(turn: ChatSummaryInput["turns"][number], textLength: number): string {
+  const answer =
+    turn.failure === null ? cut(turn.answerText, textLength) : `The turn failed: ${cut(turn.failure, textLength)}`;
+  // Eva sends some messages herself, such as a project work result. The person did not write them.
+  return `${turn.fromEva === true ? "Eva" : "Person"}: ${cut(turn.userText, textLength)}\n\nAgent: ${answer}`;
 }

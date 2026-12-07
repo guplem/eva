@@ -49,6 +49,9 @@ function session(id: string): SessionRecord {
     reportsTo: null,
     forkName: null,
     pinnedPage: null,
+    titleByHand: false,
+    forkNameByHand: false,
+    autoNames: [],
   };
 }
 
@@ -335,5 +338,71 @@ describe("SessionStore", () => {
     writeFileSync(path, JSON.stringify({ version: 2, chats: [] }));
     expect(openStore().list()).toEqual([]);
     expect(corruptCopies()).toHaveLength(1);
+  });
+
+  describe("the name locks of a record from before #1288", () => {
+    // A stored turn of an old record holds only these fields that the rule reads.
+    const turn = {
+      userText: "Plan  the trip\nto Rome",
+      lastMessageId: null,
+      at: "2026-10-14T10:00:00.000Z",
+    } as unknown as SessionRecord["turns"][number];
+    const old = (change: Partial<SessionRecord>): unknown => {
+      const {
+        titleByHand: _title,
+        forkNameByHand: _fork,
+        autoNames: _names,
+        ...record
+      } = { ...session("one"), ...change };
+      return record;
+    };
+    const lockOf = (change: Partial<SessionRecord>): SessionRecord | undefined => {
+      writeFileSync(path, JSON.stringify({ version: 1, sessions: [old(change)] }));
+      return openStore().get("one");
+    };
+
+    test("a chat whose title is still the first line of its first message is not locked", () => {
+      expect(lockOf({ title: "Plan the trip", turns: [turn] })?.titleByHand).toBe(false);
+    });
+
+    test("a long first line that the old cut kept with its spaces is not locked", () => {
+      const line = `Plan  the trip ${"to Rome ".repeat(10)}`;
+      const long = { ...turn, userText: line };
+      const oldTitle = `${Array.from(line.trim()).slice(0, 59).join("")}…`;
+      expect(lockOf({ title: oldTitle, turns: [long] })?.titleByHand).toBe(false);
+    });
+
+    test("a chat with no turn, or with the default title, is not locked", () => {
+      expect(lockOf({ title: "New chat", turns: [turn] })?.titleByHand).toBe(false);
+      expect(lockOf({ title: "Anything", turns: [] })?.titleByHand).toBe(false);
+    });
+
+    test("a chat with any other title is locked", () => {
+      expect(lockOf({ title: "Rome trip", turns: [turn] })?.titleByHand).toBe(true);
+    });
+
+    test("a schedule run and a continued chat are locked", () => {
+      expect(lockOf({ title: "Anything", source: "schedule" })?.titleByHand).toBe(true);
+      expect(lockOf({ title: "Anything", continuedFrom: "zero" })?.titleByHand).toBe(true);
+    });
+
+    test("a fork's title is a copy, so it is not locked", () => {
+      expect(lockOf({ title: "Rome trip", parentId: "zero", turns: [turn] })?.titleByHand).toBe(false);
+    });
+
+    test("a fork name locks the fork name, and a record has no earlier names", () => {
+      const record = lockOf({ forkName: "Plan B" });
+      expect(record?.forkNameByHand).toBe(true);
+      expect(record?.autoNames).toEqual([]);
+      expect(lockOf({ forkName: null })?.forkNameByHand).toBe(false);
+    });
+
+    test("a stored lock wins over the rule", () => {
+      writeFileSync(
+        path,
+        JSON.stringify({ version: 1, sessions: [{ ...session("one"), title: "Rome trip", titleByHand: false }] }),
+      );
+      expect(openStore().get("one")?.titleByHand).toBe(false);
+    });
   });
 });

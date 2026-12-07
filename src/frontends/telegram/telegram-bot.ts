@@ -34,7 +34,6 @@ import {
   locationThanks,
   receivedFileOf,
   threadOf,
-  titleOf,
   topicOf,
   unreadableContentOf,
   type TelegramFile,
@@ -839,15 +838,6 @@ export class TelegramBot {
       this.state.topics[key] = entry;
       this.saveState();
     }
-    if (topicId !== null && entry.openedByEva && !entry.renamed) {
-      entry.renamed = true;
-      this.saveState();
-      await this.sender.quietCall("editForumTopic", {
-        chat_id: chatId,
-        message_thread_id: topicId,
-        name: titleOf(text),
-      });
-    }
     // Eva reused the clone of a closed chat (issue 521): the core refuses the message, so the phone hears why.
     if (this.options.eva.sessions.get(entry.sessionId).closed) {
       await this.send(chatId, topicId, closedChatText);
@@ -1122,7 +1112,10 @@ export class TelegramBot {
         });
         return;
       case "session_renamed":
-        await this.renameTopic(target.chatId, target.topicId, event.title, event.automatic === true);
+        await this.renameTopic(target.chatId, target.topicId, event.title, {
+          automatic: event.automatic === true,
+          firstLine: event.firstLine === true,
+        });
         return;
       case "turn_finished":
       case "turn_failed": {
@@ -1260,11 +1253,17 @@ export class TelegramBot {
    * topics that Eva opened. A schedule's topic holds every run of the schedule, so a rename of one
    * run keeps the schedule's name.
    */
-  private async renameTopic(chatId: number, topicId: number | null, title: string, automatic: boolean): Promise<void> {
+  private async renameTopic(
+    chatId: number,
+    topicId: number | null,
+    title: string,
+    { automatic, firstLine }: { readonly automatic: boolean; readonly firstLine: boolean },
+  ): Promise<void> {
     if (topicId === null || isScheduleTopic(this.state, topicId)) return;
     const entry = this.state.topics[keyOf(chatId, topicId)];
     if (automatic && entry?.openedByEva !== true) return;
-    // The first message must not replace the name that the person chose.
+    // The first message must not replace a name that the topic already has, from Eva or from the person.
+    if (firstLine && entry?.renamed === true) return;
     if (entry !== undefined && !entry.renamed) {
       entry.renamed = true;
       this.saveState();

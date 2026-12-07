@@ -159,6 +159,8 @@ export function useLocalApiFixture(): void {
         vaultPath: vault,
         timeZone: "UTC",
         sync: { ...defaultConfig.sync, enabled: false },
+        // A chat name is one more model call after a turn, which the route tests would see (#1288).
+        chatNames: { ...defaultConfig.chatNames, enabled: false },
       },
       secrets: {},
       engines: [engine],

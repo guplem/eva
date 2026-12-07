@@ -13,6 +13,7 @@ import { googleAccessLevels } from "../google/google-access.ts";
 import { cleanVaultPath, defaultLifePlaces, lifePlacesProblem } from "../../shared/life-places.ts";
 import { clocks, unitSystems, weekStarts } from "../../shared/time-format.ts";
 import { maxChatSuggestionLength, maxChatSuggestions } from "../../shared/chat-suggestions.ts";
+import { chatNameLimits, defaultChatNameSettings } from "../../shared/chat-names.ts";
 import {
   autoReadChoices,
   defaultReadAloud,
@@ -472,6 +473,25 @@ export const configSchema = z.object({
       engine: z.enum(readAloudEngines).default(defaultReadAloud.engine),
     })
     .default({ ...defaultReadAloud, languages: [] }),
+  /** How a model names the chats (#1288). The rules stay in `chat-names.md`. */
+  chatNames: z
+    // A key of a newer Eva stays, so a save here does not drop it.
+    .looseObject({
+      enabled: z.boolean().nullable().default(defaultChatNameSettings.enabled),
+      model: z.enum(modelAliases).default(defaultChatNameSettings.model),
+      everyTurns: z.number().int().min(0).max(chatNameLimits.everyTurns).default(defaultChatNameSettings.everyTurns),
+      lastTurns: z.number().int().min(0).max(chatNameLimits.lastTurns).default(defaultChatNameSettings.lastTurns),
+      samplePercent: z
+        .number()
+        .int()
+        .min(0)
+        .max(chatNameLimits.samplePercent)
+        .default(defaultChatNameSettings.samplePercent),
+      sampleMax: z.number().int().min(0).max(chatNameLimits.sampleMax).default(defaultChatNameSettings.sampleMax),
+      includeFirst: z.boolean().default(defaultChatNameSettings.includeFirst),
+      readEarlierNames: z.boolean().default(defaultChatNameSettings.readEarlierNames),
+    })
+    .default({ ...defaultChatNameSettings }),
   telegram: z
     .object({
       allowedChatId: z.number().int().nullable().default(null),

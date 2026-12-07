@@ -8,6 +8,7 @@ import { movedSettingsFile, readablePath, writeSettingsFile, type VaultSettingsF
 import { lifePlacesFrom } from "../../shared/life-places.ts";
 import { chatSuggestionsFrom } from "../../shared/chat-suggestions.ts";
 import { readAloudFrom } from "../../shared/read-aloud.ts";
+import { chatNameSettingsFrom } from "../../shared/chat-names.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import {
@@ -45,6 +46,7 @@ export const sharedSettingKeys: readonly string[] = [
   "answerTimeouts",
   "chatSuggestions",
   "readAloud",
+  "chatNames",
 ];
 
 /**
@@ -95,6 +97,7 @@ export function withVaultSettings(config: EvaConfig): LoadedSettings {
     if ("chatSuggestions" in vaultSettings)
       vaultSettings["chatSuggestions"] = chatSuggestionsFrom(vaultSettings["chatSuggestions"]);
     if ("readAloud" in vaultSettings) vaultSettings["readAloud"] = readAloudFrom(vaultSettings["readAloud"]);
+    if ("chatNames" in vaultSettings) vaultSettings["chatNames"] = chatNameSettingsFrom(vaultSettings["chatNames"]);
     // Before the merge: the machine's config already holds a Project default, so a vault from before
     // #1261 would otherwise give Project chats the machine's default in place of its own.
     if ("engines" in vaultSettings) vaultSettings["engines"] = withOldEngineSettings(vaultSettings["engines"]);

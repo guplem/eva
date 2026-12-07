@@ -11,6 +11,7 @@ import { effortLevels, modelAliases } from "../../shared/engine-port.ts";
 import { notificationKinds } from "../../core/alerts/chat-notifications.ts";
 import { checkNames } from "../../core/checks.ts";
 import { menuTextLength } from "../../core/composer-menu/composer-menu.ts";
+import { defaultChatNameRules } from "../../core/sessions/chat-namer.ts";
 import { installableTools, type Eva } from "../../core/eva.ts";
 import type { VaultDownload } from "../../core/files/file-download.ts";
 import { pageSecretNames } from "../../core/settings/live-settings.ts";
@@ -1565,15 +1566,20 @@ async function pushRoute(
   return json({ error: "Not found." }, 404);
 }
 
-/** The person's rules for chat names, in `.eva/settings/chat-names.md`: read or replace (issue 50). */
+/**
+ * The person's rules for chat names, in `.eva/settings/chat-names.md`: read or replace (issue 50). The answer also
+ * gives Eva's default rules, which apply without rules, and whether a model names the chats (#1288).
+ */
 async function chatNamesRoute(request: Request, method: string, eva: Eva): Promise<Response> {
   const chatNames = eva.chatNames;
   if (chatNames === null) return json({ error: "No vault is configured." }, 409);
-  if (method === "GET") return json({ rules: chatNames.rules() });
+  const answer = (): Response =>
+    json({ rules: chatNames.rules(), defaultRules: defaultChatNameRules, enabled: chatNames.enabled() });
+  if (method === "GET") return answer();
   if (method === "PUT") {
     const { rules } = chatNameRulesSchema.parse(await request.json());
     chatNames.saveRules(rules);
-    return json({ rules: chatNames.rules() });
+    return answer();
   }
   return json({ error: "Not found." }, 404);
 }

@@ -94,6 +94,15 @@ export type { EventSubscription };
 export type TemplatePartView = TemplatePart;
 /** The facts of a chat with no turns: a chat of the list or an open chat (#1046). */
 export type ChatFacts = Omit<SessionRecord, "turns">;
+
+/** The answer of `/api/chat-names` (#1288). */
+export interface ChatNameRules {
+  readonly rules: string;
+  /** The rules that apply while `rules` is empty. */
+  readonly defaultRules: string;
+  /** Whether a model names the chats now, also when the vault chose nothing yet. */
+  readonly enabled: boolean;
+}
 export type { ComposerMenuItems, SavedPrompt, TextAction };
 
 export type { PersonalFactsView, VaultStructureView };
@@ -552,8 +561,9 @@ export const api = {
   runTextAction: (name: string, engine: EngineName, text: string): Promise<{ text: string }> =>
     request("POST", "/api/composer-menu/text-actions/run", { name, engine, text }),
   /** Answers 409 when no vault is configured. */
-  chatNameRules: (): Promise<{ rules: string }> => request("GET", "/api/chat-names"),
-  saveChatNameRules: (rules: string): Promise<{ rules: string }> => request("PUT", "/api/chat-names", { rules }),
+  /** The rules, the default rules that apply without them, and whether a model names the chats now (#1288). */
+  chatNameRules: (): Promise<ChatNameRules> => request("GET", "/api/chat-names"),
+  saveChatNameRules: (rules: string): Promise<ChatNameRules> => request("PUT", "/api/chat-names", { rules }),
   /** Answers 409 when no vault is configured. */
   assistantRules: (): Promise<AssistantRulesView> => request("GET", "/api/assistant-rules"),
   /** Rules that changed since `version` answer 409 with the code `rules_changed`. */

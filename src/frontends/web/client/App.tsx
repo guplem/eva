@@ -283,21 +283,31 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   // Reads overlap: one starts at a turn start and one at its end. Only the newest read may set the list,
   // or an older answer brings back a running state that already ended.
   const latestRead = useRef(0);
-  const refreshSessions = useCallback(async (): Promise<void> => {
+  // A read that a newer one replaced waits for the newer one. A caller, such as the first message of a new chat,
+  // then finds its chat in the list, and the page never shows another chat for a moment (#1053).
+  const newestRead = useRef<Promise<void>>(Promise.resolve());
+  const refreshSessions = useCallback((): Promise<void> => {
     latestRead.current += 1;
     const read = latestRead.current;
-    try {
-      const readAt = Date.now();
-      const listed = await api.sessions();
-      if (read !== latestRead.current) return;
-      setSessions(listed);
-      // The list is fresh here: a chat that the person saw on another device no longer needs its notification.
-      void closeSeenNotifications(listed, browserNotificationShelf, readAt);
-      setAuthenticated(true);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) setAuthenticated(false);
-      if (error instanceof ApiError && error.code === "tailscale_account_refused") setRefusal(error.message);
-    }
+    const reading = (async (): Promise<void> => {
+      try {
+        const readAt = Date.now();
+        const listed = await api.sessions();
+        if (read !== latestRead.current) {
+          await newestRead.current;
+          return;
+        }
+        setSessions(listed);
+        // The list is fresh here: a chat that the person saw on another device no longer needs its notification.
+        void closeSeenNotifications(listed, browserNotificationShelf, readAt);
+        setAuthenticated(true);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) setAuthenticated(false);
+        if (error instanceof ApiError && error.code === "tailscale_account_refused") setRefusal(error.message);
+      }
+    })();
+    newestRead.current = reading;
+    return reading;
   }, []);
 
   useEffect(() => {

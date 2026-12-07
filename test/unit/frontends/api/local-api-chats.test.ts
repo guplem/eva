@@ -39,7 +39,14 @@ describe("routes", () => {
     while (!events.some((event) => event.kind === "turn_finished")) await Bun.sleep(10);
     socket.close();
 
-    expect(events.map((event) => event.kind)).toEqual(["message_received", "turn_started", "text", "turn_finished"]);
+    // The first message names the chat at once (#1288).
+    expect(events.map((event) => event.kind)).toEqual([
+      "session_renamed",
+      "message_received",
+      "turn_started",
+      "text",
+      "turn_finished",
+    ]);
     // The page knows its own message in the turn by the id that it sent (#804).
     expect(events.find((event) => event.kind === "turn_started")).toMatchObject({ message: { clientIds: ["page-1"] } });
     const listed = await json<{ id: string; turnCount: number }[]>(await call("/api/sessions"));

@@ -1,50 +1,43 @@
 /**
- * Names a chat after its first turn, by the person's rules in the vault's `.eva/settings/chat-names.md`
- * (issue 50). Without rules, the chat keeps the first line of its first message, and no model runs.
- * The person can also ask for a new name from the whole chat (#996).
+ * Names the chats (issue 50, #1288). A model names a chat after its first turn, and again every few
+ * turns, by the person's rules in the vault's `.eva/settings/chat-names.md` or by Eva's default rules.
+ * The vault's `chatNames` setting chooses when, with which model, and which turns the model reads.
+ * The person can also ask for a new name at any time (#996).
  */
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import {
   movedSettingsFile,
   readablePath,
   writeSettingsFile,
   type VaultSettingsFile,
 } from "../settings/settings-folder.ts";
+import { namesAfterTurn, turnsToRead, type ChatNameSettings } from "../../shared/chat-names.ts";
 import { readTextTolerant } from "../../shared/files.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { assertVaultWritable } from "../migrations/migrations.ts";
-import { cheapestModel, type ModelCallResult, type ModelCalls } from "../model-calls/model-calls.ts";
-import { chatTranscript, type ChatSummaryInput } from "./chat-summary.ts";
-import type { FirstTurn } from "./session-manager.ts";
+import type { ModelCallResult, ModelCalls } from "../model-calls/model-calls.ts";
+import { turnText } from "./chat-summary.ts";
+import type { BranchNameRequest } from "./session-manager.ts";
 
-/** Enough of each text to name the chat, and a small call. */
-const sentTextLength = 2_000;
-/**
- * A name from the whole chat reads a short part of each turn. A long chat keeps its first turn, which
- * often says what the chat is for, and its newest turns, where it ended.
- */
-const chatLimits = { maxLength: 12_000, textLength: 300, keepFirst: true } as const;
+/** A name reads a short part of each turn, so even many turns make a small call. */
+const textLength = 300;
+const maxLength = 12_000;
 
-const nameLines = [
+const systemPrompt = [
   "You name chats. Answer with the name only: one line, at most 60 characters, with no quotes.",
   "Follow the person's rules. They win over every other line here.",
-];
-const systemPrompt = [
-  ...nameLines,
-  "Write the name in the language of the first message.",
-  "Example answer: Implementing #50",
-].join("\n");
-const wholeChatPrompt = [
-  ...nameLines,
   "Name the whole chat, not only its start. Lines from Eva are messages that Eva sent herself.",
+  "When the current name still fits the chat, keep it: answer with the same name.",
   "Write the name in the language of the person's messages.",
   "Example answer: Implementing #50",
 ].join("\n");
 
-/** The rules when the person wrote none. The name after the first turn never uses them. */
-const defaultRules = "Name the main goal or topic of the chat in 2 to 6 words. Use sentence case.";
-
-export type ChatNameInput = Pick<ChatSummaryInput, "engine" | "model" | "turns">;
+/** The rules when the person wrote none. Settings show them, so the person knows what applies. */
+export const defaultChatNameRules = [
+  "Name the main goal or topic of the chat in 2 to 6 words. Use sentence case.",
+  "Prefer what the person wants to get done over the first thing they asked.",
+  "Keep the current name when the chat is still about the same thing.",
+].join("\n");
 
 export function chatNameRulesPath(vaultPath: string): string {
   return chatNameRulesFile(vaultPath).path;
@@ -57,6 +50,8 @@ function chatNameRulesFile(vaultPath: string): VaultSettingsFile {
 export interface ChatNamerOptions {
   readonly vaultPath: string;
   readonly modelCalls: Pick<ModelCalls, "ask">;
+  /** The vault's `chatNames` setting, read at each call, so a change applies at once. */
+  readonly settings: () => ChatNameSettings;
   readonly logger?: Logger;
 }
 
@@ -72,51 +67,70 @@ export class ChatNamer {
     return readTextTolerant(readablePath(chatNameRulesFile(this.options.vaultPath)))?.trim() ?? "";
   }
 
-  /** An empty text turns the names off. The idle sweep commits the file, as it does a note. */
+  /**
+   * An empty text removes the file, so Eva's default rules apply. The idle sweep commits the file, as
+   * it does a note.
+   */
   saveRules(text: string): void {
     assertVaultWritable(this.options.vaultPath);
     const rules = text.trim();
-    // A vault without rules keeps no empty file, so the autosave has nothing to commit.
     const file = chatNameRulesFile(this.options.vaultPath);
-    if (rules.length === 0 && !existsSync(readablePath(file))) return;
-    writeSettingsFile(file, rules.length === 0 ? "" : `${rules}\n`);
-  }
-
-  /** The name, or null to keep the first line. It reads the rules on each call, so an edit applies at once. */
-  async name(turn: FirstTurn): Promise<string | null> {
-    const rules = this.rules();
-    if (rules.length === 0) return null;
-    const result = await this.options.modelCalls.ask({
-      engine: turn.engine,
-      model: cheapestModel(turn.engine, turn.model),
-      systemPrompt,
-      prompt: "Name this chat.",
-      context: {
-        rules,
-        "first-message": cut(turn.userText),
-        "first-answer": cut(turn.answerText),
-      },
-    });
-    if (!result.ok) {
-      this.options.logger?.log("warn", `A chat name failed: ${result.reason}`);
-      return null;
+    if (rules.length > 0) {
+      writeSettingsFile(file, `${rules}\n`);
+      return;
     }
-    return cleanName(result.text);
+    // Before #1288, an empty file turned the names off. Now the switch does that, so no empty file stays.
+    for (const path of [file.oldPath, file.path]) rmSync(path, { force: true });
   }
 
   /**
-   * A name from every turn of a chat, when the person asks for one (#996). Without rules, it follows
-   * hidden default rules: the person asked for a name, so a first line does not answer. Never throws.
+   * Whether a model names the chats. A vault that chose nothing names them, unless its rules file is
+   * empty: before #1288, an empty file was how a person turned the names off.
    */
-  async nameFromChat(chat: ChatNameInput): Promise<ModelCallResult> {
-    if (chat.turns.length === 0) return { ok: false, failure: "failed", reason: "The chat has no messages yet." };
+  enabled(): boolean {
+    const chosen = this.options.settings().enabled;
+    if (chosen !== null) return chosen;
+    const path = readablePath(chatNameRulesFile(this.options.vaultPath));
+    return !existsSync(path) || this.rules().length > 0;
+  }
+
+  /** True when Eva asks for a name after this many turns of a branch. */
+  namesAfter(turnCount: number): boolean {
+    return this.enabled() && namesAfterTurn(turnCount, this.options.settings());
+  }
+
+  /** A periodic name, or null to keep the name as it is. Never throws. */
+  async name(request: BranchNameRequest): Promise<string | null> {
+    const result = await this.ask(request);
+    return result.ok ? result.text : null;
+  }
+
+  /**
+   * A name that the person asked for (#996). It reads the same turns as a periodic name, and it runs
+   * even when the names are off: the person asked for it. Never throws.
+   */
+  nameFromChat(request: BranchNameRequest): Promise<ModelCallResult> {
+    return this.ask(request);
+  }
+
+  private async ask(request: BranchNameRequest): Promise<ModelCallResult> {
+    if (request.turns.length === 0) return { ok: false, failure: "failed", reason: "The chat has no messages yet." };
+    const settings = this.options.settings();
     const rules = this.rules();
     const result = await this.options.modelCalls.ask({
-      engine: chat.engine,
-      model: cheapestModel(chat.engine, chat.model),
-      systemPrompt: wholeChatPrompt,
+      engine: request.engine,
+      // The engine maps the tier to its model: pi reads the person's model for each tier.
+      model: settings.model,
+      systemPrompt,
       prompt: "Name this chat.",
-      context: { rules: rules.length === 0 ? defaultRules : rules, chat: chatTranscript(chat.turns, chatLimits) },
+      context: {
+        rules: rules.length === 0 ? defaultChatNameRules : rules,
+        chat: pickedTranscript(request.turns, turnsToRead(request.turns.length, settings)),
+        ...(settings.readEarlierNames && request.currentName !== null ? { "current-name": request.currentName } : {}),
+        ...(settings.readEarlierNames && request.earlierNames.length > 0
+          ? { "earlier-names": request.earlierNames.join("\n") }
+          : {}),
+      },
     });
     if (!result.ok) {
       this.options.logger?.log("warn", `A chat name failed: ${result.reason}`);
@@ -129,9 +143,26 @@ export class ChatNamer {
   }
 }
 
-function cut(text: string): string {
-  const characters = Array.from(text);
-  return characters.length > sentTextLength ? `${characters.slice(0, sentTextLength).join("")}…` : text;
+/**
+ * The picked turns, each with its number, so the model sees where the gaps are. When they do not fit,
+ * the newest turns go first, and the first turn stays: it often says what the chat is for.
+ */
+function pickedTranscript(turns: BranchNameRequest["turns"], picked: readonly number[]): string {
+  const part = (index: number): string =>
+    `Turn ${String(index + 1)} of ${String(turns.length)}\n\n${turns[index] === undefined ? "" : turnText(turns[index], textLength)}`;
+  const first = picked[0] === 0 ? part(0) : null;
+  const kept: string[] = [];
+  let length = first?.length ?? 0;
+  for (const index of [...picked].reverse()) {
+    if (index === 0 && first !== null) continue;
+    const text = part(index);
+    // The newest turn always goes: it says where the chat is now.
+    if (kept.length > 0 && length + text.length > maxLength) break;
+    kept.push(text);
+    length += text.length;
+  }
+  if (first !== null) kept.push(first);
+  return kept.reverse().join("\n\n---\n\n");
 }
 
 /**

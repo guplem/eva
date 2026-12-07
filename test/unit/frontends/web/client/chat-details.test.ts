@@ -17,6 +17,7 @@ import {
   tasksStillRun,
   endedProjectWork,
   titleCase,
+  nameLockText,
 } from "../../../../../src/frontends/web/client/chat-details.ts";
 import type { SessionRecord } from "../../../../../src/core/sessions/session-store.ts";
 import type { ContextPart } from "../../../../../src/shared/chat-context.ts";
@@ -342,5 +343,28 @@ describe("contextIsFull", () => {
   test("no context and an unknown window are never full, because Eva would have to guess", () => {
     expect(contextIsFull(null)).toBe(false);
     expect(contextIsFull({ tokens: 900_000, window: null })).toBe(false);
+  });
+});
+
+describe("the name lock in Chat info (#1288)", () => {
+  const record = { parentId: null, titleByHand: false, forkNameByHand: false };
+  test("a locked chat says that Eva keeps its name, and not why: a schedule or a continued chat locks it too", () => {
+    expect(nameLockText({ ...record, titleByHand: true }, null)).toBe(
+      "Eva keeps the name of this chat. Rename automatically lets her name it again.",
+    );
+  });
+
+  test("a fork named by hand says so too", () => {
+    expect(nameLockText(record, { ...record, parentId: "one", forkNameByHand: true })).toBe(
+      "You named this fork by hand, so Eva keeps the name. Rename automatically lets her name it again.",
+    );
+  });
+
+  test("a chat that Eva names shows no line", () => {
+    expect(nameLockText(record, { ...record, parentId: "one" })).toBeNull();
+  });
+
+  test("a fork that Eva names shows no line, even when the chat keeps its name", () => {
+    expect(nameLockText({ ...record, titleByHand: true }, { ...record, parentId: "one" })).toBeNull();
   });
 });

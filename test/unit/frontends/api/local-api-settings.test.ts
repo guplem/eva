@@ -6,6 +6,7 @@ import { defaultConfig, homePaths, loadSecrets } from "../../../../src/core/sett
 import { startLocalApi } from "../../../../src/frontends/api/local-api.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
+import { defaultChatNameRules } from "../../../../src/core/sessions/chat-namer.ts";
 import { fakeGh } from "../../../support/fake-gh.ts";
 import { gitEnvironment } from "../../../support/git-sandbox.ts";
 import {
@@ -244,11 +245,15 @@ describe("web routes", () => {
     expect(both.status).toBe(400);
   });
 
-  test("chat names: the rules read back as saved, and a long or bad body is refused (issue 50)", async () => {
-    expect(await json(await call("/api/chat-names"))).toEqual({ rules: "" });
+  test("chat names: the rules read back as saved, with the default rules and the state that the setting chooses, and a long or bad body is refused (issue 50, #1288)", async () => {
+    expect(await json(await call("/api/chat-names"))).toEqual({
+      rules: "",
+      defaultRules: defaultChatNameRules,
+      enabled: false,
+    });
     const saved = await call("/api/chat-names", { method: "PUT", body: { rules: "Lead with an emoji." } });
-    expect(await json(saved)).toEqual({ rules: "Lead with an emoji." });
-    expect(await json(await call("/api/chat-names"))).toEqual({ rules: "Lead with an emoji." });
+    expect(await json(saved)).toMatchObject({ rules: "Lead with an emoji." });
+    expect(await json(await call("/api/chat-names"))).toMatchObject({ rules: "Lead with an emoji.", enabled: false });
     expect((await call("/api/chat-names", { method: "PUT", body: { rules: "x".repeat(5_000) } })).status).toBe(400);
     expect((await call("/api/chat-names", { method: "PUT", body: {} })).status).toBe(400);
     expect((await call("/api/chat-names", { method: "DELETE" })).status).toBe(404);

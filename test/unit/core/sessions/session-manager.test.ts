@@ -5,7 +5,8 @@ import { join } from "node:path";
 import {
   assertPinnable,
   SessionManager,
-  type FirstTurn,
+  type BranchNameRequest,
+  type ChatNaming,
   type ChatDefaults,
   type SessionManagerOptions,
   type TurnPreparer,
@@ -59,7 +60,7 @@ function createManager(
     redactor?: Redactor;
     turnTimeoutMs?: number;
     turnCapMs?: number;
-    nameChat?: SessionManagerOptions["nameChat"];
+    chatNaming?: SessionManagerOptions["chatNaming"];
     chatDefaults?: SessionManagerOptions["chatDefaults"];
     outwardActionLevels?: SessionManagerOptions["outwardActionLevels"];
     /** Where the ids start, so a second manager on the same store makes new ones. */
@@ -93,7 +94,7 @@ function createManager(
     }),
     turnTimeoutMs: overrides.turnTimeoutMs ?? 30_000,
     turnCapMs: overrides.turnCapMs ?? 60_000,
-    ...(overrides.nameChat === undefined ? {} : { nameChat: overrides.nameChat }),
+    ...(overrides.chatNaming === undefined ? {} : { chatNaming: overrides.chatNaming }),
     ...(overrides.chatDefaults === undefined ? {} : { chatDefaults: overrides.chatDefaults }),
     ...(overrides.outwardActionLevels === undefined ? {} : { outwardActionLevels: overrides.outwardActionLevels }),
     logger: { log: (level, message, details) => logged.push(`${level} ${message} ${JSON.stringify(details)}`) },
@@ -349,6 +350,8 @@ describe("a conversation", () => {
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "one");
     expect(events.map((event) => [event.kind, event.sessionId])).toEqual([
+      // The first message names the chat at once (#1288).
+      ["session_renamed", sessionId],
       ["message_received", sessionId],
       ["turn_started", sessionId],
       ["text", sessionId],
@@ -366,13 +369,14 @@ describe("a conversation", () => {
     const second = manager.send(sessionId, "the key is the-secret-value-123");
     await Promise.all([first, second]);
     expect(events.map((event) => event.kind)).toEqual([
+      "session_renamed",
       "message_received",
       "message_received",
       "turn_started",
       "text",
       "turn_finished",
     ]);
-    expect(events.slice(0, 2)).toMatchObject([
+    expect(events.slice(1, 3)).toMatchObject([
       { sessionId, text: "from the phone", origin: "telegram" },
       { sessionId, text: "the key is [redacted]", origin: "eva" },
     ]);
@@ -411,7 +415,9 @@ describe("a conversation", () => {
       },
     ]);
     // The event comes first, so a front end shows the message before any step of its answer.
-    expect(events.find((event) => event.kind !== "message_received")?.kind).toBe("turn_started");
+    expect(events.find((event) => event.kind !== "message_received" && event.kind !== "session_renamed")?.kind).toBe(
+      "turn_started",
+    );
     const stored = manager.get(sessionId).turns[1];
     expect(started[1]).toMatchObject({ userText: stored?.userText, fromEva: stored?.fromEva });
   });
@@ -520,6 +526,7 @@ describe("a conversation", () => {
     release();
     await Promise.all([first, second]);
     expect(events.map((event) => (event.kind === "message_received" ? `message ${event.text}` : event.kind))).toEqual([
+      "session_renamed",
       "message one",
       "turn_started",
       "text",
@@ -723,17 +730,17 @@ describe("models (lesson 41)", () => {
 });
 
 /** A namer that a test answers by hand, so it controls when the name arrives. */
-function handNamer(): {
-  readonly nameChat: (turn: FirstTurn) => Promise<string | null>;
-  readonly asked: FirstTurn[];
+function handNamer(everyTurns = 3): ChatNaming & {
+  readonly asked: BranchNameRequest[];
   answer(name: string | null): Promise<void>;
 } {
-  const asked: FirstTurn[] = [];
+  const asked: BranchNameRequest[] = [];
   const waiting: ((name: string | null) => void)[] = [];
   return {
     asked,
-    nameChat: (turn) => {
-      asked.push(turn);
+    namesAfter: (turnCount) => turnCount === 1 || turnCount % everyTurns === 0,
+    name: (request) => {
+      asked.push(request);
       return new Promise((resolve) => waiting.push(resolve));
     },
     async answer(name) {
@@ -744,57 +751,163 @@ function handNamer(): {
   };
 }
 
-describe("chat names from a model (issue 50)", () => {
+describe("chat names (issues 50 and 1288)", () => {
+  test("the first message names the chat at once, before Eva answers", async () => {
+    const engine = new FakeEngine();
+    const manager = createManager(engine);
+    const sessionId = newAssistantSession(manager);
+    const done = manager.send(sessionId, "Plan a trip   to Rome\nwith the kids");
+    expect(manager.get(sessionId).title).toBe("Plan a trip to Rome");
+    expect(events).toMatchObject([{ kind: "session_renamed", title: "Plan a trip to Rome", automatic: true }]);
+    await done;
+    expect(manager.get(sessionId).title).toBe("Plan a trip to Rome");
+    expect(manager.get(sessionId).titleByHand).toBe(false);
+  });
+
   test("the first turn asks for a name, and the name replaces the first-line title", async () => {
     const namer = handNamer();
-    const manager = createManager(new FakeEngine(), { nameChat: namer.nameChat });
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "Plan a trip to Rome\nwith the kids");
     // The turn never waits for the name.
     expect(manager.get(sessionId).title).toBe("Plan a trip to Rome");
-    expect(namer.asked).toEqual([
+    expect(namer.asked).toMatchObject([
       {
         engine: "claude-code",
         model: "opus",
-        userText: "Plan a trip to Rome\nwith the kids",
-        answerText: "answer 1",
+        currentName: "Plan a trip to Rome",
+        earlierNames: [],
+        turns: [{ userText: "Plan a trip to Rome\nwith the kids", answerText: "answer 1" }],
       },
     ]);
     await namer.answer("🇮🇹 Rome trip");
     expect(manager.get(sessionId).title).toBe("🇮🇹 Rome trip");
-    expect(events.filter((event) => event.kind === "session_renamed")).toMatchObject([
-      { kind: "session_renamed", title: "🇮🇹 Rome trip", automatic: true },
-    ]);
+    expect(manager.get(sessionId).autoNames).toEqual(["🇮🇹 Rome trip"]);
+    expect(events.filter((event) => event.kind === "session_renamed").at(-1)).toMatchObject({
+      title: "🇮🇹 Rome trip",
+      automatic: true,
+    });
   });
 
-  test("a chat that the person renamed while the model thought keeps the person's title", async () => {
-    const namer = handNamer();
-    const manager = createManager(new FakeEngine(), { nameChat: namer.nameChat });
+  test("Eva asks again every N turns, with the earlier names, and the same name changes nothing", async () => {
+    const namer = handNamer(3);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const sessionId = newAssistantSession(manager);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    await manager.send(sessionId, "Hotels");
+    expect(namer.asked).toHaveLength(1);
+    await manager.send(sessionId, "Museums");
+    expect(namer.asked).toHaveLength(2);
+    expect(namer.asked[1]).toMatchObject({ currentName: "Rome trip", earlierNames: ["Rome trip"] });
+    expect(namer.asked[1]?.turns).toHaveLength(3);
+    const before = events.length;
+    await namer.answer("Rome trip");
+    expect(events.slice(before).filter((event) => event.kind === "session_renamed")).toEqual([]);
+    expect(manager.get(sessionId).autoNames).toEqual(["Rome trip"]);
+  });
+
+  test("a rename by hand locks the automatic names, also one that the model is thinking of", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "Plan a trip to Rome");
     manager.rename(sessionId, "Holidays");
+    expect(manager.get(sessionId).titleByHand).toBe(true);
     await namer.answer("Rome trip");
     expect(manager.get(sessionId).title).toBe("Holidays");
+    await manager.send(sessionId, "Hotels");
+    expect(namer.asked).toHaveLength(1);
   });
 
-  test("a chat whose first turn failed keeps the default title and asks no model, as before", async () => {
-    const namer = handNamer();
-    const failing = new FakeEngine((request, turnNumber) =>
-      turnNumber === 1 ? [{ kind: "turn_failed", reason: "no" }] : FakeEngine.answer(request, "ok"),
-    );
-    const manager = createManager(failing, { nameChat: namer.nameChat });
+  test("an automatic name that the person asked for removes the lock, and tells the front ends even when it is the same", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
     const sessionId = newAssistantSession(manager);
-    await manager.send(sessionId, "first try");
-    // The failed turn stays in the record, so the later answer is no first turn and names nothing.
-    await manager.send(sessionId, "second try");
-    expect(manager.get(sessionId).title).toBe("New chat");
-    expect(namer.asked).toHaveLength(0);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    await namer.answer(null);
+    manager.rename(sessionId, "Holidays");
+    events.length = 0;
+    expect(manager.renameAutomatically(sessionId, "Holidays").titleByHand).toBe(false);
+    // The person asked for it, so a topic that the person named follows it too.
+    expect(events).toMatchObject([{ kind: "session_renamed", title: "Holidays" }]);
+    expect(events[0]).not.toHaveProperty("automatic");
+    await manager.send(sessionId, "Hotels");
+    expect(namer.asked).toHaveLength(2);
   });
 
-  test("a fixed title, an empty name, a later turn and a fork ask no model again", async () => {
+  test("a fork gets its own fork name at the same turn numbers, and keeps a name given by hand", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const rootId = newAssistantSession(manager);
+    await manager.send(rootId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    const fork = manager.fork(rootId, manager.get(rootId).turns[0]?.lastMessageId ?? "");
+    expect(fork).toMatchObject({ forkName: null, forkNameByHand: false, autoNames: [] });
+    await manager.send(fork.id, "By train");
+    expect(namer.asked[1]).toMatchObject({ currentName: null, earlierNames: [] });
+    expect(namer.asked[1]?.turns).toHaveLength(2);
+    await namer.answer("Rome by train");
+    expect(manager.get(fork.id).forkName).toBe("Rome by train");
+    expect(manager.get(rootId).title).toBe("Rome trip");
+    manager.nameFork(fork.id, "Train");
+    expect(manager.get(fork.id).forkNameByHand).toBe(true);
+    await manager.send(fork.id, "Tickets");
+    await manager.send(fork.id, "Seats");
+    expect(namer.asked).toHaveLength(2);
+    manager.nameForkAutomatically(fork.id, "Train trip");
+    expect(manager.get(fork.id).forkNameByHand).toBe(false);
+  });
+
+  test("a failed turn does not count, so the first answer still asks for a name", async () => {
+    const namer = handNamer(10);
+    const engine = new FakeEngine((request, turnNumber) =>
+      turnNumber === 1 ? [{ kind: "turn_failed", reason: "boom" }] : FakeEngine.answer(request, "ok"),
+    );
+    const manager = createManager(engine, { chatNaming: namer });
+    const sessionId = newAssistantSession(manager);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    expect(namer.asked).toEqual([]);
+    await manager.send(sessionId, "Again");
+    expect(namer.asked).toHaveLength(1);
+  });
+
+  test("a fork that becomes the chat while the model thinks takes the name as its title", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const rootId = newAssistantSession(manager);
+    await manager.send(rootId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    const fork = manager.fork(rootId, manager.get(rootId).turns[0]?.lastMessageId ?? "");
+    await manager.send(fork.id, "By train");
+    expect(manager.deleteBranch(rootId).heirId).toBe(fork.id);
+    await namer.answer("Rome by train");
+    expect(manager.get(fork.id)).toMatchObject({ parentId: null, title: "Rome by train", forkName: null });
+  });
+
+  test("a fork name of the first branch stays out of the earlier names of its title", async () => {
+    const namer = handNamer(2);
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const rootId = newAssistantSession(manager);
+    await manager.send(rootId, "Plan a trip to Rome");
+    await namer.answer("Rome trip");
+    manager.nameForkAutomatically(rootId, "By plane");
+    expect(manager.get(rootId).autoNames).toEqual(["Rome trip"]);
+  });
+
+  test("with the names off, the first line still names the chat, and no model call runs", async () => {
+    const namer = { ...handNamer(), namesAfter: () => false };
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const sessionId = newAssistantSession(manager);
+    await manager.send(sessionId, "Plan a trip to Rome");
+    expect(manager.get(sessionId).title).toBe("Plan a trip to Rome");
+    expect(namer.asked).toEqual([]);
+  });
+
+  test("a schedule's title and a continued chat's title are locked from the start", async () => {
     const namer = handNamer();
-    const named = createManager(new FakeEngine(), { nameChat: namer.nameChat });
-    const scheduled = named.createSession({
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
+    const scheduled = manager.createSession({
       mode: "assistant",
       engine: "claude-code",
       model: "opus",
@@ -802,31 +915,31 @@ describe("chat names from a model (issue 50)", () => {
       source: "schedule",
       title: "Morning",
     }).id;
-    await named.send(scheduled, "Good morning");
+    await manager.send(scheduled, "Good morning");
+    expect(manager.get(scheduled).title).toBe("Morning");
     expect(namer.asked).toHaveLength(0);
-
-    const chat = newAssistantSession(named);
-    await named.send(chat, "Hello there");
-    await namer.answer(null);
-    expect(named.get(chat).title).toBe("Hello there");
-    await named.send(chat, "And more");
-    const first = named.get(chat).turns[0]?.lastMessageId ?? "";
-    await named.send(named.fork(chat, first).id, "Another way");
-    expect(namer.asked).toHaveLength(1);
+    const old = newAssistantSession(manager);
+    const continued = manager.continueFrom(newAssistantSession(manager), old, null);
+    expect(continued.titleByHand).toBe(true);
+    await manager.send(continued.id, "Go on");
+    expect(manager.get(continued.id).title).toBe("New chat (continued)");
   });
 
-  test("a namer that fails, or a name that cleans to nothing, keeps the first-line title and leaks no rejection", async () => {
+  test("a namer that fails, or a name that cleans to nothing, keeps the title and leaks no rejection", async () => {
     const unhandled: unknown[] = [];
     const record = (reason: unknown): void => {
       unhandled.push(reason);
     };
     process.on("unhandledRejection", record);
     try {
-      const failing = createManager(new FakeEngine(), { nameChat: () => Promise.reject(new Error("boom")) });
+      const failing = createManager(new FakeEngine(), {
+        chatNaming: { namesAfter: () => true, name: () => Promise.reject(new Error("boom")) },
+      });
       const first = newAssistantSession(failing);
       await failing.send(first, "Hello there");
-      // A blank name fails the title check inside the background step.
-      const blank = createManager(new FakeEngine(), { nameChat: () => Promise.resolve(" \n ") });
+      const blank = createManager(new FakeEngine(), {
+        chatNaming: { namesAfter: () => true, name: () => Promise.resolve(" \n ") },
+      });
       const second = newAssistantSession(blank);
       await blank.send(second, "Good morning");
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -840,7 +953,7 @@ describe("chat names from a model (issue 50)", () => {
 
   test("a chat deleted before its name arrives stays deleted", async () => {
     const namer = handNamer();
-    const manager = createManager(new FakeEngine(), { nameChat: namer.nameChat });
+    const manager = createManager(new FakeEngine(), { chatNaming: namer });
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "Hello there");
     manager.delete(sessionId);
@@ -1431,7 +1544,12 @@ describe("exactly one end event (lesson 47)", () => {
     const manager = createManager(new FakeEngine(() => crashing));
     const sessionId = newAssistantSession(manager);
     await manager.send(sessionId, "go");
-    expect(events.map((event) => event.kind)).toEqual(["message_received", "turn_started", "turn_failed"]);
+    expect(events.map((event) => event.kind)).toEqual([
+      "session_renamed",
+      "message_received",
+      "turn_started",
+      "turn_failed",
+    ]);
     expect(manager.isBusy(sessionId)).toBe(false);
   });
 
@@ -1444,7 +1562,13 @@ describe("exactly one end event (lesson 47)", () => {
       ]),
     );
     await manager.send(newAssistantSession(manager), "go");
-    expect(events.map((event) => event.kind)).toEqual(["message_received", "turn_started", "text", "turn_finished"]);
+    expect(events.map((event) => event.kind)).toEqual([
+      "session_renamed",
+      "message_received",
+      "turn_started",
+      "text",
+      "turn_finished",
+    ]);
   });
 });
 
@@ -1899,6 +2023,9 @@ describe("chats that move to another clone (issue 523)", () => {
 
     const moved = manager.createMovedBranch(parentId, point, { startFolder: "/clones/clone-1", clone: "clone-1" });
     expect(moved).toMatchObject({
+      titleByHand: parent.titleByHand,
+      autoNames: parent.autoNames,
+      forkNameByHand: false,
       parentId: null,
       forkAtMessageId: null,
       startFolder: "/clones/clone-1",
@@ -2112,6 +2239,8 @@ describe("delete one branch (issue 647)", () => {
     expect(manager.deleteBranch(root.id)).toEqual({ deleted: [root.id], heirId: first.id });
     const heir = manager.get(first.id);
     expect(heir).toMatchObject({ parentId: null, forkAtMessageId: null, title: "Trip plans", archived: true });
+    // The heir takes the chat's name, with its lock, and not the name of the old fork.
+    expect(heir).toMatchObject({ titleByHand: true, autoNames: [], forkName: null });
     expect(heir.turns.map((turn) => turn.userText)).toEqual(["one", "two", "first fork"]);
     expect(heir.turns.map((turn) => turn.ranIn)).toEqual([
       { sessionId: root.id, turnIndex: 0, engineSessionId: root.engineSessionId },
@@ -3334,7 +3463,7 @@ describe("persistence and redaction", () => {
       { redactor },
     );
     await manager.send(newAssistantSession(manager), "show it");
-    expect(events[2]).toMatchObject({ kind: "text", text: "token: [redacted]" });
+    expect(events.find((event) => event.kind === "text")).toMatchObject({ kind: "text", text: "token: [redacted]" });
   });
 });
 

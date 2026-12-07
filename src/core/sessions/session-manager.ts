@@ -54,6 +54,7 @@ import { chatKind, type ChatKind } from "../../shared/chat-kind.ts";
 import type { SessionRecord, SessionStore } from "./session-store.ts";
 import type { StepDetailsStore } from "./step-details-store.ts";
 import { TurnClock } from "./turn-clock.ts";
+import { cutTitle, defaultChatTitle, firstLineTitle, keptEarlierNames } from "../../shared/chat-names.ts";
 
 export interface PreparedTurn {
   readonly startFolder: string;
@@ -154,22 +155,29 @@ export interface ChatDefaults {
   readonly effort: EffortLevel;
 }
 
-/** A chat's first finished turn, for a name from a model. */
-export interface FirstTurn {
+/** What a model reads to name one branch of a chat (#1288). */
+export interface BranchNameRequest {
   readonly engine: EngineName;
+  /** The chat's own model, which a namer may keep. */
   readonly model: ModelAlias;
-  /** Already redacted. */
-  readonly userText: string;
-  /** Already redacted. */
-  readonly answerText: string;
+  /** Every turn of the branch, oldest first. */
+  readonly turns: SessionRecord["turns"];
+  /** The title of a chat, or the name of a fork: null for a fork with none yet. */
+  readonly currentName: string | null;
+  readonly earlierNames: readonly string[];
+}
+
+/** Names the branches of chats. The turn never waits for it, and a name that the person gave wins over it. */
+export interface ChatNaming {
+  /** True when Eva asks for a name after this many turns of a branch. It is read at each turn end. */
+  namesAfter(turnCount: number): boolean;
+  /** The name, or null to keep the name as it is. */
+  name(request: BranchNameRequest): Promise<string | null>;
 }
 
 export interface SessionManagerOptions {
-  /**
-   * Gives a chat a better name after its first turn, or null to keep the first line. The turn
-   * never waits for it, and a title that the person gave wins over it.
-   */
-  readonly nameChat?: (turn: FirstTurn) => Promise<string | null>;
+  /** Names the branches of chats. Without it, a chat keeps the first line of its first message. */
+  readonly chatNaming?: ChatNaming;
   readonly engines: readonly EnginePort[];
   /** The model and the effort of a new chat of a mode that names none, read at each new chat. Default: Smart, Medium. */
   readonly chatDefaults?: (mode: SessionMode) => ChatDefaults;
@@ -306,7 +314,6 @@ interface SessionRuntime {
 
 type ProjectWorkStarted = Extract<CoreEventPayload, { kind: "project_work_started" }>;
 
-const titleLength = 60;
 /** What a turn did, for the activity chips and the step badges under its answer. */
 interface TurnActivity {
   readonly toolCount: number;
@@ -318,7 +325,6 @@ interface TurnActivity {
   readonly notes: string[];
 }
 
-const defaultTitle = "New chat";
 const maxFollowUps = 20;
 /** The client ids that each chat keeps, so a message that a page sends again runs once (#945). */
 const keptClientIds = 100;
@@ -380,7 +386,7 @@ export class SessionManager {
       parentId: null,
       forkAtMessageId: null,
       forkFromEngineSessionId: null,
-      title: input.title ?? defaultTitle,
+      title: input.title ?? defaultChatTitle,
       createdAt: this.options.now().toISOString(),
       lastTurnAt: null,
       source: input.source,
@@ -397,6 +403,10 @@ export class SessionManager {
       reportsTo: input.reportsTo ?? null,
       forkName: null,
       pinnedPage: null,
+      // A title from the start, such as a schedule's name, is no first line: no automatic name replaces it.
+      titleByHand: input.title !== undefined,
+      forkNameByHand: false,
+      autoNames: [],
     };
     this.options.store.save(record);
     return record;
@@ -462,25 +472,49 @@ export class SessionManager {
   }
 
   /**
-   * Gives a chat the person's title. A running turn keeps it, because its end reads the record
-   * again. A first message names only a chat that still has the default title. A chat renamed to
-   * exactly the default title also takes its first message as its title.
+   * Gives a chat the person's title, and locks it against automatic names (#1288). A running turn
+   * keeps it, because its end reads the record again. A first message names only a chat that still
+   * has the default title, so a chat renamed to exactly the default title takes its first line.
    */
   rename(sessionId: string, title: string): SessionRecord {
-    return this.retitle(this.get(sessionId), title, false);
+    return this.retitle(this.get(sessionId), title, "by hand");
   }
 
   /**
-   * Gives a branch the person's name (issue 637). It is apart from the title, which a fork copies
-   * from its chat, so a rename of the chat leaves the branch name. The first branch takes one too (issue 647).
+   * Gives a chat a name that the person asked a model for (#996). It removes the lock, so the
+   * periodic names go on. The person asked for it, so every front end shows it, as for a rename.
+   */
+  renameAutomatically(sessionId: string, title: string): SessionRecord {
+    return this.retitle(this.get(sessionId), title, "asked");
+  }
+
+  /**
+   * Gives a branch the person's name (issue 637), and locks it against automatic names (#1288). It is
+   * apart from the title, which a fork copies from its chat, so a rename of the chat leaves the branch
+   * name. The first branch takes one too (issue 647).
    */
   nameFork(sessionId: string, name: string): SessionRecord {
-    const session = this.get(sessionId);
-    const cleaned = cutTitle(this.options.redactor.redact(name).replace(/\s+/g, " ").trim());
+    return this.setForkName(this.get(sessionId), name, "by hand");
+  }
+
+  /** Gives a branch a name that the person asked a model for (#996). It removes the lock of the fork name. */
+  nameForkAutomatically(sessionId: string, name: string): SessionRecord {
+    return this.setForkName(this.get(sessionId), name, "asked");
+  }
+
+  private setForkName(session: SessionRecord, name: string, source: NameSource): SessionRecord {
+    const cleaned = cleanName(name, this.options.redactor);
     if (cleaned.length === 0) throw new EvaError("title_invalid", "A fork name needs at least one character.");
-    const updated = { ...session, forkName: cleaned };
+    const updated = {
+      ...session,
+      forkName: cleaned,
+      forkNameByHand: source === "by hand",
+      // The first branch keeps its earlier names for its title, so its own fork names stay out of them.
+      autoNames:
+        source === "by hand" || session.parentId === null ? session.autoNames : withName(session.autoNames, cleaned),
+    };
     this.options.store.save(updated);
-    this.emit(sessionId, { kind: "fork_named", name: cleaned });
+    this.emit(session.id, { kind: "fork_named", name: cleaned });
     return updated;
   }
 
@@ -559,30 +593,66 @@ export class SessionManager {
       continuedFrom: from.id,
       firstMessageDraft: draft === null || draft.length === 0 ? null : draft,
       title: cutTitle(`${from.title} (continued)`),
+      // The title says which chat this one goes on from, so no first line or model replaces it.
+      titleByHand: true,
     };
     this.options.store.save(updated);
     return updated;
   }
 
-  private retitle(session: SessionRecord, title: string, automatic: boolean): SessionRecord {
-    const cleaned = cutTitle(this.options.redactor.redact(title).replace(/\s+/g, " ").trim());
+  private retitle(session: SessionRecord, title: string, source: NameSource): SessionRecord {
+    const cleaned = cleanName(title, this.options.redactor);
     if (cleaned.length === 0) throw new EvaError("title_invalid", "A chat title needs at least one character.");
-    const updated = { ...session, title: cleaned };
+    const updated = {
+      ...session,
+      title: cleaned,
+      titleByHand: source === "by hand",
+      autoNames:
+        source === "asked" || source === "automatic" ? withName(session.autoNames, cleaned) : session.autoNames,
+    };
     this.options.store.save(updated);
-    this.emit(session.id, { kind: "session_renamed", title: cleaned, ...(automatic ? { automatic: true } : {}) });
+    // Lesson 125: only a topic that Eva opened follows a name that the person did not choose.
+    const automatic = source === "automatic" || source === "first line";
+    this.emit(session.id, {
+      kind: "session_renamed",
+      title: cleaned,
+      ...(automatic ? { automatic: true } : {}),
+      ...(source === "first line" ? { firstLine: true } : {}),
+    });
     return updated;
   }
 
-  /** Asks for a name in the background. A failed or empty answer keeps the first-line title. */
-  private nameInBackground(sessionId: string, firstLineTitle: string, turn: FirstTurn): void {
-    const nameChat = this.options.nameChat;
-    if (nameChat === undefined) return;
-    void nameChat(turn)
+  /**
+   * Asks for a new name of a branch in the background, when the settings say so (#1288). A chat
+   * names its title, and a fork its fork name. A failed or empty answer keeps the name.
+   */
+  private nameInBackground(sessionId: string): void {
+    const naming = this.options.chatNaming;
+    const session = this.options.store.get(sessionId);
+    if (naming === undefined || session === undefined) return;
+    const fork = session.parentId !== null;
+    if (fork ? session.forkNameByHand : session.titleByHand) return;
+    const turns = this.branchTurns(sessionId);
+    // A failed turn has no answer to name, so it does not move the next name further away.
+    if (!naming.namesAfter(turns.filter((turn) => turn.failure === null).length)) return;
+    void naming
+      .name({
+        engine: session.engine,
+        model: session.modelAlias,
+        turns,
+        currentName: fork ? session.forkName : session.title,
+        earlierNames: session.autoNames,
+      })
       .then((name) => {
         const current = this.options.store.get(sessionId);
-        // Any other title came from the person, or the chat is gone.
-        if (name === null || current?.title !== firstLineTitle) return;
-        this.retitle(current, name, true);
+        if (name === null || current === undefined) return;
+        // While the model thinks, the person may give a name, or a deleted parent may make the fork the chat.
+        const nowFork = current.parentId !== null;
+        if (nowFork ? current.forkNameByHand : current.titleByHand) return;
+        const cleaned = cleanName(name, this.options.redactor);
+        if (cleaned.length === 0 || cleaned === (nowFork ? current.forkName : current.title)) return;
+        if (nowFork) this.setForkName(current, cleaned, "automatic");
+        else this.retitle(current, cleaned, "automatic");
       })
       .catch(() => undefined);
   }
@@ -689,10 +759,22 @@ export class SessionManager {
     return batch.outcome.stopped ? null : batch.outcome.failure;
   }
 
+  /**
+   * Names a new chat by the first line of its first message as soon as it is sent (#1288), so no front
+   * end shows the default title while Eva answers. A message that waits behind it changes nothing.
+   */
+  private nameByFirstLine(sessionId: string, text: string): void {
+    const session = this.get(sessionId);
+    if (session.turns.length > 0 || session.parentId !== null || session.title !== defaultChatTitle) return;
+    const title = firstLineTitle(this.options.redactor.redact(text));
+    if (title !== defaultChatTitle) this.retitle(session, title, "first line");
+  }
+
   private enqueue(sessionId: string, text: string, origin: MessageOrigin, options: MessageOptions = {}): PendingBatch {
     this.assertOpen(this.get(sessionId));
     // A new answer must not hide in the archive.
     this.setArchived(this.rootOf(this.get(sessionId)).id, false);
+    this.nameByFirstLine(sessionId, text);
     const runtime = this.runtimeOf(sessionId);
     const batch = runtime.pending ?? createBatch();
     runtime.pending = batch;
@@ -1082,6 +1164,9 @@ export class SessionManager {
       }),
       forkFromEngineSessionId: point?.engineSessionId ?? null,
       title: from.title,
+      // A new root takes the name of its chat, with the lock and the earlier names.
+      titleByHand: this.chatOf(from.id).titleByHand,
+      autoNames: this.chatOf(from.id).autoNames,
       forkedFrom: {
         sessionId: from.id,
         clone: from.clone,
@@ -1515,7 +1600,7 @@ ${engineText}`,
             answerText: answerParts.join("\n\n"),
           };
           // Record first: a front end that reloads the list on this event must find the turn in it.
-          const firstLineTitle = this.recordTurn(
+          this.recordTurn(
             session,
             {
               ...recorded,
@@ -1535,13 +1620,7 @@ ${engineText}`,
           );
           // Only after the record: a save that throws makes the turn fail, and the front ends see turn_failed.
           finished = payload;
-          if (firstLineTitle !== null) {
-            this.nameInBackground(sessionId, firstLineTitle, {
-              engine: session.engine,
-              model: session.modelAlias,
-              ...recorded,
-            });
-          }
+          this.nameInBackground(sessionId);
         }
         emit(payload);
       }
@@ -1765,7 +1844,6 @@ ${engineText}`,
     return { kind: "new", engineSessionId: session.engineSessionId };
   }
 
-  /** Returns the first-line title when this turn named the chat, or null. */
   private recordTurn(
     session: SessionRecord,
     turn: {
@@ -1783,23 +1861,17 @@ ${engineText}`,
     } & TurnActivity,
     finished: Extract<EngineEventPayload, { kind: "turn_finished" }>,
     lastText: string | null,
-  ): string | null {
+  ): void {
     const at = this.options.now().toISOString();
     const current = this.get(session.id);
-    const firstLineTitle =
-      current.turns.length === 0 && current.parentId === null && current.title === defaultTitle
-        ? titleOf(turn.userText)
-        : null;
     this.options.store.save({
       ...current,
       engineSessionId: finished.engineSessionId,
       forkFromEngineSessionId: null,
       historyLost: false,
       lastTurnAt: at,
-      title: firstLineTitle ?? current.title,
       turns: [...current.turns, { ...turn, failure: null, lastMessageId: finished.lastMessageId ?? lastText, at }],
     });
-    return firstLineTitle;
   }
 
   /** The steps for the session record. Their details go to their own file, so the session list stays small. */
@@ -2052,6 +2124,8 @@ function movedTo(fork: SessionRecord, branch: SessionRecord, from: number, to: n
 function chatFields(branch: SessionRecord, heir: SessionRecord): Partial<SessionRecord> {
   return {
     title: branch.title,
+    titleByHand: branch.titleByHand,
+    autoNames: branch.autoNames,
     source: branch.source,
     telegramTopicId: branch.telegramTopicId,
     archived: branch.archived,
@@ -2061,17 +2135,6 @@ function chatFields(branch: SessionRecord, heir: SessionRecord): Partial<Session
     // An heir that shares no turn shares no history point either.
     forkedFrom: heir.forkAtMessageId === null ? heir.forkedFrom : branch.forkedFrom,
   };
-}
-
-function titleOf(prompt: string): string {
-  const firstLine = prompt.split("\n")[0]?.trim() ?? "";
-  return cutTitle(firstLine) || defaultTitle;
-}
-
-/** Counts code points, not UTF-16 units, so a cut never leaves half an emoji. */
-function cutTitle(title: string): string {
-  const characters = Array.from(title);
-  return characters.length > titleLength ? `${characters.slice(0, titleLength - 1).join("")}…` : title;
 }
 
 function redactedQuestions(questions: readonly ApprovalQuestion[], redactor: Redactor): ApprovalQuestion[] {
@@ -2193,4 +2256,20 @@ function withinDetailBudget(payload: EngineEventPayload, used: number): EngineEv
     return rest;
   }
   return payload;
+}
+
+/**
+ * Where a name comes from (#1288). `by hand`: the person typed it, so it locks. `asked`: the person asked a
+ * model for it, so it unlocks. `automatic`: a periodic name. `first line`: the first message of a chat.
+ */
+type NameSource = "by hand" | "asked" | "automatic" | "first line";
+
+/** One line, cut to the title length, and redacted. */
+function cleanName(name: string, redactor: Redactor): string {
+  return cutTitle(redactor.redact(name).replace(/\s+/g, " ").trim());
+}
+
+/** The newest automatic names, with a new one at the end. */
+function withName(names: readonly string[], name: string): string[] {
+  return [...names.filter((earlier) => earlier !== name), name].slice(-keptEarlierNames);
 }

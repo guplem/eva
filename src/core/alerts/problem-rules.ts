@@ -329,7 +329,11 @@ export function relayedProblem(
     level: problem.level,
     message: [
       named(problem.message),
-      ...(days === 0 ? [] : [`${machine} last reported ${String(days)} ${days === 1 ? "day" : "days"} ago.`]),
+      ...(days === 0
+        ? []
+        : [
+            `${machine} last reported ${String(days)} ${days === 1 ? "day" : "days"} ago, so the problem may already be fixed.`,
+          ]),
       `Fix it in Eva on ${machine}, not on ${hub}.`,
       `If ${machine} no longer runs Eva, ask the Assistant to delete ${reportFile}.`,
     ].join(" "),

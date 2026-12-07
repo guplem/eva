@@ -166,7 +166,9 @@ describe("machine reports (#126)", () => {
     expect(instance.status().problemDetails[0]?.message).not.toContain("last reported");
     setClock(new Date(clock.getTime() + 3 * 24 * 60 * 60_000));
     await instance.syncVault();
-    expect(instance.status().problemDetails[0]?.message).toContain("laptop last reported 3 days ago.");
+    expect(instance.status().problemDetails[0]?.message).toContain(
+      "laptop last reported 3 days ago, so the problem may already be fixed.",
+    );
   });
 
   test("the hub sends no alert for a problem that another machine hid before the hub saw it", async () => {

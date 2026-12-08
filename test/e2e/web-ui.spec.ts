@@ -2132,6 +2132,43 @@ test("an image that an answer sends shows small, and a tap shows it whole (#1302
   await expect(whole).toHaveCount(0);
 });
 
+test("the arrow keys and two buttons move between the images of a message (#1356)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("frame both vistas");
+  await composer.press("Control+Enter");
+  await page.locator(".message.answer").first().getByRole("button", { name: "Show landscape.png" }).click();
+  const viewer = page.getByRole("dialog");
+  await expect(viewer).toHaveAccessibleName("landscape.png");
+  await expect(viewer.getByRole("button", { name: "Previous image" })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer).toHaveAccessibleName("dusk.png");
+  await expect(viewer.getByRole("img", { name: "dusk.png" })).toBeVisible();
+  await expect(viewer.getByRole("button", { name: "Next image" })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(viewer).toHaveAccessibleName("landscape.png");
+  await viewer.getByRole("button", { name: "Next image" }).click();
+  await expect(viewer).toHaveAccessibleName("dusk.png");
+  await viewer.getByRole("button", { name: "Previous image" }).click();
+  await expect(viewer).toHaveAccessibleName("landscape.png");
+  // One Back closes the viewer: a step between images adds no Back layer.
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+});
+
+test("a message with one image shows no buttons to other images (#1356)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("frame the vista");
+  await composer.press("Control+Enter");
+  await page.locator(".message.answer").first().getByRole("button", { name: "Show landscape.png" }).click();
+  const viewer = page.getByRole("dialog", { name: "landscape.png" });
+  await expect(viewer.getByRole("img", { name: "landscape.png" })).toBeVisible();
+  await expect(viewer.getByRole("button", { name: "Next image" })).toHaveCount(0);
+});
+
 test("the full-screen image of a chat opens in Files (#1323)", async ({ page }) => {
   await logIn(page);
   await clickNewChat(page);

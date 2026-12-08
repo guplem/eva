@@ -220,7 +220,7 @@ The examples are generic: a vault can have any notes.
    - A plan with steps that is not done, such as an investment plan to carry out → a case. `git mv` the note to `Life/Cases/YYYY-MM-DD-name/Case.md`, dated on the day of the note's first commit, and give it `opened` and its steps. When a done plan created a product, such as a fund, the product is an item that links the case.
    - A goal of one account → a line in its `Item.md`. A goal with steps, such as saving for a home → a case.
    - A method, such as how the person invests → `Methods/`.
-3. **A secret moves to a `.secrets` file,** after the person approves, and only when the vault has an encryption password. A software licence key, a full card number or a PIN that sits in plain text in a note goes to a `.secrets` file beside its `Item.md`, such as `Licence.secrets`. Write the file, but never `git add` it: `finish` refuses a plain secret on the branch. `finish` commits the file with the notes written meanwhile, and Eva encrypts it then. Remove the secret from the note in the same group as the note's move. A `.secrets` file that already exists moves with `git mv` and stays encrypted.
+3. **A secret moves to a `.eva-secret` file,** after the person approves, and only when the vault has an encryption password. A software licence key, a full card number or a PIN that sits in plain text in a note goes to a `.eva-secret` file beside its `Item.md`, such as `Licence.txt.eva-secret`. Write the file, but never `git add` it: `finish` refuses a plain secret on the branch. `finish` commits the file with the notes written meanwhile, and Eva encrypts it then. Remove the secret from the note in the same group as the note's move. A `.secrets` file that already exists moves with `git mv` and stays encrypted.
 4. **The root `AGENTS.md` names the new folder.** Replace these parts with the exact text of `template/`: the `Life/Cases/`, `Life/Objects/` and `Life/Providers/` rows of the _Their life_ table, where `Life/Inventory/` takes the place of `Life/Objects/`; the steps of _Where things go_, where steps 5 and 6 change and the old step 9 goes; the rule "A password or a key of something in the vault"; and the first sentence and the table of _Entities_. Remove the `Life/Finances/` row. Leave the rest of the file as it is.
 5. **`Life/Inventory/AGENTS.md` gets the exact text of `template/`,** and so do `Life/Cases/AGENTS.md`, `Life/Providers/AGENTS.md`, `Life/Health/AGENTS.md` and `Life/Diary/AGENTS.md`. Delete `Life/Finances/AGENTS.md`. Delete the empty `Life/Finances/` folder after you list its git-ignored files and move each one where the person said.
 6. **Each link follows its note.** Search every note, `.eva/widgets.json`, `.eva/schedules.json` and `.eva/secret-files` for `Objects/`, `Object.md` and `Finances/`, with or without `Life/` before them, so a relative link such as `../Finances/` shows too. Write each new path: `Life/Inventory/<folder>`, `Item.md`, or the new place of a Finances note. Replace a pattern of `.eva/secret-files` that names a whole old folder, such as `Life/Finances/**`, with one pattern for each moved secret file. Never change a dated record, such as a diary day, except for the path.
@@ -237,7 +237,7 @@ The examples are generic: a vault can have any notes.
 1. The place of each note in `Life/Finances/`, as one list: its new item folder and `kind`, a thing's folder, a case or `Methods/`. List each other file of the folder, such as a contract PDF, with the item that it belongs to. Ask for the year of each new item folder that no note gives. The default is the place that you propose.
 2. Each old object whose `kind` is not `thing`, such as a passport, with your proposal as the default.
 3. Each account, subscription or line that lives only in the note of another thing (item 8). The default is "no", so "yes to all" moves nothing.
-4. Each licence key, full card number or PIN in plain text in a note, and its new `.secrets` file. The default is "move it". Ask only when the vault has an encryption password. Otherwise, list them in the report.
+4. Each licence key, full card number or PIN in plain text in a note, and its new `.eva-secret` file. The default is "move it". Ask only when the vault has an encryption password. Otherwise, list them in the report.
 5. Each line of _Personal rules_ that names `Life/Objects/`, `Object.md` or `Life/Finances/`. The default is "update the path". This is the one change to _Personal rules_ that the person can approve, as in v4.
 6. Each other note that tells an agent to write to `Life/Objects/` or `Life/Finances/`, such as a method or a skill in `.eva/skills/`. The default is "update it to the new place".
 7. The edits of `.eva/schedules.json`, `.eva/widgets.json` and `.eva/secret-files` that the moves need, approved once for all.
@@ -437,7 +437,7 @@ The root `AGENTS.md` says "is the web link to the project's own list in the task
    - List each `.secrets` file of the vault by its path. Never open or decrypt a secret file: judge by its name and by the note beside it. Name the ones that look like question 2, such as `Wi-Fi.secrets` or `Card.secrets`.
    - Delete a `.secrets` file only when the person names it in the answer. The person must also say that all of its content is now in the password manager. Then write in the note of its item where the secret is now. Name each deleted file in the final review.
    - Keep each other `.secrets` file as it is.
-   - Ask where the master password and the recovery kit of the password manager are. They may be only inside the manager. Then tell the person to keep them on paper, and in `Recovery kit.secrets` beside the manager's `Item.md`. Also tell the person to keep the vault password on paper with the kit.
+   - Ask where the master password and the recovery kit of the password manager are. They may be only inside the manager. Then tell the person to keep them on paper, and in `Recovery kit.txt.eva-secret` beside the manager's `Item.md`. Also tell the person to keep the vault password on paper with the kit.
 4. **Nothing else moves.** A plain `.env` stays as it is. Each other file stays as it is.
 
 ### How to detect a vault that has it
@@ -596,3 +596,31 @@ The root `AGENTS.md` says "Each folder in `Life/` and `Projects/` has its own `A
 2. Each line of `.eva/assistant.md` that item 5 adds or replaces, as one diff. The default is "yes to each", except a line that contradicts a line of the person: then the default is "keep the person's line".
 3. When the apps table of _Personal rules_ names a notes app, which is not "not set": keep sending a list read on the phone many times a week, such as shopping, to that app? The default is "yes": add the line "A list read on the phone many times a week, such as shopping, goes to the notes app." to _Personal rules_.
 4. A file that already exists at `Projects/AGENTS.md`, if any. The default is "merge its lines into the new file".
+
+## v21
+
+- **Version:** 21
+- **Date:** 2026-12-08
+- **Pull request:** https://github.com/guplem/eva/pull/1359
+- **Summary:** Eva names each new encrypted file with the .eva-secret end, such as Passport.pdf.eva-secret. Nobody can turn this end off, you can decrypt the file in Files, and it downloads with its own name. Your existing .secrets files stay as they are.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **The root `AGENTS.md` names `.eva-secret` files in _Where a secret goes_.** Make these three edits, and leave the rest of the file as it is:
+   - In question 1, replace `Recovery kit.secrets` with `Recovery kit.txt.eva-secret`.
+   - In question 3, replace `Licence.secrets` with `Licence.txt.eva-secret`.
+   - In the paragraph under the questions, add the sentence "To create a secret file, add `.eva-secret`" of `template/` before "Eva encrypts each secret file."
+2. **`Life/Inventory/AGENTS.md` follows the rule.** Replace the lines "**A secret of the item goes where _Where a secret goes_**" and "**The password manager is an item too.**" with the exact text of `template/`.
+
+   Why: `*.secrets` is a default pattern, and the person can turn it off in Settings. Then a `.secrets` file saves plain. `*.eva-secret` always applies. Only a `.eva-secret` file has **Decrypt** in Files. A download drops only the `.eva-secret` end, so `Passport.pdf.eva-secret` opens as a PDF on the phone.
+
+3. **Nothing moves.** Each existing `.secrets` file stays as it is. The default pattern still encrypts it. To rename one, the person uses **Rename** in Files, and only replaces `.secrets` with `.eva-secret`, such as `Licence.secrets` to `Licence.eva-secret`. The file keeps its old name sealed inside, so **Decrypt** refuses any other new name. Each other file stays as it is.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "To create a secret file, add `.eva-secret` to the end of the file's full name." `Life/Inventory/AGENTS.md` says `Recovery kit.txt.eva-secret`. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that names a `.secrets` file for new secrets. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rule.

@@ -288,7 +288,7 @@ describe("the vault template", () => {
       expect(inventory).toContain(`\`${kind}\``);
     expect(inventory).toContain("cost: { amount: 9.99, currency: EUR, every: month }");
     expect(inventory).toContain("cost: [{ for: rent, amount: 850");
-    expect(inventory).toContain("`Licence.secrets`");
+    expect(inventory).toContain("`Licence.txt.eva-secret`");
     expect(inventory).toContain("installer");
     // A plan with steps is a case, and the product it leaves is an item.
     expect(inventory).toContain("an investment plan to carry out → `Life/Cases/`");
@@ -374,9 +374,9 @@ describe("the vault template", () => {
     expect(map).toContain("Eva's vault password opens every secret file, so it never goes in one.");
     // With no password manager, "never store it in the vault" must not block a secret.
     expect(map).toContain("A secret is the exception: _Where a secret goes_ says where it goes.");
-    expect(inventory).toContain("When the person has no password manager, they go in a `.secrets` file");
+    expect(inventory).toContain("When the person has no password manager, they go in a `.eva-secret` file");
     expect(inventory).toContain("_Where a secret goes_ in the root `AGENTS.md`");
-    expect(inventory).toContain("`Recovery kit.secrets`");
+    expect(inventory).toContain("`Recovery kit.txt.eva-secret`");
     expect(inventory).toContain("`Item.md` says where the paper copy is.");
     expect(inventory).not.toContain("`Wi-Fi.secrets`");
   });

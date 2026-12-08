@@ -195,6 +195,32 @@ describe("the CHANGELOG", () => {
     expect(files["Life/Cases/AGENTS.md"]).toContain(cases);
   });
 
+  test("v21 names each new secret file with the .eva-secret end, and renames no file (#1358)", () => {
+    const v21 = structureChanges.find((change) => change.version === 21);
+    expect(v21?.summary).toStartWith("Eva names each new encrypted file with the .eva-secret end");
+    expect(v21?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBeGreaterThanOrEqual(21);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    const entry = changelog.slice(changelog.indexOf("\n## v21\n"));
+    // The default pattern still encrypts an old `.secrets` file, so a rename would only add risk.
+    expect(entry).toContain("Each existing `.secrets` file stays as it is.");
+    // A reworded line would make the upgrade miss a vault that already has v21.
+    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    for (const path of ["AGENTS.md", "Life/Inventory/AGENTS.md"]) {
+      expect(files[path]).toContain("`Recovery kit.txt.eva-secret`");
+      expect(files[path]).not.toContain(".secrets`");
+    }
+    expect(entry).toContain("`Recovery kit.txt.eva-secret`");
+    const detect = "To create a secret file, add `.eva-secret` to the end of the file's full name.";
+    expect(entry).toContain(detect);
+    expect(files["AGENTS.md"]).toContain(detect);
+    // A renamed file keeps its old name sealed inside, so only this rename still decrypts.
+    expect(entry).toContain("such as `Licence.secrets` to `Licence.eva-secret`");
+  });
+
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

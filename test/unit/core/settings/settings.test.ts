@@ -485,13 +485,13 @@ describe("the message suggestions of an empty chat (#1231)", () => {
 });
 
 describe("the read aloud settings (#1252)", () => {
-  test("the vault holds them: speed 1, the last message, a reading by itself after a voice note, and the browser's languages", () => {
+  test("the vault holds them: speed 1.25, the last message, a reading by itself after a voice note, and the browser's languages, with pre-computed audio", () => {
     expect(defaultConfig.readAloud).toEqual({
-      speed: 1,
+      speed: 1.25,
       scope: "last",
       autoRead: "voiceNote",
       languages: [],
-      engine: "browser",
+      engine: "local",
     });
     expect(isSharedSettingKey("readAloud.speed")).toBe(true);
   });
@@ -519,11 +519,11 @@ describe("the read aloud settings (#1252)", () => {
     expect(loaded.problem).toBeNull();
     expect(loaded.config.language).toBe("Spanish");
     expect(loaded.config.readAloud).toEqual({
-      speed: 1,
+      speed: 1.25,
       scope: "last",
       autoRead: "voiceNote",
       languages: ["es"],
-      engine: "browser",
+      engine: "local",
     });
   });
 

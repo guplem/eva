@@ -38,6 +38,22 @@ export const speechVoiceSource =
  */
 export const speechVoices: readonly SpeechVoice[] = [
   {
+    id: "en_US-amy-medium",
+    language: "en",
+    name: "Amy, United States",
+    gender: "woman",
+    model: {
+      path: "en/en_US/amy/medium/en_US-amy-medium.onnx",
+      sizeBytes: 63_201_294,
+      sha256: "b3a6e47b57b8c7fbe6a0ce2518161a50f59a9cdd8a50835c02cb02bdd6206c18",
+    },
+    config: {
+      path: "en/en_US/amy/medium/en_US-amy-medium.onnx.json",
+      sizeBytes: 4_882,
+      sha256: "95a23eb4d42909d38df73bb9ac7f45f597dbfcde2d1bf9526fdeaf5466977d77",
+    },
+  },
+  {
     id: "en_US-lessac-medium",
     language: "en",
     name: "Lessac, United States",
@@ -67,22 +83,6 @@ export const speechVoices: readonly SpeechVoice[] = [
       path: "en/en_GB/alba/medium/en_GB-alba-medium.onnx.json",
       sizeBytes: 4_888,
       sha256: "aa965a2f02ecced632c2694e1fc72bbff6d65f265fab567ca945918c73dd89f4",
-    },
-  },
-  {
-    id: "en_US-amy-medium",
-    language: "en",
-    name: "Amy, United States",
-    gender: "woman",
-    model: {
-      path: "en/en_US/amy/medium/en_US-amy-medium.onnx",
-      sizeBytes: 63_201_294,
-      sha256: "b3a6e47b57b8c7fbe6a0ce2518161a50f59a9cdd8a50835c02cb02bdd6206c18",
-    },
-    config: {
-      path: "en/en_US/amy/medium/en_US-amy-medium.onnx.json",
-      sizeBytes: 4_882,
-      sha256: "95a23eb4d42909d38df73bb9ac7f45f597dbfcde2d1bf9526fdeaf5466977d77",
     },
   },
   {

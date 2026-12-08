@@ -15,18 +15,18 @@ describe("readAloudFrom", () => {
 
   test("gives the default of each bad or missing value", () => {
     expect(readAloudFrom({ speed: "fast", scope: 1, autoRead: "sometimes", engine: "cloud" })).toEqual({
-      speed: 1,
+      speed: 1.25,
       scope: "last",
       autoRead: "voiceNote",
       languages: [],
-      engine: "browser",
+      engine: "local",
     });
     expect(readAloudFrom("loud")).toEqual({
-      speed: 1,
+      speed: 1.25,
       scope: "last",
       autoRead: "voiceNote",
       languages: [],
-      engine: "browser",
+      engine: "local",
     });
   });
 

@@ -6184,6 +6184,8 @@ test("a problem can be snoozed until tomorrow, dismissed, and brought back (#131
     .click();
   await expect(needs).toContainText("Eva could not check for updates");
   await expect(visor).toHaveAccessibleName("Eva: 1 problem needs you");
+  // The page shows each tap at once, so the last request can still be on its way.
+  await expect.poll(() => sent.length).toBe(3);
   const [snooze, dismiss, bringBack] = sent as { path: string; key: string; until?: string }[];
   expect(snooze?.key).toBe("machine:laptop:windows_search");
   // The page sends 09:00 tomorrow on the device's clock.
@@ -6210,6 +6212,8 @@ test("a set-aside problem changes no face, and the home line about a problem ope
   await expect(page.locator(".center-set-aside summary")).toHaveText("Snoozed and dismissed (1)");
   await page.getByRole("navigation", { name: "Main" }).locator(".main-nav-visor").click();
   await expect(page).toHaveURL(/#\/home$/);
+  // The greeting shows, so a missing line means that no problem needs the person.
+  await expect(page.locator(".new-chat").first()).toBeVisible();
   await expect(page.getByText(/problems? (needs you|need you|is still open)/)).toHaveCount(0);
   await openCenter(page);
   await page.getByRole("tab", { name: /^Problems/ }).click();

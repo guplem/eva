@@ -219,6 +219,7 @@ function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem
           {since !== undefined && <span className="center-time"> · since {timeLabel(since, now)}</span>}
           {setAside && (
             <span className="center-state">
+              <span className="visually-hidden">. </span>
               {snoozedUntil === undefined ? "Dismissed" : `Snoozed · ${snoozeLabel(snoozedUntil, now)}`}
             </span>
           )}

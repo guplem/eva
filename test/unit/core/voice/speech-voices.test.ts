@@ -42,6 +42,20 @@ describe("speechVoices", () => {
     }
   });
 
+  test("reads each language with the owner's voice first (#1350)", () => {
+    const first = readAloudLanguages.map((language) => speechVoicesOf(language.code)[0]?.id);
+    expect(first).toEqual([
+      "en_US-amy-medium",
+      "es_MX-claude-high",
+      "ca_ES-upc_ona-medium",
+      "fr_FR-siwis-medium",
+      "de_DE-kerstin-low",
+      "it_IT-paola-medium",
+      "pt_BR-faber-medium",
+      "nl_BE-nathalie-medium",
+    ]);
+  });
+
   test("finds a voice by its id only", () => {
     expect(findSpeechVoice("es_ES-davefx-medium")?.language).toBe("es");
     expect(findSpeechVoice("../../secret")).toBeNull();

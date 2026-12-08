@@ -17,25 +17,26 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { e2ePorts } from "../test/e2e/e2e-ports.ts";
 import { specialDayOn } from "../src/frontends/web/client/special-days.ts";
 import { homeAddress } from "../src/frontends/web/client/navigation.ts";
-import { demoUrl, launchBrowser, logIn } from "./demo-browser.ts";
-
-interface View {
-  readonly device: "computer" | "phone";
-  readonly theme: "light" | "dark";
-}
+import {
+  deleteChat,
+  demoUrl,
+  hideHints,
+  launchBrowser,
+  logIn,
+  newChat,
+  openAddress,
+  openChat,
+  pickScenes,
+  rename,
+  send,
+  type Scene,
+  type View,
+} from "./demo-browser.ts";
 
 /** The chats and the clone that the setup makes, for the pages that show them. */
 interface Demo {
   readonly weekChat: string;
   readonly projectChat: string;
-}
-
-interface Scene {
-  readonly name: string;
-  /** Brings the logged-in page to the state of the capture. Gives the id of a chat that it starts. */
-  readonly show: (page: Page, view: View, demo: Demo) => Promise<unknown>;
-  /** Puts the page back, so the next scene starts from a clean page. */
-  readonly after?: (page: Page, startedChat: unknown) => Promise<void>;
 }
 
 const views: readonly View[] = [
@@ -65,57 +66,12 @@ const planConflict = {
   theirs: "- [ ] Review pull request #42\n- [ ] Buy coffee\n",
 };
 
-async function openChat(page: Page, id: string): Promise<void> {
-  await page.evaluate((hash) => {
-    window.location.hash = hash;
-  }, `#/chat/${id}`);
-  await page.locator(".message.answer, .approval-card").first().waitFor();
-}
-
-async function openAddress(page: Page, address: string, ready: string): Promise<void> {
-  await page.evaluate((hash) => {
-    window.location.hash = hash;
-  }, address);
-  await page.getByRole("heading", { level: 1, name: ready }).waitFor();
-}
-
 /** With no project open, the list shows on both sizes. A computer shows the home page beside it (#840). */
 async function openProjects(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.location.hash = "#/projects";
   });
   await page.getByRole("navigation", { name: "Projects" }).waitFor();
-}
-
-/**
- * Makes an empty Assistant chat, opens it, and gives its id once the page shows it. The New chat
- * button makes no chat until the first message, so the request goes to the API.
- */
-async function newChat(page: Page): Promise<string> {
-  const created = await page.request.post(`${demoUrl}api/sessions`, { data: { mode: "assistant" } });
-  const { id } = (await created.json()) as { id: string };
-  await page.evaluate((chatId) => {
-    window.location.hash = `#/chat/${chatId}`;
-  }, id);
-  await page.waitForURL(new RegExp(`#/chats/${id}$`));
-  await page.getByRole("heading", { level: 1, name: "New chat" }).waitFor();
-  return id;
-}
-
-async function send(page: Page, text: string): Promise<void> {
-  const composer = page.getByLabel("Message").first();
-  await composer.fill(text);
-  // Ctrl+Enter is the default send key. Enter starts a new line.
-  await composer.press("ControlOrMeta+Enter");
-}
-
-async function rename(page: Page, title: string): Promise<void> {
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type(title);
-  await page.keyboard.press("Enter");
-  await page.getByRole("heading", { level: 1, name: title }).waitFor();
 }
 
 async function addSchedule(
@@ -189,20 +145,7 @@ async function setUp(browser: Browser): Promise<Demo> {
   return { weekChat, projectChat };
 }
 
-/** Eva refuses to delete a chat while she still saves its turn, so the delete tries again for a while. */
-async function deleteChat(page: Page, id: unknown): Promise<void> {
-  if (typeof id !== "string") return;
-  for (let tries = 0; ; tries += 1) {
-    const response = await page.request.delete(`${demoUrl}api/sessions/${encodeURIComponent(id)}`);
-    if (response.ok()) return;
-    const failure = (await response.json()) as { code?: string; error?: string };
-    if (failure.code !== "session_busy" || tries >= 60)
-      throw new Error(`Eva did not delete the chat: ${failure.error}`);
-    await page.waitForTimeout(500);
-  }
-}
-
-const scenes: readonly Scene[] = [
+const scenes: readonly Scene<Demo>[] = [
   {
     name: "login",
     // The demo has no Tailscale, so the browser plays the server's side of the device login.
@@ -387,19 +330,6 @@ const scenes: readonly Scene[] = [
   },
 ];
 
-/**
- * The last click leaves a focus ring and a tooltip, which the person would not see at rest.
- * A dialog keeps its focus, so its close button does not get a ring either way.
- */
-async function hideHints(page: Page): Promise<void> {
-  // The top middle of the page is a title on every page, with no tooltip.
-  await page.mouse.move((page.viewportSize()?.width ?? 0) / 2, 1);
-  if ((await page.getByRole("dialog").count()) > 0) return;
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  });
-}
-
 /** The browser encodes the capture as WebP, so the script needs no image tool. */
 async function writeWebp(converter: Page, png: Buffer, path: string): Promise<void> {
   const dataUrl = await converter.evaluate(
@@ -455,7 +385,14 @@ async function captureExpressions(browser: Browser, converter: Page): Promise<vo
   }
 }
 
-const chosen = wanted.length === 0 ? scenes : scenes.filter((scene) => wanted.includes(scene.name));
+// An unknown page name stops the script before the demo fills, so no capture goes missing silently.
+let chosen: readonly Scene<Demo>[];
+try {
+  chosen = pickScenes(scenes, wanted, ["expressions"]);
+} catch (problem) {
+  process.stderr.write(`${problem instanceof Error ? problem.message : String(problem)}\n`);
+  process.exit(1);
+}
 mkdirSync(outDir, { recursive: true });
 const browser = await launchBrowser();
 try {

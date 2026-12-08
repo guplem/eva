@@ -35,7 +35,7 @@ import { api, type ChatBlocker, type ComposerMenuItems, type SessionRecord } fro
 import type { NoteWait } from "../../../core/voice/note-wait.ts";
 import { messageWithFiles, pastedFiles } from "./attachments.ts";
 import { markdownLink } from "./pasted-link.ts";
-import { pendingFiles } from "./pending-files.ts";
+import { pendingFiles, type OfferedFile } from "./pending-files.ts";
 import {
   answeredModel,
   engineLock,
@@ -1140,8 +1140,8 @@ interface Attachment {
 
 interface Attachments {
   readonly attachments: readonly Attachment[];
-  /** Uploads each file at once. A failed upload leaves the list and shows its error. */
-  readonly add: (picked: readonly File[]) => void;
+  /** Uploads each new file at once. A failed upload leaves the list and shows its error. An uploaded file goes in as it is. */
+  readonly add: (picked: readonly OfferedFile[]) => void;
   readonly remove: (key: number) => void;
   readonly set: (attachments: readonly Attachment[]) => void;
 }
@@ -1153,10 +1153,14 @@ function useAttachments(sessionId: string | null): Attachments {
 
   const remove = (key: number): void => setAttachments((current) => current.filter((item) => item.key !== key));
 
-  const add = (picked: readonly File[]): void => {
+  const add = (picked: readonly OfferedFile[]): void => {
     for (const file of picked) {
       const key = nextKey.current;
       nextKey.current += 1;
+      if (!(file instanceof File)) {
+        setAttachments((current) => [...current, { key, name: file.name, note: file.note }]);
+        continue;
+      }
       setAttachments((current) => [...current, { key, name: file.name, note: null }]);
       api.attachFile(file, sessionId).then(
         // A file that the person removed during its upload stays removed.

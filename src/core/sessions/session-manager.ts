@@ -329,6 +329,11 @@ const maxFollowUps = 20;
 /** The client ids that each chat keeps, so a message that a page sends again runs once (#945). */
 const keptClientIds = 100;
 
+/** The key of a taken-back message: no session id holds a line break. */
+function withdrawnKey(sessionId: string, clientId: string): string {
+  return `${sessionId}\n${clientId}`;
+}
+
 export class SessionManager {
   private readonly options: SessionManagerOptions;
   private readonly listeners = new Set<EventListener>();
@@ -366,6 +371,8 @@ export class SessionManager {
    * that lost the answer sends a message again with the same id, and Eva must not run it twice (#945).
    */
   private readonly clientSends = new Map<string, Map<string, Promise<void>>>();
+  /** The newest messages that a page took back, oldest first, so a second tap after a lost answer still says yes (#1341). */
+  private readonly withdrawnIds = new Set<string>();
   /** The running turn of each Project folder, so two chats never edit one clone at once (issue 356). */
   private readonly folderTurns = new Map<string, Promise<void>>();
 
@@ -712,6 +719,8 @@ export class SessionManager {
   send(sessionId: string, text: string, origin: MessageOrigin = "eva", options: MessageOptions = {}): Promise<void> {
     const { clientId } = options;
     if (clientId === undefined) return this.enqueue(sessionId, text, origin, options).done;
+    // The person took this message back, so a late copy of its send runs nothing (#1341).
+    if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return Promise.resolve();
     const sent = this.clientSends.get(sessionId) ?? new Map<string, Promise<void>>();
     const first = sent.get(clientId);
     if (first !== undefined) return first;
@@ -725,6 +734,7 @@ export class SessionManager {
 
   /** True when a message with this client id came to the chat already, so a send of it again runs nothing. */
   knowsClientId(sessionId: string, clientId: string): boolean {
+    if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return true;
     return this.clientSends.get(sessionId)?.has(clientId) ?? false;
   }
 
@@ -736,6 +746,45 @@ export class SessionManager {
     if (!this.knowsClientId(sessionId, clientId)) return false;
     const waiting = this.runtimes.get(sessionId)?.pending?.messages ?? [];
     return !waiting.some((message) => message.clientId === clientId);
+  }
+
+  /**
+   * Takes back a message that waits in line, by its client id, so Eva never runs it (#1341). False
+   * only when its turn started already. An id that Eva never got, such as before a restart, never runs.
+   */
+  withdraw(sessionId: string, clientId: string): boolean {
+    const runtime = this.runtimes.get(sessionId);
+    const batch = runtime?.pending ?? null;
+    if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return true;
+    const index = batch?.messages.findIndex((message) => message.clientId === clientId) ?? -1;
+    const message = batch?.messages[index];
+    if (runtime === undefined || batch === null || message === undefined) {
+      if (this.knowsClientId(sessionId, clientId)) return false;
+      this.noteWithdrawn(sessionId, clientId);
+      return true;
+    }
+    // A follow-up of the mode is a text with no message, so the message's own text goes by its place among equals.
+    const equalsBefore = batch.messages.slice(0, index).filter((earlier) => earlier.text === message.text).length;
+    const textIndex = batch.texts.map((text, at) => ({ text, at })).filter(({ text }) => text === message.text)[
+      equalsBefore
+    ]?.at;
+    batch.messages.splice(index, 1);
+    if (textIndex !== undefined) batch.texts.splice(textIndex, 1);
+    // The id stays known, so a late copy of this send runs nothing. A page whose answer got lost taps again.
+    this.noteWithdrawn(sessionId, clientId);
+    if (batch.texts.length > 0) return true;
+    runtime.pending = null;
+    if (runtime.timer !== null) {
+      clearTimeout(runtime.timer);
+      runtime.timer = null;
+    }
+    batch.resolve();
+    return true;
+  }
+
+  private noteWithdrawn(sessionId: string, clientId: string): void {
+    this.withdrawnIds.add(withdrawnKey(sessionId, clientId));
+    if (this.withdrawnIds.size > keptClientIds) this.withdrawnIds.delete(this.withdrawnIds.values().next().value ?? "");
   }
 
   /** Sends the message of a stored turn again, as a retry does, with the sender that the turn had. */

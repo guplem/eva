@@ -1080,6 +1080,19 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     parts[0] === "api" &&
     parts[1] === "sessions" &&
     parts[2] !== undefined &&
+    parts[3] === "messages" &&
+    parts[4] !== undefined &&
+    parts[5] === undefined
+  ) {
+    const sessionId = decodeURIComponent(parts[2]);
+    eva.sessions.get(sessionId);
+    return json({ withdrawn: eva.sessions.withdraw(sessionId, decodeURIComponent(parts[4])) });
+  }
+  if (
+    method === "DELETE" &&
+    parts[0] === "api" &&
+    parts[1] === "sessions" &&
+    parts[2] !== undefined &&
     parts[3] === undefined
   ) {
     return json({ deleted: eva.sessions.delete(decodeURIComponent(parts[2])) });

@@ -334,6 +334,11 @@ export const api = {
    */
   send: (sessionId: string, text: string, id?: string): Promise<{ accepted: boolean; repeat?: boolean }> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/messages`, { text, id }, { limit: quickSend }),
+  /** Takes back a message that waits behind a running turn (#1341). False once Eva started on it. */
+  withdrawMessage: (sessionId: string, id: string): Promise<{ withdrawn: boolean }> =>
+    request("DELETE", `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(id)}`, undefined, {
+      limit: quickSend,
+    }),
   /** A fork of a Project chat can run in a new clone (issue 523). The notice says why it lost its history. */
   fork: (sessionId: string, atMessageId: string, files?: ForkFiles): Promise<BranchResult> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/fork`, { atMessageId, files }),

@@ -543,8 +543,22 @@ export function notInTurn(
   return pending.filter((entry) => entry.id === undefined || !shown.has(entry.id));
 }
 
-/** The words of the state line under a message that Eva does not have yet (#945). */
-export function deliveryWords(state: Exclude<OutboxState, "sent">, reason: string | null): string {
+/**
+ * Where a sent message is: on its way to Eva (#945), or with Eva but behind her running turn, so
+ * the person can still take it back (#1341).
+ */
+export type DeliveryState = Exclude<OutboxState, "sent"> | "queued";
+
+/** The state line of a sent message, or null when it needs none. `queued`: it waits behind a running turn. */
+export function deliveryState(state: OutboxState | undefined, queued: boolean): DeliveryState | null {
+  if (state === undefined) return null;
+  if (state !== "sent") return state;
+  return queued ? "queued" : null;
+}
+
+/** The words of the state line under a message that Eva has not started on yet. */
+export function deliveryWords(state: DeliveryState, reason: string | null): string {
+  if (state === "queued") return "Waiting for Eva to finish";
   if (state === "sending") return "Sending…";
   if (state === "waiting") return "Not sent, trying again";
   return reason === null ? "Not sent. Check the connection." : `Not sent: ${reason}`;

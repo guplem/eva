@@ -25,6 +25,7 @@ import {
   runningUntil,
   isWorking,
   shownOutbox,
+  deliveryState,
   deliveryWords,
   heldSteps,
   sendsOnEnter,
@@ -768,12 +769,25 @@ describe("shownOutbox", () => {
   });
 });
 
+describe("deliveryState (#1341)", () => {
+  test("a message that Eva has shows only while it waits behind a running turn", () => {
+    expect(deliveryState("sent", true)).toBe("queued");
+    expect(deliveryState("sent", false)).toBeNull();
+    expect(deliveryState(undefined, true)).toBeNull();
+    // A message on its way shows its way, also behind a turn.
+    expect(deliveryState("failed", true)).toBe("failed");
+    expect(deliveryState("sending", false)).toBe("sending");
+  });
+});
+
 describe("deliveryWords", () => {
   test("each state of an unsent message has its words, and a refusal says why", () => {
     expect(deliveryWords("sending", null)).toBe("Sending…");
     expect(deliveryWords("waiting", null)).toBe("Not sent, trying again");
     expect(deliveryWords("failed", null)).toBe("Not sent. Check the connection.");
     expect(deliveryWords("failed", "The chat is closed.")).toBe("Not sent: The chat is closed.");
+    // Eva has it, but her turn must end first (#1341).
+    expect(deliveryWords("queued", null)).toBe("Waiting for Eva to finish");
   });
 });
 

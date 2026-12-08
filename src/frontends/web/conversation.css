@@ -372,10 +372,18 @@
 /* A message that Eva does not have yet: its state line sits under the bubble (#945). */
 .msg.me.sending,
 .msg.me.waiting,
-.msg.me.failed {
+.msg.me.failed,
+.msg.me.queued {
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-1);
+}
+
+/* Eva has a queued message but has not read it yet (#1341): a dashed outline, not a filled bubble. */
+.msg.me.queued .message.user {
+  background: transparent;
+  border: 1px dashed var(--soft-ink);
+  color: var(--muted);
 }
 
 .delivery {

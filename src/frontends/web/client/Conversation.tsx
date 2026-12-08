@@ -366,8 +366,17 @@ function Branch({
     if (entry === undefined || takingBack.current.has(id)) return null;
     takingBack.current.add(id);
     try {
-      if (entry.state === "sent" && !(await api.withdrawMessage(session.id, id)).withdrawn)
-        throw new Error("Eva already started on this message, so it stays.");
+      // A "Not sent" message can have reached Eva when only its answer got lost, so she lets it go too. With no
+      // network, the edit still goes on, as it did before (#945).
+      const ask = api.withdrawMessage(session.id, id);
+      const withdrawn =
+        entry.state === "sent"
+          ? (await ask).withdrawn
+          : await ask.then(
+              (answer) => answer.withdrawn,
+              () => true,
+            );
+      if (!withdrawn) throw new Error("Eva already started on this message, so it stays.");
     } finally {
       takingBack.current.delete(id);
     }

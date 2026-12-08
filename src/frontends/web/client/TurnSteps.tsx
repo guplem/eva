@@ -27,6 +27,7 @@ import {
 import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { ExplanationPanel, type Explanation } from "./StepExplanation.tsx";
 import { Tabs } from "./Tabs.tsx";
 import { errorText } from "./SettingsParts.tsx";
 import { toWebHtml } from "./web-format.ts";
@@ -195,7 +196,6 @@ function WholeMessage({
 }
 
 type Details = StepDetail | "loading" | { readonly failed: string };
-type Explanation = "idle" | "loading" | { readonly text: string } | { readonly failed: string };
 
 /**
  * Everything about one step. A live step carries its input and output. A stored one does not,
@@ -381,40 +381,6 @@ function StepDialog({
           </>
         ))}
     </Dialog>
-  );
-}
-
-/** The explanation of a step: a placeholder while the model works, then the text, or the reason it failed. */
-function ExplanationPanel({
-  state,
-  rows,
-  onRetry,
-}: {
-  readonly state: Explanation;
-  readonly rows: number;
-  readonly onRetry: () => void;
-}): ReactElement {
-  const html = useMemo(() => (typeof state === "object" && "text" in state ? toWebHtml(state.text) : ""), [state]);
-  if (typeof state === "object" && "text" in state) {
-    return <MarkdownBody html={html} className="answer-body step-explanation" copy={false} />;
-  }
-  if (typeof state === "object") {
-    return (
-      <div role="status" className="callout warning">
-        <p>Eva could not explain the step: {state.failed}</p>
-        <button className="ghost" onClick={onRetry}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-  // As many lines as the input has, so the dialog keeps its size when the text comes.
-  return (
-    <div className="explanation-skeleton" role="status" aria-label="Eva explains the step.">
-      {Array.from({ length: rows }, (_, index) => (
-        <span key={index} className="skeleton-line" />
-      ))}
-    </div>
   );
 }
 

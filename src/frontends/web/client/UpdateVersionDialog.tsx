@@ -11,6 +11,7 @@ import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 
 export function UpdateVersionDialog(props: {
   update: UpdateStatus;
@@ -48,6 +49,7 @@ export function UpdateVersionDialog(props: {
 
   return (
     <div
+      ref={exitFade}
       className={dialogBackdropClass("update-backdrop")}
       // A click inside the dialog also reaches the scrim, so only a click on the scrim itself closes it.
       onClick={(event) => event.target === event.currentTarget && props.onClose()}

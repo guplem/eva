@@ -10,6 +10,7 @@ import { api, type PageFrame } from "./api.ts";
 import { useEscape } from "./back-layer-hook.ts";
 import { goTo } from "./back-layers.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
@@ -230,6 +231,7 @@ function RemoveQuestion({
   // The body, so no bubble or full-screen layer clips the question or covers it.
   return createPortal(
     <div
+      ref={exitFade}
       className={dialogBackdropClass("schedule-backdrop page-remove-backdrop")}
       onClick={(event) => event.target === event.currentTarget && !removing && onKeep()}
     >

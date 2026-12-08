@@ -91,6 +91,7 @@ import { startPushPresence } from "./push-presence.ts";
 import { unreadChats } from "./chat-list.ts";
 import { announceShownChats, browserNotificationShelf, browserPresencePage } from "./PushCard.tsx";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 import { onDisplayFormatChange, setDisplayFormat } from "./display-format.ts";
 import { applyLifePlaces, onLifePlacesChange } from "./life-places-state.ts";
 import { lastAddressOf, rememberPage } from "./last-pages.ts";
@@ -887,7 +888,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
       </div>
       {/* Before the other dialogs: a device request that comes meanwhile shows on top. */}
       {conflictsOpen && syncState !== null && (
-        <div className={dialogBackdropClass()}>
+        <div ref={exitFade} className={dialogBackdropClass()}>
           <div className="dialog wide" role="dialog" aria-modal="true" aria-label="Note conflicts">
             <NoteConflicts state={syncState} onState={onConflictState} />
             <div className="message-actions">

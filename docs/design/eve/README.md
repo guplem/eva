@@ -16,7 +16,7 @@ The rest of this guide describes the web page as the code builds it. Where this 
 - Copy the reference as closely as possible. To close an open gap, change the code to match the reference, not the reference to match the code. Keep each difference in "Differences on purpose" while its reason holds.
 - When the reference shows a feature that Eva does not have, build it if it is small and clearly useful. Otherwise, adapt the design to what exists, and write down the gap in the issue.
 - When Eva has a feature that the reference does not show, design it with the same parts: the same tokens, components and expressions.
-- Keep the existing rules of the web client: `role` and `aria-label` names that the end-to-end tests use, 44 px touch targets on a phone (36 px in the compact density), and the theme and density settings.
+- Keep the existing rules of the web client: `role` and `aria-label` names that the end-to-end tests use, 36 px touch targets on a phone, and the theme setting.
 
 ## Principles
 
@@ -104,13 +104,13 @@ The Appearance setting offers 15 seeds, and a free colour input:
 | Mint               | `#34d399` | Coral | `#ff6f59` | Indigo   | `#5468ff` |
 | Leaf               | `#4caf50` | Red   | `#e5484d` | Graphite | `#6b7a90` |
 
-The seed is an appearance setting, as the theme and the density are. Store it per browser with them (`client/appearance.ts`).
+The seed is an appearance setting, as the theme is. Store it per browser with them (`client/appearance.ts`).
 
 ## Typography
 
-- **Interface:** Quicksand, a variable font. The interface uses mostly weights 500, 600 and 700. Fallback: `"Nunito", system-ui, sans-serif`. Body text uses weight 500, at 14 px (13 px in compact density).
+- **Interface:** Quicksand, a variable font. The interface uses mostly weights 500, 600 and 700. Fallback: `"Nunito", system-ui, sans-serif`. Body text uses weight 500, at 13 px.
 - **Code, paths, commands and codes:** IBM Plex Mono, weights 400 and 500. Fallback: `ui-monospace, monospace`.
-- **Scale (px):** 11, 12, 13, 14 (body), 15, 17 to 18, 19 to 20 (page titles), 24 to 32 (greetings and large titles), 32 to 40 (pairing code). Uppercase labels use 11 to 13 px, with a letter spacing from 0.04em to 0.09em.
+- **Scale (px):** 11, 12, 13 (body), 14, 15, 17 to 18, 19 to 20 (page titles), 24 to 32 (greetings and large titles), 32 to 40 (pairing code). Uppercase labels use 11 to 13 px, with a letter spacing from 0.04em to 0.09em.
 - Bundle the fonts with the web client. The executable must work with no internet access.
 
 ## Shape and space
@@ -127,7 +127,7 @@ The seed is an appearance setting, as the theme and the density are. Store it pe
 | Nav rail buttons                            | 18 px                                |
 | Step lines, code blocks, inputs             | 14 px                                |
 
-Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 16 and 20 px. Compact density makes some steps smaller. Page padding is 28 px on a computer and 14 px on a phone.
+Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 14 and 18 px. Eva has one density: the small one. Page padding is 28 px on a computer and 14 px on a phone.
 
 ## Shadows, glow and gradients
 
@@ -136,7 +136,7 @@ Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 16 and 20 px. Compact den
 - **Menu shadow:** a menu floats over cards of the same fill, so `--menu-shadow` draws its edge. In the light theme, it is a faint ring at 8 % and a closer, darker shadow than the card shadow. In the dark theme, the ring is a step lighter than `--line`.
 - **Main area background:** `radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%)`. The top is light, and the bottom is a little darker and more tinted.
 - **Main button:** `--accent` fill. Some main buttons also glow, with `0 6px 18px -6px var(--glow)` (`--button-glow`). They are on the login page, the new-device notice, the Schedules page and its sheet, and the update dialog.
-- **Send button:** EVE's pearl shell, 40 px (the touch target on a phone: 44 px, or 36 px in the compact density). It uses `--send-fill`, a soft radial gradient, and `--send-shadow`, a thin inner edge and a small drop shadow. The arrow points up, in `--accent-ink`, with a 2.3 px line. In the dark theme, the pearl is dark and the arrow glows a little (`--send-icon-glow`). The button is not a visor: a black disc reads as a hole in the box. The button changes with the state:
+- **Send button:** EVE's pearl shell, 40 px (the touch target on a phone: 36 px). It uses `--send-fill`, a soft radial gradient, and `--send-shadow`, a thin inner edge and a small drop shadow. The arrow points up, in `--accent-ink`, with a 2.3 px line. In the dark theme, the pearl is dark and the arrow glows a little (`--send-icon-glow`). The button is not a visor: a black disc reads as a hole in the box. The button changes with the state:
   - When the box is empty, the button is a flat `--chip` disc with a `--muted` arrow.
   - When the browser can record and the box is empty, a microphone button on the same pearl takes its place. If voice notes are not set up, it opens their setup.
   - While a turn runs and the box is empty, the pearl shows a Stop square in `--ink`, at the same place. The microphone sits beside it with no fill, in `--muted`.
@@ -399,7 +399,7 @@ Cases, a case page, People, Inventory, Pets and Periods, on a computer and on a 
 - Each section page lists its cards: under the open section on a computer, at the top of the page on a phone. The entry of the card in view is marked.
 - The setup is a ring with the steps left. The open step has the main button.
 - Optional steps have another icon and colour, so they do not look like errors.
-- Appearance has the colour picker, the theme and the density.
+- Appearance has the colour picker and the theme.
 
 ### Widget layout
 

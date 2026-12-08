@@ -4039,37 +4039,33 @@ test("Settings: with the automatic sync off, the sync card says so, and that Syn
   await expect(sync).not.toContainText("Automatic sync is off");
 });
 
-test("Settings: the theme and the density apply at once and stay in this browser", async ({ page }) => {
+test("Settings: the theme applies at once and stays in this browser, and no density choice shows (#1316)", async ({
+  page,
+}) => {
   await logIn(page);
   await openSettings(page, "Personalize");
   await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();
-  await page.getByRole("group", { name: "Density" }).getByRole("button", { name: "Compact" }).click();
+  await expect(page.getByRole("group", { name: "Density" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "false");
   // A tick marks the choice, so a chosen chip does not look like a button.
   await expect(page.getByRole("button", { name: "Dark" }).locator(".choice-tick")).toBeVisible();
   await expect(page.getByRole("button", { name: "System" }).locator(".choice-tick")).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 });
 
-test("Settings: in compact density on a narrow phone, the tab bar fits and buttons keep their shape (#413)", async ({
-  page,
-}) => {
+test("Settings: on a narrow phone, the tab bar fits and buttons keep their shape (#413)", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "This check is for the phone size only.");
   await page.setViewportSize({ width: 360, height: 812 });
   await logIn(page);
   await openSettings(page, "Personalize");
-  await page.getByRole("group", { name: "Density" }).getByRole("button", { name: "Compact" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   const tabBar = await page.getByRole("navigation", { name: "Main" }).boundingBox();
   expect(tabBar).not.toBeNull();
   expect((tabBar?.x ?? 0) + (tabBar?.width ?? 0)).toBeLessThanOrEqual(360);
-  // A phone button is 44 px tall at least, so a short label with narrow sides becomes a circle, not a pill.
+  // A phone button is 36 px tall at least, so a short label with narrow sides becomes a circle, not a pill.
   const edit = await page
     .getByRole("region", { name: "Eva's rules" })
     .getByRole("button", { name: "Edit", exact: true })
@@ -4078,7 +4074,7 @@ test("Settings: in compact density on a narrow phone, the tab bar fits and butto
   expect(edit?.width ?? 0).toBeGreaterThan(edit?.height ?? 0);
 });
 
-test("Settings: compact density makes the phone buttons shorter, but keeps a finger's target", async ({ page }) => {
+test("Settings: the phone buttons are short, but keep a finger's target (#1316)", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "This check is for the phone size only.");
   await logIn(page);
   await openSettings(page, "Personalize");
@@ -4086,12 +4082,8 @@ test("Settings: compact density makes the phone buttons shorter, but keeps a fin
     page
       .locator("main button:visible")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-  const comfortable = await page.getByRole("button", { name: "Restart Eva" }).boundingBox();
-  expect(comfortable?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await page.getByRole("group", { name: "Density" }).getByRole("button", { name: "Compact" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
-  const compact = await page.getByRole("button", { name: "Restart Eva" }).boundingBox();
-  expect(compact?.height ?? 0).toBeLessThan(44);
+  const restart = await page.getByRole("button", { name: "Restart Eva" }).boundingBox();
+  expect(restart?.height ?? 0).toBeLessThan(44);
   expect(Math.min(...(await heights()))).toBeGreaterThanOrEqual(36);
 });
 
@@ -7950,9 +7942,7 @@ test.describe("on a touch screen", () => {
     await expect(composer).toBeFocused();
   });
 
-  test("compact density makes the suggested replies smaller, and they stay above 24 px for a finger (#1172)", async ({
-    page,
-  }) => {
+  test("the suggested replies are small, and they stay above 24 px for a finger (#1172)", async ({ page }) => {
     await logIn(page);
     await newChat(page);
     const composer = page.getByLabel("Message").first();
@@ -7962,9 +7952,6 @@ test.describe("on a touch screen", () => {
     await expect(chip).toBeVisible();
     // Smaller than the 14 px text of the message box.
     expect(await chip.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(14);
-    await page.evaluate(() => {
-      document.documentElement.dataset["density"] = "compact";
-    });
     // WCAG 2.2 AA asks for 24 px. The chips stand alone in their row, so no other target is close.
     const height = (await chip.boundingBox())?.height ?? 0;
     expect(height).toBeLessThanOrEqual(32);

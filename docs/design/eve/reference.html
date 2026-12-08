@@ -2644,8 +2644,7 @@
     )
     .join("")}</div></div>`;
       const appearance = `<div class="card"><b style="font-size:15px">Appearance</b><p class="small muted" style="margin:2px 0 12px">Pick a colour. Eva builds the whole palette from it.</p>${swatchRow()}
-  <div class="row" style="margin-top:14px"><span class="grow small" style="font-weight:600">Theme</span><span class="chip">${I("sun")} Light</span><span class="chip">${I("moon")} Dark</span><span class="chip on">System</span></div>
-  <div class="row" style="margin-top:10px"><span class="grow small" style="font-weight:600">Density</span><span class="chip on">Comfortable</span><span class="chip">Compact</span></div></div>`;
+  <div class="row" style="margin-top:14px"><span class="grow small" style="font-weight:600">Theme</span><span class="chip">${I("sun")} Light</span><span class="chip">${I("moon")} Dark</span><span class="chip on">System</span></div></div>`;
       const settingsNav = (act = 0) =>
         `<div class="lst"><div class="lh"><h2>Settings</h2></div>${[
           ["shield", "Setup", "1 left"],
@@ -2671,7 +2670,7 @@
           "The setup is a ring with the steps left, and the open step has the main button.",
           "Optional steps have another icon and another colour, so they do not look like errors.",
           "A Test button next to each step checks it.",
-          "Appearance: one colour, a theme and a density. Nothing more.",
+          "Appearance: one colour and a theme. Nothing more.",
         ],
         desk: desk({
           on: "settings",

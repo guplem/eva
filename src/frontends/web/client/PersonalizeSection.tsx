@@ -65,11 +65,6 @@ const themeChoices: readonly { value: Appearance["theme"]; label: string; icon?:
   { value: "system", label: "System" },
 ];
 
-const densityChoices: readonly { value: Appearance["density"]; label: string }[] = [
-  { value: "comfortable", label: "Comfortable" },
-  { value: "compact", label: "Compact" },
-];
-
 const fileNameCutChoices: readonly { value: Appearance["fileNameCut"]; label: string }[] = [
   { value: "start", label: "Start" },
   { value: "middle", label: "Middle" },
@@ -142,7 +137,7 @@ export function AppearanceCard(): ReactElement {
     <Card
       item="appearance"
       title="Appearance"
-      description="This browser keeps its own colour, Project eyes, theme, density, files view, file names and long file names."
+      description="This browser keeps its own colour, Project eyes, theme, files view, file names and long file names."
     >
       <div className="field">
         <span className="field-label">Colour</span>
@@ -166,12 +161,6 @@ export function AppearanceCard(): ReactElement {
         value={appearance.theme}
         choices={themeChoices}
         onChange={(theme) => change({ theme })}
-      />
-      <ChoiceChips
-        label="Density"
-        value={appearance.density}
-        choices={densityChoices}
-        onChange={(density) => change({ density })}
       />
       <ChoiceChips
         label="Files view"

@@ -1,7 +1,7 @@
 /**
  * Explains one step of an answer in plain words (issue 963): a command or a tool call, as a short
- * numbered list that a person who does not read shell code can follow. It runs only when the person
- * asks for it, in the cheapest model, outside every chat.
+ * numbered list that a person who does not read shell code can follow. It runs in the cheapest model,
+ * outside every chat: for a finished step when the person asks, and for a permission request at once (#1324).
  */
 import type { Logger } from "../../shared/logger.ts";
 import { cheapestModel, type ModelCallResult, type ModelCalls } from "../model-calls/model-calls.ts";
@@ -25,6 +25,10 @@ const systemPrompt = [
   "Answer with the list only.",
 ].join("\n");
 
+/** A request for permission has not run, so the model must not describe a result. */
+const waitingLine =
+  "This step has not run yet. It waits for the person's permission. Say what it will do if the person allows it.";
+
 export interface StepExplainInput {
   readonly engine: SessionRecord["engine"];
   readonly model: SessionRecord["modelAlias"];
@@ -34,6 +38,8 @@ export interface StepExplainInput {
   readonly output?: string;
   /** The person's latest message, only to choose the language. */
   readonly chatText?: string;
+  /** True for a request that waits for the person's permission. */
+  readonly waiting?: boolean;
 }
 
 export interface StepExplainerOptions {
@@ -60,7 +66,7 @@ export class StepExplainer {
     const result = await this.options.modelCalls.ask({
       engine: step.engine,
       model: cheapestModel(step.engine, step.model),
-      systemPrompt,
+      systemPrompt: step.waiting === true ? `${systemPrompt}\n${waitingLine}` : systemPrompt,
       prompt: `Explain this ${step.kind === "command" ? "shell command" : "tool call"}.`,
       context: {
         input: cut(step.input, inputLength),

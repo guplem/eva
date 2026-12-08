@@ -582,6 +582,7 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
         url.pathname.endsWith("/summary-chat") ||
         url.pathname.endsWith("/auto-rename") ||
         url.pathname.endsWith("/explain-step") ||
+        (url.pathname.startsWith("/api/approvals/") && url.pathname.endsWith("/explain")) ||
         // A new repository's setup and the direct fixes run many GitHub calls, and the setup a clone (#681).
         (url.pathname === "/api/projects" && request.method === "POST") ||
         url.pathname.endsWith("/setup/fix") ||
@@ -1542,6 +1543,10 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (url.pathname === "/api/template-parts") return templatePartsRoute(request, method, eva);
   if (parts[0] === "api" && parts[1] === "schedules") return schedulesRoute(request, method, parts[2], eva);
+  if (method === "POST" && parts[0] === "api" && parts[1] === "approvals" && parts[3] === "explain") {
+    const result = await eva.explainApproval(decodeURIComponent(parts[2] ?? ""));
+    return result.ok ? json({ text: result.text }) : json({ error: result.reason }, 502);
+  }
   if (method === "POST" && parts[0] === "api" && parts[1] === "approvals" && parts[2] !== undefined) {
     const { answer, answers } = approvalAnswerSchema.parse(await request.json());
     const requestId = decodeURIComponent(parts[2]);

@@ -4172,7 +4172,6 @@ test("Settings: the theme applies at once and stays in this browser, and no dens
   await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "false");
   // One pill slides to the choice, so the options read as one control with one choice (#1314).
   await expectPillOn(page.getByRole("group", { name: "Theme" }), "Dark");
-  await expectPillOn(page.getByRole("group", { name: "Density" }), "Compact");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

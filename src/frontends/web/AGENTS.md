@@ -46,6 +46,6 @@
   4. In the worktree, start `bun run test/e2e/serve-demo.ts` with these two ports.
   5. In the PR checkout, run `capture-ui.ts` with the same `EVA_E2E_PORT`.
   6. Stop the demo, and remove the worktree.
-- When the steps of a scene need the new screen, they fail on `origin/main`, and the run stops. Then capture the nearest address in a second run, such as `#/chats`.
+- A scene that fails on `origin/main` stops the whole run. Capture the nearest screen in a second run, with an address such as `#/chats`.
 - When a change alters how a page of the EVE guide looks, update its captures in the same PR. `docs/design/eve/README.md` says when and how.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` for the capture command. Otherwise Git Bash turns `#/files` into a Windows path, and the captures show the wrong page.

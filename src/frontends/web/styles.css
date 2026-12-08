@@ -3304,6 +3304,108 @@ button.link-button {
   font-size: var(--text-sm);
 }
 
+/* One choice of a few (#1314): one track, and one pill that slides to the chosen option. Segmented.tsx places the
+   pill, so a choice of any width, or one that wraps on a phone, keeps it under the option. */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  /* A field is a column that stretches its children. The track keeps the width of its options. */
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+}
+
+/* A pill shape around two rows would cut the corners of the options. */
+.segmented.wrapped {
+  border-radius: var(--radius-input);
+}
+
+.segmented > button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 4px 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.segmented > button .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.segmented > button[aria-pressed="true"] {
+  color: var(--on-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented > button:not([aria-pressed="true"], :disabled):hover {
+    color: var(--ink);
+  }
+}
+
+/* A turned-off option fades as every button does. The pill fades with it. */
+.segmented:has(> button:disabled) > .segmented-pill {
+  opacity: 0.5;
+}
+
+.segmented-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: var(--shadow-small);
+  /* Motion exception: the pill also changes its width and height, because the options have their own widths. */
+  transition:
+    transform var(--dur-medium) var(--ease-out),
+    width var(--dur-medium) var(--ease-out),
+    height var(--dur-medium) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented > button,
+  .segmented-pill {
+    transition: none;
+  }
+}
+
+/* A phone keeps the control small. An invisible margin gives each option the full tap target (see .filter-chip). */
+@media (max-width: 760px) {
+  .segmented > button {
+    min-height: 36px;
+    /* Short sides keep a filter row and its button on one line of a 375 px phone (#1314). */
+    padding-inline: 10px;
+  }
+
+  .segmented > button::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - var(--touch-target) / 2) 0;
+  }
+
+  /* The margins of two rows must not overlap, or a tap could hit the option of the other row. */
+  .segmented.wrapped {
+    row-gap: calc(var(--touch-target) - 36px);
+  }
+}
+
 .choice-chips {
   display: flex;
   flex-wrap: wrap;
@@ -3894,6 +3996,14 @@ button.small {
 .menu button[aria-disabled="true"] {
   color: var(--muted);
   cursor: default;
+}
+
+/* A short word at the end of a row, such as why the item is turned off. */
+.menu-hint {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 
 @media (hover: hover) and (pointer: fine) {

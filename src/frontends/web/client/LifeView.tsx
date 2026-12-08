@@ -33,6 +33,7 @@ import {
 import { FactsSkeleton, LifeListSkeleton } from "./Loading.tsx";
 import { BackButton } from "./MainNav.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { countOf } from "./project-format.ts";
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
@@ -151,18 +152,12 @@ function LifeList({ kind, list, search, query, filter, onSearch, onFilter, onRet
               onChange={(event) => onSearch(event.target.value)}
             />
             {page.filters.length > 0 && (
-              <div className="filter-chips" role="group" aria-label="Show">
-                {page.filters.map((choice) => (
-                  <button
-                    key={choice.id}
-                    className="filter-chip"
-                    aria-pressed={filter === choice.id}
-                    onClick={() => onFilter(choice.id)}
-                  >
-                    {choice.label}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Show"
+                value={filter}
+                choices={page.filters.map((choice) => ({ value: choice.id, label: choice.label }))}
+                onChange={onFilter}
+              />
             )}
           </div>
         )}

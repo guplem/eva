@@ -11,6 +11,7 @@
 - Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/exit-fade.ts`, or `useExitFadeRef` when it also needs a ref object. Its still copy fades out in `--dur-exit` and takes no input (#1317).
 - Use each state colour for the one meaning that the EVE guide gives it.
 - Show a state with a shape or a word too, never with colour alone.
+- Show one choice of a few with `Segmented`, or with `ChoiceChips` in a form. Keep chips for a choice where several options can be on.
 - Use the shared classes before you add one: `card`, `pill`, `callout`, `field`, `field-hint`, `inline-form`, `button-row`, `guide-steps`, `command-line`. Buttons take `primary`, `ghost`, `danger` or `large`.
 - A box that scrolls cuts the shadows of its cards at its padding. Give it room for `--shadow`: the Files page shows how. `test/e2e/shadows.spec.ts` finds a cut shadow, so add each new page with cards to it.
 - Take each icon from `client/icons.tsx`.

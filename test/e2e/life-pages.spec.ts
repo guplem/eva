@@ -80,6 +80,11 @@ test("the search filters a list by name, alias and summary, and says when nothin
     "aria-pressed",
     "true",
   );
+  // Open, Closed and All are one control: a pill slides to the one choice (#1314).
+  const show = page.getByRole("group", { name: "Show" });
+  await expect(show).toHaveClass(/\bsegmented\b/);
+  await expect(show.locator(".segmented-pill")).toBeVisible();
+  await expect(show.locator("button[aria-pressed='true']")).toHaveCount(1);
 
   await open(page, "#/people", "People");
   await page.getByRole("searchbox", { name: "Search people" }).fill("Al");

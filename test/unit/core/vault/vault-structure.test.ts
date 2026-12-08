@@ -214,6 +214,11 @@ describe("the CHANGELOG", () => {
       expect(files[path]).not.toContain(".secrets`");
     }
     expect(entry).toContain("`Recovery kit.txt.eva-secret`");
+    const detect = "To create a secret file, add `.eva-secret` to the end of the file's full name.";
+    expect(entry).toContain(detect);
+    expect(files["AGENTS.md"]).toContain(detect);
+    // A renamed file keeps its old name sealed inside, so only this rename still decrypts.
+    expect(entry).toContain("such as `Licence.secrets` to `Licence.eva-secret`");
   });
 
   test("names only migrations that this Eva knows", () => {

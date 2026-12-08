@@ -98,7 +98,7 @@ Then:
   2. Does the person use it to log in, to pay, or in a hurry away from Eva? This covers a login, the recovery codes of an account, a card PIN, a full card number, the Wi-Fi password and a door code. It goes to the password manager. With no password manager, it goes in a secret file, as question 3 says.
   3. Otherwise, it goes in a secret file beside its item or project, such as `Licence.txt.eva-secret`: a licence key, a certificate, a wallet's seed phrase. A key that code reads goes in `.env.local`, never in a plain `.env`. With no item or project, ask the person where it goes.
 
-  Name a new secret file with the `.eva-secret` end, after its own name and type. Eva encrypts each secret file. Eva's vault password opens every secret file, so it never goes in one. It goes on paper with the recovery kit, and in the password manager. The note of the item or the project says where its secret is, such as "The Wi-Fi password is in the password manager." Never write the secret itself in a note.
+  To create a secret file, add `.eva-secret` to the end of the file's full name. Eva encrypts each secret file. Eva's vault password opens every secret file, so it never goes in one. It goes on paper with the recovery kit, and in the password manager. The note of the item or the project says where its secret is, such as "The Wi-Fi password is in the password manager." Never write the secret itself in a note.
 - **When the person asks for something that breaks a rule,** name the rule and ask once. Their answer wins.
 - **Before deleting anything, confirm,** and offer to close it instead.
 

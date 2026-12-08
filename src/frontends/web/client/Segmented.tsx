@@ -39,6 +39,8 @@ export function Segmented<T extends string>({
   const track = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<PillPlace | null>(null);
   const chosen = choices.findIndex((choice) => choice.value === value);
+  // Callers build the list on each render. The words of the options, not the array, decide a new measure.
+  const optionWords = choices.map((choice) => `${choice.value}\u0000${choice.label}`).join("\n");
 
   // A layout effect measures before the paint, so the pill never shows at an old place.
   useLayoutEffect(() => {
@@ -70,7 +72,7 @@ export function Segmented<T extends string>({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [chosen, choices]);
+  }, [chosen, optionWords]);
 
   const pill: CSSProperties | undefined =
     place === null

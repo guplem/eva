@@ -509,7 +509,6 @@ export function WidgetLayoutCard({
     >
       <Tabs
         label="Layout for"
-        look="line"
         fit
         selected={form}
         onSelect={(next) => {

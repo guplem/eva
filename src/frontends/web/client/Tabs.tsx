@@ -3,9 +3,9 @@
  * stays in the page and shares one cell, so the box is as tall as the tallest panel and never jumps
  * when the person changes tab. A panel that is not shown is hidden and inert.
  *
- * The `line` look marks the shown tab with an accent line on a rule under the row, with room for
- * buttons at the right end of the row, as the Widget layout card has (#995). With `fit`, only the
- * shown panel is in the page, so the box takes the height of that panel.
+ * Every row of tabs has one look: an accent line under the shown tab, on a rule under the row (#1324).
+ * The row has room for buttons at its right end, as the Widget layout card has (#995). With `fit`,
+ * only the shown panel is in the page, so the box takes the height of that panel.
  */
 import { useId, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons.tsx";
@@ -22,7 +22,6 @@ export function Tabs({
   selected,
   onSelect,
   label,
-  look = "pill",
   actions,
   fit = false,
 }: {
@@ -31,7 +30,6 @@ export function Tabs({
   readonly onSelect: (id: string) => void;
   /** The name of the row of tabs for a screen reader. */
   readonly label?: string;
-  readonly look?: "pill" | "line";
   /** Buttons at the right end of the row of tabs. */
   readonly actions?: ReactNode;
   readonly fit?: boolean;
@@ -68,7 +66,7 @@ export function Tabs({
     </div>
   );
   return (
-    <div className={look === "line" ? "tabs tabs-line" : "tabs"}>
+    <div className="tabs">
       {actions === undefined ? (
         list
       ) : (

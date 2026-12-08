@@ -101,7 +101,6 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             </button>
           </div>
           <Tabs
-            look="line"
             fit
             label="Notifications"
             selected={tab}

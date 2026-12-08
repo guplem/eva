@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { ApprovalQuestion, QuestionAnswers } from "../../../shared/events.ts";
-import { toolCategory, type OutwardActionCategory } from "../../../shared/outward-actions.ts";
+import { approvalExplains, toolCategory, type OutwardActionCategory } from "../../../shared/outward-actions.ts";
 import { api, type PendingApproval } from "./api.ts";
 import { goTo } from "./back-layers.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -129,8 +129,7 @@ function PermissionBody({
 }): ReactElement {
   const [confirming, setConfirming] = useState(false);
   const [tab, setTab] = useState("input");
-  // A question of Eva herself, such as "Trust this repository", runs no step to explain.
-  const explains = !toolName.includes(" ") && summary.trim() !== "";
+  const explains = approvalExplains(toolName, summary);
   const explanation = useApprovalExplanation(requestId, explains);
   const input = (
     <pre className="approval-input">

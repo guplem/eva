@@ -1543,7 +1543,13 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (url.pathname === "/api/template-parts") return templatePartsRoute(request, method, eva);
   if (parts[0] === "api" && parts[1] === "schedules") return schedulesRoute(request, method, parts[2], eva);
-  if (method === "POST" && parts[0] === "api" && parts[1] === "approvals" && parts[3] === "explain") {
+  if (
+    method === "POST" &&
+    parts[0] === "api" &&
+    parts[1] === "approvals" &&
+    parts[3] === "explain" &&
+    parts.length === 4
+  ) {
     const result = await eva.explainApproval(decodeURIComponent(parts[2] ?? ""));
     return result.ok ? json({ text: result.text }) : json({ error: result.reason }, 502);
   }

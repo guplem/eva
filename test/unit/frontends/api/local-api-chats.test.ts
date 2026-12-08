@@ -640,6 +640,40 @@ describe("routes", () => {
     expect((await explain(first)).status).toBe(400);
   });
 
+  test("a failed explanation of a request is not kept, so Try again asks the model again (#1324)", async () => {
+    let explains = 0;
+    setTurnScript(async function* (request) {
+      if (request.mode === "model-call") {
+        explains += 1;
+        if (explains === 1) {
+          yield { kind: "turn_failed", reason: "no login" };
+          return;
+        }
+        yield* FakeEngine.answer(request, "1. List the files.");
+        return;
+      }
+      await request.requestApproval({ requestId: "", toolName: "Bash", summary: "ls" });
+      yield* FakeEngine.answer(request, "done");
+    });
+    const session = await json<{ id: string }>(
+      await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
+    );
+    const turn = eva.sessions.send(session.id, "go");
+    let listed = await json<{ requestId: string }[]>(await call("/api/approvals"));
+    while (listed.length === 0) {
+      await Bun.sleep(10);
+      listed = await json<{ requestId: string }[]>(await call("/api/approvals"));
+    }
+    const requestId = listed[0]?.requestId ?? "";
+    const failed = await call(`/api/approvals/${requestId}/explain`, { method: "POST" });
+    expect(failed.status).toBe(502);
+    const again = await call(`/api/approvals/${requestId}/explain`, { method: "POST" });
+    expect(await json(again)).toEqual({ text: "1. List the files." });
+    expect(explains).toBe(2);
+    eva.sessions.answerApproval(requestId, "allow");
+    await turn;
+  });
+
   test("the answer always allows the request and sets its categories to allow", async () => {
     const outcomes: string[] = [];
     setTurnScript(async function* (request) {

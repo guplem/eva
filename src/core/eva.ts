@@ -18,7 +18,7 @@ import {
   type EnvironmentMap,
 } from "../shared/environment.ts";
 import { EvaError, isEvaError } from "../shared/errors.ts";
-import { toolCategory } from "../shared/outward-actions.ts";
+import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readJsonTolerant, writeFileAtomic } from "../shared/files.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
@@ -2461,8 +2461,7 @@ export class Eva {
     if (kept !== undefined) return kept;
     const approval = waiting.find((candidate) => candidate.requestId === requestId);
     if (approval === undefined) throw new EvaError("approval_invalid", "This request has an answer already.");
-    // A question of the model, or one of Eva herself such as "Trust this repository", runs no step.
-    if (approval.questions !== undefined || approval.toolName.includes(" ")) {
+    if (approval.questions !== undefined || !approvalExplains(approval.toolName, approval.summary)) {
       throw new EvaError("approval_invalid", "This request runs no step to explain.");
     }
     const chat = this.sessions.get(approval.sessionId);

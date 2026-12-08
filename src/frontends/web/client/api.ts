@@ -179,6 +179,11 @@ export function downloadAddress(path: string): string {
   return `/api/files/download?path=${encodeURIComponent(path)}`;
 }
 
+/** The address of a small copy of a vault image, for a preview that shows it small (#1345). */
+export function thumbnailAddress(path: string): string {
+  return `/api/files/thumbnail?path=${encodeURIComponent(path)}`;
+}
+
 /**
  * A vault file, or a folder as a zip, with the name that the core gives it. The page reads it
  * before the save, so a failure shows on the page instead of as a broken file. `onShare` gets

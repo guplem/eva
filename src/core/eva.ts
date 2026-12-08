@@ -141,6 +141,7 @@ import {
   type BrowsedPath,
 } from "./files/file-browser.ts";
 import { downloadVaultPath, type VaultDownload } from "./files/file-download.ts";
+import { thumbnailOf } from "./files/file-thumbnail.ts";
 import { findBacklinks, type BacklinksResult } from "./files/vault-backlinks.ts";
 import { searchVault, type SearchResult } from "./files/vault-search.ts";
 import { cleanScratch, receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
@@ -2660,6 +2661,11 @@ export class Eva {
   /** A vault file, or a folder as one zip, for the Download button of the file explorer. */
   downloadFile(path: string): VaultDownload {
     return downloadVaultPath(this.browsedVault(), path, (text) => this.redactor.redact(text));
+  }
+
+  /** A small copy of a vault image for the preview in a chat bubble, with the checks of a download (#1345). */
+  async fileThumbnail(path: string): Promise<VaultDownload> {
+    return thumbnailOf(this.downloadFile(path));
   }
 
   /** Replaces the text of a vault file from the file explorer. The idle sweep commits the change. */

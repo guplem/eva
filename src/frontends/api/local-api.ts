@@ -1309,6 +1309,12 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (method === "GET" && url.pathname === "/api/files/download")
     return downloadResponse(eva.downloadFile(url.searchParams.get("path") ?? ""));
+  if (method === "GET" && url.pathname === "/api/files/thumbnail") {
+    const response = downloadResponse(await eva.fileThumbnail(url.searchParams.get("path") ?? ""));
+    // A chat that opens again shows its previews with no new download. A changed image shows within an hour.
+    response.headers.set("cache-control", "private, max-age=3600");
+    return response;
+  }
   if (method === "PUT" && url.pathname === "/api/files") {
     const { path, version, text } = vaultFileSchema.parse(await request.json());
     return json(eva.saveFile(path, version, text));

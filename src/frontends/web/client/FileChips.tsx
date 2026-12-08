@@ -4,7 +4,7 @@
  * The whole image can open in Files, so the person finds where the file lives (#1323).
  */
 import { useEffect, useState, type ReactElement } from "react";
-import { downloadAddress } from "./api.ts";
+import { downloadAddress, thumbnailAddress } from "./api.ts";
 import { goTo } from "./back-layers.ts";
 import { DownloadButton, DownloadWait, useDownload } from "./DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "./conversation-parts.ts";
@@ -57,8 +57,8 @@ function FileChip({ file, download }: { readonly file: ChatFile; readonly downlo
 }
 
 /**
- * The image comes straight from the download route, which sends it with its image type. A lazy
- * image loads only near the view, so a long chat stays light.
+ * The preview loads a small copy of the image, and only a tap loads the whole file, so a phone
+ * spends little data (#1345). A lazy image loads only near the view, so a long chat stays light.
  */
 function ImageChip({
   path,
@@ -71,7 +71,7 @@ function ImageChip({
 }): ReactElement {
   return (
     <button type="button" className="file-thumb" aria-label={`Show ${name}`} onClick={() => showImage({ path, name })}>
-      <img src={downloadAddress(path)} alt={name} loading="lazy" onError={onBroken} />
+      <img src={thumbnailAddress(path)} alt={name} loading="lazy" onError={onBroken} />
     </button>
   );
 }

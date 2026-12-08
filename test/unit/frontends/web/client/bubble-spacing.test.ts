@@ -25,12 +25,18 @@ describe("the space inside a chat bubble (issue 477)", () => {
     expect(rules(conversation, ".message.user")[0]).toContain(padding);
   });
 
-  test("compact density changes the space on every side, from the space scale", () => {
-    const compact = rules(styles, ':root[data-density="compact"]').join("\n");
-    expect(compact).toContain("--bubble-padding-block: var(--space-2);");
-    expect(compact).toContain("--bubble-padding-inline: var(--space-4);");
-    // A rule for only the top and the bottom left the sides wide.
-    expect(styles).not.toMatch(/data-density="compact"\] \.message/);
+  test("the bubble space comes from the space scale, on every side", () => {
+    const root = rules(styles, ":root").join("\n");
+    expect(root).toContain("--bubble-padding-block: var(--space-2);");
+    expect(root).toContain("--bubble-padding-inline: var(--space-4);");
+  });
+
+  test("the page has one density, the compact one (#1316)", () => {
+    expect(styles + conversation).not.toContain("data-density");
+    const root = rules(styles, ":root").join("\n");
+    expect(root).toContain("font-size: 13px;");
+    expect(root).toContain("--space-3: 8px;");
+    expect(root).toContain("--touch-target: 36px;");
   });
 
   test("the first icon of the action row lines up with the answer text", () => {

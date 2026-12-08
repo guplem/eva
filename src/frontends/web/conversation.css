@@ -1252,20 +1252,13 @@ button.ghost .icon {
 
 /* A finger needs a tall target, also on a wide tablet. It has no Tab key, so the first chip looks like the others. */
 @media (pointer: coarse) {
+  /* The chips stand alone in their row, so 32 px stays far above the 24 px of WCAG 2.2 AA (#1172). */
   .composer .chip.composer-reply {
-    min-height: var(--touch-target);
+    min-height: 32px;
   }
 
   .composer-reply kbd {
     display: none;
-  }
-
-  /*
-   * The person picked compact to fit more on a phone. The chips stand alone in their row, so 32 px stays far
-   * above the 24 px of WCAG 2.2 AA (#1172).
-   */
-  :root[data-density="compact"] .composer .chip.composer-reply {
-    min-height: 32px;
   }
 
   .composer .chip.composer-reply.first {

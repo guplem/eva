@@ -127,7 +127,6 @@ describe("stored appearance", () => {
   test("uses the defaults when the browser keeps nothing", () => {
     expect(readAppearance()).toEqual({
       theme: "system",
-      density: "comfortable",
       seed: defaultSeed,
       fileNameCut: "middle",
       filesView: "columns",
@@ -140,7 +139,6 @@ describe("stored appearance", () => {
     useStorage(new FakeStorage({ "eva.appearance": JSON.stringify({ theme: "dark", seed: "#8B5CF6" }) }));
     expect(readAppearance()).toEqual({
       theme: "dark",
-      density: "comfortable",
       seed: "#8b5cf6",
       fileNameCut: "middle",
       filesView: "columns",
@@ -181,6 +179,14 @@ describe("stored appearance", () => {
     expect(readAppearance().projectEyes).toBe(defaultProjectEyes);
   });
 
+  test("ignores a density that an older page stored, and sets no density on the page (#1316)", () => {
+    useStorage(new FakeStorage({ "eva.appearance": JSON.stringify({ density: "comfortable" }) }));
+    expect(readAppearance()).not.toHaveProperty("density");
+    const page = fakeDocument();
+    applyAppearance(readAppearance());
+    expect(page.attributes.has("data-density")).toBe(false);
+  });
+
   test("uses the defaults when the storage throws", () => {
     useStorage({
       getItem: () => {
@@ -190,13 +196,12 @@ describe("stored appearance", () => {
     expect(readAppearance().seed).toBe(defaultSeed);
   });
 
-  test("applies the seed, the theme and the density, and keeps them", () => {
+  test("applies the seed and the theme, and keeps them", () => {
     const storage = new FakeStorage();
     useStorage(storage);
     const page = fakeDocument();
     saveAppearance({
       theme: "dark",
-      density: "compact",
       seed: "#ff0000",
       filesView: "single",
       fileNameCut: "end",
@@ -204,7 +209,6 @@ describe("stored appearance", () => {
       projectEyes: "#14b8a6",
     });
     expect(page.attributes.get("data-theme")).toBe("dark");
-    expect(page.attributes.get("data-density")).toBe("compact");
     expect(page.attributes.get("data-files-view")).toBe("single");
     expect(page.attributes.get("data-file-name-cut")).toBe("end");
     expect(page.properties.get("--h")).toBe("29.2");
@@ -217,7 +221,6 @@ describe("stored appearance", () => {
     expect(page.metas.map((meta) => meta.content)).toEqual([light, dark]);
     expect(JSON.parse(storage.getItem("eva.appearance") ?? "{}")).toEqual({
       theme: "dark",
-      density: "compact",
       seed: "#ff0000",
       fileNameCut: "end",
       filesView: "single",
@@ -236,7 +239,6 @@ describe("stored appearance", () => {
     page.attributes.set("data-theme", "dark");
     saveAppearance({
       theme: "system",
-      density: "comfortable",
       seed: defaultSeed,
       filesView: "columns",
       fileNames: "smart",
@@ -254,7 +256,6 @@ describe("stored appearance", () => {
     const page = fakeDocument();
     applyAppearance({
       theme: "light",
-      density: "comfortable",
       seed: defaultSeed,
       filesView: "columns",
       fileNames: "smart",

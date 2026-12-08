@@ -5,6 +5,7 @@ import {
   shownImages,
   showImage,
   stepImage,
+  subscribeImage,
 } from "../../../../../src/frontends/web/client/image-viewer.ts";
 
 const images = [
@@ -63,5 +64,17 @@ describe("imageStepOfKey", () => {
     expect(imageStepOfKey({ ...press, key: "ArrowRight" }, { ...place, inTextField: true })).toBeNull();
     expect(imageStepOfKey({ ...press, key: "ArrowRight" }, { ...place, onTop: false })).toBeNull();
     expect(imageStepOfKey({ ...press, key: "ArrowRight", defaultPrevented: true }, place)).toBeNull();
+  });
+});
+
+describe("subscribeImage", () => {
+  test("tells a listener of each change, until it stops", () => {
+    let calls = 0;
+    const stop = subscribeImage(() => (calls += 1));
+    showImage(images, 0);
+    stepImage(1);
+    stop();
+    closeImage();
+    expect(calls).toBe(2);
   });
 });

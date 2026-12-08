@@ -76,12 +76,13 @@ export function shownImages(): ShownImages | null {
   return shown;
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls `listener` at each change of the shown image, until the returned function stops it. */
+export function subscribeImage(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 /** The image that shows whole, or null. */
 export function useShownImage(): ShownImages | null {
-  return useSyncExternalStore(subscribe, shownImages);
+  return useSyncExternalStore(subscribeImage, shownImages);
 }

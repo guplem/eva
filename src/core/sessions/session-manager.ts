@@ -738,6 +738,36 @@ export class SessionManager {
     return !waiting.some((message) => message.clientId === clientId);
   }
 
+  /**
+   * Takes back a message that waits in line, by its client id, so Eva never runs it (#1341). False
+   * when no waiting message has the id, such as when its turn started already.
+   */
+  withdraw(sessionId: string, clientId: string): boolean {
+    const runtime = this.runtimes.get(sessionId);
+    const batch = runtime?.pending ?? null;
+    if (runtime === undefined || batch === null) return false;
+    const index = batch.messages.findIndex((message) => message.clientId === clientId);
+    const message = batch.messages[index];
+    if (message === undefined) return false;
+    // A follow-up of the mode is a text with no message, so the message's own text goes by its place among equals.
+    const equalsBefore = batch.messages.slice(0, index).filter((earlier) => earlier.text === message.text).length;
+    const textIndex = batch.texts.map((text, at) => ({ text, at })).filter(({ text }) => text === message.text)[
+      equalsBefore
+    ]?.at;
+    batch.messages.splice(index, 1);
+    if (textIndex !== undefined) batch.texts.splice(textIndex, 1);
+    // The page may send its edited message with the same id, and that send is new.
+    this.clientSends.get(sessionId)?.delete(clientId);
+    if (batch.texts.length > 0) return true;
+    runtime.pending = null;
+    if (runtime.timer !== null) {
+      clearTimeout(runtime.timer);
+      runtime.timer = null;
+    }
+    batch.resolve();
+    return true;
+  }
+
   /** Sends the message of a stored turn again, as a retry does, with the sender that the turn had. */
   sendAgain(sessionId: string, turn: SessionRecord["turns"][number]): Promise<void> {
     const { fromEva, projectReports, personText } = turn;

@@ -466,6 +466,61 @@ describe("a conversation", () => {
     expect(manager.startedClientId(sessionId, "page-2")).toBe(true);
   });
 
+  test("a message that waits behind a running turn can be taken back, and Eva never runs it (#1341)", async () => {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const manager = createManager(
+      new FakeEngine(async function* (request) {
+        await released;
+        yield* FakeEngine.answer(request, "done");
+      }),
+    );
+    const sessionId = newAssistantSession(manager);
+    const first = manager.send(sessionId, "first", "api", { clientId: "page-1" });
+    await waitUntil(() => events.some((event) => event.kind === "turn_started"));
+    const kept = manager.send(sessionId, "kept", "api", { clientId: "page-2" });
+    const taken = manager.send(sessionId, "taken", "api", { clientId: "page-3" });
+    try {
+      // The running turn already has its message, so it stays.
+      expect(manager.withdraw(sessionId, "page-1")).toBe(false);
+      expect(manager.withdraw(sessionId, "unknown")).toBe(false);
+      expect(manager.withdraw(sessionId, "page-3")).toBe(true);
+      expect(manager.withdraw(sessionId, "page-3")).toBe(false);
+      // A send of the same id again is new: the page may send the edited message with it.
+      expect(manager.knowsClientId(sessionId, "page-3")).toBe(false);
+    } finally {
+      release();
+      await Promise.all([first, kept, taken]);
+    }
+    expect(manager.get(sessionId).turns.map((turn) => turn.userText)).toEqual(["first", "kept"]);
+  });
+
+  test("a turn of only a taken-back message never runs (#1341)", async () => {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const manager = createManager(
+      new FakeEngine(async function* (request) {
+        await released;
+        yield* FakeEngine.answer(request, "done");
+      }),
+    );
+    const sessionId = newAssistantSession(manager);
+    const first = manager.send(sessionId, "first", "api");
+    await waitUntil(() => events.some((event) => event.kind === "turn_started"));
+    const taken = manager.send(sessionId, "taken", "api", { clientId: "page-1" });
+    expect(manager.withdraw(sessionId, "page-1")).toBe(true);
+    // The send of a taken-back message ends at once: no turn will carry it.
+    await taken;
+    release();
+    await first;
+    expect(manager.get(sessionId).turns.map((turn) => turn.userText)).toEqual(["first"]);
+    expect(manager.isActive(sessionId)).toBe(false);
+  });
+
   test("the turn start keeps a result and the person's words apart, as the stored turn does (#804)", async () => {
     const manager = createManager(new FakeEngine());
     const sessionId = newAssistantSession(manager);

@@ -8,7 +8,7 @@
 - Take each duration and curve from the `--dur-*` and `--ease-*` tokens in `styles.css`.
 - Animate only to give feedback, to show where a thing comes from, or to bridge a change.
 - Never make a person wait for motion. A thing that comes in starts to show on the first frame, and no motion delays a tap. A switch of chat does not animate.
-- Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/exit-fade.ts`, or `useExitFade` when it has a ref. Its still copy fades out in `--dur-exit` and takes no input (#1317).
+- Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/exit-fade.ts`, or `useExitFadeRef` when it also needs a ref object. Its still copy fades out in `--dur-exit` and takes no input (#1317).
 - Use each state colour for the one meaning that the EVE guide gives it.
 - Show a state with a shape or a word too, never with colour alone.
 - Use the shared classes before you add one: `card`, `pill`, `callout`, `field`, `field-hint`, `inline-form`, `button-row`, `guide-steps`, `command-line`. Buttons take `primary`, `ghost`, `danger` or `large`.

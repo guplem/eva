@@ -37,12 +37,15 @@
 ## Captures
 
 - To capture the web app, start `bun run test/e2e/serve-demo.ts`. Then run `scripts/capture-ui.ts`: its header gives the arguments.
-- To capture a screen behind a tap, such as a dialog, add a scene to `scenes` in `capture-ui.ts`. Do not write your own capture script.
+- To capture a screen behind a tap, such as a dialog, add a scene to `scenes` in `capture-ui.ts`, and give its name to the script. Do not write your own capture script.
+- A scene adds a chat to the demo. Start a new demo for each run that captures a scene.
 - To take the "before" capture of a PR, run the PR's `capture-ui.ts` against a demo of `origin/main`:
   1. Add a worktree: `git worktree add .claude/worktrees/capture-before origin/main`.
   2. In the worktree, run `bun install --frozen-lockfile --ignore-scripts`. The `prepare` script would replace the git hooks that all worktrees share.
-  3. In the worktree, start the demo on a free port, such as `EVA_E2E_PORT=7511 bun run test/e2e/serve-demo.ts`.
-  4. In the PR checkout, run `capture-ui.ts` with the same `EVA_E2E_PORT`.
-  5. Stop the demo, and remove the worktree.
+  3. Set `EVA_E2E_PORT` and `EVA_E2E_GALLERY_PORT` to two free ports, such as 7511 and 7512. The demo also serves a gallery page, so the default gallery port clashes with a demo of the PR branch.
+  4. In the worktree, start `bun run test/e2e/serve-demo.ts` with these two ports.
+  5. In the PR checkout, run `capture-ui.ts` with the same `EVA_E2E_PORT`.
+  6. Stop the demo, and remove the worktree.
+- When the steps of a scene need the new screen, they fail on `origin/main`, and the run stops. Then capture the nearest address in a second run, such as `#/chats`.
 - When a change alters how a page of the EVE guide looks, update its captures in the same PR. `docs/design/eve/README.md` says when and how.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` for the capture command. Otherwise Git Bash turns `#/files` into a Windows path, and the captures show the wrong page.

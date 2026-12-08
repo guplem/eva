@@ -283,8 +283,17 @@
   animation: none;
 }
 
+/* A part that comes into a bubble on the page fades in, while the bubble grows around it (#1331). The stored copy of a
+   running answer fades in only its new parts: the text was on the page already. */
+.message.answer.live > :is(.step-fold, .answer-body, .working),
+.message.answer.settled > :is(.file-chips, .answer-actions, .turn-failure) {
+  animation: message-in var(--dur-medium) var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .message {
+  .message,
+  .message.answer.live > :is(.step-fold, .answer-body, .working),
+  .message.answer.settled > :is(.file-chips, .answer-actions, .turn-failure) {
     animation: none;
   }
 }

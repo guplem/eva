@@ -3662,6 +3662,8 @@ export class Eva {
       config,
       secrets,
       credentialsFolder: googleCredentialsFolder(this.options.paths),
+      // Use the start value, so that a change of the vault path waits for a restart, as the chats do.
+      vaultPath: this.options.config.vaultPath,
       // The agent's engine starts this server, so it gets no GitHub token (lesson 96).
       environment: buildChildEnvironment(this.options.processEnvironment, baseEnvironmentAllowlist),
     });

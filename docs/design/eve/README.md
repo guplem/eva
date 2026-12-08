@@ -146,17 +146,18 @@ Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 16 and 20 px. Compact den
 
 ## Motion
 
-Motion gives feedback, shows where a thing comes from, or bridges a change that would jump. An action that a person repeats many times a day does not animate. The send of a message is the one exception: the message box turns into the new bubble (#943). Motion moves `transform` and `opacity`, and a colour may fade. A rule that must move more says why in a comment that starts with `Motion exception:`. Examples are the progress fill, the skeleton shimmer, the card flash and the visor.
+Motion gives feedback, shows where a thing comes from, or bridges a change that would jump. It never makes the person wait: Eva must feel fast. A thing that comes in shows at once and settles fast. A menu, a dialog, a sheet or a toast that closes leaves a still copy that fades out and takes no input, so the next tap goes through (#1317). A new page or settings section fades in. A switch of chat does not animate. The send of a message is the one long motion: the message box turns into the new bubble (#943). Motion moves `transform` and `opacity`, and a colour may fade. A rule that must move more says why in a comment that starts with `Motion exception:`. Examples are the progress fill, the skeleton shimmer, the card flash and the visor.
 
-| Token          | Value                            | Use                                       |
-| -------------- | -------------------------------- | ----------------------------------------- |
-| `--dur-press`  | 100 ms                           | The press of a button or a tappable row   |
-| `--dur-fast`   | 150 ms                           | Hover colours, menus, tooltips, chevrons  |
-| `--dur-medium` | 220 ms                           | Dialogs, sheets, toasts, the chat details |
-| `--dur-slow`   | 400 ms                           | A fill or a ring that shows progress      |
-| `--dur-morph`  | 560 ms                           | The send morph from the box to the bubble |
-| `--ease-out`   | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Things that come in, and most changes     |
-| `--ease-in`    | `cubic-bezier(0.4, 0, 1, 1)`     | Things that leave                         |
+| Token          | Value                            | Use                                                  |
+| -------------- | -------------------------------- | ---------------------------------------------------- |
+| `--dur-press`  | 100 ms                           | The press of a button or a tappable row              |
+| `--dur-exit`   | 120 ms                           | The fade of a menu, dialog or toast that closes      |
+| `--dur-fast`   | 150 ms                           | Hover colours, menus, tooltips, chevrons, a new page |
+| `--dur-medium` | 220 ms                           | Dialogs, sheets, toasts, the chat details            |
+| `--dur-slow`   | 400 ms                           | A fill or a ring that shows progress                 |
+| `--dur-morph`  | 560 ms                           | The send morph from the box to the bubble            |
+| `--ease-out`   | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Things that come in, and most changes                |
+| `--ease-in`    | `cubic-bezier(0.4, 0, 1, 1)`     | Things that leave                                    |
 
 The visor and the looping waits keep their own timing, which [EVE's expressions](#eves-expressions) and [Components](#components) give.
 

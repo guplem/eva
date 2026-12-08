@@ -359,7 +359,7 @@ export function SettingsView({
               {section === null ? (
                 <SettingsHome context={context} />
               ) : (
-                <SectionPage id={section.id} item={route.item} context={context} />
+                <SectionPage key={section.id} id={section.id} item={route.item} context={context} />
               )}
             </div>
           </div>

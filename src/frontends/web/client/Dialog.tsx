@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { useBackLayer } from "./back-layer-hook.ts";
+import { exitFade } from "./exit-fade.ts";
 
 /**
  * The form of every dialog on a phone: a bottom sheet that slides up from the bottom, or the
@@ -68,6 +69,7 @@ export function Dialog({
   }, [onClose]);
   return (
     <div
+      ref={exitFade}
       className={dialogBackdropClass()}
       // A tap on the scrim closes the dialog; a tap inside it does not.
       onClick={scrimCloses ? (event) => event.target === event.currentTarget && onClose() : undefined}

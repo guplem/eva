@@ -487,6 +487,9 @@ describe("a conversation", () => {
       expect(manager.withdraw(sessionId, "page-1")).toBe(false);
       // A message that Eva never got, such as before a restart, never runs, so it counts as taken back.
       expect(manager.withdraw(sessionId, "unknown")).toBe(true);
+      // A copy of it that arrives late runs nothing either.
+      expect(manager.knowsClientId(sessionId, "unknown")).toBe(true);
+      await manager.send(sessionId, "late copy", "api", { clientId: "unknown" });
       expect(manager.withdraw(sessionId, "page-3")).toBe(true);
       // A page whose answer got lost taps again, and the message is still taken back.
       expect(manager.withdraw(sessionId, "page-3")).toBe(true);
@@ -498,6 +501,7 @@ describe("a conversation", () => {
       await Promise.all([first, kept, taken]);
     }
     expect(manager.get(sessionId).turns.map((turn) => turn.userText)).toEqual(["first", "kept"]);
+    expect(manager.isActive(sessionId)).toBe(false);
   });
 
   test("a turn of only a taken-back message never runs (#1341)", async () => {

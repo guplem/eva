@@ -719,6 +719,8 @@ export class SessionManager {
   send(sessionId: string, text: string, origin: MessageOrigin = "eva", options: MessageOptions = {}): Promise<void> {
     const { clientId } = options;
     if (clientId === undefined) return this.enqueue(sessionId, text, origin, options).done;
+    // The person took this message back, so a late copy of its send runs nothing (#1341).
+    if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return Promise.resolve();
     const sent = this.clientSends.get(sessionId) ?? new Map<string, Promise<void>>();
     const first = sent.get(clientId);
     if (first !== undefined) return first;
@@ -732,6 +734,7 @@ export class SessionManager {
 
   /** True when a message with this client id came to the chat already, so a send of it again runs nothing. */
   knowsClientId(sessionId: string, clientId: string): boolean {
+    if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return true;
     return this.clientSends.get(sessionId)?.has(clientId) ?? false;
   }
 
@@ -755,8 +758,11 @@ export class SessionManager {
     if (this.withdrawnIds.has(withdrawnKey(sessionId, clientId))) return true;
     const index = batch?.messages.findIndex((message) => message.clientId === clientId) ?? -1;
     const message = batch?.messages[index];
-    if (runtime === undefined || batch === null || message === undefined)
-      return !this.knowsClientId(sessionId, clientId);
+    if (runtime === undefined || batch === null || message === undefined) {
+      if (this.knowsClientId(sessionId, clientId)) return false;
+      this.noteWithdrawn(sessionId, clientId);
+      return true;
+    }
     // A follow-up of the mode is a text with no message, so the message's own text goes by its place among equals.
     const equalsBefore = batch.messages.slice(0, index).filter((earlier) => earlier.text === message.text).length;
     const textIndex = batch.texts.map((text, at) => ({ text, at })).filter(({ text }) => text === message.text)[
@@ -765,8 +771,7 @@ export class SessionManager {
     batch.messages.splice(index, 1);
     if (textIndex !== undefined) batch.texts.splice(textIndex, 1);
     // The id stays known, so a late copy of this send runs nothing. A page whose answer got lost taps again.
-    this.withdrawnIds.add(withdrawnKey(sessionId, clientId));
-    if (this.withdrawnIds.size > keptClientIds) this.withdrawnIds.delete(this.withdrawnIds.values().next().value ?? "");
+    this.noteWithdrawn(sessionId, clientId);
     if (batch.texts.length > 0) return true;
     runtime.pending = null;
     if (runtime.timer !== null) {
@@ -775,6 +780,11 @@ export class SessionManager {
     }
     batch.resolve();
     return true;
+  }
+
+  private noteWithdrawn(sessionId: string, clientId: string): void {
+    this.withdrawnIds.add(withdrawnKey(sessionId, clientId));
+    if (this.withdrawnIds.size > keptClientIds) this.withdrawnIds.delete(this.withdrawnIds.values().next().value ?? "");
   }
 
   /** Sends the message of a stored turn again, as a retry does, with the sender that the turn had. */

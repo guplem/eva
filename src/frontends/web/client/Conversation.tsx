@@ -55,12 +55,15 @@ import {
   senderName,
   sentTurnCount,
   turnEndNotice,
+  deliveryState,
   deliveryWords,
   shownOutbox,
+  type DeliveryState,
   type PendingMessage,
 } from "./conversation-parts.ts";
-import type { OutboxState } from "./outbox.ts";
 import { outbox, useOutbox } from "./page-outbox.ts";
+import { editableMessage } from "./attachments.ts";
+import { pendingFiles } from "./pending-files.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { FileChips } from "./FileChips.tsx";
 import { PageFrame } from "./PageFrame.tsx";
@@ -351,10 +354,33 @@ function Branch({
     return Promise.resolve(true);
   };
 
-  /** Puts the text of an unsent message back in the box, so the person changes it. */
-  const editUnsent = (id: string): void => {
-    const removed = outbox.remove(id);
-    if (removed !== undefined) unsentTexts.restore(session.id, removed.text);
+  /**
+   * Takes back a message that Eva has not started on, and gives its text. A message that she has
+   * waits behind her turn, so she lets it go first. Once she started on it, it stays (#1341).
+   */
+  const takeBack = async (id: string): Promise<string | null> => {
+    const entry = sent.find((candidate) => candidate.id === id);
+    if (entry === undefined) return null;
+    if (entry.state === "sent" && !(await api.withdrawMessage(session.id, id)).withdrawn)
+      throw new Error("Eva already started on this message, so it stays.");
+    outbox.remove(id);
+    return entry.text;
+  };
+  const deliveryActions: DeliveryActions = {
+    // The box gets the text and the files again, so the person changes the message and sends it again.
+    edit: (id) => {
+      takeBack(id)
+        .then((text) => {
+          if (text === null) return;
+          const { text: words, files } = editableMessage(text);
+          unsentTexts.restore(session.id, words);
+          pendingFiles.offer(session.id, files);
+        })
+        .catch(showError);
+    },
+    cancel: (id) => {
+      takeBack(id).catch(showError);
+    },
   };
 
   /** Runs an action on the branch, and shows its failure. */
@@ -422,7 +448,7 @@ function Branch({
           <UserMessage
             key={message.id ?? `sent-${String(index)}`}
             text={message.text}
-            delivery={deliveryOf(message, editUnsent)}
+            delivery={deliveryOf(message, false, deliveryActions)}
           />
         ))}
       {/* As its stored turn will show it, so nothing changes at the turn end. */}
@@ -450,7 +476,7 @@ function Branch({
           <UserMessage
             key={message.id ?? `queued-${String(index)}`}
             text={message.text}
-            delivery={deliveryOf(message, editUnsent)}
+            delivery={deliveryOf(message, true, deliveryActions)}
           />
         ))}
       {waiting.length > 0 && (
@@ -511,6 +537,7 @@ function Branch({
         <Composer
           session={session}
           draftKey={session.id}
+          filesKey={session.id}
           choices={storedChoices(session.id)}
           running={working}
           onSend={send}
@@ -559,25 +586,37 @@ function TurnWordsView({
   );
 }
 
-/** Where a sent message is on its way to Eva, with the person's actions on an unsent one (#945). */
+/**
+ * Where a sent message is on its way to Eva, with the person's actions on it: an unsent one (#945),
+ * or one that waits behind her running turn (#1341).
+ */
 interface Delivery {
-  readonly state: Exclude<OutboxState, "sent">;
+  readonly state: DeliveryState;
   readonly reason: string | null;
   /** True once a try failed. A first try shows its state only when it is slow. */
   readonly retried: boolean;
   readonly onRetry: () => void;
   readonly onEdit: () => void;
+  readonly onCancel: () => void;
 }
 
-function deliveryOf(message: PendingMessage, onEdit: (id: string) => void): Delivery | null {
-  const { id, state } = message;
-  if (id === undefined || state === undefined || state === "sent") return null;
+/** The actions on a message that Eva has not started on, by its id. */
+interface DeliveryActions {
+  readonly edit: (id: string) => void;
+  readonly cancel: (id: string) => void;
+}
+
+function deliveryOf(message: PendingMessage, queued: boolean, actions: DeliveryActions): Delivery | null {
+  const { id } = message;
+  const state = deliveryState(message.state, queued);
+  if (id === undefined || state === null) return null;
   return {
     state,
     reason: message.reason ?? null,
     retried: message.retried ?? false,
     onRetry: () => outbox.retry(id),
-    onEdit: () => onEdit(id),
+    onEdit: () => actions.edit(id),
+    onCancel: () => actions.cancel(id),
   };
 }
 
@@ -623,18 +662,26 @@ function DeliveryLine({ delivery }: { readonly delivery: Delivery }): ReactEleme
   const { state, reason } = delivery;
   return (
     <div className={`delivery ${state}${delivery.retried ? "" : " first-try"}`} role="status">
-      <Icon name={state === "sending" ? "clock" : "alert"} />
+      <Icon name={state === "sending" || state === "queued" ? "clock" : "alert"} />
       <span>{deliveryWords(state, reason)}</span>
-      {state === "failed" && (
+      {(state === "failed" || state === "queued") && (
         <span className="delivery-actions">
-          <button className="ghost" onClick={delivery.onRetry}>
-            <Icon name="restart" />
-            Try again
-          </button>
+          {state === "failed" && (
+            <button className="ghost" onClick={delivery.onRetry}>
+              <Icon name="restart" />
+              Try again
+            </button>
+          )}
           <button className="ghost" onClick={delivery.onEdit}>
             <Icon name="pen" />
             Edit
           </button>
+          {state === "queued" && (
+            <button className="ghost" onClick={delivery.onCancel}>
+              <Icon name="x" />
+              Cancel
+            </button>
+          )}
         </span>
       )}
     </div>

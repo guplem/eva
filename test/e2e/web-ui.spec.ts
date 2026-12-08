@@ -2693,6 +2693,43 @@ test("a message sent outside the page shows while its turn runs, once, also afte
   await expect(words).toHaveCount(2);
 });
 
+test("a message sent while Eva works says that it waits, and the person edits or takes it back (#1341)", async ({
+  page,
+}) => {
+  await logIn(page);
+  const chatId = await newChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("please approve this");
+  await composer.press("Control+Enter");
+  // The approval holds the turn, so the next message waits behind it.
+  const card = page.getByRole("region", { name: "Eva asks for permission" });
+  await expect(card).toBeVisible();
+  const text = `Words that wait in line (${test.info().project.name})`;
+  await composer.fill(text);
+  await composer.press("Control+Enter");
+  const bubble = page.locator(".msg.me", { hasText: text });
+  await expect(bubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
+
+  // Edit gives the words back to the box.
+  await bubble.getByRole("button", { name: "Edit" }).click();
+  await expect(bubble).toHaveCount(0);
+  await expect(composer).toHaveValue(text);
+
+  // Cancel takes the message back for good.
+  await composer.press("Control+Enter");
+  await expect(bubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
+  await bubble.getByRole("button", { name: "Cancel" }).click();
+  await expect(bubble).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Deny" }).click();
+  await expect(page.locator(".message.answer").first()).toContainText("The person answered: deny");
+  await waitUntilIdle(page, chatId);
+  // Eva never ran the message.
+  await page.reload();
+  await expect(page.locator(".message.answer")).toHaveCount(1);
+  await expect(page.locator(".message.user", { hasText: text })).toHaveCount(0);
+});
+
 test("Update the vault opens a chat that shows the request while Eva works, with no blink at the end (#804)", async ({
   page,
 }) => {

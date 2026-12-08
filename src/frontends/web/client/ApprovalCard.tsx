@@ -1,19 +1,25 @@
 /**
  * A permission request in the chat that asks: an amber card with Eva's firm face beside it.
  * A request with the model's questions shows them as a form in the same card (issue #544).
+ * A request that runs a step has a Command tab and an Explanation tab. Eva asks the fast model for
+ * the explanation as soon as the card shows, so it is ready when the person opens the tab (#1324).
  * On a phone, the cards form a bottom sheet at the end of the chat, above the composer, with full-width buttons.
  */
-import { useLayoutEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { ApprovalQuestion, QuestionAnswers } from "../../../shared/events.ts";
-import type { OutwardActionCategory } from "../../../shared/outward-actions.ts";
-import type { PendingApproval } from "./api.ts";
+import { toolCategory, type OutwardActionCategory } from "../../../shared/outward-actions.ts";
+import { api, type PendingApproval } from "./api.ts";
 import { goTo } from "./back-layers.ts";
 import { Dialog } from "./Dialog.tsx";
 import { settingsHash } from "./settings-routes.ts";
 import { pickOption } from "../../../shared/questions.ts";
 import { alwaysAllowWords, approvalTitle, questionAnswers, type QuestionDraft } from "./approvals.ts";
+import { explanationRows } from "./conversation-parts.ts";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
+import { errorText } from "./SettingsParts.tsx";
+import { ExplanationPanel, type Explanation } from "./StepExplanation.tsx";
+import { Tabs } from "./Tabs.tsx";
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
 
@@ -90,6 +96,8 @@ function ApprovalCard({
         <h2>{approvalTitle(approval.toolName, questions)}</h2>
         {questions === undefined ? (
           <PermissionBody
+            requestId={approval.requestId}
+            toolName={approval.toolName}
             summary={approval.summary}
             categories={approval.categories ?? []}
             answering={answering}
@@ -104,11 +112,15 @@ function ApprovalCard({
 }
 
 function PermissionBody({
+  requestId,
+  toolName,
   summary,
   categories,
   answering,
   onAnswer: answer,
 }: {
+  readonly requestId: string;
+  readonly toolName: string;
   readonly summary: string;
   /** The action categories of the request. Only a request with some can be allowed for good. */
   readonly categories: readonly OutwardActionCategory[];
@@ -116,11 +128,40 @@ function PermissionBody({
   readonly onAnswer: (choice: ApprovalAnswer) => void;
 }): ReactElement {
   const [confirming, setConfirming] = useState(false);
+  const [tab, setTab] = useState("input");
+  // A question of Eva herself, such as "Trust this repository", runs no step to explain.
+  const explains = !toolName.includes(" ") && summary.trim() !== "";
+  const explanation = useApprovalExplanation(requestId, explains);
+  const input = (
+    <pre className="approval-input">
+      <code>{summary}</code>
+    </pre>
+  );
   return (
     <>
-      <pre className="approval-input">
-        <code>{summary}</code>
-      </pre>
+      {explains ? (
+        <Tabs
+          label="The request"
+          selected={tab}
+          onSelect={setTab}
+          tabs={[
+            { id: "input", label: toolCategory(toolName) === "command" ? "Command" : "Details", content: input },
+            {
+              id: "explanation",
+              label: "Explanation",
+              content: (
+                <ExplanationPanel
+                  state={explanation.state}
+                  rows={explanationRows(summary)}
+                  onRetry={explanation.retry}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : (
+        input
+      )}
       <div className="approval-actions">
         <button className="primary" disabled={answering} onClick={() => answer("allow")}>
           <Icon name="check" /> Allow once
@@ -146,6 +187,34 @@ function PermissionBody({
       )}
     </>
   );
+}
+
+/** The explanation of a request, asked once when the card shows. The core keeps one answer for each request. */
+function useApprovalExplanation(
+  requestId: string,
+  explains: boolean,
+): { readonly state: Explanation; readonly retry: () => void } {
+  const [state, setState] = useState<Explanation>("idle");
+  const shown = useRef(true);
+  const ask = useCallback((): void => {
+    setState("loading");
+    api.explainApproval(requestId).then(
+      ({ text }) => {
+        if (shown.current) setState({ text });
+      },
+      (error: unknown) => {
+        if (shown.current) setState({ failed: errorText(error) });
+      },
+    );
+  }, [requestId]);
+  useEffect(() => {
+    shown.current = true;
+    if (explains) ask();
+    return () => {
+      shown.current = false;
+    };
+  }, [ask, explains]);
+  return { state, retry: ask };
 }
 
 /** The question before "Do not ask again": it names each action and links to the levels in Settings. */

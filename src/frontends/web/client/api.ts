@@ -397,6 +397,9 @@ export const api = {
       `/api/approvals/${encodeURIComponent(requestId)}`,
       answers === undefined ? { answer } : { answer, answers },
     ),
+  /** A plain-words explanation of a request that waits for permission. Eva asks the model once for each request. */
+  explainApproval: (requestId: string): Promise<{ text: string }> =>
+    request("POST", `/api/approvals/${encodeURIComponent(requestId)}/explain`),
   projects: (text: string, status: string, tag = ""): Promise<Project[]> => {
     const query = new URLSearchParams();
     if (text.trim() !== "") query.set("text", text.trim());

@@ -321,7 +321,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 ![Computer](screenshots/approval-computer-light.webp) ![Phone](screenshots/approval-phone-light.webp)
 
 - The permission card is in the chat that asks, with an amber border.
-- It shows the exact command.
+- It shows the exact command on a Command tab. An Explanation tab says in plain words what the command will do. The fast model writes it as soon as the card shows.
 - Two buttons: allow once, or deny. When the request names an action category, a third button, "Do not ask again", sits between them. It opens a dialog that names each action, links to its level in Settings and asks the person to confirm.
 - The chat list shows a "Needs you" pill, and the nav rail a count badge.
 - A request from a chat that is not on screen shows as a notice line that opens that chat.

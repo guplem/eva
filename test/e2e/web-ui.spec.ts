@@ -2081,6 +2081,22 @@ test("an image that an answer sends shows small, and a tap shows it whole (#1302
   await expect(whole).toHaveCount(0);
 });
 
+test("the full-screen image of a chat opens in Files (#1323)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("frame the vista");
+  await composer.press("Control+Enter");
+  await page.locator(".message.answer").first().getByRole("button", { name: "Show landscape.png" }).click();
+  const whole = page.getByRole("dialog", { name: "landscape.png" });
+  await whole.getByRole("button", { name: "Show landscape.png in Files" }).click();
+  await expect(whole).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/files\/Media\/landscape\.png$/);
+  await expect(
+    page.getByRole("region", { name: "File preview" }).getByRole("img", { name: "landscape.png" }),
+  ).toBeVisible();
+});
+
 test("an image that the person sends shows small in their bubble, and a tap shows it whole (#1302)", async ({
   page,
 }) => {

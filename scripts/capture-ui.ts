@@ -41,7 +41,9 @@ const scenes: readonly Scene<undefined>[] = [
       const id = await newChat(page);
       await send(page, "frame the vista");
       await page.locator(".message.answer").first().getByRole("button", { name: "Show landscape.png" }).click();
-      await page.getByRole("dialog", { name: "landscape.png" }).getByRole("img").waitFor();
+      const image = page.getByRole("dialog", { name: "landscape.png" }).getByRole("img");
+      // A slow machine shows the frame before the picture, so the capture waits for its pixels.
+      await image.evaluate((element: HTMLImageElement) => element.decode());
       return id;
     },
     after: async (page, id) => {

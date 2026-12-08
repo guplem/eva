@@ -141,6 +141,8 @@ function PermissionBody({
       {explains ? (
         <Tabs
           label="The request"
+          // The explanation comes with no tap. Only the shown panel takes room, so Allow once and Deny stay put.
+          fit
           selected={tab}
           onSelect={setTab}
           tabs={[

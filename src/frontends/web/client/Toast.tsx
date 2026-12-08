@@ -7,6 +7,7 @@ import type { ReactElement, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons.tsx";
 import { toastVisibleMs } from "./toast-timing.ts";
+import { exitFade } from "./exit-fade.ts";
 
 interface ToastProps {
   readonly message: string;
@@ -32,7 +33,7 @@ export function Toast({
 }: ToastProps): ReactElement {
   const visibleMs = toastVisibleMs(message, actions !== undefined);
   return createPortal(
-    <div className="toast" role={role ?? undefined} aria-label={label}>
+    <div ref={exitFade} className="toast" role={role ?? undefined} aria-label={label}>
       <div className="toast-text">{children ?? message}</div>
       {actions !== undefined && <div className="toast-actions">{actions}</div>}
       {onClose !== undefined && (

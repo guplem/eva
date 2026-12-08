@@ -10,6 +10,7 @@ import { countOf } from "./project-format.ts";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 
 interface PushCloneDialogProps {
   readonly cloneName: string;
@@ -53,7 +54,7 @@ export function PushCloneDialog({ cloneName, repository, onClose, onPush }: Push
 
   return (
     // A tap beside the sheet does not close it, so a slip never loses a half-written note.
-    <div className={dialogBackdropClass("schedule-backdrop")}>
+    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
       <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={`Push ${name}`}>
         <h2>Push {name}</h2>
         <p className="muted">

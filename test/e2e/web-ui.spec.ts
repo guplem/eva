@@ -1213,6 +1213,76 @@ test("a finger drags a sheet down to close it (#1055)", async ({ browser, baseUR
   await context.close();
 });
 
+test("a closed menu and a closed dialog fade out as copies that take no input, and reduced motion leaves none (#1317)", async ({
+  page,
+}) => {
+  // A browser that a test drives gets no copy, so that no other test finds a fading copy. This one asks for them.
+  await page.addInitScript(() => localStorage.setItem("eva-exit-fade-in-tests", "on"));
+  await logIn(page);
+  await newChat(page);
+  // A copy lives for about a tenth of a second. A watcher on the page sees each one, even when a slow machine skips the polls.
+  const watchGhosts = (): Promise<void> =>
+    page.evaluate(() => {
+      const seen: { classes: string; hidden: string | null; inert: boolean; pointer: string }[] = [];
+      Object.assign(window, { ghostsSeen: seen });
+      new MutationObserver((changes) => {
+        for (const change of changes)
+          for (const added of change.addedNodes)
+            if (added instanceof HTMLElement && added.classList.contains("exit-ghost"))
+              seen.push({
+                classes: added.className,
+                hidden: added.getAttribute("aria-hidden"),
+                inert: added.inert,
+                pointer: getComputedStyle(added).pointerEvents,
+              });
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  const ghostsSeen = (): Promise<{ classes: string; hidden: string | null; inert: boolean; pointer: string }[]> =>
+    page.evaluate(() => (window as unknown as { ghostsSeen: [] }).ghostsSeen);
+  const more = page.getByRole("button", { name: "More actions" });
+  const menu = page.getByRole("menu", { name: "Chat actions" });
+
+  await watchGhosts();
+  await more.click();
+  await page.keyboard.press("Escape");
+  // The real menu leaves at once. Only its copy fades.
+  await expect(menu).toHaveCount(0);
+  await expect.poll(async () => (await ghostsSeen()).length).toBe(1);
+  const [menuGhost] = await ghostsSeen();
+  expect(menuGhost?.classes).toContain("menu");
+  expect(menuGhost?.hidden).toBe("true");
+  expect(menuGhost?.inert).toBe(true);
+  // A tap right after a close goes through the copy to the page below.
+  expect(menuGhost?.pointer).toBe("none");
+  await expect(page.locator(".exit-ghost")).toHaveCount(0);
+
+  await chooseFromMore(page, "Rename");
+  await page.getByLabel("Chat title").press("Escape");
+  await expect
+    .poll(async () => (await ghostsSeen()).some((ghost) => ghost.classes.includes("dialog-backdrop")))
+    .toBe(true);
+  await expect(page.locator(".exit-ghost")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await watchGhosts();
+  await more.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await ghostsSeen()).toEqual([]);
+});
+
+test("a new page fades in, and reduced motion shows it at once (#1317)", async ({ page }) => {
+  await logIn(page);
+  await openSchedules(page);
+  const schedules = page.locator(".app-body > :last-child");
+  expect(await schedules.evaluate((element) => getComputedStyle(element).animationName)).toBe("page-in");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openSettings(page);
+  const settings = page.locator(".app-body > :last-child");
+  expect(await settings.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+});
+
 test("the More actions menu works from the keyboard, and the focus never gets lost", async ({ page }) => {
   await logIn(page);
   await newChat(page);

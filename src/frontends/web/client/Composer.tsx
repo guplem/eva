@@ -74,6 +74,7 @@ import { useBackLayer } from "./back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
 import { isTextField } from "./keyboard-watch.ts";
 import { isTouchScreen, keepFocus } from "./touch-focus.ts";
+import { useExitFadeRef } from "./exit-fade.ts";
 
 /**
  * What the composer shows of a chat. A new chat has no record until its first message, so it has
@@ -864,6 +865,7 @@ function EngineChip({
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const menuRef = useExitFadeRef(menu);
   const [menuHeight, setMenuHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (!open || trigger !== "plus") return;
@@ -1005,7 +1007,7 @@ function EngineChip({
       {open && (
         <div
           className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
-          ref={menu}
+          ref={menuRef}
           style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
           role="dialog"
           aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}

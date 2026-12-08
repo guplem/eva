@@ -34,7 +34,6 @@ import { Composer, storedChoices, unsentTexts } from "./Composer.tsx";
 import { FullChatNotice } from "./FullChatNotice.tsx";
 import { isGliding, markFollowing } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
-import { takeSize } from "./bubble-morph.ts";
 import { type MorphHandoff, useBubbleMorph } from "./bubble-morph-player.ts";
 import {
   answerFiles,
@@ -771,7 +770,7 @@ function StoredAnswer({
   // The answer that ran in this page takes this place at the turn end. It does not fade in again (#1053).
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
   // It also grows from the last size of that answer, so its actions come in smoothly (#1331).
-  const [morph] = useState<MorphHandoff>(() => ({ from: settled ? takeSize(answerKey(owner.id)) : undefined }));
+  const [morph] = useState<MorphHandoff>(() => (settled ? { takeFrom: answerKey(owner.id) } : {}));
   // A closed chat takes no new turn, so it offers no way to start one.
   const { retry: canRetry, fork: canFork } = answerActions(owner, turn);
   // The step list folds the earlier messages of the turn. Read aloud reads them first when the scope is the whole turn.

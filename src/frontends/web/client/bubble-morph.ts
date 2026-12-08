@@ -22,22 +22,29 @@ export function morphFrames(from: Size, to: Size): Keyframe[] {
   }));
 }
 
-/** The newest size of each running answer, by its key in `shown-messages.ts`, oldest first. */
-const sizes = new Map<string, Size>();
+/**
+ * How long a noted size waits for its stored copy, in milliseconds. The running answer leaves the page in the same
+ * render that draws its stored copy. A size that waits longer belongs to a chat that the person left, and a chat that
+ * opens shows its bubbles at once.
+ */
+export const handoffMs = 500;
+
+/** The last size of each running answer that left the page, by its key in `shown-messages.ts`, oldest first. */
+const sizes = new Map<string, { readonly size: Size; readonly at: number }>();
 const kept = 20;
 
-/** Notes the size of the running answer `key`. Its stored copy takes its place at the turn end, and grows from here. */
-export function noteSize(key: string, size: Size): void {
+/** Notes the size of the running answer `key` at the time `at`, as it leaves the page. Its stored copy grows from here. */
+export function noteSize(key: string, size: Size, at: number): void {
   sizes.delete(key);
-  sizes.set(key, size);
+  sizes.set(key, { size, at });
   if (sizes.size > kept) sizes.delete(sizes.keys().next().value ?? key);
 }
 
-/** The last size of the running answer `key`, or undefined. Each note answers once. */
-export function takeSize(key: string): Size | undefined {
-  const size = sizes.get(key);
+/** The size of the running answer `key` when it left the page just before `at`, or undefined. Each note answers once. */
+export function takeSize(key: string, at: number): Size | undefined {
+  const noted = sizes.get(key);
   sizes.delete(key);
-  return size;
+  return noted !== undefined && at - noted.at <= handoffMs ? noted.size : undefined;
 }
 
 /** Empties the list. */

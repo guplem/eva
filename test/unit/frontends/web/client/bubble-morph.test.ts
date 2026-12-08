@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   forgetSizes,
+  handoffMs,
   morphFrames,
   noteSize,
   sizeChanged,
@@ -30,31 +31,37 @@ describe("morphFrames", () => {
 describe("the size of a running answer", () => {
   beforeEach(forgetSizes);
 
-  test("goes to its stored copy, so the stored bubble grows from where the running one was", () => {
-    noteSize("answer:chat-1", { width: 200, height: 90 });
-    expect(takeSize("answer:chat-1")).toEqual({ width: 200, height: 90 });
+  test("goes to its stored copy in the same moment, so the stored bubble grows from where the running one was", () => {
+    noteSize("answer:chat-1", { width: 200, height: 90 }, 1000);
+    expect(takeSize("answer:chat-1", 1000)).toEqual({ width: 200, height: 90 });
+  });
+
+  test("goes nowhere later, so a chat that opens again shows its stored answer at once", () => {
+    noteSize("answer:chat-1", { width: 200, height: 90 }, 1000);
+    expect(takeSize("answer:chat-1", 1000 + handoffMs + 1)).toBeUndefined();
   });
 
   test("goes once, so a later bubble of the chat shows at once", () => {
-    noteSize("answer:chat-1", { width: 200, height: 90 });
-    takeSize("answer:chat-1");
-    expect(takeSize("answer:chat-1")).toBeUndefined();
+    noteSize("answer:chat-1", { width: 200, height: 90 }, 1000);
+    takeSize("answer:chat-1", 1000);
+    expect(takeSize("answer:chat-1", 1000)).toBeUndefined();
   });
 
   test("keeps the newest size of the running answer", () => {
-    noteSize("answer:chat-1", { width: 120, height: 40 });
-    noteSize("answer:chat-1", { width: 200, height: 90 });
-    expect(takeSize("answer:chat-1")).toEqual({ width: 200, height: 90 });
+    noteSize("answer:chat-1", { width: 120, height: 40 }, 1000);
+    noteSize("answer:chat-1", { width: 200, height: 90 }, 1010);
+    expect(takeSize("answer:chat-1", 1010)).toEqual({ width: 200, height: 90 });
   });
 
   test("keeps each chat apart", () => {
-    noteSize("answer:chat-1", { width: 200, height: 90 });
-    expect(takeSize("answer:chat-2")).toBeUndefined();
+    noteSize("answer:chat-1", { width: 200, height: 90 }, 1000);
+    expect(takeSize("answer:chat-2", 1000)).toBeUndefined();
   });
 
   test("keeps only the newest chats, so the list never grows without end", () => {
-    for (let index = 0; index < 30; index += 1) noteSize(`answer:chat-${String(index)}`, { width: index, height: 1 });
-    expect(takeSize("answer:chat-0")).toBeUndefined();
-    expect(takeSize("answer:chat-29")).toEqual({ width: 29, height: 1 });
+    for (let index = 0; index < 30; index += 1)
+      noteSize(`answer:chat-${String(index)}`, { width: index, height: 1 }, 1000);
+    expect(takeSize("answer:chat-0", 1000)).toBeUndefined();
+    expect(takeSize("answer:chat-29", 1000)).toEqual({ width: 29, height: 1 });
   });
 });

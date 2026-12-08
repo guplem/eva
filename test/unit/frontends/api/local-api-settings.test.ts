@@ -556,6 +556,28 @@ describe("updates and the vault sync", () => {
     expect((await call("/api/problems/hide", { method: "POST", body: {} })).status).toBe(400);
   });
 
+  test("snoozes an open problem until a time, and brings it back (#1315)", async () => {
+    eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
+    // Eva runs on a fake clock: the problem started now.
+    const since = eva.status().problemDetails[0]?.since ?? "";
+    const until = new Date(Date.parse(since) + 60 * 60_000).toISOString();
+    const snoozed = await call("/api/problems/hide", { method: "POST", body: { key: "example_problem", until } });
+    expect(snoozed.status).toBe(200);
+    expect(await json<{ problemDetails: unknown[] }>(snoozed)).toMatchObject({
+      problemDetails: [{ key: "example_problem", hidden: true, snoozedUntil: until }],
+    });
+    const past = await call("/api/problems/hide", {
+      method: "POST",
+      body: { key: "example_problem", until: "2020-01-01T00:00:00.000Z" },
+    });
+    expect(past.status).toBe(404);
+    const shown = await call("/api/problems/show", { method: "POST", body: { key: "example_problem" } });
+    expect(await json<{ problemDetails: unknown[] }>(shown)).toMatchObject({
+      problemDetails: [{ key: "example_problem", hidden: false }],
+    });
+    expect((await call("/api/problems/show", { method: "POST", body: { key: "no_such_problem" } })).status).toBe(404);
+  });
+
   test("lists the notification history, and marks entries as read (#566)", async () => {
     eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     const listed = await json<{ entries: { seq: number; key: string; read: boolean }[] }>(

@@ -41,3 +41,27 @@ describe("hidden problems file", () => {
     expect(readHiddenProblems(path)).toEqual({ update: "warn" });
   });
 });
+
+describe("snoozed marks (#1315)", () => {
+  test("keeps a snooze with its time, beside a dismiss", () => {
+    const until = "2026-10-18T09:00:00.000Z";
+    writeHiddenProblems(path, { update: { level: "warn", until }, vault_sync: "error" });
+    expect(readHiddenProblems(path)).toEqual({ update: { level: "warn", until }, vault_sync: "error" });
+  });
+
+  test("skips a snooze with no time, a bad time or a bad level", () => {
+    writeHiddenProblems(path, {});
+    writeFileSync(
+      path,
+      JSON.stringify({
+        hidden: {
+          a: { level: "warn" },
+          b: { level: "warn", until: "soon" },
+          c: { level: "loud", until: "2026-10-18T09:00:00.000Z" },
+          d: null,
+        },
+      }),
+    );
+    expect(readHiddenProblems(path)).toEqual({});
+  });
+});

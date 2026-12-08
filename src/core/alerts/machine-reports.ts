@@ -8,9 +8,13 @@ import { join } from "node:path";
 import { readJsonTolerant, readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { OpenAlert } from "./alert-center.ts";
 
-/** A problem in a report. "hidden" is present only when the person hid its notice on that machine. */
+/**
+ * A problem in a report. "hidden" is present only when the person hid its notice on that machine.
+ * "hiddenUntil" is present with it when the person snoozed the problem (#1315).
+ */
 export interface ReportedProblem extends OpenAlert {
   readonly hidden?: true;
+  readonly hiddenUntil?: string;
 }
 
 export interface MachineReport {
@@ -128,7 +132,9 @@ function parseReport(value: unknown): MachineReport | null {
 
 function parseProblem(value: unknown): ReportedProblem | null {
   if (value === null || typeof value !== "object") return null;
-  const { key, level, message, resolvedMessage, hidden } = value as Partial<Record<keyof ReportedProblem, unknown>>;
+  const { key, level, message, resolvedMessage, hidden, hiddenUntil } = value as Partial<
+    Record<keyof ReportedProblem, unknown>
+  >;
   if (typeof key !== "string" || typeof message !== "string") return null;
   if (level !== "warn" && level !== "error") return null;
   return {
@@ -138,5 +144,9 @@ function parseProblem(value: unknown): ReportedProblem | null {
     resolvedMessage: typeof resolvedMessage === "string" ? resolvedMessage : "",
     // An older Eva writes no mark: its problems are not hidden.
     ...(hidden === true ? { hidden } : {}),
+    // An older Eva writes no time: its mark is a dismiss.
+    ...(hidden === true && typeof hiddenUntil === "string" && !Number.isNaN(Date.parse(hiddenUntil))
+      ? { hiddenUntil }
+      : {}),
   };
 }

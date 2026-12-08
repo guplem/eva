@@ -247,6 +247,139 @@ describe("AlertCenter hidden problems (#541)", () => {
   });
 });
 
+describe("AlertCenter snoozed problems (#1315)", () => {
+  const tomorrow = "2026-10-18T09:00:00.000Z";
+
+  test("a snoozed problem is hidden until its time, and its mark keeps the time", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    expect(run.center.snooze("update", tomorrow)).toBe(true);
+    expect(run.center.problemDetails()).toEqual([
+      {
+        key: "update",
+        level: "warn",
+        message: offline.message,
+        hidden: true,
+        snoozedUntil: tomorrow,
+        since: "2026-10-17T10:00:00.000Z",
+      },
+    ]);
+    expect(run.saved).toEqual([{ update: { level: "warn", until: tomorrow } }]);
+  });
+
+  test("only an open problem can be snoozed, and only to a later time", () => {
+    const run = harness();
+    expect(run.center.snooze("update", tomorrow)).toBe(false);
+    run.center.report("update", offline);
+    expect(run.center.snooze("update", "2026-10-17T09:00:00.000Z")).toBe(false);
+    expect(run.center.snooze("update", "not a time")).toBe(false);
+    expect(run.saved).toEqual([]);
+  });
+
+  test("a snooze lasts at most 7 days, so a wrong clock cannot hide a problem for good", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", "2027-01-01T00:00:00.000Z");
+    expect(run.center.problemDetails()[0]?.snoozedUntil).toBe("2026-10-24T10:00:00.000Z");
+  });
+
+  test("a snoozed problem sends no reminder before its time", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", "2026-10-19T09:00:00.000Z");
+    run.advanceHours(25);
+    run.center.report("update", offline);
+    run.center.wakeSnoozed();
+    expect(run.alerts).toHaveLength(1);
+    expect(run.center.isHidden("update")).toBe(true);
+  });
+
+  test("at its time, the problem shows again and Eva sends its alert again", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", tomorrow);
+    run.advanceHours(24);
+    expect(run.center.problemDetails()[0]?.hidden).toBe(false);
+    run.center.wakeSnoozed();
+    expect(run.alerts.map((alert) => alert.level)).toEqual(["warn", "warn"]);
+    expect(run.saved.at(-1)).toEqual({});
+    run.center.wakeSnoozed();
+    expect(run.alerts).toHaveLength(2);
+  });
+
+  test("a report after the time wakes the problem before the tick does", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", tomorrow);
+    run.advanceHours(24);
+    run.center.report("update", offline);
+    expect(run.alerts).toHaveLength(2);
+    run.center.wakeSnoozed();
+    expect(run.alerts).toHaveLength(2);
+  });
+
+  test("a snooze of a problem that is gone is forgotten at the time, with no alert", () => {
+    const run = harness(undefined, { update: { level: "warn", until: tomorrow } });
+    run.advanceHours(24);
+    run.center.wakeSnoozed();
+    expect(run.alerts).toEqual([]);
+    expect(run.saved).toEqual([{}]);
+  });
+
+  test("a snoozed problem that rises to an error shows again at once", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", tomorrow);
+    run.center.report("update", { ...offline, level: "error" });
+    expect(run.alerts.map((alert) => alert.level)).toEqual(["warn", "error"]);
+    expect(run.center.isHidden("update")).toBe(false);
+  });
+
+  test("a dismiss of a snoozed problem drops the time", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.snooze("update", tomorrow);
+    run.center.hide("update");
+    expect(run.saved.at(-1)).toEqual({ update: "warn" });
+    expect(run.center.problemDetails()[0]?.snoozedUntil).toBeUndefined();
+  });
+
+  test("the hub copies the snooze of another machine", () => {
+    const run = harness();
+    run.center.markHidden("machine:laptop:update", "warn", tomorrow);
+    run.center.report("machine:laptop:update", offline);
+    expect(run.alerts).toEqual([]);
+    expect(run.center.problemDetails()[0]?.snoozedUntil).toBe(tomorrow);
+  });
+
+  test("a snooze also marks the problem's entries as read", () => {
+    let now = new Date("2026-10-17T10:00:00Z");
+    const center = new AlertCenter({ now: () => now });
+    center.report("update", offline);
+    center.snooze("update", tomorrow);
+    expect(center.historyEntries().every((entry) => entry.read)).toBe(true);
+    now = new Date("2026-10-18T10:00:00Z");
+    expect(center.isHidden("update")).toBe(false);
+  });
+});
+
+describe("AlertCenter.show (#1315)", () => {
+  test("brings back a snoozed or dismissed problem, with no new alert", () => {
+    const run = harness();
+    run.center.report("update", offline);
+    run.center.hide("update");
+    expect(run.center.show("update")).toBe(true);
+    expect(run.center.isHidden("update")).toBe(false);
+    expect(run.saved.at(-1)).toEqual({});
+    expect(run.alerts).toHaveLength(1);
+  });
+
+  test("false when no such problem is open", () => {
+    const run = harness();
+    expect(run.center.show("update")).toBe(false);
+  });
+});
+
 describe("AlertCenter saved marks after a start (#541)", () => {
   test("forgets the saved marks that apply and whose problems are not open, and keeps the others", () => {
     const run = harness(undefined, {
@@ -388,14 +521,14 @@ describe("AlertCenter history (#566)", () => {
     expect(run.written).toHaveLength(writes + 1);
   });
 
-  test("marks every entry as read and hides every open problem", () => {
+  test("marks every entry as read, and leaves every open problem as it is (#1315)", () => {
     const run = historyRun();
     run.center.report("update", offline);
     run.center.report("vault_sync", { ...offline, level: "error" });
     run.center.notify("news", "news", "Eva updated.");
     run.center.markAllRead();
     expect(run.center.historyEntries().every((entry) => entry.read)).toBe(true);
-    expect(run.center.problemDetails().every((problem) => problem.hidden)).toBe(true);
+    expect(run.center.problemDetails().some((problem) => problem.hidden)).toBe(false);
   });
 });
 

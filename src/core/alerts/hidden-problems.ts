@@ -3,7 +3,7 @@
  * them across a restart, such as after an update. Each machine hides its own notices.
  */
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
-import type { AlertLevel, HiddenProblems } from "./alert-center.ts";
+import type { HiddenMark, HiddenProblems } from "./alert-center.ts";
 
 /** A missing or broken file hides nothing: the notices show again, and nothing is lost. */
 export function readHiddenProblems(path: string): HiddenProblems {
@@ -14,8 +14,17 @@ export function readHiddenProblems(path: string): HiddenProblems {
   return Object.fromEntries(Object.entries(hidden as Record<string, unknown>).filter(isMark));
 }
 
-function isMark(entry: [string, unknown]): entry is [string, AlertLevel] {
-  return entry[1] === "warn" || entry[1] === "error";
+function isLevel(value: unknown): boolean {
+  return value === "warn" || value === "error";
+}
+
+/** A level is a dismiss. A level with a time is a snooze (#1315): an older Eva skips it, so the problem only shows. */
+function isMark(entry: [string, unknown]): entry is [string, HiddenMark] {
+  const mark = entry[1];
+  if (isLevel(mark)) return true;
+  if (mark === null || typeof mark !== "object") return false;
+  const { level, until } = mark as { level?: unknown; until?: unknown };
+  return isLevel(level) && typeof until === "string" && !Number.isNaN(Date.parse(until));
 }
 
 export function writeHiddenProblems(path: string, hidden: HiddenProblems): void {

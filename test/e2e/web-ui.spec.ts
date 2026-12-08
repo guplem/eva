@@ -667,6 +667,9 @@ test("a short window folds the message box to one row, and + opens every setting
   // A line separates each part of the menu: the sources, the text actions, the saved prompts and the engine.
   await expect(menu.locator(".menu-divider")).not.toHaveCount(0);
   await expect(menu.getByRole("button", { name: "Polish" })).toBeVisible();
+  // Each item has its own icon, in the column of the sources' icons, and the model is one compact control (#1314).
+  await expect(menu.locator(".composer-actions button:not(:has(.icon))")).toHaveCount(0);
+  await expectPillOn(menu.getByRole("group", { name: "Model" }), "Smart");
   await expect(menu.getByRole("group", { name: "Model" })).toBeVisible();
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();
   // The tap keeps the focus in the text, so a phone keyboard stays open.
@@ -2714,6 +2717,15 @@ test("a quote of an answer gets a Copy button that copies its text with its line
 });
 
 test("the composer's chip picks the engine before the first message, and the model between turns", async ({ page }) => {
+  // The demo finds one engine, and one engine is no choice (#1314). A second one shows the Engine choice.
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const state = (await response.json()) as { engines: string[] };
+    await route.fulfill({
+      response,
+      json: { ...state, engines: [...new Set([...state.engines, "claude-code", "pi"])] },
+    });
+  });
   await logIn(page);
   const chatId = await newChat(page);
   const chip = page.getByRole("button", { name: /Smart/ });
@@ -2727,6 +2739,7 @@ test("the composer's chip picks the engine before the first message, and the mod
   const effort = menu.getByRole("group", { name: "Effort" });
   // Claude Code's Fast model takes no effort, so the chip offers none (#550).
   await models.getByRole("button", { name: "Fast" }).click();
+  await expectPillOn(models, "Fast");
   await expect(effort).toHaveCount(0);
   await expect(picker.locator(".chip-effort")).toHaveCount(0);
   await models.getByRole("button", { name: "Balanced" }).click();
@@ -2755,7 +2768,10 @@ test("the composer's chip picks the engine before the first message, and the mod
   await waitUntilIdle(page, chatId);
   await picker.click();
   await expect(menu).toContainText("The engine is fixed after the first message");
-  await expect(menu.getByRole("group", { name: "Engine" })).toHaveCount(0);
+  // The engine still shows its choice, turned off, so the menu keeps one shape (#1314).
+  for (const engine of await menu.getByRole("group", { name: "Engine" }).getByRole("button").all())
+    await expect(engine).toBeDisabled();
+  await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
   // A new model loses the cache, so the menu says what the change costs (lesson 41, #545).
   await expect(menu).toContainText("reads the whole chat again");
   // The chip starts mid-row on a phone, and its menu still fits the screen.

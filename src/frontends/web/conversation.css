@@ -1305,11 +1305,27 @@ button.ghost .icon {
 /* The settings of the row take the look of a menu inside the + menu. */
 .chip-menu .composer-actions {
   min-width: 0;
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  /* The line under the actions keeps the small space of the lines between them, not the gap of the menu. */
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(var(--space-1) - 10px);
   padding: 0;
   background: transparent;
   box-shadow: none;
   animation: none;
+}
+
+/* The headings of the text actions and the saved prompts look like the Engine and Model labels below them (#1314). */
+.chip-menu .composer-actions .menu-group {
+  padding: var(--space-3) 12px var(--space-1);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* The labels, the controls and the notes start in the column of the item names above them. */
+.chip-menu.composer-menu > .chip-section,
+.chip-menu.composer-menu > .chip-group {
+  padding-inline: var(--space-1);
 }
 
 /* A text too long for the box offers the large editor from the top corner. */
@@ -1415,9 +1431,7 @@ button.ghost .icon {
   padding: 0 4px;
 }
 
-.composer .chip,
-.chip-menu .chip,
-.center-filters .chip {
+.composer .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1431,16 +1445,9 @@ button.ghost .icon {
   white-space: nowrap;
 }
 
-.composer .chip .icon,
-.chip-menu .chip .icon {
+.composer .chip .icon {
   width: 14px;
   height: 14px;
-}
-
-.chip-menu .chip.on,
-.center-filters .chip.on {
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 .chip-picker {
@@ -1473,7 +1480,16 @@ button.ghost .icon {
 
 .chip-menu p {
   margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
   color: var(--muted);
+}
+
+/* A label, its control and its note. */
+.chip-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .chip-group {

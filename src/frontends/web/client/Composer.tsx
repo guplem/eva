@@ -57,6 +57,7 @@ import { playCue } from "./cues.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
 import { fillsSuggestion, readRepliesWhileTyping, shownReplies, suggestionHint } from "./suggested-replies.ts";
@@ -1023,39 +1024,31 @@ function EngineChip({
               <hr className="menu-divider" />
             </>
           )}
-          {lock !== null ? (
-            <p>{lock}</p>
-          ) : (
-            <div className="chip-group" role="group" aria-label="Engine">
+          {/* A locked engine still shows its choice, turned off, with the reason under it. One engine is no choice (#1314). */}
+          {engines.length > 1 && (
+            <div className="chip-section">
               <span className="chip-group-name">Engine</span>
-              {engines.map((engine) => (
-                <button
-                  key={engine}
-                  className={`chip${engine === session.engine ? " on" : ""}`}
-                  aria-pressed={engine === session.engine}
-                  disabled={saving}
-                  onClick={() => void choose(() => choices.setEngine(engine))}
-                >
-                  {engineLabel(engine)}
-                </button>
-              ))}
+              <Segmented
+                label="Engine"
+                value={session.engine}
+                choices={engines.map((engine) => ({ value: engine, label: engineLabel(engine) }))}
+                disabled={saving || lock !== null}
+                onChange={(engine) => void choose(() => choices.setEngine(engine))}
+              />
+              {lock !== null && <p>{lock}</p>}
             </div>
           )}
-          <div className="chip-group" role="group" aria-label="Model">
+          <div className="chip-section">
             <span className="chip-group-name">Model</span>
-            {modelAliases.map((model) => (
-              <button
-                key={model}
-                className={`chip${model === session.modelAlias ? " on" : ""}`}
-                aria-pressed={model === session.modelAlias}
-                disabled={saving || running}
-                onClick={() => void choose(() => choices.setModel(model))}
-              >
-                {modelLabel(model)}
-              </button>
-            ))}
+            <Segmented
+              label="Model"
+              value={session.modelAlias}
+              choices={modelAliases.map((model) => ({ value: model, label: modelLabel(model) }))}
+              disabled={saving || running}
+              onChange={(model) => void choose(() => choices.setModel(model))}
+            />
+            {note !== null && <p>{note}</p>}
           </div>
-          {note !== null && <p>{note}</p>}
           {effortShown && <EffortSlider effort={picked ?? session.effort} busy={saving} onPick={pickEffort} />}
         </div>
       )}

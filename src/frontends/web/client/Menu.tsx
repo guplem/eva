@@ -27,7 +27,6 @@ import { menuOwnerOf } from "./menu-owner.ts";
 
 export interface MenuItem {
   readonly label: string;
-  /** A menu of names only, such as the message box menu, leaves it out: its headings carry the icons. */
   readonly icon?: IconName;
   readonly danger?: boolean;
   /** A heading above the item. Each run of items with one group gets one heading. */
@@ -36,6 +35,8 @@ export interface MenuItem {
   readonly groupIcon?: IconName;
   /** A turned-off item stays in the list, so the person sees that it exists. */
   readonly disabled?: boolean;
+  /** A short word at the end of the row, such as why the item is turned off. */
+  readonly hint?: string;
   readonly onChoose: () => void;
 }
 
@@ -149,6 +150,7 @@ export function MenuItems({
       }}
     >
       {item.icon !== undefined && <Icon name={item.icon} />} {item.label}
+      {item.hint !== undefined && <span className="menu-hint">{item.hint}</span>}
     </button>
   );
   return (

@@ -3918,6 +3918,14 @@ button.small {
   cursor: default;
 }
 
+/* A short word at the end of a row, such as why the item is turned off. */
+.menu-hint {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .menu button[aria-disabled="true"]:hover {
     background: transparent;

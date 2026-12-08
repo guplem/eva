@@ -697,7 +697,7 @@ Each feature stays off until you set it up. `eva doctor` shows which tools are m
   - **Telegram:** a topic that Eva opened follows each name from a model. A topic that you opened keeps your name. A topic that already has a name, such as one for project work, keeps it at the first message.
   - **Older chats:** a chat from before this version gets automatic names only when its name is still the first line of its first message. Eva cannot tell an older name from a model from one that you gave by hand, so she keeps it.
 - **Text actions and saved prompts.** Tap the command button (a slash in a square) in the message box of a web chat to open its menu.
-  - A text action, such as **Polish**, asks a model to rewrite the text in the box. It sends nothing. The model sees only that text. **Undo** brings back your text.
+  - A text action, such as **Polish**, asks a model to rewrite the text in the box. It sends nothing. The model sees only that text. **Undo** brings back your text. With an empty box, the menu shows each text action turned off, with the words "Type first".
   - A saved prompt, such as **Summary**, puts its text at the cursor.
   - Change them in **Settings > Personalize > Message box menu**, or ask Eva to. Each one is a Markdown file in the vault, in `.eva/settings/text-actions/` or `.eva/settings/saved-prompts/`. The file name is the name in the menu.
   - A text action can start with a `model:` line between two `---` lines: `haiku` (Fast), `sonnet` (Balanced) or `opus` (Smart). With no such line, it uses the fast model.

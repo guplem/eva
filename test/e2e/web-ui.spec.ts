@@ -224,7 +224,6 @@ async function expectSmallPills(pills: Locator): Promise<void> {
   expect(Math.max(...found.map((pill) => pill.height))).toBeLessThan(44);
 }
 
-/** Opens Settings, then a section by its card on the home page, which a phone shows too. */
 /**
  * A single choice is one track with a pill under the chosen option (#1314). The pill slides, so the check waits
  * until it covers the option.
@@ -249,6 +248,7 @@ async function expectPillOn(group: Locator, name: string): Promise<void> {
     .toBeLessThan(1);
 }
 
+/** Opens Settings, then a section by its card on the home page, which a phone shows too. */
 async function openSettings(page: Page, section?: string): Promise<void> {
   // Only the main navigation: a chat or a project in the list may also have "Settings" in its name.
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -670,7 +670,8 @@ test("a short window folds the message box to one row, and + opens every setting
   // Each item has its own icon, in the column of the sources' icons, and the model is one compact control (#1314).
   await expect(menu.locator(".composer-actions button:not(:has(.icon))")).toHaveCount(0);
   await expectPillOn(menu.getByRole("group", { name: "Model" }), "Smart");
-  await expect(menu.getByRole("group", { name: "Model" })).toBeVisible();
+  // The demo finds one engine, and one engine is no choice.
+  await expect(menu.getByRole("group", { name: "Engine" })).toHaveCount(0);
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();
   // The tap keeps the focus in the text, so a phone keyboard stays open.
   await expect(box).toBeFocused();
@@ -2771,6 +2772,13 @@ test("the composer's chip picks the engine before the first message, and the mod
   // The engine still shows its choice, turned off, so the menu keeps one shape (#1314).
   for (const engine of await menu.getByRole("group", { name: "Engine" }).getByRole("button").all())
     await expect(engine).toBeDisabled();
+  await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
+  // A chat that opens locked, such as after a reload, still shows the engines and the reason.
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await picker.click();
+  await expect(menu).toContainText("The engine is fixed after the first message");
+  await expect(menu.getByRole("group", { name: "Engine" }).getByRole("button", { name: "pi" })).toBeDisabled();
   await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
   // A new model loses the cache, so the menu says what the change costs (lesson 41, #545).
   await expect(menu).toContainText("reads the whole chat again");
@@ -10399,6 +10407,8 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
   await menuButton.click();
   const polish = page.getByRole("menuitem", { name: "Polish" });
   await expect(polish).toHaveAttribute("aria-disabled", "true");
+  // The row says why (#1314).
+  await expect(polish.locator(".menu-hint")).toHaveText("Type first");
   await expect(page.getByRole("group", { name: "Text actions" })).toBeVisible();
   await page.keyboard.press("Escape");
   await composer.fill("helo wrld");

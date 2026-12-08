@@ -886,8 +886,9 @@ function EngineChip({
   const lock = engineLock(session, running);
   const note = modelNote(session, running);
 
+  // A locked chat needs the list too: the menu shows every engine turned off, with the reason (#1314).
   useEffect(() => {
-    if (!open || lock !== null) return;
+    if (!open) return;
     let current = true;
     api
       .setupState()
@@ -899,7 +900,7 @@ function EngineChip({
     return () => {
       current = false;
     };
-  }, [open, lock]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

@@ -2296,6 +2296,37 @@ span.file-chip {
   inset: auto var(--space-3) var(--space-3);
 }
 
+/* The buttons to the previous and the next image sit at the middle of each side, in reach of a thumb. */
+.widget-full-button.image-step {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.widget-full-button.image-step.previous {
+  right: auto;
+  left: var(--space-3);
+}
+
+.widget-full-button.image-step.next {
+  right: var(--space-3);
+}
+
+/* A button at the end of the list stays in its place, so the other button does not move under the finger. */
+.widget-full-button.image-step[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.image-step-count {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  left: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--ink);
+}
+
 .named-download button.ghost {
   max-width: 100%;
   border: 1px solid var(--line);

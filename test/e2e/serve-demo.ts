@@ -110,6 +110,7 @@ sandbox.write(
 // A browser shows an image and plays a sound, so the Files page shows them too (issue 737).
 mkdirSync(join(vault, "Media"), { recursive: true });
 writeFileSync(join(vault, "Media/landscape.png"), readFileSync(join(import.meta.dir, "demo-landscape.png")));
+writeFileSync(join(vault, "Media/dusk.png"), readFileSync(join(import.meta.dir, "demo-landscape.png")));
 writeFileSync(join(vault, "Media/silence.wav"), silentWave());
 writeFileSync(join(vault, "Media/data.bin"), new Uint8Array([0, 159, 146, 150, 255, 0, 1]));
 // A PDF shows in the browser's viewer, and an SVG shows as an image (#1064).
@@ -473,6 +474,13 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   }
   if (lastLine.includes("frame the vista")) {
     yield* FakeEngine.answer(request, "Here is the view.\n[[attach: Media/landscape.png]]");
+    return;
+  }
+  if (lastLine.includes("frame both vistas")) {
+    yield* FakeEngine.answer(
+      request,
+      "Here are the views.\n[[attach: Media/landscape.png]]\n[[attach: Media/dusk.png]]",
+    );
     return;
   }
   if (lastLine.includes("hand me the parcel")) {

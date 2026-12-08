@@ -1,5 +1,5 @@
 /** The download of a vault file, or of a folder as one zip, for the file explorer and the chat. */
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { api } from "./api.ts";
 import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
@@ -15,6 +15,15 @@ interface Download {
 /** Gets the bytes to save. An encrypted file comes from its own route, with this tab's unlock (#707). */
 export type FetchFile = (onShare: (share: number) => void) => Promise<{ name: string; blob: Blob }>;
 
+/** One run of a download. A run of another path does not show, so a viewer that moves to the next image starts clean (#1356). */
+interface DownloadRun {
+  readonly id: number;
+  readonly path: string;
+  readonly busy: boolean;
+  readonly share: number | null;
+  readonly problem: string | null;
+}
+
 /**
  * Saves a file, or a folder as one zip, on the person's device. A browser saves one file per
  * link, so a folder needs the zip. The zip has no compression, so Eva builds it fast. A menu
@@ -24,24 +33,27 @@ export function useDownload(
   path: string,
   fetchFile: FetchFile = (onShare) => api.downloadFile(path, onShare),
 ): Download {
-  const [share, setShare] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [run, setRun] = useState<DownloadRun | null>(null);
+  const runs = useRef(0);
+  const shown = run?.path === path ? run : null;
   const start = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setShare(null);
-    setProblem(null);
+    if (shown?.busy === true) return;
+    runs.current += 1;
+    const id = runs.current;
+    setRun({ id, path, busy: true, share: null, problem: null });
+    // A later run replaces this one: its late updates must not show.
+    const update = (change: Partial<DownloadRun>): void =>
+      setRun((current) => (current?.id === id ? { ...current, ...change } : current));
     try {
-      const { name, blob } = await fetchFile(setShare);
+      const { name, blob } = await fetchFile((share) => update({ share }));
       saveBlob(name, blob);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : String(caught));
+      update({ problem: caught instanceof Error ? caught.message : String(caught) });
     } finally {
-      setBusy(false);
+      update({ busy: false });
     }
   };
-  return { start, busy, share, problem };
+  return { start, busy: shown?.busy ?? false, share: shown?.share ?? null, problem: shown?.problem ?? null };
 }
 
 /** Saves bytes that the page holds already on the person's device. */

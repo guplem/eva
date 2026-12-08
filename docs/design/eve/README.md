@@ -428,7 +428,8 @@ Cases, a case page, People, Inventory, Pets and Periods, on a computer and on a 
 
 ![Computer](screenshots/problems-computer-light.webp) ![Phone](screenshots/problems-phone-light.webp)
 
-- Offline: a crossed wifi in the warn hue takes the place of EVE's eyes on the visor, and the visor shows the news dot. The notification center shows "Eva does not answer" first in "Needs you", with the most likely reason and a "Try now" button. The message stays in the box until Eva is back.
+- Offline: a crossed wifi in the warn hue takes the place of EVE's eyes on the visor, and the visor shows the news dot. The notification center shows "Eva does not answer" first in "Needs you", on the Problems tab. The box gives the most likely reason and a "Try now" button. The message stays in the box until Eva is back.
+- The notification center has two tabs, each with a count in its label: Problems and Updates. Each open problem has "Remind me tomorrow" and "Dismiss". A snoozed or dismissed problem waits in the folded "Snoozed and dismissed (N)" list, in a calm grey box. It says its state in words, such as "Snoozed · Back tomorrow at 09:00", and has "Bring back".
 - Note conflict: the two versions side by side, and clear buttons.
 - Errors say what happened and what to do, with the button that does it.
 

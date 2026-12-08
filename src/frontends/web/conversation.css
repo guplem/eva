@@ -1433,8 +1433,7 @@ button.ghost .icon {
 }
 
 .composer .chip,
-.chip-menu .chip,
-.center-filters .chip {
+.chip-menu .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1454,8 +1453,7 @@ button.ghost .icon {
   height: 14px;
 }
 
-.chip-menu .chip.on,
-.center-filters .chip.on {
+.chip-menu .chip.on {
   background: var(--accent);
   color: var(--on-accent);
 }

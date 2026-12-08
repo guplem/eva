@@ -77,7 +77,7 @@
 }
 
 /* The snoozed and dismissed problems wait folded: the person chose to wait (#1315). */
-.center-elsewhere > summary {
+.center-set-aside > summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -86,11 +86,11 @@
   list-style: none;
 }
 
-.center-elsewhere > summary::-webkit-details-marker {
+.center-set-aside > summary::-webkit-details-marker {
   display: none;
 }
 
-.center-elsewhere > summary h2 {
+.center-set-aside > summary h2 {
   margin: 0;
   font-size: var(--text-md);
   font-weight: 700;
@@ -265,13 +265,24 @@
 }
 
 /* The buttons of a problem take their own line, under its text and not under its icon, so three fit on a phone. */
-.center-section .notice .center-problem-buttons {
-  flex-basis: 100%;
-  /* The width of `.icon`, then the gap of `.notice`. */
-  padding-left: calc(18px + var(--space-3));
+.center-section .notice.center-problem {
+  align-items: flex-start;
 }
 
-.center-section .notice .center-problem-buttons > button {
+.center-problem-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* In a column, a flex basis sets the height, so the text takes the height of its words. */
+.center-section .center-problem-body .notice-text {
+  flex-basis: auto;
+}
+
+.center-problem-body .center-problem-buttons > button {
   font-size: var(--text-sm);
 }
 

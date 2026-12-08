@@ -6169,7 +6169,7 @@ test("a problem can be snoozed until tomorrow, dismissed, and brought back (#131
     .click();
   await expect(visor).toHaveAccessibleName(/^Eva: Eva is online/);
   await expect(visor.locator(".nav-badge")).toHaveCount(0);
-  const folded = page.locator(".center-elsewhere");
+  const folded = page.locator(".center-set-aside");
   await expect(folded.locator("summary")).toHaveText("Snoozed and dismissed (2)");
   await folded.locator("summary").click();
   const aside = page.getByRole("region", { name: "Snoozed and dismissed" });
@@ -6203,13 +6203,17 @@ test("a set-aside problem changes no face, and the home line about a problem ope
   ] as { key: string; level: "warn" | "error"; message: string; hidden: boolean }[];
   await routeProblemMarks(page, problems);
   await logIn(page);
+  await openCenter(page);
+  // The demo can have setup steps left, so the center can open on either tab.
+  await page.getByRole("tab", { name: /^Problems/ }).click();
+  // The folded list counts the problem, so the status with it has loaded.
+  await expect(page.locator(".center-set-aside summary")).toHaveText("Snoozed and dismissed (1)");
   await page.getByRole("navigation", { name: "Main" }).locator(".main-nav-visor").click();
   await expect(page).toHaveURL(/#\/home$/);
   await expect(page.getByText(/problems? (needs you|need you|is still open)/)).toHaveCount(0);
   await openCenter(page);
-  // Nothing needs the person, so the center may open on Updates.
   await page.getByRole("tab", { name: /^Problems/ }).click();
-  await page.locator(".center-elsewhere summary").click();
+  await page.locator(".center-set-aside summary").click();
   await page.getByRole("region", { name: "Snoozed and dismissed" }).getByRole("button", { name: "Bring back" }).click();
   await page.getByRole("navigation", { name: "Main" }).locator(".main-nav-visor").click();
   const line = page.getByRole("button", { name: "1 problem needs you." });

@@ -76,10 +76,12 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
   const openKeys = new Set(problems.map((problem) => problem.key));
   const updates = updateEntries(entries, openKeys);
   const unreadUpdates = updates.filter((entry) => !entry.read).length;
-  // The first tab follows what waits when the page opens; after that, the person's choice stays.
-  const [tab, setTab] = useState<CenterTab>(() =>
-    startTab({ needs: needs.length, steps: steps.length, offline: !props.isConnected }),
-  );
+  // The problems and the steps load after the page opens, so the first tab follows them until
+  // the Problems tab shows once or the person picks a tab. Then the tab stays, also after the last dismiss.
+  const [chosen, setChosen] = useState<CenterTab | null>(null);
+  const suggested = startTab({ needs: needs.length, steps: steps.length, offline: !props.isConnected });
+  if (chosen === null && suggested === "problems") setChosen("problems");
+  const tab = chosen ?? suggested;
   const needsCount = needs.length + steps.length + (props.isConnected ? 0 : 1);
 
   return (
@@ -103,7 +105,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             fit
             label="Notifications"
             selected={tab}
-            onSelect={(id) => setTab(id as CenterTab)}
+            onSelect={(id) => setChosen(id as CenterTab)}
             tabs={[
               {
                 id: "problems",
@@ -172,7 +174,7 @@ function ProblemsTab(
       )}
       {setAside.length > 0 && (
         // The person chose to wait, so these stay out of sight until they open the list.
-        <details className="center-elsewhere">
+        <details className="center-set-aside">
           <summary>
             <h2>Snoozed and dismissed ({setAside.length})</h2>
             <Icon name="down" className="fold-chevron" />
@@ -205,40 +207,44 @@ function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem
   const since = (problem as Partial<Problem>).since;
   const snoozedUntil = (problem as Partial<Problem>).snoozedUntil;
   return (
-    <div className={`notice ${problem.level === "error" ? "bad" : "warn"}${setAside ? " set-aside" : ""}`}>
+    <div
+      className={`notice center-problem ${problem.level === "error" ? "bad" : "warn"}${setAside ? " set-aside" : ""}`}
+    >
       <Icon name="alert" />
-      <span className="notice-text">
-        <span className="visually-hidden">{problem.level === "error" ? "Error: " : "Warning: "}</span>
-        {problem.message}
-        {help !== null && <HelpLink topic={help} place="this problem" />}
-        {since !== undefined && <span className="center-time"> · since {timeLabel(since, now)}</span>}
-        {setAside && (
-          <span className="center-state">
-            {snoozedUntil === undefined ? "Dismissed" : `Snoozed · ${snoozeLabel(snoozedUntil, now)}`}
-          </span>
-        )}
-      </span>
-      <div className="button-row center-problem-buttons">
-        {action !== null && (
-          <button className={setAside ? "ghost" : "primary"} onClick={() => props.onAction(action, problem.key)}>
-            {problemActionLabels[action]}
-          </button>
-        )}
-        {setAside ? (
-          <button className="ghost" onClick={() => props.onBringBackProblem(problem.key)}>
-            Bring back
-          </button>
-        ) : (
-          <>
-            <button className="ghost" onClick={() => props.onSnoozeProblem(problem.key)}>
-              <Icon name="clock" />
-              Remind me tomorrow
+      <div className="center-problem-body">
+        <span className="notice-text">
+          <span className="visually-hidden">{problem.level === "error" ? "Error: " : "Warning: "}</span>
+          {problem.message}
+          {help !== null && <HelpLink topic={help} place="this problem" />}
+          {since !== undefined && <span className="center-time"> · since {timeLabel(since, now)}</span>}
+          {setAside && (
+            <span className="center-state">
+              {snoozedUntil === undefined ? "Dismissed" : `Snoozed · ${snoozeLabel(snoozedUntil, now)}`}
+            </span>
+          )}
+        </span>
+        <div className="button-row center-problem-buttons">
+          {action !== null && (
+            <button className={setAside ? "ghost" : "primary"} onClick={() => props.onAction(action, problem.key)}>
+              {problemActionLabels[action]}
             </button>
-            <button className="ghost" onClick={() => props.onDismissProblem(problem.key)}>
-              Dismiss
+          )}
+          {setAside ? (
+            <button className="ghost" onClick={() => props.onBringBackProblem(problem.key)}>
+              Bring back
             </button>
-          </>
-        )}
+          ) : (
+            <>
+              <button className="ghost" onClick={() => props.onSnoozeProblem(problem.key)}>
+                <Icon name="clock" />
+                Remind me tomorrow
+              </button>
+              <button className="ghost" onClick={() => props.onDismissProblem(problem.key)}>
+                Dismiss
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -272,7 +278,7 @@ function UpdatesTab(
       {groups.length > 0 && (
         // In the tab, not in the row of tabs: a button that comes and goes there would move the tabs.
         <div className="center-toolbar">
-          <button className="ghost center-read-all" disabled={props.unread === 0} onClick={props.onReadAll}>
+          <button className="ghost" disabled={props.unread === 0} onClick={props.onReadAll}>
             <Icon name="check" />
             Mark all as read
           </button>

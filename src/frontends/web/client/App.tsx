@@ -680,7 +680,8 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     setProblems((current) => withPendingMarks(current, pendingMarks.current));
     const settle = (): void => {
       const left = new Map(pendingMarks.current);
-      left.delete(key);
+      // A later tap on the same problem, such as Bring back right after a snooze, keeps its own mark.
+      if (left.get(key) === mark) left.delete(key);
       pendingMarks.current = left;
       hideAnswers.current += 1;
     };

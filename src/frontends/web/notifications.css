@@ -22,16 +22,11 @@
   flex: none;
 }
 
-/* "Mark all as read" sits at the right of the filters, and goes under them when the row is full. */
+/* "Mark all as read" sits at the right, above the list of updates. */
 .center-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.center-read-all {
-  margin-left: auto;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .center-header h1 {
@@ -81,7 +76,7 @@
   flex-basis: 260px;
 }
 
-/* The read problems of other computers wait folded: only that computer fixes them (#1292). */
+/* The snoozed and dismissed problems wait folded: the person chose to wait (#1315). */
 .center-elsewhere > summary {
   display: flex;
   align-items: center;
@@ -173,7 +168,7 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: var(--soft);
+  background: var(--chip);
   color: var(--accent-ink);
 }
 
@@ -260,4 +255,46 @@
   .center-row-chevron {
     transition: none;
   }
+}
+
+/* Each tab is one column of sections (#1315). */
+.center-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The buttons of a problem take their own line, under its text and not under its icon, so three fit on a phone. */
+.center-section .notice .center-problem-buttons {
+  flex-basis: 100%;
+  /* The width of `.icon`, then the gap of `.notice`. */
+  padding-left: calc(18px + var(--space-3));
+}
+
+.center-section .notice .center-problem-buttons > button {
+  font-size: var(--text-sm);
+}
+
+/* A snoozed or dismissed problem says so in words, under its message, not with colour alone. */
+.center-state {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.center-note-left {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* A snoozed or dismissed problem waits: a calm box, with its state in words, so it does not call the person. */
+.center-section .notice.set-aside {
+  background: var(--chip);
+}
+
+.center-section .notice.set-aside > .icon {
+  color: var(--muted);
 }

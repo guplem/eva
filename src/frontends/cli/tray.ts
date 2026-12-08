@@ -88,7 +88,6 @@ export function trayView(input: TrayInput): TrayView {
   const state = navVisorState({
     isConnected: true,
     approvals,
-    problems: status.problems.length,
     unreadProblems: status.problemDetails?.filter((problem) => !problem.hidden).length ?? status.problems.length,
     assistantTurns: status.busySessionIds.length,
     // The status does not split the turns by mode, so every turn shows as thinking.

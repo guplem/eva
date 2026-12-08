@@ -77,15 +77,26 @@ export function closedEntryAction(key: string, canUpgradeVault: boolean): Proble
   return key === "vault_structure" && canUpgradeVault ? "open_settings" : null;
 }
 
-/** The problems that the person did not read: not one that the person hid. An older Eva sends no mark. */
+/** The problems that need the person: not snoozed, not dismissed. An older Eva sends no mark. */
 export function shownProblems<Problem extends { readonly hidden?: boolean }>(problems: readonly Problem[]): Problem[] {
   return problems.filter((problem) => problem.hidden !== true);
 }
 
-/** Marks each problem whose hide the page sent and Eva has not answered yet, so its notice stays gone. */
-export function withPendingHides<Problem extends { readonly key: string; readonly hidden?: boolean }>(
+/** A dismiss, a snooze or a bring back that the page sent, before Eva answers (#1315). */
+export interface PendingMark {
+  readonly hidden: boolean;
+  readonly snoozedUntil?: string;
+}
+
+/** Shows each mark that the page sent and Eva has not answered yet, so a poll does not undo the tap. */
+export function withPendingMarks<Problem extends { readonly key: string; readonly hidden?: boolean }>(
   problems: readonly Problem[],
-  pending: ReadonlySet<string>,
+  pending: ReadonlyMap<string, PendingMark>,
 ): Problem[] {
-  return problems.map((problem) => (pending.has(problem.key) ? { ...problem, hidden: true } : problem));
+  return problems.map((problem) => {
+    const mark = pending.get(problem.key);
+    if (mark === undefined) return problem;
+    const { snoozedUntil: _old, ...rest } = problem as Problem & { readonly snoozedUntil?: string };
+    return { ...rest, ...mark } as Problem;
+  });
 }

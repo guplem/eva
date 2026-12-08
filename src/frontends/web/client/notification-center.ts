@@ -2,15 +2,6 @@
 import type { HistoryEntry } from "../../../core/alerts/notification-history.ts";
 import { clockTime, type Clock } from "../../../shared/time-format.ts";
 import { displayFormat } from "./display-format.ts";
-import { isOtherMachineProblem } from "./problem-actions.ts";
-
-export type CenterFilter = "all" | "unread" | "problems";
-
-export const centerFilters: readonly { readonly id: CenterFilter; readonly label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "unread", label: "Unread" },
-  { id: "problems", label: "Problems" },
-];
 
 // The page is English, so the dates are too, whatever the browser's language.
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -37,20 +28,61 @@ export function timeLabel(at: string, now: Date, clock: Clock | null = displayFo
   return day === "Today" ? time : `${day}, ${time}`;
 }
 
+/**
+ * The two tabs of the center (#1315). A problem has a state: it needs you, or it waits snoozed or
+ * dismissed, until its fix or its end. An update only needs a read.
+ */
+export type CenterTab = "problems" | "updates";
+
+/** Problems when anything needs the person, so a tap on the bell or the home line shows it. */
+export function startTab(input: {
+  readonly needs: number;
+  readonly steps: number;
+  readonly offline: boolean;
+}): CenterTab {
+  return input.needs > 0 || input.steps > 0 || input.offline ? "problems" : "updates";
+}
+
+export interface ProblemGroups<Problem> {
+  /** Not snoozed, not dismissed: these change Eva's face. */
+  readonly needs: Problem[];
+  /** Snoozed or dismissed, folded below. */
+  readonly setAside: Problem[];
+}
+
+/** An older Eva sends no mark: its problem needs the person. */
+export function problemGroups<Problem extends { readonly hidden?: boolean }>(
+  problems: readonly Problem[],
+): ProblemGroups<Problem> {
+  return {
+    needs: problems.filter((problem) => problem.hidden !== true),
+    setAside: problems.filter((problem) => problem.hidden === true),
+  };
+}
+
+/**
+ * The entries of the Updates tab. An open problem's entries stay with the problem. The start and
+ * the rise of a problem that ended fold into its solved entry, whose details still list them.
+ */
+export function updateEntries(entries: readonly HistoryEntry[], openKeys: ReadonlySet<string>): HistoryEntry[] {
+  const lastSolved = new Map<string, number>();
+  for (const entry of entries)
+    if (entry.level === "resolved") lastSolved.set(entry.key, Math.max(entry.seq, lastSolved.get(entry.key) ?? 0));
+  return entries.filter((entry) => {
+    if (openKeys.has(entry.key)) return false;
+    if (entry.level !== "warn" && entry.level !== "error") return true;
+    return entry.seq > (lastSolved.get(entry.key) ?? 0);
+  });
+}
+
 export interface HistoryGroup {
   readonly day: string;
   readonly entries: readonly HistoryEntry[];
 }
 
 /** The newest entry first, by `seq` (lesson 83), grouped by day. */
-export function historyGroups(entries: readonly HistoryEntry[], filter: CenterFilter, now: Date): HistoryGroup[] {
-  const kept = [...entries]
-    .filter((entry) => {
-      if (filter === "unread") return !entry.read;
-      if (filter === "problems") return entry.level === "warn" || entry.level === "error";
-      return true;
-    })
-    .sort((first, second) => second.seq - first.seq);
+export function historyGroups(entries: readonly HistoryEntry[], now: Date): HistoryGroup[] {
+  const kept = [...entries].sort((first, second) => second.seq - first.seq);
   const groups: { day: string; entries: HistoryEntry[] }[] = [];
   for (const entry of kept) {
     const day = dayLabel(entry.at, now);
@@ -61,26 +93,20 @@ export function historyGroups(entries: readonly HistoryEntry[], filter: CenterFi
   return groups;
 }
 
-/** The open problems that the filter shows, in "Needs you" and in the folded "Other computers" list. */
-export interface ShownNeeds<Problem> {
-  readonly needs: Problem[];
-  readonly otherComputers: Problem[];
+/** The end of "Remind me tomorrow": 09:00 the next day, on the device's clock, which is the person's own. */
+export function snoozeEnd(now: Date): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0).toISOString();
 }
 
-/**
- * The open problems that the filter shows. A read problem is a hidden one. A read problem of another
- * computer leaves "Needs you": only that computer fixes it, and while it is off its report stays (#1292).
- */
-export function shownNeeds<Problem extends { readonly key: string; readonly hidden?: boolean }>(
-  problems: readonly Problem[],
-  filter: CenterFilter,
-): ShownNeeds<Problem> {
-  const kept = filter === "unread" ? problems.filter((problem) => problem.hidden !== true) : problems;
-  const elsewhere = (problem: Problem): boolean => problem.hidden === true && isOtherMachineProblem(problem.key);
-  return {
-    needs: kept.filter((problem) => !elsewhere(problem)),
-    otherComputers: kept.filter(elsewhere),
-  };
+/** When a snoozed problem comes back, in words. */
+export function snoozeLabel(until: string, now: Date, clock: Clock | null = displayFormat().clock): string {
+  const date = new Date(until);
+  const time = clockTime(date.getHours(), date.getMinutes(), clock);
+  const days = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000);
+  if (days <= 0) return `Back today at ${time}`;
+  if (days === 1) return `Back tomorrow at ${time}`;
+  const day = `${weekdays[date.getDay()] ?? ""} ${String(date.getDate())} ${months[date.getMonth()] ?? ""}`;
+  return `Back on ${day} at ${time}`;
 }
 
 /** The reads that the page sent and Eva has not answered yet. A hidden problem's key reads its entries. */

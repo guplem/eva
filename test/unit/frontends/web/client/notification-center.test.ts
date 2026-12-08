@@ -3,7 +3,11 @@ import type { HistoryEntry } from "../../../../../src/core/alerts/notification-h
 import {
   dayLabel,
   historyGroups,
-  shownNeeds,
+  problemGroups,
+  snoozeEnd,
+  snoozeLabel,
+  startTab,
+  updateEntries,
   timeLabel,
   withPendingReads,
 } from "../../../../../src/frontends/web/client/notification-center.ts";
@@ -35,51 +39,77 @@ describe("historyGroups", () => {
   const entries = [entry(1, "warn", 20, true), entry(2, "resolved", 24), entry(3, "news", 25), entry(4, "error", 25)];
 
   test("lists the newest first, grouped by day", () => {
-    expect(
-      historyGroups(entries, "all", now).map((group) => [group.day, group.entries.map((kept) => kept.seq)]),
-    ).toEqual([
+    expect(historyGroups(entries, now).map((group) => [group.day, group.entries.map((kept) => kept.seq)])).toEqual([
       ["Today", [4, 3]],
       ["Yesterday", [2]],
       ["Tue 20 Oct", [1]],
     ]);
   });
+});
 
-  test("keeps only the unread entries, or only the problems", () => {
-    expect(historyGroups(entries, "unread", now).flatMap((group) => group.entries.map((kept) => kept.seq))).toEqual([
-      4, 3, 2,
-    ]);
-    expect(historyGroups(entries, "problems", now).flatMap((group) => group.entries.map((kept) => kept.seq))).toEqual([
-      4, 1,
-    ]);
+describe("updateEntries (#1315)", () => {
+  const of = (key: string, seq: number, level: HistoryEntry["level"]): HistoryEntry => ({
+    ...entry(seq, level, 25),
+    key,
+  });
+
+  test("keeps news, solved lines and one-off warnings", () => {
+    const entries = [of("update", 1, "news"), of("unclean_exit", 2, "warn"), of("vault_sync", 3, "resolved")];
+    expect(updateEntries(entries, new Set()).map((kept) => kept.seq)).toEqual([1, 2, 3]);
+  });
+
+  test("leaves the entries of an open problem to the Problems tab", () => {
+    const entries = [of("vault_sync", 1, "warn"), of("vault_sync", 2, "resolved"), of("vault_sync", 3, "error")];
+    expect(updateEntries(entries, new Set(["vault_sync"]))).toEqual([]);
+  });
+
+  test("folds the start and the rise of an ended problem into its solved entry", () => {
+    const entries = [
+      of("vault_sync", 1, "warn"),
+      of("vault_sync", 2, "error"),
+      of("vault_sync", 3, "resolved"),
+      of("vault_sync", 4, "warn"),
+    ];
+    // A start after the last solved entry is no longer open: it ended with no solved line, so it stays.
+    expect(updateEntries(entries, new Set()).map((kept) => kept.seq)).toEqual([3, 4]);
   });
 });
 
-describe("shownNeeds", () => {
-  test("the unread filter hides a problem that the person read; the other filters keep it", () => {
+describe("problemGroups (#1315)", () => {
+  test("a problem that the person snoozed or dismissed waits apart, and the others need the person", () => {
     const problems = [
-      { key: "a", hidden: true },
-      { key: "b", hidden: false },
+      { key: "a", hidden: false },
+      { key: "b", hidden: true, snoozedUntil: "2026-10-26T09:00:00.000Z" },
+      { key: "c", hidden: true },
+      { key: "machine:laptop:windows_search", hidden: false },
+      // An older Eva sends no mark: its problem needs the person.
+      { key: "d" },
     ];
-    expect(shownNeeds(problems, "unread").needs.map((problem) => problem.key)).toEqual(["b"]);
-    expect(shownNeeds(problems, "all").needs).toHaveLength(2);
-    expect(shownNeeds(problems, "problems").needs).toHaveLength(2);
+    const groups = problemGroups(problems);
+    expect(groups.needs.map((problem) => problem.key)).toEqual(["a", "machine:laptop:windows_search", "d"]);
+    expect(groups.setAside.map((problem) => problem.key)).toEqual(["b", "c"]);
+  });
+});
+
+describe("startTab (#1315)", () => {
+  test("opens on Problems when something needs the person, else on Updates", () => {
+    expect(startTab({ needs: 1, steps: 0, offline: false })).toBe("problems");
+    expect(startTab({ needs: 0, steps: 1, offline: false })).toBe("problems");
+    expect(startTab({ needs: 0, steps: 0, offline: true })).toBe("problems");
+    expect(startTab({ needs: 0, steps: 0, offline: false })).toBe("updates");
+  });
+});
+
+describe("snoozeEnd (#1315)", () => {
+  test("is 09:00 tomorrow, on the clock of the device", () => {
+    expect(snoozeEnd(new Date(2026, 9, 25, 15, 30))).toBe(new Date(2026, 9, 26, 9, 0).toISOString());
+    expect(snoozeEnd(new Date(2026, 9, 31, 23, 59))).toBe(new Date(2026, 10, 1, 9, 0).toISOString());
   });
 
-  test("a read problem of another computer moves to its own list (#1292)", () => {
-    const problems = [
-      { key: "machine:laptop:windows_search", hidden: true },
-      { key: "machine:laptop:update", hidden: false },
-      { key: "update", hidden: true },
-    ];
-    for (const filter of ["all", "problems"] as const) {
-      const shown = shownNeeds(problems, filter);
-      expect(shown.needs.map((problem) => problem.key)).toEqual(["machine:laptop:update", "update"]);
-      expect(shown.otherComputers.map((problem) => problem.key)).toEqual(["machine:laptop:windows_search"]);
-    }
-    expect(shownNeeds(problems, "unread")).toEqual({
-      needs: [{ key: "machine:laptop:update", hidden: false }],
-      otherComputers: [],
-    });
+  test("says when a snoozed problem comes back", () => {
+    expect(snoozeLabel(new Date(2026, 9, 26, 9, 0).toISOString(), now, "24h")).toBe("Back tomorrow at 09:00");
+    expect(snoozeLabel(new Date(2026, 9, 25, 18, 0).toISOString(), now, "24h")).toBe("Back today at 18:00");
+    expect(snoozeLabel(new Date(2026, 9, 28, 9, 0).toISOString(), now, "24h")).toBe("Back on Wed 28 Oct at 09:00");
   });
 });
 

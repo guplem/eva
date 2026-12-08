@@ -116,7 +116,7 @@ describe("factQuestion", () => {
 
 describe("greetingView (#1178)", () => {
   const fullMoon = { id: "fullMoon", greeting: "Full moon tonight.", line: "A good night to look up." } as const;
-  const working = { face: stateFaces.projectWork, line: "I am working on 1 chat." } as const;
+  const working = { face: stateFaces.projectWork, line: "I am working on 1 chat.", link: null } as const;
 
   test("at rest, EVE smiles and greets for the hour", () => {
     expect(greetingView(19, null, undefined)).toEqual({
@@ -124,8 +124,9 @@ describe("greetingView (#1178)", () => {
       festive: null,
       title: "Good evening.",
       line: "How can I help today?",
+      link: null,
     });
-    expect(greetingView(19, null, { face: stateFaces.idle, line: null }).face).toBe(stateFaces.greeting);
+    expect(greetingView(19, null, { face: stateFaces.idle, line: null, link: null }).face).toBe(stateFaces.greeting);
   });
 
   test("a special day gives its eyes, its greeting and its line", () => {
@@ -134,6 +135,7 @@ describe("greetingView (#1178)", () => {
       festive: "fullMoon",
       title: "Full moon tonight.",
       line: "A good night to look up.",
+      link: null,
     });
   });
 
@@ -143,6 +145,20 @@ describe("greetingView (#1178)", () => {
       festive: null,
       title: "Good evening.",
       line: "I am working on 1 chat.",
+      link: null,
+    });
+  });
+});
+
+describe("greetingView link (#1315)", () => {
+  test("a line about a problem keeps the link of its state, so a tap opens the notification center", () => {
+    const problem = { face: stateFaces.broken, line: "1 problem needs you.", link: "notifications" } as const;
+    expect(greetingView(9, null, problem)).toEqual({
+      face: stateFaces.broken,
+      festive: null,
+      title: "Good morning.",
+      line: "1 problem needs you.",
+      link: "notifications",
     });
   });
 });

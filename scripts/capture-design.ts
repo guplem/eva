@@ -356,7 +356,7 @@ const scenes: readonly Scene[] = [
         .getByRole("button", { name: /^Notifications/ })
         .click();
       await page.getByRole("heading", { level: 1, name: "Notifications" }).waitFor();
-      const banner = page.getByRole("region", { name: "Problems" });
+      const banner = page.getByRole("region", { name: "Needs you" });
       await banner.getByRole("button", { name: "Pick a version" }).click();
       await page.getByRole("dialog", { name: "Note conflicts" }).waitFor();
     },

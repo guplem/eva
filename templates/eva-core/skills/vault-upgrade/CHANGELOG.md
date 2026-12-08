@@ -601,7 +601,7 @@ The root `AGENTS.md` says "Each folder in `Life/` and `Projects/` has its own `A
 
 - **Version:** 21
 - **Date:** 2026-12-08
-- **Pull request:** https://github.com/guplem/eva/issues/1358
+- **Pull request:** https://github.com/guplem/eva/pull/1359
 - **Summary:** Eva names each new encrypted file with the .eva-secret end, such as Passport.pdf.eva-secret. Nobody can turn this end off, you can decrypt the file in Files, and it downloads with its own name. Your existing .secrets files stay as they are.
 - **Migrations first:**
 

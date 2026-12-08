@@ -7,6 +7,7 @@ import {
   changesInstanceConfig,
   decideOutwardAction,
   defaultOutwardActionLevels,
+  approvalExplains,
   outwardActionCategories,
   outwardActionsOf,
   outwardActionWords,
@@ -35,6 +36,15 @@ describe("toolCategory", () => {
     expect(toolCategory("bash")).toBe("command");
     expect(toolCategory("Read")).toBe("tool");
     expect(toolCategory("Agent")).toBe("tool");
+  });
+});
+
+describe("approvalExplains (#1324)", () => {
+  test("a tool or a command with a summary has an explanation, an own question of Eva or an empty summary has none", () => {
+    expect(approvalExplains("Bash", "gh issue create")).toBe(true);
+    expect(approvalExplains("Write", "Write notes.md")).toBe(true);
+    expect(approvalExplains("Trust this repository", "example-app")).toBe(false);
+    expect(approvalExplains("Bash", "  ")).toBe(false);
   });
 });
 

@@ -2494,6 +2494,10 @@ test("an approval shows as a card in its chat, and Allow once answers the turn",
   // The card names what it asks, with the firm face beside it on a computer.
   await expect(dialog).toContainText("Needs you");
   await expect(dialog.getByRole("heading")).toHaveText("Eva wants to run a command");
+  // The card shows the command first, and the fast model explains it with no tap (#1324).
+  await expect(dialog.getByRole("tab", { name: "Command" })).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("tab", { name: "Explanation" }).click();
+  await expect(dialog.getByRole("tabpanel").filter({ visible: true })).toContainText("Open a new issue on GitHub");
   const allow = dialog.getByRole("button", { name: "Allow once" });
   if (test.info().project.name === "phone") {
     // A bottom sheet with full-width buttons, in reach of the thumb.

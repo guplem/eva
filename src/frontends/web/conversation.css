@@ -1872,25 +1872,46 @@ button.ghost .icon {
   max-height: 30dvh;
 }
 
-/* Tabs (#963). Every panel shares one cell, so the box keeps the height of the tallest panel. */
+/*
+ * Tabs (#963): an accent line under the shown tab, on a rule under the whole row (#1324). Every
+ * panel shares one cell, so the box keeps the height of the tallest panel.
+ */
 .tab-list {
   display: flex;
   gap: var(--space-1);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
 }
 
 .tab {
-  padding: var(--space-1) var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  margin-bottom: -1px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
-  font: 600 var(--text-sm) / 1.4 inherit;
+  font: 600 var(--text-md) / 1.4 inherit;
   cursor: pointer;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--ink);
+  }
+}
+
+.tab .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .tab[aria-selected="true"] {
-  background: var(--chip);
+  border-bottom-color: var(--accent);
   color: var(--accent-ink);
 }
 
@@ -1900,6 +1921,7 @@ button.ghost .icon {
  */
 .tab-row {
   display: flex;
+  border-bottom: 1px solid var(--line);
   flex-wrap: wrap-reverse;
   align-items: flex-end;
   gap: var(--space-2) var(--space-3);
@@ -1908,6 +1930,7 @@ button.ghost .icon {
 
 .tab-row > .tab-list {
   margin-bottom: 0;
+  border-bottom: 0;
 }
 
 .tab-actions {
@@ -1916,35 +1939,6 @@ button.ghost .icon {
   gap: var(--space-2);
   margin-left: auto;
   padding-bottom: var(--space-2);
-}
-
-/* The line look: an accent line under the shown tab, on a rule under the whole row. */
-.tabs-line > .tab-row,
-.tabs-line > .tab-list {
-  border-bottom: 1px solid var(--line);
-}
-
-.tabs-line .tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-target);
-  margin-bottom: -1px;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  font-size: var(--text-md);
-}
-
-.tabs-line .tab .icon {
-  width: 18px;
-  height: 18px;
-}
-
-.tabs-line .tab[aria-selected="true"] {
-  border-bottom-color: var(--accent);
-  background: transparent;
-  color: var(--accent-ink);
 }
 
 .tab-panels {

@@ -67,4 +67,13 @@ describe("the step explainer (#963)", () => {
     expect(result.ok).toBe(false);
     expect(failing.logs.some((log) => log.level === "warn")).toBe(true);
   });
+
+  test("a step that waits for permission is explained as what it will do, with no output", async () => {
+    const { explainer: steps, engine } = explainer((request) => FakeEngine.answer(request, "1. Delete build."));
+    const { output: _output, ...waiting } = input;
+    expect(await steps.explain({ ...waiting, waiting: true })).toEqual({ ok: true, text: "1. Delete build." });
+    const request = engine.requests[0];
+    expect(request?.appendSystemPrompt).toContain("has not run yet");
+    expect(request?.prompt).not.toContain("<output>");
+  });
 });

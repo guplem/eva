@@ -10986,3 +10986,61 @@ test("Read aloud installs Piper, downloads a voice, and reads with Eva's compute
   await answer.getByRole("button", { name: "Read aloud" }).click();
   await expect.poll(async () => (await spokenTexts(page)).join(" ")).toContain("Locally spoken answer");
 });
+
+test("Read aloud deletes with one tap the voices of the languages that are off (#1351)", async ({ page }) => {
+  const onDisk = new Set(["en_US-lessac-medium", "de_DE-thorsten-medium", "fr_FR-siwis-medium"]);
+  const deleted: string[] = [];
+  let languages: string[] = [];
+  const voice = (id: string, language: string, name: string): object => ({
+    id,
+    language,
+    name,
+    gender: "woman",
+    sizeBytes: 63_000_000,
+    onDisk: onDisk.has(id),
+    inUse: onDisk.has(id),
+  });
+  await page.route("**/api/speech-voices", (route) =>
+    route.fulfill({
+      json: {
+        supported: true,
+        piper: true,
+        voices: [
+          voice("en_US-lessac-medium", "en", "Lessac, United States"),
+          voice("de_DE-thorsten-medium", "de", "Thorsten, Germany"),
+          voice("fr_FR-siwis-medium", "fr", "Siwis, France"),
+        ],
+        download: null,
+        problem: null,
+      },
+    }),
+  );
+  await page.route("**/api/speech-voices/*", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
+    deleted.push(id);
+    onDisk.delete(id);
+    return route.fulfill({ json: { ok: true, message: `Deleted the voice ${id}.` } });
+  });
+  // The settings answer chooses the engine and the languages, so the vault of the other tests stays the same.
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: { readAloud: object } };
+    settings.config.readAloud = { ...settings.config.readAloud, engine: "local", languages };
+    return route.fulfill({ response, json: settings });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/personalize/read-aloud");
+  const card = page.getByRole("region", { name: "Read aloud", exact: true });
+  const unused = card.getByRole("group", { name: "Voices of languages that are off" });
+  // With no language chosen, the languages come from this browser, so another device may read the others.
+  await expect(card.getByRole("group", { name: "Voices" })).toBeVisible();
+  await expect(unused).toHaveCount(0);
+  languages = ["en"];
+  await page.reload();
+  await expect(unused).toContainText("2 voices of languages that are off take 126 MB.");
+  await unused.getByRole("button", { name: "Delete 2 voices" }).click();
+  await expect(card.getByText("Deleted 2 voices and freed 126 MB.")).toBeVisible();
+  await expect(unused).toHaveCount(0);
+  expect(deleted.sort()).toEqual(["de_DE-thorsten-medium", "fr_FR-siwis-medium"]);
+});

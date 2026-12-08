@@ -18,6 +18,7 @@ import {
   type EnvironmentMap,
 } from "../shared/environment.ts";
 import { EvaError, isEvaError } from "../shared/errors.ts";
+import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readJsonTolerant, writeFileAtomic } from "../shared/files.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
@@ -647,6 +648,8 @@ export class Eva {
   private readonly searchIndex: SearchIndexSync | null;
   private readonly chatSummaries: ChatSummarizer;
   private readonly stepExplainer: StepExplainer;
+  /** One explanation for each waiting request, so a second device or a reload asks no new model call. */
+  private readonly approvalExplanations: Map<string, Promise<ModelCallResult>>;
   private readonly vaultSetup: VaultSetup;
   private readonly trustStore: TrustStore;
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -895,6 +898,7 @@ export class Eva {
       modelCalls: this.modelCalls,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
+    this.approvalExplanations = new Map();
     this.stepExplainer = new StepExplainer({
       modelCalls: this.modelCalls,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -2442,6 +2446,40 @@ export class Eva {
       ...(step.output === undefined ? {} : { output: this.redactor.redact(step.output) }),
       ...(lastText === undefined ? {} : { chatText: this.redactor.redact(lastText) }),
     });
+  }
+
+  /**
+   * A plain-words explanation of a request that waits for permission (#1324). The core reads the
+   * request itself, so the page sends only its id. A failed answer is not kept, so Try again asks anew.
+   */
+  explainApproval(requestId: string): Promise<ModelCallResult> {
+    const waiting = this.sessions.pendingApprovals();
+    for (const id of this.approvalExplanations.keys()) {
+      if (!waiting.some((approval) => approval.requestId === id)) this.approvalExplanations.delete(id);
+    }
+    const kept = this.approvalExplanations.get(requestId);
+    if (kept !== undefined) return kept;
+    const approval = waiting.find((candidate) => candidate.requestId === requestId);
+    if (approval === undefined) throw new EvaError("approval_invalid", "This request has an answer already.");
+    if (approval.questions !== undefined || !approvalExplains(approval.toolName, approval.summary)) {
+      throw new EvaError("approval_invalid", "This request runs no step to explain.");
+    }
+    const chat = this.sessions.get(approval.sessionId);
+    const lastText = chat.turns.at(-1)?.userText;
+    const result = this.stepExplainer.explain({
+      engine: chat.engine,
+      model: chat.modelAlias,
+      kind: toolCategory(approval.toolName),
+      input: approval.summary,
+      waiting: true,
+      ...(lastText === undefined ? {} : { chatText: this.redactor.redact(lastText) }),
+    });
+    this.approvalExplanations.set(requestId, result);
+    void result.then((answer) => {
+      if (!answer.ok && this.approvalExplanations.get(requestId) === result)
+        this.approvalExplanations.delete(requestId);
+    });
+    return result;
   }
 
   /**

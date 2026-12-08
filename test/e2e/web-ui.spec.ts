@@ -2542,6 +2542,10 @@ test("an approval shows as a card in its chat, and Allow once answers the turn",
   // The card names what it asks, with the firm face beside it on a computer.
   await expect(dialog).toContainText("Needs you");
   await expect(dialog.getByRole("heading")).toHaveText("Eva wants to run a command");
+  // The card shows the command first, and the fast model explains it with no tap (#1324).
+  await expect(dialog.getByRole("tab", { name: "Command" })).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("tab", { name: "Explanation" }).click();
+  await expect(dialog.getByRole("tabpanel").filter({ visible: true })).toContainText("Open a new issue on GitHub");
   const allow = dialog.getByRole("button", { name: "Allow once" });
   if (test.info().project.name === "phone") {
     // A bottom sheet with full-width buttons, in reach of the thumb.
@@ -4677,6 +4681,19 @@ test('Settings: a "?" opens the guide at the part that explains the card, and Ba
   await expect(page.getByRole("heading", { name: "Connect Telegram (optional)", level: 2 })).toBeInViewport();
 });
 
+test('Notifications: the "?" opens the guide at its heading, though Settings still loads (#1326)', async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/notifications");
+  // Slow settings make the race sure: the doc shows only after they load.
+  await page.route("**/api/settings", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: /^Help: Problems and alerts$/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eva reference");
+  await expect(page.getByRole("heading", { name: "Problems and alerts", level: 2 })).toBeInViewport();
+});
+
 test("Settings: Development links to a GitHub report and opens the design reference", async ({ page }) => {
   await logIn(page);
   await openSettings(page, "Development");
@@ -6275,6 +6292,16 @@ test("the center keeps its settings gear beside the title, and its two tabs belo
   // The gear shares the row of the title, at its right, on a computer and on a phone.
   expect(gearBox!.y).toBeLessThan(title!.y + title!.height);
   expect(gearBox!.x).toBeGreaterThan(title!.x + title!.width);
+  // The "?" of the page sits just after the title, on its line, not beside the gear (#1327).
+  const help = await page.getByRole("link", { name: /^Help: / }).boundingBox();
+  // The heading's box can be wider than its words, so measure the words.
+  const titleEnd = await page.getByRole("heading", { name: "Notifications", level: 1 }).evaluate((heading) => {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    return range.getBoundingClientRect().right;
+  });
+  expect(help!.x - titleEnd).toBeLessThan(24);
+  expect(Math.abs(help!.y + help!.height / 2 - (title!.y + title!.height / 2))).toBeLessThan(3);
   const tabs = page.getByRole("tablist", { name: "Notifications" });
   await expect(tabs.getByRole("tab")).toHaveText([/^Problems/, /^Updates/]);
   const problemsTab = await tabs.getByRole("tab", { name: /^Problems/ }).boundingBox();

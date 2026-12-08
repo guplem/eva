@@ -326,6 +326,11 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, "Kestrel field notes");
     return;
   }
+  // The plain-words explanation of a step or of a permission request (#963, #1324).
+  if (request.mode === "model-call" && request.prompt.startsWith("Explain this")) {
+    yield* FakeEngine.answer(request, "1. Open a new issue on GitHub.");
+    return;
+  }
   // A text action of the message box menu, such as Polish (issue 661).
   const typed = /<text>\n([\s\S]*)\n<\/text>$/.exec(request.prompt)?.[1];
   if (request.mode === "model-call" && typed !== undefined) {

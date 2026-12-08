@@ -115,6 +115,7 @@ Follow these rules in Claude Code. `.claude/settings.json` cannot allow the othe
 - Run git in the root folder of the repository. Do not use `cd <folder> && git` or `git -C`.
 - Use the Write and Edit tools to write files. Do not use `python3`.
 - Write each commit message with `git commit -q -F - <<'EOF'`. A deny rule also reads the text of `-m "..."`, so a message that names `--amend` fails.
+- A refused command usually breaks one of these rules. Rewrite it in an allowed form, and run it again. Do not skip the step.
 
 ## Agent files
 

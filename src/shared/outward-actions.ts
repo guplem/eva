@@ -279,6 +279,14 @@ export function toolCategory(name: string): ToolCategory {
   return isShellTool(name) ? "command" : "tool";
 }
 
+/**
+ * True when a permission request runs a step that the fast model can explain (#1324). A question of
+ * Eva herself, such as "Trust this repository", has a name with a space and runs no step.
+ */
+export function approvalExplains(toolName: string, summary: string): boolean {
+  return !toolName.includes(" ") && summary.trim() !== "";
+}
+
 /** One line that says what a tool call does, for an approval button or an activity chip. */
 export function summarizeToolCall(name: string, input: unknown): string {
   const fields = (input ?? {}) as Record<string, unknown>;

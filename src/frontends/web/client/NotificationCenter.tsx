@@ -90,10 +90,13 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
         <div className="center-column">
           <div className="center-header">
             <div className="center-title">
-              <h1>Notifications</h1>
+              {/* The "?" of a page sits by its title, as on a card, not among the buttons (#1327). */}
+              <div className="title-row">
+                <h1>Notifications</h1>
+                <HelpLink topic="problems-and-alerts" />
+              </div>
               <div className="center-subtitle">What Eva needs from you, and what she did by herself.</div>
             </div>
-            <HelpLink topic="problems-and-alerts" />
             {/* A phone has no Settings tab, so a link to the center still leads to Settings: keep the word (#566, #761). */}
             <button className="ghost center-settings" onClick={props.onOpenSettings}>
               <Icon name="gear" />

@@ -83,7 +83,7 @@ export function Card({
             <h2>{title}</h2>
           ) : (
             // The "?" sits by the title, so a wide aside, such as a button, keeps its room on a phone.
-            <div className="card-title-row">
+            <div className="title-row">
               <h2>{title}</h2>
               <HelpLink topic={help} place={title} />
             </div>

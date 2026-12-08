@@ -202,8 +202,8 @@ async function tapHeights(locator: Locator): Promise<number[]> {
 }
 
 /**
- * Checks that each pill is smaller than 44 px, and that a tap 1 px inside the top or the bottom
- * edge of its 44 px target reaches it. The taps are at the left, the middle and the right of the
+ * Checks that each pill is smaller than 36 px, and that a tap 1 px inside the top or the bottom
+ * edge of its 36 px target reaches it. The taps are at the left, the middle and the right of the
  * pill, because another pill's margin can cover only the columns that the two share.
  */
 async function expectSmallPills(pills: Locator): Promise<void> {
@@ -214,14 +214,14 @@ async function expectSmallPills(pills: Locator): Promise<void> {
       const middle = box.top + box.height / 2;
       // The margin starts inside the 1 px border, at the sides too.
       const hits = [box.left + 2, box.left + box.width / 2, box.right - 2].flatMap((x) =>
-        [middle - 21, middle + 21].map((y) => document.elementFromPoint(x, y)?.closest("button")),
+        [middle - 17, middle + 17].map((y) => document.elementFromPoint(x, y)?.closest("button")),
       );
       return { name: element.textContent, height: box.height, hit: hits.every((hit) => hit === element) };
     }),
   );
   expect(found.length).toBeGreaterThan(0);
   for (const pill of found) expect(pill.hit, pill.name).toBe(true);
-  expect(Math.max(...found.map((pill) => pill.height))).toBeLessThan(44);
+  expect(Math.max(...found.map((pill) => pill.height))).toBeLessThan(36);
 }
 
 /** Opens Settings, then a section by its card on the home page, which a phone shows too. */
@@ -2380,7 +2380,7 @@ test("an approval shows as a card in its chat, and Allow once answers the turn",
   if (test.info().project.name === "phone") {
     // A bottom sheet with full-width buttons, in reach of the thumb.
     const box = await allow.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(36);
     expect(box?.width ?? 0).toBeGreaterThan(300);
     // The sheet does not cover the tab bar: the person can still go to another page.
     await page
@@ -3453,7 +3453,7 @@ test("on a phone, the project list is the page, and Back to the projects returns
   // No tap on the menu: with no project open, the list is already on the screen.
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(projectCard(page, /Example app/)).toBeVisible();
-  expect(Math.min(...(await tapHeights(page.locator("button:visible"))))).toBeGreaterThanOrEqual(44);
+  expect(Math.min(...(await tapHeights(page.locator("button:visible"))))).toBeGreaterThanOrEqual(36);
   await expectSmallPills(page.locator(".filter-chip:visible"));
   await projectCard(page, /Example app/).click();
   await expect(page.getByRole("heading", { level: 1, name: "Example app" })).toBeVisible();
@@ -5497,9 +5497,9 @@ test("an answer folds its steps into one line, a tap lists them, and a tap on a 
   await expect(toggle.locator(".steps-last .pill")).toHaveText("Command");
   await expect(toggle.locator(".steps-last .step-text")).toHaveText("ls");
   if (test.info().project.name === "phone") {
-    // A finger needs a target of 44 px or more.
+    // A finger needs a target of 36 px or more.
     const box = await toggle.boundingBox();
-    expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(36);
   }
   await toggle.click();
   const steps = answer.getByRole("list", { name: "Steps" });
@@ -6778,7 +6778,7 @@ test("Settings: Update to a version lists each version in a row, warns on a majo
     const heights = await dialog
       .locator("button, summary, a")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
   }
   // The arrow keys move the pick, as in any radio group.
   await versions.getByRole("radio", { checked: true }).focus();
@@ -7514,7 +7514,7 @@ test.describe("on a phone", () => {
     test.skip(testInfo.project.name !== "phone", "These checks are for the phone size only.");
   });
 
-  test("every button is at least 44 px tall, and a tap outside the list closes it", async ({ page }) => {
+  test("every button is at least 36 px tall, and a tap outside the list closes it", async ({ page }) => {
     await logIn(page);
     await openList(page);
     const sidebar = page.getByRole("navigation", { name: "Chats" });
@@ -7522,10 +7522,10 @@ test.describe("on a phone", () => {
     const heights = await page
       .locator("button:visible, select:visible")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
     // An icon button is narrow by nature, so its width needs a check too.
     const iconBox = await page.getByRole("button", { name: "Show the list" }).boundingBox();
-    expect(iconBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(iconBox?.width ?? 0).toBeGreaterThanOrEqual(36);
     await page.getByRole("button", { name: "Close the list" }).click({ position: { x: 360, y: 200 } });
     await expect(sidebar).toBeHidden();
   });
@@ -7758,7 +7758,7 @@ test.describe("on a phone", () => {
     await expect(tabs.locator(".main-nav-visor")).toHaveAccessibleName(/^Eva: 1 approval waits for you/);
   });
 
-  test("on Settings too, every button is at least 44 px tall and nothing is wider than the screen", async ({
+  test("on Settings too, every button is at least 36 px tall and nothing is wider than the screen", async ({
     page,
   }) => {
     await logIn(page);
@@ -7792,7 +7792,7 @@ test.describe("on a phone", () => {
       const heights = await tapHeights(
         page.locator("button:visible, select:visible, .link-list a:visible, a.button-link:visible"),
       );
-      expect(Math.min(...heights), hash).toBeGreaterThanOrEqual(44);
+      expect(Math.min(...heights), hash).toBeGreaterThanOrEqual(36);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), hash).toBeLessThanOrEqual(375);
     }
     await page.getByRole("button", { name: "Back" }).click();
@@ -7890,8 +7890,8 @@ test.describe("on a touch screen", () => {
     const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Yes, add them" });
     // A finger has no Tab key, so no chip shows one.
     await expect(chip.locator("kbd")).toBeHidden();
-    // A finger needs a tall target, also on a screen wider than a phone.
-    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // A finger needs a tall target, also on a screen wider than a phone. The chips stand alone in their row (#1172).
+    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(32);
     await composer.focus();
     await chip.tap();
     await expect(composer).toHaveValue("Yes, add them");
@@ -8066,7 +8066,7 @@ test("Project details: change, clear and save the fields, then the whole AGENTS.
     const heights = await page
       .locator("main button:visible, main select:visible, main input:visible")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   }
 

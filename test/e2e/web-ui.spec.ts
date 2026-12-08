@@ -2119,9 +2119,12 @@ test("an image that an answer sends shows small, and a tap shows it whole (#1302
   await expect
     .poll(() => thumb.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
+  // The bubble loads a small copy, and only the tap loads the whole file (#1345).
+  await expect(thumb.locator("img")).toHaveAttribute("src", /^\/api\/files\/thumbnail\?/);
   await thumb.click();
   const whole = page.getByRole("dialog", { name: "landscape.png" });
   await expect(whole.getByRole("img", { name: "landscape.png" })).toBeVisible();
+  await expect(whole.getByRole("img", { name: "landscape.png" })).toHaveAttribute("src", /^\/api\/files\/download\?/);
   const download = page.waitForEvent("download");
   await whole.getByRole("button", { name: "Download landscape.png" }).click();
   expect((await download).suggestedFilename()).toBe("landscape.png");

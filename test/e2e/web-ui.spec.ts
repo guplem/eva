@@ -649,6 +649,8 @@ test("a short window folds the message box to one row, and + opens every setting
   await expect(page.locator(".composer-row")).toHaveCount(0);
   await box.fill("Words for a short window");
   await box.focus();
+  // The menu reads the engines when it opens. The check of the Engine choice below waits for that read.
+  const engines = page.waitForResponse("**/api/settings/setup");
   await page.getByRole("button", { name: "Attach and settings" }).click();
   const menu = page.getByRole("dialog", { name: "Attach and settings" });
   // Each source opens its own picker, so a phone opens the camera or the gallery directly (#1164).
@@ -671,6 +673,7 @@ test("a short window folds the message box to one row, and + opens every setting
   await expect(menu.locator(".composer-actions button:not(:has(.icon))")).toHaveCount(0);
   await expectPillOn(menu.getByRole("group", { name: "Model" }), "Smart");
   // The demo finds one engine, and one engine is no choice.
+  await engines;
   await expect(menu.getByRole("group", { name: "Engine" })).toHaveCount(0);
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();
   // The tap keeps the focus in the text, so a phone keyboard stays open.
@@ -2770,8 +2773,8 @@ test("the composer's chip picks the engine before the first message, and the mod
   await picker.click();
   await expect(menu).toContainText("The engine is fixed after the first message");
   // The engine still shows its choice, turned off, so the menu keeps one shape (#1314).
-  for (const engine of await menu.getByRole("group", { name: "Engine" }).getByRole("button").all())
-    await expect(engine).toBeDisabled();
+  for (const name of ["Claude Code", "pi"])
+    await expect(menu.getByRole("group", { name: "Engine" }).getByRole("button", { name })).toBeDisabled();
   await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
   // A chat that opens locked, such as after a reload, still shows the engines and the reason.
   await page.keyboard.press("Escape");

@@ -1034,6 +1034,8 @@ button.ghost .icon {
 .mention-menu {
   position: absolute;
   bottom: calc(100% - var(--space-2));
+  /* It sits above the box, so it grows upward. */
+  transform-origin: bottom left;
   left: 0;
   right: 0;
   z-index: 5;
@@ -1452,6 +1454,9 @@ button.ghost .icon {
   bottom: calc(100% + 8px);
   left: 0;
   z-index: 5;
+  /* A short grow from the chip below it (#1317). The measure in Composer.tsx reads the lower edge, which the grow does not move. */
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  transform-origin: bottom left;
   width: max-content;
   max-width: min(320px, calc(100vw - 32px));
   display: flex;
@@ -2260,4 +2265,10 @@ span.file-chip {
 /* The line before the engine spans as wide as the lines between the actions above it. */
 .chip-menu > .menu-divider {
   margin-inline: calc(-1 * var(--space-2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-menu {
+    animation: none;
+  }
 }

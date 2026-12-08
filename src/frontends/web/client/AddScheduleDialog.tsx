@@ -10,6 +10,7 @@ import { ScheduleWhatFields, ScheduleWhenFields } from "./ScheduleFields.tsx";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 
 const title = "Add schedule";
 
@@ -45,7 +46,7 @@ export function AddScheduleDialog(props: {
 
   return (
     // A tap beside the sheet does not close it, so a slip never loses a half-written schedule.
-    <div className={dialogBackdropClass("schedule-backdrop")}>
+    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
       <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <form

@@ -1599,6 +1599,93 @@ textarea {
   }
 }
 
+/*
+ * The exit fade (#1317, client/exit-fade.ts): a still copy of a closed menu, dialog or toast fades out.
+ * It takes no input, so the next tap never waits. Nothing inside the copy plays its own animation again.
+ * The rules win over the animation of each element, so they are important.
+ */
+.exit-ghost {
+  pointer-events: none !important;
+  animation: exit-fade var(--dur-exit) var(--ease-in) forwards !important;
+}
+
+.exit-ghost * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.dialog-backdrop.exit-ghost > [role="dialog"] {
+  animation: dialog-out var(--dur-exit) var(--ease-in) forwards !important;
+}
+
+.toast.exit-ghost {
+  animation-name: toast-out !important;
+}
+
+@keyframes exit-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 760px) {
+  .dialog-backdrop.phone-sheet.exit-ghost > [role="dialog"] {
+    animation-name: sheet-out !important;
+  }
+
+  /* A sheet that a finger dragged away is already off the screen. Only its scrim fades. */
+  .dialog-backdrop.phone-sheet.exit-ghost > [role="dialog"][style*="transform"] {
+    animation: none !important;
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(12%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exit-ghost {
+    display: none !important;
+  }
+}
+
+/*
+ * A new page fades in, so a change of page does not jump (#1317). It shows at once, at part of its opacity,
+ * so Eva stays fast. Only the opacity moves: a transform would move the fixed menus and dialogs of the page.
+ */
+.app-body > *,
+.page-fade > :last-child {
+  animation: page-in var(--dur-fast) var(--ease-out);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-body > *,
+  .page-fade > :last-child {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dialog-backdrop.phone-sheet > [role="dialog"] {
     animation: none;
@@ -2190,6 +2277,8 @@ textarea {
   --text-xl: 24px;
   /* The motion scale. A press answers the finger at once; a panel or a dialog takes a little longer. */
   --dur-press: 100ms;
+  /* An exit is short: the person already chose to close the thing, so the page must not wait for it. */
+  --dur-exit: 120ms;
   --dur-fast: 150ms;
   --dur-medium: 220ms;
   --dur-slow: 400ms;
@@ -3760,8 +3849,16 @@ button.small {
   border-radius: var(--radius-input);
   background: var(--panel);
   box-shadow: var(--menu-shadow);
-  /* A fade only. menu-place.ts measures the menu, and a move would also delay a click on it. */
-  animation: fade-in var(--dur-fast) var(--ease-out);
+  /* A short grow from the button. menu-place.ts measures the box without the scale. */
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  transform-origin: top left;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3848,11 +3945,21 @@ button.small {
   top: calc(100% + var(--space-1));
   right: 0;
   z-index: 5;
+  transform-origin: top right;
+}
+
+.more-menu.above {
+  transform-origin: bottom right;
+}
+
+.more-menu.above.from-start {
+  transform-origin: bottom left;
 }
 
 .more-menu.from-start {
   right: auto;
   left: 0;
+  transform-origin: top left;
 }
 
 /* At the pointer, over the sidebar and the dialogs. The tooltip stays on top. */

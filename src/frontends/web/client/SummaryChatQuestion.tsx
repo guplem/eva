@@ -6,6 +6,7 @@
 import { useState, type ReactElement } from "react";
 import { api } from "./api.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 import { useEscape } from "./back-layer-hook.ts";
 import { goTo } from "./back-layers.ts";
 import { useShowError } from "./error-toast.tsx";
@@ -48,6 +49,7 @@ export function SummaryChatQuestion({
   };
   return (
     <div
+      ref={exitFade}
       className={dialogBackdropClass("schedule-backdrop")}
       onClick={(event) => event.target === event.currentTarget && !working && onKeep()}
     >

@@ -827,6 +827,9 @@ export function Composer({
   );
 }
 
+/** The engines of the last read, so a menu that opens again shows its Engine choice at once and does not jump. */
+let knownEngines: readonly EngineName[] = [];
+
 /**
  * The engine, model and effort of the chat. A chat with no turn picks the engine here. Afterwards
  * the menu says why it is fixed: a phone has no hover, so a tooltip alone would not reach it. The
@@ -860,7 +863,7 @@ function EngineChip({
     // A menu that unmounts open, such as on a send, must not leave the box folded.
     return () => tell.current?.(false);
   }, [open]);
-  const [found, setFound] = useState<readonly EngineName[]>([]);
+  const [found, setFound] = useState<readonly EngineName[]>(knownEngines);
   const [savingCount, setSaving] = useState(0);
   const saving = savingCount > 0;
   const root = useRef<HTMLDivElement>(null);
@@ -893,6 +896,7 @@ function EngineChip({
     api
       .setupState()
       .then((state) => {
+        knownEngines = state.engines;
         if (current) setFound(state.engines);
       })
       // The menu still offers the chat's own engine.

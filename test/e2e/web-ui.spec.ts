@@ -6244,6 +6244,16 @@ test("the center keeps its settings gear beside the title, and its two tabs belo
   // The gear shares the row of the title, at its right, on a computer and on a phone.
   expect(gearBox!.y).toBeLessThan(title!.y + title!.height);
   expect(gearBox!.x).toBeGreaterThan(title!.x + title!.width);
+  // The "?" of the page sits just after the title, on its line, not beside the gear (#1327).
+  const help = await page.getByRole("link", { name: /^Help: / }).boundingBox();
+  // The heading's box can be wider than its words, so measure the words.
+  const titleEnd = await page.getByRole("heading", { name: "Notifications", level: 1 }).evaluate((heading) => {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    return range.getBoundingClientRect().right;
+  });
+  expect(help!.x - titleEnd).toBeLessThan(24);
+  expect(Math.abs(help!.y + help!.height / 2 - (title!.y + title!.height / 2))).toBeLessThan(3);
   const tabs = page.getByRole("tablist", { name: "Notifications" });
   await expect(tabs.getByRole("tab")).toHaveText([/^Problems/, /^Updates/]);
   const problemsTab = await tabs.getByRole("tab", { name: /^Problems/ }).boundingBox();

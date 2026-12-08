@@ -89,11 +89,16 @@
   overflow-wrap: anywhere;
 }
 
-/* A long title wraps: the "?" stays by its first line. */
-.card-title-row {
+/* A title with its "?" just after it: a card title or a page title (#1327). A long title wraps: the "?" stays by its first line. */
+.title-row {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
+}
+
+/* A page title is one short line, so the "?" sits on its middle. */
+.title-row:has(> h1) {
+  align-items: center;
 }
 
 /* The "?" that opens the guide at the part that explains a place. It stays faint, so it does not

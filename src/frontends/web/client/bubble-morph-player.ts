@@ -21,6 +21,22 @@ function sizeOf(element: HTMLElement): Size {
 }
 
 /**
+ * Gives each part of the bubble its width of now, and returns the function that frees them. The page lays the parts
+ * out at the new size before a morph starts, so no text or button wraps again in each frame of the morph.
+ */
+function holdParts(element: HTMLElement): () => void {
+  const parts = [...element.children].filter((part) => part instanceof HTMLElement);
+  // Read every width before the first write, so the page lays out once.
+  const widths = parts.map((part) => part.getBoundingClientRect().width);
+  parts.forEach((part, index) => {
+    part.style.width = `${String(widths[index])}px`;
+  });
+  return () => {
+    for (const part of parts) part.style.width = "";
+  };
+}
+
+/**
  * Starts a morph from `from` to `to`, or returns null when the person asks for less motion.
  * Motion exception: the morph moves the width and the height. A scale would stretch the text and the corners.
  */
@@ -30,6 +46,10 @@ function play(element: HTMLElement, from: Size, to: Size): Animation | null {
   const duration = durationMs(style.getPropertyValue("--dur-medium")) ?? 220;
   const easing = style.getPropertyValue("--ease-out").trim() || "ease-out";
   return element.animate(morphFrames(from, to), { duration, easing });
+}
+
+function nothing(): void {
+  // Nothing to free.
 }
 
 /**
@@ -44,7 +64,21 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
     let target = sizeOf(element);
     // React runs the cleanup of the bubble that leaves before this effect of the bubble that takes its place.
     const from = takeFrom === undefined ? undefined : takeSize(takeFrom, performance.now());
-    let running = from !== undefined && sizeChanged(from, target) ? play(element, from, target) : null;
+    let running: Animation | null = null;
+    // Frees the parts that the morph holds. A cancel event comes too late: the next size must be read with free parts.
+    let free = nothing;
+    const release = (): void => {
+      free();
+      free = nothing;
+    };
+    const start = (from: Size, to: Size): void => {
+      free = holdParts(element);
+      const morph = play(element, from, to);
+      running = morph;
+      if (morph === null) release();
+      else morph.addEventListener("finish", () => running === morph && release());
+    };
+    if (from !== undefined && sizeChanged(from, target)) start(from, target);
     const isMorphing = (): boolean => running?.playState === "running";
     // A mutation, not a resize, starts a morph: the bubble resizes in each frame of its own morph. The callback runs
     // after the DOM changed and before the paint. So the bubble was last seen at the size of the running morph, or
@@ -54,16 +88,19 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
       const shown = active === null ? target : sizeOf(element);
       const time = active?.currentTime ?? null;
       active?.cancel();
+      release();
       const natural = sizeOf(element);
       // A change that keeps the size, such as a tick of the working clock or a streamed word, lets the morph go on as
       // it was. A start time runs it in this frame: play() would wait a frame, and each word would hold the morph back.
       const now = document.timeline.currentTime;
       if (active !== null && typeof time === "number" && typeof now === "number" && !sizeChanged(natural, target)) {
+        free = holdParts(element);
         active.startTime = now - time;
         return;
       }
       target = natural;
-      running = sizeChanged(shown, natural) ? play(element, shown, natural) : null;
+      running = null;
+      if (sizeChanged(shown, natural)) start(shown, natural);
     });
     watcher.observe(element, { childList: true, subtree: true, characterData: true });
     // A change of the window, or an image that loads, resizes the bubble with no mutation. The bubble takes that size
@@ -79,6 +116,7 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
       const last = sizeOf(element);
       if (noteAs !== undefined && last.width > 0) noteSize(noteAs, last, performance.now());
       running?.cancel();
+      release();
     };
   }, [ref, takeFrom, noteAs]);
 }

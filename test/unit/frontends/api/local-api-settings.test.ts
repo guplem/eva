@@ -570,7 +570,10 @@ describe("updates and the vault sync", () => {
       method: "POST",
       body: { key: "example_problem", until: "2020-01-01T00:00:00.000Z" },
     });
-    expect(past.status).toBe(404);
+    expect(past.status).toBe(400);
+    expect(await json<{ error: string }>(past)).toEqual({
+      error: "This time has passed. Check the clock of this device.",
+    });
     const shown = await call("/api/problems/show", { method: "POST", body: { key: "example_problem" } });
     expect(await json<{ problemDetails: unknown[] }>(shown)).toMatchObject({
       problemDetails: [{ key: "example_problem", hidden: false }],

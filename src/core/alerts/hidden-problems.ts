@@ -18,13 +18,18 @@ function isLevel(value: unknown): boolean {
   return value === "warn" || value === "error";
 }
 
-/** A level is a dismiss. A level with a time is a snooze (#1315): an older Eva skips it, so the problem only shows. */
+/**
+ * A level is a dismiss. A level with a time is a snooze (#1315). `relayed` marks a copy of the mark
+ * of another machine. An older Eva skips an object mark, so the problem only shows.
+ */
 function isMark(entry: [string, unknown]): entry is [string, HiddenMark] {
   const mark = entry[1];
   if (isLevel(mark)) return true;
   if (mark === null || typeof mark !== "object") return false;
-  const { level, until } = mark as { level?: unknown; until?: unknown };
-  return isLevel(level) && typeof until === "string" && !Number.isNaN(Date.parse(until));
+  const { level, until, relayed } = mark as { level?: unknown; until?: unknown; relayed?: unknown };
+  if (!isLevel(level) || (relayed !== undefined && relayed !== true)) return false;
+  if (until === undefined) return relayed === true;
+  return typeof until === "string" && !Number.isNaN(Date.parse(until));
 }
 
 export function writeHiddenProblems(path: string, hidden: HiddenProblems): void {

@@ -50,9 +50,16 @@ export interface ProblemDetail extends Pick<OpenAlert, "key" | "level" | "messag
 
 /**
  * The mark of a problem that the person hid. A level alone is a dismiss: a higher level shows the
- * problem again. With `until`, it is a snooze, which also ends at that time (#1315).
+ * problem again. With `until`, it is a snooze, which also ends at that time (#1315). `relayed`
+ * marks a copy of the mark of another machine, so the hub knows its source after a restart.
  */
-export type HiddenMark = AlertLevel | { readonly level: AlertLevel; readonly until: string };
+export type HiddenMark = AlertLevel | { readonly level: AlertLevel; readonly until?: string; readonly relayed?: true };
+
+/** What another machine reports about one of its problems: hidden, or null. */
+export interface RelayedMark {
+  readonly level: AlertLevel;
+  readonly until?: string;
+}
 
 /** The mark of each problem that the person hid, by key. */
 export type HiddenProblems = Readonly<Record<string, HiddenMark>>;
@@ -66,6 +73,14 @@ function markLevel(mark: HiddenMark): AlertLevel {
 
 function markUntil(mark: HiddenMark): string | undefined {
   return typeof mark === "string" ? undefined : mark.until;
+}
+
+function markRelayed(mark: HiddenMark): boolean {
+  return typeof mark !== "string" && mark.relayed === true;
+}
+
+function relayedText(mark: RelayedMark | null): string {
+  return mark === null ? "" : `${mark.level} ${mark.until ?? ""}`;
 }
 
 type AlertListener = (alert: Alert) => Promise<void> | void;
@@ -100,6 +115,8 @@ export class AlertCenter {
   private history: NotificationHistory;
   /** The keys that `dismiss` closed with no resolved entry. */
   private readonly dismissed: Set<string>;
+  /** What each other machine reported last about a relayed problem, as `relayedText` gives it. */
+  private readonly relayedSeen: Map<string, string>;
 
   constructor(options: AlertCenterOptions) {
     this.options = options;
@@ -108,6 +125,7 @@ export class AlertCenter {
     this.hidden = new Map(Object.entries(options.hidden ?? {}));
     this.history = options.history ?? emptyHistory;
     this.dismissed = new Set();
+    this.relayedSeen = new Map();
   }
 
   /** Returns an unsubscribe. */
@@ -124,6 +142,7 @@ export class AlertCenter {
     if (reported === null) {
       // A problem that starts again later is news, so it must show again.
       this.forgetHidden(key);
+      this.relayedSeen.delete(key);
       if (current === undefined) return;
       this.open.delete(key);
       this.emit(key, "resolved", current.problem.resolvedMessage);
@@ -188,12 +207,13 @@ export class AlertCenter {
    * Hides an open problem until a time, such as tomorrow morning (#1315). Then it shows again, and
    * Eva sends its alert again. False when no such problem is open, or the time is not later.
    */
-  snooze(key: string, until: string): boolean {
+  snooze(key: string, until: string): "snoozed" | "not_open" | "past_time" {
     const current = this.open.get(key);
-    if (current === undefined || this.cappedTime(until) === null) return false;
+    if (current === undefined) return "not_open";
+    if (this.cappedTime(until) === null) return "past_time";
     this.markHidden(key, current.problem.level, until);
     this.changeHistory(markHistoryRead(this.history, (entry) => entry.key === key));
-    return true;
+    return "snoozed";
   }
 
   /** Brings back a snoozed or dismissed problem, with no new alert. False when no such problem is open. */
@@ -203,9 +223,25 @@ export class AlertCenter {
     return true;
   }
 
-  /** Forgets the mark of a problem, open or not, such as a relayed mark that the other machine dropped. */
-  forgetMark(key: string): void {
-    this.forgetHidden(key);
+  /**
+   * Copies the mark of a problem that another machine reports, before the hub reports the problem.
+   * Only a change on that machine counts. So a dismiss, a snooze or a bring back on the hub stays
+   * until that machine changes its own mark.
+   */
+  relayMark(key: string, reported: RelayedMark | null): void {
+    const seen = relayedText(reported);
+    const before = this.relayedSeen.get(key) ?? this.seenBeforeStart(key, seen);
+    this.relayedSeen.set(key, seen);
+    if (seen === before) return;
+    if (reported === null) this.forgetHidden(key);
+    else this.markHidden(key, reported.level, reported.until, true);
+  }
+
+  /** After a start, a saved relayed mark is what the other machine reported last. A mark set here stays. */
+  private seenBeforeStart(key: string, seen: string): string {
+    const mark = this.hidden.get(key);
+    if (mark === undefined) return "";
+    return markRelayed(mark) ? `${markLevel(mark)} ${markUntil(mark) ?? ""}` : seen;
   }
 
   /** The time, at most 7 days ahead. Null when it is no time, or not later than now. */
@@ -253,17 +289,23 @@ export class AlertCenter {
     this.changeHistory(markHistoryRead(this.history, () => true));
   }
 
-  /**
-   * Marks a problem at this level as hidden, open or not, until a time when one is given. The hub
-   * calls it before it reports a problem that another machine hid, so the report sends no alert.
-   */
-  markHidden(key: string, level: AlertLevel, wanted?: string): void {
+  /** Marks a problem at this level as hidden, open or not, until a time when one is given. */
+  private markHidden(key: string, level: AlertLevel, wanted?: string, relayed = false): void {
     const until = wanted === undefined ? undefined : this.cappedTime(wanted);
     if (until === null) return;
     const current = this.hidden.get(key);
-    // The hub marks a relayed problem again at each sync, so an unchanged mark saves nothing.
-    if (current !== undefined && markLevel(current) === level && markUntil(current) === until) return;
-    this.hidden.set(key, until === undefined ? level : { level, until });
+    const same =
+      current !== undefined &&
+      markLevel(current) === level &&
+      markUntil(current) === until &&
+      markRelayed(current) === relayed;
+    if (same) return;
+    this.hidden.set(
+      key,
+      until === undefined && !relayed
+        ? level
+        : { level, ...(until === undefined ? {} : { until }), ...(relayed ? { relayed: true as const } : {}) },
+    );
     this.saveHidden();
   }
 
@@ -275,6 +317,7 @@ export class AlertCenter {
     // It leaves no resolved entry, so a later report of the key is a new start.
     if (this.open.delete(key)) this.dismissed.add(key);
     this.forgetHidden(key);
+    this.relayedSeen.delete(key);
   }
 
   /** A one-off alert, such as a start after an unclean exit, or news. It never stays open. */

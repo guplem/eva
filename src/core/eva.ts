@@ -674,11 +674,6 @@ export class Eva {
   private pushedCount: number;
   /** The keys of the problems that this hub relays now, by report file. */
   private relayed = new Map<string, ReadonlySet<string>>();
-  /**
-   * The relayed keys whose mark came from the other machine's report, so the hub forgets the mark
-   * when that machine drops it. A restart forgets the list: the next sync builds it again.
-   */
-  private readonly relayedMarks: Set<string>;
   /** True after the first read of the machine reports has dropped the stale relayed hidden marks. */
   private hiddenMarksChecked: boolean;
   private reportNameTaken = false;
@@ -738,7 +733,6 @@ export class Eva {
     });
     this.recentAlerts = [];
     this.hiddenMarksChecked = false;
-    this.relayedMarks = new Set();
     this.pushedCount = 0;
     // Only the hub pushes, as only the hub runs Telegram: it relays the problems of the other
     // machines, so a device that also subscribed on a satellite would get each one twice.
@@ -1340,11 +1334,11 @@ export class Eva {
    * ask for, and cleans up old files once a day.
    */
   async backgroundTick(): Promise<void> {
+    // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
+    this.alerts.wakeSnoozed();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;
     try {
-      // Before the fetch, which can wait for minutes: a snooze ends at the time the person chose.
-      this.alerts.wakeSnoozed();
       // The interval applies at once; sync.enabled waits for a restart, as the sweep and the turn sync do.
       await this.vault.pullIfDue({ ...this.settings.config.sync, enabled: this.options.config.sync.enabled });
       this.noticeRoleChange();
@@ -1751,7 +1745,7 @@ export class Eva {
    * The person snoozed an open problem until a time, such as tomorrow morning (#1315). Unlike a
    * dismiss, a snooze closes no notice: the notice comes back at that time.
    */
-  snoozeProblem(key: string, until: string): boolean {
+  snoozeProblem(key: string, until: string): "snoozed" | "not_open" | "past_time" {
     return this.alerts.snooze(key, until);
   }
 
@@ -3502,13 +3496,12 @@ export class Eva {
         const key = `machine:${report.machine}:${problem.key}`;
         keys.add(key);
         // The person hid it on that machine, so the hub sends no alert for it either.
-        if (problem.hidden === true) {
-          this.alerts.markHidden(key, problem.level, problem.hiddenUntil);
-          this.relayedMarks.add(key);
-        } else if (this.relayedMarks.delete(key)) {
-          // The person brought it back on that machine. A dismiss on the hub itself stays (#1315).
-          this.alerts.forgetMark(key);
-        }
+        this.alerts.relayMark(
+          key,
+          problem.hidden === true
+            ? { level: problem.level, ...(problem.hiddenUntil === undefined ? {} : { until: problem.hiddenUntil }) }
+            : null,
+        );
         this.alerts.report(
           key,
           relayedProblem(report.machine, this.machine, machineReportFile(report.machine), problem, ageMs),

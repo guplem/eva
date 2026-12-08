@@ -253,7 +253,7 @@ describe("AlertCenter snoozed problems (#1315)", () => {
   test("a snoozed problem is hidden until its time, and its mark keeps the time", () => {
     const run = harness();
     run.center.report("update", offline);
-    expect(run.center.snooze("update", tomorrow)).toBe(true);
+    expect(run.center.snooze("update", tomorrow)).toBe("snoozed");
     expect(run.center.problemDetails()).toEqual([
       {
         key: "update",
@@ -269,10 +269,10 @@ describe("AlertCenter snoozed problems (#1315)", () => {
 
   test("only an open problem can be snoozed, and only to a later time", () => {
     const run = harness();
-    expect(run.center.snooze("update", tomorrow)).toBe(false);
+    expect(run.center.snooze("update", tomorrow)).toBe("not_open");
     run.center.report("update", offline);
-    expect(run.center.snooze("update", "2026-10-17T09:00:00.000Z")).toBe(false);
-    expect(run.center.snooze("update", "not a time")).toBe(false);
+    expect(run.center.snooze("update", "2026-10-17T09:00:00.000Z")).toBe("past_time");
+    expect(run.center.snooze("update", "not a time")).toBe("past_time");
     expect(run.saved).toEqual([]);
   });
 
@@ -346,7 +346,7 @@ describe("AlertCenter snoozed problems (#1315)", () => {
 
   test("the hub copies the snooze of another machine", () => {
     const run = harness();
-    run.center.markHidden("machine:laptop:update", "warn", tomorrow);
+    run.center.relayMark("machine:laptop:update", { level: "warn", until: tomorrow });
     run.center.report("machine:laptop:update", offline);
     expect(run.alerts).toEqual([]);
     expect(run.center.problemDetails()[0]?.snoozedUntil).toBe(tomorrow);

@@ -93,7 +93,7 @@ describe("vault structure (#773)", () => {
     const instance = start(engine);
     instance.reportStartMigrations(startMigrations);
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
-    expect(instance.snoozeProblem("vault_structure", until)).toBe(true);
+    expect(instance.snoozeProblem("vault_structure", until)).toBe("snoozed");
     expect(structureWarnings(instance)).toMatchObject([{ hidden: true }]);
     const again = start(engine);
     again.reportStartMigrations(startMigrations);

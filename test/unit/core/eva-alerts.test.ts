@@ -403,9 +403,9 @@ describe("Eva alerts", () => {
     const alerts = collectAlerts(instance);
     instance.reportProblem("telegram_poll", problem);
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
-    expect(instance.snoozeProblem("telegram_poll", until)).toBe(true);
+    expect(instance.snoozeProblem("telegram_poll", until)).toBe("snoozed");
     expect(instance.status().problemDetails[0]).toMatchObject({ hidden: true, snoozedUntil: until });
-    expect(instance.snoozeProblem("vault_sync", until)).toBe(false);
+    expect(instance.snoozeProblem("vault_sync", until)).toBe("not_open");
     setClock(new Date(clock.getTime() + 2 * 60 * 60_000));
     await instance.backgroundTick();
     expect(instance.status().problemDetails[0]?.hidden).toBe(false);

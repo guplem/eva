@@ -1391,9 +1391,11 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (method === "POST" && url.pathname === "/api/problems/hide") {
     const { key, until } = problemHideSchema.parse(await request.json());
-    // The problem can clear between the page's poll and the tap. A snooze time in the past is a bad clock.
-    if (!(until === undefined ? eva.hideProblem(key) : eva.snoozeProblem(key, until)))
-      return json({ error: "This problem is not open anymore." }, 404);
+    // The problem can clear between the page's poll and the tap.
+    const result = until === undefined ? (eva.hideProblem(key) ? "hidden" : "not_open") : eva.snoozeProblem(key, until);
+    if (result === "not_open") return json({ error: "This problem is not open anymore." }, 404);
+    // A snooze time in the past comes from a wrong clock on the device.
+    if (result === "past_time") return json({ error: "This time has passed. Check the clock of this device." }, 400);
     return json(eva.status());
   }
   if (method === "POST" && url.pathname === "/api/problems/show") {

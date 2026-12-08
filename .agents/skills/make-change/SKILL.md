@@ -14,6 +14,8 @@ Follow this skill for every change to this repository: code, tests, docs or conf
 - **A small change** touches one module and has no open decision, such as a text fix or a small bug. Skip steps 2 to 4: write no plan and fill no gaps. In step 6, start 1 review sub-agent. Skip step 7.
 - **Any other change** follows every step.
 
+A small change skips only the steps and reviewers that its line above names. Do every other step, including step 9 when it applies. Follow the whole `create-issue` skill, including its review with sub-agents.
+
 Every change, small or not, gets an issue, its own branch, a failing test first when code changes, a commit, a PR and auto-merge.
 
 ## Pick the issue
@@ -37,7 +39,7 @@ Add the `auto-developing` label to the issue, and assign yourself. Do the same f
 7. **Review again.** Start 3 new sub-agents (2 mid-tier, 1 top-tier). Give them the findings that you rejected, with your reasons. They raise a rejected finding again only with new evidence. They also look for new problems. Fix each finding that is valid.
 8. **Prepare the PR.** Delete the plan file, if you wrote one: the branch history keeps it. Write what changed, why, and the effects, with links to the related issues. Mark the PR as ready for review. When you wrote no plan, no draft PR exists yet: open the PR now.
 9. **Show the change to the user interface.** Do this step when a capture of a screen on `origin/main` and a capture on the PR branch would look different: the PR adds or removes a screen, or changes its layout, its style or its parts. Skip it when no screen looks different, such as a change to logic, tests or docs. Skip it also for a change of a few words. The section [Before and after captures](#before-and-after-captures) gives the steps. When a changed screen is a page of the EVE design guide, also update its captures in the PR: `docs/design/eve/README.md` says when and how.
-10. **Turn on auto-merge.** Update a branch that is behind `main` once, so the checks run on the newest code. Then turn on auto-merge. Do not update the branch again when other PRs merge. Never bypass the merge ruleset, for example with an admin merge.
+10. **Turn on auto-merge.** First, make sure that the PR description has the captures of step 9. Without them, write in the description why step 9 does not apply, or why the captures failed. A merged PR cannot get its captures in time for review. Update a branch that is behind `main` once, so the checks run on the newest code. Then turn on auto-merge. Do not update the branch again when other PRs merge. Never bypass the merge ruleset, for example with an admin merge.
 11. **Watch the PR until it merges or closes, or only the approval of a person is missing.** Do not end your work while the PR is open and has a problem that you can fix. Wait for the checks to finish, for example with `gh pr checks <number> --watch`. Then look at the whole PR:
     - **A red check:** find the cause in the log. When the cause is outside this PR, look for a fix on `main`. If `main` has the fix, merge `main` into the PR branch: this is the one reason to update the branch again. Otherwise, fix the cause in this PR. Treat a flaky test as a bug: make it reliable. Push, and watch again. Run a job again only when it stopped before its steps ran, such as a lost runner.
     - **A merge conflict:** merge the default branch into the PR branch, resolve the conflict, push, and watch again.
@@ -50,3 +52,4 @@ Add the `auto-developing` label to the issue, and assign yourself. Do the same f
 - GitHub cannot attach a file to a PR description through its API. So push the images to a new branch, `<issue-branch>-captures`, such as `42-fix-login-captures`. Open a PR from it, and close that PR at once. Never merge it.
 - Link each image by its commit: `https://github.com/<owner>/<repo>/blob/<sha>/<path>?raw=true`. A closed PR keeps its commits, so the links keep working.
 - Show the images in a "Before and after" table in the PR description.
+- When a capture fails, find the cause and fix it. Never skip a capture silently. When you cannot fix it, write the cause in the PR description and tell the person. Then turn on auto-merge.

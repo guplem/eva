@@ -864,6 +864,54 @@ test("the first message of a new chat slides its panel in, and its stored turn d
   expect(answers.at(-1)).toContain("settled");
 });
 
+test("an answer bubble grows to each new size, and an opened chat or reduced motion plays no morph (#1331)", async ({
+  page,
+}) => {
+  // A watcher sees each size morph of an answer bubble, even when a slow machine skips the polls.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { morphsSeen: seen });
+    const animate = Object.getOwnPropertyDescriptor(Element.prototype, "animate")?.value as Element["animate"];
+    Element.prototype.animate = function (this: Element, frames, options) {
+      if (this.matches(".message.answer") && Array.isArray(frames) && "height" in (frames[0] ?? {}))
+        seen.push(this.className);
+      return animate.call(this, frames, options);
+    };
+  });
+  const seen = (): Promise<string[]> => page.evaluate(() => (window as unknown as { morphsSeen: string[] }).morphsSeen);
+  await logIn(page);
+  await newChat(page);
+  const composer = page.getByLabel("Message").first();
+  const ended = page.locator(".msg", { hasText: "More words to end it." });
+  await composer.fill("stream it");
+  await composer.press("Control+Enter");
+  // The running answer grows when its first words come.
+  await expect(page.locator(".msg:has(.working)")).toContainText("Streaming the words of this answer");
+  await expect.poll(async () => (await seen()).some((name) => name.includes("live"))).toBe(true);
+  await page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" })
+    .click();
+  // The stored answer grows from the size of the running one, as its actions come in.
+  await expect(ended.locator(".answer-actions")).toHaveCount(1);
+  await expect.poll(async () => (await seen()).some((name) => name.includes("settled"))).toBe(true);
+  // A chat that opens shows its bubbles at once.
+  await page.reload();
+  await expect(ended.locator(".answer-actions")).toHaveCount(1);
+  expect(await seen()).toEqual([]);
+  // With reduced motion, a new answer changes its size at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await composer.fill("stream it");
+  await composer.press("Control+Enter");
+  await expect(page.locator(".msg:has(.working)")).toContainText("Streaming the words of this answer");
+  await page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" })
+    .click();
+  await expect(ended.locator(".answer-actions")).toHaveCount(2);
+  expect(await seen()).toEqual([]);
+});
+
 test("a send glides the chat down to the new bubble, and the bubble lands above the box", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await logIn(page);

@@ -437,7 +437,7 @@ The root `AGENTS.md` says "is the web link to the project's own list in the task
    - List each `.secrets` file of the vault by its path. Never open or decrypt a secret file: judge by its name and by the note beside it. Name the ones that look like question 2, such as `Wi-Fi.secrets` or `Card.secrets`.
    - Delete a `.secrets` file only when the person names it in the answer. The person must also say that all of its content is now in the password manager. Then write in the note of its item where the secret is now. Name each deleted file in the final review.
    - Keep each other `.secrets` file as it is.
-   - Ask where the master password and the recovery kit of the password manager are. They may be only inside the manager. Then tell the person to keep them on paper, and in `Recovery kit.secrets` beside the manager's `Item.md`. Also tell the person to keep the vault password on paper with the kit.
+   - Ask where the master password and the recovery kit of the password manager are. They may be only inside the manager. Then tell the person to keep them on paper, and in `Recovery kit.txt.eva-secret` beside the manager's `Item.md`. Also tell the person to keep the vault password on paper with the kit.
 4. **Nothing else moves.** A plain `.env` stays as it is. Each other file stays as it is.
 
 ### How to detect a vault that has it
@@ -596,3 +596,31 @@ The root `AGENTS.md` says "Each folder in `Life/` and `Projects/` has its own `A
 2. Each line of `.eva/assistant.md` that item 5 adds or replaces, as one diff. The default is "yes to each", except a line that contradicts a line of the person: then the default is "keep the person's line".
 3. When the apps table of _Personal rules_ names a notes app, which is not "not set": keep sending a list read on the phone many times a week, such as shopping, to that app? The default is "yes": add the line "A list read on the phone many times a week, such as shopping, goes to the notes app." to _Personal rules_.
 4. A file that already exists at `Projects/AGENTS.md`, if any. The default is "merge its lines into the new file".
+
+## v21
+
+- **Version:** 21
+- **Date:** 2026-12-08
+- **Pull request:** https://github.com/guplem/eva/issues/1358
+- **Summary:** Eva names each new encrypted file with the .eva-secret end, such as Passport.pdf.eva-secret. Nobody can turn this end off, you can decrypt the file in Files, and it downloads with its own name. Your existing .secrets files stay as they are.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **The root `AGENTS.md` names `.eva-secret` files in _Where a secret goes_.** Make these three edits, and leave the rest of the file as it is:
+   - In question 1, replace `Recovery kit.secrets` with `Recovery kit.txt.eva-secret`.
+   - In question 3, replace `Licence.secrets` with `Licence.txt.eva-secret`.
+   - In the paragraph under the questions, add the sentence "Name a new secret file with the `.eva-secret` end" of `template/` before "Eva encrypts each secret file."
+2. **`Life/Inventory/AGENTS.md` follows the rule.** Replace the lines "**A secret of the item goes where _Where a secret goes_**" and "**The password manager is an item too.**" with the exact text of `template/`.
+
+   Why: `*.secrets` is a default pattern, and the person can turn it off in Settings. Then a `.secrets` file saves plain. `*.eva-secret` always applies. Only a `.eva-secret` file has **Decrypt** in Files. A download drops only the `.eva-secret` end, so `Passport.pdf.eva-secret` opens as a PDF on the phone.
+
+3. **Nothing moves.** Each existing `.secrets` file stays as it is. The default pattern still encrypts it. To rename one, the person uses **Rename** in Files. Each other file stays as it is.
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "Name a new secret file with the `.eva-secret` end". `Life/Inventory/AGENTS.md` says `Recovery kit.txt.eva-secret`. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that names a `.secrets` file for new secrets. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rule.

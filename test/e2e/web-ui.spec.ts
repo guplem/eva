@@ -2320,7 +2320,7 @@ test("the row of suggested replies fades only an edge with more chips past it (#
   expect((await state()).end).toBe(0);
 });
 
-test("the composer hides the chat behind its suggested replies, and the fade sits above it (#1234)", async ({
+test("the composer veils the chat behind its suggested replies, and the fade sits above it (#1234, #1349)", async ({
   page,
 }) => {
   await logIn(page);
@@ -2338,15 +2338,17 @@ test("the composer hides the chat behind its suggested replies, and the fade sit
       return {
         image: own.backgroundImage,
         colour: own.backgroundColor,
-        fadeImage: fade.backgroundImage,
+        band: own.borderImageSource,
+        fadeImage: fade.borderImageSource,
         fadeBottom: parseFloat(fade.bottom),
         fadeTaps: fade.pointerEvents,
         height: element.getBoundingClientRect().height,
       };
     });
-  // A see-through top would show the last message between the chips.
+  // A border image paints the band past the box. A background of its own would show at the edges of the box again.
   expect(looks.image).toBe("none");
-  expect(looks.colour).not.toMatch(/rgba\(.*, 0\)|transparent/);
+  expect(looks.colour).toMatch(/rgba\(.*, 0\)|transparent/);
+  expect(looks.band).toContain("linear-gradient");
   expect(looks.fadeImage).toContain("linear-gradient");
   // The fade ends at the top edge of the composer, and a tap passes through it to the message.
   expect(looks.fadeBottom).toBeCloseTo(looks.height, 0);

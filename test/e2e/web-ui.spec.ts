@@ -2720,13 +2720,32 @@ test("a message sent while Eva works says that it waits, and the person edits or
   await expect(bubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
   await bubble.getByRole("button", { name: "Cancel" }).click();
   await expect(bubble).toHaveCount(0);
+  // The page forgets it, also after a reload.
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(bubble).toHaveCount(0);
 
+  // Eva can start on a message before the tap arrives: the person hears it, and the message stays.
+  const kept = `Words that Eva keeps (${test.info().project.name})`;
+  await composer.fill(kept);
+  await composer.press("Control+Enter");
+  const keptBubble = page.locator(".msg.me", { hasText: kept });
+  await expect(keptBubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
+  await page.route("**/api/sessions/*/messages/*", (route) => route.fulfill({ json: { withdrawn: false } }));
+  await keptBubble.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("alert")).toContainText("Eva already started on this message");
+  await expect(keptBubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
+  await page.unroute("**/api/sessions/*/messages/*");
+
+  // The label goes once Eva starts on the message.
   await card.getByRole("button", { name: "Deny" }).click();
   await expect(page.locator(".message.answer").first()).toContainText("The person answered: deny");
+  await expect(page.locator(".message.answer", { hasText: kept })).toBeVisible();
+  await expect(keptBubble.locator(".delivery")).toHaveCount(0);
   await waitUntilIdle(page, chatId);
-  // Eva never ran the message.
+  // Eva never ran the taken-back message.
   await page.reload();
-  await expect(page.locator(".message.answer")).toHaveCount(1);
+  await expect(page.locator(".message.answer")).toHaveCount(2);
   await expect(page.locator(".message.user", { hasText: text })).toHaveCount(0);
 });
 

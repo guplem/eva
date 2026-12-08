@@ -289,6 +289,8 @@ function Branch({
   const endedWork = useMemo(() => endedProjectWork(tree.flatMap((chat) => chat.turns)), [tree]);
   // The page's outbox keeps each sent message, also the first one of the New chat page (#945).
   const sent = useOutbox(session.id);
+  // The ids whose take-back request runs now (#1341).
+  const takingBack = useRef(new Set<string>());
   /** The answer whose tasks the dialog shows, or "running" for the tasks of the running turn. */
   const [shownTasks, setShownTasks] = useState<PathStep<SessionRecord> | "running" | null>(null);
   const path = pathOf(session, tree);
@@ -360,9 +362,15 @@ function Branch({
    */
   const takeBack = async (id: string): Promise<string | null> => {
     const entry = sent.find((candidate) => candidate.id === id);
-    if (entry === undefined) return null;
-    if (entry.state === "sent" && !(await api.withdrawMessage(session.id, id)).withdrawn)
-      throw new Error("Eva already started on this message, so it stays.");
+    // A second tap while the first one waits would only hear that the message is gone.
+    if (entry === undefined || takingBack.current.has(id)) return null;
+    takingBack.current.add(id);
+    try {
+      if (entry.state === "sent" && !(await api.withdrawMessage(session.id, id)).withdrawn)
+        throw new Error("Eva already started on this message, so it stays.");
+    } finally {
+      takingBack.current.delete(id);
+    }
     outbox.remove(id);
     return entry.text;
   };
@@ -373,7 +381,8 @@ function Branch({
         .then((text) => {
           if (text === null) return;
           const { text: words, files } = editableMessage(text);
-          unsentTexts.restore(session.id, words);
+          // A message of files only has no words, and an empty restore would put a blank paragraph in the box.
+          if (words.trim() !== "") unsentTexts.restore(session.id, words);
           pendingFiles.offer(session.id, files);
         })
         .catch(showError);

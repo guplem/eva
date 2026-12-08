@@ -1,9 +1,8 @@
 /**
- * Each browser keeps its own theme, density, seed colour, Project eyes, files view, file names and cut of long file names in
- * `localStorage`. A phone and a desktop need different density, so the vault keeps none of them.
+ * Each browser keeps its own theme, seed colour, Project eyes, files view, file names and cut of long file names in
+ * `localStorage`. A phone and a desktop can differ, so the vault keeps none of them.
  */
 export type Theme = "system" | "light" | "dark";
-export type Density = "comfortable" | "compact";
 /** The part of a long file name that gives way to "…" when the name does not fit on one line. */
 export type FileNameCut = "start" | "middle" | "end";
 /** "columns" shows each folder of the path, as a Finder does. "single" shows one folder at a time, as Windows does. */
@@ -13,7 +12,6 @@ export type FileNames = "smart" | "real";
 
 export interface Appearance {
   readonly theme: Theme;
-  readonly density: Density;
   /** The colour that every other colour of the page comes from, as `#rrggbb`. */
   readonly seed: string;
   readonly fileNameCut: FileNameCut;
@@ -56,7 +54,6 @@ export const seedColours: readonly { readonly name: string; readonly hex: string
 const storageKey = "eva.appearance";
 const defaultAppearance: Appearance = {
   theme: "system",
-  density: "comfortable",
   seed: defaultSeed,
   fileNameCut: "middle",
   filesView: "columns",
@@ -75,7 +72,6 @@ export function readAppearance(): Appearance {
     const cut = stored["fileNameCut"];
     return {
       theme: stored["theme"] === "light" || stored["theme"] === "dark" ? stored["theme"] : defaultAppearance.theme,
-      density: stored["density"] === "compact" ? "compact" : defaultAppearance.density,
       seed: storedColour(stored["seed"], defaultAppearance.seed),
       fileNameCut: cut === "start" || cut === "end" ? cut : defaultAppearance.fileNameCut,
       filesView: stored["filesView"] === "single" ? "single" : defaultAppearance.filesView,
@@ -101,7 +97,6 @@ export function applyAppearance(appearance: Appearance): void {
   const root = document.documentElement;
   if (appearance.theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", appearance.theme);
-  root.setAttribute("data-density", appearance.density);
   root.setAttribute("data-file-name-cut", appearance.fileNameCut);
   root.setAttribute("data-files-view", appearance.filesView);
   for (const [name, value] of Object.entries(seedVariables(appearance.seed))) root.style.setProperty(name, value);

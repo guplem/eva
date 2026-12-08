@@ -4,8 +4,9 @@
  */
 
 .files-page {
-  --files-gap: var(--space-3);
-  --files-gutter: var(--space-6);
+  /* A box that scrolls takes these as padding, so they leave room for --shadow. */
+  --files-gap: 12px;
+  --files-gutter: var(--shadow-side);
   flex: 1;
   min-height: 0;
   overflow-wrap: anywhere;

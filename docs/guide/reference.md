@@ -132,7 +132,7 @@ Change a setting on the web Settings page, or with `eva settings set`. The updat
 - **A device that you allowed** has the same control as the terminal of Eva's computer: it can change every setting and token, apart from the task app command. If you lose a phone, tap "Log out every device" on the Settings page.
 - **The guide:** **Settings > Guide** shows this page, the setup guide, [How Eva works inside](how-eva-works.md) and **What Eva reads**, with a search. **What Eva reads** shows each text of Eva's instructions in full, grouped by when she reads it. A **?** beside a setting or an alert opens the guide at the part that explains it.
 - **The choice of navigation entries** stays in each browser too, so a phone and a computer can differ. See the **Life pages** item under Optional features.
-- **Theme, density and long file names** stay in each browser, so a phone and a computer can differ. A file name that does not fit on one line loses its middle, unless you pick its start or its end in **Settings > Personalize**.
+- **Theme and long file names** stay in each browser, so a phone and a computer can differ. A file name that does not fit on one line loses its middle, unless you pick its start or its end in **Settings > Personalize**.
 
 ### The task app command
 

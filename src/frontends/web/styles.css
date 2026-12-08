@@ -75,6 +75,8 @@
  * The values here are EVE blue, so the page has its colours before the script runs.
  */
 :root {
+  /* One small density, so more fits on a phone and each screen has one set of sizes (#1316). */
+  font-size: 13px;
   --h: 245.1;
   --c: 0.164;
   --l: 0.707;
@@ -130,6 +132,8 @@
   --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
   /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
   --shadow-room: 36px;
+  /* How far beside a card --shadow shows. A box that scrolls needs this padding at its sides. */
+  --shadow-side: 20px;
   /* For a card in a box that scrolls with little padding: it needs about 10 px of room below. */
   --shadow-small: 0 1px 8px oklch(0.4 0.05 var(--h) / 0.14);
   /* A menu floats over cards of the same white, so a faint ring and a close shadow draw its edge. */
@@ -140,8 +144,9 @@
   --main-gradient: radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%);
   --button-glow: 0 6px 18px -6px var(--glow);
   /* Only a button with no padding rule of its own takes it. A rule on the buttons would also
-     replace the padding of each component, such as the tabs, and widen the tab bar (#413). */
-  --button-padding: 6px 12px;
+     replace the padding of each component, such as the tabs, and widen the tab bar (#413).
+     The sides stay wide: a phone button keeps its touch target, so narrow sides make a short label a circle. */
+  --button-padding: 3px 12px;
   --dialog-shadow: 0 30px 60px -20px oklch(0.1 0.03 var(--h) / 0.45);
   /* A ready Send is EVE's pearl shell, not her visor: a black disc read as a hole in the box. */
   --send-fill: radial-gradient(circle at 50% 28%, oklch(1 0 0), oklch(0.93 0.014 var(--h)) 85%);
@@ -158,8 +163,9 @@
   --radius-card: 22px;
   --radius-bubble: 24px;
   --radius-bubble-tail: 8px;
-  --bubble-padding-block: 13px;
-  --bubble-padding-inline: 16px;
+  /* The line height adds about 3 px above and below the text, so the text gets about the same space on each side. */
+  --bubble-padding-block: var(--space-2);
+  --bubble-padding-inline: var(--space-4);
   --radius-composer: 28px;
   --radius-dialog: 28px;
   --radius-sheet: 30px;
@@ -371,19 +377,6 @@ samp {
 .scroll-pill[data-shown] {
   opacity: 1;
   transition-duration: var(--dur-fast);
-}
-
-/* Compact: smaller text and less space, so more fits on a small screen. */
-:root[data-density="compact"] {
-  font-size: 13px;
-  /* The line height adds about 3 px above and below the text, so the text gets about the same space on each side. */
-  --bubble-padding-block: var(--space-2);
-  --bubble-padding-inline: var(--space-4);
-}
-
-:root[data-density="compact"] .list-item {
-  padding-top: 4px;
-  padding-bottom: 4px;
 }
 
 * {
@@ -943,7 +936,7 @@ textarea {
 }
 
 /* A flex child with hidden overflow can shrink to nothing, so a long list would cut each chat.
-   On a phone, the 44 px minimum of a button replaces its content height, so a project card would shrink too. */
+   On a phone, the touch-target minimum of a button replaces its content height, so a project card would shrink too. */
 .sidebar > *,
 .sidebar-list > * {
   flex-shrink: 0;
@@ -980,7 +973,7 @@ textarea {
   width: 100%;
   border: 1px solid transparent;
   background: transparent;
-  padding: 8px 10px;
+  padding: 4px 10px;
   border-radius: var(--radius-input);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2272,10 +2265,10 @@ textarea {
 :root {
   --space-1: 4px;
   --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 14px;
+  --space-6: 18px;
   --space-8: 32px;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -2294,18 +2287,7 @@ textarea {
   /* A thing that comes in starts fast and settles. A thing that leaves starts slow and speeds away. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  /* The smallest side of a phone button, so a finger hits it. */
-  --touch-target: 44px;
-}
-
-:root[data-density="compact"] {
-  --space-3: 8px;
-  --space-4: 12px;
-  --space-5: 14px;
-  --space-6: 18px;
-  /* The sides stay: a phone button keeps its touch target, so narrow sides make a short label a circle. */
-  --button-padding: 3px 12px;
-  /* The person picked compact to fit more on a small screen. 36 px is still far above the 24 px of WCAG 2.2 AA. */
+  /* The smallest side of a phone button, so a finger hits it. 36 px is far above the 24 px of WCAG 2.2 AA. */
   --touch-target: 36px;
 }
 
@@ -2436,7 +2418,7 @@ button.link-button {
 /*
  * The on/off switch of the EVE design (`.tog`): a `<button role="switch">` with `aria-checked`.
  * The knob moves, so the state shows by shape too. The pseudo-elements draw it, so the button
- * can take a finger's 44 px height on a phone. The role in the selector wins over a page's button style.
+ * can take a finger's touch-target height on a phone. The role in the selector wins over a page's button style.
  */
 .toggle[role="switch"] {
   position: relative;

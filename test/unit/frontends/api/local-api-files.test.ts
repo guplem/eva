@@ -277,6 +277,22 @@ describe("web routes", () => {
     expect(drawing.headers.get("content-type")).toBe("application/octet-stream");
   });
 
+  test("files: a chat preview loads a small copy of an image, with the checks of a download (#1345)", async () => {
+    const vault = eva.status().vaultPath ?? "";
+    const icon = readFileSync(join(import.meta.dir, "../../../../src/frontends/web/icons/icon-512.png"));
+    writeFileSync(join(vault, "photo.png"), await new Bun.Image(icon).resize(2000, 2000).png().bytes());
+    const photo = await call(`/api/files/thumbnail?path=${encodeURIComponent("photo.png")}`);
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("content-type")).toBe("image/webp");
+    expect(photo.headers.get("x-content-type-options")).toBe("nosniff");
+    const size = await new Bun.Image(new Uint8Array(await photo.arrayBuffer())).metadata();
+    expect(size).toEqual({ width: 720, height: 720, format: "webp" });
+
+    writeFileSync(join(vault, ".env"), "TOKEN=1\n");
+    expect((await call(`/api/files/thumbnail?path=${encodeURIComponent(".env")}`)).status).toBe(409);
+    expect((await call(`/api/files/thumbnail?path=${encodeURIComponent("../")}`)).status).toBe(404);
+  });
+
   test("files: a download name keeps its accents, an apostrophe and its brackets", async () => {
     writeFileSync(join(eva.status().vaultPath ?? "", "Café 'plan' (1).md"), "# Plan\n");
     const file = await call(`/api/files/download?path=${encodeURIComponent("Café 'plan' (1).md")}`);

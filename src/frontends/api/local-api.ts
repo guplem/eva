@@ -1309,6 +1309,8 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (method === "GET" && url.pathname === "/api/files/download")
     return downloadResponse(eva.downloadFile(url.searchParams.get("path") ?? ""));
+  if (method === "GET" && url.pathname === "/api/files/thumbnail")
+    return downloadResponse(await eva.fileThumbnail(url.searchParams.get("path") ?? ""));
   if (method === "PUT" && url.pathname === "/api/files") {
     const { path, version, text } = vaultFileSchema.parse(await request.json());
     return json(eva.saveFile(path, version, text));

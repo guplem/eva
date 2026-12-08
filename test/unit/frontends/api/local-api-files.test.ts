@@ -285,6 +285,8 @@ describe("web routes", () => {
     expect(photo.status).toBe(200);
     expect(photo.headers.get("content-type")).toBe("image/webp");
     expect(photo.headers.get("x-content-type-options")).toBe("nosniff");
+    // A chat that opens again shows its previews from the browser cache, with no new download.
+    expect(photo.headers.get("cache-control")).toBe("private, max-age=3600");
     const size = await new Bun.Image(new Uint8Array(await photo.arrayBuffer())).metadata();
     expect(size).toEqual({ width: 720, height: 720, format: "webp" });
 

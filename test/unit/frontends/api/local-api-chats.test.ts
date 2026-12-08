@@ -92,6 +92,34 @@ describe("routes", () => {
     expect((await json<{ tasks: unknown[] }>(await call("/api/tasks"))).tasks).toEqual([]);
   });
 
+  test("a message that waits behind a running turn can be taken back (#1341)", async () => {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    setTurnScript(async function* (request) {
+      await released;
+      yield* FakeEngine.answer(request, "done");
+    });
+    const session = await json<{ id: string }>(
+      await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
+    );
+    const turn = eva.sessions.send(session.id, "go");
+    try {
+      const deadline = Date.now() + 5_000;
+      while (!eva.sessions.isTurnRunning(session.id) && Date.now() < deadline) await Bun.sleep(5);
+      await call(`/api/sessions/${session.id}/messages`, { method: "POST", body: { text: "Later", id: "page-1" } });
+      const taken = await call(`/api/sessions/${session.id}/messages/page-1`, { method: "DELETE" });
+      expect(await taken.json()).toEqual({ withdrawn: true });
+      const again = await call(`/api/sessions/${session.id}/messages/page-1`, { method: "DELETE" });
+      expect(await again.json()).toEqual({ withdrawn: false });
+    } finally {
+      release();
+      await turn;
+    }
+    expect(eva.sessions.get(session.id).turns.map((stored) => stored.userText)).toEqual(["go"]);
+  });
+
   test("serves the steps of a running turn, for a page that missed their events", async () => {
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {

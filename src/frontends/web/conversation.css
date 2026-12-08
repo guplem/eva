@@ -1415,7 +1415,7 @@ button.ghost .icon {
 .composer.send-morph-holder {
   margin: 0;
   padding: 0;
-  background: none;
+  border-image: none;
 }
 
 .composer.send-morph-holder::before {

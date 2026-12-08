@@ -4629,6 +4629,14 @@ test('Settings: a "?" opens the guide at the part that explains the card, and Ba
   await expect(page.getByRole("heading", { name: "Connect Telegram (optional)", level: 2 })).toBeInViewport();
 });
 
+test('Notifications: the "?" opens the guide at its heading, though Settings still loads (#1326)', async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/notifications");
+  await page.getByRole("link", { name: /^Help: Problems and alerts$/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eva reference");
+  await expect(page.getByRole("heading", { name: "Problems and alerts", level: 2 })).toBeInViewport();
+});
+
 test("Settings: Development links to a GitHub report and opens the design reference", async ({ page }) => {
   await logIn(page);
   await openSettings(page, "Development");

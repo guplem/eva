@@ -135,6 +135,9 @@ export function SettingsView({
       reveal(card);
       return;
     }
+    // The page shows its cards and the guide's doc only after the settings load, so wait for them.
+    // Otherwise a link from outside Settings, such as a "?" of the notification center, finds no heading (#1326).
+    if (settings === null) return;
     // An old link to a heading that a doc renamed still opens the doc, at its top.
     if (heading !== null) {
       show();
@@ -143,7 +146,6 @@ export function SettingsView({
     }
     // The card comes with the settings, or later with its own data, such as Widget layout after the widget
     // list (issue 1002). Wait for it to show, then scroll to it.
-    if (settings === null) return;
     return waitForElement(id, reveal);
   }, [route, settings]);
 

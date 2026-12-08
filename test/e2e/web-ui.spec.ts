@@ -2706,14 +2706,21 @@ test("a message sent while Eva works says that it waits, and the person edits or
   await expect(card).toBeVisible();
   const text = `Words that wait in line (${test.info().project.name})`;
   await composer.fill(text);
+  await page
+    .locator(".composer input[type=file]:not([accept])")
+    .setInputFiles([{ name: "plan.txt", mimeType: "text/plain", buffer: Buffer.from("The plan.") }]);
+  const attached = page.getByRole("list", { name: "Attached files" }).getByRole("listitem");
+  await expect(attached).toHaveCount(1);
   await composer.press("Control+Enter");
   const bubble = page.locator(".msg.me", { hasText: text });
   await expect(bubble.locator(".delivery")).toContainText("Waiting for Eva to finish");
 
-  // Edit gives the words back to the box.
+  // Edit gives the words and the file back to the box.
   await bubble.getByRole("button", { name: "Edit" }).click();
   await expect(bubble).toHaveCount(0);
   await expect(composer).toHaveValue(text);
+  await expect(attached).toHaveCount(1);
+  await expect(attached).toContainText("plan");
 
   // Cancel takes the message back for good.
   await composer.press("Control+Enter");

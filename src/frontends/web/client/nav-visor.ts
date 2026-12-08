@@ -6,9 +6,7 @@ export interface NavVisorInput {
   readonly isConnected: boolean;
   /** The approvals that wait, of any chat. */
   readonly approvals: number;
-  /** The open problems, read or not. */
-  readonly problems: number;
-  /** The open problems that the person did not mark as read. */
+  /** The open problems that need the person: not snoozed, not dismissed. */
   readonly unreadProblems: number;
   /** The running turns of Assistant mode chats. */
   readonly assistantTurns: number;
@@ -29,6 +27,8 @@ export interface NavVisorState {
    * why it looks as it does (#1178). Null at rest: the greeting then keeps its own line.
    */
   readonly line: string | null;
+  /** The page that the line opens, so the person sees what it means (#1315). Null: the line is plain text. */
+  readonly link: "notifications" | null;
 }
 
 function count(amount: number, one: string, many: string): string {
@@ -36,31 +36,30 @@ function count(amount: number, one: string, many: string): string {
 }
 
 /**
- * The one main thing that goes on, so the visor never mixes two states. A state that needs
- * the person comes before work that runs by itself.
+ * The one main thing that goes on, so the visor never mixes two states. A state that needs the
+ * person comes before work that runs by itself. A snoozed or dismissed problem changes nothing
+ * here: the person chose to wait, so the face does not ask again (#1315).
  */
 export function navVisorState(input: NavVisorInput): NavVisorState {
   if (!input.isConnected) {
-    return { face: stateFaces.offline, words: "Eva does not answer", line: "I do not answer right now." };
+    return {
+      face: stateFaces.offline,
+      words: "Eva does not answer",
+      line: "I do not answer right now.",
+      link: "notifications",
+    };
   }
   if (input.approvals > 0) {
     const words = `${count(input.approvals, "approval waits", "approvals wait")} for you`;
-    return { face: stateFaces.asksPermission, words, line: `${words}.` };
+    return { face: stateFaces.asksPermission, words, line: `${words}.`, link: null };
   }
   if (input.unreadProblems > 0) {
     const words = count(input.unreadProblems, "problem needs you", "problems need you");
-    return { face: stateFaces.broken, words, line: `${words}.` };
-  }
-  // A read problem is still open, so the face stays, but nothing new waits.
-  if (input.problems > 0) {
-    return {
-      face: stateFaces.broken,
-      words: count(input.problems, "open problem", "open problems"),
-      line: `${count(input.problems, "problem is", "problems are")} still open.`,
-    };
+    return { face: stateFaces.broken, words, line: `${words}.`, link: "notifications" };
   }
   if (input.chatBlocked) {
-    return { face: stateFaces.notSetUp, words: "A setup step stops the chats", line: "A setup step stops the chats." };
+    const words = "A setup step stops the chats";
+    return { face: stateFaces.notSetUp, words, line: `${words}.`, link: null };
   }
   const turns = input.assistantTurns + input.projectTurns;
   if (turns > 0) {
@@ -69,9 +68,10 @@ export function navVisorState(input: NavVisorInput): NavVisorState {
       face: input.projectTurns > 0 ? stateFaces.projectWork : stateFaces.thinking,
       words: `Eva works on ${chats}`,
       line: `I am working on ${chats}.`,
+      link: null,
     };
   }
-  return { face: stateFaces.idle, words: "Eva is online, and nothing runs", line: null };
+  return { face: stateFaces.idle, words: "Eva is online, and nothing runs", line: null, link: null };
 }
 
 export interface VisorSignalInput {

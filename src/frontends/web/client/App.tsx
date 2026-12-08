@@ -59,14 +59,20 @@ import {
 } from "./navigation.ts";
 import { NotificationCenter } from "./NotificationCenter.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { withPendingReads } from "./notification-center.ts";
+import { snoozeEnd, updateEntries, withPendingReads } from "./notification-center.ts";
 import { useIsPhone } from "./ChatHeader.tsx";
 import { NewDeviceDialog } from "./NewDeviceDialog.tsx";
 import { NoteConflicts } from "./NoteConflicts.tsx";
 import { browserPage, reloadIfStale } from "./page-freshness.ts";
 import { noticeReconnect } from "./widget-frames.ts";
 import { isLongHide } from "./event-stream.ts";
-import { problemSettingsRoute, shownProblems, withPendingHides, type ProblemAction } from "./problem-actions.ts";
+import {
+  problemSettingsRoute,
+  shownProblems,
+  withPendingMarks,
+  type PendingMark,
+  type ProblemAction,
+} from "./problem-actions.ts";
 import { ProjectView } from "./ProjectView.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { SettingsView } from "./SettingsView.tsx";
@@ -136,15 +142,15 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   );
   const [isConnected, setIsConnected] = useState(true);
   const [problems, setProblems] = useState<EvaStatus["problemDetails"]>([]);
-  /** The hides that this page sent and Eva has not answered yet. */
-  const pendingHides = useRef<ReadonlySet<string>>(new Set());
-  /** The count of hides and reads that Eva answered: a read that started before an answer is older than it. */
+  /** The dismisses, snoozes and bring backs that this page sent and Eva has not answered yet (#1315). */
+  const pendingMarks = useRef<ReadonlyMap<string, PendingMark>>(new Map());
+  /** The count of marks and reads that Eva answered: a read that started before an answer is older than it. */
   const hideAnswers = useRef(0);
   /** The history reads that this page sent and Eva has not answered yet. */
   const pendingReads = useRef<ReadonlySet<number>>(new Set());
   const pendingAll = useRef(false);
   const showProblems = useCallback((list: EvaStatus["problemDetails"]): void => {
-    setProblems(withPendingHides(list, pendingHides.current));
+    setProblems(withPendingMarks(list, pendingMarks.current));
   }, []);
   const [syncState, setSyncState] = useState<VaultSyncState | null>(null);
   const [conflictsOpen, setConflictsOpen] = useState(false);
@@ -152,17 +158,25 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const [setupMissing, setSetupMissing] = useState(0);
   // The notification center (#566): the history, and the setup steps that are left.
   const [notifications, setNotifications] = useState<readonly HistoryEntry[]>([]);
+  /** A dismiss or a snooze reads the problem's entries, as Eva does. */
+  const pendingReadState = useCallback(
+    () => ({
+      seqs: pendingReads.current,
+      keys: new Set([...pendingMarks.current].filter(([, mark]) => mark.hidden).map(([key]) => key)),
+      all: pendingAll.current,
+    }),
+    [],
+  );
   // The page keeps each read that Eva has not answered, so an older poll answer does not undo it.
-  const showEntries = useCallback((entries: readonly HistoryEntry[]): void => {
-    setNotifications(
-      withPendingReads(entries, { seqs: pendingReads.current, keys: pendingHides.current, all: pendingAll.current }),
-    );
-  }, []);
+  const showEntries = useCallback(
+    (entries: readonly HistoryEntry[]): void => {
+      setNotifications(withPendingReads(entries, pendingReadState()));
+    },
+    [pendingReadState],
+  );
   /** Applies the reads that wait to the newest list, not to the one of the last render. */
   const showPendingReads = (): void => {
-    setNotifications((current) =>
-      withPendingReads(current, { seqs: pendingReads.current, keys: pendingHides.current, all: pendingAll.current }),
-    );
+    setNotifications((current) => withPendingReads(current, pendingReadState()));
   };
   const [steps, setSteps] = useState<readonly ProgressStep[]>([]);
   const [chatBlocker, setChatBlocker] = useState<ChatBlocker | null>(null);
@@ -658,17 +672,23 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     // Settings opens on the card that fixes the problem, as a search result does (#799).
     else goTo(settingsHash(problemSettingsRoute(key)));
   };
-  const hideProblem = (key: string): void => {
-    // The notice goes at once; the answer brings the true list.
-    pendingHides.current = new Set([...pendingHides.current, key]);
-    setProblems((current) => withPendingHides(current, pendingHides.current));
+  /**
+   * Sends a dismiss, a snooze or a bring back (#1315). The problem moves at once; the answer brings
+   * the true list.
+   */
+  const markProblem = (key: string, mark: PendingMark, send: () => Promise<EvaStatus>): void => {
+    pendingMarks.current = new Map([...pendingMarks.current, [key, mark]]);
+    setProblems((current) => withPendingMarks(current, pendingMarks.current));
     const settle = (): void => {
-      pendingHides.current = new Set([...pendingHides.current].filter((pending) => pending !== key));
+      const left = new Map(pendingMarks.current);
+      // A later tap on the same problem, such as Bring back right after a snooze, keeps its own mark.
+      if (left.get(key) === mark) left.delete(key);
+      pendingMarks.current = left;
       hideAnswers.current += 1;
     };
     // Eva marks the problem's history entries as read too.
     showPendingReads();
-    api.hideProblem(key).then(
+    send().then(
       (status) => {
         settle();
         showProblems(status.problemDetails);
@@ -680,6 +700,16 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
         void refreshProblems();
       },
     );
+  };
+  const dismissProblem = (key: string): void => {
+    markProblem(key, { hidden: true }, () => api.hideProblem(key));
+  };
+  const snoozeProblem = (key: string): void => {
+    const until = snoozeEnd(new Date());
+    markProblem(key, { hidden: true, snoozedUntil: until }, () => api.snoozeProblem(key, until));
+  };
+  const bringBackProblem = (key: string): void => {
+    markProblem(key, { hidden: false }, () => api.showProblem(key));
   };
   const readEntries = (seqs: readonly number[]): void => {
     pendingReads.current = new Set([...pendingReads.current, ...seqs]);
@@ -701,22 +731,17 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     );
   };
   const readAll = (): void => {
-    // "All" hides each open problem too, so the hides wait as one hide does.
-    const keys = problems.map((problem) => problem.key);
+    // A read is no fix, so the open problems stay as they are (#1315).
     pendingAll.current = true;
-    pendingHides.current = new Set([...pendingHides.current, ...keys]);
-    setProblems((current) => withPendingHides(current, pendingHides.current));
     showPendingReads();
     const settle = (): void => {
       pendingAll.current = false;
-      pendingHides.current = new Set([...pendingHides.current].filter((key) => !keys.includes(key)));
       hideAnswers.current += 1;
     };
     api.markNotificationsRead({ all: true }).then(
       (view) => {
         settle();
         showEntries(view.entries);
-        void refreshProblems();
       },
       (caught: unknown) => {
         settle();
@@ -726,6 +751,9 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     );
   };
   const unreadProblems = shownProblems(problems);
+  const unreadUpdates = updateEntries(notifications, new Set(problems.map((problem) => problem.key))).filter(
+    (entry) => !entry.read,
+  ).length;
   const unread = unreadChats(sessions, readChats);
   const unreadError = unreadProblems.some((problem) => problem.level === "error");
   const unreadAssistantChats = unread.filter((chat) => chat.mode === "assistant").length;
@@ -735,7 +763,8 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const signalInput = {
     unreadProblems: unreadProblems.length,
     unreadError,
-    news: setupMissing > 0 || notifications.some((entry) => !entry.read),
+    // An open problem has its own count, so only an unread update makes the dot (#1315).
+    news: setupMissing > 0 || unreadUpdates > 0,
     offline: !isConnected,
     centerOpen: screen === notificationCenter,
   };
@@ -750,7 +779,6 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const visorInput = {
     isConnected,
     approvals: approvals.length,
-    problems: problems.length,
     unreadProblems: unreadProblems.length,
     assistantTurns: runningTurns.assistant,
     projectTurns: runningTurns.project,
@@ -842,7 +870,9 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
             steps={steps}
             syncStatus={syncState?.status ?? "ok"}
             onAction={runProblemAction}
-            onReadProblem={hideProblem}
+            onDismissProblem={dismissProblem}
+            onSnoozeProblem={snoozeProblem}
+            onBringBackProblem={bringBackProblem}
             onReadEntries={readEntries}
             onReadAll={readAll}
             onOpenStep={(step) => (window.location.hash = settingsHash({ section: "setup", item: step.key }))}

@@ -651,13 +651,19 @@ export const api = {
     request("POST", "/api/vault/conflicts", { path, choice }),
   computers: (): Promise<ComputerSummary[]> => request("GET", "/api/computers"),
   becomeHub: (): Promise<EvaStatus> => request("POST", "/api/hub", {}),
-  /** Hides the notice of an open problem, and answers with the new status. */
+  /** Dismisses an open problem, and answers with the new status. */
   hideProblem: (key: string): Promise<EvaStatus> =>
     request("POST", "/api/problems/hide", { key }, { limit: quickRead }),
+  /** Hides an open problem until a time (#1315). An older Eva ignores the time: the problem is dismissed. */
+  snoozeProblem: (key: string, until: string): Promise<EvaStatus> =>
+    request("POST", "/api/problems/hide", { key, until }, { limit: quickRead }),
+  /** Brings back a snoozed or dismissed problem (#1315). */
+  showProblem: (key: string): Promise<EvaStatus> =>
+    request("POST", "/api/problems/show", { key }, { limit: quickRead }),
   /** The notification history, oldest first. An older Eva answers 404. */
   notifications: (): Promise<NotificationsView> =>
     request("GET", "/api/notifications", undefined, { limit: quickRead }),
-  /** "all" also hides every open problem. */
+  /** "all" reads every entry. A newer Eva leaves the open problems as they are (#1315). */
   markNotificationsRead: (choice: { seqs: readonly number[] } | { all: true }): Promise<NotificationsView> =>
     request("POST", "/api/notifications/read", choice, { limit: quickRead }),
   startClaudeLogin: (): Promise<{ url: string }> => request("POST", "/api/engines/claude-code/login", {}),

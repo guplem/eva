@@ -17,7 +17,14 @@ import {
 import { api, type ChatBlocker } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./icons.tsx";
-import { factQuestion, greetingView, setupBlock, suggestions, type FactQuestion } from "./new-chat.ts";
+import {
+  factQuestion,
+  greetingView,
+  setupBlock,
+  suggestions,
+  type FactQuestion,
+  type GreetingView,
+} from "./new-chat.ts";
 import { fillSuggestion } from "./new-chat-text.ts";
 import type { NavVisorState } from "./nav-visor.ts";
 import { usePersonalFacts, useSpecialDay } from "./FestiveDay.tsx";
@@ -57,14 +64,22 @@ export function NewChatGreeting({
 
   const view = greetingView(new Date().getHours(), day, status);
   if (widgets !== undefined && widgets.frames.length > 0)
-    return <DayPanel face={view.face} festive={view.festive} title={view.title} line={view.line} widgets={widgets} />;
+    return (
+      <DayPanel
+        face={view.face}
+        festive={view.festive}
+        title={view.title}
+        line={<GreetingLine line={view.line} link={view.link} />}
+        widgets={widgets}
+      />
+    );
   return (
     <div className="new-chat">
       <Visor size={128} face={view.face} festive={view.festive} followPointer={view.face === stateFaces.greeting} />
       <div>
         {/* The chat's title is the page's h1. */}
         <h2>{view.title}</h2>
-        <p>{view.line}</p>
+        <GreetingLine line={view.line} link={view.link} />
       </div>
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
       <ChatSuggestions draftKey={draftKey} summary={summary} />
@@ -184,7 +199,8 @@ function DayPanel({
   readonly face: Face;
   readonly festive: SpecialDayId | null;
   readonly title: string;
-  readonly line: string;
+  /** A plain line, or a `GreetingLine` with its link. */
+  readonly line: ReactNode;
   readonly widgets: WidgetFrames;
   /** An action of the row, such as the button to a missing setup step. */
   readonly children?: ReactNode;
@@ -199,7 +215,7 @@ function DayPanel({
             <div className="day-greeting-text">
               {/* The chat's title is the page's h1. */}
               <h2>{title}</h2>
-              <p>{line}</p>
+              {typeof line === "string" ? <p>{line}</p> : line}
             </div>
             {children}
           </>
@@ -273,5 +289,21 @@ function FactQuestionCard({
         </Dialog>
       )}
     </>
+  );
+}
+
+/**
+ * The line under the greeting. A line about a problem, or about Eva offline, opens the notification
+ * center, so the person sees what it means and what to do (#1315).
+ */
+function GreetingLine({ line, link }: { readonly line: string; readonly link: GreetingView["link"] }): ReactElement {
+  if (link === null) return <p>{line}</p>;
+  return (
+    <p>
+      <button className="greeting-link" onClick={() => goTo(`#/${link}`)}>
+        {line}
+        <Icon name="back" className="flip" />
+      </button>
+    </p>
   );
 }

@@ -22,6 +22,8 @@ export interface GreetingView {
   readonly festive: SpecialDayId | null;
   readonly title: string;
   readonly line: string;
+  /** The page that a tap on the line opens. Null: the line is plain text. */
+  readonly link: NavVisorState["link"];
 }
 
 /**
@@ -31,16 +33,17 @@ export interface GreetingView {
 export function greetingView(
   hour: number,
   day: SpecialDay | null,
-  status: Pick<NavVisorState, "face" | "line"> | undefined,
+  status: Pick<NavVisorState, "face" | "line" | "link"> | undefined,
 ): GreetingView {
   if (status !== undefined && status.line !== null) {
-    return { face: status.face, festive: null, title: greeting(hour), line: status.line };
+    return { face: status.face, festive: null, title: greeting(hour), line: status.line, link: status.link };
   }
   return {
     face: stateFaces.greeting,
     festive: day?.id ?? null,
     title: day?.greeting ?? greeting(hour),
     line: day?.line ?? "How can I help today?",
+    link: null,
   };
 }
 

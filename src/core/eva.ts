@@ -1334,6 +1334,8 @@ export class Eva {
    * ask for, and cleans up old files once a day.
    */
   async backgroundTick(): Promise<void> {
+    // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
+    this.alerts.wakeSnoozed();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;
     try {
@@ -1725,7 +1727,7 @@ export class Eva {
   }
 
   /**
-   * The person marked an open problem as read. It stays listed, but the visor stops counting it,
+   * The person dismissed an open problem. It stays listed, but the visor stops counting it,
    * until it rises to an error or clears. False when no such problem is open.
    */
   hideProblem(key: string): boolean {
@@ -1739,18 +1741,28 @@ export class Eva {
     return this.alerts.hide(key);
   }
 
+  /**
+   * The person snoozed an open problem until a time, such as tomorrow morning (#1315). Unlike a
+   * dismiss, a snooze closes no notice: the notice comes back at that time.
+   */
+  snoozeProblem(key: string, until: string): "snoozed" | "not_open" | "past_time" {
+    return this.alerts.snooze(key, until);
+  }
+
+  /** The person brought back a snoozed or dismissed problem (#1315). */
+  showProblem(key: string): boolean {
+    return this.alerts.show(key);
+  }
+
   /** The notification history, oldest first. */
   notifications(): NotificationsView {
     return { entries: this.alerts.historyEntries() };
   }
 
-  /** "all" also hides every open problem: the center calls a hidden problem read. */
+  /** A read is no fix, so "all" leaves the open problems as they are (#1315). */
   markNotificationsRead(choice: { readonly seqs: readonly number[] } | { readonly all: true }): NotificationsView {
-    if ("all" in choice) {
-      this.readVaultStructureWarning();
-      for (const { key } of this.alerts.openAlerts()) if (this.plainHistory.read(key)) this.alerts.dismiss(key);
-      this.alerts.markAllRead();
-    } else this.alerts.markRead(choice.seqs);
+    if ("all" in choice) this.alerts.markAllRead();
+    else this.alerts.markRead(choice.seqs);
     return this.notifications();
   }
 
@@ -3455,7 +3467,11 @@ export class Eva {
       // The hub warns about the vault structure itself, so a relay of it would come twice (#801).
       .filter((alert) => alert.key !== vaultStructureKey)
       // The hub sends the reminders, so it must know which notice the person hid here.
-      .map((alert) => (this.alerts.isHidden(alert.key) ? { ...alert, hidden: true as const } : alert));
+      .map((alert) => {
+        if (!this.alerts.isHidden(alert.key)) return alert;
+        const hiddenUntil = this.alerts.snoozedUntil(alert.key);
+        return { ...alert, hidden: true as const, ...(hiddenUntil === undefined ? {} : { hiddenUntil }) };
+      });
     const now = this.options.now();
     const written = writeMachineReport(vaultPath, { machine: this.machine, version: evaVersion, problems }, now);
     if (written === "no_vault") return;
@@ -3480,7 +3496,12 @@ export class Eva {
         const key = `machine:${report.machine}:${problem.key}`;
         keys.add(key);
         // The person hid it on that machine, so the hub sends no alert for it either.
-        if (problem.hidden === true) this.alerts.markHidden(key, problem.level);
+        this.alerts.relayMark(
+          key,
+          problem.hidden === true
+            ? { level: problem.level, ...(problem.hiddenUntil === undefined ? {} : { until: problem.hiddenUntil }) }
+            : null,
+        );
         this.alerts.report(
           key,
           relayedProblem(report.machine, this.machine, machineReportFile(report.machine), problem, ageMs),

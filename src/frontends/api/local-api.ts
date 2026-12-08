@@ -183,6 +183,8 @@ const approvalAnswerSchema = z.object({
     .optional(),
 });
 const problemKeySchema = z.object({ key: z.string().min(1) });
+/** With `until`, a snooze until that time (#1315). Without it, a dismiss. */
+const problemHideSchema = problemKeySchema.extend({ until: z.iso.datetime().optional() });
 const notificationsReadSchema = z.union([
   z.object({ seqs: z.array(z.number().int()).max(1000) }),
   z.object({ all: z.literal(true) }),
@@ -1388,8 +1390,16 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     return json({ label });
   }
   if (method === "POST" && url.pathname === "/api/problems/hide") {
+    const { key, until } = problemHideSchema.parse(await request.json());
     // The problem can clear between the page's poll and the tap.
-    if (!eva.hideProblem(problemKeySchema.parse(await request.json()).key))
+    const result = until === undefined ? (eva.hideProblem(key) ? "hidden" : "not_open") : eva.snoozeProblem(key, until);
+    if (result === "not_open") return json({ error: "This problem is not open anymore." }, 404);
+    // A snooze time in the past comes from a wrong clock on the device.
+    if (result === "past_time") return json({ error: "This time has passed. Check the clock of this device." }, 400);
+    return json(eva.status());
+  }
+  if (method === "POST" && url.pathname === "/api/problems/show") {
+    if (!eva.showProblem(problemKeySchema.parse(await request.json()).key))
       return json({ error: "This problem is not open anymore." }, 404);
     return json(eva.status());
   }

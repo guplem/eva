@@ -9,7 +9,7 @@ import type { Eva } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { templateParts } from "../../../src/core/vault/vault-template.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
-import { useEvaTestbed, home, sandbox, start, syncOff, vault, waitFor } from "../../support/eva-testbed.ts";
+import { useEvaTestbed, clock, home, sandbox, start, syncOff, vault, waitFor } from "../../support/eva-testbed.ts";
 
 useEvaTestbed();
 
@@ -80,14 +80,24 @@ describe("vault structure (#773)", () => {
     expect(structureWarnings(again)).toEqual([]);
   });
 
-  test("marking all as read reads the warning too (#801)", () => {
+  test("marking all as read reads the warning's entry, and the warning stays until a dismiss (#1315)", () => {
     const instance = start(new FakeEngine());
     instance.reportStartMigrations(startMigrations);
     instance.markNotificationsRead({ all: true });
-    expect(structureWarnings(instance)).toEqual([]);
-    const again = start(new FakeEngine());
+    expect(structureWarnings(instance)).toMatchObject([{ level: "warn", hidden: false }]);
+    expect(instance.notifications().entries.every((entry) => entry.read)).toBe(true);
+  });
+
+  test("a snooze hides the warning but does not close it, so it comes back after a restart (#1315)", () => {
+    const engine = new FakeEngine();
+    const instance = start(engine);
+    instance.reportStartMigrations(startMigrations);
+    const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
+    expect(instance.snoozeProblem("vault_structure", until)).toBe("snoozed");
+    expect(structureWarnings(instance)).toMatchObject([{ hidden: true }]);
+    const again = start(engine);
     again.reportStartMigrations(startMigrations);
-    expect(structureWarnings(again)).toEqual([]);
+    expect(structureWarnings(again)).toMatchObject([{ level: "warn" }]);
   });
 
   test("the warning clears when the vault reaches the newest structure, with no resolved alert (#801)", async () => {

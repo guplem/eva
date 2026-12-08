@@ -154,6 +154,101 @@ describe("machine reports (#126)", () => {
     expect(alerts.map((alert) => alert.level)).toEqual(["warn"]);
   });
 
+  test("a satellite's report carries the end of a snooze, and the hub's mark ends with it (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("other-pc"));
+    const satellite = start(new FakeEngine(), { machineName: "example-pc" });
+    satellite.reportProblem("update", { level: "warn", message: "No update check.", resolvedMessage: "Ok." });
+    const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
+    satellite.snoozeProblem("update", until);
+    await satellite.syncVault();
+    expect((readReport("example-pc") as { problems: unknown[] }).problems[0]).toMatchObject({
+      hidden: true,
+      hiddenUntil: until,
+    });
+  });
+
+  test("the hub copies a snooze of another machine, and forgets the mark when that machine drops it (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true, hiddenUntil: until }]));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    const alerts = collectAlerts(instance);
+    await instance.syncVault();
+    expect(alerts).toEqual([]);
+    expect(instance.status().problemDetails[0]).toMatchObject({ hidden: true, snoozedUntil: until });
+    // The person brought it back on the laptop.
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
+    await instance.syncVault();
+    expect(instance.status().problemDetails[0]?.hidden).toBe(false);
+  });
+
+  test("a dismiss on the hub stays, though the other machine never hid the problem (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    await instance.syncVault();
+    instance.hideProblem("machine:laptop:vault_ahead");
+    await instance.syncVault();
+    expect(instance.status().problemDetails[0]?.hidden).toBe(true);
+  });
+
+  test("a bring back on the hub stays, though the other machine still hides the problem (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    await instance.syncVault();
+    expect(instance.showProblem("machine:laptop:vault_ahead")).toBe(true);
+    await instance.syncVault();
+    expect(instance.status().problemDetails[0]?.hidden).toBe(false);
+  });
+
+  test("a snooze on the hub stays, though the other machine still hides the problem (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    await instance.syncVault();
+    const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
+    expect(instance.snoozeProblem("machine:laptop:vault_ahead", until)).toBe("snoozed");
+    await instance.syncVault();
+    expect(instance.status().problemDetails[0]?.snoozedUntil).toBe(until);
+  });
+
+  test("a bring back on the other machine while the hub was off shows the problem again (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
+    const first = start(new FakeEngine(), { machineName: "example-pc" });
+    await first.syncVault();
+    first.stop();
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
+    const second = start(new FakeEngine(), { machineName: "example-pc" });
+    await second.syncVault();
+    expect(second.status().problemDetails[0]?.hidden).toBe(false);
+  });
+
+  test("a dismiss on the hub stays across a restart, though the other machine never hid the problem (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
+    const first = start(new FakeEngine(), { machineName: "example-pc" });
+    await first.syncVault();
+    first.hideProblem("machine:laptop:vault_ahead");
+    first.stop();
+    const second = start(new FakeEngine(), { machineName: "example-pc" });
+    await second.syncVault();
+    expect(second.status().problemDetails[0]?.hidden).toBe(true);
+  });
+
+  test("a problem that the other machine hid hides again on the hub after it cleared and came back (#1315)", async () => {
+    sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    await instance.syncVault();
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([]));
+    await instance.syncVault();
+    sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
+    await instance.syncVault();
+    expect(instance.status().problemDetails[0]?.hidden).toBe(true);
+  });
+
   test("the hub says how old a report is once it is more than a day old (#542)", async () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(

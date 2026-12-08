@@ -6,7 +6,7 @@ import {
   problemAction,
   problemSettingsRoute,
   shownProblems,
-  withPendingHides,
+  withPendingMarks,
 } from "../../../../../src/frontends/web/client/problem-actions.ts";
 import {
   searchEntries,
@@ -126,15 +126,25 @@ describe("shownProblems", () => {
   });
 });
 
-describe("withPendingHides", () => {
-  test("marks a problem whose hide Eva has not answered yet, and leaves the others", () => {
+describe("withPendingMarks", () => {
+  test("shows each dismiss, snooze and bring back that Eva has not answered yet, and leaves the others", () => {
+    const until = "2026-10-26T09:00:00.000Z";
     const problems = [
       { key: "update", hidden: false },
       { key: "vault_sync", hidden: false },
+      { key: "telegram_poll", hidden: true, snoozedUntil: until },
+      { key: "schedule:a", hidden: false },
     ];
-    expect(withPendingHides(problems, new Set(["update"]))).toEqual([
+    const pending = new Map([
+      ["update", { hidden: true }],
+      ["vault_sync", { hidden: true, snoozedUntil: until }],
+      ["telegram_poll", { hidden: false }],
+    ]);
+    expect(withPendingMarks(problems, pending)).toEqual([
       { key: "update", hidden: true },
-      { key: "vault_sync", hidden: false },
+      { key: "vault_sync", hidden: true, snoozedUntil: until },
+      { key: "telegram_poll", hidden: false },
+      { key: "schedule:a", hidden: false },
     ]);
   });
 });

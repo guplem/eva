@@ -393,7 +393,33 @@ describe("Eva alerts", () => {
     ]);
     const all = second.markNotificationsRead({ all: true });
     expect(all.entries.every((entry) => entry.read)).toBe(true);
-    expect(second.status().problemDetails[0]?.hidden).toBe(true);
+    // A read is no fix: the open problem still needs the person (#1315).
+    expect(second.status().problemDetails[0]?.hidden).toBe(false);
+  });
+
+  test("a snoozed problem shows again at its time, and Eva sends its alert again (#1315)", async () => {
+    const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
+    const instance = start(new FakeEngine());
+    const alerts = collectAlerts(instance);
+    instance.reportProblem("telegram_poll", problem);
+    const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
+    expect(instance.snoozeProblem("telegram_poll", until)).toBe("snoozed");
+    expect(instance.status().problemDetails[0]).toMatchObject({ hidden: true, snoozedUntil: until });
+    expect(instance.snoozeProblem("vault_sync", until)).toBe("not_open");
+    setClock(new Date(clock.getTime() + 2 * 60 * 60_000));
+    await instance.backgroundTick();
+    expect(instance.status().problemDetails[0]?.hidden).toBe(false);
+    expect(alerts.map((alert) => alert.key)).toEqual(["telegram_poll", "telegram_poll"]);
+  });
+
+  test("a problem that the person dismissed comes back with Bring back (#1315)", () => {
+    const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
+    const instance = start(new FakeEngine());
+    instance.reportProblem("telegram_poll", problem);
+    instance.hideProblem("telegram_poll");
+    expect(instance.showProblem("telegram_poll")).toBe(true);
+    expect(instance.status().problemDetails[0]?.hidden).toBe(false);
+    expect(instance.showProblem("vault_sync")).toBe(false);
   });
 
   test("an expired engine login is a problem with its own key until a turn of that engine works", async () => {

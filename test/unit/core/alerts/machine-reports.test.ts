@@ -136,3 +136,27 @@ test("a hidden mark round-trips, and any other value of it reads as not hidden (
   );
   expect(readMachineReports(vault)[0]?.report).toEqual(report);
 });
+
+test("a snooze time round-trips with its mark; a time with no mark, or a bad time, is dropped (#1315)", () => {
+  const until = "2026-10-18T09:00:00.000Z";
+  const snoozed: MachineReport = {
+    ...report,
+    problems: [{ ...report.problems[0]!, hidden: true, hiddenUntil: until }],
+  };
+  writeMachineReport(vault, snoozed, now);
+  expect(readMachineReports(vault)[0]?.report).toEqual({ ...snoozed, reportedAt: now.toISOString() });
+  writeFileSync(
+    machineReportPath(vault, "laptop"),
+    JSON.stringify({
+      ...report,
+      problems: [
+        { ...report.problems[0]!, hiddenUntil: until },
+        { ...report.problems[0]!, key: "other", hidden: true, hiddenUntil: "soon" },
+      ],
+    }),
+  );
+  expect(readMachineReports(vault)[0]?.report?.problems).toEqual([
+    report.problems[0]!,
+    { ...report.problems[0]!, key: "other", hidden: true },
+  ]);
+});

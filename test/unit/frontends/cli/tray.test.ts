@@ -50,7 +50,7 @@ describe("trayView", () => {
     expect(blocked.tooltip).toContain("A setup step stops the chats");
   });
 
-  test("a problem that the person read keeps the face but needs nothing new (#566)", () => {
+  test("a snoozed or dismissed problem changes neither the face nor the words (#1315)", () => {
     const problem = { key: "update", level: "warn", message: "x", since: "2026-10-17T10:00:00.000Z" } as const;
     const read = view(
       { kind: "running" },
@@ -68,7 +68,8 @@ describe("trayView", () => {
       { kind: "running" },
       reading({ problems: ["x"], problemDetails: [{ ...problem, hidden: true }] }),
     );
-    expect(allRead.tooltip).toContain("1 open problem");
+    expect(allRead.face).not.toBe("error");
+    expect(allRead.tooltip).not.toContain("problem");
   });
 
   test("a start, a lost answer, a wait after a crash and a stop each have their own face, and no Open", () => {

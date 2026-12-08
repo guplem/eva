@@ -6150,8 +6150,9 @@ test("the center keeps its settings gear beside the title, and 'Mark all as read
   const all = await page.getByRole("button", { name: "All", exact: true }).boundingBox();
   const readAll = await page.getByRole("button", { name: "Mark all as read" }).boundingBox();
   expect(Math.abs(readAll!.y + readAll!.height / 2 - (all!.y + all!.height / 2))).toBeLessThan(4);
-  // The header lines up with the column of the content.
-  expect(Math.abs(title!.x - all!.x)).toBeLessThan(2);
+  // The header lines up with the column of the content: the track of the filters starts there (#1314).
+  const filters = await page.getByRole("group", { name: "Filter" }).boundingBox();
+  expect(Math.abs(title!.x - filters!.x)).toBeLessThan(2);
   await gear.click();
   await expect(page).toHaveURL(/#\/settings/);
 });

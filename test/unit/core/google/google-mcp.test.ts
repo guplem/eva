@@ -7,6 +7,7 @@ const inputs = {
   config: { ...defaultConfig.google, email: "person@example.com" },
   secrets,
   credentialsFolder: "/eva-home/engines/google",
+  vaultPath: "/vault",
   environment: { PATH: "/bin" },
 };
 
@@ -29,9 +30,25 @@ describe("googleMcpServer", () => {
         GOOGLE_OAUTH_CLIENT_SECRET: "client-secret",
         USER_GOOGLE_EMAIL: "person@example.com",
         WORKSPACE_MCP_CREDENTIALS_DIR: "/eva-home/engines/google",
+        ALLOWED_FILE_DIRS: "/vault",
       },
     });
     expect(workspaceMcpVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  test("lets the server read local files only in the vault, never in the instance home (#1340)", () => {
+    expect(googleMcpServer(inputs)?.environment["ALLOWED_FILE_DIRS"]).toBe("/vault");
+    // Without a vault, the server keeps its own default: only its attachment folder.
+    expect(googleMcpServer({ ...inputs, vaultPath: null })?.environment).not.toHaveProperty("ALLOWED_FILE_DIRS");
+  });
+
+  test("a base environment cannot widen the folders that the server reads", () => {
+    const server = googleMcpServer({
+      ...inputs,
+      vaultPath: null,
+      environment: { PATH: "/bin", ALLOWED_FILE_DIRS: "/" },
+    });
+    expect(server?.environment).not.toHaveProperty("ALLOWED_FILE_DIRS");
   });
 
   test("gives each service that is on its own level", () => {

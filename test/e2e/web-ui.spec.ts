@@ -225,6 +225,30 @@ async function expectSmallPills(pills: Locator): Promise<void> {
 }
 
 /** Opens Settings, then a section by its card on the home page, which a phone shows too. */
+/**
+ * A single choice is one track with a pill under the chosen option (#1314). The pill slides, so the check waits
+ * until it covers the option.
+ */
+async function expectPillOn(group: Locator, name: string): Promise<void> {
+  await expect(group).toHaveClass(/\bsegmented\b/);
+  const option = group.getByRole("button", { name, exact: true });
+  await expect(option).toHaveAttribute("aria-pressed", "true");
+  await expect(group.locator("button[aria-pressed='true']")).toHaveCount(1);
+  const pill = group.locator(".segmented-pill");
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([pill.boundingBox(), option.boundingBox()]);
+      if (a === null || b === null) return Number.POSITIVE_INFINITY;
+      return Math.max(
+        Math.abs(a.x - b.x),
+        Math.abs(a.y - b.y),
+        Math.abs(a.width - b.width),
+        Math.abs(a.height - b.height),
+      );
+    })
+    .toBeLessThan(1);
+}
+
 async function openSettings(page: Page, section?: string): Promise<void> {
   // Only the main navigation: a chat or a project in the list may also have "Settings" in its name.
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -4046,9 +4070,9 @@ test("Settings: the theme and the density apply at once and stay in this browser
   await page.getByRole("group", { name: "Density" }).getByRole("button", { name: "Compact" }).click();
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "false");
-  // A tick marks the choice, so a chosen chip does not look like a button.
-  await expect(page.getByRole("button", { name: "Dark" }).locator(".choice-tick")).toBeVisible();
-  await expect(page.getByRole("button", { name: "System" }).locator(".choice-tick")).toHaveCount(0);
+  // One pill slides to the choice, so the options read as one control with one choice (#1314).
+  await expectPillOn(page.getByRole("group", { name: "Theme" }), "Dark");
+  await expectPillOn(page.getByRole("group", { name: "Density" }), "Compact");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   await page.reload();

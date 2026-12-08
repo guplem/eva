@@ -1,9 +1,11 @@
 /**
  * The files of a chat message: the files that the person sent, and the images that Eva sent (#1302).
  * An image shows small, and a tap shows it whole over the page. Another file shows its type and name.
+ * The whole image can open in Files, so the person finds where the file lives (#1323).
  */
 import { useEffect, useState, type ReactElement } from "react";
 import { downloadAddress } from "./api.ts";
+import { goTo } from "./back-layers.ts";
 import { DownloadButton, DownloadWait, useDownload } from "./DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "./conversation-parts.ts";
 import { FileIcon } from "./FileIcon.tsx";
@@ -100,15 +102,29 @@ function ImageFullScreen({
       label={name}
       onClose={onClose}
       actions={
-        <button
-          type="button"
-          className="icon-button widget-full-button"
-          aria-label={`Download ${name}`}
-          disabled={download.busy}
-          onClick={() => void download.start()}
-        >
-          <Icon name="download" />
-        </button>
+        <>
+          <button
+            type="button"
+            className="icon-button widget-full-button"
+            aria-label={`Show ${name} in Files`}
+            data-tooltip="Show in Files"
+            onClick={() => {
+              onClose();
+              goTo(fileAddressOf(path));
+            }}
+          >
+            <Icon name="folder" />
+          </button>
+          <button
+            type="button"
+            className="icon-button widget-full-button"
+            aria-label={`Download ${name}`}
+            disabled={download.busy}
+            onClick={() => void download.start()}
+          >
+            <Icon name="download" />
+          </button>
+        </>
       }
     >
       <div className="image-full">

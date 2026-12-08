@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: var(--space-4);
   /* Room for the shadows of the cards: a box that scrolls cuts them at its padding. */
-  padding: var(--space-5) var(--space-5) var(--shadow-room);
+  padding: var(--space-5) var(--shadow-side) var(--shadow-room);
 }
 
 .home-card {

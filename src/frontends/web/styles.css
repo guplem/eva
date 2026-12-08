@@ -132,6 +132,8 @@
   --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
   /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
   --shadow-room: 36px;
+  /* How far beside a card --shadow shows. A box that scrolls needs this padding at its sides. */
+  --shadow-side: 20px;
   /* For a card in a box that scrolls with little padding: it needs about 10 px of room below. */
   --shadow-small: 0 1px 8px oklch(0.4 0.05 var(--h) / 0.14);
   /* A menu floats over cards of the same white, so a faint ring and a close shadow draw its edge. */

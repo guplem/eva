@@ -31,4 +31,13 @@ describe("PendingFiles (#1300)", () => {
     pending.offer("new-chat", []);
     expect(told).toBe(0);
   });
+
+  test("an uploaded file of an edited message waits as it is, with its note (#1341)", () => {
+    const pending = new PendingFiles();
+    const uploaded = { name: "a.png", note: "[The person sent a file, saved as Scratch/a.png]" };
+    pending.offer("chat-1", [uploaded, file("b.jpg")]);
+    const [first, second] = pending.take("chat-1");
+    expect(first).toBe(uploaded);
+    expect(second).toBeInstanceOf(File);
+  });
 });

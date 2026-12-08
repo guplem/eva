@@ -155,7 +155,7 @@ Eva works on several computers with one vault, with no role to set.
 - **A satellite** is any other computer with the vault. It keeps the vault up to date and serves its own terminal and web page, but stays quiet in Telegram.
 - **See every computer** in **Settings > Devices > Computers**. The list comes from the vault, so each computer shows the same one. It marks the hub, and the computer whose page you see.
 - **A computer with an older Eva** than the vault does not change the vault's settings, reminders or hub until you update it. Its web page shows a warning, and the hub sends it to Telegram.
-- **Problems on a satellite** reach Telegram through the hub. Each computer writes its open problems to `.eva/machines/<computer>.json` in the vault, and the hub sends them. A vault sync problem cannot travel this way: it shows on that computer only. After you mark such a problem as read, the notification center of the hub moves it to the folded **Other computers** list.
+- **Problems on a satellite** reach Telegram through the hub. Each computer writes its open problems to `.eva/machines/<computer>.json` in the vault, and the hub sends them. A vault sync problem cannot travel this way: it shows on that computer only. When you cannot reach that computer, snooze or dismiss its problem from any device (see [Problems and alerts](#problems-and-alerts)). A snooze or a dismiss on that computer reaches the hub too.
 - **A computer that is off** sends no news. When its report is more than one day old, its alerts say so, such as "laptop last reported 5 days ago, so the problem may already be fixed".
 - **A computer that no longer runs Eva** still has its file in the vault, and the hub keeps its alerts. Ask Eva in a chat to delete the file.
 - **Move the hub** with **Make this machine the hub** in **Settings > Devices > Computers**, or `eva hub` on the new hub. The old hub stops its bot and reminders at its next vault fetch (5 minutes by default).
@@ -249,7 +249,7 @@ This needs git 2.38 or newer on the computer with the conflict. With an older gi
 
 ## Vault structure
 
-The vault structure is how the folders and notes of your vault are organized. `.eva/vault-structure.json` records its version. A vault with no record follows version 2. An Eva update never changes the structure of your vault: it only tells you that a new one exists. The notification center shows a warning until you mark it as read or update the vault, and your phone gets one message. Its **Open Settings** button opens the card below. The first new Assistant chat after it can mention it too.
+The vault structure is how the folders and notes of your vault are organized. `.eva/vault-structure.json` records its version. A vault with no record follows version 2. An Eva update never changes the structure of your vault: it only tells you that a new one exists. The notification center shows a warning until you dismiss it or update the vault, and your phone gets one message. Its **Open Settings** button opens the card below. The first new Assistant chat after it can mention it too.
 
 Eva reads two places at fixed paths: `.eva/` and `Projects/`. Keep them where they are. You can move the About me note and the folders of the Life kinds (cases, periods, people, inventory and pets) with the `lifePlaces` setting: Eva then reads and files notes at the new place, and her prompt names it. Eva never moves your notes herself. When the old place still holds notes, she offers to move them with `git mv`, and moves them only after you say yes. You can move or rename any other folder: the vault's `AGENTS.md` says where each one is, and Eva follows it.
 
@@ -264,9 +264,19 @@ Notes that other chats or your phone write during the upgrade are kept. Before t
 
 ## Problems and alerts
 
-Eva sends each alert to your Telegram chat when the problem starts, again once a day while it lasts, and once more when it ends. The open problems also show on the web page, because Telegram itself can be the problem. Tap Eva's face in the menu to open the home page, then tap the bell at its top right to open the notification center. It lists each open problem with the button that fixes it, and what Eva told you in the last 30 days.
+Eva sends each alert to your Telegram chat when the problem starts, again once a day while it lasts, and once more when it ends. The open problems also show on the web page, because Telegram itself can be the problem. Tap Eva's face in the menu to open the home page, then tap the bell at its top right to open the notification center. When a problem needs you, the line under the greeting says so: tap it to open the center too.
 
-Press **Mark as read** on a problem to quiet it. It stays in the list, but Eva's face stops counting it, on every device that opens this Eva, until the problem becomes an error or ends. Eva sends no daily reminder for it, also when you mark it as read on another computer. `/status` still counts it. **Mark all as read** quiets every open problem at once. A read problem of another computer moves to the folded **Other computers** list below "Needs you", because only that computer can fix it. The problem returns to "Needs you" when it becomes an error.
+The center has two tabs:
+
+- **Problems** lists each problem that needs you, with the button that fixes it, and each setup step that is left. It opens first when something needs you.
+- **Updates** lists what Eva told you in the last 30 days: news, the problems that ended, and one-off warnings. Tap an entry to read what it means. **Mark all as read** reads every update. It changes no problem.
+
+Each open problem has two more buttons, also for a problem of another computer:
+
+- **Remind me tomorrow** hides the problem until 09:00 tomorrow, on the clock of your device. Then it needs you again, and Eva sends its alert again.
+- **Dismiss** hides the problem until it becomes an error, or until it ends and starts again.
+
+A snoozed or dismissed problem moves to the folded **Snoozed and dismissed** list. Eva's face stops showing it, on every device that opens this Eva, and Eva sends no daily reminder for it. `/status` still counts it. Press **Bring back** to return it to the list of problems that need you.
 
 From a phone: `/status` shows the problems and the version of Eva and each tool, `/logs [n]` shows the last `n` warnings and errors (20 by default), and `/restart` restarts Eva after you confirm. The Settings page has a **Restart Eva** button too. Its **Updates** section shows the version of Eva and each tool.
 

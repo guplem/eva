@@ -4632,6 +4632,11 @@ test('Settings: a "?" opens the guide at the part that explains the card, and Ba
 test('Notifications: the "?" opens the guide at its heading, though Settings still loads (#1326)', async ({ page }) => {
   await logIn(page);
   await page.goto("/#/notifications");
+  // Slow settings make the race sure: the doc shows only after they load.
+  await page.route("**/api/settings", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
   await page.getByRole("link", { name: /^Help: Problems and alerts$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eva reference");
   await expect(page.getByRole("heading", { name: "Problems and alerts", level: 2 })).toBeInViewport();

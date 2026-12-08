@@ -467,7 +467,7 @@ function ProjectListSkeleton(): ReactElement {
 const lifeCardWidths = ["62%", "48%", "70%", "54%"];
 
 /**
- * The list of a Life page (#911): the search, the filter chips and a grid of cards. The grid copies
+ * The list of a Life page (#911): the search, the filter and a grid of cards. The grid copies
  * the real one, so the cards keep their place.
  */
 export function LifeListSkeleton({ kind, label }: { readonly kind: LifeKind; readonly label?: string }): ReactElement {
@@ -478,9 +478,9 @@ export function LifeListSkeleton({ kind, label }: { readonly kind: LifeKind; rea
       <div className="life-tools" {...copies(".life-tools", "left top right")}>
         <input className="project-search life-search skeleton-ghost" disabled placeholder={page.searchLabel} />
         {page.filters.length > 0 && (
-          <div className="filter-chips">
+          <div className="segmented skeleton-ghost">
             {page.filters.map((filter) => (
-              <button key={filter.id} className="filter-chip skeleton-ghost" disabled>
+              <button key={filter.id} disabled>
                 {filter.label}
               </button>
             ))}

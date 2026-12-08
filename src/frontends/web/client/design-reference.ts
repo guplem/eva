@@ -93,6 +93,7 @@ export type ComponentId =
   | "status-icons"
   | "callouts"
   | "fields"
+  | "segmented"
   | "choice-chips"
   | "mode-chips"
   | "command-line"
@@ -158,11 +159,18 @@ export const componentSamples: readonly ComponentSample[] = [
     use: "A label, a hint and an input. An inline form puts its buttons on the same row.",
   },
   {
+    id: "segmented",
+    title: "Segmented control",
+    classes: ["segmented", "segmented-pill"],
+    part: "Segmented",
+    use: "One choice of a few, such as the theme, the model or a list filter. A pill slides to the choice. ChoiceChips shows it in a form.",
+  },
+  {
     id: "choice-chips",
     title: "Choice chips",
     classes: ["choice-chips", "choice-chip"],
     part: "ChoiceChips",
-    use: "A choice from a few options, such as the theme.",
+    use: "Any number of choices of a few, such as the send keys. A tick marks each choice.",
   },
   {
     id: "mode-chips",

@@ -19,6 +19,7 @@ import { ButtonSpinner, FactsSkeleton, ListSkeleton, ProgressBar } from "./Loadi
 import { AppearanceCard } from "./PersonalizeSection.tsx";
 import { Card, ChoiceChips, CommandLine, StatusIcon, StatusPill, Steps } from "./SettingsParts.tsx";
 import { useContextMenu } from "./Menu.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { Toast } from "./Toast.tsx";
 import { faces } from "./visor-faces.ts";
 import { Visor } from "./Visor.tsx";
@@ -193,11 +194,14 @@ function Sample({ id }: { readonly id: ComponentId }): ReactElement {
           </div>
         </div>
       );
+    case "segmented":
+      return <SegmentedSample />;
     case "choice-chips":
       return (
-        <ChoiceChips
-          label="A choice"
-          value="one"
+        <ChoiceChips<"one" | "two" | "three">
+          label="Some choices"
+          multiple
+          value={["one", "three"]}
           choices={[
             { value: "one", label: "One", icon: "sun" },
             { value: "two", label: "Two", icon: "moon" },
@@ -353,6 +357,46 @@ function ContextMenuSample(): ReactElement {
       <span className="field-hint" role="status">
         {chosen === null ? "No action chosen yet." : `You chose “${chosen}”.`}
       </span>
+    </div>
+  );
+}
+
+/** A working control, so a person sees the pill slide: in a form through ChoiceChips, and alone as in a menu. */
+function SegmentedSample(): ReactElement {
+  const [size, setSize] = useState<"small" | "medium" | "large">("medium");
+  const [model, setModel] = useState<"smart" | "balanced" | "fast">("smart");
+  return (
+    <div className="design-stack">
+      <ChoiceChips
+        label="A choice in a form"
+        value={size}
+        choices={[
+          { value: "small", label: "Small" },
+          { value: "medium", label: "Medium" },
+          { value: "large", label: "Large", icon: "sun" },
+        ]}
+        onChange={setSize}
+      />
+      <Segmented
+        label="A choice alone"
+        value={model}
+        choices={[
+          { value: "smart", label: "Smart" },
+          { value: "balanced", label: "Balanced" },
+          { value: "fast", label: "Fast" },
+        ]}
+        onChange={setModel}
+      />
+      <Segmented
+        label="A turned-off choice"
+        value="one"
+        disabled
+        choices={[
+          { value: "one", label: "Claude Code" },
+          { value: "two", label: "pi" },
+        ]}
+        onChange={noop}
+      />
     </div>
   );
 }

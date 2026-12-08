@@ -3319,7 +3319,8 @@ button.link-button {
 @media (max-width: 760px) {
   .segmented > button {
     min-height: 36px;
-    padding-inline: 15px;
+    /* Short sides keep a filter row and its button on one line of a 375 px phone (#1314). */
+    padding-inline: 10px;
   }
 
   .segmented > button::after {

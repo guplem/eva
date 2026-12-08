@@ -10748,6 +10748,14 @@ async function useFakeVoice(page: Page): Promise<void> {
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance, configurable: true });
     Object.assign(window, { fakeVoice: { spoken, end: () => current?.onend?.() } });
   });
+  // The default engine is Eva's computer (#1350), so the fake voice of the browser reads only with the browser engine.
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: { readAloud: object } };
+    settings.config.readAloud = { ...settings.config.readAloud, engine: "browser" };
+    return route.fulfill({ response, json: settings });
+  });
 }
 
 /** The texts that the fake voice said, without the silent space that unlocks the voice at a send. */
@@ -10812,7 +10820,7 @@ test("Settings sets the speed of read aloud in the vault, and a reading uses it 
     await page.goto("/#/settings/personalize/read-aloud");
     const reset = page
       .getByRole("region", { name: "Read aloud", exact: true })
-      .getByRole("button", { name: "1×", exact: true });
+      .getByRole("button", { name: "1.25×", exact: true });
     await reset.click();
     await expect(reset).toHaveAttribute("aria-pressed", "true");
   }

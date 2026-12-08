@@ -43,19 +43,19 @@ describe("composerMenuItems (#661)", () => {
     expect(chosen).toEqual(["action Polish", "prompt Sum it up."]);
   });
 
-  test("only the headings have an icon: a wand for the text actions, a clipboard for the saved prompts (#672)", () => {
+  test("each item has its own icon, as the sources above it: a wand for a text action, a clipboard for a saved prompt (#1314)", () => {
     const menu = composerMenuItems(items, { canRewrite: true, onAction: () => undefined, onPrompt: () => undefined });
-    expect(menu.map((item) => [item.groupIcon, item.icon])).toEqual([
+    expect(menu.map((item) => [item.icon, item.groupIcon])).toEqual([
       ["wand", undefined],
       ["clipboard", undefined],
     ]);
   });
 
-  test("an empty box shows each text action, but turned off: there is nothing to rewrite", () => {
+  test("an empty box shows each text action, but turned off, with the reason on its row", () => {
     const menu = composerMenuItems(items, { canRewrite: false, onAction: () => undefined, onPrompt: () => undefined });
-    expect(menu.map((item) => [item.label, item.disabled === true])).toEqual([
-      ["Polish", true],
-      ["Summary", false],
+    expect(menu.map((item) => [item.label, item.disabled === true, item.hint])).toEqual([
+      ["Polish", true, "Type first"],
+      ["Summary", false, undefined],
     ]);
   });
 });

@@ -27,16 +27,18 @@ export interface ComposerMenuChoices {
 
 export function composerMenuItems(items: ComposerMenuItems, choices: ComposerMenuChoices): MenuItem[] {
   return [
+    // Each item has its own icon, so its name lines up with the sources above it, such as Camera (#1314).
     ...items.textActions.map((action) => ({
       group: "Text actions",
-      groupIcon: "wand" as const,
+      icon: "wand" as const,
       label: action.name,
       disabled: !choices.canRewrite,
+      ...(choices.canRewrite ? {} : { hint: "Type first" }),
       onChoose: () => choices.onAction(action.name),
     })),
     ...items.savedPrompts.map((prompt) => ({
       group: "Saved prompts",
-      groupIcon: "clipboard" as const,
+      icon: "clipboard" as const,
       label: prompt.name,
       onChoose: () => choices.onPrompt(prompt.text),
     })),

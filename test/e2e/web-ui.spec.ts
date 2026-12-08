@@ -224,6 +224,30 @@ async function expectSmallPills(pills: Locator): Promise<void> {
   expect(Math.max(...found.map((pill) => pill.height))).toBeLessThan(44);
 }
 
+/**
+ * A single choice is one track with a pill under the chosen option (#1314). The pill slides, so the check waits
+ * until it covers the option.
+ */
+async function expectPillOn(group: Locator, name: string): Promise<void> {
+  await expect(group).toHaveClass(/\bsegmented\b/);
+  const option = group.getByRole("button", { name, exact: true });
+  await expect(option).toHaveAttribute("aria-pressed", "true");
+  await expect(group.locator("button[aria-pressed='true']")).toHaveCount(1);
+  const pill = group.locator(".segmented-pill");
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([pill.boundingBox(), option.boundingBox()]);
+      if (a === null || b === null) return Number.POSITIVE_INFINITY;
+      return Math.max(
+        Math.abs(a.x - b.x),
+        Math.abs(a.y - b.y),
+        Math.abs(a.width - b.width),
+        Math.abs(a.height - b.height),
+      );
+    })
+    .toBeLessThan(1);
+}
+
 /** Opens Settings, then a section by its card on the home page, which a phone shows too. */
 async function openSettings(page: Page, section?: string): Promise<void> {
   // Only the main navigation: a chat or a project in the list may also have "Settings" in its name.
@@ -625,6 +649,8 @@ test("a short window folds the message box to one row, and + opens every setting
   await expect(page.locator(".composer-row")).toHaveCount(0);
   await box.fill("Words for a short window");
   await box.focus();
+  // The menu reads the engines when it opens. The check of the Engine choice below waits for that read.
+  const engines = page.waitForResponse("**/api/settings/setup");
   await page.getByRole("button", { name: "Attach and settings" }).click();
   const menu = page.getByRole("dialog", { name: "Attach and settings" });
   // Each source opens its own picker, so a phone opens the camera or the gallery directly (#1164).
@@ -643,7 +669,12 @@ test("a short window folds the message box to one row, and + opens every setting
   // A line separates each part of the menu: the sources, the text actions, the saved prompts and the engine.
   await expect(menu.locator(".menu-divider")).not.toHaveCount(0);
   await expect(menu.getByRole("button", { name: "Polish" })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Model" })).toBeVisible();
+  // Each item has its own icon, in the column of the sources' icons, and the model is one compact control (#1314).
+  await expect(menu.locator(".composer-actions button:not(:has(.icon))")).toHaveCount(0);
+  await expectPillOn(menu.getByRole("group", { name: "Model" }), "Smart");
+  // The demo finds one engine, and one engine is no choice.
+  await engines;
+  await expect(menu.getByRole("group", { name: "Engine" })).toHaveCount(0);
   await expect(menu.getByRole("slider", { name: "Effort" })).toBeVisible();
   // The tap keeps the focus in the text, so a phone keyboard stays open.
   await expect(box).toBeFocused();
@@ -2760,6 +2791,15 @@ test("a quote of an answer gets a Copy button that copies its text with its line
 });
 
 test("the composer's chip picks the engine before the first message, and the model between turns", async ({ page }) => {
+  // The demo finds one engine, and one engine is no choice (#1314). A second one shows the Engine choice.
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const state = (await response.json()) as { engines: string[] };
+    await route.fulfill({
+      response,
+      json: { ...state, engines: [...new Set([...state.engines, "claude-code", "pi"])] },
+    });
+  });
   await logIn(page);
   const chatId = await newChat(page);
   const chip = page.getByRole("button", { name: /Smart/ });
@@ -2773,6 +2813,7 @@ test("the composer's chip picks the engine before the first message, and the mod
   const effort = menu.getByRole("group", { name: "Effort" });
   // Claude Code's Fast model takes no effort, so the chip offers none (#550).
   await models.getByRole("button", { name: "Fast" }).click();
+  await expectPillOn(models, "Fast");
   await expect(effort).toHaveCount(0);
   await expect(picker.locator(".chip-effort")).toHaveCount(0);
   await models.getByRole("button", { name: "Balanced" }).click();
@@ -2801,7 +2842,17 @@ test("the composer's chip picks the engine before the first message, and the mod
   await waitUntilIdle(page, chatId);
   await picker.click();
   await expect(menu).toContainText("The engine is fixed after the first message");
-  await expect(menu.getByRole("group", { name: "Engine" })).toHaveCount(0);
+  // The engine still shows its choice, turned off, so the menu keeps one shape (#1314).
+  for (const name of ["Claude Code", "pi"])
+    await expect(menu.getByRole("group", { name: "Engine" }).getByRole("button", { name })).toBeDisabled();
+  await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
+  // A chat that opens locked, such as after a reload, still shows the engines and the reason.
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await picker.click();
+  await expect(menu).toContainText("The engine is fixed after the first message");
+  await expect(menu.getByRole("group", { name: "Engine" }).getByRole("button", { name: "pi" })).toBeDisabled();
+  await expectPillOn(menu.getByRole("group", { name: "Engine" }), "Claude Code");
   // A new model loses the cache, so the menu says what the change costs (lesson 41, #545).
   await expect(menu).toContainText("reads the whole chat again");
   // The chip starts mid-row on a phone, and its menu still fits the screen.
@@ -4116,9 +4167,9 @@ test("Settings: the theme and the density apply at once and stay in this browser
   await page.getByRole("group", { name: "Density" }).getByRole("button", { name: "Compact" }).click();
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "false");
-  // A tick marks the choice, so a chosen chip does not look like a button.
-  await expect(page.getByRole("button", { name: "Dark" }).locator(".choice-tick")).toBeVisible();
-  await expect(page.getByRole("button", { name: "System" }).locator(".choice-tick")).toHaveCount(0);
+  // One pill slides to the choice, so the options read as one control with one choice (#1314).
+  await expectPillOn(page.getByRole("group", { name: "Theme" }), "Dark");
+  await expectPillOn(page.getByRole("group", { name: "Density" }), "Compact");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   await page.reload();
@@ -6169,8 +6220,9 @@ test("the center keeps its settings gear beside the title, and 'Mark all as read
   const all = await page.getByRole("button", { name: "All", exact: true }).boundingBox();
   const readAll = await page.getByRole("button", { name: "Mark all as read" }).boundingBox();
   expect(Math.abs(readAll!.y + readAll!.height / 2 - (all!.y + all!.height / 2))).toBeLessThan(4);
-  // The header lines up with the column of the content.
-  expect(Math.abs(title!.x - all!.x)).toBeLessThan(2);
+  // The header lines up with the column of the content: the track of the filters starts there (#1314).
+  const filters = await page.getByRole("group", { name: "Filter" }).boundingBox();
+  expect(Math.abs(title!.x - filters!.x)).toBeLessThan(2);
   await gear.click();
   await expect(page).toHaveURL(/#\/settings/);
 });
@@ -10429,6 +10481,8 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
   await menuButton.click();
   const polish = page.getByRole("menuitem", { name: "Polish" });
   await expect(polish).toHaveAttribute("aria-disabled", "true");
+  // The row says why (#1314).
+  await expect(polish.locator(".menu-hint")).toHaveText("Type first");
   await expect(page.getByRole("group", { name: "Text actions" })).toBeVisible();
   await page.keyboard.press("Escape");
   await composer.fill("helo wrld");

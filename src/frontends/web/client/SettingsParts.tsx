@@ -21,6 +21,7 @@ import { HelpLink } from "./HelpLink.tsx";
 import { NoteConflicts } from "./NoteConflicts.tsx";
 import { restartNote, type Note } from "./notes.ts";
 import { SaveButton } from "./SaveButton.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { cardId, type SettingsRoute } from "./settings-routes.ts";
 import type { StepMark } from "./setup-summary.ts";
 import { syncStateWords, syncStatusLabels } from "./status-overview.ts";
@@ -410,8 +411,9 @@ type ChipValue<T extends string> =
   | { readonly multiple: true; readonly value: readonly T[]; readonly onChange: (value: readonly T[]) => void };
 
 /**
- * A choice of few values as a row of chips that saves at once. Each pressed chip is a current value. With `multiple`,
- * a press turns a chip on or off, and the new value keeps the order of the chips.
+ * A choice of few values that saves at once. One choice is a `Segmented` control: a pill slides to the current value
+ * (#1314). With `multiple`, each value is a chip that a press turns on or off, and the new value keeps the order of the
+ * chips.
  */
 export function ChoiceChips<T extends string>({
   label,
@@ -423,20 +425,27 @@ export function ChoiceChips<T extends string>({
   readonly choices: readonly { readonly value: T; readonly label: string; readonly icon?: IconName }[];
   readonly hint?: ReactNode;
 } & ChipValue<T>): ReactElement {
-  const isOn = (value: T): boolean =>
-    chosen.multiple === true ? chosen.value.includes(value) : chosen.value === value;
+  const head = (
+    <>
+      <span className="field-label">{label}</span>
+      {hint !== undefined && <span className="field-hint">{hint}</span>}
+    </>
+  );
+  if (chosen.multiple !== true)
+    return (
+      <div className="field">
+        {head}
+        <Segmented label={label} value={chosen.value} choices={choices} onChange={chosen.onChange} />
+      </div>
+    );
+  const picked = chosen.value;
   const press = (value: T): void => {
-    if (chosen.multiple !== true) {
-      chosen.onChange(value);
-      return;
-    }
-    const next = isOn(value) ? chosen.value.filter((item) => item !== value) : [...chosen.value, value];
+    const next = picked.includes(value) ? picked.filter((item) => item !== value) : [...picked, value];
     chosen.onChange(choices.map((choice) => choice.value).filter((item) => next.includes(item)));
   };
   return (
     <div className="field">
-      <span className="field-label">{label}</span>
-      {hint !== undefined && <span className="field-hint">{hint}</span>}
+      {head}
       <div className="choice-chips" role="group" aria-label={label}>
         {choices.map((choice) => (
           <button
@@ -444,10 +453,10 @@ export function ChoiceChips<T extends string>({
             // A chip in a form must never send the form.
             type="button"
             className="choice-chip"
-            aria-pressed={isOn(choice.value)}
+            aria-pressed={picked.includes(choice.value)}
             onClick={() => press(choice.value)}
           >
-            {isOn(choice.value) && <Icon name="check" className="choice-tick" />}
+            {picked.includes(choice.value) && <Icon name="check" className="choice-tick" />}
             {choice.icon !== undefined && <Icon name={choice.icon} />}
             {choice.label}
           </button>

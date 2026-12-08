@@ -19,6 +19,7 @@ import {
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
 import { HelpLink } from "./HelpLink.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { helpOfProblem } from "./help-links.ts";
 
 interface NotificationCenterProps {
@@ -125,18 +126,12 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             </button>
           </div>
           <div className="center-toolbar">
-            <div className="center-filters chip-group" role="group" aria-label="Filter">
-              {centerFilters.map((choice) => (
-                <button
-                  key={choice.id}
-                  className={`chip${choice.id === filter ? " on" : ""}`}
-                  aria-pressed={choice.id === filter}
-                  onClick={() => setFilter(choice.id)}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Filter"
+              value={filter}
+              choices={centerFilters.map((choice) => ({ value: choice.id, label: choice.label }))}
+              onChange={setFilter}
+            />
             <button className="ghost center-read-all" disabled={unread === 0} onClick={props.onReadAll}>
               <Icon name="check" />
               Mark all as read

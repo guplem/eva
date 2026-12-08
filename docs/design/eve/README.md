@@ -146,12 +146,13 @@ Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 16 and 20 px. Compact den
 
 ## Motion
 
-Motion gives feedback, shows where a thing comes from, or bridges a change that would jump. An action that a person repeats many times a day does not animate. The owner asked for two exceptions. The send of a message turns the message box into the new bubble (#943). The pill of a segmented control slides to the new choice (#1314). Motion moves `transform` and `opacity`, and a colour may fade. A rule that must move more says why in a comment that starts with `Motion exception:`. Examples are the progress fill, the skeleton shimmer, the card flash and the visor.
+Motion gives feedback, shows where a thing comes from, or bridges a change that would jump. It never makes the person wait: Eva must feel fast. A thing that comes in starts to show on the first frame and settles fast. A menu grows a little from its button. A menu, a dialog, a sheet or a toast that closes leaves a still copy that fades out and takes no input, so the next tap goes through (#1317). A sheet also slides down a little. A new page or settings section fades in from part of its opacity. With reduced motion, none of these play. A switch of chat does not animate. The send of a message is the one long motion: the message box turns into the new bubble (#943). Motion moves `transform` and `opacity`, and a colour may fade. A rule that must move more says why in a comment that starts with `Motion exception:`. Examples are the progress fill, the skeleton shimmer, the card flash and the visor.
 
 | Token          | Value                            | Use                                                                        |
 | -------------- | -------------------------------- | -------------------------------------------------------------------------- |
 | `--dur-press`  | 100 ms                           | The press of a button or a tappable row                                    |
-| `--dur-fast`   | 150 ms                           | Hover colours, menus, tooltips, chevrons                                   |
+| `--dur-exit`   | 120 ms                           | The fade of a menu, dialog or toast that closes                            |
+| `--dur-fast`   | 150 ms                           | Hover colours, menus, tooltips, chevrons, a new page                       |
 | `--dur-medium` | 220 ms                           | Dialogs, sheets, toasts, the chat details, the pill of a segmented control |
 | `--dur-slow`   | 400 ms                           | A fill or a ring that shows progress                                       |
 | `--dur-morph`  | 560 ms                           | The send morph from the box to the bubble                                  |

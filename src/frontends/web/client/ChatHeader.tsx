@@ -19,6 +19,7 @@ import { compactLabel, SummaryChatQuestion } from "./SummaryChatQuestion.tsx";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 import { useEscape } from "./back-layer-hook.ts";
 import { dialogBackdropClass } from "./Dialog.tsx";
+import { exitFade } from "./exit-fade.ts";
 
 /** A header action that a list asks for, such as Rename from the context menu of a chat in the list. */
 export type ChatAction = "rename" | "delete";
@@ -349,7 +350,7 @@ export function RenameDialog({
 
   return (
     // A tap beside the dialog does not close it, so a slip never loses a half-written title.
-    <div className={dialogBackdropClass("schedule-backdrop")}>
+    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
       <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={heading}>
         <h2>{heading}</h2>
         <form
@@ -417,6 +418,7 @@ export function DeleteQuestion({
   };
   return (
     <div
+      ref={exitFade}
       className={dialogBackdropClass("schedule-backdrop")}
       // A click inside the dialog also reaches the scrim, so only a click on the scrim itself keeps the chat.
       onClick={(event) => event.target === event.currentTarget && !deleting && onKeep()}

@@ -24,6 +24,7 @@ import { placeMenu, roomBelow, type MenuPlace, type Point } from "./menu-place.t
 import { clickAfterLiftMs, longPressMs, longPressSlop } from "./long-press.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { menuOwnerOf } from "./menu-owner.ts";
+import { useExitFadeRef } from "./exit-fade.ts";
 
 export interface MenuItem {
   readonly label: string;
@@ -67,6 +68,7 @@ export function MenuList({
   const menu = listRef ?? own;
   // A long press opens a menu on a phone, so the Back button closes it, as in the phone's own apps.
   useBackLayer(true, () => onClose(false));
+  const menuRef = useExitFadeRef(menu);
 
   useEffect(() => {
     // No scroll: a fixed menu takes the focus before it is at its place.
@@ -104,7 +106,7 @@ export function MenuList({
       className={`menu ${className}`}
       role="menu"
       aria-label={label}
-      ref={menu}
+      ref={menuRef}
       style={style}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
@@ -267,8 +269,8 @@ export function MenuButton({
       setMaxHeight(null);
       return;
     }
-    const box = element.getBoundingClientRect();
-    setMaxHeight(roomBelow(box.top, box.height, clipBottomOf(element)));
+    // The height without the grow of the open animation, which scales the box for a moment.
+    setMaxHeight(roomBelow(element.getBoundingClientRect().top, element.offsetHeight, clipBottomOf(element)));
   }, [open, above]);
   const close = (refocus: boolean): void => {
     setOpen(false);
@@ -562,7 +564,8 @@ function ContextMenu({
   // Measure before the paint, so the menu never shows at a wrong place.
   useLayoutEffect(() => {
     if (list.current === null) return;
-    const size = list.current.getBoundingClientRect();
+    // The size without the grow of the open animation, which scales the box for a moment.
+    const size = { width: list.current.offsetWidth, height: list.current.offsetHeight };
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
     setPlace(placeMenu(at, size, viewport));
   }, [at]);

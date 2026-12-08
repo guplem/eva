@@ -1652,6 +1652,11 @@ textarea {
   .dialog-backdrop.phone-sheet.exit-ghost > [role="dialog"] {
     animation-name: sheet-out !important;
   }
+
+  /* A sheet that a finger dragged away is already off the screen. Only its scrim fades. */
+  .dialog-backdrop.phone-sheet.exit-ghost > [role="dialog"][style*="transform"] {
+    animation: none !important;
+  }
 }
 
 @keyframes sheet-out {
@@ -1667,23 +1672,23 @@ textarea {
 }
 
 /*
- * A new page fades in, so a change of page does not jump (#1317). It starts at once and is short, so Eva
- * stays fast. Only the opacity moves: a transform would move the fixed menus and dialogs of the page.
+ * A new page fades in, so a change of page does not jump (#1317). It shows at once, at part of its opacity,
+ * so Eva stays fast. Only the opacity moves: a transform would move the fixed menus and dialogs of the page.
  */
 .app-body > *,
-.settings-page .kept-open > :last-child {
+.page-fade > :last-child {
   animation: page-in var(--dur-fast) var(--ease-out);
 }
 
 @keyframes page-in {
   from {
-    opacity: 0;
+    opacity: 0.4;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app-body > *,
-  .settings-page .kept-open > :last-child {
+  .page-fade > :last-child {
     animation: none;
   }
 }

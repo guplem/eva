@@ -6,6 +6,7 @@
  */
 import { backFromTopLayer } from "./back-layers.ts";
 import { dragStart, handleZonePx, releaseOf, sheetOffset, SheetDrag } from "./sheet-drag.ts";
+import { openDialogSelector } from "./exit-fade.ts";
 
 /** The same media query and selector as the sheet rules in `styles.css`. */
 const phoneQuery = "(max-width: 760px)";
@@ -36,7 +37,7 @@ function springBack(sheet: HTMLElement): void {
 
 /** Only the top dialog moves, such as the unsaved changes question over a form. */
 function isTopSheet(sheet: HTMLElement): boolean {
-  const dialogs = sheet.ownerDocument.querySelectorAll('[role="dialog"]');
+  const dialogs = sheet.ownerDocument.querySelectorAll(openDialogSelector);
   return sheet.isConnected && dialogs[dialogs.length - 1] === sheet;
 }
 

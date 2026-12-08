@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { useBackLayer } from "./back-layer-hook.ts";
-import { exitFade } from "./exit-fade.ts";
+import { exitFade, openDialogSelector } from "./exit-fade.ts";
 
 /**
  * The form of every dialog on a phone: a bottom sheet that slides up from the bottom, or the
@@ -58,7 +58,7 @@ export function Dialog({
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.timeStamp < openedAt) return;
       // One Escape closes only the top dialog, such as the unsaved changes question over a form.
-      const dialogs = document.querySelectorAll('[role="dialog"]');
+      const dialogs = document.querySelectorAll(openDialogSelector);
       if (dialogs[dialogs.length - 1] !== box.current) return;
       // The schedule forms listen on the window, after the document: they must not close too.
       event.stopPropagation();

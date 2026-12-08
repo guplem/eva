@@ -354,7 +354,7 @@ export function SettingsView({
           <div className="settings-page">
             {query.trim() !== "" && <SearchResults query={query} navigate={navigate} />}
             {/* Hidden, not closed, during a search: a form keeps its typed values. */}
-            <div className="kept-open" hidden={query.trim() !== ""}>
+            <div className="kept-open page-fade" hidden={query.trim() !== ""}>
               <PageIndexList state={pageIndex} className="page-index-row" onOpen={openCard} />
               {section === null ? (
                 <SettingsHome context={context} />

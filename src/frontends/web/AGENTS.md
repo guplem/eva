@@ -7,7 +7,7 @@
 - Take each space and text size from the `--space-*` and `--text-*` scale in `styles.css`.
 - Take each duration and curve from the `--dur-*` and `--ease-*` tokens in `styles.css`.
 - Animate only to give feedback, to show where a thing comes from, or to bridge a change.
-- Never make a person wait for motion. A thing that comes in shows on the first frame, and no motion delays a tap. A switch of chat does not animate.
+- Never make a person wait for motion. A thing that comes in starts to show on the first frame, and no motion delays a tap. A switch of chat does not animate.
 - Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/exit-fade.ts`, or `useExitFade` when it has a ref. Its still copy fades out in `--dur-exit` and takes no input (#1317).
 - Use each state colour for the one meaning that the EVE guide gives it.
 - Show a state with a shape or a word too, never with colour alone.

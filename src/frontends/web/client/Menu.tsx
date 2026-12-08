@@ -24,7 +24,7 @@ import { placeMenu, roomBelow, type MenuPlace, type Point } from "./menu-place.t
 import { clickAfterLiftMs, longPressMs, longPressSlop } from "./long-press.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { menuOwnerOf } from "./menu-owner.ts";
-import { useExitFade } from "./exit-fade.ts";
+import { useExitFadeRef } from "./exit-fade.ts";
 
 export interface MenuItem {
   readonly label: string;
@@ -67,7 +67,7 @@ export function MenuList({
   const menu = listRef ?? own;
   // A long press opens a menu on a phone, so the Back button closes it, as in the phone's own apps.
   useBackLayer(true, () => onClose(false));
-  useExitFade(menu);
+  const menuRef = useExitFadeRef(menu);
 
   useEffect(() => {
     // No scroll: a fixed menu takes the focus before it is at its place.
@@ -105,7 +105,7 @@ export function MenuList({
       className={`menu ${className}`}
       role="menu"
       aria-label={label}
-      ref={menu}
+      ref={menuRef}
       style={style}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {

@@ -145,7 +145,7 @@ export function ReadAloudCard({ context }: { readonly context: SettingsContext }
         onChange={(chosen) => change({ languages: chosen })}
       />
       {settings.engine === "local" ? (
-        <LocalVoices languages={languages} speed={settings.speed} />
+        <LocalVoices languages={languages} chosen={settings.languages.length > 0} speed={settings.speed} />
       ) : (
         <BrowserVoices languages={languages} speed={settings.speed} />
       )}
@@ -363,12 +363,100 @@ function speechVoiceDone(state: SpeechVoicesState, id: string): Note {
   return { ok: true, text: `Eva now reads ${languageName(voice?.language ?? "")} with ${voice?.name ?? id}.` };
 }
 
+/**
+ * The voices on the disk of the languages that the person turned off (#1351). The Voices list hides them, so this card
+ * names them and deletes them all with one tap, to free space.
+ */
+function UnusedVoices({
+  voices,
+  busy,
+  onDeleting,
+  onDeleted,
+}: {
+  readonly voices: readonly SpeechVoicesState["voices"][number][];
+  /** True while a download or another request runs: the button only looks off. */
+  readonly busy: boolean;
+  /** Tells the list that the deletes run, so its buttons look off too. */
+  readonly onDeleting: (deleting: boolean) => void;
+  /** Reads the list again after the deletes. */
+  readonly onDeleted: () => void;
+}): ReactElement {
+  /** The share of the voices that the run handled, or null when no run goes on. */
+  const [progress, setProgress] = useState<number | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const deleting = progress !== null;
+  const bytes = voices.reduce((total, voice) => total + voice.sizeBytes, 0);
+  const count = (number: number): string => `${String(number)} ${number === 1 ? "voice" : "voices"}`;
+  const deleteAll = async (): Promise<void> => {
+    if (busy || deleting) return;
+    const all = [...voices];
+    setProgress(0);
+    onDeleting(true);
+    setNote(null);
+    let freed = 0;
+    let done = 0;
+    let problem: string | null = null;
+    // One request at a time: the server deletes the files of one voice for each request.
+    for (const [index, voice] of all.entries()) {
+      try {
+        const answer = await api.deleteSpeechVoice(voice.id);
+        if (answer.ok) {
+          done += 1;
+          freed += voice.sizeBytes;
+        } else problem ??= answer.message;
+      } catch (error) {
+        problem ??= errorText(error);
+      }
+      setProgress((index + 1) / all.length);
+    }
+    const deleted = `Deleted ${count(done)} and freed ${megabytes(freed)}.`;
+    setNote(
+      problem === null
+        ? { ok: true, text: deleted }
+        : { ok: false, text: done === 0 ? problem : `${deleted} ${problem}` },
+    );
+    setProgress(null);
+    onDeleting(false);
+    onDeleted();
+  };
+  return (
+    <>
+      {voices.length > 0 && (
+        <div className="callout callout-action" role="group" aria-label="Voices of languages that are off">
+          <span>
+            {count(voices.length)} of languages that are off {voices.length === 1 ? "takes" : "take"} {megabytes(bytes)}
+            . Delete {voices.length === 1 ? "it" : "them"} to free space.
+          </span>
+          <button
+            className="outline small"
+            aria-disabled={busy || deleting}
+            aria-busy={deleting}
+            onClick={() => void deleteAll()}
+          >
+            {deleting ? <ButtonSpinner share={progress} /> : <Icon name="trash" />}
+            {deleting ? "Deleting…" : `Delete ${count(voices.length)}`}
+          </button>
+        </div>
+      )}
+      {deleting && <ProgressBar label="Deleting the voices of languages that are off…" share={progress} />}
+      {note !== null && (
+        <div role="status" className={note.ok ? "callout" : "callout warning"}>
+          {note.text}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Piper and its voices on Eva's computer (#1253): an install, then one voice for each language to read. */
 function LocalVoices({
   languages,
+  chosen,
   speed,
 }: {
   readonly languages: readonly string[];
+  /** True when the person chose the languages, not this browser. */
+  readonly chosen: boolean;
   readonly speed: number;
 }): ReactElement {
   const downloads = useModelDownloads<SpeechVoicesState, string>({
@@ -380,6 +468,7 @@ function LocalVoices({
   const { state, note, problem } = downloads;
   const [installing, setInstalling] = useState(false);
   const [installNote, setInstallNote] = useState<Note | null>(null);
+  const [deletingUnused, setDeletingUnused] = useState(false);
   const install = async (): Promise<void> => {
     setInstalling(true);
     setInstallNote(null);
@@ -410,6 +499,11 @@ function LocalVoices({
   const share = download === null ? null : downloadShare(download);
   // Only the languages that Eva reads: the Languages choice above adds one.
   const shown = [...new Set(languages.map(baseLanguage))];
+  // With no language chosen, the languages come from this browser, and another device can read others. So only a
+  // choice of the person makes a voice unused.
+  const unused = chosen ? state.voices.filter((voice) => voice.onDisk && !shown.includes(voice.language)) : [];
+  // During the deletes of the unused voices, the buttons of each voice only look off, as during a download.
+  const rowDownloads = deletingUnused ? { ...downloads, busy: true, press: () => undefined } : downloads;
   return (
     <>
       {!state.piper && (
@@ -431,6 +525,7 @@ function LocalVoices({
           {installNote.text}
         </div>
       )}
+      <UnusedVoices voices={unused} busy={downloads.busy} onDeleting={setDeletingUnused} onDeleted={downloads.reload} />
       <VoiceList hint="Eva keeps these voices on her computer. Choose one for each language, and delete the others to free space.">
         {shown.map((language) => {
           const options = state.voices.filter((voice) => voice.language === language);
@@ -481,7 +576,7 @@ function LocalVoices({
                     id={voice.id}
                     onDisk={voice.onDisk}
                     inUse={voice.inUse}
-                    downloads={downloads}
+                    downloads={rowDownloads}
                     share={download?.id === voice.id ? share : null}
                   />
                 </VoiceRow>

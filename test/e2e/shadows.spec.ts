@@ -157,6 +157,67 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
   expect(await cutShadows(page), "search").toEqual([]);
 });
 
+/** The colour of each asked point of the screen, read from a capture: Playwright gives no pixels itself. */
+async function pixels(page: Page, points: readonly { x: number; y: number }[]): Promise<number[][]> {
+  const capture = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ capture, points }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${capture}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("No canvas.");
+      context.drawImage(image, 0, 0);
+      const scale = image.width / innerWidth;
+      return points.map(({ x, y }) => [
+        ...context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data.slice(0, 3),
+      ]);
+    },
+    { capture, points },
+  );
+}
+
+test("The band under the composer shows no edge over a card that scrolls under it", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/chats/new");
+  const composer = page.getByLabel("Message").first();
+  // A tall message, so the chat scrolls and the answer can rest under the composer.
+  await composer.fill(`long tide of words ${"so the chat scrolls, ".repeat(80)}`);
+  await composer.press("Control+Enter");
+  // The send morph and the working line move the page: wait until the answer ends.
+  await expect(page.locator(".message.answer .answer-actions").first()).toBeVisible();
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((each) => each.playState !== "running" || each.effect?.getTiming().iterations === Infinity),
+  );
+  // The card of the answer rests across the top of the composer, as it does mid-scroll.
+  const band = await page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>(".branches");
+    const card = [...document.querySelectorAll<HTMLElement>(".message.answer")].at(-1);
+    const box = document.querySelector<HTMLElement>(".composer-box");
+    if (scroller === null || card === undefined || box === null) throw new Error("No chat.");
+    scroller.scrollTop += card.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 30;
+    const composer = box.parentElement?.getBoundingClientRect();
+    if (composer === undefined) throw new Error("No composer.");
+    return { left: composer.left, right: composer.right, y: box.getBoundingClientRect().top - 4 };
+  });
+  const [outerLeft, innerLeft, innerRight, outerRight] = await pixels(page, [
+    { x: band.left - 1, y: band.y },
+    { x: band.left + 1, y: band.y },
+    { x: band.right - 2, y: band.y },
+    { x: band.right, y: band.y },
+  ]);
+  // The shadow of the card changes slowly from one point to the next. Only the side of a band makes a step.
+  const step = (a: number[] = [], b: number[] = []): number =>
+    Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))));
+  expect(step(outerLeft, innerLeft), "left side").toBeLessThanOrEqual(3);
+  expect(step(outerRight, innerRight), "right side").toBeLessThanOrEqual(3);
+});
+
 test("The row of suggested replies does not cut the shadow of a chip (#1172)", async ({ page }) => {
   await logIn(page);
   await page.goto("/#/chats/new");

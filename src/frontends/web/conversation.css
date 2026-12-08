@@ -7,7 +7,9 @@
 .branches {
   display: flex;
   gap: 20px;
-  padding: 20px 28px 0;
+  /* The composer reads the sides, so its band reaches the edges of the chat. */
+  --branches-side: 28px;
+  padding: 20px var(--branches-side) 0;
   align-items: stretch;
   overflow: auto;
   overscroll-behavior-y: contain;
@@ -933,8 +935,17 @@ button.ghost .icon {
   /* The ring and the shadow of a card reach past the column. The wider colour covers them, and the box keeps its width. */
   margin-inline: calc(-1 * var(--space-2));
   padding: 10px var(--space-2) max(22px, env(safe-area-inset-bottom));
-  /* A solid colour: the chips of the suggested replies sit on it, and a see-through top showed the chat between them. */
-  background: var(--bg2);
+  /*
+   * The chat shows faintly through the band, so it does not vanish behind the box. The veil keeps it faint
+   * enough that the chips of the suggested replies stay easy to read (#1234).
+   */
+  --composer-veil: color-mix(in oklch, var(--bg2) 80%, transparent);
+  /*
+   * The band reaches the edges of the chat. A narrower band cut the shadow of a card that scrolled under it,
+   * and showed its sides as two dark lines. A border image paints past the box without a sideways scroll.
+   */
+  --composer-reach: calc(var(--branches-side, var(--space-2)) - var(--space-2));
+  border-image: linear-gradient(var(--composer-veil) 0 0) fill 0 / 0 / 0 var(--composer-reach);
 }
 
 /* The chat scrolls under the composer. It fades out just above it, so a card does not end in a hard cut. */
@@ -943,7 +954,7 @@ button.ghost .icon {
   position: absolute;
   inset: auto 0 100%;
   height: var(--space-6);
-  background: linear-gradient(transparent, var(--bg2));
+  border-image: linear-gradient(transparent, var(--composer-veil)) fill 0 / 0 / 0 var(--composer-reach);
   pointer-events: none;
 }
 
@@ -1679,7 +1690,8 @@ button.ghost .icon {
 
 @media (max-width: 760px) {
   .branches {
-    padding: 14px 14px 0;
+    --branches-side: 14px;
+    padding: 14px var(--branches-side) 0;
   }
 
   .branch {

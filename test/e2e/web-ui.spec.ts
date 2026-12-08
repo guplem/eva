@@ -1275,12 +1275,13 @@ test("a closed menu and a closed dialog fade out as copies that take no input, a
 test("a new page fades in, and reduced motion shows it at once (#1317)", async ({ page }) => {
   await logIn(page);
   await openSchedules(page);
+  // The page can replace its element, such as its loading shape, so each read finds the element again.
   const schedules = page.locator(".app-body > :last-child");
-  expect(await schedules.evaluate((element) => getComputedStyle(element).animationName)).toBe("page-in");
+  await expect.poll(() => schedules.evaluate((element) => getComputedStyle(element).animationName)).toBe("page-in");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openSettings(page);
   const settings = page.locator(".app-body > :last-child");
-  expect(await settings.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  await expect.poll(() => settings.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
 });
 
 test("the More actions menu works from the keyboard, and the focus never gets lost", async ({ page }) => {

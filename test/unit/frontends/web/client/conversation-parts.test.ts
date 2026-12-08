@@ -491,6 +491,11 @@ describe("followsBottom", () => {
     expect(followsBottom(true, before(1_500), place(1_490))).toBe(false);
   });
 
+  test("stops following when the person scrolls up while a bubble grows or shrinks a little (#1331)", () => {
+    expect(followsBottom(true, before(1_500), { top: 900, height: 2_006, visible: 500 })).toBe(false);
+    expect(followsBottom(true, before(1_500), { top: 900, height: 1_994, visible: 500 })).toBe(false);
+  });
+
   test("follows again once the person scrolls back near the bottom", () => {
     expect(followsBottom(false, before(1_300), place(1_450))).toBe(true);
   });

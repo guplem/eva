@@ -34,6 +34,7 @@ import { Composer, storedChoices, unsentTexts } from "./Composer.tsx";
 import { FullChatNotice } from "./FullChatNotice.tsx";
 import { isGliding, markFollowing } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
+import { type MorphHandoff, useBubbleMorph } from "./bubble-morph-player.ts";
 import {
   answerFiles,
   sentFiles,
@@ -783,6 +784,8 @@ function EvaMessage({
   mode,
   turnKey,
   settled = false,
+  live = false,
+  morph,
   children,
 }: {
   readonly face: Face;
@@ -791,12 +794,20 @@ function EvaMessage({
   readonly turnKey?: string | undefined;
   /** The page showed this answer already, so it does not fade in. */
   readonly settled?: boolean;
+  /** The answer of a running turn. A part that comes into it fades in. */
+  readonly live?: boolean;
+  /** The size that the bubble grows from, and the key that notes its sizes (#1331). */
+  readonly morph?: MorphHandoff;
   readonly children: ReactNode;
 }): ReactElement {
+  const bubble = useRef<HTMLDivElement>(null);
+  useBubbleMorph(bubble, morph);
   return (
     <div className="msg" data-turn={turnKey}>
       <Visor size={28} face={face} projectEyes={mode === "project"} />
-      <div className={`message answer${settled ? " settled" : ""}`}>{children}</div>
+      <div ref={bubble} className={`message answer${settled ? " settled" : ""}${live ? " live" : ""}`}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -823,6 +834,8 @@ function StoredAnswer({
   const shown = useShownAnswer(turn.steps, turn.answerText, false);
   // The answer that ran in this page takes this place at the turn end. It does not fade in again (#1053).
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
+  // It also grows from the last size of that answer, so its actions come in smoothly (#1331).
+  const [morph] = useState<MorphHandoff>(() => (settled ? { takeFrom: answerKey(owner.id) } : {}));
   // A closed chat takes no new turn, so it offers no way to start one.
   const { retry: canRetry, fork: canFork } = answerActions(owner, turn);
   // The step list folds the earlier messages of the turn. Read aloud reads them first when the scope is the whole turn.
@@ -831,7 +844,7 @@ function StoredAnswer({
     [shown.listed, shown.lastMessage],
   );
   return (
-    <EvaMessage face={stateFaces.idle} mode={owner.mode} settled={settled}>
+    <EvaMessage face={stateFaces.idle} mode={owner.mode} settled={settled} morph={morph}>
       <AnswerBody
         shown={shown}
         sessionId={owner.id}
@@ -1006,12 +1019,14 @@ function LiveAnswer({
   );
   const hasText = steps.some((step) => step.kind === "message");
   const answer = useShownAnswer(shown.steps, wholeAnswer, true);
+  // The stored answer grows from the last size of this one.
+  const morph = useMemo<MorphHandoff>(() => ({ noteAs: answerKey(sessionId) }), [sessionId]);
   // The stored answer takes its place at the turn end.
   useEffect(() => {
     noteShown(answerKey(sessionId));
   }, [sessionId, turnCount]);
   return (
-    <EvaMessage face={liveFace(hasText, mode)} mode={mode}>
+    <EvaMessage face={liveFace(hasText, mode)} mode={mode} live morph={morph}>
       <AnswerBody
         shown={answer}
         omitted={shown.omittedSteps}

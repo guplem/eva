@@ -436,9 +436,10 @@ export interface ScrollPlace {
 
 /**
  * True when the view must follow the newest message after a scroll. A move up of the person stops
- * the follow, so they can read while an answer streams. A move up that comes with new content
- * height is the browser's, such as at a switch of chat, so it keeps the follow. Shorter content can
- * pull the view up to the very bottom, and that keeps the follow too.
+ * the follow, so they can read while an answer streams. A move up no larger than the change of the
+ * content height is the browser's, such as at a switch of chat, so it keeps the follow. A morphing
+ * bubble changes the height in each frame by a few pixels, so a larger move up is the person's (#1331).
+ * Shorter content can pull the view up to the very bottom, and that keeps the follow too.
  */
 export function followsBottom(
   following: boolean,
@@ -447,7 +448,7 @@ export function followsBottom(
 ): boolean {
   const distance = place.height - place.top - place.visible;
   if (distance <= 1) return true;
-  if (place.top < previous.top && place.height === previous.height) return false;
+  if (previous.top - place.top > Math.abs(place.height - previous.height)) return false;
   return following || distance < stickToBottomPx;
 }
 

@@ -485,11 +485,14 @@ describe("a conversation", () => {
     try {
       // The running turn already has its message, so it stays.
       expect(manager.withdraw(sessionId, "page-1")).toBe(false);
-      expect(manager.withdraw(sessionId, "unknown")).toBe(false);
+      // A message that Eva never got, such as before a restart, never runs, so it counts as taken back.
+      expect(manager.withdraw(sessionId, "unknown")).toBe(true);
       expect(manager.withdraw(sessionId, "page-3")).toBe(true);
-      expect(manager.withdraw(sessionId, "page-3")).toBe(false);
-      // A send of the same id again is new: the page may send the edited message with it.
-      expect(manager.knowsClientId(sessionId, "page-3")).toBe(false);
+      // A page whose answer got lost taps again, and the message is still taken back.
+      expect(manager.withdraw(sessionId, "page-3")).toBe(true);
+      // A late copy of the taken-back send, such as from a page that tries again, runs nothing.
+      expect(manager.knowsClientId(sessionId, "page-3")).toBe(true);
+      void manager.send(sessionId, "taken", "api", { clientId: "page-3" });
     } finally {
       release();
       await Promise.all([first, kept, taken]);

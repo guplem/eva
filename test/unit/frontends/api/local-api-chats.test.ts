@@ -104,15 +104,15 @@ describe("routes", () => {
     const session = await json<{ id: string }>(
       await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
     );
-    const turn = eva.sessions.send(session.id, "go");
+    const turn = eva.sessions.send(session.id, "go", "api", { clientId: "page-0" });
     try {
-      const deadline = Date.now() + 5_000;
-      while (!eva.sessions.isTurnRunning(session.id) && Date.now() < deadline) await Bun.sleep(5);
+      while (!eva.sessions.isTurnRunning(session.id)) await Bun.sleep(5);
       await call(`/api/sessions/${session.id}/messages`, { method: "POST", body: { text: "Later", id: "page-1" } });
       const taken = await call(`/api/sessions/${session.id}/messages/page-1`, { method: "DELETE" });
       expect(await taken.json()).toEqual({ withdrawn: true });
-      const again = await call(`/api/sessions/${session.id}/messages/page-1`, { method: "DELETE" });
-      expect(await again.json()).toEqual({ withdrawn: false });
+      // Once its turn runs, a message stays.
+      const started = await call(`/api/sessions/${session.id}/messages/page-0`, { method: "DELETE" });
+      expect(await started.json()).toEqual({ withdrawn: false });
     } finally {
       release();
       await turn;

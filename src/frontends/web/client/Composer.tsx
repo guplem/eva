@@ -59,7 +59,7 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
-import { MenuButton, MenuItems, type MenuItem } from "./Menu.tsx";
+import { MenuButton, MenuItems, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { fillsSuggestion, readRepliesWhileTyping, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "./new-chat.ts";
@@ -318,30 +318,39 @@ export function Composer({
   /** The card of the box, which the send morph copies. */
   const shell = useRef<HTMLDivElement>(null);
 
-  /** Sends the text of the box. */
-  const send = async (): Promise<void> => {
-    const message = messageWithFiles(text, [...mentions.notes(text), ...notes]);
+  /**
+   * Sends the text of the box, or a suggested reply that the person sends from its menu (#1360). A reply leaves the box
+   * as it is: with kept replies, the box can hold a draft that the person still wants (#1191).
+   */
+  const send = async (reply?: string): Promise<void> => {
+    const fromBox = reply === undefined;
+    const sent = reply ?? text;
+    const message = messageWithFiles(sent, [...mentions.notes(sent), ...(fromBox ? notes : [])]);
     if (message === "" || uploading || sending || rewriting !== null || blocker !== null) return;
     const attached = files.attachments;
     // The picture of the box is taken before it clears, so the morph starts from what the person saw (#943).
-    const morph = shell.current === null ? null : startSendMorph(shell.current);
+    const morph = shell.current === null || !fromBox ? null : startSendMorph(shell.current);
     playCue("send");
-    noteSent(session.id ?? null, voiceInBox.current);
+    noteSent(session.id ?? null, fromBox && voiceInBox.current);
     // The setting can change before the answer comes, so each send unlocks. Only the first one does anything.
     unlockSpeech();
-    voiceInBox.current = false;
     setSending(true);
-    setText("");
-    setUndoText(null);
-    setExpanded(false);
-    files.set([]);
-    morph?.play();
-    // The person must not type the message again, nor pick the files again.
+    if (fromBox) {
+      voiceInBox.current = false;
+      setText("");
+      setUndoText(null);
+      setExpanded(false);
+      files.set([]);
+      morph?.play();
+    }
+    // The person must not type the message again, nor pick the files again. A failed reply keeps its chip.
     if (!(await onSend(message))) {
       forgetSent();
-      morph?.cancel();
-      restore(text);
-      files.set(attached);
+      if (fromBox) {
+        morph?.cancel();
+        restore(sent);
+        files.set(attached);
+      }
     }
     setSending(false);
   };
@@ -425,6 +434,37 @@ export function Composer({
   const suggestion = replies[0];
   // A kept reply stays while the person types, but Tab only takes it in the empty box (#1191).
   const tabSuggestion = text === "" ? suggestion : undefined;
+  /**
+   * Puts a suggested reply in the box, so the person can polish it before the send (#1161). A kept reply replaces any
+   * typed text (#1191). The text removes the control that the keyboard used, so the focus goes to the text, with the
+   * cursor at its end. A tap on a touch screen leaves a phone keyboard down: it would cover the chat and the Send button
+   * (#1230). A tap on the box raises it.
+   */
+  const fillReply = (reply: string, chip?: Element): void => {
+    const takesFocus = !isTouchScreen() || document.activeElement === box.current || document.activeElement === chip;
+    setText(reply);
+    // Undo brings back the typed text that a kept reply replaced. A second tap keeps the text from before the first.
+    setUndoText((before) => (before !== null && replies.includes(text) ? before : text === "" ? null : text));
+    caret.current = { start: reply.length, end: reply.length };
+    touched.current = true;
+    if (!takesFocus) return;
+    requestAnimationFrame(() => {
+      box.current?.focus({ preventScroll: true });
+      box.current?.setSelectionRange(reply.length, reply.length);
+    });
+  };
+  // A right-click or a long press on a reply offers to send it at once, with no tap on Send (#1360).
+  const replyMenu = useContextMenu(
+    (chip) => {
+      const reply = chip.dataset["reply"] ?? "";
+      return [
+        { label: "Send", icon: "send" as const, onChoose: () => void send(reply) },
+        { label: "Put in the box", icon: "pen" as const, onChoose: () => fillReply(reply) },
+      ];
+    },
+    "Actions for the suggested reply",
+    { only: ".composer-reply" },
+  );
   if (voice.state.phase !== "idle") {
     return (
       <div className="composer">
@@ -459,25 +499,6 @@ export function Composer({
       </div>
     );
   }
-  /**
-   * Puts a suggested reply in the box, so the person can polish it before the send (#1161). A kept reply replaces any
-   * typed text (#1191). The text removes the control that the keyboard used, so the focus goes to the text, with the
-   * cursor at its end. A tap on a touch screen leaves a phone keyboard down: it would cover the chat and the Send button
-   * (#1230). A tap on the box raises it.
-   */
-  const fillReply = (reply: string, chip?: Element): void => {
-    const takesFocus = !isTouchScreen() || document.activeElement === box.current || document.activeElement === chip;
-    setText(reply);
-    // Undo brings back the typed text that a kept reply replaced. A second tap keeps the text from before the first.
-    setUndoText((before) => (before !== null && replies.includes(text) ? before : text === "" ? null : text));
-    caret.current = { start: reply.length, end: reply.length };
-    touched.current = true;
-    if (!takesFocus) return;
-    requestAnimationFrame(() => {
-      box.current?.focus({ preventScroll: true });
-      box.current?.setSelectionRange(reply.length, reply.length);
-    });
-  };
   const textActions =
     block === null
       ? composerMenuItems(menu, {
@@ -577,11 +598,12 @@ export function Composer({
       {mentions.menu}
       {above}
       {suggestion !== undefined && (
-        <div className="composer-replies" role="group" aria-label="Suggested replies">
+        <div className="composer-replies" role="group" aria-label="Suggested replies" {...replyMenu.props}>
           {replies.map((reply, index) => (
             <button
               key={reply}
               type="button"
+              data-reply={reply}
               className={index === 0 ? "chip composer-reply first" : "chip composer-reply"}
               onPointerDown={keepFocus}
               onClick={(event) => fillReply(reply, event.currentTarget)}
@@ -593,6 +615,7 @@ export function Composer({
           ))}
         </div>
       )}
+      {replyMenu.menu}
       {tabSuggestion !== undefined && (
         // Only the message box reads this hint, so it stays out of the group of chips.
         <span id={hintId} className="visually-hidden">

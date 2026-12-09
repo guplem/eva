@@ -2282,6 +2282,27 @@ test("a click on a suggested reply puts it in the box (#1166)", async ({ page })
   await expect(page.getByRole("group", { name: "Suggested replies" })).toBeHidden();
 });
 
+test("the menu of a suggested reply sends it at once, or puts it in the box (#1360)", async ({ page }) => {
+  await logIn(page);
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("a calm weekend plan");
+  await composer.press("Control+Enter");
+  const chips = page.getByRole("group", { name: "Suggested replies" });
+  await rightClickInView(chips.getByRole("button", { name: "Maybe later" }));
+  const menu = page.getByRole("menu", { name: "Actions for the suggested reply" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Send", "Put in the box"]);
+  await menu.getByRole("menuitem", { name: "Put in the box" }).click();
+  await expect(composer).toHaveValue("Maybe later");
+  await expect(page.locator(".message.user")).toHaveCount(1);
+
+  await composer.fill("");
+  await rightClickInView(chips.getByRole("button", { name: "Only the first one" }));
+  await menu.getByRole("menuitem", { name: "Send" }).click();
+  await expect(page.locator(".message.user").last()).toHaveText("YouOnly the first one");
+  await expect(composer).toHaveValue("");
+});
+
 test("kept suggested replies stay while the person types, and a tap replaces the text (#1191)", async ({ page }) => {
   await logIn(page);
   await page.goto("/#/settings/personalize/suggested-replies");
@@ -2310,6 +2331,14 @@ test("kept suggested replies stay while the person types, and a tap replaces the
   await chips.getByRole("button", { name: "Only the first one" }).click();
   await expect(composer).toHaveValue("Only the first one");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(composer).toHaveValue("Not sure");
+  // A reply sent from its menu leaves the typed draft in the box (#1360).
+  await rightClickInView(chips.getByRole("button", { name: "Maybe later" }));
+  await page
+    .getByRole("menu", { name: "Actions for the suggested reply" })
+    .getByRole("menuitem", { name: "Send" })
+    .click();
+  await expect(page.locator(".message.user").last()).toHaveText("YouMaybe later");
   await expect(composer).toHaveValue("Not sure");
 });
 
@@ -8256,6 +8285,37 @@ test.describe("on a touch screen", () => {
     await expect(composer).toHaveValue("Yes, add them");
     await expect(page.locator(".message.user")).toHaveCount(1);
     await expect(composer).toBeFocused();
+  });
+
+  test("a long press on a suggested reply opens its menu, and the lift puts nothing in the box (#1360)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await newChat(page);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("a weekend plan, held down");
+    await page.getByRole("button", { name: "Send" }).first().click();
+    const chip = page.getByRole("group", { name: "Suggested replies" }).getByRole("button", { name: "Maybe later" });
+    await chip.evaluate(async (element) => {
+      const box = element.getBoundingClientRect();
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+        isPrimary: true,
+        clientX: box.x + 10,
+        clientY: box.y + 5,
+      };
+      element.dispatchEvent(new PointerEvent("pointerdown", init));
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      element.dispatchEvent(new PointerEvent("pointerup", init));
+      element.dispatchEvent(new MouseEvent("click", init));
+    });
+    const menu = page.getByRole("menu", { name: "Actions for the suggested reply" });
+    await expect(menu.getByRole("menuitem")).toHaveText(["Send", "Put in the box"]);
+    await expect(composer).toHaveValue("");
+    await menu.getByRole("menuitem", { name: "Send" }).tap();
+    await expect(page.locator(".message.user").last()).toHaveText("YouMaybe later");
   });
 
   test("a tap on a suggested reply with the keyboard down leaves it down (#1230)", async ({ page }) => {

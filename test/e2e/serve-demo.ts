@@ -688,6 +688,9 @@ await approveWidget("example-owner/summary-widget", {});
 // No front end confirms a card here, so each new schedule's card waits for the web UI. A short
 // check keeps the browser tests fast; Eva itself checks every 30 seconds.
 setInterval(() => void eva.schedules?.tick(), 300);
+// A real start reports its checks here, the missing places among them (#1183). The demo does it only for their capture.
+if (process.env["EVA_DEMO_MISSING_PLACES"] === "1")
+  eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });
 // The faces get their own port, so the product's server has no test route.
 Bun.serve({ hostname: "127.0.0.1", port: galleryPort, routes: { "/": visorGallery }, development: false });
 startLocalApi({ eva, port: demoPort, token: demoToken, extraHosts: [], allowedTailscaleIdentities: [] });

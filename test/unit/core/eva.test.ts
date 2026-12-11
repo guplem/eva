@@ -1,10 +1,12 @@
 /** Tests of Eva: chats, schedules, projects and the engine environment. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Eva } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import type { SessionEvent } from "../../../src/shared/events.ts";
+import { prepareToolCaches } from "../../../src/shared/shell-wall-settings.ts";
+import { emptyToolCacheTrash } from "../../../src/core/tool-caches.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
 import { fakeGh } from "../../support/fake-gh.ts";
@@ -598,8 +600,21 @@ describe("Eva", () => {
       source: "cli",
     });
 
+    const cacheRoot = join(homePaths(home).stateFolder, "tool-caches");
+    const prepare = (area: string): string =>
+      prepareToolCaches({ area, cacheRoot, closed: [], readable: [], socketFilter: false })?.script ?? "";
+    const goneCache = prepare(chat.startFolder);
+    const keptCache = prepare(other.startFolder);
+    expect(existsSync(goneCache)).toBe(true);
+
     expect(await instance.deleteClone(projectId, "clone-0")).toEqual({ deletedChats: [chat.id, fork.id] });
     expect(existsSync(chat.startFolder)).toBe(false);
+    // The clone's package cache goes with it, and the other clone keeps its own (#1159).
+    expect(existsSync(goneCache)).toBe(false);
+    expect(existsSync(goneCache.slice(0, -".sh".length))).toBe(false);
+    expect(existsSync(keptCache)).toBe(true);
+    await emptyToolCacheTrash(cacheRoot);
+    expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
     expect(instance.sessions.list().map((session) => session.id)).toEqual([other.id]);
     expect((await instance.clones(projectId)).map((clone) => clone.name)).toEqual(["clone-1"]);
     expect((await instance.newClone(projectId)).name).toBe("clone-0");

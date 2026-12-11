@@ -16,6 +16,12 @@ import { nestedSandboxWorks } from "../src/core/shell-wall.ts";
 import { wrappedCommand } from "../src/engines/pi/pi-shell-wrap.ts";
 import { readTextTolerant } from "../src/shared/files.ts";
 import { systemProcessRunner } from "../src/shared/process-runner.ts";
+import { wallEnvironmentKey, wallTemporaryKey } from "../src/shared/sandboxed-command.ts";
+import {
+  chatTemporaryFolder,
+  prepareChatTemporaryFolder,
+  prepareToolCaches,
+} from "../src/shared/shell-wall-settings.ts";
 
 if (process.platform === "win32") {
   console.log("Windows has no shell sandbox: skipped.");
@@ -57,9 +63,23 @@ for (const step of [
 }
 
 const seccompFile = installSeccompHelper(await embeddedSeccompHelper(), join(instance, "bin"));
+// The root of the chats' temporary folders, as `projectWallRoots` closes it in `/tmp` (#1156).
+const temporaryRoot = join(root, "temporary");
+const otherTemporary = chatTemporaryFolder({
+  area: otherClone,
+  closed: [],
+  readable: [],
+  socketFilter: true,
+  temporaryRoot,
+});
+mkdirSync(otherTemporary ?? "", { recursive: true });
+writeFileSync(join(otherTemporary ?? "", "left.txt"), "another chat's temporary file\n");
 const wall = {
   area: clone,
-  closed: [vault, instance, join(project, "repos")],
+  temporaryRoot,
+  // As `projectWallRoots` puts it: inside the closed instance folder (#1149).
+  cacheRoot: join(instance, "tool-caches"),
+  closed: [vault, instance, join(project, "repos"), temporaryRoot],
   readable: [join(instance, "bin")],
   readOnly: [project],
   // As Eva's start check finds it: a recent Ubuntu blocks the filter's nested sandbox (#760).
@@ -76,7 +96,16 @@ const wall = {
 };
 const wallFile = join(instance, "wall.json");
 const machine = { runtimeFolder: null, platform: process.platform };
-writeFileSync(wallFile, JSON.stringify(piShellWallConfig(wall, environment, seccompFile, machine)));
+// As the pi engine writes the wall file for each turn.
+const ownTemporary = prepareChatTemporaryFolder(wall);
+writeFileSync(
+  wallFile,
+  JSON.stringify({
+    ...piShellWallConfig(wall, environment, seccompFile, machine),
+    [wallEnvironmentKey]: prepareToolCaches(wall)?.variables,
+    [wallTemporaryKey]: ownTemporary,
+  }),
+);
 
 async function run(command: string): Promise<{ code: number; output: string }> {
   // As pi's bash tool runs it: the extension's own line, with `bash -c`, in the chat's folder.
@@ -127,6 +156,32 @@ const checks: [string, string, (result: { code: number; output: string }) => boo
   ["a hook of the clone stays read-only", "echo x > .git/hooks/pre-commit", (r) => r.code !== 0],
   ["the clone's pi settings stay closed", "mkdir -p .pi && echo x > .pi/settings.json", (r) => r.code !== 0],
   ["a temporary file works", 'f=$(mktemp) && echo temp > "$f" && cat "$f"', (result) => result.output.includes("temp")],
+  [
+    "a temporary file goes in the chat's own temporary folder",
+    'f=$(mktemp) && echo "$f"',
+    (result) => ownTemporary !== null && result.output.trim().startsWith(ownTemporary),
+  ],
+  [
+    "the shared temporary folder is read-only",
+    `echo x > '${join(tmpdir(), "eva-smoke-shared.txt")}'`,
+    (r) => r.code !== 0,
+  ],
+  [
+    "another chat's temporary folder stays closed",
+    `cat '${join(otherTemporary ?? "", "left.txt")}'`,
+    (result) => result.code !== 0,
+  ],
+  [
+    // A local package: the check above already reaches the registry, and this one checks npm's files.
+    "npm install works",
+    "mkdir -p dep && (cd dep && npm init -y >/dev/null && npm pack -q >/dev/null) && npm init -y >/dev/null && npm install --no-audit --no-fund ./dep/dep-1.0.0.tgz >/dev/null && ls node_modules/dep/package.json",
+    (result) => result.code === 0,
+  ],
+  [
+    "a test run works",
+    `echo 'import { expect, test } from "bun:test"; test("t", () => expect(1).toBe(1));' > a.test.ts && '${process.execPath}' test a.test.ts`,
+    (result) => result.code === 0,
+  ],
   [
     "npm's registry is reachable",
     "curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/",

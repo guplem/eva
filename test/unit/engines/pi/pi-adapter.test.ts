@@ -3,6 +3,8 @@
  * server (test/fixtures/pi/). A live run with a real login is issue #59.
  */
 import { isInside } from "../../../../src/shared/path-area.ts";
+import { wallTemporaryKey } from "../../../../src/shared/sandboxed-command.ts";
+import { chatTemporaryFolder } from "../../../../src/shared/shell-wall-settings.ts";
 import {
   defaultOutwardActionLevels,
   outwardActionCategories,
@@ -469,6 +471,28 @@ describe("PiEngine", () => {
       expect(seen.config?.filesystem.allowWrite).toContain(dirname(uv));
       expect(existsSync(dirname(uv))).toBe(true);
     });
+
+    test.skipIf(process.platform === "win32")(
+      "names the chat's own temporary folder, where each command's goes, in the wall file (#1156)",
+      async () => {
+        const seen: { config: Record<string, unknown> & { filesystem?: { allowWrite: string[] } } } = { config: {} };
+        const fake = new FakePi([
+          {
+            records: loadPiFixture("plain"),
+            onClose: (run) => {
+              const value = JSON.parse(run.environment[shellWallVariable] ?? "") as { wallFile: string };
+              seen.config = JSON.parse(readFileSync(value.wallFile, "utf8")) as typeof seen.config;
+            },
+          },
+        ]);
+        const temporaryRoot = join(folder, "eva-temporary");
+        await drain(engine(fake, { shellSandbox }).runTurn(walled({ temporaryRoot })));
+        const own = seen.config[wallTemporaryKey];
+        expect(own).toBe(chatTemporaryFolder({ area, closed: [], readable: [], socketFilter: true, temporaryRoot }));
+        expect(existsSync(String(own))).toBe(true);
+        expect(seen.config.filesystem?.allowWrite).toContain(String(own));
+      },
+    );
 
     test("wraps nothing where the start check found no sandbox, in an Assistant chat, or with no wrapper", async () => {
       const turns: [TurnRequest, typeof shellSandbox | undefined][] = [

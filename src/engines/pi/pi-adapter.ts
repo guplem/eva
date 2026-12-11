@@ -64,8 +64,8 @@ import { systemPiProcessStarter, type PiProcess, type PiProcessStarter } from ".
 import { lastAnswerEntryId, writeBranchFile } from "./pi-session-files.ts";
 import { shellWallVariable, shellWrapExtensionSource } from "./pi-shell-wrap-extension.ts";
 import { piShellWallConfig } from "./pi-shell-wall.ts";
-import { prepareToolCaches } from "../../shared/shell-wall-settings.ts";
-import { wallEnvironmentKey } from "../../shared/sandboxed-command.ts";
+import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
+import { wallEnvironmentKey, wallTemporaryKey } from "../../shared/sandboxed-command.ts";
 
 export interface PiEngineOptions {
   /** The command that starts pi, such as `["pi"]`. */
@@ -254,9 +254,15 @@ export class PiEngine implements EnginePort {
         const config = piShellWallConfig(request.fileWall, request.environment, shellSandbox.seccompFile, machine);
         // Only `eva shell-sandbox` gives these to a command: pi and its MCP servers run outside the sandbox (#1149).
         const caches = prepareToolCaches(request.fileWall);
+        // Each command's own temporary folder goes in the chat's, which no other chat opens (#1156).
+        const temporary = prepareChatTemporaryFolder(request.fileWall);
         writeFileAtomic(
           shellWallFile,
-          JSON.stringify(caches === null ? config : { ...config, [wallEnvironmentKey]: caches.variables }),
+          JSON.stringify({
+            ...config,
+            ...(caches === null ? {} : { [wallEnvironmentKey]: caches.variables }),
+            ...(temporary === null ? {} : { [wallTemporaryKey]: temporary }),
+          }),
         );
       } catch (error) {
         // A chat whose wall Eva cannot write must not run its commands with no wall.

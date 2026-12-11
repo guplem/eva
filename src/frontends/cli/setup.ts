@@ -43,7 +43,7 @@ import { doneLine, indented, noteLine, stepLines, yourTurnLines } from "./setup-
 import type { FinishPlace } from "./setup-start.ts";
 import { isProcessAlive, readBootId, runningInstancePid } from "../../core/instance/instance-lock.ts";
 import { commitIdentityVariables } from "../../core/instance/child-environments.ts";
-import { commitIdentity, refreshGitHubAccount } from "../../core/instance/commit-identity.ts";
+import { commitIdentity, loadGitHubAccount, refreshGitHubAccount } from "../../core/instance/commit-identity.ts";
 import { changeSettings, loadSettings, vaultSettingsPath } from "../../core/settings/settings.ts";
 import { saveNewVaultSettings } from "../../core/settings/format-defaults.ts";
 import {
@@ -590,7 +590,11 @@ async function offerVaultPlaces(
     options.write("Eva warns until they exist. Settings and Telegram offer Create them.");
     return;
   }
-  const created = createVaultPlaces(folder, readLifePlaces(folder), unnamedOwner);
+  const created = createVaultPlaces(
+    folder,
+    readLifePlaces(folder),
+    loadGitHubAccount(options.paths)?.name ?? unnamedOwner,
+  );
   options.write(describeVaultPlaces({ ...created, missing: missingVaultPlaces(folder, readLifePlaces(folder)) }));
 }
 

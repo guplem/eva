@@ -1919,7 +1919,9 @@ export class Eva {
     if (!this.vaultTurnRunning()) await this.vault.pull();
     const result = await this.vault.exclusive(() => {
       refuseOnUpgrade();
-      return createVaultPlaces(vaultPath, readLifePlaces(vaultPath), unnamedOwner);
+      // The name of the GitHub account, when Eva knows it, as the issue asks. The about-me skill fills the rest.
+      const name = loadGitHubAccount(this.options.paths)?.name ?? unnamedOwner;
+      return createVaultPlaces(vaultPath, readLifePlaces(vaultPath), name);
     });
     if (result.created.length > 0 && !this.vaultTurnRunning()) await this.vault.save();
     this.noticeVaultPlaces();

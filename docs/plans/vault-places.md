@@ -37,4 +37,12 @@ When the vault lacks a place that Eva's code reads, Eva warns until the vault is
 
 ## Decisions
 
-(Filled after the gap review.)
+- G1: `.eva/` counts as present when `.eva/assistant.md` exists. Eva writes `.eva/machines/`, `.eva/migrations.json` and the template parts by herself, so the folder alone says nothing. Every chat needs `assistant.md`.
+- G1b: the create of `.eva/` writes `assistant.md` and the plugin file. When the vault has no `.eva/migrations.json` and no `.eva/vault-structure.json`, no Eva ever ran on it: the create also writes the new-vault record of each. The hub's template alignment adds the template parts, as for any vault.
+- G2: each machine reports `vault_places` for itself. The machine report leaves it out, as it leaves out `vault_structure` (#801). Only the hub runs Telegram, so the phone hears it once.
+- G3: the About me note gets "the owner" as the name, the default of the web setup. The chat line tells Eva to fill the note with the `about-me` skill.
+- G4: Eva writes inside `vault.exclusive`, then saves through the vault sync. She refuses while an Assistant or Project turn runs, and while a vault upgrade is open. The setup writes the files only: Eva's first save commits them.
+- G5: every new Assistant chat that a person starts gets the line while a place is missing. The line is built once per chat (lesson 40). A missing place is a state, not news, and the base prompt tells Eva to name it once in the chat.
+- G6: each place has the structure version that brought it: `.eva/`, `Projects/` and the About me note 1, each Life kind 3. A place counts only when the vault's version reaches it. A vault without `.eva/assistant.md` counts as the newest version: no Eva set it up, so it gets the whole layout. A future fixed place gets the version of the upgrade that adds it.
+- G7: "Choose another location" opens `{ section: "vault", item: "life-places" }`. The notification's button is "Create them". The Life places card lists the missing places with a "Create them" button too.
+- Setup (web): the clone result lists the missing places, and the note after the clone names them and says where to fix them after the restart.

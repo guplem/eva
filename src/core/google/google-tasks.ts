@@ -6,7 +6,7 @@
  * Google keeps only the day of a due date, never its time: `due` is always midnight UTC of that
  * day. So a due day needs no time zone, unlike the days of the calendar.
  */
-import { googleAccessToken, type GoogleCheckInputs } from "./google-check.ts";
+import { googleAccessTokenOrNull, type GoogleCheckInputs } from "./google-check.ts";
 import { GoogleAnswerCache, googleText as text, isDay, nextDay, readGooglePages } from "./google-reads.ts";
 
 export type GoogleTasksInputs = Omit<GoogleCheckInputs, "readServices">;
@@ -60,9 +60,8 @@ export class GoogleTasks implements TasksSource {
     const inputs = this.options.inputs();
     if (!isTasksOn(inputs)) return null;
     return this.cache.cached(listsKey(inputs), async () => {
-      const access = await googleAccessToken(inputs);
-      if ("problem" in access) return null;
-      return readLists(inputs, access.accessToken);
+      const accessToken = await googleAccessTokenOrNull(inputs);
+      return accessToken === null ? null : readLists(inputs, accessToken);
     });
   }
 
@@ -72,11 +71,11 @@ export class GoogleTasks implements TasksSource {
     return this.cache.cached(`tasks|${inputs.config.email ?? ""}|${from}|${to}`, async () => {
       const lists = await this.lists();
       if (lists === null) return null;
-      const access = await googleAccessToken(inputs);
-      if ("problem" in access) return null;
+      const accessToken = await googleAccessTokenOrNull(inputs);
+      if (accessToken === null) return null;
       let read: PlacedTask[][];
       try {
-        read = await Promise.all(lists.map((list) => readTasks(inputs, access.accessToken, list.id, from, to)));
+        read = await Promise.all(lists.map((list) => readTasks(inputs, accessToken, list.id, from, to)));
       } catch (error) {
         // The next draw reads the lists again, so a list that the person deleted fails only once.
         this.cache.forget(listsKey(inputs));

@@ -244,6 +244,15 @@ describe("the events", () => {
     google.apiStatus = 403;
     expect(await failure(calendar.events("2026-11-18", "2026-11-18"))).toContain("HTTP 403");
   });
+
+  // A lost network is not a lost login: the widget answers 502 and tries again (#1158).
+  test("throw when Google cannot renew the token, so the widget tries again later", async () => {
+    google.tokenOutage = 503;
+    expect(await failure(calendar.calendars())).toContain("Try again later");
+    expect(await failure(calendar.events("2026-11-18", "2026-11-18"))).toContain("Try again later");
+    google.stop();
+    expect(await failure(calendar.events("2026-11-18", "2026-11-18"))).toContain("could not reach Google");
+  });
 });
 
 describe("the writes", () => {
@@ -358,6 +367,27 @@ describe("the writes", () => {
     writeLogin(googleScopes(config));
     expect(await calendar.create(meeting, false)).toEqual({ refused: "logIn" });
     expect(google.apiRequests).toHaveLength(0);
+  });
+
+  test("ask for a new login when Google refuses the login", async () => {
+    allowWrites();
+    google.tokenError = "invalid_grant";
+    expect(await calendar.create(meeting, false)).toEqual({ refused: "logIn" });
+  });
+
+  // The widget answers 502 for a throw, and tries again. "Log in again" would not help (#1158).
+  test("throw, never ask for a new login, when Google cannot renew the token", async () => {
+    allowWrites();
+    google.tokenOutage = 503;
+    expect(await failure(calendar.create(meeting, false))).toContain("Try again later");
+    // A page of a proxy or a hotel network is not Google's refusal of the login.
+    for (const status of [403, 200]) {
+      google.tokenOutage = status;
+      await failure(calendar.create(meeting, false));
+    }
+    google.stop();
+    expect(await failure(calendar.remove(work.id, "standup", false))).toContain("could not reach Google");
+    expect(google.calendarWrites).toHaveLength(0);
   });
 
   test("refuse a calendar that the person does not show, with no write", async () => {

@@ -6,7 +6,7 @@
  * A short cache keeps a grid of widgets from calling Google on each draw. A write clears it.
  */
 import { EvaError } from "../../shared/errors.ts";
-import { googleAccessToken, type GoogleCheckInputs } from "./google-check.ts";
+import { googleAccessTokenOrNull, type GoogleCheckInputs } from "./google-check.ts";
 import { plainDescription } from "./calendar-text.ts";
 import { googleUrls } from "./google-login.ts";
 import { GoogleAnswerCache, googleText as text, isDay, nextDay, previousDay, readGooglePages } from "./google-reads.ts";
@@ -128,11 +128,11 @@ export class GoogleCalendar implements CalendarSource {
     return this.cache.cached(`events|${inputs.config.email ?? ""}|${from}|${to}`, async () => {
       const list = await this.calendarList();
       if (list === null) return null;
-      const access = await googleAccessToken(inputs);
-      if ("problem" in access) return null;
+      const accessToken = await googleAccessTokenOrNull(inputs);
+      if (accessToken === null) return null;
       const window = { timeMin: dayStart(from, list.timeZone), timeMax: dayStart(nextDay(to), list.timeZone) };
       const read = await Promise.all(
-        list.calendars.map((calendar) => readEvents(inputs, access.accessToken, calendar.id, window, list.timeZone)),
+        list.calendars.map((calendar) => readEvents(inputs, accessToken, calendar.id, window, list.timeZone)),
       );
       return sortEvents(read.flat(), list.timeZone);
     });
@@ -164,9 +164,8 @@ export class GoogleCalendar implements CalendarSource {
     if (!isCalendarOn(inputs)) return null;
     return this.cache.cached(`calendars|${inputs.config.email ?? ""}`, async () => {
       if (accessToken !== undefined) return readCalendarList(inputs, accessToken);
-      const access = await googleAccessToken(inputs);
-      if ("problem" in access) return null;
-      return readCalendarList(inputs, access.accessToken);
+      const fresh = await googleAccessTokenOrNull(inputs);
+      return fresh === null ? null : readCalendarList(inputs, fresh);
     });
   }
 
@@ -184,9 +183,10 @@ export class GoogleCalendar implements CalendarSource {
     // A lower level gives no scope that can write to the calendar, as for a Drive folder.
     if (inputs.config.access.calendar !== "full") return { refused: "readOnly" };
     // The same check as the reads. After a change of level, the old login lacks the new scopes.
-    const access = await googleAccessToken(inputs);
-    if ("problem" in access) return { refused: "logIn" };
-    const list = await this.calendarList(access.accessToken);
+    // Google not available now throws, so the widget tries again later instead of asking for a new login (#1158).
+    const accessToken = await googleAccessTokenOrNull(inputs);
+    if (accessToken === null) return { refused: "logIn" };
+    const list = await this.calendarList(accessToken);
     if (list === null) return { refused: "logIn" };
     // Only a calendar that the person shows, as in the reads: a widget never writes to a hidden one.
     if (!list.calendars.some((calendar) => calendar.id === target.calendarId)) return { refused: "notFound" };
@@ -196,7 +196,7 @@ export class GoogleCalendar implements CalendarSource {
     try {
       const answer = await sendEvent({
         baseUrl: inputs.baseUrl,
-        accessToken: access.accessToken,
+        accessToken,
         method: target.method,
         address: `/calendar/v3/calendars/${encodeURIComponent(target.calendarId)}/events${event}?${query.toString()}`,
         body,

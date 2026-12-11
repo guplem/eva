@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
@@ -15,6 +15,7 @@ import { userspaceFolders } from "../../../../src/core/remote-access/tailscale.t
 import { engineFolders, homePaths, type HomePaths } from "../../../../src/core/settings/home.ts";
 import { buildQueryOptions } from "../../../../src/engines/claude-code/claude-code-adapter.ts";
 import type { FileWall, TurnRequest } from "../../../../src/shared/engine-port.ts";
+import { isInside } from "../../../../src/shared/path-area.ts";
 import { defaultOutwardActionLevels } from "../../../../src/shared/outward-actions.ts";
 
 let home: string;
@@ -37,7 +38,7 @@ afterEach(() => {
 
 /** The wall of a clone chat, as `ProjectPreparer` builds it. */
 function cloneWall(socketFilter: boolean): FileWall {
-  const roots = projectWallRoots(paths, vault, ["/srv/projects"]);
+  const roots = projectWallRoots(paths, vault, ["/srv/projects"], home);
   return {
     area: clone,
     ...roots,
@@ -80,6 +81,18 @@ function optionsOf(fileWall: FileWall): Options {
 /** The package cache folder of an area, written out here as Eva names it (#1149). */
 function cacheOf(area: string): string {
   return join(paths.stateFolder, "tool-caches", createHash("sha256").update(area).digest("hex").slice(0, 16));
+}
+
+/** The root of the chats' temporary folders, in the test's own folder, or null where no sandbox runs (#1156). */
+function temporaryRoot(): string | null {
+  const uid = process.getuid?.();
+  return uid === undefined || process.platform === "win32" ? null : join(home, `eva-${String(uid)}`);
+}
+
+/** The temporary folder of an area, written out here as Eva names it (#1156). */
+function temporaryOf(area: string): string | null {
+  const root = temporaryRoot();
+  return root === null ? null : join(root, createHash("sha256").update(area).digest("hex").slice(0, 8));
 }
 
 /** Every list is written out here, so a move of a constant cannot change both sides at once. */
@@ -125,7 +138,15 @@ function expectedSandbox(socketFilter: boolean): unknown {
       ...(noFilter ? { allowAllUnixSockets: true } : {}),
     },
     filesystem: {
-      denyRead: [vault, "/srv/projects", paths.root, userspaceFolders(homedir()).state, repos, ...socketFolders],
+      denyRead: [
+        vault,
+        "/srv/projects",
+        paths.root,
+        userspaceFolders(homedir()).state,
+        ...(temporaryRoot() === null ? [] : [temporaryRoot() ?? ""]),
+        repos,
+        ...socketFolders,
+      ],
       allowRead: [
         clone,
         project,
@@ -139,8 +160,10 @@ function expectedSandbox(socketFilter: boolean): unknown {
         ...(noFilter ? ["/run/systemd/resolve", "/run/resolvconf"] : []),
         cacheOf(clone),
         `${cacheOf(clone)}.sh`,
+        ...(temporaryOf(clone) === null ? [] : [temporaryOf(clone) ?? ""]),
       ],
-      allowWrite: [clone, tmpdir(), cacheOf(clone)],
+      // The shared temporary folder is no longer writable: only the chat's own (#1156).
+      allowWrite: [clone, temporaryOf(clone) ?? tmpdir(), cacheOf(clone)],
     },
   };
 }
@@ -157,12 +180,18 @@ describe("the sandbox of a Claude Code Project chat stays the same (#759)", () =
   test("in a chat in the project folder, which reads the files sent to its project", () => {
     const folders = engineFolders(paths);
     const received = join(vault, ".eva", "scratch", "received", "2025-03-02-1015-example-app");
-    const roots = projectWallRoots(paths, vault, ["/srv/projects"]);
+    const roots = projectWallRoots(paths, vault, ["/srv/projects"], home);
     const wall: FileWall = { area: project, ...roots, socketFilter: true, readOnly: [received] };
     const filesystem = (sandboxOf(wall) as { filesystem: unknown }).filesystem;
     expect(JSON.stringify(filesystem)).toBe(
       JSON.stringify({
-        denyRead: [vault, "/srv/projects", paths.root, userspaceFolders(homedir()).state],
+        denyRead: [
+          vault,
+          "/srv/projects",
+          paths.root,
+          userspaceFolders(homedir()).state,
+          ...(temporaryRoot() === null ? [] : [temporaryRoot() ?? ""]),
+        ],
         allowRead: [
           project,
           received,
@@ -175,10 +204,28 @@ describe("the sandbox of a Claude Code Project chat stays the same (#759)", () =
           join(folders.claude, "plugins"),
           cacheOf(project),
           `${cacheOf(project)}.sh`,
+          ...(temporaryOf(project) === null ? [] : [temporaryOf(project) ?? ""]),
         ],
-        allowWrite: [project, tmpdir(), cacheOf(project)],
+        allowWrite: [project, temporaryOf(project) ?? tmpdir(), cacheOf(project)],
       }),
     );
+  });
+
+  test("Claude Code gets the chat's own temporary folder, which no other chat's sandbox opens (#1156)", () => {
+    const env = optionsOf(cloneWall(true)).env ?? {};
+    const own = temporaryOf(clone);
+    expect(env["CLAUDE_CODE_TMPDIR"]).toBe(own ?? undefined);
+    if (own === null) return;
+    expect(existsSync(own)).toBe(true);
+    // Another chat's sandbox neither reads nor writes it.
+    const other = join(project, "repos", "clone-1");
+    const otherSandbox = sandboxOf({ ...cloneWall(true), area: other }) as {
+      filesystem: { denyRead: string[]; allowRead: string[]; allowWrite: string[] };
+    };
+    expect(otherSandbox.filesystem.denyRead).toContain(temporaryRoot() ?? "");
+    expect(otherSandbox.filesystem.allowWrite).toContain(temporaryOf(other) ?? "");
+    const opened = [...otherSandbox.filesystem.allowRead, ...otherSandbox.filesystem.allowWrite];
+    expect(opened.some((place) => isInside(place, own))).toBe(false);
   });
 
   test("the package caches move to the chat's own folder, and only its shell commands get them (#1149)", () => {

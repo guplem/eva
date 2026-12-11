@@ -5,7 +5,7 @@
  *   comes before the permission mode, so it holds under `bypassPermissions` too. Any other path
  *   gets no answer, so it keeps its mode's path. `disableAllHooks` does not turn off an SDK callback.
  * - The shell: Claude Code's sandbox closes the same folders for reads, and opens the chat's folder
- *   again. A sandboxed command writes only to the chat's folder and the temporary folder.
+ *   again. A sandboxed command writes only to the chat's folder, its caches and its own temporary folder.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -80,6 +80,7 @@ export function fileWallHooks(
   wall: FileWall,
   startFolder: string,
   configFolder: string | null,
+  temporaryFolder: string | null = null,
 ): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
   return {
     PreToolUse: [
@@ -88,7 +89,12 @@ export function fileWallHooks(
           (input) => {
             // A relative path starts where the tool runs, which the hook input names.
             const cwd = input.cwd || startFolder;
-            const open = chatDataFolders(configFolder, startFolder);
+            // Claude Code names its saved task output in the chat's temporary folder (#1156). Only
+            // the folder that Eva checked this turn: a path that she refused could lead anywhere.
+            const open = [
+              ...chatDataFolders(configFolder, startFolder),
+              ...(temporaryFolder === null ? [] : [temporaryFolder]),
+            ];
             if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
             const refusal = refusalOf({ ...wall, open }, cwd, input.tool_name, input.tool_input);
             if (refusal === null) return Promise.resolve({});
@@ -110,6 +116,7 @@ export function fileWallHooks(
 export function fileWallSandbox(
   wall: FileWall,
   machine: SandboxMachine = { runtimeFolder: null, platform: process.platform },
+  temporaryFolder: string | null = null,
 ): Record<string, unknown> {
   return {
     enabled: true,
@@ -119,6 +126,6 @@ export function fileWallSandbox(
     allowUnsandboxedCommands: false,
     // Each Bash call keeps the approval of its permission mode, as before the wall.
     autoAllowBashIfSandboxed: false,
-    ...shellWallSettings(wall, machine),
+    ...shellWallSettings(wall, machine, temporaryFolder),
   };
 }

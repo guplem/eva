@@ -13,7 +13,7 @@
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { wallEnvironmentKey, type SandboxedCommandStarter } from "../../shared/sandboxed-command.ts";
+import { wallEnvironmentKey, wallTemporaryKey, type SandboxedCommandStarter } from "../../shared/sandboxed-command.ts";
 
 /** What the model reads when the sandbox cannot start. It names no path: the chat must not know of a vault. */
 export const sandboxFailedMessage =
@@ -50,7 +50,7 @@ export interface ShellSandboxRun {
    * where it runs, such as the clone's `.git/hooks`, so it must run in the chat's folder.
    */
   readonly enterFolder: (folder: string) => void;
-  /** Where each command's own temporary folder goes: the temporary folder that the wall keeps writable. */
+  /** Where each command's own temporary folder goes when the wall file names no folder of the chat's own. */
   readonly temporaryRoot: string;
 }
 
@@ -58,14 +58,16 @@ export interface ShellSandboxRun {
 export async function runShellSandbox(run: ShellSandboxRun): Promise<number> {
   const wall = wallConfig(run.readText(run.wallFile));
   if (wall === null) return failed(run);
-  // The library knows no such key. The variables go to the boxed command only (#1149).
-  const { [wallEnvironmentKey]: variables, ...config } = wall;
+  // The library knows no such keys. The variables go to the boxed command only (#1149).
+  const { [wallEnvironmentKey]: variables, [wallTemporaryKey]: chatTemporary, ...config } = wall;
   const environment = { ...run.environment, ...stringRecord(variables) };
   // The library gives each command a TMPDIR that Claude Code makes for it, and git writes there.
-  // A new folder for each command, inside the temporary folder that the wall keeps writable.
+  // A new folder for each command, inside the chat's own temporary folder, the one that the wall
+  // keeps writable (#1156). An older wall file names none: the shared one then.
+  const temporaryRoot = typeof chatTemporary === "string" ? chatTemporary : run.temporaryRoot;
   let temporaryFolder: string;
   try {
-    temporaryFolder = mkdtempSync(join(run.temporaryRoot, "eva-shell-sandbox-"));
+    temporaryFolder = mkdtempSync(join(temporaryRoot, "eva-shell-sandbox-"));
   } catch {
     return failed(run);
   }

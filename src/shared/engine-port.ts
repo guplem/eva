@@ -94,6 +94,11 @@ export interface FileWall {
    * the shell of that area writes its folder. Absent means that the shell gets no package cache.
    */
   readonly cacheRoot?: string;
+  /**
+   * The folder in `/tmp` that holds one temporary folder per area, and that the wall closes (#1156).
+   * Only the shell of that area opens its folder. Absent means that the shell keeps the shared one.
+   */
+  readonly temporaryRoot?: string;
 }
 
 export interface TurnRequest {
@@ -182,7 +187,7 @@ export interface CarryHistoryInput {
 /** The closed folders of every Project chat's wall, and the folders inside them that a shell may read (#711). */
 export type WallRoots = Pick<
   FileWall,
-  "closed" | "readable" | "readOnly" | "socketFilter" | "shellSandbox" | "cacheRoot"
+  "closed" | "readable" | "readOnly" | "socketFilter" | "shellSandbox" | "cacheRoot" | "temporaryRoot"
 >;
 
 /**

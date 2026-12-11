@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isInside } from "../../../../src/shared/path-area.ts";
 import {
   runShellSandbox,
   sandboxFailedMessage,
   type SandboxLibrary,
   type ShellSandboxRun,
 } from "../../../../src/core/shell-sandbox/shell-sandbox.ts";
-import type { SandboxedCommandStarter } from "../../../../src/shared/sandboxed-command.ts";
+import { wallTemporaryKey, type SandboxedCommandStarter } from "../../../../src/shared/sandboxed-command.ts";
 
 const wallConfig = {
   network: { allowedDomains: ["github.com"], deniedDomains: ["localhost"] },
@@ -162,6 +164,18 @@ describe("the temporary folder of each sandboxed command (#759)", () => {
     expect(first.recorded.temporaryFolderExisted).toEqual([true]);
     expect(second.recorded.temporaryFolders[0]).not.toBe(folder);
     expect(existsSync(folder ?? "")).toBe(false);
+  });
+
+  test("goes inside the chat's own temporary folder that the wall file names, which the library never sees (#1156)", async () => {
+    const own = mkdtempSync(join(tmpdir(), "eva-chat-temp-"));
+    try {
+      const { run, recorded } = fakeRun({ wallText: JSON.stringify({ ...wallConfig, [wallTemporaryKey]: own }) });
+      expect(await runShellSandbox(run)).toBe(7);
+      expect(recorded.steps[1]).toBe(`initialize ${JSON.stringify(wallConfig)}`);
+      expect(isInside(own, recorded.temporaryFolders[0] ?? "")).toBe(true);
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   });
 
   test("goes also when the wrap or the command fails", async () => {

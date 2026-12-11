@@ -15,6 +15,12 @@ import { EvaError } from "./errors.ts";
  */
 export const wallEnvironmentKey = "environment";
 
+/**
+ * The key of the wall file that names the chat's own temporary folder (#1156). The wrapper makes
+ * each command's folder inside it, and takes the key out before it gives the config to the library.
+ */
+export const wallTemporaryKey = "temporaryFolder";
+
 export interface SandboxedCommandOptions {
   readonly cwd: string;
   readonly environment: Readonly<Record<string, string>>;

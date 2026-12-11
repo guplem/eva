@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   chatCacheFolder,
+  chatTemporaryFolder,
+  chatTemporaryRoot,
+  prepareChatTemporaryFolder,
   prepareToolCaches,
   shellWallSettings,
   toolCacheVariables,
@@ -85,5 +88,102 @@ describe("the package caches of a chat's shell (#1149)", () => {
     expect(prepared?.script).toBe(`${own}.sh`);
     const script = readFileSync(prepared?.script ?? "", "utf-8");
     expect(script).toContain(`export npm_config_cache='${join(own, "npm")}'\n`);
+  });
+});
+
+describe("the temporary folder of a chat's shell (#1156)", () => {
+  const temporaryRoot = "/tmp/eva-1000";
+  const closed = [...wall.closed, temporaryRoot];
+  const ownWall = { ...wall, closed, temporaryRoot };
+  const otherTemporaryWall = { ...ownWall, area: otherWall.area };
+
+  test("is one folder for each area, in a root that the wall closes, short enough for Claude Code's own", () => {
+    const own = chatTemporaryFolder(ownWall) ?? "";
+    const other = chatTemporaryFolder(otherTemporaryWall) ?? "";
+    expect(isInside(temporaryRoot, own) && own !== temporaryRoot).toBe(true);
+    expect(own).not.toBe(other);
+    // Claude Code falls back to the shared temporary folder when its own folder there is longer.
+    expect(Buffer.byteLength(join(own, "claude-1000"))).toBeLessThanOrEqual(44);
+    expect(chatTemporaryFolder(wall)).toBeNull();
+  });
+
+  test("is the only temporary folder that a command writes, and no other chat reads or writes it", () => {
+    const own = chatTemporaryFolder(ownWall) ?? "";
+    const settings = shellWallSettings(ownWall, { runtimeFolder: null, platform: "linux" }, own).filesystem;
+    expect(settings.allowWrite).toEqual([wall.area, own]);
+    expect(settings.allowWrite).not.toContain(tmpdir());
+    expect(settings.allowRead).toContain(own);
+    expect(settings.denyRead).toContain(temporaryRoot);
+    for (const platform of ["linux", "darwin"] as const) {
+      const otherFolder = chatTemporaryFolder(otherTemporaryWall);
+      const others = shellWallSettings(otherTemporaryWall, { runtimeFolder: null, platform }, otherFolder).filesystem;
+      expect(others.denyRead).toContain(temporaryRoot);
+      expect([...others.allowRead, ...others.allowWrite].some((place) => isInside(place, own))).toBe(false);
+    }
+  });
+
+  test("with no folder that Eva checked, opens none in the root, and keeps the shared one writable, as before", () => {
+    // A root that Eva refused: its owner could have put a link to the vault there.
+    const settings = shellWallSettings(ownWall, { runtimeFolder: null, platform: "linux" }).filesystem;
+    expect(settings.allowWrite).toEqual([wall.area, tmpdir()]);
+    expect(settings.denyRead).toContain(temporaryRoot);
+    expect([...settings.allowRead, ...settings.allowWrite].some((place) => isInside(temporaryRoot, place))).toBe(false);
+  });
+
+  test("its root is the user's own folder in /tmp, and none where the sandbox never runs", () => {
+    const uid = process.getuid?.();
+    if (uid === undefined) {
+      expect(chatTemporaryRoot("/tmp")).toBeNull();
+      return;
+    }
+    expect(chatTemporaryRoot("/tmp")).toBe(`/tmp/eva-${String(uid)}`);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("Eva makes the temporary folder of a chat (#1156)", () => {
+  test("in a root that only the user opens", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
+    const root = join(folder, "eva-root");
+    const own = { ...wall, closed: [...wall.closed, root], temporaryRoot: root };
+    const made = prepareChatTemporaryFolder(own);
+    expect(made.folder).toBe(chatTemporaryFolder(own));
+    expect(made.wall).toEqual(own);
+    expect(existsSync(made.folder ?? "")).toBe(true);
+    expect(lstatSync(root).mode & 0o777).toBe(0o700);
+  });
+
+  test("closes a root that others could open", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
+    const root = join(folder, "eva-root");
+    mkdirSync(root, { mode: 0o777 });
+    chmodSync(root, 0o777);
+    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root }).folder).not.toBeNull();
+    expect(lstatSync(root).mode & 0o777).toBe(0o700);
+  });
+
+  test("refuses a root that is a link, and keeps its target open: someone else could aim it at /usr", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
+    const elsewhere = join(folder, "elsewhere");
+    mkdirSync(elsewhere);
+    const root = join(folder, "eva-root");
+    symlinkSync(elsewhere, root);
+    const made = prepareChatTemporaryFolder({ ...wall, closed: [...wall.closed, root], temporaryRoot: root });
+    expect(made.folder).toBeNull();
+    // A root that is not Eva's holds no chat's file. Closed, it would close the link's target.
+    expect(made.wall.closed).toEqual(wall.closed);
+    expect(made.wall.temporaryRoot).toBeUndefined();
+    expect(prepareChatTemporaryFolder(wall)).toEqual({ wall, folder: null });
+  });
+
+  test("refuses a chat's folder that is a link, such as one into the vault, and keeps its own root closed", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
+    const vault = join(folder, "vault");
+    mkdirSync(vault);
+    const root = join(folder, "eva-root");
+    mkdirSync(root, { mode: 0o700 });
+    const own = { ...wall, closed: [...wall.closed, root], temporaryRoot: root };
+    symlinkSync(vault, chatTemporaryFolder(own) ?? "");
+    // The root holds the other chats' folders, so it stays closed.
+    expect(prepareChatTemporaryFolder(own)).toEqual({ wall: own, folder: null });
   });
 });

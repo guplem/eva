@@ -1,8 +1,8 @@
 import { defaultOutwardActionLevels } from "../../../../src/shared/outward-actions.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { HookCallback, Options } from "@anthropic-ai/claude-agent-sdk";
 import { buildQueryOptions } from "../../../../src/engines/claude-code/claude-code-adapter.ts";
 import {
@@ -13,6 +13,7 @@ import {
   searchMessage,
 } from "../../../../src/engines/claude-code/claude-code-file-wall.ts";
 import type { ApprovalAnswer, QuestionsOutcome, TurnRequest } from "../../../../src/shared/engine-port.ts";
+import { chatTemporaryFolder } from "../../../../src/shared/shell-wall-settings.ts";
 
 let vault: string;
 let clone: string;
@@ -133,6 +134,63 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
       expect(await decide(options, "Bash", { command: "cat ../../../../AGENTS.md" })).toBeUndefined();
     }
   });
+
+  test.skipIf(process.platform === "win32")(
+    "the file tools open no temporary folder that Eva refused, such as a link into the vault (#1156)",
+    async () => {
+      const secret = join(vault, "secret");
+      const temporaryRoot = join(vault, "eva-temporary");
+      const fileWall = { area: clone, closed: [vault], readable: [], socketFilter: true, temporaryRoot };
+      mkdirSync(join(secret, basename(chatTemporaryFolder(fileWall) ?? "")), { recursive: true });
+      symlinkSync(secret, temporaryRoot);
+      const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+      const own = chatTemporaryFolder(fileWall) ?? "";
+      expect(await decide(options, "Read", { file_path: join(own, "note.md") })).toBe("deny");
+      expect(options.env?.["CLAUDE_CODE_TMPDIR"]).toBeUndefined();
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "the file tools open the chat's own temporary folder, where Claude Code saves a long output, but no other chat's (#1156)",
+    async () => {
+      const temporaryRoot = join(vault, "eva-temporary");
+      const fileWall = { area: clone, closed: [vault], readable: [], socketFilter: true, temporaryRoot };
+      const own = chatTemporaryFolder(fileWall) ?? "";
+      const other = chatTemporaryFolder({ ...fileWall, area: join(clone, "..", "clone-1") }) ?? "";
+      const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+      expect(
+        await decide(options, "Read", { file_path: join(own, "claude-1000", "tasks", "a.output") }),
+      ).toBeUndefined();
+      expect(await decide(options, "Read", { file_path: join(other, "claude-1000", "tasks", "a.output") })).toBe(
+        "deny",
+      );
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a root that another user aimed at a system folder closes nothing: the chat's commands still run (#1156)",
+    async () => {
+      const system = mkdtempSync(join(tmpdir(), "eva-system-"));
+      const temporaryRoot = join(vault, "..", `${basename(vault)}-root`);
+      try {
+        symlinkSync(system, temporaryRoot);
+        const fileWall = {
+          area: clone,
+          closed: [vault, temporaryRoot],
+          readable: [],
+          socketFilter: true,
+          temporaryRoot,
+        };
+        const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+        expect(await decide(options, "Read", { file_path: join(system, "bash") })).toBeUndefined();
+        const sandbox = (options.settings as { sandbox: { filesystem: { denyRead: string[] } } }).sandbox;
+        expect(sandbox.filesystem.denyRead).not.toContain(temporaryRoot);
+      } finally {
+        rmSync(temporaryRoot, { force: true });
+        rmSync(system, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("a cache folder that Eva cannot make costs the caches, not the turn or the wall (#1149)", () => {
     // A file where the cache root must go: no folder can be made inside it.

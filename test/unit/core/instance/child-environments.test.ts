@@ -1,4 +1,5 @@
 import { isInside } from "../../../../src/shared/path-area.ts";
+import { chatTemporaryRoot } from "../../../../src/shared/shell-wall-settings.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -136,7 +137,14 @@ describe("projectWallRoots (#711)", () => {
     const environment = engineEnvironment({ paths, processEnvironment: { PATH: "/usr/bin" }, evaCommand: ["eva"] }, {});
     const wall = projectWallRoots(paths, "/srv/vault", ["/srv/projects"]);
     // Eva's own Tailscale keeps its key and its control socket in the home folder.
-    expect(wall.closed).toEqual(["/srv/vault", "/srv/projects", paths.root, userspaceFolders(homedir()).state]);
+    const temporaryRoot = chatTemporaryRoot("/tmp");
+    expect(wall.closed).toEqual([
+      "/srv/vault",
+      "/srv/projects",
+      paths.root,
+      userspaceFolders(homedir()).state,
+      ...(temporaryRoot === null ? [] : [temporaryRoot]),
+    ]);
     const readable = (path: string): boolean => wall.readable.some((folder) => path.startsWith(folder));
     expect(readable(environment["GIT_CONFIG_GLOBAL"] ?? "")).toBe(true);
     expect(readable(join(environment["GH_CONFIG_DIR"] ?? "", "hosts.yml"))).toBe(true);
@@ -152,6 +160,18 @@ describe("projectWallRoots (#711)", () => {
     const wall = projectWallRoots(paths, "/srv/vault", ["/srv/projects"]);
     expect(wall.cacheRoot).toBe(join(paths.stateFolder, "tool-caches"));
     expect(isInside(paths.root, wall.cacheRoot)).toBe(true);
+  });
+
+  test("closes the root of the chats' temporary folders, which is the user's own in /tmp (#1156)", () => {
+    const wall = projectWallRoots(paths, "/srv/vault", ["/srv/projects"], "/srv/tmp");
+    const root = chatTemporaryRoot("/srv/tmp");
+    if (root === null) {
+      expect(wall.temporaryRoot).toBeUndefined();
+      return;
+    }
+    expect(wall.temporaryRoot).toBe(root);
+    expect(wall.closed).toContain(root);
+    expect(projectWallRoots(paths, "/srv/vault", []).temporaryRoot).toBe(chatTemporaryRoot("/tmp") ?? "");
   });
 });
 

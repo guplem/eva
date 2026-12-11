@@ -3,10 +3,10 @@
  * network and the folders. Claude Code bundles this library in its own sandbox. Each engine adds
  * the options of its own sandbox. The sandbox closes the vault, the other project roots and Eva's
  * own folder for reads, and opens the chat's folder again. A sandboxed command writes only to the
- * chat's folder and the temporary folder.
+ * chat's folder, its package caches and its own temporary folder.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FileWall } from "./engine-port.ts";
@@ -22,6 +22,72 @@ import { isInside } from "./path-area.ts";
 export function chatCacheFolder(wall: Pick<FileWall, "cacheRoot" | "area">): string | null {
   if (wall.cacheRoot === undefined) return null;
   return join(wall.cacheRoot, createHash("sha256").update(wall.area).digest("hex").slice(0, 16));
+}
+
+/**
+ * The root of the chats' temporary folders (#1156): one folder of this user in the literal `/tmp`,
+ * which the wall closes. Claude Code keeps its own folder in `CLAUDE_CODE_TMPDIR` only when that
+ * path stays short, so the root cannot live in Eva's folder. Null where no sandbox runs (Windows).
+ */
+export function chatTemporaryRoot(base: string): string | null {
+  const uid = process.getuid?.();
+  if (uid === undefined || process.platform === "win32") return null;
+  return join(base, `eva-${String(uid)}`);
+}
+
+/**
+ * The temporary folder of a chat's shell, one for each area (#1156). Only that area's sandbox opens
+ * it, so a file there reaches no other chat. Eight hex characters keep Claude Code's own folder
+ * inside it under its limit of 44 bytes. Null with no temporary root.
+ */
+export function chatTemporaryFolder(wall: FileWall): string | null {
+  if (wall.temporaryRoot === undefined) return null;
+  return join(wall.temporaryRoot, createHash("sha256").update(wall.area).digest("hex").slice(0, 8));
+}
+
+/**
+ * Makes the chat's temporary folder, and gives it only when it is safe to open. Eva makes the root
+ * and the folder for this user alone. She refuses a link or a folder of another user at each level:
+ * its owner could read each chat's files, or lead the wall into the vault. Null then, and the
+ * sandbox and the file tools open nothing there. The system removes old files in `/tmp`.
+ *
+ * The wall that it gives also leaves out a root that is not Eva's. Such a root holds no chat's file,
+ * and the sandbox would close what a link there leads to, such as `/usr`, and break every command.
+ */
+export function prepareChatTemporaryFolder(wall: FileWall): {
+  readonly wall: FileWall;
+  readonly folder: string | null;
+} {
+  const folder = chatTemporaryFolder(wall);
+  const root = wall.temporaryRoot;
+  if (folder === null || root === undefined) return { wall, folder: null };
+  if (!safely(() => ownFolder(root))) {
+    const { temporaryRoot: _refused, ...rest } = wall;
+    return { wall: { ...rest, closed: wall.closed.filter((closed) => closed !== root) }, folder: null };
+  }
+  return { wall, folder: safely(() => ownFolder(folder)) ? folder : null };
+}
+
+function safely(check: () => boolean): boolean {
+  try {
+    return check();
+  } catch {
+    return false;
+  }
+}
+
+/** Makes `folder` if it is missing. True when it is a real folder of this user, with mode 0700. */
+function ownFolder(folder: string): boolean {
+  try {
+    mkdirSync(folder, { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
+  // `lstat` does not follow a link, so a link is no folder here.
+  const stat = lstatSync(folder);
+  if (!stat.isDirectory() || stat.uid !== process.getuid?.()) return false;
+  if ((stat.mode & 0o777) !== 0o700) chmodSync(folder, 0o700);
+  return true;
 }
 
 /** The variables that point each package tool into the chat's cache folder. */
@@ -141,11 +207,20 @@ export interface ShellWallSettings {
   };
 }
 
-/** The network and the folders of a Project chat's shell. */
-export function shellWallSettings(wall: FileWall, machine: SandboxMachine): ShellWallSettings {
+/**
+ * The network and the folders of a Project chat's shell. `temporaryFolder` is the chat's own, as
+ * `prepareChatTemporaryFolder` checked it this turn (#1156). With none, the shell keeps the shared
+ * temporary folder, as before: its commands need one.
+ */
+export function shellWallSettings(
+  wall: FileWall,
+  machine: SandboxMachine,
+  temporaryFolder: string | null = null,
+): ShellWallSettings {
   // macOS filters sockets with no nested sandbox, so only Linux may need the filter off (#760).
   const noFilter = !wall.socketFilter && machine.platform !== "darwin";
   const caches = chatCacheFolder(wall);
+  const temporary = temporaryFolder ?? tmpdir();
   const socketFolders = noFilter
     ? [
         ...userSocketPlaces(machine.runtimeFolder),
@@ -174,8 +249,10 @@ export function shellWallSettings(wall: FileWall, machine: SandboxMachine): Shel
         ...(noFilter ? nameServerPlaces : []),
         // The script of the cache variables too, in case Claude Code reads it inside the sandbox. Never writable.
         ...(caches === null ? [] : [caches, `${caches}.sh`]),
+        // The chat's own temporary folder, inside the closed root of every chat's folder.
+        ...(temporaryFolder === null ? [] : [temporaryFolder]),
       ],
-      allowWrite: [wall.area, tmpdir(), ...(caches === null ? [] : [caches])],
+      allowWrite: [wall.area, temporary, ...(caches === null ? [] : [caches])],
     },
   };
 }

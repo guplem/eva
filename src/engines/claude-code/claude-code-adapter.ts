@@ -35,7 +35,7 @@ import type { EngineEventPayload, TaskState, TurnUsage, UsageWindow } from "../.
 import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";
 import { describeClaudePermissions, type ClaudePermissionMode } from "./claude-code-permissions.ts";
 import { claudeShellFolders, fileWallHooks, fileWallSandbox } from "./claude-code-file-wall.ts";
-import { prepareToolCaches } from "../../shared/shell-wall-settings.ts";
+import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
 
 /** The SDK's query, with the one control request that Eva uses. */
 type QueryRun = AsyncIterable<SDKMessage> & { mcpServerStatus?: () => Promise<McpServerStatus[]> };
@@ -252,19 +252,21 @@ export function buildQueryOptions(
     setPermissionMode(options, request.trusted ? permissionMode : "auto");
     if (request.fileWall !== null) {
       const configFolder = request.environment["CLAUDE_CONFIG_DIR"] ?? null;
+      // Before the sandbox settings: the sandbox must find the folder. Every chat could write the
+      // shared `/tmp/claude-<uid>`, where Claude Code keeps its own folder and each command's TMPDIR (#1156).
+      const { wall, folder: temporary } = prepareChatTemporaryFolder(request.fileWall);
+      if (temporary !== null) options.env = { ...options.env, CLAUDE_CODE_TMPDIR: temporary };
       // The chat cannot open the vault or Eva's folder, by a file tool or by the shell (#711).
-      const shellWall = {
-        ...request.fileWall,
-        readable: [...request.fileWall.readable, ...claudeShellFolders(configFolder)],
-      };
+      const shellWall = { ...wall, readable: [...wall.readable, ...claudeShellFolders(configFolder)] };
       options.settings = {
         ...(typeof options.settings === "object" ? options.settings : {}),
-        sandbox: fileWallSandbox(shellWall, {
-          runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null,
-          platform: process.platform,
-        }),
+        sandbox: fileWallSandbox(
+          shellWall,
+          { runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null, platform: process.platform },
+          temporary,
+        ),
       };
-      options.hooks = fileWallHooks(request.fileWall, request.startFolder, configFolder);
+      options.hooks = fileWallHooks(wall, request.startFolder, configFolder, temporary);
       // Claude Code puts this script ahead of each Bash command, inside the sandbox. The engine and
       // its MCP servers run outside, so they must not get the variables of a cache that the shell writes (#1149).
       // With no folder, a command's install fails to write a cache and says so. The wall stays.

@@ -27,6 +27,7 @@ import {
 import { githubTokenVariable } from "../vault/vault-clone.ts";
 import { userspaceFolders } from "../remote-access/tailscale.ts";
 import type { WallRoots } from "../../shared/engine-port.ts";
+import { chatTemporaryRoot } from "../../shared/shell-wall-settings.ts";
 
 export interface InstanceFacts {
   readonly paths: HomePaths;
@@ -175,8 +176,10 @@ export function projectWallRoots(
   paths: HomePaths,
   vaultPath: string | null,
   projectRoots: readonly string[],
-): Pick<WallRoots, "closed" | "readable"> & { readonly cacheRoot: string } {
+  temporaryBase = "/tmp",
+): Pick<WallRoots, "closed" | "readable" | "temporaryRoot"> & { readonly cacheRoot: string } {
   const folders = engineFolders(paths);
+  const temporaryRoot = chatTemporaryRoot(temporaryBase);
   return {
     // Eva's own Tailscale keeps its key and its control socket in the home folder: a command
     // could open a public tunnel with them.
@@ -185,10 +188,13 @@ export function projectWallRoots(
       ...projectRoots,
       paths.root,
       userspaceFolders(homedir()).state,
+      // Each chat's temporary folder: no sandbox but the area's own opens it (#1156).
+      ...(temporaryRoot === null ? [] : [temporaryRoot]),
     ],
     readable: [folders.git, folders.gh, join(paths.root, "bin")],
     // Inside the closed instance folder: no sandbox but the area's own writes its caches (#1149).
     cacheRoot: toolCacheRoot(paths),
+    ...(temporaryRoot === null ? {} : { temporaryRoot }),
   };
 }
 

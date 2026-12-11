@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(folder, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
 /** Prepares the cache of an area as a turn does, with a last use `daysAgo` days before `now`. */
@@ -91,7 +91,8 @@ describe("sweepToolCaches", () => {
 
     expect(existsSync(old.cache)).toBe(true);
     expect(existsSync(join(old.cache, "npm", "package.tgz"))).toBe(false);
-    expect(readdirSync(cacheRoot).sort()).toEqual([basename(old.cache), basename(old.script)].sort());
+    expect(readdirSync(cacheRoot).sort()).toEqual([".removing", basename(old.cache), basename(old.script)].sort());
+    expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
   });
 
   test("the sweep never takes the trash for a cache", () => {
@@ -111,7 +112,7 @@ describe("emptyToolCacheTrash", () => {
 
     await emptyToolCacheTrash(cacheRoot);
 
-    expect(existsSync(join(cacheRoot, ".removing"))).toBe(false);
+    expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
     expect(existsSync(kept.cache)).toBe(true);
   });
 

@@ -1,13 +1,14 @@
 /** Tests of Eva's background work and updates. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Eva, type EvaOptions } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../src/shared/process-runner.ts";
 import { isEvaError } from "../../../src/shared/errors.ts";
 import { prepareToolCaches } from "../../../src/shared/shell-wall-settings.ts";
+import { emptyToolCacheTrash } from "../../../src/core/tool-caches.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
 import { ghInstallRunner, serveGhRelease } from "../../support/fake-gh-release.ts";
 import { gitEnvironment } from "../../support/git-sandbox.ts";
@@ -137,6 +138,9 @@ describe("Eva", () => {
     expect(existsSync(old)).toBe(false);
     expect(existsSync(old.slice(0, -".sh".length))).toBe(false);
     expect(existsSync(recent)).toBe(true);
+    // Awaits the background delete, which waits for one that runs.
+    await emptyToolCacheTrash(cacheRoot);
+    expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
   });
 
   test("the scratch cleanup waits while an Assistant turn runs (lessons 22, 30)", async () => {

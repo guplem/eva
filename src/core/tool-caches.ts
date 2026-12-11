@@ -6,6 +6,7 @@
  * Eva moves each cache into a trash folder at once, then empties the trash in the background. A
  * turn that starts after the move makes a new, empty cache, and never writes into the trash.
  */
+import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, type Dirent } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -55,10 +56,34 @@ export function sweepToolCaches(cacheRoot: string, now: Date, inUse: readonly st
   return removed;
 }
 
-/** Deletes the caches in the trash, also those that an earlier run of Eva left there. */
-export async function emptyToolCacheTrash(cacheRoot: string): Promise<void> {
-  // Retries, because a virus scanner or an indexer on Windows can hold a file for a moment.
-  await rm(join(cacheRoot, trashName), { recursive: true, force: true, maxRetries: 5 });
+/** The running empty of each trash. Two deletes of one tree at once can fail on Windows. */
+const emptying = new Map<string, Promise<void>>();
+
+/**
+ * Deletes the caches in the trash, also those that an earlier run of Eva left there. It waits for an
+ * empty that runs. The trash folder itself stays, so a move into it never finds it gone.
+ */
+export function emptyToolCacheTrash(cacheRoot: string): Promise<void> {
+  const next = (emptying.get(cacheRoot) ?? Promise.resolve()).then(() => emptyTrash(join(cacheRoot, trashName)));
+  // A failed empty must not stop the next one.
+  emptying.set(
+    cacheRoot,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+async function emptyTrash(trash: string): Promise<void> {
+  let names: string[];
+  try {
+    names = readdirSync(trash);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    // Retries, because a virus scanner or an indexer on Windows can hold a file for a moment.
+    await rm(join(trash, name), { recursive: true, force: true, maxRetries: 5 });
+  }
 }
 
 /**
@@ -70,7 +95,8 @@ function moveToTrash(cacheRoot: string, folder: string): boolean {
     if (modifiedAt(folder) !== null) {
       const trash = join(cacheRoot, trashName);
       mkdirSync(trash, { recursive: true });
-      renameSync(folder, join(trash, `${basename(folder)}-${String(Date.now())}`));
+      // A random name: the same cache can go twice before the trash is empty.
+      renameSync(folder, join(trash, `${basename(folder)}-${randomUUID()}`));
     }
     rmSync(`${folder}.sh`, { force: true });
     return true;

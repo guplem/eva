@@ -4,6 +4,20 @@ import { type OutwardActionCategory, outwardActionWords } from "../../shared/out
 import { describeProjectLines } from "../cli/client.ts";
 import { messageLimit } from "./telegram-sender.ts";
 
+/** Room for the answer line, such as "Denied (timed out)", under an explained request. */
+const answerRoom = 40;
+
+/**
+ * The text of a permission request with its explanation (#1338). A long command fills a message,
+ * so the command gets shorter: the explanation and the answer line always fit.
+ */
+export function withExplanation(requestText: string, explanation: string): string {
+  const tail = `\n\nWhat it does:\n${explanation}`.slice(0, messageLimit - answerRoom - 200);
+  const room = messageLimit - answerRoom - tail.length;
+  const head = requestText.length > room ? `${requestText.slice(0, room - 1)}…` : requestText;
+  return head + tail;
+}
+
 /** At most this many projects in one /projects answer: a longer list is hard to read on a phone. */
 const projectListLimit = 20;
 

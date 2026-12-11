@@ -59,11 +59,12 @@ import { goneReplyText, TelegramReplies } from "./telegram-replies.ts";
 import { TelegramSchedules } from "./telegram-schedules.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
-import type { OutwardActionCategory } from "../../shared/outward-actions.ts";
+import { approvalExplains, type OutwardActionCategory } from "../../shared/outward-actions.ts";
 import {
   alwaysConfirmText,
   approvalAnswerText,
   approvalKeyboard,
+  withExplanation,
   fitProjects,
   topicNotOpenedText,
 } from "./telegram-texts.ts";
@@ -166,7 +167,17 @@ export class TelegramBot {
   /** The approval and device login questions in the chat, by request id, so the answer can replace their buttons. */
   private readonly approvalMessages: Map<
     string,
-    { chatId: number; messageId: number; text: string; categories: readonly OutwardActionCategory[] }
+    {
+      readonly chatId: number;
+      readonly messageId: number;
+      /** Grows when the explanation of the request comes. */
+      text: string;
+      readonly categories: readonly OutwardActionCategory[];
+      /** True while "Do not ask again" asks to confirm. */
+      confirming: boolean;
+      /** The edit that adds the explanation, while Telegram has not taken it. */
+      explaining?: Promise<void>;
+    }
   >;
   /** The chats that /stop stopped, so their failed turn says "Stopped." instead of a failure. */
   private readonly stoppedSessions: Set<string>;
@@ -1293,7 +1304,36 @@ export class TelegramBot {
     const text = `Eva wants to run ${event.toolName}${where}: ${event.summary}`;
     const categories = event.categories ?? [];
     const messageId = await this.send(chatId, topicId, text, approvalKeyboard(event.requestId, categories));
-    if (messageId !== null) this.approvalMessages.set(event.requestId, { chatId, messageId, text, categories });
+    if (messageId === null) return;
+    this.approvalMessages.set(event.requestId, { chatId, messageId, text, categories, confirming: false });
+    if (approvalExplains(event.toolName, event.summary)) void this.addExplanation(event.requestId);
+  }
+
+  /**
+   * Adds the plain-words explanation under the command (#1338). The core keeps one answer for each
+   * request, so the web app and this bot share one model call. A failure leaves the message as it is.
+   */
+  private async addExplanation(requestId: string): Promise<void> {
+    let result: Awaited<ReturnType<Eva["explainApproval"]>>;
+    try {
+      result = await this.options.eva.explainApproval(requestId);
+    } catch {
+      // The request has an answer already.
+      return;
+    }
+    const question = this.approvalMessages.get(requestId);
+    if (!result.ok || question === undefined) return;
+    question.text = withExplanation(question.text, result.text);
+    // Cancel shows the new text, so the confirm step stays on the screen.
+    if (question.confirming) return;
+    // The answer waits for this edit, so a retried edit never brings the buttons back after it.
+    question.explaining = this.sender.quietCall("editMessageText", {
+      chat_id: question.chatId,
+      message_id: question.messageId,
+      text: question.text,
+      reply_markup: approvalKeyboard(requestId, question.categories),
+    });
+    await question.explaining;
   }
 
   /**
@@ -1304,6 +1344,7 @@ export class TelegramBot {
     const question = this.approvalMessages.get(requestId);
     if (question === undefined || question.categories.length === 0) return;
     const confirming = step === "always";
+    question.confirming = confirming;
     await this.sender.quietCall("editMessageText", {
       chat_id: question.chatId,
       message_id: question.messageId,
@@ -1326,6 +1367,7 @@ export class TelegramBot {
     const question = this.approvalMessages.get(requestId);
     if (question === undefined) return;
     this.approvalMessages.delete(requestId);
+    await question.explaining;
     await this.sender.quietCall("editMessageText", {
       chat_id: question.chatId,
       message_id: question.messageId,
@@ -1346,7 +1388,8 @@ export class TelegramBot {
         ],
       ],
     });
-    if (messageId !== null) this.approvalMessages.set(request.id, { chatId, messageId, text, categories: [] });
+    if (messageId !== null)
+      this.approvalMessages.set(request.id, { chatId, messageId, text, categories: [], confirming: false });
   }
 
   private send(chatId: number, topicId: number | null, text: string, replyMarkup?: unknown): Promise<number | null> {

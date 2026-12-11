@@ -145,7 +145,11 @@ export class PiEngine implements EnginePort {
   }
 
   /** One pi turn. A subagent's turn gets no subagents and no question form of its own (#824). */
-  private async *turn(request: TurnRequest, subagent: boolean): AsyncIterable<EngineEventPayload> {
+  private async *turn(given: TurnRequest, subagent: boolean): AsyncIterable<EngineEventPayload> {
+    // The chat's own temporary folder, which no other chat opens (#1156). The file tools and the
+    // shell get the wall that matches it: a root that is not Eva's leaves the closed folders.
+    const prepared = given.fileWall === null ? null : prepareChatTemporaryFolder(given.fileWall);
+    const request = prepared === null ? given : { ...given, fileWall: prepared.wall };
     const sessionsFolder = join(this.options.workFolder, "sessions");
     mkdirSync(sessionsFolder, { recursive: true });
     const sessionFile = (id: string): string => join(sessionsFolder, `${id}.jsonl`);
@@ -251,14 +255,12 @@ export class PiEngine implements EnginePort {
     if (shellSandbox !== undefined && shellWallFile !== null && request.fileWall !== null) {
       try {
         const machine = { runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null, platform: process.platform };
-        // The chat's own temporary folder, which no other chat opens (#1156). Only the one that Eva checked.
-        const temporary = prepareChatTemporaryFolder(request.fileWall);
         const config = piShellWallConfig(
           request.fileWall,
           request.environment,
           shellSandbox.seccompFile,
           machine,
-          temporary,
+          prepared?.folder ?? null,
         );
         // Only `eva shell-sandbox` gives these to a command: pi and its MCP servers run outside the sandbox (#1149).
         const caches = prepareToolCaches(request.fileWall);

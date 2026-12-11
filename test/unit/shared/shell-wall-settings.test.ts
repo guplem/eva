@@ -144,9 +144,11 @@ describe.skipIf(process.platform === "win32")("Eva makes the temporary folder of
   test("in a root that only the user opens", () => {
     folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
     const root = join(folder, "eva-root");
-    const made = prepareChatTemporaryFolder({ ...wall, temporaryRoot: root });
-    expect(made).toBe(chatTemporaryFolder({ ...wall, temporaryRoot: root }));
-    expect(existsSync(made ?? "")).toBe(true);
+    const own = { ...wall, closed: [...wall.closed, root], temporaryRoot: root };
+    const made = prepareChatTemporaryFolder(own);
+    expect(made.folder).toBe(chatTemporaryFolder(own));
+    expect(made.wall).toEqual(own);
+    expect(existsSync(made.folder ?? "")).toBe(true);
     expect(lstatSync(root).mode & 0o777).toBe(0o700);
   });
 
@@ -155,27 +157,33 @@ describe.skipIf(process.platform === "win32")("Eva makes the temporary folder of
     const root = join(folder, "eva-root");
     mkdirSync(root, { mode: 0o777 });
     chmodSync(root, 0o777);
-    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root })).not.toBeNull();
+    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root }).folder).not.toBeNull();
     expect(lstatSync(root).mode & 0o777).toBe(0o700);
   });
 
-  test("refuses a root that is a link: someone else could have put it there", () => {
+  test("refuses a root that is a link, and keeps its target open: someone else could aim it at /usr", () => {
     folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
     const elsewhere = join(folder, "elsewhere");
     mkdirSync(elsewhere);
     const root = join(folder, "eva-root");
     symlinkSync(elsewhere, root);
-    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root })).toBeNull();
-    expect(prepareChatTemporaryFolder(wall)).toBeNull();
+    const made = prepareChatTemporaryFolder({ ...wall, closed: [...wall.closed, root], temporaryRoot: root });
+    expect(made.folder).toBeNull();
+    // A root that is not Eva's holds no chat's file. Closed, it would close the link's target.
+    expect(made.wall.closed).toEqual(wall.closed);
+    expect(made.wall.temporaryRoot).toBeUndefined();
+    expect(prepareChatTemporaryFolder(wall)).toEqual({ wall, folder: null });
   });
 
-  test("refuses a chat's folder that is a link, such as one into the vault", () => {
+  test("refuses a chat's folder that is a link, such as one into the vault, and keeps its own root closed", () => {
     folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
     const vault = join(folder, "vault");
     mkdirSync(vault);
     const root = join(folder, "eva-root");
     mkdirSync(root, { mode: 0o700 });
-    symlinkSync(vault, chatTemporaryFolder({ ...wall, temporaryRoot: root }) ?? "");
-    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root })).toBeNull();
+    const own = { ...wall, closed: [...wall.closed, root], temporaryRoot: root };
+    symlinkSync(vault, chatTemporaryFolder(own) ?? "");
+    // The root holds the other chats' folders, so it stays closed.
+    expect(prepareChatTemporaryFolder(own)).toEqual({ wall: own, folder: null });
   });
 });

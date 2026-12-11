@@ -97,7 +97,7 @@ const wall = {
 const wallFile = join(instance, "wall.json");
 const machine = { runtimeFolder: null, platform: process.platform };
 // As the pi engine writes the wall file for each turn.
-const ownTemporary = prepareChatTemporaryFolder(wall);
+const ownTemporary = prepareChatTemporaryFolder(wall).folder;
 writeFileSync(
   wallFile,
   JSON.stringify({

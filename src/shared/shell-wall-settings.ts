@@ -50,14 +50,29 @@ export function chatTemporaryFolder(wall: FileWall): string | null {
  * and the folder for this user alone. She refuses a link or a folder of another user at each level:
  * its owner could read each chat's files, or lead the wall into the vault. Null then, and the
  * sandbox and the file tools open nothing there. The system removes old files in `/tmp`.
+ *
+ * The wall that it gives also leaves out a root that is not Eva's. Such a root holds no chat's file,
+ * and the sandbox would close what a link there leads to, such as `/usr`, and break every command.
  */
-export function prepareChatTemporaryFolder(wall: FileWall): string | null {
+export function prepareChatTemporaryFolder(wall: FileWall): {
+  readonly wall: FileWall;
+  readonly folder: string | null;
+} {
   const folder = chatTemporaryFolder(wall);
-  if (folder === null || wall.temporaryRoot === undefined) return null;
+  const root = wall.temporaryRoot;
+  if (folder === null || root === undefined) return { wall, folder: null };
+  if (!safely(() => ownFolder(root))) {
+    const { temporaryRoot: _refused, ...rest } = wall;
+    return { wall: { ...rest, closed: wall.closed.filter((closed) => closed !== root) }, folder: null };
+  }
+  return { wall, folder: safely(() => ownFolder(folder)) ? folder : null };
+}
+
+function safely(check: () => boolean): boolean {
   try {
-    return ownFolder(wall.temporaryRoot) && ownFolder(folder) ? folder : null;
+    return check();
   } catch {
-    return null;
+    return false;
   }
 }
 

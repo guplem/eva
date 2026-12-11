@@ -252,15 +252,12 @@ export function buildQueryOptions(
     setPermissionMode(options, request.trusted ? permissionMode : "auto");
     if (request.fileWall !== null) {
       const configFolder = request.environment["CLAUDE_CONFIG_DIR"] ?? null;
-      // The chat cannot open the vault or Eva's folder, by a file tool or by the shell (#711).
-      const shellWall = {
-        ...request.fileWall,
-        readable: [...request.fileWall.readable, ...claudeShellFolders(configFolder)],
-      };
-      // Before the sandbox settings: the sandbox must find the folder. Claude Code then keeps its own
-      // folder, its task output and each command's TMPDIR there, not in the shared one (#1156).
-      const temporary = prepareChatTemporaryFolder(request.fileWall);
+      // Before the sandbox settings: the sandbox must find the folder. Every chat could write the
+      // shared `/tmp/claude-<uid>`, where Claude Code keeps its own folder and each command's TMPDIR (#1156).
+      const { wall, folder: temporary } = prepareChatTemporaryFolder(request.fileWall);
       if (temporary !== null) options.env = { ...options.env, CLAUDE_CODE_TMPDIR: temporary };
+      // The chat cannot open the vault or Eva's folder, by a file tool or by the shell (#711).
+      const shellWall = { ...wall, readable: [...wall.readable, ...claudeShellFolders(configFolder)] };
       options.settings = {
         ...(typeof options.settings === "object" ? options.settings : {}),
         sandbox: fileWallSandbox(
@@ -269,7 +266,7 @@ export function buildQueryOptions(
           temporary,
         ),
       };
-      options.hooks = fileWallHooks(request.fileWall, request.startFolder, configFolder, temporary);
+      options.hooks = fileWallHooks(wall, request.startFolder, configFolder, temporary);
       // Claude Code puts this script ahead of each Bash command, inside the sandbox. The engine and
       // its MCP servers run outside, so they must not get the variables of a cache that the shell writes (#1149).
       // With no folder, a command's install fails to write a cache and says so. The wall stays.

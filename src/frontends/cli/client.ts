@@ -7,7 +7,7 @@ import type { EngineUpdateStatus } from "../../core/updates/engine-update.ts";
 import type { UpdateStatus } from "../../core/updates/updater.ts";
 import type { VaultSyncState, WithheldFile, WithheldReason } from "../../core/vault/vault-sync.ts";
 import type { SyncNowState } from "../../core/vault/vault-upkeep.ts";
-import { describeVaultPlaces, type VaultPlacesResult } from "../../core/vault/vault-places.ts";
+import { describeVaultPlaces, type VaultPlacesResult } from "../../shared/vault-places.ts";
 import { EvaError, type EvaErrorCode } from "../../shared/errors.ts";
 import type { LogEntry } from "../../shared/logger.ts";
 import { scanCodeLines } from "./network-setup.ts";

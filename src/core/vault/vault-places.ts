@@ -7,19 +7,10 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { lifeKinds, lifeKindPlaces, type LifeKind } from "../../shared/life-kinds.ts";
-import { olderLifeKindPlaceOf, type LifePlaceKey, type LifePlaces } from "../../shared/life-places.ts";
+import { olderLifeKindPlaceOf, type LifePlaces } from "../../shared/life-places.ts";
+import type { MissingVaultPlace, PlacesCreated, VaultPlaceKey } from "../../shared/vault-places.ts";
 import { vaultTemplateFiles } from "./vault-template.ts";
 import { newestStructureVersion, readVaultStructure, vaultStructurePath } from "./vault-structure.ts";
-
-export type VaultPlaceKey = "eva" | "projects" | LifePlaceKey;
-
-export interface MissingVaultPlace {
-  readonly key: VaultPlaceKey;
-  /** From the vault root. A folder ends with `/`. */
-  readonly path: string;
-  /** The person can choose another location for it in Settings (#1182). */
-  readonly movable: boolean;
-}
 
 /**
  * The vault structure version that brought each place. A vault below it waits for the upgrade that
@@ -80,11 +71,6 @@ export function missingVaultPlaces(vaultPath: string, places: LifePlaces): Missi
   return missing.filter((place) => version >= placeSince[place.key]);
 }
 
-export interface PlacesCreated {
-  readonly created: readonly string[];
-  readonly failed: readonly string[];
-}
-
 /** The person's name for a new About me note, when nobody gave one. The web setup uses the same. */
 export const unnamedOwner = "the owner";
 
@@ -129,33 +115,4 @@ export function createVaultPlaces(vaultPath: string, places: LifePlaces, name: s
     }
   }
   return { created, failed };
-}
-
-/**
- * The line that each new Assistant chat gets while a place is missing. The base prompt says what to
- * do with it. Eva builds it once per chat, so the prompt cache holds (lesson 40).
- */
-export function vaultPlacesPromptLine(missing: readonly MissingVaultPlace[]): string | null {
-  if (missing.length === 0) return null;
-  return `[Vault places missing: ${missing.map((place) => place.path).join(", ")}. Run \`eva vault-places create\` when the person agrees.]`;
-}
-
-/** What "Create them" did: the files that it wrote, the ones that it could not, and the places still missing. */
-export interface VaultPlacesResult extends PlacesCreated {
-  readonly missing: readonly MissingVaultPlace[];
-}
-
-/** The result in words, for a chat, the terminal and Telegram. */
-export function describeVaultPlaces(result: VaultPlacesResult): string {
-  return [
-    result.created.length === 0 ? "Eva created no file." : `Eva created ${result.created.join(", ")}.`,
-    result.failed.length === 0
-      ? ""
-      : `Eva could not write ${result.failed.join(", ")}: a file may be in the way, or another program may lock the folder.`,
-    result.missing.length === 0
-      ? "The vault has every place that Eva needs."
-      : `Still missing: ${result.missing.map((place) => place.path).join(", ")}.`,
-  ]
-    .filter((part) => part !== "")
-    .join(" ");
 }

@@ -227,14 +227,8 @@ import {
 } from "./vault/about-me.ts";
 import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
-import {
-  createVaultPlaces,
-  missingVaultPlaces,
-  unnamedOwner,
-  vaultPlacesPromptLine,
-  type MissingVaultPlace,
-  type VaultPlacesResult,
-} from "./vault/vault-places.ts";
+import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
+import { vaultPlacesPromptLine, type MissingVaultPlace, type VaultPlacesResult } from "../shared/vault-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
 import type { DisplayFormat, Units } from "../shared/time-format.ts";
 import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";

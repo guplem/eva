@@ -4,7 +4,7 @@
  * a message outside every topic belongs to the main chat.
  */
 import { vaultUpgradeRequest } from "../../core/vault/upgrade-request.ts";
-import { describeVaultPlaces } from "../../core/vault/vault-places.ts";
+import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
 import type { Eva } from "../../core/eva.ts";

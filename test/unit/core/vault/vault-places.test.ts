@@ -6,7 +6,6 @@ import { createVaultPlaces, missingVaultPlaces } from "../../../../src/core/vaul
 import { vaultTemplateFiles } from "../../../../src/core/vault/vault-template.ts";
 import { vaultFoldersHint } from "../../../../src/core/vault/vault-folders.ts";
 import { lifeKinds } from "../../../../src/shared/life-kinds.ts";
-import { newestStructureVersion } from "../../../../src/core/vault/vault-structure.ts";
 import { defaultLifePlaces, type LifePlaces } from "../../../../src/shared/life-places.ts";
 
 let vault: string;
@@ -98,6 +97,13 @@ describe("missingVaultPlaces", () => {
     expect(paths()[0]).toBe(".eva/");
   });
 
+  test("a structure record alone counts as a vault that had Eva", () => {
+    write(".eva/vault-structure.json", JSON.stringify({ version: 2 }));
+    mkdirSync(join(vault, "Projects"));
+    write("Life/About me.md");
+    expect(paths()).toEqual([".eva/"]);
+  });
+
   test("a place that a newer structure brings is not essential before the vault upgrade", () => {
     // A vault from before the record follows version 2, which had no Life kind folders.
     write(".eva/assistant.md");
@@ -106,6 +112,25 @@ describe("missingVaultPlaces", () => {
     expect(paths()).toEqual([]);
     write(".eva/vault-structure.json", JSON.stringify({ version: 3 }));
     expect(paths()).toContain("Life/Cases/");
+  });
+
+  test("a migrations record alone counts as a vault that had Eva", () => {
+    // An older hub ran migrations before the structure record existed: the vault follows version 2.
+    write(".eva/migrations.json", "{}");
+    mkdirSync(join(vault, "Projects"));
+    write("Life/About me.md");
+    expect(paths()).toEqual([".eva/"]);
+  });
+
+  test("Inventory waits for version 9, which renamed Life/Objects", () => {
+    write(".eva/assistant.md");
+    mkdirSync(join(vault, "Projects"));
+    write("Life/About me.md");
+    for (const folder of ["Cases", "People", "Pets", "Periods"]) mkdirSync(join(vault, "Life", folder));
+    write(".eva/vault-structure.json", JSON.stringify({ version: 8 }));
+    expect(paths()).toEqual([]);
+    write(".eva/vault-structure.json", JSON.stringify({ version: 9 }));
+    expect(paths()).toEqual(["Life/Inventory/"]);
   });
 });
 
@@ -123,9 +148,25 @@ describe("createVaultPlaces", () => {
       template["Life/Cases/AGENTS.md"] ?? "",
     );
     expect(readFileSync(join(vault, "Life", "About me.md"), "utf-8")).toContain("Alex");
-    expect(JSON.parse(readFileSync(join(vault, ".eva", "vault-structure.json"), "utf-8"))).toEqual({
-      version: newestStructureVersion,
-    });
+    // No structure record: the vault reads as version 2, so Eva offers the upgrade instead of hiding it.
+    expect(existsSync(join(vault, ".eva", "vault-structure.json"))).toBe(false);
+    expect(created).toContain(".eva/migrations.json");
+  });
+
+  test("a moved kind gets its rules with its own path", () => {
+    completeVault();
+    const places = { ...defaultLifePlaces, cases: "Admin/Cases" };
+    createVaultPlaces(vault, places, "Alex");
+    const rules = readFileSync(join(vault, "Admin", "Cases", "AGENTS.md"), "utf-8");
+    expect(rules).toContain("Admin/Cases/");
+    expect(rules).not.toContain("Life/Cases/");
+  });
+
+  test("names a folder where the About me note must be", () => {
+    completeVault();
+    rmSync(join(vault, "Life", "About me.md"));
+    mkdirSync(join(vault, "Life", "About me.md"));
+    expect(createVaultPlaces(vault, defaultLifePlaces, "Alex")).toEqual({ created: [], failed: ["Life/About me.md"] });
   });
 
   test("never overwrites a file that exists", () => {

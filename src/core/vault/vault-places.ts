@@ -23,7 +23,9 @@ const placeSince: Readonly<Record<VaultPlaceKey, number>> = {
   aboutMe: 1,
   cases: 3,
   people: 3,
-  inventory: 3,
+  // Version 3 brought Life/Objects. Version 9 made it Life/Inventory. Below 9, Eva never writes the newest
+  // Inventory rules into an older structure, so the v9 upgrade finds no half-built folder.
+  inventory: 9,
   pets: 3,
   periods: 3,
 };
@@ -31,9 +33,15 @@ const placeSince: Readonly<Record<VaultPlaceKey, number>> = {
 /** The one file of `.eva/` that every chat needs. Eva writes other files there by herself. */
 const assistantRules = ".eva/assistant.md";
 
-/** The version that the check uses. A vault that no Eva set up gets the whole layout. */
+/**
+ * The version that the check uses. A vault with none of Eva's records had no Eva yet, so it gets
+ * the whole layout. A vault with one follows its structure record, or version 2. An older hub left
+ * `.eva/migrations.json` before the structure record existed.
+ */
 function checkedVersion(vaultPath: string): number {
-  return existsSync(join(vaultPath, assistantRules)) ? readVaultStructure(vaultPath) : newestStructureVersion;
+  const records = [assistantRules, ".eva/migrations.json"].map((path) => join(vaultPath, path));
+  const hadEva = [...records, vaultStructurePath(vaultPath)].some((path) => existsSync(path));
+  return hadEva ? readVaultStructure(vaultPath) : newestStructureVersion;
 }
 
 function isFolder(path: string): boolean {
@@ -75,6 +83,15 @@ export function missingVaultPlaces(vaultPath: string, places: LifePlaces): Missi
 export const unnamedOwner = "the owner";
 
 /**
+ * The rules file of a kind, for its folder. A moved folder gets its own path in the text, so an
+ * agent that reads only this file files each note at the right place.
+ */
+function kindRules(template: Readonly<Record<string, string>>, places: LifePlaces, kind: LifeKind): string {
+  const folder = lifeKindPlaces[kind].folder;
+  return (template[`${folder}/AGENTS.md`] ?? "").replaceAll(`${folder}/`, `${places[kind]}/`);
+}
+
+/**
  * Writes what a new vault has for each missing place: the rules file of a folder, as git keeps no
  * empty folder, the template note of About me, and Eva's own files of `.eva/`. It never overwrites a
  * file. Returns the files that it wrote and the files that it could not write, from the vault root.
@@ -82,30 +99,29 @@ export const unnamedOwner = "the owner";
  */
 export function createVaultPlaces(vaultPath: string, places: LifePlaces, name: string): PlacesCreated {
   const missing = missingVaultPlaces(vaultPath, places);
-  // Read before any write: the new assistant.md would change the version that the check uses.
-  const firstEva =
-    !existsSync(join(vaultPath, ".eva", "migrations.json")) && !existsSync(vaultStructurePath(vaultPath));
   const template = vaultTemplateFiles({ name, notesLanguage: "English", topics: [] });
   const files: [string, string][] = [];
   for (const place of missing) {
     if (place.key === "eva") {
       files.push([assistantRules, template[assistantRules] ?? ""]);
       files.push([".eva/.claude-plugin/plugin.json", template[".eva/.claude-plugin/plugin.json"] ?? ""]);
-      // A vault that no Eva ran on starts as a new vault: the newest structure, and the migration that
-      // a new vault skips. An older vault keeps its records, so no upgrade or migration hides.
-      if (firstEva)
-        for (const path of [".eva/vault-structure.json", ".eva/migrations.json", ".eva/schedules.json"])
-          files.push([path, template[path] ?? ""]);
+      // As in a new vault: the frozen migration would grow the new short rules. A record that exists
+      // stays, and the runner still runs each migration that it does not list. No structure record:
+      // a vault without one reads as version 2, so Eva offers the upgrade instead of hiding it.
+      files.push([".eva/migrations.json", template[".eva/migrations.json"] ?? ""]);
     } else if (place.key === "projects") files.push(["Projects/AGENTS.md", template["Projects/AGENTS.md"] ?? ""]);
     else if (place.key === "aboutMe") files.push([places.aboutMe, template["Life/About me.md"] ?? ""]);
-    else
-      files.push([`${places[place.key]}/AGENTS.md`, template[`${lifeKindPlaces[place.key].folder}/AGENTS.md`] ?? ""]);
+    else files.push([`${places[place.key]}/AGENTS.md`, kindRules(template, places, place.key)]);
   }
   const created: string[] = [];
   const failed: string[] = [];
   for (const [path, text] of files) {
     const target = join(vaultPath, path);
-    if (existsSync(target)) continue;
+    if (existsSync(target)) {
+      // A folder where the About me note must be: the place stays missing, so the result says why.
+      if (!isFile(target)) failed.push(path);
+      continue;
+    }
     try {
       writeFileAtomic(target, text);
       created.push(path);

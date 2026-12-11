@@ -1881,12 +1881,13 @@ export class Eva {
   }
 
   /**
-   * The essential places that the vault lacks (#1183). Empty with no vault, or before its clone.
+   * The essential places that the vault lacks (#1183). Empty with no vault, or before its clone: the
+   * folder is missing or empty. A folder without git is a vault too, and gets the same check.
    * Null while a vault upgrade is open: the upgrade moves places, so the check waits for its end.
    */
   missingVaultPlaces(): MissingVaultPlace[] | null {
     const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null || !existsSync(join(vaultPath, ".git"))) return [];
+    if (vaultPath === null || !holdsFiles(vaultPath)) return [];
     if (upgradeIsOpen(vaultPath)) return null;
     return missingVaultPlaces(vaultPath, readLifePlaces(vaultPath));
   }
@@ -1904,8 +1905,8 @@ export class Eva {
    */
   async createVaultPlaces(): Promise<VaultPlacesResult> {
     const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null || !existsSync(join(vaultPath, ".git")))
-      throw new EvaError("vault_not_found", "No vault is configured.");
+    if (vaultPath === null || !holdsFiles(vaultPath))
+      throw new EvaError("vault_not_found", "No vault is configured, or its folder is empty.");
     const refuseOnUpgrade = (): void => {
       // The upgrade branch must hold only the upgrade and the notes written meanwhile (#773).
       if (upgradeIsOpen(vaultPath))

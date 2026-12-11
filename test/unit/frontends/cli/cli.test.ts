@@ -890,12 +890,14 @@ describe("runSetup", () => {
       );
       const text = lines.join("\n");
       expect(text).toContain("Projects/");
-      expect(text).toContain("Life/Cases/");
+      expect(text).toContain("Life/About me.md");
+      // A vault that never had Eva reads as version 2: its upgrade brings the Life folders.
+      expect(text).not.toContain("Life/Cases/");
       expect(text).toContain("essential");
       expect(text).toContain("Where your notes live");
       expect(asked).toContain("createVaultPlaces");
       expect(text).toContain("The vault has every place that Eva needs.");
-      expect(existsSync(join(home, "vault", "Life", "Cases", "AGENTS.md"))).toBe(true);
+      expect(existsSync(join(home, "vault", "Projects", "AGENTS.md"))).toBe(true);
     } finally {
       remote.dispose();
     }

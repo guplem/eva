@@ -7,6 +7,7 @@ import { vaultTemplateFiles } from "../../../../src/core/vault/vault-template.ts
 import { vaultFoldersHint } from "../../../../src/core/vault/vault-folders.ts";
 import { lifeKinds } from "../../../../src/shared/life-kinds.ts";
 import { defaultLifePlaces, type LifePlaces } from "../../../../src/shared/life-places.ts";
+import { newestStructureVersion } from "../../../../src/core/vault/vault-structure.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -78,30 +79,17 @@ describe("missingVaultPlaces", () => {
     expect(paths()).toEqual([]);
   });
 
-  test("a vault without Eva's folder misses every place", () => {
-    expect(paths()).toEqual([
-      ".eva/",
-      "Projects/",
-      "Life/About me.md",
-      "Life/Cases/",
-      "Life/People/",
-      "Life/Inventory/",
-      "Life/Pets/",
-      "Life/Periods/",
-    ]);
+  test("a vault that never had Eva misses the fixed places: its upgrade brings the Life folders", () => {
+    expect(paths()).toEqual([".eva/", "Projects/", "Life/About me.md"]);
+    // The first start writes the migrations record. The vault still reads as version 2.
+    write(".eva/migrations.json", "{}");
+    expect(paths()).toEqual([".eva/", "Projects/", "Life/About me.md"]);
   });
 
   test("Eva's own writes in .eva do not make the folder count", () => {
     // Each sync step writes the machine reports, also in a vault that lacks .eva.
     write(".eva/machines/laptop.json", "{}");
     expect(paths()[0]).toBe(".eva/");
-  });
-
-  test("a structure record alone counts as a vault that had Eva", () => {
-    write(".eva/vault-structure.json", JSON.stringify({ version: 2 }));
-    mkdirSync(join(vault, "Projects"));
-    write("Life/About me.md");
-    expect(paths()).toEqual([".eva/"]);
   });
 
   test("a place that a newer structure brings is not essential before the vault upgrade", () => {
@@ -112,14 +100,6 @@ describe("missingVaultPlaces", () => {
     expect(paths()).toEqual([]);
     write(".eva/vault-structure.json", JSON.stringify({ version: 3 }));
     expect(paths()).toContain("Life/Cases/");
-  });
-
-  test("a migrations record alone counts as a vault that had Eva", () => {
-    // An older hub ran migrations before the structure record existed: the vault follows version 2.
-    write(".eva/migrations.json", "{}");
-    mkdirSync(join(vault, "Projects"));
-    write("Life/About me.md");
-    expect(paths()).toEqual([".eva/"]);
   });
 
   test("Inventory waits for version 9, which renamed Life/Objects", () => {
@@ -136,6 +116,7 @@ describe("missingVaultPlaces", () => {
 
 describe("createVaultPlaces", () => {
   test("writes what a new vault has for each missing place, and nothing else", () => {
+    write(".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
     const { created } = createVaultPlaces(vault, defaultLifePlaces, "Alex");
     expect(paths()).toEqual([]);
     expect(created).toContain(".eva/assistant.md");
@@ -148,8 +129,7 @@ describe("createVaultPlaces", () => {
       template["Life/Cases/AGENTS.md"] ?? "",
     );
     expect(readFileSync(join(vault, "Life", "About me.md"), "utf-8")).toContain("Alex");
-    // No structure record: the vault reads as version 2, so Eva offers the upgrade instead of hiding it.
-    expect(existsSync(join(vault, ".eva", "vault-structure.json"))).toBe(false);
+    expect(created).not.toContain(".eva/vault-structure.json");
     expect(created).toContain(".eva/migrations.json");
   });
 

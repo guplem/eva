@@ -10,7 +10,7 @@ import { lifeKinds, lifeKindPlaces, type LifeKind } from "../../shared/life-kind
 import { olderLifeKindPlaceOf, type LifePlaces } from "../../shared/life-places.ts";
 import type { MissingVaultPlace, PlacesCreated, VaultPlaceKey } from "../../shared/vault-places.ts";
 import { vaultTemplateFiles } from "./vault-template.ts";
-import { newestStructureVersion, readVaultStructure, vaultStructurePath } from "./vault-structure.ts";
+import { readVaultStructure } from "./vault-structure.ts";
 
 /**
  * The vault structure version that brought each place. A vault below it waits for the upgrade that
@@ -32,17 +32,6 @@ const placeSince: Readonly<Record<VaultPlaceKey, number>> = {
 
 /** The one file of `.eva/` that every chat needs. Eva writes other files there by herself. */
 const assistantRules = ".eva/assistant.md";
-
-/**
- * The version that the check uses. A vault with none of Eva's records had no Eva yet, so it gets
- * the whole layout. A vault with one follows its structure record, or version 2. An older hub left
- * `.eva/migrations.json` before the structure record existed.
- */
-function checkedVersion(vaultPath: string): number {
-  const records = [assistantRules, ".eva/migrations.json"].map((path) => join(vaultPath, path));
-  const hadEva = [...records, vaultStructurePath(vaultPath)].some((path) => existsSync(path));
-  return hadEva ? readVaultStructure(vaultPath) : newestStructureVersion;
-}
 
 function isFolder(path: string): boolean {
   try {
@@ -69,7 +58,9 @@ function kindPresent(vaultPath: string, places: LifePlaces, kind: LifeKind): boo
 
 /** The essential places that the vault lacks, `.eva/` and `Projects/` first. An empty list: the vault is complete. */
 export function missingVaultPlaces(vaultPath: string, places: LifePlaces): MissingVaultPlace[] {
-  const version = checkedVersion(vaultPath);
+  // The structure record, or version 2 without one, as the vault upgrade reads it. A vault that never
+  // had Eva gets its Life folders from the upgrade, so a start that writes .eva/migrations.json changes nothing.
+  const version = readVaultStructure(vaultPath);
   const missing: MissingVaultPlace[] = [];
   if (!isFile(join(vaultPath, assistantRules))) missing.push({ key: "eva", path: ".eva/", movable: false });
   if (!isFolder(join(vaultPath, "Projects"))) missing.push({ key: "projects", path: "Projects/", movable: false });
@@ -107,7 +98,7 @@ export function createVaultPlaces(vaultPath: string, places: LifePlaces, name: s
       files.push([".eva/.claude-plugin/plugin.json", template[".eva/.claude-plugin/plugin.json"] ?? ""]);
       // As in a new vault: the frozen migration would grow the new short rules. A record that exists
       // stays, and the runner still runs each migration that it does not list. No structure record:
-      // a vault without one reads as version 2, so Eva offers the upgrade instead of hiding it.
+      // a vault without one reads as version 2, and its upgrade brings the Life folders.
       files.push([".eva/migrations.json", template[".eva/migrations.json"] ?? ""]);
     } else if (place.key === "projects") files.push(["Projects/AGENTS.md", template["Projects/AGENTS.md"] ?? ""]);
     else if (place.key === "aboutMe") files.push([places.aboutMe, template["Life/About me.md"] ?? ""]);

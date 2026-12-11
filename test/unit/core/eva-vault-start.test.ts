@@ -665,6 +665,49 @@ describe("vault places (#1183)", () => {
     );
   });
 
+  test("each sync checks the vault again: a place that another computer removed shows up", async () => {
+    completeVault();
+    const instance = start(new FakeEngine(), { sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toEqual([]);
+    sandbox.git(vault, "rm", "-q", "-r", "Projects");
+    sandbox.git(vault, "commit", "-q", "-m", "another computer removed Projects");
+    await instance.syncVault();
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/");
+  });
+
+  test("Create them in a chat writes inside the turn, and the turn's end commits it", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.git(vault, "add", "-A");
+    sandbox.git(vault, "commit", "-q", "-m", "a vault without Projects");
+    let created: readonly string[] = [];
+    // The chat runs `eva vault-places create` while its own turn holds the vault.
+    const engine = new FakeEngine(async function* (request) {
+      created = (await instance.createVaultPlaces()).created;
+      yield* FakeEngine.answer(request, "Created them.");
+    });
+    const instance = start(engine, { sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    const chat = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(chat.id, "Create the missing places");
+    await waitFor(() => sandbox.git(vault, "status", "--porcelain", "--", "Projects") === "");
+    expect(created).toEqual(["Projects/AGENTS.md"]);
+    expect(sandbox.git(vault, "log", "--name-only", "--format=", "-1", "--", "Projects")).toContain(
+      "Projects/AGENTS.md",
+    );
+    expect(placesWarnings(instance)).toEqual([]);
+  });
+
+  test("a vault folder without git gets the same check", () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    rmSync(join(vault, ".git"), { recursive: true, force: true });
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/");
+  });
+
   test("Create them waits while a vault upgrade is open", async () => {
     completeVault();
     rmSync(join(vault, "Projects"), { recursive: true });

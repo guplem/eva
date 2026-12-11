@@ -70,6 +70,7 @@ import {
 } from "./repository-setup.ts";
 import { repositoryTypeOf, type RepositoryTypeName } from "./repository-types.ts";
 import { manifestPath } from "../widgets/widget-contract.ts";
+import { emptyToolCacheTrash, removeToolCache } from "../tool-caches.ts";
 
 export interface NewChatInput {
   readonly source: SessionRecord["source"];
@@ -131,6 +132,8 @@ export interface ProjectWorkOptions {
   readonly logger?: Logger;
   /** Called after a clone folder appears or goes, such as for the Windows Search rules (#942). */
   readonly onClonesChanged?: () => void;
+  /** The folder of the chats' package caches (#1149). A deleted clone's cache goes with it (#1159). */
+  readonly toolCacheRoot?: string;
 }
 
 /** What a run of direct fixes did. */
@@ -902,6 +905,12 @@ export class ProjectWork {
       }
       // Retries, because a virus scanner or an indexer on Windows can hold a file for a moment.
       rmSync(clone.path, { recursive: true, force: true, maxRetries: 5 });
+      const cacheRoot = this.options.toolCacheRoot;
+      if (cacheRoot !== undefined) {
+        // No chat uses it any more, and it can hold hundreds of megabytes (#1159).
+        removeToolCache(cacheRoot, clone.path);
+        this.options.inBackground("The package cache delete", () => emptyToolCacheTrash(cacheRoot));
+      }
       this.options.onClonesChanged?.();
       return Promise.resolve({ deletedChats });
     });

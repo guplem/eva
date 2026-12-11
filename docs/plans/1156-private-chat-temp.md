@@ -18,15 +18,9 @@ A file there can carry from one chat to another chat, or to a run outside the sa
 - Claude Code sources `CLAUDE_ENV_FILE` inside the sandbox before each Bash command. Eva already writes the cache variables there (#1149).
 - Linux: bubblewrap mounts `/` read-only and binds back each `allowWrite` path. So without `tmpdir()` in `allowWrite`, `/tmp` is read-only in the sandbox.
 
-## Design
+## First design (replaced, see Decisions)
 
-1. **One temporary folder for each wall area:** `<chat cache folder>/tmp`, inside Eva's closed state folder. Only the area's sandbox reads and writes it. Two chats of one area already share their files, so they share it.
-2. **`allowWrite`** names that folder instead of `tmpdir()`. With no cache root, nothing changes: `tmpdir()` stays writable.
-3. **`TMPDIR`** joins the cache variables (`toolCacheVariables`), so:
-   - Claude Code: the env file exports it before each command, after Claude Code set its own.
-   - pi: `eva shell-sandbox` makes each command's folder inside the `TMPDIR` of the variables, not inside `tmpdir()`.
-4. **Old files:** each turn's preparation (`prepareToolCaches`) removes the files in the folder that nobody changed for 10 days, then the empty folders. This is the age that systemd uses for `/tmp`.
-5. **The guide** says where a chat's temporary files live, and which tools break.
+A folder `<chat cache folder>/tmp`, with `TMPDIR` exported in Claude Code's env file, and a clean-up of files older than 10 days.
 
 ## Gaps
 
@@ -38,4 +32,14 @@ A file there can carry from one chat to another chat, or to a run outside the sa
 
 ## Decisions
 
-(Filled in after the gap review.)
+The gap review (3 sub-agents) changed the design. The env file alone leaves Claude Code's own `/tmp/claude-<uid>` writable and shared, with task output and `cwd-<id>` files of every chat.
+
+1. **Home:** `/tmp/eva-<uid>/<8 hex of the area>`, the literal `/tmp`. The path plus `/claude-<uid>` stays under Claude Code's 44 bytes for a uid of up to 8 digits, so Claude Code keeps its own folder there too.
+   `/tmp/eva-<uid>` joins the closed folders of the wall (`projectWallRoots`, as `temporaryRoot`). The area's own folder opens again for its shell and its file tools, as the caches do.
+   Eva makes the root with mode 0700. She refuses it when it is a link or another user owns it. Then the chat gets no temporary folder, and the wall stays.
+2. **Claude Code:** Eva sets `CLAUDE_CODE_TMPDIR` of the Claude Code process to the area's folder. Its own folder, its task output and the `TMPDIR` of each command then live there. `/tmp/claude-<uid>` leaves its write list.
+   The library still keeps `/tmp/claude` writable where it exists. The guide names it as a known gap.
+3. **pi:** the wall file names the area's folder. `eva shell-sandbox` makes each command's folder inside it.
+4. **Clean-up:** the system already removes old files in `/tmp` (systemd after 10 days, macOS after 3 days). Eva adds no code.
+5. **Tools that ignore `TMPDIR`:** document only. Setting `JAVA_TOOL_OPTIONS` prints noise on every JVM start and overrides the person's options. The JVM and a script with a fixed `/tmp/...` path fail with "Read-only file system".
+6. **No temporary root** (Windows, or a test): `tmpdir()` stays writable, as before.

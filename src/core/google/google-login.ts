@@ -237,14 +237,21 @@ export interface TokenAnswer {
 }
 
 /**
+ * The answer of Google's token endpoint, or why it failed. `unavailable` is true when Google did
+ * not answer, or failed for a while: the same login can work later. Only then.
+ */
+export type TokenResult =
+  { readonly answer: TokenAnswer } | { readonly problem: string; readonly unavailable: boolean };
+
+/**
  * Posts to Google's token endpoint, to trade a login `code` or to `refresh` an access token.
  * Each OAuth error names the step to fix.
  */
-export async function postToken(
+export async function requestToken(
   url: string,
   purpose: "code" | "refresh",
   form: Readonly<Record<string, string>>,
-): Promise<TokenAnswer> {
+): Promise<TokenResult> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -254,14 +261,29 @@ export async function postToken(
       signal: AbortSignal.timeout(requestTimeoutMs),
     });
   } catch {
-    throw new EvaError("google_failed", "Eva could not reach Google. Check the machine's internet connection.");
+    return { problem: "Eva could not reach Google. Check the machine's internet connection.", unavailable: true };
   }
   const parsed = (await response.json().catch(() => null)) as unknown;
-  const body = (typeof parsed === "object" && parsed !== null ? parsed : {}) as TokenAnswer & { error?: unknown };
-  if (response.ok) return body;
-  if (typeof body.error !== "string")
-    throw new EvaError("google_failed", `Google answered ${String(response.status)}. Try again later.`);
-  throw new EvaError("google_failed", tokenErrorText(body.error, purpose));
+  // A page that is not JSON, such as from a proxy or a hotel network, did not come from Google.
+  if (typeof parsed !== "object" || parsed === null)
+    return { problem: `Google answered ${String(response.status)}. Try again later.`, unavailable: true };
+  const body = parsed as TokenAnswer & { error?: unknown };
+  if (response.ok) return { answer: body };
+  // Only an OAuth error refuses the login. A failure of Google itself, or too many requests, says nothing about it.
+  if (response.status >= 500 || response.status === 429 || typeof body.error !== "string")
+    return { problem: `Google answered ${String(response.status)}. Try again later.`, unavailable: true };
+  return { problem: tokenErrorText(body.error, purpose), unavailable: false };
+}
+
+/** As `requestToken`, but throws `google_failed` for each failure. */
+async function postToken(
+  url: string,
+  purpose: "code" | "refresh",
+  form: Readonly<Record<string, string>>,
+): Promise<TokenAnswer> {
+  const result = await requestToken(url, purpose, form);
+  if ("problem" in result) throw new EvaError("google_failed", result.problem);
+  return result.answer;
 }
 
 function tokenErrorText(error: string, purpose: "code" | "refresh"): string {

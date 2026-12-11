@@ -298,4 +298,13 @@ describe("the tasks", () => {
     google.apiStatus = 403;
     expect(await failure(tasks.tasks("2026-11-18", "2026-11-18"))).toContain("HTTP 403");
   });
+
+  // A lost network is not a lost login: the widget answers 502 and tries again, never "log in again" (#1158).
+  test("throw when Google cannot renew the token, so the widget tries again later", async () => {
+    google.tokenOutage = 503;
+    expect(await failure(tasks.lists())).toContain("Try again later");
+    expect(await failure(tasks.tasks("2026-11-18", "2026-11-18"))).toContain("Try again later");
+    google.stop();
+    expect(await failure(tasks.lists())).toContain("could not reach Google");
+  });
 });

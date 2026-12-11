@@ -584,7 +584,7 @@ In the sandbox, a command:
 
 - runs any program, such as git, node or python;
 - installs packages for the project, such as with `npm install`;
-- writes only in the chat's folder, the temporary folder and its own package caches;
+- writes only in the chat's folder, its own package caches and its own temporary folder. The temporary folder of the computer is read-only;
 - cannot install a program on the computer or change your settings, and cannot use `sudo`;
 - reads the git config and the GitHub login, so `git commit` and `git push` work;
 - cannot use git over SSH: the sandbox lets a command out to the internet only through its own proxy, for web addresses. So use an `https` address, not an `ssh` one, for a git repository;
@@ -660,6 +660,7 @@ The wall stops an agent that makes a mistake or looks around. It does not stop a
 - **Sockets:** where the socket filter is off, a socket that Eva's list misses can let a command run code outside the sandbox. An example is the socket of `ssh-agent` (the program that keeps your SSH keys) in the temporary folder.
 - **Programs outside the sandbox:** MCP servers, the hooks of a trusted clone and the pi extensions of a trusted clone run outside it. A pi extension of a trusted clone, or its `.pi` settings such as a shell command prefix, can also change a command after Eva puts it in the sandbox.
 - **Windows:** the shell has no sandbox there.
+- **Shared temporary folders:** the sandbox always lets a command write `/tmp/claude` when that folder exists, and the files `~/.npm/_logs` and `~/.claude/debug`. Every chat shares these.
 - **Another Eva:** the wall closes this Eva's folder only. Another Eva on the same computer stays open.
 - **Assistant chats:** they have no wall at all.
 
@@ -667,6 +668,8 @@ Some commands work differently in the sandbox:
 
 - `git push -u` cannot save the upstream branch, because the sandbox protects `.git/config`. Use `git push origin <branch>`.
 - Cargo, Gradle and Maven cannot write their caches in the home folder. npm, pip, uv, bun, Go and the other tools keep one cache per chat folder, in Eva's own folder, so a chat's first install downloads its packages again. Only that chat's shell commands use this cache: no other chat, and no program outside the sandbox.
+- Each chat folder has its own temporary folder, `/tmp/eva-<user id>/<code of the folder>`. `TMPDIR` points there, and Claude Code keeps its own temporary files there too. No other chat can read or write it. The system removes old files there, as in the rest of `/tmp`. In a pi chat, each command gets a new temporary folder inside it, and Eva removes that folder when the command ends.
+- A program that ignores `TMPDIR` and writes to `/tmp` itself fails with "Read-only file system". Java programs do this, such as Gradle, Maven and their tests. Give them `-Djava.io.tmpdir="$TMPDIR"`. A script with a fixed `/tmp/...` path fails too.
 - In a pi chat, a command line of more than about 100 KiB does not run. Linux takes at most 128 KiB in one argument, and Eva adds her own words to each command. Put a long script in a file, and run the file.
 - In a pi chat on Linux, `git add -A` and `git add .` fail in the chat's folder. While a command runs, the sandbox puts placeholders there: empty files that stand in for names that no command may create, such as `.bashrc`, `.mcp.json` and `.pi`. git refuses to add them. So add files by name.
 - A command that pi stops can leave its placeholders in the chat's folder. They are empty, so delete them. Eva does not, because a placeholder can belong to a command of another chat that still runs. In a project folder, the vault sync never commits an empty placeholder.

@@ -271,7 +271,7 @@ export function ProjectStats({ projects, range, onOpenProject, onFilterStatus }:
   const shown = timeline(projects, span, now, statuses);
   // A range after today has no point yet: day 1 of the month of a later first day is not in it.
   const points = span.from > now ? [] : monthlyStatus(projects, span, now);
-  const counts = statusCounts(projects, span);
+  const counts = statusCounts(projects, span, now);
   const words = rangeWords(choice);
   return (
     <>

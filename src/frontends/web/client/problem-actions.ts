@@ -9,7 +9,8 @@ export type ProblemAction =
   | "open_settings"
   | "choose_template_version"
   | "review_widget_update"
-  | "create_vault_places";
+  | "create_vault_places"
+  | "choose_location";
 
 export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   pick_version: "Pick a version",
@@ -18,6 +19,7 @@ export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   choose_template_version: "Choose a version",
   review_widget_update: "Review the update",
   create_vault_places: "Create them",
+  choose_location: "Choose another location",
 };
 
 /** A saved login can still have expired, so an engine's card must not say that the login works. */
@@ -41,10 +43,18 @@ export function problemAction(key: string, syncStatus: VaultSyncState["status"])
   if (key.startsWith("vault_plain_history:")) return null;
   if (key === "vault_sync" && syncStatus === "conflict") return "pick_version";
   if (key === "template_alignment") return "choose_template_version";
-  // One tap fixes the vault from the phone (#1183). Settings, Where your notes live, offers another location.
+  // One tap fixes the vault from the phone (#1183). The second button offers another location.
   if (key === "vault_places") return "create_vault_places";
   if (key.startsWith("widget_update:")) return "review_widget_update";
   return "open_settings";
+}
+
+/**
+ * A second way to fix a problem, next to its main button, or null. Missing vault places can also
+ * move: their card holds a field for another location of each Life place and the About me note.
+ */
+export function secondProblemAction(key: string): ProblemAction | null {
+  return key === "vault_places" ? "choose_location" : null;
 }
 
 /** The card that fixes each problem, by its key: the card that the problem's message names (#799). */

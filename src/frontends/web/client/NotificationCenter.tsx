@@ -18,7 +18,13 @@ import {
   type CenterTab,
 } from "./notification-center.ts";
 import { entryState, notificationTopic, sameProblemEntries } from "./notification-details.ts";
-import { closedEntryAction, problemAction, problemActionLabels, type ProblemAction } from "./problem-actions.ts";
+import {
+  closedEntryAction,
+  problemAction,
+  problemActionLabels,
+  secondProblemAction,
+  type ProblemAction,
+} from "./problem-actions.ts";
 import { Tabs } from "./Tabs.tsx";
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
@@ -203,6 +209,7 @@ function ProblemsTab(
 function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem; readonly now: Date }): ReactElement {
   const { problem, now } = props;
   const action = problemAction(problem.key, props.syncStatus);
+  const second = problem.hidden === true ? null : secondProblemAction(problem.key);
   const help = helpOfProblem(problem.key);
   const setAside = problem.hidden;
   // An older Eva sends no start time.
@@ -230,6 +237,11 @@ function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem
           {action !== null && (
             <button className={setAside ? "ghost" : "primary"} onClick={() => props.onAction(action, problem.key)}>
               {problemActionLabels[action]}
+            </button>
+          )}
+          {second !== null && (
+            <button className="ghost" onClick={() => props.onAction(second, problem.key)}>
+              {problemActionLabels[second]}
             </button>
           )}
           {setAside ? (

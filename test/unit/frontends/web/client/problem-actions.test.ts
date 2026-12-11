@@ -5,6 +5,7 @@ import {
   isOtherMachineProblem,
   problemAction,
   problemSettingsRoute,
+  secondProblemAction,
   shownProblems,
   withPendingMarks,
 } from "../../../../../src/frontends/web/client/problem-actions.ts";
@@ -34,6 +35,12 @@ describe("problemAction", () => {
 
   test("missing vault places get Create them (#1183)", () => {
     expect(problemAction("vault_places", "ok")).toBe("create_vault_places");
+  });
+
+  test("missing vault places also open their card, to choose another location (#1183)", () => {
+    expect(secondProblemAction("vault_places")).toBe("choose_location");
+    expect(problemSettingsRoute("vault_places")).toEqual({ section: "vault", item: "life-places" });
+    expect(secondProblemAction("vault_sync")).toBeNull();
   });
 
   test("a template part that differs opens its card", () => {

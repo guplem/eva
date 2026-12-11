@@ -37,6 +37,9 @@ let sleeps: number[];
 let logs: { level: LogLevel; message: string }[];
 // A chat name is one more model call after a turn, which a test that counts calls would see (#1288).
 let chatNamesOn: boolean;
+/** The answer to the explanation of an approval. Null fails the call. */
+let explanation: FakeTurnScript | null;
+let explanationCalls: number;
 
 function createEva(
   script?: FakeTurnScript,
@@ -46,7 +49,15 @@ function createEva(
   extra: Partial<EvaOptions> = {},
   vaultPath: string | null = sandbox.root + "/vault",
 ): void {
-  engine = new FakeEngine(script);
+  const fallback = new FakeEngine(script);
+  engine = new FakeEngine((request, turnNumber) => {
+    // An approval asks for its explanation, so a test that counts edits gets none by default (#1338).
+    if (request.mode === "model-call" && request.prompt.startsWith("Explain this")) {
+      explanationCalls += 1;
+      return explanation === null ? [{ kind: "turn_failed", reason: "no login" }] : explanation(request, turnNumber);
+    }
+    return fallback.runTurn(request);
+  });
   eva = new Eva({
     ...extra,
     paths: homePaths(home),
@@ -120,6 +131,8 @@ async function settle(bot: TelegramBot, until: () => boolean): Promise<void> {
 
 beforeEach(() => {
   chatNamesOn = false;
+  explanation = null;
+  explanationCalls = 0;
   sandbox = createGitSandbox();
   const vault = sandbox.clone("vault");
   sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
@@ -1454,6 +1467,8 @@ describe("project work from a Telegram chat (#9)", () => {
     await settle(bot, () => telegram.sentTexts().filter((text) => text === "Noted.").length === 2);
     await eva.idle();
     expect(telegram.sentTexts()).not.toContain("Suggested replies:");
+    // A question of Eva herself runs no step, so it asks the model for no explanation (#1338).
+    expect(explanationCalls).toBe(0);
   });
 
   test("without topics or Tailscale, the asking chat learns where to find the work", async () => {
@@ -1780,6 +1795,101 @@ describe("approvals and commands", () => {
     expect(String(edit?.["text"])).toBe("Eva wants to run Bash: git push\n\nDenied");
     expect(edit?.["reply_markup"]).toBeUndefined();
     expect(telegram.callsTo("answerCallbackQuery")[0]?.params["text"]).toBe("Denied");
+  });
+
+  describe("the explanation of a request (#1338)", () => {
+    async function askPush(explain: FakeTurnScript | null): Promise<{ bot: TelegramBot; requestId: string }> {
+      explanation = explain;
+      createEva(async function* (request) {
+        const answer = await request.requestApproval({
+          requestId: "",
+          toolName: "Bash",
+          summary: "git push",
+          categories: ["pushCode"],
+        });
+        yield* FakeEngine.answer(request, answer);
+      });
+      const bot = createBot();
+      telegram.sendText(owner, "push it");
+      await settle(bot, () =>
+        telegram.callsTo("sendMessage").some((call) => call.params["reply_markup"] !== undefined),
+      );
+      const question = telegram.callsTo("sendMessage").find((call) => call.params["reply_markup"] !== undefined);
+      expect(String(question?.params["text"])).toBe("Eva wants to run Bash: git push");
+      const requestId = /"a:([^:"]+):deny"/.exec(JSON.stringify(question?.params["reply_markup"]))?.[1] ?? "";
+      return { bot, requestId };
+    }
+
+    test("comes under the command in the same message, keeps the buttons, and stays after the answer", async () => {
+      const { bot, requestId } = await askPush((request) => FakeEngine.answer(request, "It sends your commits."));
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
+      const edit = telegram.callsTo("editMessageText")[0]?.params;
+      const shown = "Eva wants to run Bash: git push\n\nWhat it does:\nIt sends your commits.";
+      expect(String(edit?.["text"])).toBe(shown);
+      expect(JSON.stringify(edit?.["reply_markup"])).toContain(`a:${requestId}:always"`);
+      // The web app asks for the same request, and gets the kept answer with no new model call.
+      expect(await eva.explainApproval(requestId)).toEqual({ ok: true, text: "It sends your commits." });
+      expect(explanationCalls).toBe(1);
+      telegram.pressButton(owner, `a:${requestId}:deny`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 2);
+      expect(String(telegram.callsTo("editMessageText")[1]?.params["text"])).toBe(`${shown}\n\nDenied`);
+    });
+
+    test("a failed explanation leaves the message as it is", async () => {
+      const { bot, requestId } = await askPush(null);
+      await settle(bot, () => explanationCalls === 1);
+      await bot.pollOnce();
+      expect(telegram.callsTo("editMessageText")).toEqual([]);
+      telegram.pressButton(owner, `a:${requestId}:allow`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
+      expect(String(telegram.callsTo("editMessageText")[0]?.params["text"])).toBe(
+        "Eva wants to run Bash: git push\n\nAllowed",
+      );
+    });
+
+    test("an answer before the explanation keeps its answered text", async () => {
+      let release = (): void => undefined;
+      const late = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { bot, requestId } = await askPush(async function* (request) {
+        await late;
+        yield* FakeEngine.answer(request, "It sends your commits.");
+      });
+      telegram.pressButton(owner, `a:${requestId}:deny`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
+      release();
+      await Bun.sleep(20);
+      await bot.pollOnce();
+      expect(telegram.callsTo("editMessageText").map((call) => String(call.params["text"]))).toEqual([
+        "Eva wants to run Bash: git push\n\nDenied",
+      ]);
+    });
+
+    test("while Do not ask again asks to confirm, Cancel brings back the explanation", async () => {
+      let release = (): void => undefined;
+      const late = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { bot, requestId } = await askPush(async function* (request) {
+        await late;
+        yield* FakeEngine.answer(request, "It sends your commits.");
+      });
+      telegram.pressButton(owner, `a:${requestId}:always`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
+      release();
+      await Bun.sleep(20);
+      await bot.pollOnce();
+      // The confirm step stays on the screen.
+      expect(telegram.callsTo("editMessageText")).toHaveLength(1);
+      telegram.pressButton(owner, `a:${requestId}:back`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 2);
+      expect(String(telegram.callsTo("editMessageText")[1]?.params["text"])).toBe(
+        "Eva wants to run Bash: git push\n\nWhat it does:\nIt sends your commits.",
+      );
+      telegram.pressButton(owner, `a:${requestId}:deny`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 3);
+    });
   });
 
   describe("do not ask again", () => {

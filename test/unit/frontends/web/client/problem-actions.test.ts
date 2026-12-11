@@ -32,6 +32,10 @@ describe("problemAction", () => {
     expect(problemAction("vault_sync", "offline")).toBe("open_settings");
   });
 
+  test("missing vault places get Create them (#1183)", () => {
+    expect(problemAction("vault_places", "ok")).toBe("create_vault_places");
+  });
+
   test("a template part that differs opens its card", () => {
     expect(problemAction("template_alignment", "ok")).toBe("choose_template_version");
   });
@@ -78,6 +82,7 @@ describe("problemSettingsRoute", () => {
       ["vault_secret_files", { section: "vault", item: "encrypted-files" }],
       ["template_alignment", { section: "vault", item: "template-alignment" }],
       ["vault_structure", { section: "vault", item: "vault-structure" }],
+      ["vault_places", { section: "vault", item: "life-places" }],
       ["engine_login:claude-code", { section: "engines", item: "claude-code" }],
       ["engine_login:pi", { section: "engines", item: "pi" }],
       ["default_engine", { section: "updates", item: "versions" }],

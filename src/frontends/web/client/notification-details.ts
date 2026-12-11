@@ -66,6 +66,11 @@ const topics: Readonly<Record<string, NotificationTopic>> = {
     meaning:
       "Eva encrypted a file, but the git history of the vault remote still holds its old plain versions. Eva never rewrites the history, so anyone who can read the remote can read them. Change each key or password that the file holds. To close the notice, press Mark as read on it under Needs you.",
   },
+  vault_places: {
+    title: "Missing vault places",
+    meaning:
+      "Eva reads a few places of your vault: .eva, Projects, the About me note and the folder of each kind of Life note, such as Cases. When one is missing, its page stays empty. Eva warns until the vault has them all. Press Create them, and Eva creates each place as a new vault has it. Or choose another location for a Life folder or the About me note in Settings, Vault, Where your notes live.",
+  },
   vault_ahead: {
     title: "Vault from a newer Eva",
     meaning:

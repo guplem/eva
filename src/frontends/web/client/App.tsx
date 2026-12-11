@@ -73,6 +73,7 @@ import {
   type PendingMark,
   type ProblemAction,
 } from "./problem-actions.ts";
+import { describeVaultPlaces } from "../../../shared/vault-places.ts";
 import { ProjectView } from "./ProjectView.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { SettingsView } from "./SettingsView.tsx";
@@ -669,6 +670,12 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const runProblemAction = (action: ProblemAction, key: string): void => {
     if (action === "pick_version") setConflictsOpen(true);
     else if (action === "open_schedules") openDestination("schedules");
+    else if (action === "create_vault_places")
+      // A full success closes the problem, and the history says so. Anything less says what is left.
+      api.createVaultPlaces().then((result) => {
+        if (result.failed.length > 0 || result.missing.length > 0) showError(new Error(describeVaultPlaces(result)));
+        void refreshProblems();
+      }, showError);
     // Settings opens on the card that fixes the problem, as a search result does (#799).
     else goTo(settingsHash(problemSettingsRoute(key)));
   };

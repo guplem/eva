@@ -41,6 +41,7 @@ describe("notificationTopic", () => {
       "schedule:lunch",
       "template_alignment",
       "vault_ahead",
+      "vault_places",
       "machine_ahead",
       "migration_failed:vault",
       "unclean_exit",

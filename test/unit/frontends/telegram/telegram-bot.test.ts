@@ -138,6 +138,8 @@ beforeEach(() => {
   sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
   sandbox.write(vault, ".eva/vault-key.json", testVaultKeyText);
   // A shared location goes into this note. With no note, a problem alert would reach the chat.
+  // With no projects folder, the missing places warning would reach the chat too (#1183).
+  sandbox.write(vault, "Projects/.gitkeep", "");
   sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
   sandbox.git(vault, "add", "-A");
   sandbox.git(vault, "commit", "-q", "-m", "eva");
@@ -2482,6 +2484,26 @@ describe("alerts, logs and restart", () => {
     expect(telegram.callsTo("createForumTopic")).toHaveLength(2);
     expect(new Set(eva.sessions.list().map((session) => session.id)).size).toBe(2);
     await restarted.stop();
+  });
+
+  test("the missing places warning has a Create them button that creates them (#1183)", async () => {
+    const bot = createBot();
+    rmSync(join(eva.status().vaultPath ?? "", "Projects"), { recursive: true, force: true });
+    eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });
+    const warning = (): Record<string, unknown> | undefined =>
+      telegram
+        .callsTo("sendMessage")
+        .find((call) => JSON.stringify(call.params["reply_markup"] ?? null).includes("v:places"))?.params;
+    await settle(bot, () => warning() !== undefined);
+    expect(String(warning()?.["text"])).toContain("Projects/");
+    telegram.pressButton(owner, "v:places");
+    await settle(bot, () => telegram.sentTexts().some((text) => text.includes("every place that Eva needs")));
+    expect(existsSync(join(eva.status().vaultPath ?? "", "Projects", "AGENTS.md"))).toBe(true);
+    // The end of the problem carries no button.
+    await settle(bot, () =>
+      telegram.sentTexts().some((text) => text.startsWith("Resolved: The vault has every place")),
+    );
+    await bot.stop();
   });
 
   test("before pairing, an alert goes nowhere; after a stop, the bot sends no more alerts", async () => {

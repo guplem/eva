@@ -11,6 +11,9 @@ import { loadConfig, saveConfig, type HomePaths } from "../settings/home.ts";
 import { localFormats, saveNewVaultSettings } from "../settings/format-defaults.ts";
 import { createGitHubRepository, listGitHubRepositories, type GitHubRepository } from "./github-repositories.ts";
 import { checkVaultRepository, cloneVault, isAddress, pushNewVault, vaultNeedsPush } from "./vault-clone.ts";
+import { missingVaultPlaces, unnamedOwner } from "./vault-places.ts";
+import type { MissingVaultPlace } from "../../shared/vault-places.ts";
+import { readLifePlaces } from "../settings/life-places.ts";
 import { createVaultKey } from "./vault-crypto.ts";
 import { plainSecretsIn } from "./plain-secrets.ts";
 import { createVaultFromTemplate } from "./vault-template.ts";
@@ -53,6 +56,8 @@ export interface VaultSetupResult {
   readonly repository: string | null;
   /** Why a new vault stays local, such as a refused repository name; null when all went well. */
   readonly problem: string | null;
+  /** The places that Eva needs and a cloned vault lacks (#1183). Only a clone fills it. */
+  readonly missingPlaces?: readonly MissingVaultPlace[];
 }
 
 const noToken = "Save a GitHub token first, in the GitHub step.";
@@ -84,7 +89,12 @@ export class VaultSetup {
       if (reason !== null) throw new EvaError("git_failed", `git could not read ${repository}: ${reason}`);
       await this.orRemove(folder, () => cloneVault({ repository, folder, runner: this.options.runner, environment }));
       this.saveFolder(folder);
-      return { folder, repository: withoutLogin(repository), problem: null };
+      return {
+        folder,
+        repository: withoutLogin(repository),
+        problem: null,
+        missingPlaces: missingVaultPlaces(folder, readLifePlaces(folder)),
+      };
     });
   }
 
@@ -99,7 +109,7 @@ export class VaultSetup {
           folder,
           key,
           answers: {
-            name: answers.name.trim() || "the owner",
+            name: answers.name.trim() || unnamedOwner,
             notesLanguage: answers.notesLanguage.trim() || "English",
             topics: answers.topics.map((topic) => topic.trim()).filter((topic) => topic !== ""),
           },

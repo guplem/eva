@@ -4,7 +4,7 @@ Every command and setting, for when the [README](../../README.md) is not enough.
 
 ## Commands
 
-Run these on the computer where Eva runs. Eight commands need Eva to run: `status`, `link`, `open`, `devices allow`, `chat`, `projects`, `work` and `vault-upgrade`. The other commands also work when Eva is stopped.
+Run these on the computer where Eva runs. Nine commands need Eva to run: `status`, `link`, `open`, `devices allow`, `chat`, `projects`, `work`, `vault-upgrade` and `vault-places`. The other commands also work when Eva is stopped.
 
 | Command                           | What it does                                                                                                                                                                                 |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,6 +28,7 @@ Run these on the computer where Eva runs. Eight commands need Eva to run: `statu
 | `eva update [version] [--check]`  | Installs what the policy allows, or the version given. `--check` only looks.                                                                                                                 |
 | `eva hub`                         | Makes this computer the hub, which runs Telegram and the reminders.                                                                                                                          |
 | `eva vault-upgrade <step>`        | The steps of a [vault structure upgrade](#vault-structure): `start`, `finish`, `drop` or `undo`. The Assistant runs them; you can ask it in plain words.                                     |
+| `eva vault-places create`         | Creates each [place that Eva needs](#places-that-eva-needs) and the vault lacks. The Assistant runs it when you agree.                                                                       |
 | `eva settings`                    | Lists every setting; `(vault)` marks the settings that every computer shares.                                                                                                                |
 | `eva settings get <key>`          | Shows one setting, such as `updates.frequency`.                                                                                                                                              |
 | `eva settings set <key> <value>`  | Changes one setting, such as `eva settings set updates.frequency weekly`.                                                                                                                    |
@@ -264,6 +265,18 @@ Eva reads two places at fixed paths: `.eva/` and `Projects/`. Keep them where th
 
 Notes that other chats or your phone write during the upgrade are kept. Before the merge, ask the Assistant to drop the upgrade: the vault stays as it was. After the merge, ask it to undo the upgrade: the vault goes back to how it was before, with the notes written since.
 
+### Places that Eva needs
+
+Eva's code reads these places: `.eva/`, `Projects/`, the About me note and the folders of the Life kinds. When one is missing, its page stays empty. Eva warns until the vault has them all. Everything else keeps working, but Assistant chats need `.eva/`.
+
+- The setup checks the vault right after a clone, and names each missing place. The terminal setup offers to create them. The web setup tells you to press **Create them** on the warning after the restart.
+- Every computer checks the vault again at each start and after each sync. The warning stays in its notification center until the vault is complete. It also shows in **Settings > Vault and sync > Where your notes live**. The hub sends it to your phone, as each alert.
+- Press **Create them** on the warning, in the card or under the Telegram message. Eva creates each place as a new vault has it. She never writes over a file, and she saves the vault. Any computer of the vault can do it.
+- Or ask the Assistant: each new chat knows which places are missing. Without `.eva/`, Assistant chats do not work, so press **Create them**.
+- To use another location for the About me note or a Life kind, press **Choose another location** on the warning. Then change it in the card. `.eva/` and `Projects/` cannot move.
+
+A place counts from the vault structure version that brought it. Most Life kinds came with version 3, and Inventory with version 9. An older vault gets them with its upgrade, not with this warning. A vault with no structure record counts as version 2, as for the upgrade.
+
 ## Problems and alerts
 
 Eva sends each alert to your Telegram chat when the problem starts. She sends it again once a day while it lasts, and once more when it ends. Telegram itself can be the problem, so the open problems also show on the web page.
@@ -288,24 +301,25 @@ A snoozed or dismissed problem moves to the folded **Snoozed and dismissed** lis
 
 From a phone: `/status` shows the problems and the version of Eva and each tool, `/logs [n]` shows the last `n` warnings and errors (20 by default), and `/restart` restarts Eva after you confirm. The Settings page has a **Restart Eva** button too. Its **Updates** section shows the version of Eva and each tool.
 
-| Alert                                | When                                                                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| The vault sync stopped on a conflict | Two computers changed the same note: see [Vault conflicts](#vault-conflicts).                                                |
-| The vault sync failed                | A git step failed two times in a row, for example on a full disk or a refused push.                                          |
-| The vault cannot reach GitHub        | The vault was offline for more than 30 minutes.                                                                              |
-| The update check or install failed   | The checks failed for 2 hours or more, or an install failed. A failed install keeps the old version.                         |
-| The Claude Code update failed        | The alert names the reason. Chats keep the old version of Claude Code.                                                       |
-| A reminder failed to run             | The alert names the reminder.                                                                                                |
-| Eva started after an unclean exit    | A crash or a power cut stopped her. Send `/logs`.                                                                            |
-| Eva cannot read Telegram             | Another program uses the bot, or Telegram failed for over 15 minutes.                                                        |
-| The vault sync is paused             | The vault is on another branch. Fix it, then send `/sync`.                                                                   |
-| An engine login expired              | Chats with that engine fail. Log in again in **Settings > AI engines**.                                                      |
-| An engine program is missing         | Chats with that engine fail. Press **Install** in **Settings > Updates**, then **Restart now**.                              |
-| The vault needs a newer Eva          | This computer does not change the vault's settings, schedules or hub until you update Eva there.                             |
-| A migration failed                   | The files stay as they were. Eva tries again at the next start.                                                              |
-| Encrypted files need you             | No vault password, a key that changed, or a secret file that stays out of the save: see [Encrypted files](#encrypted-files). |
-| Eva cannot save your location        | The header of `Life/About me.md` has a problem. Eva keeps the location until you fix it.                                     |
-| A project shell can read the vault   | The sandbox of project chats does not work here: see [Set up the sandbox](#set-up-the-sandbox).                              |
+| Alert                                 | When                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The vault sync stopped on a conflict  | Two computers changed the same note: see [Vault conflicts](#vault-conflicts).                                                |
+| The vault sync failed                 | A git step failed two times in a row, for example on a full disk or a refused push.                                          |
+| The vault cannot reach GitHub         | The vault was offline for more than 30 minutes.                                                                              |
+| The update check or install failed    | The checks failed for 2 hours or more, or an install failed. A failed install keeps the old version.                         |
+| The Claude Code update failed         | The alert names the reason. Chats keep the old version of Claude Code.                                                       |
+| A reminder failed to run              | The alert names the reminder.                                                                                                |
+| Eva started after an unclean exit     | A crash or a power cut stopped her. Send `/logs`.                                                                            |
+| Eva cannot read Telegram              | Another program uses the bot, or Telegram failed for over 15 minutes.                                                        |
+| The vault sync is paused              | The vault is on another branch. Fix it, then send `/sync`.                                                                   |
+| An engine login expired               | Chats with that engine fail. Log in again in **Settings > AI engines**.                                                      |
+| An engine program is missing          | Chats with that engine fail. Press **Install** in **Settings > Updates**, then **Restart now**.                              |
+| The vault needs a newer Eva           | This computer does not change the vault's settings, schedules or hub until you update Eva there.                             |
+| A migration failed                    | The files stay as they were. Eva tries again at the next start.                                                              |
+| Encrypted files need you              | No vault password, a key that changed, or a secret file that stays out of the save: see [Encrypted files](#encrypted-files). |
+| Eva cannot save your location         | The header of `Life/About me.md` has a problem. Eva keeps the location until you fix it.                                     |
+| The vault lacks places that Eva needs | Press **Create them**, or choose another location: see [Places that Eva needs](#places-that-eva-needs).                      |
+| A project shell can read the vault    | The sandbox of project chats does not work here: see [Set up the sandbox](#set-up-the-sandbox).                              |
 
 A problem on a satellite shows on the hub too, with the name of that computer. Fix it on that computer.
 

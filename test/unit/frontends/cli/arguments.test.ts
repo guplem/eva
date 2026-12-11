@@ -22,6 +22,14 @@ describe("vault-upgrade", () => {
   });
 });
 
+describe("vault-places", () => {
+  test("takes only create (#1183)", () => {
+    expect(parseArguments(["vault-places", "create"])).toEqual({ command: "vault-places", instance: undefined });
+    expect(parseArguments(["vault-places"]).command).toBe("usage-error");
+    expect(parseArguments(["vault-places", "list"]).command).toBe("usage-error");
+  });
+});
+
 describe("help and version flags", () => {
   test.each([["--help"], ["-h"]])("%s shows the help, like the word help (#1067)", (flag) => {
     expect(parseArguments([flag])).toEqual({ command: "help", instance: undefined });

@@ -187,6 +187,17 @@ describe("web routes", () => {
     expect((await call("/api/vault/upgrade", { method: "POST", body: { action: "later" } })).status).toBe(400);
   });
 
+  test("vault places: the missing ones, and Create them (#1183)", async () => {
+    expect(await json(await call("/api/vault/places"))).toEqual({
+      missing: [{ key: "aboutMe", path: "Life/About me.md", movable: true }],
+    });
+    const created = await json<{ created: string[]; missing: unknown[] }>(
+      await call("/api/vault/places", { method: "POST", body: {} }),
+    );
+    expect(created).toMatchObject({ created: ["Life/About me.md"], failed: [], missing: [] });
+    expect(await json(await call("/api/vault/places"))).toEqual({ missing: [] });
+  });
+
   test("files: the vault root lists, a text file shows, and a path out of the vault is not found (issue 253)", async () => {
     const root = await json<{ kind: string; entries: { name: string }[] }>(await call("/api/files"));
     expect(root.kind).toBe("folder");

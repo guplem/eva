@@ -21,5 +21,6 @@ export const vaultFolders: readonly VaultFolder[] = [
   { path: ".eva", purpose: "Your rules and skills for Eva. Not notes: keep this folder." },
 ];
 
+/** Eva needs the places of `src/core/vault/vault-places.ts`, so the hint offers to remove only the other folders (#1183). */
 export const vaultFoldersHint =
-  "To remove a folder or add one later, ask Eva. She also updates the map of the vault in AGENTS.md.";
+  "Eva needs .eva, Projects, the About me note and the Life folders of cases, people, inventory, pets and periods. To remove any other folder, or to add one later, ask Eva. She also updates the map of the vault in AGENTS.md.";

@@ -5,6 +5,7 @@
 import { regionalLocale } from "../../../shared/time-format.ts";
 import { Fragment, useCallback, useEffect, useState, type ReactElement } from "react";
 import { api, type GitHubRepository, type VaultSetupResult } from "./api.ts";
+import { vaultPlacesSetupLines } from "../../../shared/vault-places.ts";
 import type { NewVaultAnswers } from "../../../core/vault/vault-setup.ts";
 import { vaultFolders, vaultFoldersHint } from "../../../core/vault/vault-folders.ts";
 import { newPasswordProblem } from "../../../shared/vault-unlock.ts";
@@ -47,8 +48,13 @@ export function VaultChooser({ context }: { readonly context: SettingsContext })
     setBusy(kind);
     try {
       const result = await work();
-      const where =
-        kind === "clone" ? `Cloned the vault into ${result.folder}.` : `Created a vault in ${result.folder}.`;
+      // A cloned vault can lack places that Eva needs: after the restart, Create them fixes it (#1183).
+      const places = vaultPlacesSetupLines(result.missingPlaces ?? []);
+      const where = [
+        kind === "clone" ? `Cloned the vault into ${result.folder}.` : `Created a vault in ${result.folder}.`,
+        ...places,
+        ...(places.length === 0 ? [] : ["After the restart, press Create them on the warning."]),
+      ].join(" ");
       context.noteAndReload(
         result.problem === null
           ? `${where} Press Restart now so that Eva uses it.`

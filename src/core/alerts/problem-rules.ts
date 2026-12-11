@@ -7,6 +7,7 @@ import { engineInstallSteps, engineProgramNames } from "../engine-install/engine
 import type { EngineUpdateResult } from "../updates/engine-update.ts";
 import type { UpdateStatus } from "../updates/updater.ts";
 import type { VaultSyncState, WithheldFile } from "../vault/vault-sync.ts";
+import type { MissingVaultPlace, VaultPlaceKey } from "../../shared/vault-places.ts";
 import type { AlertProblem, OpenAlert } from "./alert-center.ts";
 import type { VaultAhead } from "../migrations/migrations.ts";
 import type { LocationWrite } from "../location/last-location.ts";
@@ -371,6 +372,43 @@ function locationProblem(what: string, file = "Life/About me.md"): AlertProblem 
     level: "warn",
     message: `Eva cannot save your location: ${what} Eva keeps the location until then.`,
     resolvedMessage: `Eva saves your location in ${file} again.`,
+  };
+}
+
+/** What stops working without each place, in words for the person. */
+const placeEffects: Readonly<Record<VaultPlaceKey, string>> = {
+  eva: "Assistant chats, which need your rules in .eva/assistant.md",
+  projects: "the Projects page",
+  aboutMe: "your basic facts and your last location",
+  cases: "the Cases page",
+  people: "the People page",
+  inventory: "the Inventory page",
+  pets: "the Pets page",
+  periods: "the Periods page",
+};
+
+/**
+ * The vault lacks places that Eva's code reads (#1183). Eva keeps working, and the warning stays
+ * until the vault is complete. No slash command: a satellite's warning shows only on its own pages.
+ */
+export function vaultPlacesProblem(missing: readonly MissingVaultPlace[]): AlertProblem | null {
+  if (missing.length === 0) return null;
+  const effects = missing.map((place) => placeEffects[place.key]);
+  const movable = missing.some((place) => place.movable);
+  return {
+    level: "warn",
+    message: [
+      `Your vault lacks places that Eva needs: ${missing.map((place) => place.path).join(", ")}. They are essential.`,
+      `Without them, these stay empty or fail: ${effects.join(", ")}.`,
+      // Without .eva/ no Assistant chat works, so only the button can help.
+      missing.some((place) => place.key === "eva") ? "Press Create them." : "Press Create them, or ask the Assistant.",
+      movable
+        ? "To use another location for a Life place or the About me note, open Settings, Vault and sync, Where your notes live."
+        : "",
+    ]
+      .filter((part) => part !== "")
+      .join(" "),
+    resolvedMessage: "The vault has every place that Eva needs.",
   };
 }
 

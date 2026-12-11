@@ -129,7 +129,7 @@ In the terminal, setup first logs in to GitHub:
 1. Press Enter at the GitHub question. Setup shows a short code.
 2. Open [github.com/login/device](https://github.com/login/device) on any device, and enter the code. Press **Authorize**.
 3. Setup lists your 15 most recent repositories. Then:
-   - **To use a vault that you have,** type its number or its name, such as `vault`. Eva clones it (makes a copy on this computer).
+   - **To use a vault that you have,** type its number or its name, such as `vault`. Eva clones it (makes a copy on this computer). When it lacks a place that Eva needs, such as `Projects/`, setup names it and offers to create it. See [Places that Eva needs](reference.md#places-that-eva-needs).
    - **To start a new vault,** type `0`, and answer the questions about you. Type a vault password twice: Eva encrypts your secret files with it, and nobody can recover it. Then type a name for its private repository, such as `vault`. Eva creates it from her template.
    - **For no vault now,** press Enter.
 

@@ -9,7 +9,18 @@ import type { Eva } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { templateParts } from "../../../src/core/vault/vault-template.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
-import { useEvaTestbed, clock, home, sandbox, start, syncOff, vault, waitFor } from "../../support/eva-testbed.ts";
+import {
+  useEvaTestbed,
+  clock,
+  home,
+  sandbox,
+  start,
+  syncOff,
+  syncOn,
+  useNewestStructure,
+  vault,
+  waitFor,
+} from "../../support/eva-testbed.ts";
 
 useEvaTestbed();
 
@@ -54,7 +65,7 @@ describe("vault structure (#773)", () => {
   });
 
   test("a vault with the newest structure gets no alert, and the card says so", () => {
-    sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
+    useNewestStructure();
     const instance = start(new FakeEngine());
     const alerts: Alert[] = [];
     instance.onAlert((alert) => {
@@ -152,7 +163,7 @@ describe("migrations (#119)", () => {
   const futureRecord = JSON.stringify({ applied: [{ id: "2099-01-01-from-the-future", at: "", version: "9.0.0" }] });
   // A vault with the newest structure, so no vault structure alert mixes in.
   beforeEach(() => {
-    sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
+    useNewestStructure();
   });
 
   test("a vault that needs a newer Eva makes the update install at least that version, past the policy", async () => {
@@ -559,5 +570,157 @@ describe("the vault's secret files at start (#707)", () => {
       vault: { kind: "done", applied: [], later: [] },
     });
     await waitFor(() => readFileSync(join(vault, "deploy/id.key"), "utf8").startsWith("Encrypted by Eva."));
+  });
+});
+
+describe("vault places (#1183)", () => {
+  const startMigrations: StartMigrations = { machine: { kind: "done", applied: [], later: [] }, vault: null };
+  const placesWarnings = (instance: Eva): { message: string }[] =>
+    instance.status().problemDetails.filter((problem) => problem.key === "vault_places");
+  /** A complete vault of the newest structure, as setup makes it. */
+  const completeVault = useNewestStructure;
+
+  test("a complete vault shows no warning and no chat line", async () => {
+    completeVault();
+    const engine = new FakeEngine();
+    const instance = start(engine);
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toEqual([]);
+    const chat = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(chat.id, "Hello");
+    expect(engine.requests[0]?.appendSystemPrompt).not.toContain("[Vault places missing");
+  });
+
+  test("a vault that lacks places warns at start, tells each new chat, and Create them fixes it", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    rmSync(join(vault, "Life", "Cases"), { recursive: true });
+    const engine = new FakeEngine();
+    const instance = start(engine);
+    const alerts: Alert[] = [];
+    instance.onAlert((alert) => {
+      alerts.push(alert);
+    });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/, Life/Cases/");
+    expect(alerts.filter((alert) => alert.key === "vault_places").map((alert) => alert.level)).toEqual(["warn"]);
+    const first = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(first.id, "Hello");
+    const second = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(second.id, "Hello again");
+    const line = "[Vault places missing: Projects/, Life/Cases/.";
+    expect(engine.requests.filter((request) => (request.appendSystemPrompt ?? "").includes(line))).toHaveLength(2);
+
+    const result = await instance.createVaultPlaces();
+    expect(result.created).toEqual(["Projects/AGENTS.md", "Life/Cases/AGENTS.md"]);
+    expect(result.missing).toEqual([]);
+    expect(existsSync(join(vault, "Life", "Cases", "AGENTS.md"))).toBe(true);
+    expect(placesWarnings(instance)).toEqual([]);
+    expect(alerts.filter((alert) => alert.key === "vault_places").map((alert) => alert.level)).toEqual([
+      "warn",
+      "resolved",
+    ]);
+  });
+
+  test("another location for a missing place clears the warning", () => {
+    completeVault();
+    rmSync(join(vault, "Life", "Cases"), { recursive: true });
+    sandbox.write(vault, "Admin/Cases/AGENTS.md", "# Cases\n");
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    instance.updateSettings({ lifePlaces: { cases: "Admin/Cases" } });
+    expect(placesWarnings(instance)).toEqual([]);
+  });
+
+  test("a satellite warns on its own pages, and its report leaves the warning out", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    await instance.syncVault();
+    const report = JSON.parse(readFileSync(join(vault, ".eva", "machines", "example-pc.json"), "utf-8")) as {
+      problems: { key: string }[];
+    };
+    expect(report.problems.map((problem) => problem.key)).not.toContain("vault_places");
+  });
+
+  test("Create them commits the new places, on a satellite too", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+    sandbox.git(vault, "add", "-A");
+    sandbox.git(vault, "commit", "-q", "-m", "a satellite vault");
+    // With sync off, the person commits by hand, as with every other change of Eva.
+    const instance = start(new FakeEngine(), { machineName: "example-pc", sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    const result = await instance.createVaultPlaces();
+    expect(result.created).toEqual(["Projects/AGENTS.md"]);
+    expect(sandbox.git(vault, "status", "--porcelain", "--", "Projects")).toBe("");
+    expect(sandbox.git(vault, "log", "--name-only", "--format=", "-1", "--", "Projects")).toContain(
+      "Projects/AGENTS.md",
+    );
+  });
+
+  test("each sync checks the vault again: a place that another computer removed shows up", async () => {
+    completeVault();
+    const instance = start(new FakeEngine(), { sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toEqual([]);
+    sandbox.git(vault, "rm", "-q", "-r", "Projects");
+    sandbox.git(vault, "commit", "-q", "-m", "another computer removed Projects");
+    await instance.syncVault();
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/");
+  });
+
+  test("Create them in a chat writes inside the turn, and the turn's end commits it", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.git(vault, "add", "-A");
+    sandbox.git(vault, "commit", "-q", "-m", "a vault without Projects");
+    let created: readonly string[] = [];
+    // The chat runs `eva vault-places create` while its own turn holds the vault.
+    const engine = new FakeEngine(async function* (request) {
+      created = (await instance.createVaultPlaces()).created;
+      yield* FakeEngine.answer(request, "Created them.");
+    });
+    const instance = start(engine, { sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    const chat = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(chat.id, "Create the missing places");
+    await waitFor(() => sandbox.git(vault, "status", "--porcelain", "--", "Projects") === "");
+    expect(created).toEqual(["Projects/AGENTS.md"]);
+    expect(sandbox.git(vault, "log", "--name-only", "--format=", "-1", "--", "Projects")).toContain(
+      "Projects/AGENTS.md",
+    );
+    expect(placesWarnings(instance)).toEqual([]);
+  });
+
+  test("a vault folder without git gets the same check", () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    rmSync(join(vault, ".git"), { recursive: true, force: true });
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/");
+  });
+
+  test("Create them waits while a vault upgrade is open", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    sandbox.git(vault, "checkout", "-q", "-b", "upgrade-v99");
+    // The upgrade owns the vault: its own steps report the places after it ends.
+    expect(instance.missingVaultPlaces()).toBeNull();
+    let code: unknown;
+    await instance.createVaultPlaces().catch((error: unknown) => {
+      code = (error as { code?: unknown }).code;
+    });
+    expect(code).toBe("vault_upgrade_refused");
+    expect(existsSync(join(vault, "Projects"))).toBe(false);
   });
 });

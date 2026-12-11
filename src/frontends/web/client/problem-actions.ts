@@ -4,7 +4,13 @@ import type { VaultSyncState } from "./api.ts";
 import { settingsHome, type SettingsRoute } from "./settings-routes.ts";
 
 export type ProblemAction =
-  "pick_version" | "open_schedules" | "open_settings" | "choose_template_version" | "review_widget_update";
+  | "pick_version"
+  | "open_schedules"
+  | "open_settings"
+  | "choose_template_version"
+  | "review_widget_update"
+  | "create_vault_places"
+  | "choose_location";
 
 export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   pick_version: "Pick a version",
@@ -12,6 +18,8 @@ export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   open_settings: "Open Settings",
   choose_template_version: "Choose a version",
   review_widget_update: "Review the update",
+  create_vault_places: "Create them",
+  choose_location: "Choose another location",
 };
 
 /** A saved login can still have expired, so an engine's card must not say that the login works. */
@@ -35,8 +43,18 @@ export function problemAction(key: string, syncStatus: VaultSyncState["status"])
   if (key.startsWith("vault_plain_history:")) return null;
   if (key === "vault_sync" && syncStatus === "conflict") return "pick_version";
   if (key === "template_alignment") return "choose_template_version";
+  // One tap fixes the vault from the phone (#1183). The second button offers another location.
+  if (key === "vault_places") return "create_vault_places";
   if (key.startsWith("widget_update:")) return "review_widget_update";
   return "open_settings";
+}
+
+/**
+ * A second way to fix a problem, next to its main button, or null. Missing vault places can also
+ * move: their card holds a field for another location of each Life place and the About me note.
+ */
+export function secondProblemAction(key: string): ProblemAction | null {
+  return key === "vault_places" ? "choose_location" : null;
 }
 
 /** The card that fixes each problem, by its key: the card that the problem's message names (#799). */
@@ -48,6 +66,8 @@ const problemCards: Readonly<Record<string, SettingsRoute>> = {
   template_alignment: { section: "vault", item: "template-alignment" },
   // The person updates the vault from its card (#801).
   vault_structure: { section: "vault", item: "vault-structure" },
+  // The card lists the missing places, with Create them and a field for another location (#1183).
+  vault_places: { section: "vault", item: "life-places" },
   default_engine: { section: "updates", item: "versions" },
   engine_update: { section: "updates", item: "versions" },
   default_engine_restart: { section: "updates", item: "restart" },

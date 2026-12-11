@@ -17,6 +17,7 @@ import type {
   VaultStructureView,
 } from "../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../core/setup/progress.ts";
+import type { MissingVaultPlace, VaultPlacesResult } from "../../../shared/vault-places.ts";
 import type { PageSecretName, PublicSettings } from "../../../core/settings/live-settings.ts";
 import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../core/voice/speech-voice-chooser.ts";
 import type { VoiceModelAnswer, VoiceModelsState } from "../../../core/voice/voice-model-chooser.ts";
@@ -607,6 +608,10 @@ export const api = {
   ): Promise<{ saved: boolean }> => request("POST", "/api/location", { latitude, longitude, accuracy, takenAt }),
   /** Answers 409 when no vault is configured. */
   aboutMe: (): Promise<PersonalFactsView> => request("GET", "/api/about-me"),
+  /** The essential places that the vault lacks (#1183). Empty with no vault. */
+  vaultPlaces: (): Promise<{ missing: MissingVaultPlace[] }> => request("GET", "/api/vault/places"),
+  /** Creates each missing place, and saves the vault. */
+  createVaultPlaces: (): Promise<VaultPlacesResult> => request("POST", "/api/vault/places", {}),
   /** The Vault structure card (#773). Answers 409 when no vault is configured. */
   vaultStructure: (): Promise<VaultStructureView> => request("GET", "/api/vault/structure"),
   /** Answers 409 when no vault is configured. */

@@ -58,6 +58,7 @@ import {
   newSecretDefaultsNews,
   vaultSecretsProblems,
   lastLocationProblem,
+  vaultPlacesProblem,
   lastLocationWriteProblem,
 } from "./alerts/problem-rules.ts";
 import { machineReportFile, readMachineReports, writeMachineReport } from "./alerts/machine-reports.ts";
@@ -228,6 +229,8 @@ import {
 } from "./vault/about-me.ts";
 import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
+import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
+import { vaultPlacesPromptLine, type MissingVaultPlace, type VaultPlacesResult } from "../shared/vault-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
 import type { DisplayFormat, Units } from "../shared/time-format.ts";
 import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
@@ -309,6 +312,9 @@ export interface CurrentPlace {
 
 /** The vault structure warning (#773, #801): its key is a stored name, which an older Eva reads too. */
 const vaultStructureKey = "vault_structure";
+
+/** The warning that the vault lacks a place that Eva needs (#1183). A stored name, as above. */
+const vaultPlacesKey = "vault_places";
 
 /** A location older than this says little about where the person is now, so the home place wins. */
 const locationFreshMs = 24 * 60 * 60_000;
@@ -790,6 +796,7 @@ export class Eva {
         this.noticeVaultAhead();
         this.noticeVaultSecrets();
         this.noticeTemplateParts();
+        this.noticeVaultPlaces();
         // A pull can bring a widget list that another computer changed. `syncFormats` never throws.
         if (this.role() === "hub") void this.widgets?.syncFormats();
         // A full disk or a reserved file name must not stop the sync step.
@@ -945,6 +952,7 @@ export class Eva {
           basePrompt: options.basePrompt,
           evaCore,
           vaultStructureLine: () => this.takeVaultStructureLine(),
+          vaultPlacesLine: () => this.vaultPlacesLine(),
           runner: options.runner,
           environment: agentEnvironment,
           now: options.now,
@@ -1784,6 +1792,7 @@ export class Eva {
     if (result.vault?.kind === "done") this.alignTemplate();
     this.noticeVaultAhead();
     this.reportVaultStructure();
+    this.noticeVaultPlaces();
     // A restart lost the open notices about plain versions: the unread ones open again, unsent (#1110).
     this.plainHistory.reopen();
     // Neither sandbox says anything when it cannot start, so Eva looks herself (#711). Each engine
@@ -1875,6 +1884,60 @@ export class Eva {
   }
 
   /**
+   * The essential places that the vault lacks (#1183). Empty with no vault, or before its clone: the
+   * folder is missing or empty. A folder without git is a vault too, and gets the same check.
+   * Null while a vault upgrade is open: the upgrade moves places, so the check waits for its end.
+   */
+  missingVaultPlaces(): MissingVaultPlace[] | null {
+    const vaultPath = this.options.config.vaultPath;
+    if (vaultPath === null || !holdsFiles(vaultPath)) return [];
+    if (upgradeIsOpen(vaultPath)) return null;
+    return missingVaultPlaces(vaultPath, readLifePlaces(vaultPath));
+  }
+
+  /** Warns while a place is missing, on every machine of the vault. The relay leaves it out. */
+  private noticeVaultPlaces(): void {
+    const missing = this.missingVaultPlaces();
+    if (missing !== null) this.alerts.report(vaultPlacesKey, vaultPlacesProblem(missing));
+  }
+
+  /**
+   * "Create them": writes each missing place, then saves through the vault sync. Any machine of the
+   * vault can do it, so a phone fixes the vault with the hub offline. A running turn saves the files
+   * at its end, as it saves the files that its agent writes: an Assistant chat runs this too.
+   */
+  async createVaultPlaces(): Promise<VaultPlacesResult> {
+    const vaultPath = this.options.config.vaultPath;
+    if (vaultPath === null || !holdsFiles(vaultPath))
+      throw new EvaError("vault_not_found", "No vault is configured, or its folder is empty.");
+    const refuseOnUpgrade = (): void => {
+      // The upgrade branch must hold only the upgrade and the notes written meanwhile (#773).
+      if (upgradeIsOpen(vaultPath))
+        throw new EvaError(
+          "vault_upgrade_refused",
+          "A vault upgrade is open. Finish or drop it first: it may create these places itself.",
+        );
+    };
+    refuseOnUpgrade();
+    // The pull first: another computer may have created a place already.
+    if (!this.vaultTurnRunning()) await this.vault.pull();
+    const result = await this.vault.exclusive(() => {
+      refuseOnUpgrade();
+      // The name of the GitHub account, when Eva knows it, as the issue asks. The about-me skill fills the rest.
+      const name = loadGitHubAccount(this.options.paths)?.name ?? unnamedOwner;
+      return createVaultPlaces(vaultPath, readLifePlaces(vaultPath), name);
+    });
+    if (result.created.length > 0 && !this.vaultTurnRunning()) await this.vault.save();
+    this.noticeVaultPlaces();
+    return { ...result, missing: this.missingVaultPlaces() ?? [] };
+  }
+
+  /** The line for a new Assistant chat while a place is missing, or null (#1183). */
+  private vaultPlacesLine(): string | null {
+    return vaultPlacesPromptLine(this.missingVaultPlaces() ?? []);
+  }
+
+  /**
    * The vault's structure version, the newest one that this Eva knows, and what the newer ones
    * change (#773). Null when no vault is configured.
    */
@@ -1900,6 +1963,7 @@ export class Eva {
       this.vault.reportState();
       // A finish clears the warning, and an undo brings it back (#801).
       this.reportVaultStructure();
+      this.noticeVaultPlaces();
     }
   }
 
@@ -2901,7 +2965,10 @@ export class Eva {
 
   /** Checks and saves a settings change; see `LiveSettings.update`. */
   updateSettings(patch: Readonly<Record<string, unknown>>): { saved: true; restartNeeded: boolean } {
-    return this.settings.update(patch);
+    const saved = this.settings.update(patch);
+    // Another location for a place can complete the vault (#1182, #1183).
+    if ("lifePlaces" in patch) this.noticeVaultPlaces();
+    return saved;
   }
 
   /**
@@ -3039,7 +3106,13 @@ export class Eva {
   /** A result is no error, so it skips the API's redaction; git's text may name a typed address with a token. */
   private redactSetup(result: VaultSetupResult): VaultSetupResult {
     const redact = (text: string | null): string | null => (text === null ? null : this.redactor.redact(text));
-    return { folder: result.folder, repository: redact(result.repository), problem: redact(result.problem) };
+    return {
+      folder: result.folder,
+      repository: redact(result.repository),
+      problem: redact(result.problem),
+      // Paths of the vault, with no secret in them (#1183).
+      ...(result.missingPlaces === undefined ? {} : { missingPlaces: result.missingPlaces }),
+    };
   }
 
   /**
@@ -3522,6 +3595,8 @@ export class Eva {
       .filter((alert) => alert.key !== "vault_sync" && !alert.key.startsWith("machine:"))
       // The hub warns about the vault structure itself, so a relay of it would come twice (#801).
       .filter((alert) => alert.key !== vaultStructureKey)
+      // Every machine sees the same vault and warns about its places itself (#1183).
+      .filter((alert) => alert.key !== vaultPlacesKey)
       // The hub sends the reminders, so it must know which notice the person hid here.
       .map((alert) => {
         if (!this.alerts.isHidden(alert.key)) return alert;

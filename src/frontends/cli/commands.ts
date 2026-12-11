@@ -37,6 +37,7 @@ import {
   requestDeviceAllow,
   requestRestart,
   startHint,
+  requestVaultPlaces,
   requestVaultUpgrade,
   startProjectWork,
 } from "./client.ts";
@@ -152,6 +153,7 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
     case "chat":
     case "work":
     case "vault-upgrade":
+    case "vault-places":
       return runClientCommand(host, paths, command);
     case "run":
       return serveOrExplain(host, paths, wiring);
@@ -354,7 +356,7 @@ async function setup(host: CliHost, paths: HomePaths, nonInteractive: boolean): 
 async function runClientCommand(
   host: CliHost,
   paths: HomePaths,
-  command: Extract<CliCommand, { command: "status" | "projects" | "chat" | "work" | "vault-upgrade" }>,
+  command: Extract<CliCommand, { command: "status" | "projects" | "chat" | "work" | "vault-upgrade" | "vault-places" }>,
 ): Promise<number> {
   const config = loadSettings(paths).config;
   const token = loadSecrets(paths).localApiToken;
@@ -384,6 +386,8 @@ async function runClientCommand(
       writeLine(host, await describeProjects(client, command.query));
     } else if (command.command === "vault-upgrade") {
       writeLine(host, await requestVaultUpgrade(client, command.action));
+    } else if (command.command === "vault-places") {
+      writeLine(host, await requestVaultPlaces(client));
     } else if (command.command === "work") {
       writeLine(
         host,

@@ -5,6 +5,7 @@ import {
   isOtherMachineProblem,
   problemAction,
   problemSettingsRoute,
+  secondProblemAction,
   shownProblems,
   withPendingMarks,
 } from "../../../../../src/frontends/web/client/problem-actions.ts";
@@ -30,6 +31,16 @@ describe("problemAction", () => {
 
   test("another sync problem opens Settings, where Sync now is", () => {
     expect(problemAction("vault_sync", "offline")).toBe("open_settings");
+  });
+
+  test("missing vault places get Create them (#1183)", () => {
+    expect(problemAction("vault_places", "ok")).toBe("create_vault_places");
+  });
+
+  test("missing vault places also open their card, to choose another location (#1183)", () => {
+    expect(secondProblemAction("vault_places")).toBe("choose_location");
+    expect(problemSettingsRoute("vault_places")).toEqual({ section: "vault", item: "life-places" });
+    expect(secondProblemAction("vault_sync")).toBeNull();
   });
 
   test("a template part that differs opens its card", () => {
@@ -78,6 +89,7 @@ describe("problemSettingsRoute", () => {
       ["vault_secret_files", { section: "vault", item: "encrypted-files" }],
       ["template_alignment", { section: "vault", item: "template-alignment" }],
       ["vault_structure", { section: "vault", item: "vault-structure" }],
+      ["vault_places", { section: "vault", item: "life-places" }],
       ["engine_login:claude-code", { section: "engines", item: "claude-code" }],
       ["engine_login:pi", { section: "engines", item: "pi" }],
       ["default_engine", { section: "updates", item: "versions" }],

@@ -879,6 +879,76 @@ describe("runSetup", () => {
     }
   });
 
+  setupTest("after a clone, setup names the missing vault places and offers to create them (#1183)", async () => {
+    const remote = createGitSandbox();
+    try {
+      const lines: string[] = [];
+      const asked: SetupQuestion[] = [];
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "yes" },
+        { runner: gitRunner, lines, asked },
+      );
+      const text = lines.join("\n");
+      expect(text).toContain("Projects/");
+      expect(text).toContain("Life/About me.md");
+      // A vault that never had Eva reads as version 2: its upgrade brings the Life folders.
+      expect(text).not.toContain("Life/Cases/");
+      expect(text).toContain("essential");
+      expect(text).toContain("Where your notes live");
+      expect(asked).toContain("createVaultPlaces");
+      expect(text).toContain("The vault has every place that Eva needs.");
+      expect(existsSync(join(home, "vault", "Projects", "AGENTS.md"))).toBe(true);
+    } finally {
+      remote.dispose();
+    }
+  });
+
+  setupTest("a no leaves the cloned vault as it is", async () => {
+    const remote = createGitSandbox();
+    try {
+      const lines: string[] = [];
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "no" },
+        { runner: gitRunner, lines },
+      );
+      expect(existsSync(join(home, "vault", "Projects"))).toBe(false);
+      expect(lines.join("\n")).toContain("Eva warns until they exist");
+    } finally {
+      remote.dispose();
+    }
+  });
+
+  setupTest("an empty answer creates the places, with the account's name in About me", async () => {
+    const remote = createGitSandbox();
+    try {
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "" },
+        { runner: gitRunner, lines: [] },
+      );
+      expect(existsSync(join(home, "vault", "Projects", "AGENTS.md"))).toBe(true);
+      expect(readFileSync(join(home, "vault", "Life", "About me.md"), "utf-8")).toContain("Example User");
+    } finally {
+      remote.dispose();
+    }
+  });
+
+  setupTest("the create answer is yes or no, and nothing else", async () => {
+    const remote = createGitSandbox();
+    let caught: unknown;
+    try {
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "maybe" },
+        { runner: gitRunner, lines: [] },
+      );
+    } catch (error) {
+      caught = error;
+    } finally {
+      remote.dispose();
+    }
+    expect(isEvaError(caught, "config_invalid")).toBe(true);
+    expect(existsSync(join(home, "vault", "Projects"))).toBe(false);
+  });
+
   setupTest(
     "a setup that keeps a saved token reads its account, so an older install gets its commit identity",
     async () => {

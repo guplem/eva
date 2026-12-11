@@ -1689,6 +1689,8 @@ describe("the vault step on the page", () => {
       expect(repository?.fullName).toBe("you/vault");
       const result = await instance.cloneVault(repository?.cloneUrl ?? "");
       expect(result.folder).toBe(join(home, "vault"));
+      // The page names the places that the cloned vault lacks (#1183).
+      expect(result.missingPlaces?.map((place) => place.path)).toContain("Projects/");
       expect(existsSync(join(home, "vault", "AGENTS.md"))).toBe(true);
       const state = await instance.setupState();
       expect(state.progress.find((step) => step.key === "vault")?.state).toBe("done");

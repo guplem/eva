@@ -4,6 +4,7 @@
  * a message outside every topic belongs to the main chat.
  */
 import { vaultUpgradeRequest } from "../../core/vault/upgrade-request.ts";
+import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
 import type { Eva } from "../../core/eva.ts";
@@ -383,6 +384,13 @@ export class TelegramBot {
         this.state.vaultNewsMessageId = sent;
         this.saveState();
       }
+      return;
+    }
+    if (alert.key === "vault_places" && alert.level !== "resolved") {
+      // The phone fixes the vault with one tap: no terminal (#1183).
+      await this.send(this.allowedChatId, null, `Problem: ${alert.message}`, {
+        inline_keyboard: [[{ text: "Create them", callback_data: "v:places" }]],
+      });
       return;
     }
     await this.send(
@@ -952,6 +960,10 @@ export class TelegramBot {
         });
     } else if (kind === "v" && first === "upgrade") {
       await this.startVaultUpgrade(chatId);
+    } else if (kind === "v" && first === "places") {
+      this.runApart(chatId, topicOf(query.message), "Creating the places…", async () =>
+        describeVaultPlaces(await this.options.eva.createVaultPlaces()),
+      );
     } else if (kind === "r" && first === "now") {
       await this.send(chatId, topicOf(query.message), "Restarting… Eva answers again in a moment.");
       this.options.eva.restart();

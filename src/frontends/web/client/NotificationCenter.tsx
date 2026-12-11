@@ -18,10 +18,17 @@ import {
   type CenterTab,
 } from "./notification-center.ts";
 import { entryState, notificationTopic, sameProblemEntries } from "./notification-details.ts";
-import { closedEntryAction, problemAction, problemActionLabels, type ProblemAction } from "./problem-actions.ts";
+import {
+  closedEntryAction,
+  problemAction,
+  problemActionLabels,
+  secondProblemAction,
+  type ProblemAction,
+} from "./problem-actions.ts";
 import { Tabs } from "./Tabs.tsx";
 import { Visor } from "./Visor.tsx";
 import { stateFaces } from "./visor-faces.ts";
+import { ButtonSpinner } from "./Loading.tsx";
 import { HelpLink } from "./HelpLink.tsx";
 import { helpOfProblem } from "./help-links.ts";
 
@@ -38,6 +45,8 @@ interface NotificationCenterProps {
   readonly steps: readonly ProgressStep[];
   readonly syncStatus: EvaStatus["vaultSync"]["status"];
   readonly onAction: (action: ProblemAction, key: string) => void;
+  /** The problem whose main button works now: the button waits, and shows it. */
+  readonly busyProblem?: string | null;
   /** Hides an open problem until it becomes an error, or ends and starts again. */
   readonly onDismissProblem: (key: string) => void;
   /** Hides an open problem until tomorrow morning. */
@@ -203,6 +212,8 @@ function ProblemsTab(
 function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem; readonly now: Date }): ReactElement {
   const { problem, now } = props;
   const action = problemAction(problem.key, props.syncStatus);
+  const second = problem.hidden ? null : secondProblemAction(problem.key);
+  const busy = props.busyProblem === problem.key;
   const help = helpOfProblem(problem.key);
   const setAside = problem.hidden;
   // An older Eva sends no start time.
@@ -228,8 +239,19 @@ function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem
         </span>
         <div className="button-row center-problem-buttons">
           {action !== null && (
-            <button className={setAside ? "ghost" : "primary"} onClick={() => props.onAction(action, problem.key)}>
+            <button
+              className={setAside ? "ghost" : "primary"}
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => props.onAction(action, problem.key)}
+            >
+              {busy && <ButtonSpinner />}
               {problemActionLabels[action]}
+            </button>
+          )}
+          {second !== null && (
+            <button className="ghost" onClick={() => props.onAction(second, problem.key)}>
+              {problemActionLabels[second]}
             </button>
           )}
           {setAside ? (

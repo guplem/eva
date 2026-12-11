@@ -64,6 +64,7 @@ import {
   alwaysConfirmText,
   approvalAnswerText,
   approvalKeyboard,
+  withExplanation,
   fitProjects,
   topicNotOpenedText,
 } from "./telegram-texts.ts";
@@ -174,6 +175,8 @@ export class TelegramBot {
       readonly categories: readonly OutwardActionCategory[];
       /** True while "Do not ask again" asks to confirm. */
       confirming: boolean;
+      /** The edit that adds the explanation, while Telegram has not taken it. */
+      explaining?: Promise<void>;
     }
   >;
   /** The chats that /stop stopped, so their failed turn says "Stopped." instead of a failure. */
@@ -1320,15 +1323,17 @@ export class TelegramBot {
     }
     const question = this.approvalMessages.get(requestId);
     if (!result.ok || question === undefined) return;
-    question.text = `${question.text}\n\nWhat it does:\n${result.text}`.slice(0, telegramMessageLimit);
+    question.text = withExplanation(question.text, result.text);
     // Cancel shows the new text, so the confirm step stays on the screen.
     if (question.confirming) return;
-    await this.sender.quietCall("editMessageText", {
+    // The answer waits for this edit, so a retried edit never brings the buttons back after it.
+    question.explaining = this.sender.quietCall("editMessageText", {
       chat_id: question.chatId,
       message_id: question.messageId,
       text: question.text,
       reply_markup: approvalKeyboard(requestId, question.categories),
     });
+    await question.explaining;
   }
 
   /**
@@ -1362,6 +1367,7 @@ export class TelegramBot {
     const question = this.approvalMessages.get(requestId);
     if (question === undefined) return;
     this.approvalMessages.delete(requestId);
+    await question.explaining;
     await this.sender.quietCall("editMessageText", {
       chat_id: question.chatId,
       message_id: question.messageId,

@@ -1798,13 +1798,16 @@ describe("approvals and commands", () => {
   });
 
   describe("the explanation of a request (#1338)", () => {
-    async function askPush(explain: FakeTurnScript | null): Promise<{ bot: TelegramBot; requestId: string }> {
+    async function askPush(
+      explain: FakeTurnScript | null,
+      summary = "git push",
+    ): Promise<{ bot: TelegramBot; requestId: string }> {
       explanation = explain;
       createEva(async function* (request) {
         const answer = await request.requestApproval({
           requestId: "",
           toolName: "Bash",
-          summary: "git push",
+          summary,
           categories: ["pushCode"],
         });
         yield* FakeEngine.answer(request, answer);
@@ -1815,7 +1818,7 @@ describe("approvals and commands", () => {
         telegram.callsTo("sendMessage").some((call) => call.params["reply_markup"] !== undefined),
       );
       const question = telegram.callsTo("sendMessage").find((call) => call.params["reply_markup"] !== undefined);
-      expect(String(question?.params["text"])).toBe("Eva wants to run Bash: git push");
+      expect(String(question?.params["text"])).toStartWith(`Eva wants to run Bash: ${summary.slice(0, 100)}`);
       const requestId = /"a:([^:"]+):deny"/.exec(JSON.stringify(question?.params["reply_markup"]))?.[1] ?? "";
       return { bot, requestId };
     }
@@ -1835,6 +1838,23 @@ describe("approvals and commands", () => {
       expect(String(telegram.callsTo("editMessageText")[1]?.params["text"])).toBe(`${shown}\n\nDenied`);
     });
 
+    test("a long command gets shorter, so the explanation and the answer still fit", async () => {
+      const { bot, requestId } = await askPush(
+        (request) => FakeEngine.answer(request, "It prints many words."),
+        `echo ${"word ".repeat(1000)}`,
+      );
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
+      const shown = String(telegram.callsTo("editMessageText")[0]?.params["text"]);
+      expect(shown.length).toBeLessThanOrEqual(4096);
+      expect(shown).toStartWith("Eva wants to run Bash: echo word");
+      expect(shown).toEndWith("…\n\nWhat it does:\nIt prints many words.");
+      telegram.pressButton(owner, `a:${requestId}:deny`);
+      await settle(bot, () => telegram.callsTo("editMessageText").length === 2);
+      expect(String(telegram.callsTo("editMessageText")[1]?.params["text"])).toEndWith(
+        "What it does:\nIt prints many words.\n\nDenied",
+      );
+    });
+
     test("a failed explanation leaves the message as it is", async () => {
       const { bot, requestId } = await askPush(null);
       await settle(bot, () => explanationCalls === 1);
@@ -1852,13 +1872,17 @@ describe("approvals and commands", () => {
       const late = new Promise<void>((resolve) => {
         release = resolve;
       });
+      let explained = false;
       const { bot, requestId } = await askPush(async function* (request) {
         await late;
+        // Set first: the model call stops reading at the finish event.
+        explained = true;
         yield* FakeEngine.answer(request, "It sends your commits.");
       });
       telegram.pressButton(owner, `a:${requestId}:deny`);
       await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
       release();
+      await settle(bot, () => explained);
       await Bun.sleep(20);
       await bot.pollOnce();
       expect(telegram.callsTo("editMessageText").map((call) => String(call.params["text"]))).toEqual([
@@ -1878,7 +1902,8 @@ describe("approvals and commands", () => {
       telegram.pressButton(owner, `a:${requestId}:always`);
       await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
       release();
-      await Bun.sleep(20);
+      // The kept answer: the bot has it now, so a missing edit is a skipped edit.
+      expect((await eva.explainApproval(requestId)).ok).toBe(true);
       await bot.pollOnce();
       // The confirm step stays on the screen.
       expect(telegram.callsTo("editMessageText")).toHaveLength(1);

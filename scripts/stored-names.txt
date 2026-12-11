@@ -486,6 +486,7 @@ typed cli status
 typed cli supervise
 typed cli sync
 typed cli update
+typed cli vault-places create
 typed cli vault-upgrade drop
 typed cli vault-upgrade finish
 typed cli vault-upgrade start

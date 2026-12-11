@@ -916,6 +916,37 @@ describe("runSetup", () => {
     }
   });
 
+  setupTest("an empty answer creates the places, with the account's name in About me", async () => {
+    const remote = createGitSandbox();
+    try {
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "" },
+        { runner: gitRunner, lines: [] },
+      );
+      expect(existsSync(join(home, "vault", "Projects", "AGENTS.md"))).toBe(true);
+      expect(readFileSync(join(home, "vault", "Life", "About me.md"), "utf-8")).toContain("Example User");
+    } finally {
+      remote.dispose();
+    }
+  });
+
+  setupTest("the create answer is yes or no, and nothing else", async () => {
+    const remote = createGitSandbox();
+    let caught: unknown;
+    try {
+      await setup(
+        { githubToken: "token-for-the-test", vaultRepository: remote.remote, createVaultPlaces: "maybe" },
+        { runner: gitRunner, lines: [] },
+      );
+    } catch (error) {
+      caught = error;
+    } finally {
+      remote.dispose();
+    }
+    expect(isEvaError(caught, "config_invalid")).toBe(true);
+    expect(existsSync(join(home, "vault", "Projects"))).toBe(false);
+  });
+
   setupTest(
     "a setup that keeps a saved token reads its account, so an older install gets its commit identity",
     async () => {

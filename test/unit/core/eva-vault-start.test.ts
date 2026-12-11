@@ -16,6 +16,7 @@ import {
   sandbox,
   start,
   syncOff,
+  syncOn,
   useNewestStructure,
   vault,
   waitFor,
@@ -645,5 +646,38 @@ describe("vault places (#1183)", () => {
       problems: { key: string }[];
     };
     expect(report.problems.map((problem) => problem.key)).not.toContain("vault_places");
+  });
+
+  test("Create them commits the new places, on a satellite too", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+    sandbox.git(vault, "add", "-A");
+    sandbox.git(vault, "commit", "-q", "-m", "a satellite vault");
+    // With sync off, the person commits by hand, as with every other change of Eva.
+    const instance = start(new FakeEngine(), { machineName: "example-pc", sync: syncOn });
+    instance.reportStartMigrations(startMigrations);
+    const result = await instance.createVaultPlaces();
+    expect(result.created).toEqual(["Projects/AGENTS.md"]);
+    expect(sandbox.git(vault, "status", "--porcelain", "--", "Projects")).toBe("");
+    expect(sandbox.git(vault, "log", "--name-only", "--format=", "-1", "--", "Projects")).toContain(
+      "Projects/AGENTS.md",
+    );
+  });
+
+  test("Create them waits while a vault upgrade is open", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    sandbox.git(vault, "checkout", "-q", "-b", "upgrade-v99");
+    // The upgrade owns the vault: its own steps report the places after it ends.
+    expect(instance.missingVaultPlaces()).toBeNull();
+    let code: unknown;
+    await instance.createVaultPlaces().catch((error: unknown) => {
+      code = (error as { code?: unknown }).code;
+    });
+    expect(code).toBe("vault_upgrade_refused");
+    expect(existsSync(join(vault, "Projects"))).toBe(false);
   });
 });

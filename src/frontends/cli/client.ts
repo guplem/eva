@@ -7,6 +7,7 @@ import type { EngineUpdateStatus } from "../../core/updates/engine-update.ts";
 import type { UpdateStatus } from "../../core/updates/updater.ts";
 import type { VaultSyncState, WithheldFile, WithheldReason } from "../../core/vault/vault-sync.ts";
 import type { SyncNowState } from "../../core/vault/vault-upkeep.ts";
+import { describeVaultPlaces, type VaultPlacesResult } from "../../core/vault/vault-places.ts";
 import { EvaError, type EvaErrorCode } from "../../shared/errors.ts";
 import type { LogEntry } from "../../shared/logger.ts";
 import { scanCodeLines } from "./network-setup.ts";
@@ -328,6 +329,11 @@ export async function requestVaultUpgrade(
   action: "start" | "finish" | "drop" | "undo",
 ): Promise<string> {
   return (await postJson<{ text: string }>(options, "/api/vault/upgrade", { action })).text;
+}
+
+/** `eva vault-places create`: Eva creates each missing place and saves the vault (#1183). Its report, for the chat. */
+export async function requestVaultPlaces(options: ClientOptions): Promise<string> {
+  return describeVaultPlaces(await postJson<VaultPlacesResult>(options, "/api/vault/places", {}));
 }
 
 /** `eva sync` while Eva runs: her sync state after the sync. */

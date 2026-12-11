@@ -49,6 +49,7 @@ export type CliCommand =
       readonly instance: string | undefined;
       readonly action: "start" | "finish" | "drop" | "undo";
     }
+  | { readonly command: "vault-places"; readonly instance: string | undefined }
   /** Internal: Eva's pi extension runs each shell command of a Project chat through it (#759). */
   | {
       readonly command: "shell-sandbox";
@@ -92,6 +93,7 @@ Commands:
   vault-upgrade finish  Merge the upgrade, record the new structure version and sync again
   vault-upgrade drop    Leave the upgrade before its merge: the vault stays as it was, with the notes written meanwhile
   vault-upgrade undo    Take back the last upgrade after its merge, and keep the notes written since
+  vault-places create   Create each place that Eva needs and the vault lacks, such as Projects/
   settings          Show every setting; "(vault)" marks the settings that every machine shares
   settings get <key>          Show one setting, such as updates.frequency
   settings set <key> <value>  Change one setting, such as: settings set updates.frequency weekly
@@ -122,6 +124,7 @@ export const cliCommands: readonly string[] = [
   "vault-upgrade finish",
   "vault-upgrade drop",
   "vault-upgrade undo",
+  "vault-places create",
   "settings",
   "settings get",
   "settings set",
@@ -223,6 +226,10 @@ export function parseArguments(argv: readonly string[]): CliCommand {
         ? { command: "vault-upgrade", instance, action }
         : usageError("Use: eva vault-upgrade start, finish, drop or undo");
     }
+    case "vault-places":
+      return rest.length === 1 && rest[0] === "create"
+        ? { command: "vault-places", instance }
+        : usageError("Use: eva vault-places create");
     case "service":
       return rest[0] === "install" ? { command: "service-install", instance } : usageError("Use: eva service install");
     case "chat": {

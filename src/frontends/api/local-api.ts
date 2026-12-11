@@ -1436,6 +1436,11 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     const { action } = vaultUpgradeSchema.parse(await request.json());
     return json({ text: await eva.upgradeVault(action) });
   }
+  // The essential places that the vault lacks, and "Create them" (#1183). `eva vault-places create` runs the POST.
+  if (url.pathname === "/api/vault/places") {
+    if (method === "GET") return json({ missing: eva.missingVaultPlaces() ?? [] });
+    if (method === "POST") return json(await eva.createVaultPlaces());
+  }
   if (method === "GET" && url.pathname === "/api/vault/repositories") return json(await eva.vaultRepositories());
   if (method === "POST" && url.pathname === "/api/vault/clone")
     return json(await eva.cloneVault(vaultCloneSchema.parse(await request.json()).repository));

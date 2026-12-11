@@ -193,17 +193,17 @@ A widget of contract 5 with an `eva-google-calendar` input of access `write` add
 
 Eva answers a refused write with a status code. A `403` has a body with the reason: `{ "reason": "readOnly" }`. Show a message for each one:
 
-| Answer | Reason        | What it means, and what to show                                                                                        |
-| ------ | ------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `400`  |               | The body or the query is not valid, or Google refused the event, such as for a bad guest email.                        |
-| `403`  | `calendarOff` | Eva has no Google account, or Calendar is off in Settings. Say how to turn it on.                                      |
-| `403`  | `readOnly`    | The Calendar level in Settings is read only. Say: in Settings > Connections > Google, set Calendar to Read and change. |
-| `403`  | `logIn`       | The Google login does not allow the write, such as after a change of level. Say: log in to Google again.               |
-| `403`  | `notAllowed`  | Google refused: the person may only read this calendar.                                                                |
-| `404`  |               | The event or the calendar is not there, or the widget has no calendar input.                                           |
-| `405`  |               | The widget has `read` access, or the path does not take this method.                                                   |
-| `413`  |               | The body is over 64 KB.                                                                                                |
-| `502`  |               | Google failed. Try again later.                                                                                        |
+| Answer | Reason        | What it means, and what to show                                                                                         |
+| ------ | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `400`  |               | The body or the query is not valid, or Google refused the event, such as for a bad guest email.                         |
+| `403`  | `calendarOff` | Eva has no Google account, or Calendar is off in Settings. Say how to turn it on.                                       |
+| `403`  | `readOnly`    | The Calendar level in Settings is read only. Say: in Settings > Connections > Google, set Calendar to Read and change.  |
+| `403`  | `logIn`       | Google refused the login, or it does not allow the write, such as after a change of level. Say: log in to Google again. |
+| `403`  | `notAllowed`  | Google refused: the person may only read this calendar.                                                                 |
+| `404`  |               | The event or the calendar is not there, or the widget has no calendar input.                                            |
+| `405`  |               | The widget has `read` access, or the path does not take this method.                                                    |
+| `413`  |               | The body is over 64 KB.                                                                                                 |
+| `502`  |               | Google failed, or Eva could not reach Google. Do not ask for a new login. Try again later.                              |
 
 A write fails outside Eva, and the **Example data** preview answers `405`: show a note. **My data** writes the person's real calendar with the grant of the preview.
 

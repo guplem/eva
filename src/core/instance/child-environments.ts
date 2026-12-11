@@ -188,6 +188,11 @@ export function projectWallRoots(
     ],
     readable: [folders.git, folders.gh, join(paths.root, "bin")],
     // Inside the closed instance folder: no sandbox but the area's own writes its caches (#1149).
-    cacheRoot: join(paths.stateFolder, "tool-caches"),
+    cacheRoot: toolCacheRoot(paths),
   };
+}
+
+/** The folder of the chats' package caches, one folder per chat folder (#1149). */
+export function toolCacheRoot(paths: HomePaths): string {
+  return join(paths.stateFolder, "tool-caches");
 }

@@ -4,9 +4,9 @@
  * failure names the step of the setup guide that fixes it.
  */
 import { googleClientIdProblem } from "./google-client.ts";
-import { isEvaError } from "../../shared/errors.ts";
+import { EvaError } from "../../shared/errors.ts";
 import type { EvaConfig } from "../settings/home.ts";
-import { googleUrls, postToken, readGoogleCredential, type GoogleClient, type GoogleUrls } from "./google-login.ts";
+import { googleUrls, readGoogleCredential, requestToken, type GoogleClient, type GoogleUrls } from "./google-login.ts";
 import { googleServiceLabels } from "./google-access.ts";
 import { coversScopes, extraScopes, googleScopes } from "./google-scopes.ts";
 import { googleStep } from "./google-steps.ts";
@@ -80,8 +80,11 @@ export async function checkGoogle(inputs: GoogleCheckInputs): Promise<GoogleChec
  */
 export async function googleAccessToken(
   inputs: Omit<GoogleCheckInputs, "readServices">,
-): Promise<{ readonly accessToken: string } | { readonly problem: string }> {
-  const failed = (problem: string): { readonly problem: string } => ({ problem });
+): Promise<{ readonly accessToken: string } | { readonly problem: string; readonly unavailable: boolean }> {
+  const failed = (problem: string): { readonly problem: string; readonly unavailable: boolean } => ({
+    problem,
+    unavailable: false,
+  });
   const { config, client } = inputs;
   if (config.services.length === 0)
     return failed("No Google service is on. Turn one on in Settings > Connections > Google.");
@@ -112,20 +115,27 @@ export async function googleAccessToken(
       `The login gives more access than you chose. This happens after a change to a lower access. Log in to Google again, so that it gives only the new access (step ${String(googleStep.login)}).`,
     );
 
-  try {
-    const answer = await postToken(googleUrls(inputs.baseUrl).token, "refresh", {
-      grant_type: "refresh_token",
-      refresh_token: credential.refresh_token,
-      client_id: credential.client_id,
-      client_secret: credential.client_secret,
-    });
-    if (typeof answer.access_token !== "string")
-      return failed(`Google sent no access token. Log in again (step ${String(googleStep.login)}).`);
-    return { accessToken: answer.access_token };
-  } catch (error) {
-    if (isEvaError(error, "google_failed")) return failed(error.message);
-    throw error;
-  }
+  const result = await requestToken(googleUrls(inputs.baseUrl).token, "refresh", {
+    grant_type: "refresh_token",
+    refresh_token: credential.refresh_token,
+    client_id: credential.client_id,
+    client_secret: credential.client_secret,
+  });
+  if ("problem" in result) return result;
+  if (typeof result.answer.access_token !== "string")
+    return failed(`Google sent no access token. Log in again (step ${String(googleStep.login)}).`);
+  return { accessToken: result.answer.access_token };
+}
+
+/**
+ * A fresh access token, or null when the login does not work. Throws `google_failed` when Google
+ * is not available now: a widget then tries again later, and never asks for a new login (#1158).
+ */
+export async function googleAccessTokenOrNull(inputs: Omit<GoogleCheckInputs, "readServices">): Promise<string | null> {
+  const access = await googleAccessToken(inputs);
+  if (!("problem" in access)) return access.accessToken;
+  if (access.unavailable) throw new EvaError("google_failed", access.problem);
+  return null;
 }
 
 /** Null when the read works, or the step that fixes it. */

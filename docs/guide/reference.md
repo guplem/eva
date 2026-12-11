@@ -269,12 +269,12 @@ Notes that other chats or your phone write during the upgrade are kept. Before t
 
 Eva's code reads these places: `.eva/`, `Projects/`, the About me note and the folders of the Life kinds. When one is missing, its page stays empty, so Eva warns until the vault has them all. Eva keeps working meanwhile.
 
-- The setup checks the vault right after a clone. It names each missing place, and offers to create it.
+- The setup checks the vault right after a clone, and names each missing place. The terminal setup offers to create them. The web setup tells you to press **Create them** on the warning after the restart.
 - At each start and after each sync, every computer checks the vault again. The warning shows in its notification center and in **Settings > Vault and sync > Where your notes live**, until the vault is complete. The hub sends it to your phone, as each alert.
-- Press **Create them** on the warning, in the card or under the Telegram message. Or ask the Assistant: each new chat knows which places are missing. Eva creates each place as a new vault has it, never over a file, and saves the vault. Any computer of the vault can do it.
+- Press **Create them** on the warning, in the card or under the Telegram message. Or ask the Assistant: each new chat knows which places are missing. Without `.eva/`, Assistant chats do not work, so press **Create them**. Eva creates each place as a new vault has it, never over a file, and saves the vault. Any computer of the vault can do it.
 - To use another location for the About me note or a Life kind, change it in the card. `.eva/` and `Projects/` cannot move.
 
-A place counts from the vault structure version that brought it. The Life kinds came with version 3, so an older vault gets them with its upgrade, not with this warning. A vault with no `.eva/assistant.md` gets every place.
+A place counts from the vault structure version that brought it. Most Life kinds came with version 3, and Inventory with version 9. An older vault gets them with its upgrade, not with this warning. A vault with no record of Eva in `.eva/` gets every place.
 
 ## Problems and alerts
 

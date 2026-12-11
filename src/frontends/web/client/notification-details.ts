@@ -69,7 +69,7 @@ const topics: Readonly<Record<string, NotificationTopic>> = {
   vault_places: {
     title: "Missing vault places",
     meaning:
-      "Eva reads a few places of your vault: .eva, Projects, the About me note and the folder of each kind of Life note, such as Cases. When one is missing, its page stays empty. Eva warns until the vault has them all. Press Create them, and Eva creates each place as a new vault has it. Or choose another location for a Life folder or the About me note in Settings, Vault, Where your notes live.",
+      "Eva reads a few places of your vault: .eva, Projects, the About me note and the folder of each kind of Life note, such as Cases. When one is missing, its page stays empty. Eva warns until the vault has them all. Press Create them, and Eva creates each place as a new vault has it. Or choose another location for a Life folder or the About me note in Settings, Vault and sync, Where your notes live.",
   },
   vault_ahead: {
     title: "Vault from a newer Eva",

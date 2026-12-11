@@ -57,6 +57,8 @@ export function vaultPlacesSetupLines(missing: readonly MissingVaultPlace[]): st
     `The vault lacks places that Eva needs: ${missing.map((place) => place.path).join(", ")}. They are essential: their pages stay empty without them.`,
     ...(movable.length === 0
       ? []
-      : [`You can also choose another location for ${movable.join(", ")} in Settings, Vault, Where your notes live.`]),
+      : [
+          `You can also choose another location for ${movable.join(", ")} in Settings, Vault and sync, Where your notes live.`,
+        ]),
   ];
 }

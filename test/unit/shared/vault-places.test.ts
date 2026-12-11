@@ -47,7 +47,7 @@ describe("vaultPlacesSetupLines", () => {
       ]),
     ).toEqual([
       "The vault lacks places that Eva needs: Projects/, Life/Cases/. They are essential: their pages stay empty without them.",
-      "You can also choose another location for Life/Cases/ in Settings, Vault, Where your notes live.",
+      "You can also choose another location for Life/Cases/ in Settings, Vault and sync, Where your notes live.",
     ]);
     expect(vaultPlacesSetupLines([{ key: "eva", path: ".eva/", movable: false }])).toHaveLength(1);
   });

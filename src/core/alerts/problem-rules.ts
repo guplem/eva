@@ -400,9 +400,10 @@ export function vaultPlacesProblem(missing: readonly MissingVaultPlace[]): Alert
     message: [
       `Your vault lacks places that Eva needs: ${missing.map((place) => place.path).join(", ")}. They are essential.`,
       `Without them, these stay empty or fail: ${effects.join(", ")}.`,
-      "Press Create them, or ask the Assistant.",
+      // Without .eva/ no Assistant chat works, so only the button can help.
+      missing.some((place) => place.key === "eva") ? "Press Create them." : "Press Create them, or ask the Assistant.",
       movable
-        ? "To use another location for a Life place or the About me note, open Settings, Vault, Where your notes live."
+        ? "To use another location for a Life place or the About me note, open Settings, Vault and sync, Where your notes live."
         : "",
     ]
       .filter((part) => part !== "")

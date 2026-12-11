@@ -401,12 +401,15 @@ describe("vaultPlacesProblem (#1183)", () => {
     expect(problem?.message).toContain("the Projects page");
     expect(problem?.message).toContain("the Cases page");
     expect(problem?.message).toContain("Create them");
-    expect(problem?.message).toContain("Where your notes live");
+    expect(problem?.message).toContain("Vault and sync");
+    expect(problem?.message).toContain("ask the Assistant");
   });
 
   test("offers no other location when only a fixed place is missing", () => {
     const problem = vaultPlacesProblem([{ key: "eva", path: ".eva/", movable: false }]);
     expect(problem?.message).not.toContain("Where your notes live");
     expect(problem?.message).toContain("Create them");
+    // No Assistant chat works without .eva/assistant.md.
+    expect(problem?.message).not.toContain("ask the Assistant");
   });
 });

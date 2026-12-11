@@ -1,12 +1,13 @@
 /** Tests of Eva's background work and updates. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Eva, type EvaOptions } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../src/shared/process-runner.ts";
 import { isEvaError } from "../../../src/shared/errors.ts";
+import { prepareToolCaches } from "../../../src/shared/shell-wall-settings.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
 import { ghInstallRunner, serveGhRelease } from "../../support/fake-gh-release.ts";
 import { gitEnvironment } from "../../support/git-sandbox.ts";
@@ -120,6 +121,22 @@ describe("Eva", () => {
     setClock(new Date(clock.getTime() + 24 * 60 * 60_000));
     await eva.backgroundTick();
     expect(logCleanups).toBe(2);
+  });
+
+  test("the background tick removes a package cache that no chat used for 30 days (#1159)", async () => {
+    const cacheRoot = join(homePaths(home).stateFolder, "tool-caches");
+    const prepare = (area: string): string =>
+      prepareToolCaches({ area, cacheRoot, closed: [], readable: [], socketFilter: false })?.script ?? "";
+    const old = prepare(join(home, "Projects", "2025-03-02-1015-example-app", "repos", "clone-0"));
+    const recent = prepare(join(home, "Projects", "2025-03-02-1015-example-app", "repos", "clone-1"));
+    const later = new Date(Date.now() + 31 * 24 * 60 * 60_000);
+    utimesSync(recent, later, later);
+    const instance = start(new FakeEngine(), { sync: syncOff });
+    setClock(later);
+    await instance.backgroundTick();
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(old.slice(0, -".sh".length))).toBe(false);
+    expect(existsSync(recent)).toBe(true);
   });
 
   test("the scratch cleanup waits while an Assistant turn runs (lessons 22, 30)", async () => {

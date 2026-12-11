@@ -80,8 +80,10 @@ import {
   taskAppEnvironment,
   gitEnvironment,
   projectWallRoots,
+  toolCacheRoot,
   type InstanceFacts,
 } from "./instance/child-environments.ts";
+import { emptyToolCacheTrash, sweepToolCaches } from "./tool-caches.ts";
 import {
   commitIdentity,
   refreshGitHubAccount,
@@ -1015,6 +1017,7 @@ export class Eva {
       },
       modelCalls: this.modelCalls,
       onClonesChanged: () => this.requestSearchIndex(),
+      toolCacheRoot: toolCacheRoot(options.paths),
       ...(options.githubRequest === undefined ? {} : { githubRequest: options.githubRequest }),
       ...(options.githubWrite === undefined ? {} : { githubWrite: options.githubWrite }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -3350,7 +3353,7 @@ export class Eva {
   }
 
   /**
-   * Removes old logs and scratch files once a day, with or without vault sync. It waits
+   * Removes old logs, scratch files and package caches once a day, with or without vault sync. It waits
    * for the end of an Assistant turn, so a file never goes away under a running agent (lessons 22, 30).
    */
   private cleanUpIfDue(): void {
@@ -3362,6 +3365,15 @@ export class Eva {
     this.options.removeOldLogs?.();
     const vaultPath = this.options.config.vaultPath;
     if (vaultPath !== null) cleanScratch(vaultPath, now);
+    // The cache of a chat that works now stays, whatever its age (#1159).
+    const cacheRoot = toolCacheRoot(this.options.paths);
+    const working = this.sessions.list().filter((session) => this.sessions.isActive(session.id));
+    sweepToolCaches(
+      cacheRoot,
+      now,
+      working.map((session) => session.startFolder),
+    );
+    this.inBackground("The package cache delete", () => emptyToolCacheTrash(cacheRoot));
   }
 
   /**

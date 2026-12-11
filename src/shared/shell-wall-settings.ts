@@ -19,7 +19,7 @@ import { isInside } from "./path-area.ts";
  * commands. Every sandbox writes the temporary folder, so the caches live in Eva's closed folder.
  * Two chats of one area already write each other's files, so they share it. Null with no cache root.
  */
-export function chatCacheFolder(wall: FileWall): string | null {
+export function chatCacheFolder(wall: Pick<FileWall, "cacheRoot" | "area">): string | null {
   if (wall.cacheRoot === undefined) return null;
   return join(wall.cacheRoot, createHash("sha256").update(wall.area).digest("hex").slice(0, 16));
 }

@@ -35,7 +35,7 @@ import type { EngineEventPayload, TaskState, TurnUsage, UsageWindow } from "../.
 import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";
 import { describeClaudePermissions, type ClaudePermissionMode } from "./claude-code-permissions.ts";
 import { claudeShellFolders, fileWallHooks, fileWallSandbox } from "./claude-code-file-wall.ts";
-import { prepareToolCaches } from "../../shared/shell-wall-settings.ts";
+import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
 
 /** The SDK's query, with the one control request that Eva uses. */
 type QueryRun = AsyncIterable<SDKMessage> & { mcpServerStatus?: () => Promise<McpServerStatus[]> };
@@ -257,6 +257,10 @@ export function buildQueryOptions(
         ...request.fileWall,
         readable: [...request.fileWall.readable, ...claudeShellFolders(configFolder)],
       };
+      // Before the sandbox settings: the sandbox must find the folder. Claude Code then keeps its own
+      // folder, its task output and each command's TMPDIR there, not in the shared one (#1156).
+      const temporary = prepareChatTemporaryFolder(request.fileWall);
+      if (temporary !== null) options.env = { ...options.env, CLAUDE_CODE_TMPDIR: temporary };
       options.settings = {
         ...(typeof options.settings === "object" ? options.settings : {}),
         sandbox: fileWallSandbox(shellWall, {

@@ -5,14 +5,14 @@
  *   comes before the permission mode, so it holds under `bypassPermissions` too. Any other path
  *   gets no answer, so it keeps its mode's path. `disableAllHooks` does not turn off an SDK callback.
  * - The shell: Claude Code's sandbox closes the same folders for reads, and opens the chat's folder
- *   again. A sandboxed command writes only to the chat's folder and the temporary folder.
+ *   again. A sandboxed command writes only to the chat's folder, its caches and its own temporary folder.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { HookCallbackMatcher, HookEvent } from "@anthropic-ai/claude-agent-sdk";
 import type { FileWall } from "../../shared/engine-port.ts";
 import { wallRefusal, type WallFolders, type WallRefusal } from "../../shared/path-area.ts";
-import { shellWallSettings, type SandboxMachine } from "../../shared/shell-wall-settings.ts";
+import { chatTemporaryFolder, shellWallSettings, type SandboxMachine } from "../../shared/shell-wall-settings.ts";
 
 /** What the agent reads when Eva refuses a path. It names no vault: the chat must not know of one. */
 export const outsideMessage = "This path is outside this chat's folder.";
@@ -88,7 +88,9 @@ export function fileWallHooks(
           (input) => {
             // A relative path starts where the tool runs, which the hook input names.
             const cwd = input.cwd || startFolder;
-            const open = chatDataFolders(configFolder, startFolder);
+            // Claude Code names its saved task output in the chat's temporary folder (#1156).
+            const temporary = chatTemporaryFolder(wall);
+            const open = [...chatDataFolders(configFolder, startFolder), ...(temporary === null ? [] : [temporary])];
             if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
             const refusal = refusalOf({ ...wall, open }, cwd, input.tool_name, input.tool_input);
             if (refusal === null) return Promise.resolve({});

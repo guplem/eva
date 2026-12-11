@@ -13,6 +13,7 @@ import {
   searchMessage,
 } from "../../../../src/engines/claude-code/claude-code-file-wall.ts";
 import type { ApprovalAnswer, QuestionsOutcome, TurnRequest } from "../../../../src/shared/engine-port.ts";
+import { chatTemporaryFolder } from "../../../../src/shared/shell-wall-settings.ts";
 
 let vault: string;
 let clone: string;
@@ -132,6 +133,16 @@ describe("the file wall of a Claude Code Project chat (#711)", () => {
       // A shell command is the sandbox's, and any other tool keeps its path.
       expect(await decide(options, "Bash", { command: "cat ../../../../AGENTS.md" })).toBeUndefined();
     }
+  });
+
+  test("the file tools open the chat's own temporary folder, where Claude Code saves a long output, but no other chat's (#1156)", async () => {
+    const temporaryRoot = join(vault, "eva-temporary");
+    const fileWall = { area: clone, closed: [vault], readable: [], socketFilter: true, temporaryRoot };
+    const own = chatTemporaryFolder(fileWall) ?? "";
+    const other = chatTemporaryFolder({ ...fileWall, area: join(clone, "..", "clone-1") }) ?? "";
+    const options = buildQueryOptions(projectRequest({ fileWall }), "/bin/claude", "auto");
+    expect(await decide(options, "Read", { file_path: join(own, "claude-1000", "tasks", "a.output") })).toBeUndefined();
+    expect(await decide(options, "Read", { file_path: join(other, "claude-1000", "tasks", "a.output") })).toBe("deny");
   });
 
   test("a cache folder that Eva cannot make costs the caches, not the turn or the wall (#1149)", () => {

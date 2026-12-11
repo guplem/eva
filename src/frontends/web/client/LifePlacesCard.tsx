@@ -135,7 +135,7 @@ function MissingPlaces({
     }
   };
   return (
-    <div className="callout warning">
+    <div className="callout warning" role="status">
       <p>
         Your vault lacks places that Eva needs: {missing.map((place) => place.path).join(", ")}. They are essential:
         their pages stay empty without them. Create them, or type another location below for a Life folder or the About

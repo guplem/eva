@@ -189,6 +189,8 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const [linkedChatId, setLinkedChatId] = useState(() => linkedChatIdOf(window.location.hash));
   const [lifeRoute, setLifeRoute] = useState(() => lifeRouteOf(window.location.hash));
   const showError = useShowError();
+  // The problem whose button works now, such as Create them of the missing vault places.
+  const [busyProblem, setBusyProblem] = useState<string | null>(null);
   const linkedChat = sessions.find((session) => session.id === linkedChatId) ?? null;
 
   // The back button and a typed address both come here.
@@ -670,12 +672,19 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   const runProblemAction = (action: ProblemAction, key: string): void => {
     if (action === "pick_version") setConflictsOpen(true);
     else if (action === "open_schedules") openDestination("schedules");
-    else if (action === "create_vault_places")
+    else if (action === "create_vault_places") {
+      // The pull, the write and the save take seconds: one create at a time, and the button shows it.
+      if (busyProblem !== null) return;
+      setBusyProblem(key);
       // A full success closes the problem, and the history says so. Anything less says what is left.
-      api.createVaultPlaces().then((result) => {
-        if (result.failed.length > 0 || result.missing.length > 0) showError(new Error(describeVaultPlaces(result)));
-        void refreshProblems();
-      }, showError);
+      api
+        .createVaultPlaces()
+        .then((result) => {
+          if (result.failed.length > 0 || result.missing.length > 0) showError(new Error(describeVaultPlaces(result)));
+          return refreshProblems();
+        }, showError)
+        .finally(() => setBusyProblem(null));
+    }
     // Settings opens on the card that fixes the problem, as a search result does (#799).
     else goTo(settingsHash(problemSettingsRoute(key)));
   };
@@ -871,6 +880,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
         {screen === notificationCenter && (
           <NotificationCenter
             isConnected={isConnected}
+            busyProblem={busyProblem}
             onRetryNow={() => events.current?.retryNow()}
             problems={problems}
             entries={notifications}

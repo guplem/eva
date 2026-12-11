@@ -190,7 +190,8 @@ export function rangeChoices(
 
 /**
  * The counts of the home page: the active and the paused projects, and the projects in use, whatever
- * their status (#859). A closed project and a project with no status count only in `started`.
+ * their status (#859). A closed project and a project with no status count in no status card. They
+ * count in In use when the person uses them.
  */
 export interface StatusCounts {
   readonly active: number;
@@ -199,17 +200,28 @@ export interface StatusCounts {
   readonly started: number;
 }
 
-/** How many projects of each status started in the range, and how many of them the person uses. */
+/**
+ * How many projects of the range have each status of today, and how many of them the person uses.
+ * A project of the range is one that the timeline shows: its bar overlaps the range, so it counts
+ * even when it started before (#1368). `started` counts only the projects created in the range.
+ */
 export function statusCounts(
   projects: readonly Pick<Project, "parsedId" | "frontMatter">[],
   range: DateRange,
+  now: Date,
 ): StatusCounts {
+  const from = range.from.getTime();
+  const to = range.to.getTime();
+  const overlapping = projects.filter((project) => {
+    const ended = endOf(project.frontMatter, now);
+    return ended !== null && createdAt(project).getTime() < to && ended > from;
+  });
+  const count = (matches: (frontMatter: Project["frontMatter"]) => boolean): number =>
+    overlapping.filter((project) => matches(project.frontMatter)).length;
   const started = projects.filter((project) => {
     const created = createdAt(project);
     return created >= range.from && created < range.to;
   });
-  const count = (matches: (frontMatter: Project["frontMatter"]) => boolean): number =>
-    started.filter((project) => matches(project.frontMatter)).length;
   return {
     active: count((frontMatter) => frontMatter.status === "active"),
     "in-use": count((frontMatter) => frontMatter.inUse),

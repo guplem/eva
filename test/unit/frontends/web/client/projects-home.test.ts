@@ -191,20 +191,45 @@ describe("statusCounts", () => {
   const projects = [
     project("2026-01-05-1000-a", "active"),
     project("2026-02-05-1000-b", "active", { inUse: true }),
-    project("2026-03-05-1000-c", "closed", { inUse: true }),
-    project("2026-05-05-1000-e", "closed"),
+    project("2026-03-05-1000-c", "closed", { inUse: true, closed: "2026-04-01" }),
+    project("2026-05-05-1000-e", "closed", { closed: "2026-06-01" }),
     project("2025-06-05-1000-f", "paused"),
     project("2025-07-05-1000-g", null),
   ];
   const year2026 = { from: new Date(2026, 0, 1), to: new Date(2027, 0, 1) };
+  const now = new Date(2026, 11, 11);
 
-  test("counts the projects that started in the range, by status, and the ones in use (#859)", () => {
-    expect(statusCounts(projects, year2026)).toEqual({ active: 2, "in-use": 2, paused: 0, started: 4 });
+  test("counts the projects of the range by their status of today, and the ones in use (#859)", () => {
+    expect(statusCounts(projects, year2026, now)).toEqual({ active: 2, "in-use": 2, paused: 1, started: 4 });
   });
 
   test("counts every project of a range that holds them all", () => {
     const all = { from: new Date(2025, 0, 1), to: new Date(2027, 0, 1) };
-    expect(statusCounts(projects, all)).toEqual({ active: 2, "in-use": 2, paused: 1, started: 6 });
+    expect(statusCounts(projects, all, now)).toEqual({ active: 2, "in-use": 2, paused: 1, started: 6 });
+  });
+
+  test("counts an open project that started before the range, as the timeline shows it (#1368)", () => {
+    const before = [
+      project("2024-03-05-1000-old", "active"),
+      project("2024-04-05-1000-used", "paused", { inUse: true }),
+      project("2026-07-05-1000-new", "active"),
+      project("2024-05-05-1000-loose", null, { inUse: true }),
+    ];
+    expect(statusCounts(before, year2026, now)).toEqual({ active: 2, "in-use": 2, paused: 1, started: 1 });
+  });
+
+  test("leaves out a project that closed before the range, or that started after it (#1368)", () => {
+    const outside = [
+      project("2024-03-05-1000-done", "closed", { inUse: true, closed: "2025-06-01" }),
+      project("2027-02-05-1000-later", "active", { inUse: true }),
+      project("2026-03-05-1000-undated", "closed", { inUse: true }),
+    ];
+    expect(statusCounts(outside, year2026, now)).toEqual({ active: 0, "in-use": 0, paused: 0, started: 1 });
+  });
+
+  test("counts nothing in a range after today, as the timeline shows no bar (#1368)", () => {
+    const later = { from: new Date(2027, 0, 1), to: new Date(2028, 0, 1) };
+    expect(statusCounts(projects, later, now)).toEqual({ active: 0, "in-use": 0, paused: 0, started: 0 });
   });
 });
 

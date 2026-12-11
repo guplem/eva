@@ -18,6 +18,8 @@ import { FakeEngine } from "./fake-engine.ts";
 import { fakeGh } from "./fake-gh.ts";
 import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "./git-sandbox.ts";
 import { testVaultKeyText } from "./vault-key.ts";
+import { newestStructureVersion } from "../../src/core/vault/vault-structure.ts";
+import { lifeKindPlaces, lifeKinds } from "../../src/shared/life-kinds.ts";
 
 export let sandbox: GitSandbox;
 export let vault: string;
@@ -88,6 +90,12 @@ export async function waitFor(condition: () => boolean, timeoutMs = 4_000): Prom
   }
 }
 
+/** Records the newest vault structure, with the Life kind folders that it needs (#1183). */
+export function useNewestStructure(): void {
+  sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
+  for (const kind of lifeKinds) sandbox.write(vault, `${lifeKindPlaces[kind].folder}/AGENTS.md`, `# ${kind}\n`);
+}
+
 /** Gives each test of the calling file a fresh vault, home and clock, and stops its Eva after it. */
 export function useEvaTestbed(): void {
   beforeEach(() => {
@@ -95,6 +103,9 @@ export function useEvaTestbed(): void {
     vault = sandbox.clone("vault");
     sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
     sandbox.write(vault, ".eva/vault-key.json", testVaultKeyText);
+    // The places that a vault of structure 2 needs, so no test sees the missing places warning (#1183).
+    sandbox.write(vault, "Projects/.gitkeep", "");
+    sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
     sandbox.git(vault, "add", "-A");
     sandbox.git(vault, "commit", "-q", "-m", "eva files");
     sandbox.git(vault, "push", "-q", "origin", "main");

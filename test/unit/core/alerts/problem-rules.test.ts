@@ -15,6 +15,7 @@ import {
   vaultOfflineAlertMs,
   newSecretDefaultsNews,
   vaultSecretsProblems,
+  vaultPlacesProblem,
   vaultSyncProblem,
 } from "../../../../src/core/alerts/problem-rules.ts";
 import type { UpdateStatus } from "../../../../src/core/updates/updater.ts";
@@ -381,5 +382,31 @@ describe("newSecretDefaultsNews (#707)", () => {
 
   test("says so when no file of the vault matches them", () => {
     expect(newSecretDefaultsNews(["*.pfx"], [])).toContain("No file of the vault matches them yet.");
+  });
+});
+
+describe("vaultPlacesProblem (#1183)", () => {
+  test("a complete vault has no problem", () => {
+    expect(vaultPlacesProblem([])).toBeNull();
+  });
+
+  test("names each missing place, what stops working, and both ways out", () => {
+    const problem = vaultPlacesProblem([
+      { key: "projects", path: "Projects/", movable: false },
+      { key: "cases", path: "Life/Cases/", movable: true },
+    ]);
+    expect(problem?.level).toBe("warn");
+    expect(problem?.message).toContain("Projects/, Life/Cases/");
+    expect(problem?.message).toContain("essential");
+    expect(problem?.message).toContain("the Projects page");
+    expect(problem?.message).toContain("the Cases page");
+    expect(problem?.message).toContain("Create them");
+    expect(problem?.message).toContain("Where your notes live");
+  });
+
+  test("offers no other location when only a fixed place is missing", () => {
+    const problem = vaultPlacesProblem([{ key: "eva", path: ".eva/", movable: false }]);
+    expect(problem?.message).not.toContain("Where your notes live");
+    expect(problem?.message).toContain("Create them");
   });
 });

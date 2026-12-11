@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createVaultPlaces, missingVaultPlaces } from "../../../../src/core/vault/vault-places.ts";
+import {
+  createVaultPlaces,
+  describeVaultPlaces,
+  missingVaultPlaces,
+  vaultPlacesPromptLine,
+} from "../../../../src/core/vault/vault-places.ts";
 import { vaultTemplateFiles } from "../../../../src/core/vault/vault-template.ts";
 import { newestStructureVersion } from "../../../../src/core/vault/vault-structure.ts";
 import { defaultLifePlaces, type LifePlaces } from "../../../../src/shared/life-places.ts";
@@ -117,7 +122,9 @@ describe("createVaultPlaces", () => {
     expect(created).not.toContain("Life/Health/AGENTS.md");
     expect(existsSync(join(vault, "AGENTS.md"))).toBe(false);
     const template = vaultTemplateFiles({ name: "Alex", notesLanguage: "English", topics: [] });
-    expect(readFileSync(join(vault, "Life", "Cases", "AGENTS.md"), "utf-8")).toBe(template["Life/Cases/AGENTS.md"]);
+    expect(readFileSync(join(vault, "Life", "Cases", "AGENTS.md"), "utf-8")).toBe(
+      template["Life/Cases/AGENTS.md"] ?? "",
+    );
     expect(readFileSync(join(vault, "Life", "About me.md"), "utf-8")).toContain("Alex");
     expect(JSON.parse(readFileSync(join(vault, ".eva", "vault-structure.json"), "utf-8"))).toEqual({
       version: newestStructureVersion,
@@ -158,5 +165,38 @@ describe("createVaultPlaces", () => {
   test("a complete vault gets no file", () => {
     completeVault();
     expect(createVaultPlaces(vault, defaultLifePlaces, "Alex")).toEqual({ created: [], failed: [] });
+  });
+});
+
+describe("vaultPlacesPromptLine", () => {
+  test("a complete vault gets no line", () => {
+    expect(vaultPlacesPromptLine([])).toBeNull();
+  });
+
+  test("names the missing places and the command that creates them", () => {
+    expect(
+      vaultPlacesPromptLine([
+        { key: "projects", path: "Projects/", movable: false },
+        { key: "cases", path: "Life/Cases/", movable: true },
+      ]),
+    ).toBe("[Vault places missing: Projects/, Life/Cases/. Run `eva vault-places create` when the person agrees.]");
+  });
+});
+
+describe("describeVaultPlaces", () => {
+  test("says what Eva created, and that the vault is complete", () => {
+    expect(describeVaultPlaces({ created: ["Projects/AGENTS.md"], failed: [], missing: [] })).toBe(
+      "Eva created Projects/AGENTS.md. The vault has every place that Eva needs.",
+    );
+  });
+
+  test("names what Eva could not write, and what is still missing", () => {
+    const text = describeVaultPlaces({
+      created: [],
+      failed: ["Projects/AGENTS.md"],
+      missing: [{ key: "projects", path: "Projects/", movable: false }],
+    });
+    expect(text).toStartWith("Eva created no file. Eva could not write Projects/AGENTS.md");
+    expect(text).toEndWith("Still missing: Projects/.");
   });
 });

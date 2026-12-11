@@ -74,6 +74,8 @@ export interface AssistantPreparerOptions {
    * Each call that returns a line uses it up.
    */
   readonly vaultStructureLine?: () => string | null;
+  /** The line that names the essential places that the vault lacks (#1183), or null when it has them all. */
+  readonly vaultPlacesLine?: () => string | null;
   /** Where pskill's error output goes. */
   readonly logger?: Logger;
 }
@@ -100,6 +102,8 @@ interface KeptPrompt {
   readonly widgets: string | null;
   /** The vault structure line, which only the first new chat after the alert gets (#773). */
   readonly structureLine: string | null;
+  /** The places that the vault lacks, for each new chat while one is missing (#1183). */
+  readonly placesLine: string | null;
 }
 
 export class AssistantPreparer implements TurnPreparer {
@@ -142,6 +146,8 @@ export class AssistantPreparer implements TurnPreparer {
         session.turns.length === 0 && session.source !== "schedule"
           ? (this.options.vaultStructureLine?.() ?? null)
           : null,
+      placesLine:
+        session.turns.length === 0 && session.source !== "schedule" ? (this.options.vaultPlacesLine?.() ?? null) : null,
     };
     this.promptBySession.set(session.id, kept);
     const pluginFolders = this.pluginFolders();
@@ -253,6 +259,17 @@ export class AssistantPreparer implements TurnPreparer {
               note: "Eva tells the first new chat after the notice that a newer vault structure exists. Later chats do not get this line.",
             },
           ]),
+      ...(kept?.placesLine === null || kept?.placesLine === undefined
+        ? []
+        : [
+            {
+              group: "prompt" as const,
+              title: "Missing vault places",
+              source: null,
+              text: kept.placesLine,
+              note: "Eva tells each new chat which places that she needs your vault lacks, until you create them or choose another location.",
+            },
+          ]),
       {
         group: "message",
         title: "Before each message",
@@ -288,6 +305,7 @@ export class AssistantPreparer implements TurnPreparer {
       kept.outward,
       kept.widgets,
       kept.structureLine,
+      kept.placesLine,
     ])
       if (block !== null) prompt = `${prompt.trimEnd()}\n\n${block}`;
     return prompt;

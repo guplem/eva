@@ -130,3 +130,32 @@ export function createVaultPlaces(vaultPath: string, places: LifePlaces, name: s
   }
   return { created, failed };
 }
+
+/**
+ * The line that each new Assistant chat gets while a place is missing. The base prompt says what to
+ * do with it. Eva builds it once per chat, so the prompt cache holds (lesson 40).
+ */
+export function vaultPlacesPromptLine(missing: readonly MissingVaultPlace[]): string | null {
+  if (missing.length === 0) return null;
+  return `[Vault places missing: ${missing.map((place) => place.path).join(", ")}. Run \`eva vault-places create\` when the person agrees.]`;
+}
+
+/** What "Create them" did: the files that it wrote, the ones that it could not, and the places still missing. */
+export interface VaultPlacesResult extends PlacesCreated {
+  readonly missing: readonly MissingVaultPlace[];
+}
+
+/** The result in words, for a chat, the terminal and Telegram. */
+export function describeVaultPlaces(result: VaultPlacesResult): string {
+  return [
+    result.created.length === 0 ? "Eva created no file." : `Eva created ${result.created.join(", ")}.`,
+    result.failed.length === 0
+      ? ""
+      : `Eva could not write ${result.failed.join(", ")}: a file may be in the way, or another program may lock the folder.`,
+    result.missing.length === 0
+      ? "The vault has every place that Eva needs."
+      : `Still missing: ${result.missing.map((place) => place.path).join(", ")}.`,
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}

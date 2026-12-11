@@ -9,7 +9,17 @@ import type { Eva } from "../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import { templateParts } from "../../../src/core/vault/vault-template.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
-import { useEvaTestbed, clock, home, sandbox, start, syncOff, vault, waitFor } from "../../support/eva-testbed.ts";
+import {
+  useEvaTestbed,
+  clock,
+  home,
+  sandbox,
+  start,
+  syncOff,
+  useNewestStructure,
+  vault,
+  waitFor,
+} from "../../support/eva-testbed.ts";
 
 useEvaTestbed();
 
@@ -54,7 +64,7 @@ describe("vault structure (#773)", () => {
   });
 
   test("a vault with the newest structure gets no alert, and the card says so", () => {
-    sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
+    useNewestStructure();
     const instance = start(new FakeEngine());
     const alerts: Alert[] = [];
     instance.onAlert((alert) => {
@@ -152,7 +162,7 @@ describe("migrations (#119)", () => {
   const futureRecord = JSON.stringify({ applied: [{ id: "2099-01-01-from-the-future", at: "", version: "9.0.0" }] });
   // A vault with the newest structure, so no vault structure alert mixes in.
   beforeEach(() => {
-    sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
+    useNewestStructure();
   });
 
   test("a vault that needs a newer Eva makes the update install at least that version, past the policy", async () => {
@@ -559,5 +569,81 @@ describe("the vault's secret files at start (#707)", () => {
       vault: { kind: "done", applied: [], later: [] },
     });
     await waitFor(() => readFileSync(join(vault, "deploy/id.key"), "utf8").startsWith("Encrypted by Eva."));
+  });
+});
+
+describe("vault places (#1183)", () => {
+  const startMigrations: StartMigrations = { machine: { kind: "done", applied: [], later: [] }, vault: null };
+  const placesWarnings = (instance: Eva): { message: string }[] =>
+    instance.status().problemDetails.filter((problem) => problem.key === "vault_places");
+  /** A complete vault of the newest structure, as setup makes it. */
+  const completeVault = useNewestStructure;
+
+  test("a complete vault shows no warning and no chat line", async () => {
+    completeVault();
+    const engine = new FakeEngine();
+    const instance = start(engine);
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toEqual([]);
+    const chat = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(chat.id, "Hello");
+    expect(engine.requests[0]?.appendSystemPrompt).not.toContain("[Vault places missing");
+  });
+
+  test("a vault that lacks places warns at start, tells each new chat, and Create them fixes it", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    rmSync(join(vault, "Life", "Cases"), { recursive: true });
+    const engine = new FakeEngine();
+    const instance = start(engine);
+    const alerts: Alert[] = [];
+    instance.onAlert((alert) => {
+      alerts.push(alert);
+    });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    expect(placesWarnings(instance)[0]?.message).toContain("Projects/, Life/Cases/");
+    expect(alerts.filter((alert) => alert.key === "vault_places").map((alert) => alert.level)).toEqual(["warn"]);
+    const first = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(first.id, "Hello");
+    const second = instance.createAssistantSession({ source: "web" });
+    await instance.sessions.send(second.id, "Hello again");
+    const line = "[Vault places missing: Projects/, Life/Cases/.";
+    expect(engine.requests.filter((request) => (request.appendSystemPrompt ?? "").includes(line))).toHaveLength(2);
+
+    const result = await instance.createVaultPlaces();
+    expect(result.created).toEqual(["Projects/AGENTS.md", "Life/Cases/AGENTS.md"]);
+    expect(result.missing).toEqual([]);
+    expect(existsSync(join(vault, "Life", "Cases", "AGENTS.md"))).toBe(true);
+    expect(placesWarnings(instance)).toEqual([]);
+    expect(alerts.filter((alert) => alert.key === "vault_places").map((alert) => alert.level)).toEqual([
+      "warn",
+      "resolved",
+    ]);
+  });
+
+  test("another location for a missing place clears the warning", () => {
+    completeVault();
+    rmSync(join(vault, "Life", "Cases"), { recursive: true });
+    sandbox.write(vault, "Admin/Cases/AGENTS.md", "# Cases\n");
+    const instance = start(new FakeEngine());
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    instance.updateSettings({ lifePlaces: { cases: "Admin/Cases" } });
+    expect(placesWarnings(instance)).toEqual([]);
+  });
+
+  test("a satellite warns on its own pages, and its report leaves the warning out", async () => {
+    completeVault();
+    rmSync(join(vault, "Projects"), { recursive: true });
+    sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+    const instance = start(new FakeEngine(), { machineName: "example-pc" });
+    instance.reportStartMigrations(startMigrations);
+    expect(placesWarnings(instance)).toHaveLength(1);
+    await instance.syncVault();
+    const report = JSON.parse(readFileSync(join(vault, ".eva", "machines", "example-pc.json"), "utf-8")) as {
+      problems: { key: string }[];
+    };
+    expect(report.problems.map((problem) => problem.key)).not.toContain("vault_places");
   });
 });

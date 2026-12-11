@@ -613,6 +613,27 @@ describe("Assistant mode", () => {
     expect((await preparer.prepare(session({ id: "s2" }))).appendSystemPrompt).not.toContain("[Vault structure");
   });
 
+  test("each new chat gets the missing places line while a place is missing, fixed for the chat (#1183)", async () => {
+    const line = "[Vault places missing: Projects/. Run `eva vault-places create` when the person agrees.]";
+    let current: string | null = line;
+    const preparer = assistant(silentRunner, new FakeSync(), [], { vaultPlacesLine: () => current });
+    const withTurns = session({ id: "older", turns: [{} as SessionRecord["turns"][number]] });
+    expect((await preparer.prepare(withTurns)).appendSystemPrompt).not.toContain("[Vault places");
+    const scheduled = session({ id: "scheduled", source: "schedule" });
+    expect((await preparer.prepare(scheduled)).appendSystemPrompt).not.toContain("[Vault places");
+    const first = (await preparer.prepare(session({ id: "s1" }))).appendSystemPrompt ?? "";
+    expect(first).toEndWith(`\n\n${line}`);
+    // Each new chat gets it, not only the first one.
+    expect((await preparer.prepare(session({ id: "s2" }))).appendSystemPrompt).toContain(line);
+    expect((await preparer.describe(session({ id: "s1" }))).parts.map((part) => part.title)).toContain(
+      "Missing vault places",
+    );
+    // The vault is complete now: the chat keeps its prompt, and a new chat gets no line.
+    current = null;
+    expect((await preparer.prepare(session({ id: "s1" }))).appendSystemPrompt).toBe(first);
+    expect((await preparer.prepare(session({ id: "s3" }))).appendSystemPrompt).not.toContain("[Vault places");
+  });
+
   test("after a turn that breaks a widget's format, the agent gets the problems, then the chat gets a note (#692)", async () => {
     const sync = new FakeSync();
     sync.changed = ["Life/Habits/walk.json"];

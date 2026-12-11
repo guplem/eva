@@ -264,12 +264,14 @@ export async function requestToken(
     return { problem: "Eva could not reach Google. Check the machine's internet connection.", unavailable: true };
   }
   const parsed = (await response.json().catch(() => null)) as unknown;
-  const body = (typeof parsed === "object" && parsed !== null ? parsed : {}) as TokenAnswer & { error?: unknown };
+  // A page that is not JSON, such as from a proxy or a hotel network, did not come from Google.
+  if (typeof parsed !== "object" || parsed === null)
+    return { problem: `Google answered ${String(response.status)}. Try again later.`, unavailable: true };
+  const body = parsed as TokenAnswer & { error?: unknown };
   if (response.ok) return { answer: body };
-  // A failure of Google itself, or too many requests, says nothing about the login.
-  const unavailable = response.status >= 500 || response.status === 429;
-  if (unavailable || typeof body.error !== "string")
-    return { problem: `Google answered ${String(response.status)}. Try again later.`, unavailable };
+  // Only an OAuth error refuses the login. A failure of Google itself, or too many requests, says nothing about it.
+  if (response.status >= 500 || response.status === 429 || typeof body.error !== "string")
+    return { problem: `Google answered ${String(response.status)}. Try again later.`, unavailable: true };
   return { problem: tokenErrorText(body.error, purpose), unavailable: false };
 }
 

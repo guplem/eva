@@ -380,6 +380,11 @@ describe("the writes", () => {
     allowWrites();
     google.tokenOutage = 503;
     expect(await failure(calendar.create(meeting, false))).toContain("Try again later");
+    // A page of a proxy or a hotel network is not Google's refusal of the login.
+    for (const status of [403, 200]) {
+      google.tokenOutage = status;
+      await failure(calendar.create(meeting, false));
+    }
     google.stop();
     expect(await failure(calendar.remove(work.id, "standup", false))).toContain("could not reach Google");
     expect(google.calendarWrites).toHaveLength(0);

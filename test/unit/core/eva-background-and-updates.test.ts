@@ -132,6 +132,7 @@ describe("Eva", () => {
     const recent = prepare(join(home, "Projects", "2025-03-02-1015-example-app", "repos", "clone-1"));
     const later = new Date(Date.now() + 31 * 24 * 60 * 60_000);
     utimesSync(recent, later, later);
+    expect(existsSync(old)).toBe(true);
     const instance = start(new FakeEngine(), { sync: syncOff });
     setClock(later);
     await instance.backgroundTick();

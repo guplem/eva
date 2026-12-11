@@ -605,6 +605,7 @@ describe("Eva", () => {
       prepareToolCaches({ area, cacheRoot, closed: [], readable: [], socketFilter: false })?.script ?? "";
     const goneCache = prepare(chat.startFolder);
     const keptCache = prepare(other.startFolder);
+    expect(existsSync(goneCache)).toBe(true);
 
     expect(await instance.deleteClone(projectId, "clone-0")).toEqual({ deletedChats: [chat.id, fork.id] });
     expect(existsSync(chat.startFolder)).toBe(false);

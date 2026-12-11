@@ -119,6 +119,20 @@ describe("emptyToolCacheTrash", () => {
   test("a missing cache root does not throw", async () => {
     await emptyToolCacheTrash(join(folder, "missing"));
   });
+
+  test("a cache that goes while an empty runs goes too, with the next empty", async () => {
+    const first = usedCache("/srv/projects/example-app/repos/clone-0", 0);
+    const second = usedCache("/srv/projects/example-app/repos/clone-1", 0);
+    removeToolCache(cacheRoot, "/srv/projects/example-app/repos/clone-0");
+    const running = emptyToolCacheTrash(cacheRoot);
+    removeToolCache(cacheRoot, "/srv/projects/example-app/repos/clone-1");
+
+    await Promise.all([running, emptyToolCacheTrash(cacheRoot)]);
+
+    expect(existsSync(first.cache)).toBe(false);
+    expect(existsSync(second.cache)).toBe(false);
+    expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
+  });
 });
 
 describe("removeToolCache", () => {

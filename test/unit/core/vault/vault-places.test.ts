@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createVaultPlaces, missingVaultPlaces } from "../../../../src/core/vault/vault-places.ts";
 import { vaultTemplateFiles } from "../../../../src/core/vault/vault-template.ts";
+import { vaultFoldersHint } from "../../../../src/core/vault/vault-folders.ts";
+import { lifeKinds } from "../../../../src/shared/life-kinds.ts";
 import { newestStructureVersion } from "../../../../src/core/vault/vault-structure.ts";
 import { defaultLifePlaces, type LifePlaces } from "../../../../src/shared/life-places.ts";
 
@@ -160,5 +162,11 @@ describe("createVaultPlaces", () => {
   test("a complete vault gets no file", () => {
     completeVault();
     expect(createVaultPlaces(vault, defaultLifePlaces, "Alex")).toEqual({ created: [], failed: [] });
+  });
+});
+
+describe("vaultFoldersHint", () => {
+  test("names each essential place, so the setup offers to remove only the others", () => {
+    for (const word of [".eva", "Projects", "About me", ...lifeKinds]) expect(vaultFoldersHint).toContain(word);
   });
 });

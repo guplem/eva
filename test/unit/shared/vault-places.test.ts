@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { describeVaultPlaces, vaultPlacesPromptLine } from "../../../src/shared/vault-places.ts";
+import { describeVaultPlaces, vaultPlacesPromptLine, vaultPlacesSetupLines } from "../../../src/shared/vault-places.ts";
 
 describe("vaultPlacesPromptLine", () => {
   test("a complete vault gets no line", () => {
@@ -31,5 +31,24 @@ describe("describeVaultPlaces", () => {
     });
     expect(text).toStartWith("Eva created no file. Eva could not write Projects/AGENTS.md");
     expect(text).toEndWith("Still missing: Projects/.");
+  });
+});
+
+describe("vaultPlacesSetupLines", () => {
+  test("a complete vault shows nothing", () => {
+    expect(vaultPlacesSetupLines([])).toEqual([]);
+  });
+
+  test("names the places, and offers another location only for a movable one", () => {
+    expect(
+      vaultPlacesSetupLines([
+        { key: "projects", path: "Projects/", movable: false },
+        { key: "cases", path: "Life/Cases/", movable: true },
+      ]),
+    ).toEqual([
+      "The vault lacks places that Eva needs: Projects/, Life/Cases/. They are essential: their pages stay empty without them.",
+      "You can also choose another location for Life/Cases/ in Settings, Vault, Where your notes live.",
+    ]);
+    expect(vaultPlacesSetupLines([{ key: "eva", path: ".eva/", movable: false }])).toHaveLength(1);
   });
 });

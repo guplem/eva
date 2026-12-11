@@ -48,3 +48,15 @@ export function describeVaultPlaces(result: VaultPlacesResult): string {
     .filter((part) => part !== "")
     .join(" ");
 }
+
+/** The lines that the setup shows after a clone, in the terminal and on the web page. */
+export function vaultPlacesSetupLines(missing: readonly MissingVaultPlace[]): string[] {
+  if (missing.length === 0) return [];
+  const movable = missing.filter((place) => place.movable).map((place) => place.path);
+  return [
+    `The vault lacks places that Eva needs: ${missing.map((place) => place.path).join(", ")}. They are essential: their pages stay empty without them.`,
+    ...(movable.length === 0
+      ? []
+      : [`You can also choose another location for ${movable.join(", ")} in Settings, Vault, Where your notes live.`]),
+  ];
+}

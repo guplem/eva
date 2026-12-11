@@ -66,6 +66,9 @@ import { createVaultKey } from "../../core/vault/vault-crypto.ts";
 import { createVaultFromTemplate } from "../../core/vault/vault-template.ts";
 import type { EngineName } from "../../shared/engine-port.ts";
 import { EvaError, isEvaError } from "../../shared/errors.ts";
+import { describeVaultPlaces, vaultPlacesSetupLines } from "../../shared/vault-places.ts";
+import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "../../core/vault/vault-places.ts";
+import { readLifePlaces } from "../../core/settings/life-places.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import { minimumPasswordLength, newPasswordProblem } from "../../shared/vault-unlock.ts";
 import {
@@ -83,6 +86,7 @@ export type SetupQuestion =
   | "vaultRepository"
   | "vault"
   | "createVault"
+  | "createVaultPlaces"
   | "name"
   | "language"
   | "notesLanguage"
@@ -113,6 +117,7 @@ export const setupEnvironmentNames: Readonly<Record<SetupQuestion, string>> = {
   vaultRepository: "EVA_VAULT_REPOSITORY",
   vault: "EVA_VAULT_PATH",
   createVault: "EVA_CREATE_VAULT",
+  createVaultPlaces: "EVA_CREATE_VAULT_PLACES",
   name: "EVA_PERSON_NAME",
   language: "EVA_LANGUAGE",
   notesLanguage: "EVA_NOTES_LANGUAGE",
@@ -560,9 +565,33 @@ async function askVault(
   if (repository !== "") {
     await cloneVault({ repository, folder, runner: options.runner, environment: gitEnvironment() });
     options.write(`Cloned the vault into ${folder}.`);
+    await offerVaultPlaces(options, folder, ask);
   } else {
     await offerNewVault(options, folder, ask, create);
   }
+}
+
+/**
+ * A cloned vault can lack a place that Eva needs (#1183). Setup names each one and offers to create
+ * it. The files wait for Eva's first save, which commits them through the vault sync.
+ */
+async function offerVaultPlaces(
+  options: SetupOptions,
+  folder: string,
+  ask: (key: SetupQuestion, question: string) => Promise<string>,
+): Promise<void> {
+  const missing = missingVaultPlaces(folder, readLifePlaces(folder));
+  if (missing.length === 0) return;
+  for (const line of vaultPlacesSetupLines(missing)) options.write(line);
+  const answer = await ask("createVaultPlaces", "Create them now? [Y/n]: ");
+  if (answer !== "" && !/^(y(es)?|no?)$/i.test(answer))
+    throw new EvaError("config_invalid", "The answer to create the vault places must be yes or no.");
+  if (/^no?$/i.test(answer)) {
+    options.write("Eva warns until they exist. Settings and Telegram offer Create them.");
+    return;
+  }
+  const created = createVaultPlaces(folder, readLifePlaces(folder), unnamedOwner);
+  options.write(describeVaultPlaces({ ...created, missing: missingVaultPlaces(folder, readLifePlaces(folder)) }));
 }
 
 /** The vault's repository address, or "" with `create` for a new vault, or "" alone to skip. */
@@ -764,7 +793,7 @@ async function offerNewVault(
   options.write("The new vault gets these folders:");
   for (const { path, purpose } of vaultFolders) options.write(noteLine(`  ${path}/: ${purpose}`));
   options.write(vaultFoldersHint);
-  const name = (await ask("name", "What should Eva call you? ")) || "the owner";
+  const name = (await ask("name", "What should Eva call you? ")) || unnamedOwner;
   const language = (await ask("language", "The language for Eva's answers [English]: ")) || "English";
   const notesLanguage =
     (await ask("notesLanguage", "The language for the notes in your vault [English, recommended]: ")) || "English";

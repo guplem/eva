@@ -3100,7 +3100,13 @@ export class Eva {
   /** A result is no error, so it skips the API's redaction; git's text may name a typed address with a token. */
   private redactSetup(result: VaultSetupResult): VaultSetupResult {
     const redact = (text: string | null): string | null => (text === null ? null : this.redactor.redact(text));
-    return { folder: result.folder, repository: redact(result.repository), problem: redact(result.problem) };
+    return {
+      folder: result.folder,
+      repository: redact(result.repository),
+      problem: redact(result.problem),
+      // Paths of the vault, with no secret in them (#1183).
+      ...(result.missingPlaces === undefined ? {} : { missingPlaces: result.missingPlaces }),
+    };
   }
 
   /**

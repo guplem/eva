@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { HookCallbackMatcher, HookEvent } from "@anthropic-ai/claude-agent-sdk";
 import type { FileWall } from "../../shared/engine-port.ts";
 import { wallRefusal, type WallFolders, type WallRefusal } from "../../shared/path-area.ts";
-import { chatTemporaryFolder, shellWallSettings, type SandboxMachine } from "../../shared/shell-wall-settings.ts";
+import { shellWallSettings, type SandboxMachine } from "../../shared/shell-wall-settings.ts";
 
 /** What the agent reads when Eva refuses a path. It names no vault: the chat must not know of one. */
 export const outsideMessage = "This path is outside this chat's folder.";
@@ -80,6 +80,7 @@ export function fileWallHooks(
   wall: FileWall,
   startFolder: string,
   configFolder: string | null,
+  temporaryFolder: string | null = null,
 ): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
   return {
     PreToolUse: [
@@ -88,9 +89,12 @@ export function fileWallHooks(
           (input) => {
             // A relative path starts where the tool runs, which the hook input names.
             const cwd = input.cwd || startFolder;
-            // Claude Code names its saved task output in the chat's temporary folder (#1156).
-            const temporary = chatTemporaryFolder(wall);
-            const open = [...chatDataFolders(configFolder, startFolder), ...(temporary === null ? [] : [temporary])];
+            // Claude Code names its saved task output in the chat's temporary folder (#1156). Only
+            // the folder that Eva checked this turn: a path that she refused could lead anywhere.
+            const open = [
+              ...chatDataFolders(configFolder, startFolder),
+              ...(temporaryFolder === null ? [] : [temporaryFolder]),
+            ];
             if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
             const refusal = refusalOf({ ...wall, open }, cwd, input.tool_name, input.tool_input);
             if (refusal === null) return Promise.resolve({});
@@ -112,6 +116,7 @@ export function fileWallHooks(
 export function fileWallSandbox(
   wall: FileWall,
   machine: SandboxMachine = { runtimeFolder: null, platform: process.platform },
+  temporaryFolder: string | null = null,
 ): Record<string, unknown> {
   return {
     enabled: true,
@@ -121,6 +126,6 @@ export function fileWallSandbox(
     allowUnsandboxedCommands: false,
     // Each Bash call keeps the approval of its permission mode, as before the wall.
     autoAllowBashIfSandboxed: false,
-    ...shellWallSettings(wall, machine),
+    ...shellWallSettings(wall, machine, temporaryFolder),
   };
 }

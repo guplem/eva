@@ -46,28 +46,33 @@ export function chatTemporaryFolder(wall: FileWall): string | null {
 }
 
 /**
- * Makes the chat's temporary folder. Eva makes the root for this user alone. She refuses a root
- * that is a link or that another user owns: its owner could read each chat's files. Null then,
- * and the chat's commands get no temporary folder, but the wall stays. The system removes old
- * files in `/tmp`, so Eva removes none.
+ * Makes the chat's temporary folder, and gives it only when it is safe to open. Eva makes the root
+ * and the folder for this user alone. She refuses a link or a folder of another user at each level:
+ * its owner could read each chat's files, or lead the wall into the vault. Null then, and the
+ * sandbox and the file tools open nothing there. The system removes old files in `/tmp`.
  */
 export function prepareChatTemporaryFolder(wall: FileWall): string | null {
   const folder = chatTemporaryFolder(wall);
   if (folder === null || wall.temporaryRoot === undefined) return null;
   try {
-    try {
-      mkdirSync(wall.temporaryRoot, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    }
-    const root = lstatSync(wall.temporaryRoot);
-    if (!root.isDirectory() || root.uid !== process.getuid?.()) return null;
-    if ((root.mode & 0o777) !== 0o700) chmodSync(wall.temporaryRoot, 0o700);
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
-    return folder;
+    return ownFolder(wall.temporaryRoot) && ownFolder(folder) ? folder : null;
   } catch {
     return null;
   }
+}
+
+/** Makes `folder` if it is missing. True when it is a real folder of this user, with mode 0700. */
+function ownFolder(folder: string): boolean {
+  try {
+    mkdirSync(folder, { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
+  // `lstat` does not follow a link, so a link is no folder here.
+  const stat = lstatSync(folder);
+  if (!stat.isDirectory() || stat.uid !== process.getuid?.()) return false;
+  if ((stat.mode & 0o777) !== 0o700) chmodSync(folder, 0o700);
+  return true;
 }
 
 /** The variables that point each package tool into the chat's cache folder. */
@@ -187,13 +192,20 @@ export interface ShellWallSettings {
   };
 }
 
-/** The network and the folders of a Project chat's shell. */
-export function shellWallSettings(wall: FileWall, machine: SandboxMachine): ShellWallSettings {
+/**
+ * The network and the folders of a Project chat's shell. `temporaryFolder` is the chat's own, as
+ * `prepareChatTemporaryFolder` checked it this turn (#1156). With none, the shell keeps the shared
+ * temporary folder, as before: its commands need one.
+ */
+export function shellWallSettings(
+  wall: FileWall,
+  machine: SandboxMachine,
+  temporaryFolder: string | null = null,
+): ShellWallSettings {
   // macOS filters sockets with no nested sandbox, so only Linux may need the filter off (#760).
   const noFilter = !wall.socketFilter && machine.platform !== "darwin";
   const caches = chatCacheFolder(wall);
-  // With no root of its own, the shell keeps the shared temporary folder, as before #1156.
-  const temporary = chatTemporaryFolder(wall) ?? tmpdir();
+  const temporary = temporaryFolder ?? tmpdir();
   const socketFolders = noFilter
     ? [
         ...userSocketPlaces(machine.runtimeFolder),
@@ -223,7 +235,7 @@ export function shellWallSettings(wall: FileWall, machine: SandboxMachine): Shel
         // The script of the cache variables too, in case Claude Code reads it inside the sandbox. Never writable.
         ...(caches === null ? [] : [caches, `${caches}.sh`]),
         // The chat's own temporary folder, inside the closed root of every chat's folder.
-        ...(wall.temporaryRoot === undefined ? [] : [temporary]),
+        ...(temporaryFolder === null ? [] : [temporaryFolder]),
       ],
       allowWrite: [wall.area, temporary, ...(caches === null ? [] : [caches])],
     },

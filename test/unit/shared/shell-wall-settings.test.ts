@@ -109,23 +109,25 @@ describe("the temporary folder of a chat's shell (#1156)", () => {
 
   test("is the only temporary folder that a command writes, and no other chat reads or writes it", () => {
     const own = chatTemporaryFolder(ownWall) ?? "";
-    const settings = shellWallSettings(ownWall, { runtimeFolder: null, platform: "linux" }).filesystem;
+    const settings = shellWallSettings(ownWall, { runtimeFolder: null, platform: "linux" }, own).filesystem;
     expect(settings.allowWrite).toEqual([wall.area, own]);
     expect(settings.allowWrite).not.toContain(tmpdir());
     expect(settings.allowRead).toContain(own);
     expect(settings.denyRead).toContain(temporaryRoot);
     for (const platform of ["linux", "darwin"] as const) {
-      const others = shellWallSettings(otherTemporaryWall, { runtimeFolder: null, platform }).filesystem;
+      const otherFolder = chatTemporaryFolder(otherTemporaryWall);
+      const others = shellWallSettings(otherTemporaryWall, { runtimeFolder: null, platform }, otherFolder).filesystem;
       expect(others.denyRead).toContain(temporaryRoot);
       expect([...others.allowRead, ...others.allowWrite].some((place) => isInside(place, own))).toBe(false);
     }
   });
 
-  test("a wall with no temporary root keeps the shared temporary folder writable, as before", () => {
-    expect(shellWallSettings(wall, { runtimeFolder: null, platform: "linux" }).filesystem.allowWrite).toEqual([
-      wall.area,
-      tmpdir(),
-    ]);
+  test("with no folder that Eva checked, opens none in the root, and keeps the shared one writable, as before", () => {
+    // A root that Eva refused: its owner could have put a link to the vault there.
+    const settings = shellWallSettings(ownWall, { runtimeFolder: null, platform: "linux" }).filesystem;
+    expect(settings.allowWrite).toEqual([wall.area, tmpdir()]);
+    expect(settings.denyRead).toContain(temporaryRoot);
+    expect([...settings.allowRead, ...settings.allowWrite].some((place) => isInside(temporaryRoot, place))).toBe(false);
   });
 
   test("its root is the user's own folder in /tmp, and none where the sandbox never runs", () => {
@@ -165,5 +167,15 @@ describe.skipIf(process.platform === "win32")("Eva makes the temporary folder of
     symlinkSync(elsewhere, root);
     expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root })).toBeNull();
     expect(prepareChatTemporaryFolder(wall)).toBeNull();
+  });
+
+  test("refuses a chat's folder that is a link, such as one into the vault", () => {
+    folder = mkdtempSync(join(tmpdir(), "eva-chat-temp-test-"));
+    const vault = join(folder, "vault");
+    mkdirSync(vault);
+    const root = join(folder, "eva-root");
+    mkdirSync(root, { mode: 0o700 });
+    symlinkSync(vault, chatTemporaryFolder({ ...wall, temporaryRoot: root }) ?? "");
+    expect(prepareChatTemporaryFolder({ ...wall, temporaryRoot: root })).toBeNull();
   });
 });

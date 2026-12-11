@@ -16,7 +16,7 @@ import { nestedSandboxWorks } from "../src/core/shell-wall.ts";
 import { wrappedCommand } from "../src/engines/pi/pi-shell-wrap.ts";
 import { readTextTolerant } from "../src/shared/files.ts";
 import { systemProcessRunner } from "../src/shared/process-runner.ts";
-import { wallEnvironmentKey, wallTemporaryKey } from "../src/shared/sandboxed-command.ts";
+import { wallEnvironmentKey } from "../src/shared/sandboxed-command.ts";
 import {
   chatTemporaryFolder,
   prepareChatTemporaryFolder,
@@ -101,9 +101,8 @@ const ownTemporary = prepareChatTemporaryFolder(wall);
 writeFileSync(
   wallFile,
   JSON.stringify({
-    ...piShellWallConfig(wall, environment, seccompFile, machine),
+    ...piShellWallConfig(wall, environment, seccompFile, machine, ownTemporary),
     [wallEnvironmentKey]: prepareToolCaches(wall)?.variables,
-    [wallTemporaryKey]: ownTemporary,
   }),
 );
 

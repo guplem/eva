@@ -65,7 +65,7 @@ import { lastAnswerEntryId, writeBranchFile } from "./pi-session-files.ts";
 import { shellWallVariable, shellWrapExtensionSource } from "./pi-shell-wrap-extension.ts";
 import { piShellWallConfig } from "./pi-shell-wall.ts";
 import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
-import { wallEnvironmentKey, wallTemporaryKey } from "../../shared/sandboxed-command.ts";
+import { wallEnvironmentKey } from "../../shared/sandboxed-command.ts";
 
 export interface PiEngineOptions {
   /** The command that starts pi, such as `["pi"]`. */
@@ -251,18 +251,20 @@ export class PiEngine implements EnginePort {
     if (shellSandbox !== undefined && shellWallFile !== null && request.fileWall !== null) {
       try {
         const machine = { runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null, platform: process.platform };
-        const config = piShellWallConfig(request.fileWall, request.environment, shellSandbox.seccompFile, machine);
+        // The chat's own temporary folder, which no other chat opens (#1156). Only the one that Eva checked.
+        const temporary = prepareChatTemporaryFolder(request.fileWall);
+        const config = piShellWallConfig(
+          request.fileWall,
+          request.environment,
+          shellSandbox.seccompFile,
+          machine,
+          temporary,
+        );
         // Only `eva shell-sandbox` gives these to a command: pi and its MCP servers run outside the sandbox (#1149).
         const caches = prepareToolCaches(request.fileWall);
-        // Each command's own temporary folder goes in the chat's, which no other chat opens (#1156).
-        const temporary = prepareChatTemporaryFolder(request.fileWall);
         writeFileAtomic(
           shellWallFile,
-          JSON.stringify({
-            ...config,
-            ...(caches === null ? {} : { [wallEnvironmentKey]: caches.variables }),
-            ...(temporary === null ? {} : { [wallTemporaryKey]: temporary }),
-          }),
+          JSON.stringify(caches === null ? config : { ...config, [wallEnvironmentKey]: caches.variables }),
         );
       } catch (error) {
         // A chat whose wall Eva cannot write must not run its commands with no wall.

@@ -263,12 +263,13 @@ export function buildQueryOptions(
       if (temporary !== null) options.env = { ...options.env, CLAUDE_CODE_TMPDIR: temporary };
       options.settings = {
         ...(typeof options.settings === "object" ? options.settings : {}),
-        sandbox: fileWallSandbox(shellWall, {
-          runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null,
-          platform: process.platform,
-        }),
+        sandbox: fileWallSandbox(
+          shellWall,
+          { runtimeFolder: request.environment["XDG_RUNTIME_DIR"] ?? null, platform: process.platform },
+          temporary,
+        ),
       };
-      options.hooks = fileWallHooks(request.fileWall, request.startFolder, configFolder);
+      options.hooks = fileWallHooks(request.fileWall, request.startFolder, configFolder, temporary);
       // Claude Code puts this script ahead of each Bash command, inside the sandbox. The engine and
       // its MCP servers run outside, so they must not get the variables of a cache that the shell writes (#1149).
       // With no folder, a command's install fails to write a cache and says so. The wall stays.

@@ -15,6 +15,7 @@ import { userspaceFolders } from "../../../../src/core/remote-access/tailscale.t
 import { engineFolders, homePaths, type HomePaths } from "../../../../src/core/settings/home.ts";
 import { buildQueryOptions } from "../../../../src/engines/claude-code/claude-code-adapter.ts";
 import type { FileWall, TurnRequest } from "../../../../src/shared/engine-port.ts";
+import { isInside } from "../../../../src/shared/path-area.ts";
 import { defaultOutwardActionLevels } from "../../../../src/shared/outward-actions.ts";
 
 let home: string;
@@ -210,7 +211,7 @@ describe("the sandbox of a Claude Code Project chat stays the same (#759)", () =
     );
   });
 
-  test("Claude Code keeps its own temporary folder, and each command's, in the chat's own (#1156)", () => {
+  test("Claude Code gets the chat's own temporary folder, which no other chat's sandbox opens (#1156)", () => {
     const env = optionsOf(cloneWall(true)).env ?? {};
     const own = temporaryOf(clone);
     expect(env["CLAUDE_CODE_TMPDIR"]).toBe(own ?? undefined);
@@ -224,7 +225,7 @@ describe("the sandbox of a Claude Code Project chat stays the same (#759)", () =
     expect(otherSandbox.filesystem.denyRead).toContain(temporaryRoot() ?? "");
     expect(otherSandbox.filesystem.allowWrite).toContain(temporaryOf(other) ?? "");
     const opened = [...otherSandbox.filesystem.allowRead, ...otherSandbox.filesystem.allowWrite];
-    expect(opened.some((place) => own.startsWith(place))).toBe(false);
+    expect(opened.some((place) => isInside(place, own))).toBe(false);
   });
 
   test("the package caches move to the chat's own folder, and only its shell commands get them (#1149)", () => {

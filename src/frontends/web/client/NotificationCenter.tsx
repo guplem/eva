@@ -209,7 +209,7 @@ function ProblemsTab(
 function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem; readonly now: Date }): ReactElement {
   const { problem, now } = props;
   const action = problemAction(problem.key, props.syncStatus);
-  const second = problem.hidden === true ? null : secondProblemAction(problem.key);
+  const second = problem.hidden ? null : secondProblemAction(problem.key);
   const help = helpOfProblem(problem.key);
   const setAside = problem.hidden;
   // An older Eva sends no start time.

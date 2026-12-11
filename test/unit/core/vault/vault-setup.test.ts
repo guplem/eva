@@ -98,17 +98,9 @@ describe("VaultSetup", () => {
     const result = await setup().clone(sandbox.remote);
     const folder = join(paths.root, "vault");
     expect(result).toMatchObject({ folder, repository: sandbox.remote, problem: null });
-    // The seed holds only AGENTS.md: no Eva set it up, so it lacks every place (#1183).
-    expect(result.missingPlaces?.map((place) => place.path)).toEqual([
-      ".eva/",
-      "Projects/",
-      "Life/About me.md",
-      "Life/Cases/",
-      "Life/People/",
-      "Life/Inventory/",
-      "Life/Pets/",
-      "Life/Periods/",
-    ]);
+    // The seed holds only AGENTS.md: no Eva set it up, so it lacks the fixed places (#1183). With no
+    // structure record it reads as version 2, and its upgrade brings the Life folders.
+    expect(result.missingPlaces?.map((place) => place.path)).toEqual([".eva/", "Projects/", "Life/About me.md"]);
     expect(readFileSync(join(folder, "AGENTS.md"), "utf8")).toContain("# Vault");
     expect(loadConfig(paths).vaultPath).toBe(folder);
   });

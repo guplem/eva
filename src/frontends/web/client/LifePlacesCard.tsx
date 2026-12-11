@@ -13,6 +13,7 @@ import {
 } from "../../../shared/life-places.ts";
 import { describeVaultPlaces, type MissingVaultPlace } from "../../../shared/vault-places.ts";
 import { api } from "./api.ts";
+import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Card, errorText, type SettingsContext } from "./SettingsParts.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
@@ -45,8 +46,9 @@ export function LifePlacesCard({ context }: { readonly context: SettingsContext 
     return context.saveNow({ lifePlaces: cleaned });
   };
   useLeaveGuard(changed, save);
-  // Read again after each save: another location can complete the vault (#1183).
-  const missing = useMissingPlaces(saved);
+  // Read again after each save, and when the warning opens or closes, such as after a sync (#1183).
+  const warned = context.status?.problemDetails.some((detail) => detail.key === "vault_places") ?? false;
+  const missing = useMissingPlaces(saved, warned);
 
   return (
     <Card
@@ -82,7 +84,10 @@ export function LifePlacesCard({ context }: { readonly context: SettingsContext 
 }
 
 /** The essential places that the vault lacks now, read again when the saved places change. */
-function useMissingPlaces(saved: LifePlaces): {
+function useMissingPlaces(
+  saved: LifePlaces,
+  warned: boolean,
+): {
   readonly places: readonly MissingVaultPlace[];
   readonly set: (places: readonly MissingVaultPlace[]) => void;
 } {
@@ -99,7 +104,7 @@ function useMissingPlaces(saved: LifePlaces): {
     return () => {
       current = false;
     };
-  }, [saved]);
+  }, [saved, warned]);
   return { places, set: setPlaces };
 }
 
@@ -136,9 +141,10 @@ function MissingPlaces({
         their pages stay empty without them. Create them, or type another location below for a Life folder or the About
         me note.
       </p>
-      <button className="primary" disabled={busy} onClick={() => void create()}>
-        Create them
+      <button className="primary" disabled={busy} aria-busy={busy} onClick={() => void create()}>
+        {busy && <ButtonSpinner />} Create them
       </button>
+      {busy && <ProgressBar label="Eva creates the places and saves the vault." />}
     </div>
   );
 }

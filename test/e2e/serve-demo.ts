@@ -41,6 +41,9 @@ const appRemote = createGitSandbox();
 const githubAppUrl = "https://github.com/example-owner/example-app";
 const githubAppRemote = createGitSandbox();
 sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
+// A demo vault has every place that Eva needs, so no page shows the missing places warning (#1183).
+// The note has no name, so the greeting stays as the captures show it. EVA_DEMO_MISSING_PLACES=1 leaves it out, to capture the warning.
+if (process.env["EVA_DEMO_MISSING_PLACES"] !== "1") sandbox.write(vault, "Life/About me.md", "# About me\n");
 sandbox.write(
   vault,
   "Projects/2025-03-02-1015-example-app/AGENTS.md",

@@ -10,6 +10,7 @@ import {
   splitFrontMatter,
   vaultPathLabel,
   vaultPathOf,
+  viewAddressOf,
 } from "../../../../../src/frontends/web/client/file-paths.ts";
 
 describe("fileAddressOf and filePathOf", () => {
@@ -173,5 +174,11 @@ describe("vaultPathLabel", () => {
     expect(vaultPathLabel(" Notes/a.md#Plan ")).toBe("a.md#Plan");
     expect(vaultPathLabel("Notes/a.md:12:4")).toBe("a.md:12:4");
     expect(vaultPathLabel("Notes/C# tips.md")).toBe("C# tips.md");
+  });
+});
+
+describe("viewAddressOf (#1371)", () => {
+  test("a file opens at /vault/, with each part encoded", () => {
+    expect(viewAddressOf(".eva/pages/money lasts#1.html")).toBe("/vault/.eva/pages/money%20lasts%231.html");
   });
 });

@@ -10,6 +10,11 @@ export function fileAddressOf(path: string): string {
   return `${filesPrefix}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/** The address where the browser shows the file as it is, for "Open in a new tab" (#1371). */
+export function viewAddressOf(path: string): string {
+  return `/vault/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 /**
  * The path that the address names, or null for an address of another page. A `.` or `..` part
  * folds away, so the crumbs and the child links name the folder that the core lists.

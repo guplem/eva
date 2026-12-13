@@ -3,7 +3,7 @@
  * open file and the ⋯ menu of an open folder show the same items, in the same sections. Only the
  * open file adds its own items, such as the View section.
  */
-import { fullPathOf } from "./file-paths.ts";
+import { fullPathOf, viewAddressOf } from "./file-paths.ts";
 import type { MenuItem } from "./Menu.tsx";
 
 /** The sections of the menu, in their order. */
@@ -31,6 +31,9 @@ export interface EntryActions {
   readonly duplicate: (path: string) => void;
   readonly remove: (path: string, name: string, folder: boolean) => void;
   readonly copy: (text: string) => void;
+  /** Copies the whole URL of an address of Eva, such as `/vault/notes.md`. */
+  readonly copyUrl: (address: string) => void;
+  readonly openTab: (address: string) => void;
   readonly download: (path: string, folder: boolean) => void;
   readonly encrypt: (path: string, name: string) => void;
   readonly favorite: (path: string, on: boolean) => void;
@@ -89,7 +92,19 @@ export function entryMenuItems(entry: EntryFacts, actions: EntryActions, open: O
         onChoose: () => actions.copy(fullPathOf(vaultFolder, path)),
       }),
     );
+  // The browser shows a file as it is (#1371). The core refuses a file that it does not download, so the menu does not offer it.
+  const viewable = kind === "file" && entry.downloadable !== false;
+  if (viewable)
+    items.push(item("Copy", { label: "Copy URL", icon: "link", onChoose: () => actions.copyUrl(viewAddressOf(path)) }));
   items.push(...(open.view ?? []).map((view) => ({ ...view, group: "View" })));
+  if (viewable)
+    items.push(
+      item("Share", {
+        label: "Open in a new tab",
+        icon: "external",
+        onChoose: () => actions.openTab(viewAddressOf(path)),
+      }),
+    );
   // An encrypted file downloads only from its own bar, with this tab's unlock.
   if ((plain && entry.downloadable !== false) || open.download !== undefined)
     items.push(

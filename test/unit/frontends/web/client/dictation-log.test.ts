@@ -38,6 +38,34 @@ describe("dictation log", () => {
     expect(log.lines().map((line) => line.kind)).toEqual(["b", "c"]);
     expect(log.dropped()).toBe(1);
     expect(log.lines()[1]?.seq).toBe(3);
+    log.add("d", {});
+    expect(log.dropped()).toBe(2);
+  });
+
+  test("a full log still tells the card of each new line: its count stays, but its version moves", () => {
+    const log = createDictationLog(clock().now, 1);
+    log.add("a", {});
+    const before = { count: log.count(), version: log.version() };
+    log.add("b", {});
+    expect(log.count()).toBe(before.count);
+    expect(log.version()).not.toBe(before.version);
+  });
+
+  test("a limit below one line keeps one line", () => {
+    const log = createDictationLog(clock().now, 0);
+    log.add("a", {});
+    log.add("b", {});
+    expect(log.lines().map((line) => line.kind)).toEqual(["b"]);
+  });
+
+  test("a cleared log forgets the dropped lines, and goes on with the next number", () => {
+    const log = createDictationLog(clock().now, 1);
+    log.add("a", {});
+    log.add("b", {});
+    log.clear();
+    log.add("c", {});
+    expect(log.dropped()).toBe(0);
+    expect(log.lines()[0]?.seq).toBe(3);
   });
 
   test("a listener hears each change, until it leaves", () => {
@@ -63,6 +91,12 @@ describe("dictation log", () => {
     expect(logSummary(log.lines())).toEqual({ modelCalls: 3, middleCallMs: 300, worstCallMs: 900, worstStopMs: 420 });
   });
 
+  test("with an even count of calls, the middle is the upper one of the two", () => {
+    const log = createDictationLog(clock().now);
+    for (const wallMs of [100, 200, 300, 400]) log.add("model-call", { wallMs });
+    expect(logSummary(log.lines()).middleCallMs).toBe(300);
+  });
+
   test("the summary of an empty log has no times", () => {
     expect(logSummary([])).toEqual({ modelCalls: 0, middleCallMs: null, worstCallMs: null, worstStopMs: null });
   });
@@ -80,6 +114,7 @@ describe("dictation log", () => {
   });
 
   test("the file name holds the date and the time, with no character that a phone refuses", () => {
-    expect(logFileName(new Date("2026-12-13T19:07:05Z"))).toBe("eva-dictation-log-2026-12-13T19-07-05Z.json");
+    expect(logFileName(new Date("2026-12-13T19:07:05Z"), "json")).toBe("eva-dictation-log-2026-12-13T19-07-05Z.json");
+    expect(logFileName(new Date("2026-12-13T19:07:05Z"), "txt")).toBe("eva-dictation-log-2026-12-13T19-07-05Z.txt");
   });
 });

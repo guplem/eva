@@ -46,9 +46,9 @@ export interface DictationEngine {
   readonly load: (onProgress: (share: number | null) => void) => Promise<void>;
   /** Opens the microphone. Call it from a tap, or a phone keeps the sound off. */
   readonly start: (language: string | null, onText: (text: LiveText) => void) => Promise<void>;
-  /** Turns the microphone off, and waits for the last sentence. */
+  /** Turns the microphone off, and waits for the last sentence, for a bounded time. */
   readonly stop: () => Promise<void>;
-  /** Removes the model from the browser's storage. */
+  /** Removes the model from the browser's storage. A loaded copy stays in the memory until the page closes. */
   readonly deleteModel: () => Promise<void>;
 }
 
@@ -145,6 +145,8 @@ function gpuOf(from: Navigator): Gpu | null {
 const usualModelBytes = 290_000_000;
 /** The page counts as stopped when a timer of 100 ms comes this late. */
 const pageStopMs = 250;
+/** The last sentence of a stop. A lost graphics chip or a failed call never answers, and the card must not wait forever. */
+const stopWaitMs = 30_000;
 const round = (value: number): number => Math.round(value);
 
 interface Loaded {
@@ -249,7 +251,7 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
     start: async (language, onText) => {
       if (loaded === null) throw new Error("Load the model first.");
       if (session !== null) return;
-      log.add("start", { language });
+      log.add("start", { language, ...(await startFacts()) });
       const started = new loaded.live.LiveSession(measured(loaded.transcriber), {
         language,
         onUpdate: (update) => {
@@ -258,6 +260,7 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
           log.add("text", {
             fixedSentences: update.finals.length,
             fixedChars: fixed.length,
+            lastFixed: update.finals.at(-1)?.text ?? null,
             open: update.tentative,
             latencyMs: update.latencyMs === undefined ? null : round(update.latencyMs),
           });
@@ -274,6 +277,11 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
         await started.stop().catch(() => undefined);
         throw caught;
       }
+      // A stop or a leave during the microphone question found no microphone to turn off. It is open now.
+      if (session !== started) {
+        await started.stop().catch(() => undefined);
+        return;
+      }
       watch = watchPage(log, started);
     },
     stop: async () => {
@@ -282,8 +290,12 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
       session = null;
       watch?.();
       watch = null;
-      await stopped.stop();
-      log.add("stop", stopped.debug());
+      // The microphone is off as soon as this call starts. Only the last sentence can take time.
+      const ended = await Promise.race([
+        stopped.stop().then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), stopWaitMs)),
+      ]);
+      log.add("stop", { ...stopped.debug(), lastSentenceCame: ended });
     },
     deleteModel: async () => {
       // The store module imports nothing, so it loads alone, with no model in the memory.
@@ -293,7 +305,7 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
       const address = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
       const store = (await import(address)) as ModelStoreModule;
       await store.deleteStoredModel(modelBase);
-      loaded = null;
+      // The engine has no way to free a loaded model. A second load would hold two models on the graphics chip.
       log.add("model-deleted", {});
     },
   };
@@ -313,9 +325,64 @@ function watchPage(log: DictationLog, session: LiveSession): () => void {
     if (late >= pageStopMs) log.add("page-stop", { ms: round(late) });
   }, 100);
   const state = setInterval(() => log.add("live-state", session.debug()), 1_000);
+  // A hidden page gets slow timers and can lose the microphone. The log must show that these stops are not the model's.
+  const screen = keepScreenOn(log);
+  const onVisibility = (): void => {
+    log.add("visibility", { state: document.visibilityState });
+    if (document.visibilityState === "visible") screen.again();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
   return () => {
     clearInterval(stops);
     clearInterval(state);
+    document.removeEventListener("visibilitychange", onVisibility);
+    screen.release();
+  };
+}
+
+interface ScreenLock {
+  readonly release: () => Promise<void>;
+}
+
+/** Asks the browser to keep the screen on during a test. The browser drops the lock when the page hides. */
+function keepScreenOn(log: DictationLog): { readonly again: () => void; readonly release: () => void } {
+  // An old browser has no `wakeLock` at all, whatever the types say.
+  const locks = "wakeLock" in navigator ? navigator.wakeLock : null;
+  let lock: ScreenLock | null = null;
+  let released = false;
+  const again = (): void => {
+    if (locks === null || released) return;
+    locks.request("screen").then(
+      (taken) => {
+        lock = taken;
+        if (released) void taken.release();
+      },
+      (caught: unknown) => log.add("screen-lock-refused", { message: messageOf(caught) }),
+    );
+  };
+  again();
+  return {
+    again,
+    release: () => {
+      released = true;
+      void lock?.release();
+    },
+  };
+}
+
+interface Battery {
+  readonly level: number;
+  readonly charging: boolean;
+}
+
+/** The state at the start of a test. A hot or a saving phone is slower, and the battery is the only sign of it. */
+async function startFacts(): Promise<Record<string, unknown>> {
+  const device = navigator as Navigator & { readonly getBattery?: () => Promise<Battery> };
+  const battery = (await device.getBattery?.().catch(() => null)) ?? null;
+  return {
+    visibility: document.visibilityState,
+    batteryPercent: battery === null ? null : round(battery.level * 100),
+    charging: battery?.charging ?? null,
   };
 }
 

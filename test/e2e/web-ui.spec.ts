@@ -4833,8 +4833,9 @@ test("Settings: Development shows the dictation experiment, with an empty log (#
   await openSettings(page, "Development");
   const card = page.getByRole("region", { name: "Dictation experiment" });
   await expect(card.getByRole("button", { name: "Load the model" })).toBeVisible();
-  await expect(card.getByRole("combobox", { name: "Language" })).toContainText("Find the language");
-  await expect(card.getByRole("status").last()).toContainText("0 log lines. No model call yet.");
+  await expect(card.getByRole("combobox", { name: "Language" })).toHaveValue("");
+  await expect(card.getByRole("combobox", { name: "Language" }).getByRole("option")).toHaveCount(15);
+  await expect(card.getByText("0 log lines. No model call yet.")).toBeVisible();
   // Nothing to save yet: the button only looks off, so a press can still tell the person.
   await expect(card.getByRole("button", { name: "Download the log" })).toHaveAttribute("aria-disabled", "true");
 });

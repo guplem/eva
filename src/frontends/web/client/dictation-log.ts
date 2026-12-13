@@ -15,6 +15,8 @@ export interface DictationLog {
   readonly add: (kind: string, data: Readonly<Record<string, unknown>>) => void;
   readonly lines: () => readonly DictationLogLine[];
   readonly count: () => number;
+  /** A number that moves with each change. A full log keeps its count, so the card follows this. */
+  readonly version: () => number;
   /** The lines that a full log dropped. */
   readonly dropped: () => number;
   readonly clear: () => void;
@@ -26,26 +28,30 @@ export interface DictationLog {
 const usualLimit = 20_000;
 
 export function createDictationLog(now: () => number, limit = usualLimit): DictationLog {
+  const most = Math.max(1, limit);
   const startedAt = now();
   const listeners = new Set<() => void>();
   let lines: DictationLogLine[] = [];
   let nextSeq = 1;
   let dropped = 0;
+  let version = 0;
   const tell = (): void => {
+    version += 1;
     for (const listener of listeners) listener();
   };
   return {
     add: (kind, data) => {
       lines.push({ seq: nextSeq, atMs: Math.round(now() - startedAt), kind, data });
       nextSeq += 1;
-      if (lines.length > limit) {
-        dropped += lines.length - limit;
-        lines = lines.slice(-limit);
+      if (lines.length > most) {
+        dropped += lines.length - most;
+        lines = lines.slice(-most);
       }
       tell();
     },
     lines: () => lines,
     count: () => lines.length,
+    version: () => version,
     dropped: () => dropped,
     clear: () => {
       lines = [];
@@ -61,7 +67,7 @@ export function createDictationLog(now: () => number, limit = usualLimit): Dicta
 
 export interface DictationLogSummary {
   readonly modelCalls: number;
-  /** The median time of a model call, which one slow call does not move. */
+  /** The middle time of the model calls, which one slow call does not move. Of two middle calls, the slower. */
   readonly middleCallMs: number | null;
   readonly worstCallMs: number | null;
   /** The longest time that the page could not react. */
@@ -93,9 +99,9 @@ export function logText(log: DictationLog, facts: Readonly<Record<string, unknow
 }
 
 /** A colon in a file name fails on some phones. */
-export function logFileName(at: Date): string {
+export function logFileName(at: Date, extension: "json" | "txt"): string {
   return `eva-dictation-log-${at
     .toISOString()
     .replace(/\.\d+Z$/, "Z")
-    .replaceAll(":", "-")}.json`;
+    .replaceAll(":", "-")}.${extension}`;
 }

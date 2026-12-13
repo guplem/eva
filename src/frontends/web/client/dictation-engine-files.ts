@@ -56,8 +56,10 @@ export const runtimeWasm: EngineFile = {
 };
 
 /**
- * The small data files that the engine reads by itself, with no check of its own. Eva checks them before the
- * engine loads. The large weights have no check: they are data for the runtime, from a fixed commit.
+ * The small data files that the engine reads by itself, with no check of its own. Eva reads and checks them
+ * once before the engine loads: a changed file then stops the load. The engine reads them again by itself, so
+ * this is no guard against a host that answers two reads differently. They are data, never code. The large
+ * weights have no check: they are data for the runtime, from a fixed commit.
  */
 export const engineData: readonly EngineFile[] = [
   {
@@ -118,6 +120,9 @@ export function rewrittenImports(
   moduleUrls: ReadonlyMap<string, string>,
   runtimeUrl: string,
 ): string {
+  if (/\b(from|import)\s*'/.test(text)) {
+    throw new Error(`The module ${name} has an import in single quotes, which the rewrite does not read.`);
+  }
   if (/\bimport\s*\(/.test(text)) {
     throw new Error(`The module ${name} has a dynamic import(, which Eva cannot check.`);
   }

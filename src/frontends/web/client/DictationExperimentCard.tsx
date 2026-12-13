@@ -42,7 +42,12 @@ export function DictationExperimentCard(): ReactElement {
   const [blocker, setBlocker] = useState<string | null>(null);
   const [language, setLanguage] = useState("");
   const [text, setText] = useState<LiveText>(noText);
-  const lineCount = useSyncExternalStore(log.listen, log.count);
+  // A full log keeps its count, so the card follows the version of the log.
+  useSyncExternalStore(log.listen, log.version);
+  const lineCount = log.count();
+  const [note, setNote] = useState<string | null>(null);
+  /** Read once, so an export needs no wait: a phone gives the share sheet only right after the tap. */
+  const facts = useRef<Record<string, unknown>>({});
   const showError = useShowError();
   const isHere = useRef(true);
 
@@ -50,6 +55,9 @@ export function DictationExperimentCard(): ReactElement {
     isHere.current = true;
     void dictationBlocker().then((reason) => {
       if (isHere.current) setBlocker(reason);
+    });
+    void deviceFacts().then((read) => {
+      facts.current = read;
     });
     // The microphone light must go off when the person leaves the page.
     return () => {
@@ -103,21 +111,30 @@ export function DictationExperimentCard(): ReactElement {
     if (phase !== "idle" && phase !== "ready") return;
     try {
       await engine.deleteModel();
-      modelIsLoaded = false;
-      if (isHere.current) setPhase("idle");
+      if (!isHere.current) return;
+      setNote(
+        phase === "ready"
+          ? "The model left the storage of this browser. The loaded copy works until you close or reload the page."
+          : "The model left the storage of this browser.",
+      );
     } catch (caught) {
       showError(caught);
     }
   };
 
-  const fileText = async (): Promise<string> => logText(log, await deviceFacts());
-  const download = async (): Promise<void> => {
-    saveBlob(logFileName(new Date()), new Blob([await fileText()], { type: "application/json" }));
+  const fileText = (): string => logText(log, facts.current);
+  const download = (): void => {
+    saveBlob(logFileName(new Date(), "json"), new Blob([fileText()], { type: "application/json" }));
   };
+  // A phone shares only some kinds of file. Plain text is one of them, and a JSON file may not be.
+  const sharedFile = (text: string): File => new File([text], logFileName(new Date(), "txt"), { type: "text/plain" });
   // `navigator.share` exists only where the system has a share sheet, such as on a phone.
-  const canShare = typeof navigator.share === "function";
+  const canShare =
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [sharedFile("")] });
   const shareLog = async (): Promise<void> => {
-    const file = new File([await fileText()], logFileName(new Date()), { type: "application/json" });
+    const file = sharedFile(fileText());
     try {
       await navigator.share({ files: [file], title: "Eva dictation log" });
     } catch (caught) {
@@ -194,9 +211,11 @@ export function DictationExperimentCard(): ReactElement {
       </div>
       <div role="status" className="field-hint">
         {String(lineCount)} log lines. {summaryWords(summary)}
+        {log.dropped() > 0 ? ` The log is full: it dropped its ${String(log.dropped())} oldest lines.` : ""}
       </div>
+      {note !== null && <div role="status">{note}</div>}
       <div className="button-row">
-        <button aria-disabled={lineCount === 0} onClick={() => (lineCount === 0 ? undefined : void download())}>
+        <button aria-disabled={lineCount === 0} onClick={() => (lineCount === 0 ? undefined : download())}>
           <Icon name="download" />
           Download the log
         </button>
@@ -206,14 +225,15 @@ export function DictationExperimentCard(): ReactElement {
             Share the log
           </button>
         )}
-        <CopyButton text={() => logText(log, {})} name="Copy the log" />
+        <CopyButton text={fileText} name="Copy the log" />
         <button className="ghost" aria-disabled={lineCount === 0} onClick={log.clear}>
           Clear the log
         </button>
       </div>
       <div className="field-hint">
         The log holds the times of each step and the text that the model heard. It holds no audio. Read it before you
-        share it. The engine is Earshot, by Robert Wittams, under the Apache 2.0 licence.
+        share it. Keep the screen on and this page in view during a test. The engine is Earshot, by Robert Wittams,
+        under the Apache 2.0 licence.
       </div>
     </Card>
   );

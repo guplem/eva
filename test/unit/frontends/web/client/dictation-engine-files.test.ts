@@ -55,6 +55,13 @@ describe("dictation engine files", () => {
     );
   });
 
+  test("an import in single quotes stops the load, because the rewrite reads double quotes only", () => {
+    expect(() => rewrittenImports("asr", "import { a } from './features.js';", new Map(), "blob:runtime")).toThrow(
+      "single quotes",
+    );
+    expect(() => rewrittenImports("asr", "import'./features.js';", new Map(), "blob:runtime")).toThrow("single quotes");
+  });
+
   test("a dynamic import stops the load, because no check covers it", () => {
     expect(() =>
       rewrittenImports("asr", 'const m = await import("./features.js");', new Map(), "blob:runtime"),

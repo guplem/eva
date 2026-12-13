@@ -1309,7 +1309,7 @@ export class SessionManager {
   }
 
   /** Front ends see an expired question as denied; only the asker learns that it expired. */
-  private resolveApproval(requestId: string, outcome: ApprovalOutcome): void {
+  private resolveApproval(requestId: string, outcome: ApprovalOutcome, stopped = false): void {
     const pending = this.approvals.get(requestId);
     if (pending === undefined) return;
     this.approvals.delete(requestId);
@@ -1321,6 +1321,7 @@ export class SessionManager {
       answer: answered ? "allow" : outcome === "expired" ? "deny" : outcome,
       // Nobody answered: the time ran out, or the turn stopped.
       timedOut: outcome === "expired",
+      ...(stopped ? { stopped: true } : {}),
       ...(answered ? { answers: outcome.answers } : {}),
     });
   }
@@ -1357,9 +1358,10 @@ export class SessionManager {
     this.turnMessages.delete(sessionId);
   }
 
-  private expireApprovals(sessionId: string): void {
+  /** `stopped`: the person stopped the turn, so a front end says so instead of "timed out". */
+  private expireApprovals(sessionId: string, stopped = false): void {
     for (const [requestId, pending] of this.approvals) {
-      if (pending.question.sessionId === sessionId) this.resolveApproval(requestId, "expired");
+      if (pending.question.sessionId === sessionId) this.resolveApproval(requestId, "expired", stopped);
     }
   }
 
@@ -1530,7 +1532,7 @@ export class SessionManager {
     };
     // A stopped turn waits for no answer any more, so its open questions end now.
     controller.signal.addEventListener("abort", () => {
-      this.expireApprovals(sessionId);
+      this.expireApprovals(sessionId, runtime.stopped);
     });
     let clock: TurnClock | undefined;
     // An object, as only the timer callback sets it.

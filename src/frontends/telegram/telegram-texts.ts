@@ -12,10 +12,28 @@ const answerRoom = 40;
  * so the command gets shorter: the explanation and the answer line always fit.
  */
 export function withExplanation(requestText: string, explanation: string): string {
-  const tail = `\n\nWhat it does:\n${explanation}`.slice(0, messageLimit - answerRoom - 200);
-  const room = messageLimit - answerRoom - tail.length;
-  const head = requestText.length > room ? `${requestText.slice(0, room - 1)}…` : requestText;
-  return head + tail;
+  const tail = cutText(`\n\nWhat it does:\n${explanation}`, messageLimit - answerRoom - 200, "");
+  return cutText(requestText, messageLimit - answerRoom - tail.length) + tail;
+}
+
+/**
+ * The first text of a permission request. A long command gets shorter at once, so the answer line
+ * that the close adds always fits: a cut answer line leaves Allow and Deny on the phone.
+ */
+export function requestText(toolName: string, where: string, summary: string): string {
+  return cutText(`Eva wants to run ${toolName}${where}: ${summary}`, messageLimit - answerRoom);
+}
+
+/**
+ * The text cut to at most `limit` UTF-16 units, with the mark at its end. A cut never splits a
+ * surrogate pair: Telegram refuses a lone half.
+ */
+export function cutText(text: string, limit: number, mark = "…"): string {
+  if (text.length <= limit) return text;
+  let end = limit - mark.length;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end) + mark;
 }
 
 /** At most this many projects in one /projects answer: a longer list is hard to read on a phone. */
@@ -39,6 +57,7 @@ export function fitProjects(projects: Parameters<typeof describeProjectLines>[0]
 
 export function approvalAnswerText(event: Extract<SessionEvent, { kind: "approval_resolved" }>): string {
   if (event.answer === "allow") return "Allowed";
+  if (event.stopped === true) return "Stopped";
   return event.timedOut ? "Denied (timed out)" : "Denied";
 }
 

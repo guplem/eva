@@ -5,7 +5,9 @@
 import type { Eva } from "../../core/eva.ts";
 import type { ApprovalQuestion, QuestionAnswer, QuestionAnswers, SessionEvent } from "../../shared/events.ts";
 import { answerText, pickOption } from "../../shared/questions.ts";
+import { editCard, removeButtons } from "./telegram-cards.ts";
 import { telegramMessageLimit, type TelegramSender } from "./telegram-sender.ts";
+import { cutText } from "./telegram-texts.ts";
 
 /** A button shows a short label. Telegram cuts a longer one itself, with no sign. */
 const buttonLabelLimit = 60;
@@ -38,18 +40,26 @@ export class TelegramQuestions {
     this.forms = new Map();
   }
 
-  /** Sends the first question of an approval with questions. */
+  /**
+   * Sends the current question of an approval with questions. A form that the bot knows already
+   * moves to the new message with its answers so far, and its old message loses the buttons.
+   * False when Telegram did not take the message.
+   */
   async show(
     chatId: number,
     topicId: number | null,
-    event: Extract<SessionEvent, { kind: "approval_needed" }>,
+    event: Pick<Extract<SessionEvent, { kind: "approval_needed" }>, "requestId" | "questions">,
     chatTitle: string | null,
-  ): Promise<void> {
-    const questions = event.questions ?? [];
+  ): Promise<boolean> {
+    const known = this.forms.get(event.requestId);
     const where = chatTitle === null ? "" : ` (in “${chatTitle}”)`;
-    const form = { where, questions, answers: [], picked: [] };
-    const messageId = await this.sender.send(chatId, topicId, questionText(form), keyboard(event.requestId, form));
-    if (messageId !== null) this.forms.set(event.requestId, { ...form, chatId, messageId });
+    const form = known ?? { where, questions: event.questions ?? [], answers: [], picked: [] };
+    const text = cutText(questionText(form), telegramMessageLimit);
+    const messageId = await this.sender.send(chatId, topicId, text, keyboard(event.requestId, form));
+    if (messageId === null) return false;
+    if (known !== undefined) await removeButtons(this.sender, known.chatId, known.messageId);
+    this.forms.set(event.requestId, { ...form, chatId, messageId });
+    return true;
   }
 
   /** True when this request is a question message of this bot. */
@@ -114,14 +124,16 @@ export class TelegramQuestions {
     const head = `Eva asked${form.where}:`;
     const end =
       event.answers === undefined
-        ? event.timedOut
-          ? "Not answered in time"
-          : "Skipped"
+        ? event.stopped === true
+          ? "Stopped"
+          : event.timedOut
+            ? "Not answered in time"
+            : "Skipped"
         : `Answered:\n${answerLines(form.questions, event.answers)}`;
-    await this.sender.quietCall("editMessageText", {
+    await editCard(this.sender, "editMessageText", {
       chat_id: form.chatId,
       message_id: form.messageId,
-      text: `${head}\n\n${end}`.slice(0, telegramMessageLimit),
+      text: cutText(`${head}\n\n${end}`, telegramMessageLimit),
     });
   }
 
@@ -137,10 +149,10 @@ export class TelegramQuestions {
   }
 
   private async edit(requestId: string, form: QuestionForm): Promise<void> {
-    await this.sender.quietCall("editMessageText", {
+    await editCard(this.sender, "editMessageText", {
       chat_id: form.chatId,
       message_id: form.messageId,
-      text: questionText(form).slice(0, telegramMessageLimit),
+      text: cutText(questionText(form), telegramMessageLimit),
       reply_markup: keyboard(requestId, form),
     });
   }

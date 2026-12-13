@@ -164,6 +164,37 @@ export class FakeTelegram {
     });
   }
 
+  // Incoming message shapes (#1382, group 3).
+
+  /** An album: one update per photo with the same media_group_id. Only the first photo holds the caption. */
+  sendAlbum(chatId: number, photos: readonly Uint8Array<ArrayBuffer>[], caption?: string): void {
+    const groupId = `album-${String(this.nextUpdateId)}`;
+    for (const [index, bytes] of photos.entries()) {
+      const fileId = `photo-${String(this.nextUpdateId)}`;
+      this.files.set(`${fileId}.bin`, bytes);
+      this.sendMessageWith(chatId, {
+        media_group_id: groupId,
+        photo: [
+          { file_id: fileId, file_unique_id: `large-${fileId}`, width: 1280, height: 853, file_size: bytes.length },
+        ],
+        ...(index === 0 && caption !== undefined ? { caption } : {}),
+      });
+    }
+  }
+
+  /** A press on a button whose message Telegram no longer gives: an InaccessibleMessage, with date 0 and no topic. */
+  pressOldButton(chatId: number, data: string): void {
+    this.updates.push({
+      update_id: this.nextUpdateId++,
+      callback_query: {
+        id: `callback-${String(this.nextUpdateId)}`,
+        from: { id: chatId },
+        data,
+        message: { message_id: 1, chat: { id: chatId, type: "private" }, date: 0 },
+      },
+    });
+  }
+
   /** The next `times` calls of a method fail; a 429 can carry Telegram's `retry_after`. */
   failNext(
     method: string,

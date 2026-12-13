@@ -40,7 +40,19 @@ export interface TelegramMessage {
   readonly message_thread_id?: number;
   readonly is_topic_message?: boolean;
   /** The message that this one replies to, such as a question of the model. */
-  readonly reply_to_message?: { readonly message_id: number };
+  readonly reply_to_message?: {
+    readonly message_id: number;
+    readonly text?: string;
+    readonly caption?: string;
+    /** Set on the first message of a topic, which Telegram gives as the reply of each message in it. */
+    readonly forum_topic_created?: unknown;
+  };
+  /** The part of the replied message that the person selected. */
+  readonly quote?: { readonly text: string };
+  /** Set on a message that the person forwarded from somewhere else. */
+  readonly forward_origin?: unknown;
+  /** The same for each photo or file of one album. */
+  readonly media_group_id?: string;
 }
 
 export interface TelegramUpdate {

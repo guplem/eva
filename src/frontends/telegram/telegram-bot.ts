@@ -41,6 +41,14 @@ import {
   type TelegramMessage,
   type TelegramUpdate,
 } from "./telegram-messages.ts";
+import {
+  AlbumGatherer,
+  parseText,
+  replyContextOf,
+  TopicQueue,
+  unknownCommandText,
+  withContext,
+} from "./telegram-incoming.ts";
 import { PollHealth, sleepUntilAborted, type TelegramPollState } from "./telegram-poll.ts";
 import {
   isTopicNotModified,
@@ -111,6 +119,11 @@ interface UsageLine {
 const confirmAttempts = 3;
 
 const deviceExpiredText = "This request expired.";
+const oldButtonText = "This button is too old. Send the command again.";
+const editText = "Eva does not read edits. Send the message again.";
+const waitsForButtonText = "Eva waits for your answer above. Press Allow or Deny. Your message was not sent.";
+/** The edited messages that already got the edit sentence. Old ones go first, so the set stays small. */
+const answeredEditsLimit = 200;
 const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
 const pollProblemKey = "telegram_poll";
 const defaultLogCount = 20;
@@ -187,6 +200,12 @@ export class TelegramBot {
   private readonly shownUsageWarnings: Set<string>;
   /** The usage limit lines of each running turn, sent at its end. */
   private readonly usageLines: Map<string, UsageLine[]>;
+  /** The received messages of each topic, in order, apart from the poll loop. */
+  private readonly inbox: TopicQueue;
+  private readonly albums: AlbumGatherer<TelegramMessage>;
+  private readonly answeredEdits: Set<string>;
+  /** The bot's own name from getMe, so a command for another bot in a group is not Eva's. Null until known. */
+  private username: string | null;
 
   constructor(options: TelegramBotOptions) {
     this.options = options;
@@ -215,6 +234,10 @@ export class TelegramBot {
     this.pendingText = new Map();
     this.shownUsageWarnings = new Set();
     this.usageLines = new Map();
+    this.inbox = new TopicQueue();
+    this.albums = new AlbumGatherer((ms) => this.sleep(ms));
+    this.answeredEdits = new Set();
+    this.username = null;
     this.state = loadBotState(options.statePath);
     this.files = new TelegramFiles({
       api: options.api,
@@ -326,6 +349,21 @@ export class TelegramBot {
     return this.poll.state();
   }
 
+  /** The bot's own name without "@", or null while Telegram has not given it. */
+  botUsername(): string | null {
+    return this.username;
+  }
+
+  /** One try, with no retry: until it works, a command for any bot name counts as Eva's, as before. */
+  private async readUsername(): Promise<void> {
+    try {
+      const me = await this.options.api.call<{ username?: string }>("getMe", {});
+      this.username = me.username ?? null;
+    } catch (error) {
+      this.sender.logFailedCall("getMe", error);
+    }
+  }
+
   /** One long poll and the handling of its updates. Returns how long to wait before the next poll. */
   async pollOnce(): Promise<number> {
     let updates: TelegramUpdate[];
@@ -339,6 +377,7 @@ export class TelegramBot {
       return this.poll.failed(error);
     }
     this.poll.succeeded();
+    if (updates.length > 0 && this.username === null) await this.readUsername();
     for (const update of updates) {
       this.state.offset = update.update_id + 1;
       this.saveState();
@@ -452,8 +491,9 @@ export class TelegramBot {
       await this.handleButton(update.callback_query);
       return;
     }
-    if (update.edited_message?.location !== undefined) {
-      this.keepLocation(update.edited_message, false);
+    if (update.edited_message !== undefined) {
+      if (update.edited_message.location !== undefined) this.keepLocation(update.edited_message, false);
+      else await this.answerEdit(update.edited_message);
       return;
     }
     const message = update.message;
@@ -489,43 +529,130 @@ export class TelegramBot {
       await this.send(chatId, null, `This bot is private. Your chat id is ${String(chatId)}.`);
       return;
     }
+    const key = keyOf(chatId, topicId);
+    const context = replyContextOf(message);
+    const failed = (error: unknown): Promise<void> => this.failedUpdate(update, error);
     if (message.voice !== undefined) {
-      await this.forwardVoice(chatId, topicId, message.voice);
+      const voice = message.voice;
+      void this.inbox.add(key, () => this.forwardVoice(chatId, topicId, voice, context), failed);
       return;
     }
     // Before the text: a sticker or a video can carry a caption, and the person must learn that Eva missed the rest.
     if (unreadable !== null) {
-      await this.send(chatId, topicId, `Eva cannot read ${unreadable} yet.`);
+      const lost = text.length === 0 ? "" : " Your message was not sent.";
+      await this.send(chatId, topicId, `Eva cannot read ${unreadable} yet.${lost}`);
       return;
     }
     if (file !== null) {
-      await this.forwardFile(chatId, topicId, file, text);
+      // The photos of an album come as one update each: they go to Eva as one message, or they start a turn each.
+      const album =
+        message.media_group_id === undefined
+          ? Promise.resolve([message])
+          : this.albums.add(`${String(chatId)}:${message.media_group_id}`, message);
+      if (album !== null) void this.inbox.add(key, async () => this.forwardFiles(chatId, topicId, await album), failed);
       return;
     }
-    if (text.startsWith("/")) {
-      await this.handleCommand(chatId, topicId, text);
+    const parsed = parseText(text, [...commands.map((command) => command.command), "start"], this.username);
+    if (parsed.kind === "other_bot") return;
+    if (parsed.kind === "unknown") {
+      await this.send(chatId, topicId, unknownCommandText(parsed.word));
       return;
     }
-    // A plain text that is no reply goes to the chat as before, and the question stays open.
+    if (parsed.kind === "command") {
+      await this.handleCommand(chatId, topicId, parsed.name, parsed.rest);
+      return;
+    }
     const repliedTo = message.reply_to_message?.message_id;
     if (repliedTo !== undefined && repliedTo === this.state.vaultNewsMessageId) {
       await this.startVaultUpgrade(chatId);
       return;
     }
     if (repliedTo !== undefined && (await this.questions.reply(chatId, repliedTo, text))) return;
-    await this.forward(chatId, topicId, text);
+    // A text waits only behind a slow message of its topic; otherwise the loop handles it at once, as before.
+    const idle = this.inbox.isIdle(key);
+    const done = this.inbox.add(key, () => this.deliverText(chatId, topicId, text, context), failed);
+    if (idle) await done;
+  }
+
+  /** A failure apart from the poll loop still reaches the phone as a sentence. */
+  private async failedUpdate(update: TelegramUpdate, error: unknown): Promise<void> {
+    this.options.logger?.log("error", "A Telegram update failed.", { reason: String(error) });
+    await this.replyToFailedUpdate(update, error);
+  }
+
+  /** Eva reads only new messages, so the person must learn that a changed text did not reach her. One sentence for each message. */
+  private async answerEdit(message: TelegramMessage): Promise<void> {
+    if ((message.text ?? message.caption ?? "").trim().length === 0) return;
+    if (message.chat.id !== this.allowedChatId || !this.isAllowedSender(message.from?.id)) return;
+    const id = `${String(message.chat.id)}:${String(message.message_id)}`;
+    if (this.answeredEdits.has(id)) return;
+    this.answeredEdits.add(id);
+    if (this.answeredEdits.size > answeredEditsLimit) {
+      const oldest = this.answeredEdits.values().next().value;
+      if (oldest !== undefined) this.answeredEdits.delete(oldest);
+    }
+    await this.send(message.chat.id, topicOf(message), editText);
+  }
+
+  /**
+   * What a typed text meets in its chat: the one open question, which it answers, or a permission
+   * request, which needs a button. Null when the text goes to Eva.
+   */
+  private waitingRequest(
+    chatId: number,
+    topicId: number | null,
+  ): { readonly kind: "question"; readonly requestId: string } | { readonly kind: "permission" } | null {
+    const sessionId = this.state.topics[keyOf(chatId, topicId)]?.sessionId;
+    if (sessionId === undefined) return null;
+    const open = this.options.eva.sessions.pendingApprovals().filter((request) => request.sessionId === sessionId);
+    const questions = open.filter(
+      (request) => request.questions !== undefined && this.questions.has(request.requestId),
+    );
+    // With two forms, a text cannot tell which one it answers: a reply to the form can.
+    if (questions.length > 1) return null;
+    const [question] = questions;
+    if (question !== undefined) return { kind: "question", requestId: question.requestId };
+    const shown = open.some((request) => request.questions === undefined && this.hasApprovalCard(request.requestId));
+    return shown ? { kind: "permission" } : null;
+  }
+
+  /** True when the chat shows the buttons of this permission request. */
+  private hasApprovalCard(requestId: string): boolean {
+    return this.approvalMessages.has(requestId);
+  }
+
+  /**
+   * Sends a typed text. While a permission request waits, the text would run after the answer and
+   * surprise the person, so it is not sent. A plain text answers the one open question.
+   */
+  private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<void> {
+    const waiting = this.waitingRequest(chatId, topicId);
+    if (waiting?.kind === "permission") {
+      await this.send(chatId, topicId, waitsForButtonText);
+      return;
+    }
+    if (waiting?.kind === "question" && context.length === 0 && (await this.questions.answer(waiting.requestId, text)))
+      return;
+    await this.forward(chatId, topicId, withContext(context, text));
   }
 
   /**
    * Saves a received file where the chat can read it, and tells the chat where it is: in .eva/scratch/,
    * or in the clone of a chat in a clone (#706). The core decides, as for the web app.
    */
-  private async forwardFile(
+  private async forwardFiles(
     chatId: number,
     topicId: number | null,
-    file: TelegramFile,
-    caption: string,
+    messages: readonly TelegramMessage[],
   ): Promise<void> {
+    // In an album, only one photo holds the caption.
+    const first = messages.find((message) => (message.caption ?? "").trim().length > 0) ?? messages[0];
+    const caption = (first?.caption ?? "").trim();
+    const context = first === undefined ? "" : replyContextOf(first);
+    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
+      await this.send(chatId, topicId, waitsForButtonText);
+      return;
+    }
     const entry = this.state.topics[keyOf(chatId, topicId)];
     const existing = entry !== undefined && this.sessionExists(entry.sessionId) ? entry.sessionId : null;
     const chat = existing === null ? null : this.options.eva.sessions.get(existing);
@@ -546,21 +673,46 @@ export class TelegramBot {
       await this.send(chatId, topicId, `Eva cannot keep the file: ${this.describeError(error)}`);
       return;
     }
+    const notes: string[] = [];
+    for (const message of messages) {
+      const file = receivedFileOf(message);
+      const note = file === null ? null : await this.keepFile(chatId, topicId, file, existing);
+      if (note !== null) notes.push(note);
+    }
+    // Each file that failed got its sentence. With no file kept, the caption alone would make no sense.
+    if (notes.length === 0) return;
+    await this.forward(chatId, topicId, withContext(context, [caption, ...notes].join("\n\n").trim()));
+  }
+
+  /** Downloads and saves one file. Null, after a sentence in the chat, when it fails. */
+  private async keepFile(
+    chatId: number,
+    topicId: number | null,
+    file: TelegramFile,
+    existing: string | null,
+  ): Promise<string | null> {
     const bytes = await this.files.download(chatId, topicId, file);
-    if (bytes === null) return;
-    let note: string;
+    if (bytes === null) return null;
     try {
       // A topic with no chat yet gets an Assistant chat when the message goes, so the file goes to .eva/scratch/.
-      note = this.options.eva.receiveFile(file.file_name ?? "file", bytes, existing).note;
+      return this.options.eva.receiveFile(file.file_name ?? "file", bytes, existing).note;
     } catch (error) {
       await this.send(chatId, topicId, `Eva cannot keep the file: ${this.describeError(error)}`);
-      return;
+      return null;
     }
-    await this.forward(chatId, topicId, `${caption}\n\n${note}`.trim());
   }
 
   /** Transcribes a voice note on this machine, echoes it, then sends it as the message (lesson 123). */
-  private async forwardVoice(chatId: number, topicId: number | null, voice: TelegramFile): Promise<void> {
+  private async forwardVoice(
+    chatId: number,
+    topicId: number | null,
+    voice: TelegramFile,
+    context: string,
+  ): Promise<void> {
+    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
+      await this.send(chatId, topicId, waitsForButtonText);
+      return;
+    }
     const transcribe = this.options.transcribe;
     if (transcribe === undefined) {
       await this.send(
@@ -589,11 +741,14 @@ export class TelegramBot {
       return;
     }
     await this.send(chatId, topicId, `Heard: ${heard}`);
-    await this.forward(chatId, topicId, heard);
+    await this.deliverText(chatId, topicId, heard, context);
   }
-  private async handleCommand(chatId: number, topicId: number | null, text: string): Promise<void> {
-    const [rawName, ...rest] = text.slice(1).split(/\s+/);
-    const name = (rawName ?? "").split("@")[0];
+  private async handleCommand(
+    chatId: number,
+    topicId: number | null,
+    name: string,
+    rest: readonly string[],
+  ): Promise<void> {
     switch (name) {
       case "new":
         await this.openChat(chatId, topicId);
@@ -877,6 +1032,14 @@ export class TelegramBot {
   private async handleButton(query: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
     const chatId = query.message?.chat.id;
     const isAllowed = chatId !== undefined && chatId === this.allowedChatId && this.isAllowedSender(query.from?.id);
+    // Telegram no longer gives the message (date 0), so the topic is unknown: an answer could reach the wrong chat.
+    if (query.message?.date === 0) {
+      await this.sender.quietCall("answerCallbackQuery", {
+        callback_query_id: query.id,
+        ...(isAllowed ? { text: oldButtonText } : {}),
+      });
+      return;
+    }
     const [kind, first, second, third] = (query.data ?? "").split(":");
     if (kind === "p" && first !== undefined) {
       await this.pressReply(query, isAllowed, first);

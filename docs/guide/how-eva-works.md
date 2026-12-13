@@ -129,6 +129,10 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 
 **Telegram** runs only on the hub. The bot talks only to the one Telegram chat that you paired. Each Telegram topic is one Eva chat.
 
+- The poll loop runs a command and a button at once. A voice note and a file download take time, so they run apart from the loop. Each topic keeps one line of such work, so a later text never overtakes them.
+- Telegram sends each photo of an album as its own update, with the same `media_group_id`. The bot gathers them until 1.5 seconds pass with no new photo. Then it sends one message to the core, so the album starts one turn.
+- The bot reads its own name with `getMe` at the first update. A command with the name of another bot, such as `/stop@other_bot`, is then not for Eva.
+
 **The note of a sent file** is a line that the core makes and the front end adds to the person's message, such as `[The person sent a file, saved as <path>]`. The agent reads the path there. `src/shared/received-files.ts` writes the note and reads it back, so the web page shows the file instead of the note. Stored messages hold this text, so a new wording must keep the old one readable.
 
 **Marker lines** carry the extras of an answer, such as `[[attach: <path>]]` for a file and `[[reply: <text>]]` for a suggested reply. A marker is plain text, so every engine can write it, and the core stores it with the answer. Each front end reads the lines with one shared parser, `src/shared/file-markers.ts`. The parser removes them from the text that a chat shows. It also applies the limits of the suggested replies: 4 replies, 60 characters each. A streamed line that can start a marker waits until it is complete, so `eva chat` never shows a marker either. Telegram keeps the buttons of the suggested replies in memory only: after a restart, an old button says that its reply is gone.

@@ -94,9 +94,14 @@ export class TelegramQuestions {
   async reply(chatId: number, messageId: number, text: string): Promise<boolean> {
     const found = [...this.forms].find(([, form]) => form.chatId === chatId && form.messageId === messageId);
     if (found === undefined) return false;
-    const [requestId, form] = found;
+    return this.answer(found[0], text);
+  }
+
+  /** The person's own answer to the current question of a request. False when the form is gone or complete. */
+  async answer(requestId: string, text: string): Promise<boolean> {
+    const form = this.forms.get(requestId);
     // Every question has its answer, and the close is on its way: the text is a message of the chat.
-    if (form.answers.length >= form.questions.length) return false;
+    if (form === undefined || form.answers.length >= form.questions.length) return false;
     await this.next(requestId, form, { selected: [], other: text });
     return true;
   }
@@ -157,8 +162,8 @@ function questionText(form: FormView): string {
     (option, at) => `${String(at + 1)}. ${option.label}${option.description === "" ? "" : `: ${option.description}`}`,
   );
   const how = question.multiSelect
-    ? "Pick one or more options, then press Done. Or reply to this message with your own answer."
-    : "Pick an option, or reply to this message with your own answer.";
+    ? "Pick one or more options, then press Done. Or send your own answer."
+    : "Pick an option, or send your own answer.";
   return [intro, "", `${header}${question.question}`, ...options, "", how].join("\n");
 }
 

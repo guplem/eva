@@ -2985,7 +2985,10 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendMessageWith(owner, { forum_topic_created: { name: "Topic" } });
     telegram.sendMessageWith(owner, { video_note: { file_id: "v" } });
     await settle(bot, () => telegram.sentTexts().length >= 2);
-    expect(telegram.sentTexts()).toEqual(["Eva cannot read stickers yet.", "Eva cannot read video notes yet."]);
+    expect(telegram.sentTexts()).toEqual([
+      "Eva cannot read stickers yet. Your message was not sent.",
+      "Eva cannot read video notes yet.",
+    ]);
     expect(engine.requests).toEqual([]);
   });
 

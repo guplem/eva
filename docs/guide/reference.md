@@ -56,6 +56,8 @@ In Telegram, type `/` to see these commands, each with a short note:
 | `/restart`          | Restarts Eva, after you confirm.                                              |
 | `/help`             | Shows the commands.                                                           |
 
+A command works in any letter case, such as `/Stop`. In a group, a command with the name of another bot, such as `/stop@other_bot`, is not for Eva. A word such as `/frobnicate`, which looks like a command but is not one, gets an answer, and Eva does not get the message. Any other text that starts with `/`, such as a path, goes to Eva.
+
 ## Settings
 
 Eva keeps her settings in two places, and her tokens in a third:
@@ -396,6 +398,14 @@ A request from Eva's own computer can come from any program there, so only the t
 - **Add a link to your text:** in the message box of a web chat, select some text, then paste a web link. The text becomes a Markdown link, such as `[the docs](https://example.com)`. Undo gives back the text. A selection with a line break or a square bracket gets the normal paste.
 - **A long message:** the text grows to 3 to 10 lines, by the height of the screen, then scrolls. Drag the handle on top of the box to choose another height, and double-click it to go back. The arrows button at the top right of the box opens a large editor. **Send** works from it too.
 - **Stop a turn:** while Eva works, the **Send** button becomes **Stop**. In Telegram, send `/stop`. A message that you send while Eva works waits in line, and goes in her next turn. In the web app, it shows in a dashed outline, with "Waiting for Eva to finish" under it, until she starts on it. Press **Cancel** to take it back, or **Edit** to put its text and its files back in the message box. When she already started on it, the message stays, and a notice says so.
+- **Messages in Telegram:**
+  - **A reply** to a message gives Eva the text of that message, up to 500 characters. Select a part of the message before you reply, and Eva gets only that part. A forwarded message tells Eva that it is forwarded.
+  - **An album** of photos or files goes to Eva as one message, with its caption.
+  - **An edited message** does not reach Eva. She says so: send the message again.
+  - **A question of Eva:** while she waits for your answer, a text that you type is the answer.
+  - **A permission:** while Eva waits for **Allow** or **Deny**, a text is not sent. Press a button first, then send the text again.
+  - **A voice note or a file** takes time to read. Meanwhile, `/stop` and the buttons answer at once. Your later messages wait for it, so they keep their order.
+  - **An old button,** of a message that Telegram no longer gives Eva, says that it is too old. Send the command again.
 - **Send on a bad connection:** a message that the web page cannot send stays in the chat. A slow send shows "Sending…" under it. After a failed try, "Not sent, trying again" shows while the page tries again: after 2, 5, 15, 30 and 60 seconds, and at once when the network comes back. The later messages of the chat wait behind it, so they keep their order. After the last try, or when Eva refuses the message, it says "Not sent". Press **Try again**: Eva runs the message once, even when an earlier try reached her. **Edit** puts its text and its files back in the message box, and they then go as a new message. A reload of the page keeps each unsent message in its chat. A message that was sending shows "Not sent, trying again", and goes again by itself. Eva still runs it once. A "Not sent" message still waits for **Try again**. Some cases still lose or repeat a message. Only the tab keeps the messages, so a closed tab loses them, and so can a phone that ends the page. A full or blocked browser storage keeps them only until the reload. And Eva forgets which messages she has when she restarts. A message can reach Eva just before a restart, and the page never gets the answer. Then that message can run twice.
 - **Rename or archive a chat:** pick **Rename** or **Archive** in the "More actions" menu (•••) of the chat, or right-click the chat in the list. On a phone, the archive of the open chat shows the list of chats. **Unarchive** brings an archived chat back.
 - **Mark a chat as unread:** pick **Mark as unread** in the "More actions" menu (•••) of the chat. It marks the branch in view. You can also right-click a chat or a fork in the list, or a row of the branch map. On a chat in the list, it marks the main line.

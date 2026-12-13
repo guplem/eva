@@ -8,6 +8,7 @@ import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts"
 import { HttpTelegramApi, TelegramError, type TelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
 import { TelegramBot, type TelegramBotOptions } from "../../../../src/frontends/telegram/telegram-bot.ts";
 import { loadBotState, saveBotState } from "../../../../src/frontends/telegram/telegram-state.ts";
+import { watchedApi } from "../../../../src/frontends/telegram/telegram-chat-watch.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
 import { FakeTelegram } from "../../../support/fake-telegram.ts";
@@ -163,5 +164,28 @@ describe("a bot that the person blocked", () => {
     telegram.sendText(999, "hello");
     await bot.pollOnce();
     expect(eva.status().problems).toEqual([]);
+  });
+});
+
+describe("the watched API", () => {
+  test("an upload and a download pass through, and an upload to a blocked chat reports it", async () => {
+    const reports: (string | null)[] = [];
+    const inner: TelegramApi = {
+      call: <Result>(): Promise<Result> => Promise.resolve(true as Result),
+      upload: <Result>(_method: string, params: Readonly<Record<string, string | number>>): Promise<Result> =>
+        params["chat_id"] === 1
+          ? Promise.resolve({ message_id: 5 } as Result)
+          : Promise.reject(new TelegramError("sendDocument", 403, "Forbidden: bot was blocked by the user")),
+      download: () => Promise.resolve(new Uint8Array([7])),
+    };
+    const api = watchedApi(inner, {
+      moved: () => undefined,
+      reachable: (_chatId, problem) => reports.push(problem?.level ?? null),
+    });
+    const file = { field: "document", name: "a.txt", bytes: new Uint8Array([1]) };
+    expect(await api.upload("sendDocument", { chat_id: 1 }, file)).toEqual({ message_id: 5 });
+    expect(await api.upload("sendDocument", { chat_id: 2 }, file).catch(() => "refused")).toBe("refused");
+    expect(await api.download("a.bin")).toEqual(new Uint8Array([7]));
+    expect(reports).toEqual([null, "error"]);
   });
 });

@@ -11,7 +11,7 @@ A page shows more than text can: a chart of numbers, a table to sort, or a small
 
 1. Look for `.eva/pages/<name>.html` first. The person saved or pinned that page. When it exists, edit it there, and never write a new copy in `.eva/scratch/`. Never move or delete a saved page.
 2. Otherwise, look for `.eva/pages/<name>.html.json`. The person saved that page in a folder of their own, and the `path` in this file names the page. When the page exists there, edit it there. Never write, change or delete the `.json` file.
-3. Otherwise, write a new page in `.eva/scratch/<name>.html`. Name it after its content. The name must be free in `.eva/scratch/` and in `.eva/pages/`, also as `<name>.html.json`: a new page with the name of a saved page replaces it when the person saves it.
+3. Otherwise, write a new page in `.eva/scratch/<name>.html`. Name it after its content. The name must be free in both `.eva/scratch/` and `.eva/pages/`, also as `<name>.html.json`: a new page with the name of a saved page replaces it when the person saves it.
 4. Write `[[show: .eva/scratch/<name>.html]]` on a line of its own in your answer. For a saved page, the same line shows the saved file. Telegram shows a link to the web app instead.
 
 Eva deletes a page in `.eva/scratch/` after a week. When the person saves or pins a page, Eva moves it to `.eva/pages/<name>.html`, or to a folder that the person picks, and git saves it.

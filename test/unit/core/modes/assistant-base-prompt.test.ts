@@ -259,4 +259,10 @@ describe("assistantBasePrompt and the pages of an answer (#1129)", () => {
     );
     expect(skill("show-page")).toContain("free in both `.eva/scratch/` and `.eva/pages/`");
   });
+
+  test("leads Eva to a page that the person saved in a folder of their own, through its record (#1379)", () => {
+    expect(skill("show-page")).toContain("look for `.eva/pages/<name>.html.json`");
+    expect(skill("show-page")).toContain("the `path` in this file names the page");
+    expect(skill("show-page")).toContain("Never write, change or delete the `.json` file.");
+  });
 });

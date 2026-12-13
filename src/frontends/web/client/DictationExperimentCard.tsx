@@ -151,7 +151,7 @@ export function DictationExperimentCard(): ReactElement {
       item="dictation-experiment"
       icon="mic"
       title="Dictation experiment"
-      description="A temporary test: this browser turns your speech into text while you speak, with no audio sent to Eva. It measures if this device is fast enough. The first load downloads about 290 MB from Hugging Face."
+      description="A temporary test: this browser turns your speech into text while you speak, with no audio sent to Eva. It measures if this device is fast enough. The first load downloads about 320 MB from Hugging Face and jsDelivr."
     >
       {blocked && (
         <div role="status" className="callout warning">

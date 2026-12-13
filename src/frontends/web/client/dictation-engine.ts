@@ -149,6 +149,11 @@ const pageStopMs = 250;
 const stopWaitMs = 30_000;
 const round = (value: number): number => Math.round(value);
 
+/** One test, from Start to Stop. A test that Stop gave up on is `left`: its late answers count no more. */
+interface Run {
+  left: boolean;
+}
+
 interface Loaded {
   readonly transcriber: Transcriber;
   readonly live: LiveModule;
@@ -159,6 +164,7 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
   let loading: Promise<Loaded> | null = null;
   let session: LiveSession | null = null;
   let watch: (() => void) | null = null;
+  const runs = new WeakMap<LiveSession, Run>();
 
   const read = async (url: string): Promise<ArrayBuffer> => {
     const response = await fetch(url);
@@ -215,10 +221,11 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
   };
 
   /** Earshot's live loop asks for word times in each call. The experiment measures the model alone. */
-  const measured = (transcriber: Transcriber): Pick<Transcriber, "transcribeChunk"> => ({
+  const measured = (transcriber: Transcriber, run: Run): Pick<Transcriber, "transcribeChunk"> => ({
     transcribeChunk: async (audio, options) => {
       const startedAt = performance.now();
       const result = await transcriber.transcribeChunk(audio, { ...options, timestamps: false });
+      if (run.left) return result;
       log.add("model-call", {
         audioS: Number((audio.length / 16_000).toFixed(2)),
         wallMs: round(performance.now() - startedAt),
@@ -234,6 +241,20 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
       return result;
     },
   });
+
+  const onUpdate = (run: Run, update: LiveUpdate, onText: (text: LiveText) => void): void => {
+    if (run.left) return;
+    const fixed = update.finals.map((final) => final.text).join(" ");
+    if (update.error !== undefined) log.add("error", { where: "live", message: messageOf(update.error) });
+    log.add("text", {
+      fixedSentences: update.finals.length,
+      fixedChars: fixed.length,
+      lastFixed: update.finals.at(-1)?.text ?? null,
+      open: update.tentative,
+      latencyMs: update.latencyMs === undefined ? null : round(update.latencyMs),
+    });
+    onText({ fixed, open: update.tentative });
+  };
 
   return {
     load: async (onProgress) => {
@@ -252,29 +273,22 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
       if (loaded === null) throw new Error("Load the model first.");
       if (session !== null) return;
       log.add("start", { language, ...(await startFacts()) });
-      const started = new loaded.live.LiveSession(measured(loaded.transcriber), {
+      const run: Run = { left: false };
+      const started = new loaded.live.LiveSession(measured(loaded.transcriber, run), {
         language,
-        onUpdate: (update) => {
-          const fixed = update.finals.map((final) => final.text).join(" ");
-          if (update.error !== undefined) log.add("error", { where: "live", message: messageOf(update.error) });
-          log.add("text", {
-            fixedSentences: update.finals.length,
-            fixedChars: fixed.length,
-            lastFixed: update.finals.at(-1)?.text ?? null,
-            open: update.tentative,
-            latencyMs: update.latencyMs === undefined ? null : round(update.latencyMs),
-          });
-          onText({ fixed, open: update.tentative });
-        },
+        onUpdate: (update) => onUpdate(run, update, onText),
       });
+      runs.set(started, run);
       session = started;
       try {
         await started.start();
       } catch (caught) {
-        session = null;
-        log.add("error", { where: "microphone", message: messageOf(caught) });
         // The loop may hold the microphone already when a later step fails.
         await started.stop().catch(() => undefined);
+        // A stop came first: the person no longer waits for this start, and a newer test may run.
+        if (session !== started) return;
+        session = null;
+        log.add("error", { where: "microphone", message: messageOf(caught) });
         throw caught;
       }
       // A stop or a leave during the microphone question found no microphone to turn off. It is open now.
@@ -295,6 +309,9 @@ export function createDictationEngine(log: DictationLog): DictationEngine {
         stopped.stop().then(() => true),
         new Promise<boolean>((resolve) => setTimeout(() => resolve(false), stopWaitMs)),
       ]);
+      // A test that did not end in time must not write into the text and the log of the next test.
+      const run = runs.get(stopped);
+      if (!ended && run !== undefined) run.left = true;
       log.add("stop", { ...stopped.debug(), lastSentenceCame: ended });
     },
     deleteModel: async () => {

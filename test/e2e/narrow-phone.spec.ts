@@ -127,7 +127,7 @@ test("the app never scrolls as a whole, also when a part reaches below the scree
   await page.goto("/#/chats");
   await expect(page.locator(".composer-box")).toBeVisible();
   expect(await scrollPastTheScreen(page)).toEqual({ scrolled: 0, room: 0 });
-  // The header and the tab bar stay at their place.
+  // The tab bar stays at the bottom of the screen.
   const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
   expect(Math.round((nav?.y ?? 0) + (nav?.height ?? 0))).toBe(narrowPhone.height);
 });

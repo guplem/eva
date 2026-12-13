@@ -68,7 +68,7 @@ export function PageSaveDialog({
   return (
     <Dialog label={`Save ${name}`} closeLabel="Cancel" closeDisabled={saving} onClose={onClose}>
       <h2>Save {name}</h2>
-      <p className="muted">Pick the folder for this page. Eva then keeps it for good.</p>
+      <p className="muted">Pick the folder for this page. Eva then keeps it until you remove it.</p>
       {shown === null ? (
         <ProgressBar label="Eva looks for your folders." />
       ) : (

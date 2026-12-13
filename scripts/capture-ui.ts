@@ -52,6 +52,35 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-page",
+    // A page in a chat answer, with Save and Pin under it (#1130).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll daily-steps");
+      await page.getByRole("button", { name: "Save to files: daily-steps" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "page-save-toast",
+    // The message after a save, with Show in Files and Tell Eva (#1379).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll yearly-steps");
+      await page.getByRole("button", { name: "Save to files: yearly-steps" }).click();
+      await page.getByRole("dialog", { name: "Save yearly-steps" }).getByRole("button", { name: "Save here" }).click();
+      await page.getByRole("button", { name: "Tell Eva" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.getByRole("button", { name: "Close the message" }).click();
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "page-save-chooser",
     // The chooser of Save under a page of a chat (#1379).
     show: async (page) => {

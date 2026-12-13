@@ -412,12 +412,6 @@ export const searchEntries: readonly SearchEntry[] = [
     title: "Design reference",
     words: "colours colors palette components theme architecture",
   },
-  {
-    item: "dictation-experiment",
-    section: "developer",
-    title: "Dictation experiment",
-    words: "voice speech text live microphone on-device webgpu transcription log",
-  },
 ];
 
 /** Where a setting lives: the vault goes to every machine, and the browser keeps its own. */

@@ -4828,18 +4828,6 @@ test('Notifications: the "?" opens the guide at its heading, though Settings sti
   await expect(page.getByRole("heading", { name: "Problems and alerts", level: 2 })).toBeInViewport();
 });
 
-test("Settings: Development shows the dictation experiment, with an empty log (#1375)", async ({ page }) => {
-  await logIn(page);
-  await openSettings(page, "Development");
-  const card = page.getByRole("region", { name: "Dictation experiment" });
-  await expect(card.getByRole("button", { name: "Load the model" })).toBeVisible();
-  await expect(card.getByRole("combobox", { name: "Language" })).toHaveValue("");
-  await expect(card.getByRole("combobox", { name: "Language" }).getByRole("option")).toHaveCount(15);
-  await expect(card.getByText("0 log lines. No model call yet.")).toBeVisible();
-  // Nothing to save yet: the button only looks off, so a press can still tell the person.
-  await expect(card.getByRole("button", { name: "Download the log" })).toHaveAttribute("aria-disabled", "true");
-});
-
 test("Settings: Development links to a GitHub report and opens the design reference", async ({ page }) => {
   await logIn(page);
   await openSettings(page, "Development");

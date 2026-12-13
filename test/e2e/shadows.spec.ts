@@ -115,6 +115,8 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     [`#/files/${file}`, [page.getByRole("region", { name: "File text" })]],
     ["#/projects", [page.locator("button.project-card").first()]],
     ["#/projects/stats", [page.getByRole("region", { name: "By month" })]],
+    // An open project: its card in the list has a shadow (#892).
+    ["#/projects/2025-03-02-1015-example-app", [page.locator(".project-page")]],
     ["#/schedules", [page.locator(".schedule-panel:visible").first()]],
     ["#/settings", [page.locator(".section-card").first()]],
     ["#/settings/engines", [page.getByRole("region", { name: "Actions that reach other people" })]],
@@ -137,18 +139,28 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     if (address === "#/projects" && testInfo.project.name !== "phone") {
       cards.push(page.getByRole("region", { name: "Timeline" }));
     }
+    // A phone shows the page of the project alone, with no list.
+    if (address.startsWith("#/projects/2") && testInfo.project.name !== "phone") {
+      cards.push(page.locator('button.project-card[aria-current="true"]'));
+    }
     for (const card of cards) await expect(card).toBeVisible();
     expect(await cutShadows(page), address).toEqual([]);
   }
 
-  // The edit page of a schedule has cards too (#891). Its schedule would add a day line to the list above.
+  // An open schedule: its card in the list has a shadow (#892), and its edit page has cards too (#891).
+  // Its schedule would add a day line to the list above.
   const scheduleId = `shadow-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
   await page.request.post("/api/schedules", { data: { id: scheduleId, name: "Shadow", at: "07:30", text: "Hi." } });
+  const openCard = page.locator('button.schedule-card[aria-current="true"]');
+  await page.goto(`/#/schedules/${scheduleId}`);
+  // A phone shows the page of the schedule alone, with no list.
+  if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  expect(await cutShadows(page), "schedule").toEqual([]);
   await page.goto(`/#/schedules/${scheduleId}/edit`);
+  if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();
   await expect(page.getByRole("region", { name: "What it does" })).toBeVisible();
-  // The open card of the list has its own problem (#892).
-  const cut = (await cutShadows(page)).filter((found) => !found.startsWith("button.project-card.schedule-card"));
-  expect(cut, "schedule edit").toEqual([]);
+  expect(await cutShadows(page), "schedule edit").toEqual([]);
   await page.request.delete(`/api/schedules/${scheduleId}`);
 
   await page.goto("/#/files");

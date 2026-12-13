@@ -41,7 +41,7 @@ import {
   type TelegramMessage,
   type TelegramUpdate,
 } from "./telegram-messages.ts";
-import { PollHealth, sleepUntilAborted, type TelegramPollState } from "./telegram-poll.ts";
+import { isWebhookConflict, PollHealth, sleepUntilAborted, type TelegramPollState } from "./telegram-poll.ts";
 import {
   isTopicNotModified,
   messageLimit,
@@ -305,6 +305,8 @@ export class TelegramBot {
     this.running = true;
     this.stopping = new AbortController();
     await this.registerCommands();
+    // A webhook that another tool left on the bot blocks every poll. The updates that wait stay.
+    await this.sender.quietCall("deleteWebhook", {}, sendPolicy);
     while (this.isRunning()) {
       let waitMs: number;
       try {
@@ -336,6 +338,7 @@ export class TelegramBot {
         allowed_updates: ["message", "edited_message", "callback_query"],
       });
     } catch (error) {
+      if (isWebhookConflict(error)) await this.sender.quietCall("deleteWebhook", {}, noRetryPolicy);
       return this.poll.failed(error);
     }
     this.poll.succeeded();

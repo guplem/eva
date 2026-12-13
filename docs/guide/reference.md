@@ -310,7 +310,8 @@ From a phone: `/status` shows the problems and the version of Eva and each tool,
 | The Claude Code update failed         | The alert names the reason. Chats keep the old version of Claude Code.                                                       |
 | A reminder failed to run              | The alert names the reminder.                                                                                                |
 | Eva started after an unclean exit     | A crash or a power cut stopped her. Send `/logs`.                                                                            |
-| Eva cannot read Telegram              | Another program uses the bot, or Telegram failed for over 15 minutes.                                                        |
+| Eva cannot read Telegram              | Another program uses the bot, or Telegram failed for over 15 minutes. Eva deletes a webhook that blocks the bot by herself.  |
+| Telegram refused the bot token        | BotFather revoked the token, or it has a typo. Paste a new one in **Settings > Connections > Telegram**.                     |
 | The vault sync is paused              | The vault is on another branch. Fix it, then send `/sync`.                                                                   |
 | An engine login expired               | Chats with that engine fail. Log in again in **Settings > AI engines**.                                                      |
 | An engine program is missing          | Chats with that engine fail. Press **Install** in **Settings > Updates**, then **Restart now**.                              |

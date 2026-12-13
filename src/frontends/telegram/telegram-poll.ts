@@ -13,7 +13,9 @@ export type TelegramPollState =
   | { readonly kind: "polling" }
   | { readonly kind: "failing"; readonly since: string; readonly reason: string }
   /** Another program polls this bot; Eva pauses the poll loop, and the core runs on. */
-  | { readonly kind: "conflict"; readonly since: string };
+  | { readonly kind: "conflict"; readonly since: string }
+  /** Telegram refused the bot token (401 or 404): only a new token helps. */
+  | { readonly kind: "refused"; readonly since: string };
 
 /**
  * Lesson 56: count 409 conflicts in a window, and never let a success reset the count. Past
@@ -62,7 +64,17 @@ export class PollHealth {
   /** Records a failed poll and returns the wait before the next one. */
   failed(error: unknown): number {
     const now = this.options.clock.now();
-    if (error instanceof TelegramError && error.code === 409) {
+    if (isTokenRefused(error)) {
+      if (this.currentState.kind !== "refused") {
+        this.options.logger?.log("error", "Telegram refused the bot token.", { reason: String(error) });
+        this.currentState = { kind: "refused", since: now.toISOString() };
+      }
+      this.report();
+      // A token does not heal by itself: a fast retry only fills the log.
+      return maxPollRetryMs;
+    }
+    // A leftover webhook is no other poller: the bot deletes it, and the next poll works.
+    if (error instanceof TelegramError && error.code === 409 && !isWebhookConflict(error)) {
       this.conflictTimes = [
         ...this.conflictTimes.filter((time) => now.getTime() - time < conflictWindowMs),
         now.getTime(),
@@ -102,9 +114,29 @@ export class PollHealth {
   }
 }
 
-/** A conflict is a problem at once; a failing poll only after 15 minutes. */
+/**
+ * True when a 409 comes from a webhook, which blocks getUpdates. Telegram gives no structured
+ * field for this case, so its description is the only signal.
+ */
+export function isWebhookConflict(error: unknown): boolean {
+  return error instanceof TelegramError && error.code === 409 && /webhook/i.test(error.description);
+}
+
+/** Telegram answers 401 for a revoked token, and 404 for a token of no bot. */
+function isTokenRefused(error: unknown): boolean {
+  return error instanceof TelegramError && (error.code === 401 || error.code === 404);
+}
+
+/** A conflict or a refused token is a problem at once; a failing poll only after 15 minutes. */
 function pollProblem(state: TelegramPollState, now: Date): AlertProblem | null {
   const resolvedMessage = "Eva reads Telegram again.";
+  if (state.kind === "refused") {
+    return {
+      level: "error",
+      message: "Telegram refused the bot token. Paste a new one in Settings, Connections, Telegram.",
+      resolvedMessage,
+    };
+  }
   if (state.kind === "conflict") {
     return {
       level: "error",

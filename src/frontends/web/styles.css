@@ -3824,7 +3824,8 @@ button.small {
 
 .project-card[aria-current="true"] {
   background: var(--panel);
-  box-shadow: var(--shadow);
+  /* Smaller than --shadow, as the open chat: the list cuts a shadow that is wider than its padding (#892). */
+  box-shadow: var(--shadow-small);
 }
 
 .card-row {

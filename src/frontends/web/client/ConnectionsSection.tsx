@@ -197,6 +197,13 @@ export function TelegramCard({ context }: { readonly context: SettingsContext })
       {children}
     </Card>
   );
+  // Only the hub runs the bot, so a token or a pairing on a satellite would do nothing.
+  if (context.status?.role === "satellite")
+    return card(
+      <div className="callout">
+        {`The hub${context.status.hub === null ? "" : `, ${context.status.hub},`} runs Telegram. Open Eva's page on the hub to set it up.`}
+      </div>,
+    );
   // A failed last test, as of a token that BotFather revoked, keeps the steps.
   const botWorks = saved && telegram?.paired === true && (step === undefined || stepMark(step) === "done");
   if (botWorks && !settingUpAgain)

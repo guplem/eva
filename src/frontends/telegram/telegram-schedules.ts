@@ -30,36 +30,117 @@ export interface TelegramSchedulesOptions {
 
 export class TelegramSchedules {
   private readonly options: TelegramSchedulesOptions;
+  /**
+   * The chat of the run that works now, by place. The topic binds to a run only at its end (#687),
+   * so /stop reads the run here.
+   */
+  private readonly running: Map<string, string>;
 
   constructor(options: TelegramSchedulesOptions) {
     this.options = options;
+    this.running = new Map();
+  }
+
+  /** The chat of the scheduled run that works in this place now, or null. */
+  runningIn(chatId: number, topicId: number | null): string | null {
+    return this.running.get(keyOf(chatId, topicId)) ?? null;
   }
 
   /** /schedules: every schedule with its next run, a remove button each, and the file's problems. */
   async list(chatId: number, topicId: number | null): Promise<void> {
+    const listing = this.listing();
+    await this.options.sender.send(chatId, topicId, listing.text, listing.markup);
+  }
+
+  /**
+   * A Remove button. A remove cannot be undone, so its first tap only asks; "Keep" shows the list
+   * again. Each step replaces the buttons' message, so an old question never stays.
+   */
+  async press(
+    chatId: number,
+    topicId: number | null,
+    messageId: number | undefined,
+    scheduleId: string,
+    step: string | undefined,
+  ): Promise<void> {
     const scheduler = this.options.eva.schedules;
-    if (scheduler === null) {
-      await this.options.sender.send(chatId, topicId, "No vault is configured, so there are no schedules.");
+    const schedule = scheduler?.list().schedules.find((entry) => entry.schedule.id === scheduleId)?.schedule;
+    if (scheduler === null || schedule === undefined) {
+      await this.options.sender.send(chatId, topicId, `No schedule ${scheduleId} exists.`);
       return;
     }
+    if (step === "no") {
+      const listing = this.listing();
+      await this.replace(chatId, topicId, messageId, listing.text, listing.markup);
+      return;
+    }
+    if (step !== "yes") {
+      await this.replace(chatId, topicId, messageId, `Remove ${schedule.name}? This cannot be undone.`, {
+        inline_keyboard: [
+          [
+            { text: "Remove", callback_data: `s:${scheduleId}:yes` },
+            { text: "Keep", callback_data: `s:${scheduleId}:no` },
+          ],
+        ],
+      });
+      return;
+    }
+    const removed = scheduler.remove(scheduleId);
+    await this.replace(
+      chatId,
+      topicId,
+      messageId,
+      removed ? `Removed the schedule ${schedule.name}.` : `No schedule ${scheduleId} exists.`,
+    );
+  }
+
+  /** The text and the buttons of the /schedules answer. */
+  private listing(): { readonly text: string; readonly markup?: unknown } {
+    const scheduler = this.options.eva.schedules;
+    if (scheduler === null) return { text: "No vault is configured, so there are no schedules." };
     const { schedules, problems } = scheduler.list();
     const lines = schedules.map(
       ({ schedule, nextRun, ended }) =>
         `• ${schedule.name} (${schedule.id}), ${stateOf(schedule.enabled, nextRun, ended)}`,
     );
     if (problems.length > 0) lines.push("", "Schedules file problems:", ...problems.map((problem) => `• ${problem}`));
-    await this.options.sender.send(
-      chatId,
-      topicId,
-      lines.length === 0 ? "No schedules. Ask Eva to create one." : lines.join("\n"),
-      schedules.length === 0
-        ? undefined
+    if (lines.length === 0) return { text: "No schedules. Ask Eva to create one." };
+    return {
+      text: lines.join("\n"),
+      ...(schedules.length === 0
+        ? {}
         : {
-            inline_keyboard: schedules
-              .slice(0, buttonsPerMessage)
-              .map(({ schedule }) => [{ text: `Remove ${schedule.name}`, callback_data: `s:${schedule.id}` }]),
-          },
-    );
+            markup: {
+              inline_keyboard: schedules
+                .slice(0, buttonsPerMessage)
+                .map(({ schedule }) => [{ text: `Remove ${schedule.name}`, callback_data: `s:${schedule.id}` }]),
+            },
+          }),
+    };
+  }
+
+  /** Edits the message of a button. A message that Telegram no longer edits gets a new one instead. */
+  private async replace(
+    chatId: number,
+    topicId: number | null,
+    messageId: number | undefined,
+    text: string,
+    markup?: unknown,
+  ): Promise<void> {
+    if (messageId !== undefined) {
+      try {
+        await this.options.sender.callWithRetry("editMessageText", {
+          chat_id: chatId,
+          message_id: messageId,
+          text,
+          ...(markup === undefined ? {} : { reply_markup: markup }),
+        });
+        return;
+      } catch (error) {
+        this.options.sender.logFailedCall("editMessageText", error);
+      }
+    }
+    await this.options.sender.send(chatId, topicId, text, markup);
   }
 
   /** Firings, answers and file problems of the schedules. Nothing goes out before the pairing. */
@@ -78,7 +159,10 @@ export class TelegramSchedules {
       return;
     }
     // The topic gets the run's chat only when the run ends: a quiet run must leave nothing in it (#687).
-    if (event.sessionId !== null) this.options.startTyping(chatId, topicId, event.sessionId);
+    if (event.sessionId !== null) {
+      this.running.set(keyOf(chatId, topicId), event.sessionId);
+      this.options.startTyping(chatId, topicId, event.sessionId);
+    }
     if (event.text !== null) await sender.send(chatId, topicId, event.text);
     if (event.file !== null) await this.options.files.sendVaultFile(chatId, topicId, event.file);
   }
@@ -91,6 +175,7 @@ export class TelegramSchedules {
   ): Promise<void> {
     const { sender, state, files } = this.options;
     this.options.stopTyping(event.sessionId);
+    if (this.running.get(keyOf(chatId, topicId)) === event.sessionId) this.running.delete(keyOf(chatId, topicId));
     const current = state.topics[keyOf(chatId, topicId)];
     const busy = current !== undefined && this.options.eva.sessions.isBusy(current.sessionId);
     // Never take a chat from a turn that runs (lesson 49): then a reply goes to that chat, not to this run.

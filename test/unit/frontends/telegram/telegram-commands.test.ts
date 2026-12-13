@@ -4,11 +4,14 @@ import { join } from "node:path";
 import { homePaths } from "../../../../src/core/settings/home.ts";
 import {
   createBot,
+  engine,
+  eva,
   home,
   owner,
   settle,
   startEva,
   telegram,
+  untilStopped,
   useTelegramTestbed,
 } from "../../../support/telegram-command-testbed.ts";
 
@@ -55,5 +58,23 @@ describe("/logs", () => {
     telegram.sendText(owner, "/logs -5");
     await settle(bot, () => telegram.sentTexts().length > 0);
     expect(telegram.sentTexts()[0]?.split("\n")).toHaveLength(20);
+  });
+});
+
+describe("/stop", () => {
+  test("says when a waiting message runs next, as the web's Stop lets it", async () => {
+    startEva(untilStopped);
+    const bot = createBot();
+    telegram.sendText(owner, "work long");
+    await settle(bot, () => engine.requests.length === 1);
+    telegram.sendText(owner, "and then this");
+    await settle(bot, () => eva.sessions.waitingMessages(eva.sessions.list()[0]!.id) === 1);
+    telegram.sendText(owner, "/stop");
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Stopping.")));
+    expect(telegram.sentTexts()).toContain(
+      "Stopping. 1 message waits, and Eva works on it next. Send /stop again to stop that too.",
+    );
+    await settle(bot, () => engine.requests.length === 2);
+    expect(engine.requests[1]?.prompt).toContain("and then this");
   });
 });

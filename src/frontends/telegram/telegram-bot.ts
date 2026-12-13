@@ -615,13 +615,9 @@ export class TelegramBot {
       case "chats":
         await this.chats.list(chatId, topicId, rest.join(" "));
         return;
-      case "stop": {
-        const entry = this.state.topics[keyOf(chatId, topicId)];
-        const stopped = entry !== undefined && this.options.eva.sessions.stop(entry.sessionId);
-        if (stopped) this.stoppedSessions.add(entry.sessionId);
-        await this.send(chatId, topicId, stopped ? "Stopping." : "Eva is not working in this chat.");
+      case "stop":
+        await this.stopWork(chatId, topicId);
         return;
-      }
       case "rename": {
         const entry = this.state.topics[keyOf(chatId, topicId)];
         if (rest.join("").length === 0) {
@@ -697,6 +693,23 @@ export class TelegramBot {
           commands.map((command) => `/${command.command}: ${command.description}`).join("\n"),
         );
     }
+  }
+
+  /**
+   * /stop: the place's own chat first, then a scheduled run, which binds to its topic only at its
+   * end (#687). As on the web, a message that waits behind the turn still runs, so the phone hears it.
+   */
+  private async stopWork(chatId: number, topicId: number | null): Promise<void> {
+    const own = this.state.topics[keyOf(chatId, topicId)]?.sessionId ?? null;
+    for (const sessionId of [own, this.schedules.runningIn(chatId, topicId)]) {
+      if (sessionId === null) continue;
+      const waiting = this.options.eva.sessions.waitingMessages(sessionId);
+      if (!this.options.eva.sessions.stop(sessionId)) continue;
+      if (sessionId === own) this.stoppedSessions.add(sessionId);
+      await this.send(chatId, topicId, `Stopping.${waitingText(waiting)}`);
+      return;
+    }
+    await this.send(chatId, topicId, "Eva is not working in this chat.");
   }
 
   /**
@@ -974,12 +987,7 @@ export class TelegramBot {
     } else if (kind === "f" && first !== undefined) {
       await this.files.sendOffered(chatId, topicOf(query.message), first);
     } else if (kind === "s" && first !== undefined) {
-      const removed = this.options.eva.schedules?.remove(first) ?? false;
-      await this.send(
-        chatId,
-        topicOf(query.message),
-        removed ? `Removed the schedule ${first}.` : `No schedule ${first} exists.`,
-      );
+      await this.schedules.press(chatId, topicOf(query.message), query.message?.message_id, first, second);
     } else if (kind === "c" && first !== undefined && second !== undefined) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.conflicts.pick(chatId, topicId, first, second));
@@ -1489,6 +1497,13 @@ export class TelegramBot {
   private saveState(): void {
     saveBotState(this.options.statePath, this.state);
   }
+}
+
+/** The line after "Stopping." when messages wait behind the stopped turn: they run next, together. */
+function waitingText(waiting: number): string {
+  if (waiting === 0) return "";
+  const what = waiting === 1 ? "1 message waits" : `${String(waiting)} messages wait`;
+  return ` ${what}, and Eva works on ${waiting === 1 ? "it" : "them"} next. Send /stop again to stop that too.`;
 }
 
 /** A message that another front end or Eva sent. A project work result shows as a short summary. */

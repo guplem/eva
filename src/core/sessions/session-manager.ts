@@ -705,6 +705,12 @@ export class SessionManager {
     return this.options.now().getTime() - last < ms;
   }
 
+  /** The messages that wait for the running turn to end. They run together as the next turn. */
+  waitingMessages(sessionId: string): number {
+    const runtime = this.runtimes.get(sessionId);
+    return runtime?.busy === true ? (runtime.pending?.messages.length ?? 0) : 0;
+  }
+
   /** Stops the running turn of a chat. False when no turn runs. */
   stop(sessionId: string): boolean {
     const controller = this.runtimes.get(sessionId)?.controller ?? null;

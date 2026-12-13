@@ -190,6 +190,62 @@ describe("Save, Remove and Pin (#1130)", () => {
     expect(refused.status).toBe(401);
   });
 
+  test("save a page in a chosen folder, which the old marker then shows as a note (#1379)", async () => {
+    const saved = await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Notes" });
+    expect(await saved.json()).toEqual({ path: "Notes/chart.html" });
+    expect(await frameOf(".eva/scratch/chart.html")).toMatchObject({
+      state: "ready",
+      kept: "note",
+      path: "Notes/chart.html",
+    });
+    expect(JSON.parse(readFileSync(join(vault, ".eva", "pages", "chart.html.json"), "utf8"))).toEqual({
+      version: 1,
+      path: "Notes/chart.html",
+      savedAt: "2026-10-14T10:30:00.000Z",
+    });
+    writeFileSync(join(vault, ".eva", "scratch", "steps.html"), chart);
+    writeFileSync(join(vault, "Notes", "steps.html"), "<p>my own</p>");
+    expect((await call("/api/pages/save", { path: ".eva/scratch/steps.html", folder: "Notes" })).status).toBe(409);
+    expect((await call("/api/pages/save", { path: ".eva/scratch/steps.html", folder: "Nowhere" })).status).toBe(404);
+    // Pin of a page in a chosen folder pins that file, and makes no copy.
+    const chat = eva.createAssistantSession({ source: "web" });
+    const pinned = await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
+    expect(await pinned.json()).toMatchObject({ pinnedPage: "Notes/chart.html" });
+    expect(existsSync(join(vault, ".eva", "pages", "chart.html"))).toBe(false);
+  });
+
+  test("the places of a page: its project folder, the recent folders and the favorite folders (#1379)", async () => {
+    const project = "Projects/2026-01-01-0000-example-app";
+    mkdirSync(join(vault, project), { recursive: true });
+    writeFileSync(join(vault, project, "AGENTS.md"), "---\nstatus: active\n---\n# Example app\n");
+    mkdirSync(join(vault, "Health"));
+    eva.setFavoriteFile("Health", true);
+    eva.setFavoriteFile("Notes/plan.md", true);
+    await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Notes" });
+    writeFileSync(join(vault, ".eva", "scratch", "steps.html"), chart);
+    const chat = eva.sessions.createSession({
+      mode: "project",
+      engine: "claude-code",
+      model: "opus",
+      startFolder: join(vault, project),
+      source: "web",
+      projectId: "2026-01-01-0000-example-app",
+    });
+    const places = await call("/api/pages/places", { path: ".eva/scratch/steps.html", session: chat.id });
+    expect(await places.json()).toEqual({
+      current: null,
+      project: { path: project, title: "Example app" },
+      recent: ["Notes"],
+      favorites: [{ path: "Health" }],
+    });
+    const plain = await call("/api/pages/places", { path: ".eva/scratch/chart.html", session: "no-such-chat" });
+    expect(await plain.json()).toMatchObject({ current: "Notes", project: null });
+    expect(await (await call("/api/pages/places", { path: ".eva/scratch/steps.html" })).json()).toMatchObject({
+      project: null,
+      recent: ["Notes"],
+    });
+  });
+
   test("pin saves the page, and remove unpins and deletes it", async () => {
     const chat = eva.createAssistantSession({ source: "web" });
     const pinned = await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });

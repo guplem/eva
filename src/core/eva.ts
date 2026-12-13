@@ -272,6 +272,7 @@ import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
 import { Widgets } from "./widgets/widgets.ts";
 import { ChatPages } from "./pages/chat-pages.ts";
+import { pagePlaces, type PagePlaces } from "./pages/page-places.ts";
 import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
@@ -2830,9 +2831,31 @@ export class Eva {
     return { path: duplicateVaultFile(this.browsedVault(), path) };
   }
 
-  /** Keeps the page of a chat answer in `.eva/pages/` (#1130). Answers its saved path. The idle sweep commits it. */
-  savePage(path: string): { path: string } {
-    return { path: savePage(this.browsedVault(), path) };
+  /**
+   * Keeps the page of a chat answer (#1130). Answers its saved path. The idle sweep commits it. `folder` is the
+   * folder that the person chose (#1379). With none, the page stays with its older version, or goes to `.eva/pages/`.
+   */
+  savePage(path: string, folder?: string): { path: string } {
+    return { path: savePage(this.browsedVault(), path, folder, this.options.now()) };
+  }
+
+  /** The folders that the chooser of Save suggests for a page (#1379). `sessionId` names the chat that shows it. */
+  pagePlaces(path: string, sessionId?: string): PagePlaces {
+    const projectId = this.sessions.list().find((session) => session.id === sessionId)?.projectId ?? null;
+    const project =
+      projectId === null ? null : (this.projects().find((candidate) => candidate.id === projectId) ?? null);
+    // A project in an extra root has no folder in the vault, so it is no place for a page.
+    const folder = project?.vaultFolder ?? null;
+    const folders = this.favoriteFiles().filter((favorite) => favorite.kind === "folder");
+    return pagePlaces(
+      this.browsedVault(),
+      path,
+      project === null || folder === null ? null : { path: folder, title: project.title },
+      folders.map((favorite) => ({
+        path: favorite.path,
+        ...(favorite.title === undefined ? {} : { title: favorite.title }),
+      })),
+    );
   }
 
   /** Deletes a saved page, and unpins it from each chat, so no column shows a page that is gone (#1130). */

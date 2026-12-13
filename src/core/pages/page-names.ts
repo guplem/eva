@@ -12,6 +12,8 @@ import { isInside } from "../../shared/path-area.ts";
 
 /** Where Save puts a page, from the vault root. The vault sync commits it, and the weekly clean never enters it. */
 export const savedPagesFolder = ".eva/pages";
+/** The extensions of a page. Save checks the name of the file that it would replace with them. */
+export const pageExtensions: ReadonlySet<string> = new Set([".html", ".htm"]);
 /** The scratch folders, from the vault root: Eva's own, and the old one at the root (`scratch-folders.ts`). */
 const scratchFolders = [".eva/scratch", "Scratch"] as const;
 

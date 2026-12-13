@@ -9,7 +9,8 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "
 import { extname, join } from "node:path";
 import { containsSecretPattern } from "../../shared/redaction.ts";
 import { plainPageFile } from "./page-entries.ts";
-import { pageNameOf, realRoot } from "./page-names.ts";
+import { pageExtensions, pageNameOf, realRoot } from "./page-names.ts";
+import { readPagePlace } from "./page-places.ts";
 import { resolveSendableFile } from "../files/vault-files.ts";
 import type { WidgetAnswer } from "../widgets/widget-data.ts";
 import { themeCss, type WidgetTheme } from "../widgets/widget-policy.ts";
@@ -60,18 +61,20 @@ export type PageFrame =
     }
   | RefusedPage;
 
-/** The extensions of a page. Save checks the name of the file that it would replace with them. */
-export const pageExtensions: ReadonlySet<string> = new Set([".html", ".htm"]);
 /** The name of the page under its token. A fixed name keeps the path of the file out of the address. */
 const pageName = "page.html";
 
 /**
  * The saved path of the page that a marker leads to, or null for a page elsewhere, such as a note.
  * Save keeps the name, so a stored `[[show: .eva/scratch/<name>.html]]` line finds the saved file
- * with no rewrite.
+ * with no rewrite. A page that the person saved in a folder of their own has its path there (#1379),
+ * so a pin names the same file before and after Eva writes a new version.
  */
 export function savedPathOf(vaultPath: string, requested: string): string | null {
-  return pageNameOf(vaultPath, requested)?.saved ?? null;
+  const page = pageNameOf(vaultPath, requested);
+  const root = realRoot(vaultPath);
+  if (page === null || root === null) return null;
+  return hasEntry(join(root, page.saved)) ? page.saved : (readPagePlace(root, page)?.path ?? page.saved);
 }
 
 /**
@@ -79,8 +82,10 @@ export function savedPathOf(vaultPath: string, requested: string): string | null
  * inside the vault after links resolve, no clone, no git data, no encrypted file, no secret.
  * A page has two places (#1130), and `page-names.ts` gives both from the real path of the marker.
  * The scratch file is the newest version, because Save removes the scratch copy, so it answers while
- * it is a file that Eva shows. Otherwise the saved file of the name answers. The rule needs no
- * state, and a later edit of the saved file shows in every old answer and in a pin.
+ * it is a file that Eva shows. Otherwise the saved file of the name answers. A later edit of the
+ * saved file shows in every old answer and in a pin. A page that the person saved in a folder of
+ * their own (#1379) answers last, through its record (`page-places.ts`). It shows as a note: the
+ * Files page owns it, and the file in `.eva/pages/` wins when both exist.
  */
 export function resolveShownPage(vaultPath: string, requested: string): ShownPage {
   const page = pageNameOf(vaultPath, requested);
@@ -89,8 +94,14 @@ export function resolveShownPage(vaultPath: string, requested: string): ShownPag
   // Each place counts only through plain entries: a link at any level is no version of a page.
   const scratch =
     plainPageFile(root, page.scratch) === null ? null : shownFile(vaultPath, page.scratch, requested, "temporary");
-  if (scratch?.state === "ready" || !hasEntry(join(root, page.saved)))
+  if (scratch?.state === "ready") return scratch;
+  if (!hasEntry(join(root, page.saved))) {
+    const place = readPagePlace(root, page);
+    // A link at any level is no place of a page, as on the scratch side and the saved side.
+    if (place !== null && plainPageFile(root, place.path) !== null)
+      return shownFile(vaultPath, place.path, requested, "note");
     return scratch ?? { state: "gone", reason: `${requested} does not exist.` };
+  }
   // A saved place that is no plain file, such as a link, keeps its path, so Remove can take the link away.
   const saved =
     plainPageFile(root, page.saved) === null

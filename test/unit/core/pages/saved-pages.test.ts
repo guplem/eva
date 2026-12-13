@@ -320,3 +320,155 @@ describe("removeSavedPage", () => {
     expect(existsSync(join(vault, "Notes", "plan.html"))).toBe(true);
   });
 });
+
+const savedAt = new Date("2026-10-14T10:30:00Z");
+
+function recordOf(name: string): unknown {
+  return JSON.parse(readFileSync(join(vault, ".eva", "pages", `${name}.json`), "utf8"));
+}
+
+describe("savePage in a folder that the person chose (#1379)", () => {
+  test("writes the page there, keeps a record, and each old marker shows the file as a note", () => {
+    write(".eva/scratch/charts/q3.html", page);
+    mkdirSync(join(vault, "Projects", "2026-01-02-0304-example-app"), { recursive: true });
+    const folder = "Projects/2026-01-02-0304-example-app";
+    expect(savePage(vault, ".eva/scratch/charts/q3.html", folder, savedAt)).toBe(`${folder}/q3.html`);
+    expect(readFileSync(join(vault, folder, "q3.html"), "utf8")).toBe(page);
+    expect(existsSync(join(vault, ".eva", "scratch", "charts", "q3.html"))).toBe(false);
+    expect(recordOf("charts/q3.html")).toEqual({
+      version: 1,
+      path: `${folder}/q3.html`,
+      savedAt: "2026-10-14T10:30:00.000Z",
+    });
+    expect(resolveShownPage(vault, ".eva/scratch/charts/q3.html")).toMatchObject({
+      state: "ready",
+      relativePath: `${folder}/q3.html`,
+      kept: "note",
+    });
+  });
+
+  test("the folder .eva/pages saves as before, and takes the record of an older place away", () => {
+    write(".eva/scratch/chart.html", page);
+    mkdirSync(join(vault, "Notes"));
+    savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt);
+    write(".eva/scratch/chart.html", "<p>new</p>");
+    expect(savePage(vault, ".eva/scratch/chart.html", ".eva/pages", savedAt)).toBe(".eva/pages/chart.html");
+    expect(existsSync(join(vault, ".eva", "pages", "chart.html.json"))).toBe(false);
+    // Save never deletes in a folder of the person.
+    expect(readFileSync(join(vault, "Notes", "chart.html"), "utf8")).toBe(page);
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html")).toMatchObject({ kept: "saved" });
+  });
+
+  test("a new version replaces the older version in the chosen folder, also with no folder, as Pin saves", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/chart.html", page);
+    savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt);
+    write(".eva/scratch/chart.html", "<p>second</p>");
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html")).toMatchObject({ kept: "temporary" });
+    expect(savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt)).toBe("Notes/chart.html");
+    write(".eva/scratch/chart.html", "<p>third</p>");
+    expect(savePage(vault, ".eva/scratch/chart.html", undefined, savedAt)).toBe("Notes/chart.html");
+    expect(readFileSync(join(vault, "Notes", "chart.html"), "utf8")).toBe("<p>third</p>");
+    expect(existsSync(join(vault, ".eva", "pages", "chart.html"))).toBe(false);
+  });
+
+  test("a save to a chosen folder takes the older copy in .eva/pages away, so the name has one place", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/pages/chart.html", "<p>old</p>");
+    write(".eva/scratch/chart.html", page);
+    expect(savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt)).toBe("Notes/chart.html");
+    expect(existsSync(join(vault, ".eva", "pages", "chart.html"))).toBe(false);
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html")).toMatchObject({ relativePath: "Notes/chart.html" });
+  });
+
+  test("never writes over another file of the person, and the refusal changes nothing", () => {
+    write(".eva/scratch/chart.html", page);
+    write("Notes/chart.html", "<p>my own note</p>");
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+    // A record that an agent wrote for another page name gives no right to replace the file.
+    write(".eva/pages/other.html.json", JSON.stringify({ version: 1, path: "Notes/chart.html", savedAt: "" }));
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+  });
+
+  test("refuses a folder that the Files page cannot write in, and a folder that is gone", () => {
+    write(".eva/scratch/chart.html", page);
+    mkdirSync(join(vault, "Projects", "2026-01-02-0304-example-app", "repos", "clone-1", "app"), { recursive: true });
+    mkdirSync(join(vault, ".eva", "skills"), { recursive: true });
+    mkdirSync(join(vault, "Scratch"));
+    mkdirSync(join(vault, ".git"));
+    const clone = "Projects/2026-01-02-0304-example-app/repos/clone-1/app";
+    for (const refused of [clone, ".eva/skills", ".eva/scratch", "Scratch", ".eva", ""])
+      expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", refused, savedAt))).toBe("file_not_writable");
+    for (const missing of ["Nowhere", ".git", "../outside"])
+      expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", missing, savedAt))).toBe("file_not_found");
+  });
+
+  test("refuses a page with a secret for each folder", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/keys.html", "<p>ghp_abcdefghijklmnopqrstuvwxyz0123456789</p>");
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/keys.html", "Notes", savedAt))).toBe("file_not_writable");
+  });
+
+  test.skipIf(process.platform === "win32")("a folder that is a link saves in the real folder", () => {
+    write(".eva/scratch/chart.html", page);
+    mkdirSync(join(vault, "Notes"));
+    symlinkSync(join(vault, "Notes"), join(vault, "Shortcut"));
+    expect(savePage(vault, ".eva/scratch/chart.html", "Shortcut", savedAt)).toBe("Notes/chart.html");
+    symlinkSync(join(vault, ".eva"), join(vault, "Inside"));
+    write(".eva/scratch/steps.html", page);
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/steps.html", "Inside/skills", savedAt))).not.toBeNull();
+  });
+});
+
+describe("the record of a page in a chosen folder is never trusted (#1379)", () => {
+  function record(name: string, value: unknown): void {
+    write(`.eva/pages/${name}.json`, typeof value === "string" ? value : JSON.stringify(value));
+  }
+
+  test("a bad record shows the page as gone, and never throws", () => {
+    write("Notes/chart.html", page);
+    write("Notes/plan.md", "# Plan");
+    write(".eva/skills/chart.html", page);
+    const bad: unknown[] = [
+      "{ not json",
+      [],
+      { version: 2, path: "Notes/chart.html" },
+      { version: 1, path: 7 },
+      { version: 1, path: "/Notes/chart.html" },
+      { version: 1, path: "Notes/../Notes/chart.html" },
+      { version: 1, path: "Notes\\chart.html" },
+      { version: 1, path: ".eva/skills/chart.html" },
+      { version: 1, path: "Notes/plan.md" },
+      { version: 1, path: "Notes/missing/chart.html" },
+    ];
+    for (const value of bad) {
+      record("chart.html", value);
+      expect(resolveShownPage(vault, ".eva/scratch/chart.html").state).toBe("gone");
+    }
+    record("chart.html", { version: 1, path: "Notes/chart.html" });
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html")).toMatchObject({ state: "ready", kept: "note" });
+  });
+
+  test("a record names only a file with the name of its page", () => {
+    write("Notes/diary.html", page);
+    record("chart.html", { version: 1, path: "Notes/diary.html" });
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html").state).toBe("gone");
+  });
+
+  test("the file in .eva/pages answers before a record, and a file that the person moved shows as gone", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/chart.html", page);
+    savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt);
+    rmSync(join(vault, "Notes", "chart.html"));
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html").state).toBe("gone");
+    write(".eva/pages/chart.html", page);
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html")).toMatchObject({ kept: "saved" });
+  });
+
+  test.skipIf(process.platform === "win32")("a record never leads through a link", () => {
+    write("Private/chart.html", page);
+    symlinkSync(join(vault, "Private"), join(vault, "Notes"));
+    record("chart.html", { version: 1, path: "Notes/chart.html" });
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html").state).toBe("gone");
+  });
+});

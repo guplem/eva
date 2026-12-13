@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
   mkdirSync,
+  chmodSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -339,6 +341,7 @@ describe("savePage in a folder that the person chose (#1379)", () => {
       version: 1,
       path: `${folder}/q3.html`,
       savedAt: "2026-10-14T10:30:00.000Z",
+      sha256: createHash("sha256").update(page).digest("hex"),
     });
     expect(resolveShownPage(vault, ".eva/scratch/charts/q3.html")).toMatchObject({
       state: "ready",
@@ -385,9 +388,72 @@ describe("savePage in a folder that the person chose (#1379)", () => {
     write(".eva/scratch/chart.html", page);
     write("Notes/chart.html", "<p>my own note</p>");
     expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
-    // A record that an agent wrote for another page name gives no right to replace the file.
-    write(".eva/pages/other.html.json", JSON.stringify({ version: 1, path: "Notes/chart.html", savedAt: "" }));
+    // A record alone gives no right to replace the file: with no hash, and with the hash of other bytes.
+    const record = { version: 1, path: "Notes/chart.html", savedAt: "" };
+    write(".eva/pages/chart.html.json", JSON.stringify(record));
     expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+    write(".eva/pages/chart.html.json", JSON.stringify({ ...record, sha256: "0".repeat(64) }));
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+  });
+
+  test("a record that outlived its page never leads Save or Pin over a new file of the person", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/chart.html", page);
+    savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt);
+    // The person moves the page away, and writes a file of their own with its name.
+    rmSync(join(vault, "Notes", "chart.html"));
+    write("Notes/chart.html", "<p>my own note</p>");
+    write(".eva/scratch/chart.html", "<p>second</p>");
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+    // Pin saves with no folder: the page goes to Eva's own folder, and the note stays.
+    expect(savePage(vault, ".eva/scratch/chart.html", undefined, savedAt)).toBe(".eva/pages/chart.html");
+    expect(readFileSync(join(vault, "Notes", "chart.html"), "utf8")).toBe("<p>my own note</p>");
+    expect(existsSync(join(vault, ".eva", "pages", "chart.html.json"))).toBe(false);
+  });
+
+  test("a page that changed in its folder since the save is not Save's to replace", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/chart.html", page);
+    savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt);
+    write("Notes/chart.html", "<p>edited in place</p>");
+    write(".eva/scratch/chart.html", "<p>second</p>");
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+  });
+
+  test("stops before the first write when the saved side of the name is no page", () => {
+    mkdirSync(join(vault, "Notes"));
+    write(".eva/scratch/chart.html", page);
+    mkdirSync(join(vault, ".eva", "pages", "chart.html"), { recursive: true });
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/chart.html", "Notes", savedAt))).toBe("file_not_writable");
+    write(".eva/scratch/steps.html", page);
+    mkdirSync(join(vault, ".eva", "pages", "steps.html.json"));
+    expect(refusalOf(() => savePage(vault, ".eva/scratch/steps.html", "Notes", savedAt))).toBe("file_not_writable");
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a folder that takes no write gives a refusal that names the cause",
+    () => {
+      mkdirSync(join(vault, "Locked"), { mode: 0o500 });
+      write(".eva/scratch/chart.html", page);
+      let reason = "";
+      try {
+        savePage(vault, ".eva/scratch/chart.html", "Locked", savedAt);
+      } catch (error) {
+        reason = error instanceof Error ? error.message : "";
+      }
+      chmodSync(join(vault, "Locked"), 0o700);
+      expect(reason).toContain("Eva has no permission to write there");
+      expect(existsSync(join(vault, ".eva", "scratch", "chart.html"))).toBe(true);
+    },
+  );
+
+  test("Remove of a saved page takes a record beside it away, so the page does not come back", () => {
+    write("Notes/chart.html", page);
+    write(".eva/pages/chart.html", page);
+    write(".eva/pages/chart.html.json", JSON.stringify({ version: 1, path: "Notes/chart.html", savedAt: "" }));
+    expect(removeSavedPage(vault, ".eva/scratch/chart.html")).toBe(".eva/pages/chart.html");
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html").state).toBe("gone");
+    expect(existsSync(join(vault, "Notes", "chart.html"))).toBe(true);
   });
 
   test("refuses a folder that the Files page cannot write in, and a folder that is gone", () => {
@@ -440,6 +506,8 @@ describe("the record of a page in a chosen folder is never trusted (#1379)", () 
       { version: 1, path: ".eva/skills/chart.html" },
       { version: 1, path: "Notes/plan.md" },
       { version: 1, path: "Notes/missing/chart.html" },
+      // A record holds one path, so a large file is no record.
+      { version: 1, path: "Notes/chart.html", note: "x".repeat(5000) },
     ];
     for (const value of bad) {
       record("chart.html", value);

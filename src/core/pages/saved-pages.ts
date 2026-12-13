@@ -9,12 +9,19 @@ import { dirname, extname, join, relative } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { containsSecretPattern } from "../../shared/redaction.ts";
-import { errorCode } from "../files/file-browser.ts";
-import { normalizedPath } from "../files/file-browser.ts";
+import { errorCode, normalizedPath } from "../files/file-browser.ts";
 import { readPage, resolveShownPage } from "./chat-pages.ts";
 import { deletePageEntry, plainPageFile } from "./page-entries.ts";
 import { entryOf, ownSavedEntryOf, pageExtensions, pageNameOf, savedPagesFolder, type PageName } from "./page-names.ts";
-import { fileNameOf, placeRecordOf, readPagePlace, saveFolderPlace, writePagePlace } from "./page-places.ts";
+import {
+  fileNameOf,
+  pageHash,
+  placeRecordOf,
+  readPagePlace,
+  saveFolderPlace,
+  writePagePlace,
+  type PagePlace,
+} from "./page-places.ts";
 
 /**
  * Saves the page that a marker path shows, and answers the vault path of the saved file. A page
@@ -46,11 +53,10 @@ export function savePage(vaultPath: string, requested: string, folder?: string, 
   if (scratch === null)
     throw new EvaError("file_not_writable", `${page.scratch} is not a plain file, so Eva does not save it.`);
   const older = readPagePlace(root, page);
-  // With no choice, the page stays with its older version. An older version that the person moved away is no place.
-  const kept = older !== null && plainPageFile(root, older.path) !== null ? parentOf(older.path) : savedPagesFolder;
-  const chosen = folder ?? kept;
+  // With no choice, the page stays with its older version, while Save may still replace that version.
+  const chosen = folder ?? (older !== null && isOlderVersion(root, older) ? parentOf(older.path) : savedPagesFolder);
   if (normalizedPath(chosen).toLowerCase() !== savedPagesFolder)
-    return saveInFolder({ vaultPath, root, requested, page, scratch, folder: chosen, older: older?.path ?? null, now });
+    return saveInFolder({ vaultPath, root, requested, page, scratch, folder: chosen, older, now });
   const target = plainFolders(root, page.saved, true);
   if (
     entryAt(target) !== null &&
@@ -82,22 +88,22 @@ interface FolderSave {
   /** The scratch file, which passed the plain check. */
   readonly scratch: string;
   readonly folder: string;
-  /** The path that the record of the page names, or null. Save replaces only this file. */
-  readonly older: string | null;
+  /** The record of the page, or null. Save replaces only the file that it names, while it is the older version. */
+  readonly older: PagePlace | null;
   readonly now: Date;
 }
 
 /**
  * Saves a scratch page in a folder of the person, with the checks of the Files page, and writes
  * its record. Each check runs before the first write. The page keeps its file name. Save writes
- * over a file only when the record of this page names it: that file is the older version. Any other
- * file with the name is the person's own, and stays.
+ * over a file only when it is the older version of this page (`isOlderVersion`). Any other file
+ * with the name is the person's own, and stays.
  */
 function saveInFolder(save: FolderSave): string {
   const { root, page } = save;
   const place = saveFolderPlace(save.vaultPath, save.folder, fileNameOf(page));
   const existing = entryAt(place.target);
-  if (existing !== null && !(place.entryPath === save.older && existing.isFile()))
+  if (existing !== null && !(place.entryPath === save.older?.path && isOlderVersion(root, save.older)))
     throw new EvaError(
       "file_not_writable",
       `${save.folder} has another file named ${fileNameOf(page)}, so Eva does not write over it. Pick another folder.`,
@@ -116,7 +122,7 @@ function saveInFolder(save: FolderSave): string {
     throw new EvaError("file_not_writable", `${save.requested} changed while Eva saved it. Try again.`);
   try {
     writeFileAtomic(place.target, bytes);
-    writePagePlace(record, place.entryPath, save.now);
+    writePagePlace(record, place.entryPath, bytes, save.now);
   } catch (error) {
     throw new EvaError("file_not_writable", `Eva could not write ${place.entryPath}: ${writeProblem(error)}.`);
   }
@@ -124,6 +130,18 @@ function saveInFolder(save: FolderSave): string {
   dropPageEntry(root, page.saved);
   deletePageEntry(root, page.scratch);
   return place.entryPath;
+}
+
+/**
+ * True while the file that a record names is the page as Save wrote it: a plain file with the bytes
+ * of the record. An agent can write a record, and a record outlives a page that the person moved
+ * away. A file that changed since the save, also by Eva's own edit, is no longer Save's to replace:
+ * the vault history may not have it yet.
+ */
+function isOlderVersion(root: string, older: PagePlace): boolean {
+  const file = older.sha256 === null ? null : plainPageFile(root, older.path);
+  const bytes = file === null ? null : readPage(file);
+  return bytes !== null && pageHash(bytes) === older.sha256;
 }
 
 /** Deletes a page entry that may not exist. */
@@ -151,6 +169,8 @@ export function removeSavedPage(vaultPath: string, requested: string): string {
   if (existing.isDirectory()) throw new EvaError("file_not_writable", `${saved} is a folder, not a page.`);
   // A link here goes itself, never the file that it names.
   deletePageEntry(root, saved);
+  // A record that a sync left beside the page would show the page again, from its folder.
+  dropPageEntry(root, placeRecordOf(saved));
   return saved;
 }
 

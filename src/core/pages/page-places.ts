@@ -8,6 +8,7 @@
  * and the text of its path. `resolveShownPage` then checks the file itself, as for each marker. No
  * record ever names a file to delete.
  */
+import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
@@ -26,18 +27,34 @@ export interface StoredPagePlace {
   readonly path: string;
   /** The time of the save, so the newest folders show first on each computer. A file time does not survive a clone. */
   readonly savedAt: string;
+  /**
+   * The SHA-256 of the page as Save wrote it, in hex. Save replaces the file only while it still has
+   * these bytes. So a record that outlived its page never leads Save to write over another file.
+   */
+  readonly sha256: string;
 }
 
 export interface PagePlace {
   readonly path: string;
   /** Null for a record with no time that Eva can read. */
   readonly savedAt: string | null;
+  /** Null for a record with no hash that Eva can read. Save then replaces nothing. */
+  readonly sha256: string | null;
+}
+
+/** The hash that a record keeps of the bytes of its page. */
+export function pageHash(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 /** A record holds one path, so a larger file is not a record. */
 const maxRecordBytes = 4096;
-/** Eva reads at most this many records for the recent folders, so a vault with many pages stays fast. */
-const maxScannedRecords = 500;
+/**
+ * Eva reads at most this many entries of `.eva/pages/` for the recent folders, and goes this deep. An
+ * agent can fill the folder, and the read runs on the thread of the core.
+ */
+const maxScannedEntries = 2000;
+const maxScannedDepth = 8;
 /** The chooser shows this many recent folders, as the Recent card of the projects does. */
 export const recentPlaceCount = 5;
 
@@ -73,9 +90,13 @@ function readRecord(root: string, recordPath: string): PagePlace | null {
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { version, path, savedAt } = value as Record<string, unknown>;
+  const { version, path, savedAt, sha256 } = value as Record<string, unknown>;
   if (version !== pagePlaceVersion || typeof path !== "string" || !isPlacePath(path)) return null;
-  return { path, savedAt: typeof savedAt === "string" && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null };
+  return {
+    path,
+    savedAt: typeof savedAt === "string" && !Number.isNaN(Date.parse(savedAt)) ? savedAt : null,
+    sha256: typeof sha256 === "string" && /^[0-9a-f]{64}$/.test(sha256) ? sha256 : null,
+  };
 }
 
 /** True for a path that a record may hold: its text alone, before any look at the disk. */
@@ -89,9 +110,14 @@ function isPlacePath(path: string): boolean {
   return pageExtensions.has(extname(path).toLowerCase());
 }
 
-/** Writes the record of a page. The caller checked each folder of `.eva/pages/` first. */
-export function writePagePlace(target: string, path: string, now: Date): void {
-  const stored: StoredPagePlace = { version: pagePlaceVersion, path, savedAt: now.toISOString() };
+/** Writes the record of a page with the bytes that Save wrote. The caller checked each folder of `.eva/pages/` first. */
+export function writePagePlace(target: string, path: string, bytes: Uint8Array, now: Date): void {
+  const stored: StoredPagePlace = {
+    version: pagePlaceVersion,
+    path,
+    savedAt: now.toISOString(),
+    sha256: pageHash(bytes),
+  };
   writeFileAtomic(target, `${JSON.stringify(stored, null, 2)}\n`);
 }
 
@@ -130,7 +156,8 @@ export function pagePlaces(
   const page = pageNameOf(vaultPath, requested);
   const own = page === null ? null : readPagePlace(root, page);
   const usable = (folder: string): boolean => isSaveFolder(vaultPath, folder);
-  const current = own === null ? null : folderOf(own.path);
+  // A page that the person moved away has no older version there, as Save sees it.
+  const current = own === null || plainPageFile(root, own.path) === null ? null : folderOf(own.path);
   return {
     current: current !== null && usable(current) ? current : null,
     project: project !== null && usable(project.path) ? project : null,
@@ -177,8 +204,8 @@ export function saveFolderPlace(vaultPath: string, folder: string, name: string)
 /** The folders of the records, newest save first, each once. A record with no time comes last. */
 function recentFolders(root: string): string[] {
   const places: PagePlace[] = [];
-  const budget = { left: maxScannedRecords };
-  const walk = (folder: string): void => {
+  const budget = { left: maxScannedEntries };
+  const walk = (folder: string, depth: number): void => {
     let names: string[];
     try {
       names = readdirSync(join(root, ...folder.split("/"))).sort();
@@ -186,16 +213,18 @@ function recentFolders(root: string): string[] {
       return;
     }
     for (const name of names) {
-      if (budget.left <= 0) return;
+      budget.left -= 1;
+      if (budget.left < 0) return;
       const path = `${folder}/${name}`;
       if (name.toLowerCase().endsWith(".json")) {
-        budget.left -= 1;
         const place = readRecord(root, path);
         if (place !== null) places.push(place);
-      } else if (isPlainFolder(join(root, ...path.split("/")))) walk(path);
+      } else if (depth < maxScannedDepth && isPlainFolder(join(root, ...path.split("/")))) walk(path, depth + 1);
     }
   };
-  walk(savedPagesFolder);
+  // A link in place of a page folder would lead the walk out of the vault.
+  const parts = savedPagesFolder.split("/");
+  if (parts.every((_part, index) => isPlainFolder(join(root, ...parts.slice(0, index + 1))))) walk(savedPagesFolder, 1);
   // `sort` keeps the order of equal times, so the list is the same on each read.
   places.sort((first, second) => timeOf(second) - timeOf(first));
   return [...new Set(places.map((place) => folderOf(place.path)))];

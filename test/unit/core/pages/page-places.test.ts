@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pagePlaces, recentPlaceCount } from "../../../../src/core/pages/page-places.ts";
@@ -60,6 +60,42 @@ describe("pagePlaces", () => {
     expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).current).toBe("Notes");
     expect(pagePlaces(vault, ".eva/scratch/other.html", null, []).current).toBeNull();
     expect(pagePlaces(vault, "Notes/chart.html", null, []).current).toBeNull();
+  });
+
+  test("a page that the person moved away has no current folder", () => {
+    saveIn("chart", "Notes", 1);
+    mkdirSync(join(vault, "Archive"));
+    renameSync(join(vault, "Notes", "chart.html"), join(vault, "Archive", "chart.html"));
+    write(".eva/scratch/chart.html", "<p>new</p>");
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).current).toBeNull();
+  });
+
+  test("a record with no time that Eva can read comes after the records with a time", () => {
+    mkdirSync(join(vault, "Old"));
+    write(".eva/pages/a.html.json", JSON.stringify({ version: 1, path: "Old/a.html", savedAt: "last week" }));
+    saveIn("b", "Notes", 1);
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual(["Notes", "Old"]);
+  });
+
+  test("reads a bounded part of a pages folder that an agent filled", () => {
+    saveIn("kept", "Notes", 1);
+    // Deeper than Eva goes: a record there is not read.
+    const deep = `.eva/pages/${"d/".repeat(9)}`;
+    mkdirSync(join(vault, "Deep"));
+    write(`${deep}x.html.json`, JSON.stringify({ version: 1, path: "Deep/x.html", savedAt: "2027-01-01T00:00:00Z" }));
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual(["Notes"]);
+    // More entries than Eva reads: the names sort before the record, so the read stops before it.
+    for (let index = 0; index < 2001; index += 1)
+      writeFileSync(join(vault, ".eva", "pages", `a${String(index)}.txt`), "");
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual([]);
+  });
+
+  test.skipIf(process.platform === "win32")("never follows a link in place of the pages folder", () => {
+    mkdirSync(join(vault, "Notes"));
+    write("Elsewhere/a.html.json", JSON.stringify({ version: 1, path: "Notes/a.html", savedAt: "" }));
+    mkdirSync(join(vault, ".eva"));
+    symlinkSync(join(vault, "Elsewhere"), join(vault, ".eva", "pages"));
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual([]);
   });
 
   test("shows at most 5 recent folders", () => {

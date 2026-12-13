@@ -7,6 +7,7 @@ import {
   toTelegramHtml,
   toTelegramParts,
 } from "../../../../src/frontends/telegram/telegram-format.ts";
+import { parseTelegramHtml } from "../../../support/fake-telegram.ts";
 
 const lonePattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
@@ -95,5 +96,27 @@ describe("splitForTelegram", () => {
   test("a split never leaves half of an emoji at the end of a part", () => {
     const parts = splitForTelegram(`a${"😀".repeat(2_000)}`, 3_500);
     for (const part of parts) expect(lonePattern.test(part)).toBe(false);
+  });
+});
+
+describe("nesting", () => {
+  test("emphasis that overlaps stays literal, so the HTML always nests", () => {
+    expect(toTelegramHtml("**_a**_")).toBe("<b>_a</b>_");
+    expect(toTelegramHtml("_a **b_ c**")).toBe("_a <b>b_ c</b>");
+    expect(toTelegramHtml("_a **b** c_")).toBe("<i>a <b>b</b> c</i>");
+  });
+
+  test("Telegram takes the HTML of any mix of Markdown marks", () => {
+    const marks = ["**", "*", "_", "~~", "`", "a", " ", "[x](https://e.com)", "<", "&"];
+    let seed = 7;
+    const next = (): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed;
+    };
+    for (let round = 0; round < 2_000; round += 1) {
+      const line = Array.from({ length: 8 }, () => marks[next() % marks.length] ?? "").join("");
+      const parsed = parseTelegramHtml(toTelegramHtml(line));
+      if (!parsed.ok) throw new Error(`${line} gave ${toTelegramHtml(line)}: ${parsed.reason}`);
+    }
   });
 });

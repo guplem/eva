@@ -15,3 +15,5 @@
 24de6a97b6693282ffc88186d5475d2fe1ed3e71:test/fixtures/claude-code/streamed-answer.jsonl:generic-api-key:16
 24de6a97b6693282ffc88186d5475d2fe1ed3e71:test/fixtures/claude-code/streamed-answer.jsonl:generic-api-key:17
 6f4523757c74c054d2937baa60f51fd55b26b5cf:test/unit/frontends/api/local-api.test.ts:generic-api-key:1639
+# The SHA-256 of a public file, after the name "tokenizer". It is no secret.
+329b39b4d3e9b7d2b993a5e19467b2808b33f663:src/frontends/web/client/dictation-engine-files.ts:generic-api-key:34

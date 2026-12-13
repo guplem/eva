@@ -76,6 +76,7 @@ import type { WidgetInputValue } from "../../../core/widgets/widget-list.ts";
 import type { DefaultPlace } from "../../../core/widgets/widget-defaults.ts";
 import type { WidgetFrame, WidgetItem, WidgetReview } from "../../../core/widgets/widgets.ts";
 import type { PageFrame } from "../../../core/pages/chat-pages.ts";
+import type { PagePlaces } from "../../../core/pages/page-places.ts";
 import type { LayoutChange } from "../../../core/widgets/widget-layout.ts";
 import type { PreviewMode, PreviewPlace, WidgetPreview } from "../../../core/widgets/widget-previews.ts";
 import type { ContextPart } from "../../../shared/chat-context.ts";
@@ -781,8 +782,12 @@ export const api = {
   /** Ends the tokens of page frames that closed; keepalive, so it goes out as the page goes. */
   releasePageFrames: (tokens: readonly string[]): Promise<void> =>
     request("POST", "/api/pages/release", { tokens }, { keepalive: true }),
-  /** Keeps a page in `.eva/pages/` (#1130), and answers its saved path. */
-  savePage: (path: string): Promise<{ readonly path: string }> => request("POST", "/api/pages/save", { path }),
+  /** Keeps a page in the folder that the person chose (#1379), and answers its saved path. */
+  savePage: (path: string, folder: string): Promise<{ readonly path: string }> =>
+    request("POST", "/api/pages/save", { path, folder }),
+  /** The folders that the chooser of Save suggests for a page. `chat` names the chat that shows it. */
+  pagePlaces: (path: string, chat: string | null): Promise<PagePlaces> =>
+    request("POST", "/api/pages/places", { path, ...(chat === null ? {} : { session: chat }) }, { limit: quickRead }),
   /** Deletes a saved page. Each chat that pins it loses the pin. */
   removePage: (path: string): Promise<{ readonly path: string }> => request("POST", "/api/pages/remove", { path }),
   /** Saves a page and pins it beside one branch of a chat, or unpins with null. */

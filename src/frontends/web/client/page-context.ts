@@ -14,6 +14,11 @@ export interface ChatPageState {
   readonly version: number;
   /** Tells every frame of the chat that a page moved, such as after Save or Remove. */
   readonly onChanged: () => void;
+  /**
+   * The id of the shown chat, or null before the chat has one (#1379). It is the key of its message box, so "Tell
+   * Eva" puts a text there, and Eva suggests the folder of its project.
+   */
+  readonly chat: string | null;
 }
 
 export const ChatPages = createContext<ChatPageState>({
@@ -21,6 +26,7 @@ export const ChatPages = createContext<ChatPageState>({
   onPin: null,
   version: 0,
   onChanged: () => undefined,
+  chat: null,
 });
 
 export function useChatPages(): ChatPageState {
@@ -31,7 +37,12 @@ export function useChatPages(): ChatPageState {
  * The state of the pages of one chat. `turns` names the stored turns of the chat and its forks: when
  * it changes, a turn ended, and each frame loads its page again.
  */
-export function useChatPageState(turns: string, pinned: string | null, onPin: ChatPageState["onPin"]): ChatPageState {
+export function useChatPageState(
+  turns: string,
+  pinned: string | null,
+  onPin: ChatPageState["onPin"],
+  chat: string | null,
+): ChatPageState {
   const [version, setVersion] = useState(0);
   const onChanged = useCallback(() => setVersion((count) => count + 1), []);
   const seenTurns = useRef(turns);
@@ -40,7 +51,7 @@ export function useChatPageState(turns: string, pinned: string | null, onPin: Ch
     seenTurns.current = turns;
     onChanged();
   }, [turns, onChanged]);
-  return useMemo(() => ({ pinned, onPin, version, onChanged }), [pinned, onPin, version, onChanged]);
+  return useMemo(() => ({ pinned, onPin, version, onChanged, chat }), [pinned, onPin, version, onChanged, chat]);
 }
 
 /** True when the pin names the file that a frame shows. Windows and macOS ignore the case of a path. */

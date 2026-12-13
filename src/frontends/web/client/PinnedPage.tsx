@@ -92,12 +92,15 @@ export function turnsKey(
  */
 export function UnpinnedChatPages({
   tree,
+  chat,
   children,
 }: {
   readonly tree: Parameters<typeof turnsKey>[0];
+  /** The id of the shown chat, as `ChatPageState` has it. */
+  readonly chat: string | null;
   readonly children: ReactNode;
 }): ReactElement {
-  return <ChatPages.Provider value={useChatPageState(turnsKey(tree), null, null)}>{children}</ChatPages.Provider>;
+  return <ChatPages.Provider value={useChatPageState(turnsKey(tree), null, null, chat)}>{children}</ChatPages.Provider>;
 }
 
 /** The column at the right of the chat. Its header names the page and unpins it. */

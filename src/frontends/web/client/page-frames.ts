@@ -3,6 +3,7 @@
  * the note of a page that Eva cannot show. `PageFrame.tsx` draws them.
  */
 import type { PageFrame, PageKept } from "../../../core/pages/chat-pages.ts";
+import type { PagePlaces } from "../../../core/pages/page-places.ts";
 import { extractFileMarkers } from "../../../shared/file-markers.ts";
 
 /** The pages that the markers of a whole answer name, each once. */
@@ -49,6 +50,78 @@ export function keptWords(kept: PageKept): string | null {
 export function savedNotice(savedPath: string): string {
   const folder = savedPath.split("/").slice(0, -1).join("/");
   return `Eva saved ${pageName(savedPath)} in your files, in ${folder}.`;
+}
+
+/** Eva's own folder for saved pages. Save starts there for a page with no older version. */
+export const evaPagesFolder = ".eva/pages";
+
+/** One folder in the chooser of Save (#1379). */
+export interface PlaceChoice {
+  /** The folder, from the vault root. */
+  readonly path: string;
+  /** A short name: the title of a project, or the last part of the path. */
+  readonly name: string;
+  /** Why the chooser shows the folder. */
+  readonly hint: string;
+}
+
+function lastPart(path: string): string {
+  return path.split("/").at(-1) ?? path;
+}
+
+/**
+ * The folders that the chooser of Save shows, in order: Eva's own folder, the folder of the older
+ * version, the project of the chat, the folders of the last saves, and the favorites. A folder
+ * shows once, with its first reason. Windows and macOS ignore the case of a path.
+ */
+export function placeChoices(places: PagePlaces): PlaceChoice[] {
+  const candidates: PlaceChoice[] = [
+    { path: evaPagesFolder, name: "Eva's pages", hint: "Eva keeps it for you" },
+    ...(places.current === null
+      ? []
+      : [{ path: places.current, name: lastPart(places.current), hint: "The older version is here" }]),
+    ...(places.project === null
+      ? []
+      : [
+          {
+            path: places.project.path,
+            name: places.project.title ?? lastPart(places.project.path),
+            hint: "The project of this chat",
+          },
+        ]),
+    ...places.recent.map((path) => ({ path, name: lastPart(path), hint: "Used before" })),
+    ...places.favorites.map((favorite) => ({
+      path: favorite.path,
+      name: favorite.title ?? lastPart(favorite.path),
+      hint: "Favorite",
+    })),
+  ];
+  const seen = new Set<string>();
+  return candidates.filter((choice) => {
+    const key = choice.path.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** The folder that the chooser starts with: where the older version is, or else Eva's own folder. */
+export function startPlace(places: PagePlaces): string {
+  return places.current ?? evaPagesFolder;
+}
+
+/** The choices with the folder that the person browsed to, when no choice names it yet. */
+export function withPickedPlace(choices: readonly PlaceChoice[], picked: string | null): readonly PlaceChoice[] {
+  if (picked === null || choices.some((choice) => choice.path.toLowerCase() === picked.toLowerCase())) return choices;
+  return [...choices, { path: picked, name: lastPart(picked), hint: "You picked it" }];
+}
+
+/**
+ * The text that "Tell Eva" puts in the message box after a save (#1379). It names the whole path:
+ * a Project chat has no skill of Eva, so the text alone must lead its agent to the file.
+ */
+export function tellEvaText(savedPath: string): string {
+  return `I saved the page ${pageName(savedPath)} in my files. It is now ${savedPath}. From now on, when I ask for a change to this page, edit that file.`;
 }
 
 /** The pinned column keeps the 300 px of a page that the prompt promises, with the frame's border and padding. */

@@ -821,7 +821,7 @@ export function ProjectView({
               {openedTree === null ? (
                 <ChatSkeleton />
               ) : (
-                <UnpinnedChatPages tree={tree}>
+                <UnpinnedChatPages tree={tree} chat={branch.id}>
                   <Conversation
                     root={tree[0] ?? { ...chat, turns: [] }}
                     tree={tree}

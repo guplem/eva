@@ -1,8 +1,9 @@
 /**
- * Save and Pin of a page of a chat (#1130). Save keeps the page in `.eva/pages/` after the 7 days
- * of the scratch folder. Pin also saves it, and shows it beside the chat. A saved page shows its
- * state in words and a check, and its menu shows it in Files or removes it. The words say "files",
- * and a toast after Save names the folder, so the person knows where to find the page (#1235).
+ * Save and Pin of a page of a chat (#1130). Save keeps the page after the 7 days of the scratch
+ * folder, in the folder that the person picks in `PageSaveDialog` (#1379). Pin also saves it, and
+ * shows it beside the chat. A saved page shows its state in words and a check, and its menu shows
+ * it in Files or removes it. The words say "files", and a toast after Save names the folder, so the
+ * person knows where to find the page (#1235). The toast also offers to tell Eva the new place.
  */
 import { useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
@@ -16,17 +17,18 @@ import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { MenuButton } from "./Menu.tsx";
+import { fillSuggestion } from "./new-chat-text.ts";
 import { isPinned, useChatPages } from "./page-context.ts";
-import { keptWords, pageName, savedNotice } from "./page-frames.ts";
+import { keptWords, pageName, savedNotice, tellEvaText } from "./page-frames.ts";
+import { PageSaveDialog } from "./PageSaveDialog.tsx";
 import { Toast } from "./Toast.tsx";
 
 export type ReadyPage = Extract<PageFrame, { readonly state: "ready" }>;
 
 /** The state of a page in words, and Save or the menu of a saved page. */
 export function PageKeep({ marker, page }: { readonly marker: string; readonly page: ReadyPage }): ReactElement {
-  const { onChanged } = useChatPages();
-  const showError = useShowError();
-  const [saving, setSaving] = useState(false);
+  const { onChanged, chat } = useChatPages();
+  const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState(false);
   // The saved path, while the toast after Save shows.
   const [savedTo, setSavedTo] = useState<string | null>(null);
@@ -39,45 +41,59 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
         message={savedNotice(savedTo)}
         onClose={() => setSavedTo(null)}
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              setSavedTo(null);
-              goTo(fileAddressOf(savedTo));
-            }}
-          >
-            Show in Files
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setSavedTo(null);
+                goTo(fileAddressOf(savedTo));
+              }}
+            >
+              Show in Files
+            </button>
+            {chat !== null && (
+              <button
+                type="button"
+                data-tooltip="Puts a message in the box that tells Eva where the page is now. You send it."
+                onClick={(event) => {
+                  // The text goes after the typed text, and Eva sends nothing.
+                  fillSuggestion(chat, tellEvaText(savedTo), null, event.currentTarget);
+                  setSavedTo(null);
+                }}
+              >
+                Tell Eva
+              </button>
+            )}
+          </>
         }
       />
     );
   if (words === null) {
-    const save = async (): Promise<void> => {
-      if (saving) return;
-      setSaving(true);
-      try {
-        const saved = await api.savePage(marker);
-        setSavedTo(saved.path);
-        onChanged();
-      } catch (caught) {
-        showError(caught);
-      } finally {
-        setSaving(false);
-      }
-    };
     return (
       <>
         <button
           type="button"
           className="ghost page-action"
           aria-label={`Save to files: ${name}`}
-          data-tooltip="Keep this page in your files, in .eva/pages. Eva deletes a page that nobody saved after 7 days."
-          aria-busy={saving}
-          onClick={() => void save()}
+          data-tooltip="Keep this page in a folder of your files. Eva deletes a page that nobody saved after 7 days."
+          aria-haspopup="dialog"
+          onClick={() => setChoosing(true)}
         >
-          {saving ? <ButtonSpinner /> : <Icon name="bookmark" />}
+          <Icon name="bookmark" />
           <span>Save to files</span>
         </button>
+        {choosing && (
+          <PageSaveDialog
+            marker={marker}
+            chat={chat}
+            onClose={() => setChoosing(false)}
+            onSaved={(path) => {
+              setChoosing(false);
+              setSavedTo(path);
+              onChanged();
+            }}
+          />
+        )}
         {toast}
       </>
     );
@@ -85,15 +101,18 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
   // A page in a notes folder is a note of the person: the Files page shows it, and removes it.
   if (page.kept === "note")
     return (
-      <a
-        className="page-action page-kept"
-        href={fileAddressOf(page.path)}
-        aria-label={`In your notes: ${name}`}
-        data-tooltip={page.path}
-      >
-        <Icon name="check" />
-        <span>{words}</span>
-      </a>
+      <>
+        <a
+          className="page-action page-kept"
+          href={fileAddressOf(page.path)}
+          aria-label={`In your notes: ${name}`}
+          data-tooltip={page.path}
+        >
+          <Icon name="check" />
+          <span>{words}</span>
+        </a>
+        {toast}
+      </>
     );
   return (
     <>

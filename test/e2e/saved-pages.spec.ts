@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { tellEvaText } from "../../src/frontends/web/client/page-frames.ts";
 
 /**
  * Save and Pin of a page of a chat (#1130) in a real browser. Each test sketches a page with a name
@@ -23,6 +24,19 @@ async function sketch(page: Page, name: string): Promise<void> {
   ).toBeVisible();
 }
 
+/** Taps Save under the page of the first answer, and confirms the folder that the chooser starts with. */
+async function saveHere(page: Page, name: string): Promise<void> {
+  await page
+    .locator(".message.answer")
+    .first()
+    .getByRole("button", { name: `Save to files: ${name}` })
+    .click();
+  await page
+    .getByRole("dialog", { name: `Save ${name}` })
+    .getByRole("button", { name: "Save here" })
+    .click();
+}
+
 function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) <= 760;
 }
@@ -34,6 +48,11 @@ test("Save keeps a page, which shows that it is saved after a reload, and Remove
   const save = answer.getByRole("button", { name: "Save to files: kept-stroll" });
   await expect(save).toHaveText("Save to files");
   await save.click();
+  // The chooser starts at Eva's own folder, so one more tap saves there.
+  const chooser = page.getByRole("dialog", { name: "Save kept-stroll" });
+  await expect(chooser.getByRole("radio", { name: /Eva's pages/ })).toBeChecked();
+  await expect(save).toHaveText("Save to files");
+  await chooser.getByRole("button", { name: "Save here" }).click();
   const saved = answer.getByRole("button", { name: "Saved to files: kept-stroll" });
   await expect(saved).toHaveText("Saved to files");
   // The message after the save says where the page is, and opens it in Files.
@@ -201,7 +220,7 @@ test("a saved page that Eva does not show any more can still be removed from the
   await logIn(page);
   await sketch(page, "spoiled-stroll");
   const answer = page.locator(".message.answer").first();
-  await answer.getByRole("button", { name: "Save to files: spoiled-stroll" }).click();
+  await saveHere(page, "spoiled-stroll");
   await expect(answer.getByRole("button", { name: "Saved to files: spoiled-stroll" })).toBeVisible();
   const composer = page.getByLabel("Message").first();
   await composer.fill("spoil the stroll spoiled-stroll");
@@ -221,7 +240,7 @@ test("a saved page that Eva does not show any more can still be removed from the
 test("a new page with the name of a saved page shows as new, and Save keeps the new one", async ({ page }) => {
   await logIn(page);
   await sketch(page, "twice-stroll");
-  await page.locator(".message.answer").getByRole("button", { name: "Save to files: twice-stroll" }).click();
+  await saveHere(page, "twice-stroll");
   await expect(
     page.locator(".message.answer").getByRole("button", { name: "Saved to files: twice-stroll" }),
   ).toBeVisible();
@@ -229,6 +248,59 @@ test("a new page with the name of a saved page shows as new, and Save keeps the 
   await sketch(page, "twice-stroll");
   const answer = page.locator(".message.answer").first();
   await expect(answer.getByRole("button", { name: "Save to files: twice-stroll" })).toBeVisible();
-  await answer.getByRole("button", { name: "Save to files: twice-stroll" }).click();
+  await saveHere(page, "twice-stroll");
   await expect(answer.getByRole("button", { name: "Saved to files: twice-stroll" })).toBeVisible();
+});
+
+test("Save in a folder that the person picks, and Tell Eva puts the new place in the message box (#1379)", async ({
+  page,
+}, testInfo) => {
+  // A page in a folder outlives its test, and the computer run and the phone run share one demo. So each run has its
+  // own names: a second save of one name would start in the folder of the first.
+  const placed = `placed-${testInfo.project.name}`;
+  const next = `next-${testInfo.project.name}`;
+  await logIn(page);
+  await sketch(page, placed);
+  const answer = page.locator(".message.answer").first();
+  await answer.getByRole("button", { name: `Save to files: ${placed}` }).click();
+  const chooser = page.getByRole("dialog", { name: `Save ${placed}` });
+  await chooser.getByRole("button", { name: "Another folder" }).click();
+  const picker = page.getByRole("dialog", { name: `A folder for ${placed}` });
+  await picker.getByRole("button", { name: "Journal", exact: true }).click();
+  await picker.getByRole("button", { name: "Pick Journal" }).click();
+  await expect(chooser.getByRole("radio", { name: /Journal/ })).toBeChecked();
+  await chooser.getByRole("button", { name: "Save here" }).click();
+  await expect(chooser).toHaveCount(0);
+  // The page is now a file of the person, so it shows as a note.
+  const kept = answer.getByRole("link", { name: `In your notes: ${placed}` });
+  await expect(kept).toHaveAttribute("href", `#/files/Journal/${placed}.html`);
+
+  // The text goes after the typed text, and nothing is sent.
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("one more thing");
+  const toast = page.locator(".toast").filter({ hasText: "in Journal" });
+  await expect(toast.getByRole("button", { name: "Show in Files" })).toBeVisible();
+  await toast.getByRole("button", { name: "Tell Eva" }).click();
+  await expect(composer).toHaveValue(`one more thing\n\n${tellEvaText(`Journal/${placed}.html`)}`);
+  await expect(page.locator(".message.answer")).toHaveCount(1);
+
+  // The old answer still shows the page after a reload.
+  await page.reload();
+  await expect(kept).toBeVisible();
+  await expect(
+    page.frameLocator(`.message.answer iframe[aria-label="Page: ${placed}"]`).locator('body[data-ready="true"]'),
+  ).toBeVisible();
+
+  // The chooser of the next page suggests the folder of the last save.
+  await sketch(page, next);
+  const save = page
+    .locator(".message.answer")
+    .first()
+    .getByRole("button", { name: `Save to files: ${next}` });
+  await save.click();
+  const nextChooser = page.getByRole("dialog", { name: `Save ${next}` });
+  await expect(nextChooser.getByRole("radio", { name: /Journal · Used before/ })).toBeVisible();
+  await expect(nextChooser.getByRole("radio", { name: /Eva's pages/ })).toBeChecked();
+  await nextChooser.getByRole("button", { name: "Cancel" }).click();
+  await expect(save).toBeVisible();
 });

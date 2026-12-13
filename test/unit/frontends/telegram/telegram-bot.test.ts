@@ -930,18 +930,19 @@ describe("topics", () => {
     const bot = createBot();
     telegram.sendText(owner, "/new");
     await settle(bot, () => eva.sessions.list().length === 1);
+    const chat = eva.sessions.list()[0]!.id;
     telegram.sendText(owner, "/delete", 500);
     await settle(bot, () =>
       telegram
         .callsTo("sendMessage")
-        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes("d:500")),
+        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes(`d:${chat}`)),
     );
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${chat}`, 500);
     await settle(bot, () => telegram.callsTo("deleteForumTopic").length === 1);
     // The chat is gone from every front end, not only from Telegram (#9).
     expect(eva.sessions.list()).toEqual([]);
     // The main chat has no chat of its own yet, so its delete has nothing to do.
-    telegram.pressButton(owner, "d:main");
+    telegram.sendText(owner, "/delete");
     await settle(bot, () => telegram.sentTexts().includes("There is no chat here to delete."));
   });
 
@@ -955,7 +956,7 @@ describe("topics", () => {
     await settle(bot, () => eva.sessions.list().length === 1);
     telegram.sendText(owner, "long work", 500);
     await settle(bot, () => engine.requests.length === 1);
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`, 500);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("still working")));
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
     expect(eva.sessions.list()).toHaveLength(1);
@@ -1392,9 +1393,9 @@ describe("/delete in the main chat (#9)", () => {
     await settle(bot, () =>
       telegram
         .callsTo("sendMessage")
-        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes("d:main")),
+        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes(`d:${eva.sessions.list()[0]!.id}`)),
     );
-    telegram.pressButton(owner, "d:main");
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`);
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Deleted.")));
     expect(eva.sessions.list()).toEqual([]);
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
@@ -3444,7 +3445,7 @@ describe("schedules (lessons 70, 126)", () => {
     await eva.idle();
     telegram.sendText(owner, "/delete", 500);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("keeps the earlier firings")));
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`, 500);
     await settle(bot, () => eva.sessions.list().length === 0);
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Deleted.")));
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);

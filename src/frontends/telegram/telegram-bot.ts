@@ -599,26 +599,7 @@ export class TelegramBot {
         await this.openChat(chatId, topicId);
         return;
       case "delete":
-        if (topicId === null) {
-          // A chat without topics has only the main chat, so it must be able to delete that one.
-          await this.send(
-            chatId,
-            null,
-            "Delete this chat everywhere? Its messages here stay. The engine keeps its own copy of the chat.",
-            { inline_keyboard: [[{ text: "Delete", callback_data: "d:main" }]] },
-          );
-          return;
-        }
-        await this.send(
-          chatId,
-          topicId,
-          isScheduleTopic(this.state, topicId)
-            ? "Delete the chat of the last firing everywhere? This topic keeps the earlier firings. The engine keeps its own copy of the chat."
-            : "Delete this chat everywhere, and this topic with every message in it? The engine keeps its own copy of the chat.",
-          {
-            inline_keyboard: [[{ text: "Delete", callback_data: `d:${String(topicId)}` }]],
-          },
-        );
+        await this.chats.askDelete(chatId, topicId);
         return;
       case "chats":
         await this.chats.list(chatId, topicId);
@@ -929,8 +910,7 @@ export class TelegramBot {
     } else if (kind === "m" && first !== undefined && modelAliases.includes(second as ModelAlias)) {
       await this.chooseModel(chatId, topicOf(query.message), first, second as ModelAlias);
     } else if (kind === "d" && first !== undefined) {
-      if (first === "main") await this.chats.deleteMainChat(chatId);
-      else await this.chats.deleteTopic(chatId, Number(first));
+      await this.chats.pressDelete(chatId, topicOf(query.message), first);
     } else if (kind === "o" && first !== undefined) {
       await this.chats.continueChat(chatId, topicOf(query.message), first);
     } else if (kind === "f" && first !== undefined) {

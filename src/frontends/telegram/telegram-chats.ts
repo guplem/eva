@@ -185,8 +185,46 @@ export class TelegramChats {
     await this.options.sender.send(asking.chatId, asking.topicId, lines.join("\n"));
   }
 
+  /**
+   * /delete: asks first. The button names the chat, not the place: a /new without topics gives the
+   * main chat a new chat, and an old button must never delete that one.
+   */
+  async askDelete(chatId: number, topicId: number | null): Promise<void> {
+    const entry = this.options.state.topics[keyOf(chatId, topicId)];
+    if (entry === undefined || !this.sessionExists(entry.sessionId)) {
+      await this.options.sender.send(chatId, topicId, "There is no chat here to delete.");
+      return;
+    }
+    const copy = "The AI program on Eva's computer keeps its own copy of the chat.";
+    const question =
+      topicId === null
+        ? // A chat without topics has only the main chat, so it must be able to delete that one.
+          `Delete this chat everywhere? Its messages here stay. ${copy}`
+        : isScheduleTopic(this.options.state, topicId)
+          ? `Delete the chat of the last firing everywhere? This topic keeps the earlier firings. ${copy}`
+          : `Delete this chat everywhere, and this topic with every message in it? ${copy}`;
+    await this.options.sender.send(chatId, topicId, question, {
+      inline_keyboard: [[{ text: "Delete", callback_data: `d:${entry.sessionId}` }]],
+    });
+  }
+
+  /** The Delete button. It deletes only while its chat still lives in the place of its message. */
+  async pressDelete(chatId: number, topicId: number | null, sessionId: string): Promise<void> {
+    // The old buttons named the place ("main" or a topic id), which another chat can take.
+    if (sessionId === "main" || /^\d+$/.test(sessionId)) {
+      await this.options.sender.send(chatId, topicId, "This button is too old. Send /delete again.");
+      return;
+    }
+    if (this.options.state.topics[keyOf(chatId, topicId)]?.sessionId !== sessionId) {
+      await this.options.sender.send(chatId, topicId, "This button belongs to an earlier chat.");
+      return;
+    }
+    if (topicId === null) await this.deleteMainChat(chatId);
+    else await this.deleteTopic(chatId, topicId);
+  }
+
   /** Deletes the chat in every front end first, so a busy chat keeps its topic. */
-  async deleteTopic(chatId: number, topicId: number): Promise<void> {
+  private async deleteTopic(chatId: number, topicId: number): Promise<void> {
     if (!(await this.deleteChatOf(chatId, topicId))) return;
     // A schedule's topic holds its earlier firings too, so only the firing's chat goes.
     if (isScheduleTopic(this.options.state, topicId)) {
@@ -205,11 +243,7 @@ export class TelegramChats {
   }
 
   /** The main chat has no topic to delete: only its chat goes, and its messages stay. */
-  async deleteMainChat(chatId: number): Promise<void> {
-    if (this.options.state.topics[keyOf(chatId, null)] === undefined) {
-      await this.options.sender.send(chatId, null, "There is no chat here to delete.");
-      return;
-    }
+  private async deleteMainChat(chatId: number): Promise<void> {
     if (await this.deleteChatOf(chatId, null))
       await this.options.sender.send(chatId, null, "Deleted. A new message starts a new chat.");
   }

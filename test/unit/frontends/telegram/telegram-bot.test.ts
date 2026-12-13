@@ -2265,7 +2265,7 @@ describe("approvals and commands", () => {
     const bot = createBot();
     telegram.pressButton(owner, "t:install");
     await settle(bot, () => telegram.sentTexts().length >= 1);
-    expect(telegram.sentTexts()[0]).toBe("Phone access is off on this machine.");
+    expect(telegram.sentTexts()[0]).toBe("Phone access is off on this machine. Send /link to turn it on.");
   });
 
   test("/update offers each newer version; a button shows what it brings, and a second one installs it", async () => {
@@ -3499,7 +3499,7 @@ describe("schedules (lessons 70, 126)", () => {
     expect(telegram.sentTexts().at(-1)).toStartWith("Schedules file problems:");
   });
 
-  test("/schedules lists them with a remove button, and the button removes one", async () => {
+  test("/schedules lists them with a remove button, and the button removes one after a confirm", async () => {
     writeSchedules([
       morning,
       { ...morning, id: "evening", name: "Evening", enabled: false },
@@ -3515,21 +3515,27 @@ describe("schedules (lessons 70, 126)", () => {
     expect(String(listing?.["text"])).toContain("• Call (call), ended: 2026-10-01 08:00");
     expect(String(listing?.["text"])).toContain("Schedules file problems:");
     expect(JSON.stringify(listing?.["reply_markup"])).toContain("s:morning");
+    // A remove cannot be undone, so the first tap only asks.
     telegram.pressButton(owner, "s:morning");
-    telegram.pressButton(owner, "s:morning");
-    await settle(bot, () => telegram.sentTexts().length >= 3);
-    expect(telegram.sentTexts().slice(1)).toEqual(["Removed the schedule morning.", "No schedule morning exists."]);
+    telegram.pressButton(owner, "s:morning:yes");
+    telegram.pressButton(owner, "s:morning:yes");
+    await settle(bot, () => telegram.sentTexts().length >= 2);
+    expect(telegram.callsTo("editMessageText").map((call) => call.params["text"])).toEqual([
+      "Remove Morning? This cannot be undone.",
+      "Removed the schedule Morning.",
+    ]);
+    expect(telegram.sentTexts().slice(1)).toEqual(["No schedule morning exists."]);
     writeSchedules([]);
     telegram.sendText(owner, "/schedules");
-    await settle(bot, () => telegram.sentTexts().length >= 4);
+    await settle(bot, () => telegram.sentTexts().length >= 3);
     expect(telegram.sentTexts().at(-1)).toBe("No schedules. Ask Eva to create one.");
   });
 
   test("the remove button answers in the topic of its message (#1073)", async () => {
     writeSchedules([morning]);
     const bot = createBot();
-    telegram.pressButton(owner, "s:morning", 42);
-    await settle(bot, () => telegram.sentTexts().includes("Removed the schedule morning."));
+    telegram.pressButton(owner, "s:evening", 42);
+    await settle(bot, () => telegram.sentTexts().includes("No schedule evening exists."));
     expect(telegram.callsTo("sendMessage").at(-1)?.params["message_thread_id"]).toBe(42);
   });
 });

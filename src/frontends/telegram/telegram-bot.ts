@@ -101,6 +101,8 @@ interface AnswerState {
   readonly offered: Set<string>;
   /** A block showed a page (#1129): its one line goes at the turn end, so two pages give one line. */
   shown: boolean;
+  /** The newest block made a sound. A tool call after it made it quiet, so the turn end must ring. */
+  rang: boolean;
 }
 /** A usage limit line. The key is null for a line that always shows. */
 interface UsageLine {
@@ -111,6 +113,8 @@ interface UsageLine {
 const confirmAttempts = 3;
 
 const deviceExpiredText = "This request expired.";
+/** The end of a turn whose answer made no sound, so the phone still learns that Eva finished. */
+const doneText = "Done.";
 const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
 const pollProblemKey = "telegram_poll";
 const defaultLogCount = 20;
@@ -1162,6 +1166,8 @@ export class TelegramBot {
             await sendReplies();
             if (event.kind === "turn_failed")
               await this.send(target.chatId, target.topicId, stopped ? "Stopped." : `The turn failed: ${event.reason}`);
+            else if (markers.text.length === 0 && markers.show.length === 0 && markers.attach.length === 0)
+              await this.send(target.chatId, target.topicId, doneText);
           });
           return;
         }
@@ -1172,13 +1178,17 @@ export class TelegramBot {
           this.answers.delete(event.sessionId);
           // A file named twice goes once, and attach wins over offer, also across blocks.
           const offers = [...(answer?.offered ?? [])].filter((path) => answer?.attached.has(path) !== true);
-          // Quiet: the last block of the answer already rang the phone. The line belongs to the answer, so it comes first.
-          if (answer?.shown === true) await this.sendPageLine(target.chatId, target.topicId, event.sessionId, true);
+          // The person must hear the end of each turn once. The last block made a sound, unless a
+          // tool call came after it or the turn wrote no text. The line belongs to the answer, so it comes first.
+          const rang = answer?.rang === true;
+          if (answer?.shown === true) await this.sendPageLine(target.chatId, target.topicId, event.sessionId, rang);
           if (offers.length > 0) await this.files.offerFiles(target.chatId, target.topicId, offers);
           await this.sendUsageLines(usage, target.chatId, target.topicId);
           await sendReplies();
+          // A failure always says why, with a sound.
           if (event.kind === "turn_failed")
             await this.send(target.chatId, target.topicId, stopped ? "Stopped." : `The turn failed: ${event.reason}`);
+          else if (!rang && answer?.shown !== true) await this.send(target.chatId, target.topicId, doneText);
         });
         return;
       }
@@ -1251,14 +1261,17 @@ export class TelegramBot {
     const markers = extractFileMarkers(event.text);
     let answer = this.answers.get(event.sessionId);
     if (answer === undefined) {
-      answer = { attached: new Set(), offered: new Set(), shown: false };
+      answer = { attached: new Set(), offered: new Set(), shown: false, rang: false };
       this.answers.set(event.sessionId, answer);
     }
     if (markers.text.length > 0) await this.sender.sendAnswer(chatId, topicId, markers.text, quiet);
     if (markers.show.length > 0) answer.shown = true;
+    answer.rang = !quiet && markers.text.length > 0;
     for (const path of markers.attach) {
       if (answer.attached.has(path)) continue;
       answer.attached.add(path);
+      // A file always makes a sound.
+      answer.rang = true;
       await this.files.sendVaultFile(chatId, topicId, path);
     }
     for (const path of markers.offer) answer.offered.add(path);

@@ -194,6 +194,8 @@ export class TelegramBot {
   /** The chat of the last vault upgrade, and whether one opens now: one upgrade runs at a time. */
   private upgradeSessionId: string | null;
   private upgradeStarting: boolean;
+  /** True once a restart was asked for, so a second tap restarts nothing more. */
+  private restarting: boolean;
 
   constructor(options: TelegramBotOptions) {
     this.options = options;
@@ -225,6 +227,7 @@ export class TelegramBot {
     this.firstMessages = new Map();
     this.upgradeSessionId = null;
     this.upgradeStarting = false;
+    this.restarting = false;
     this.state = loadBotState(options.statePath);
     this.files = new TelegramFiles({
       api: options.api,
@@ -245,6 +248,10 @@ export class TelegramBot {
       sender: this.sender,
       sleep: (ms) => this.sleep(ms),
       stopped: () => this.stopping.signal.aborted,
+      restarting: () => this.restarting,
+      restart: () => {
+        this.restartEva();
+      },
     });
     this.updates = new TelegramUpdates({ eva: options.eva, sender: this.sender });
     this.schedules = new TelegramSchedules({
@@ -975,7 +982,7 @@ export class TelegramBot {
     } else if (kind === "c" && first !== undefined && second !== undefined) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.conflicts.pick(chatId, topicId, first, second));
-    } else if (kind === "t" && (first === "install" || first === "sign_in")) {
+    } else if (kind === "t" && (first === "install" || first === "sign_in" || first === "serve")) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.remoteAccess.run(chatId, topicId, first));
     } else if (kind === "u" && (first === "next" || /^\d+\.\d+\.\d+$/.test(first ?? ""))) {
@@ -995,8 +1002,13 @@ export class TelegramBot {
         describeVaultPlaces(await this.options.eva.createVaultPlaces()),
       );
     } else if (kind === "r" && first === "now") {
-      await this.send(chatId, topicOf(query.message), "Restarting… Eva answers again in a moment.");
-      this.options.eva.restart();
+      const topicId = topicOf(query.message);
+      if (this.restarting) {
+        await this.send(chatId, topicId, "Eva restarts already.");
+        return;
+      }
+      await this.send(chatId, topicId, "Restarting… Eva answers again in a moment.");
+      this.restartEva();
     }
   }
 
@@ -1432,6 +1444,11 @@ export class TelegramBot {
     });
     if (messageId !== null)
       this.approvalMessages.set(request.id, { chatId, messageId, text, categories: [], confirming: false });
+  }
+
+  private restartEva(): void {
+    this.restarting = true;
+    this.options.eva.restart();
   }
 
   private send(chatId: number, topicId: number | null, text: string, replyMarkup?: unknown): Promise<number | null> {

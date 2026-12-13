@@ -2167,7 +2167,8 @@ describe("approvals and commands", () => {
     expect(texts).toContain("Checking for updates…");
     expect(texts).toContain("Vault sync:");
     expect(texts).toContain("This Eva cannot update herself.");
-    expect(texts).toContain("On Eva's computer, run `eva open`.");
+    // A phone has no terminal, so /link names no command.
+    expect(texts).not.toContain("eva open");
     expect(engine.requests).toEqual([]);
   });
 

@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Eva, type EvaOptions } from "../../src/core/eva.ts";
-import { defaultConfig, homePaths } from "../../src/core/settings/home.ts";
+import { defaultConfig, type EvaConfig, homePaths } from "../../src/core/settings/home.ts";
 import { HttpTelegramApi } from "../../src/frontends/telegram/telegram-api.ts";
 import { TelegramBot, type TelegramBotOptions } from "../../src/frontends/telegram/telegram-bot.ts";
 import { systemProcessRunner } from "../../src/shared/process-runner.ts";
@@ -38,7 +38,11 @@ export function setClock(now: Date): void {
 }
 
 /** Stops the Eva of the test, if any, and starts a new one with this engine script. */
-export function startEva(script?: FakeTurnScript, options: Partial<EvaOptions> = {}): Eva {
+export function startEva(
+  script?: FakeTurnScript,
+  options: Partial<EvaOptions> = {},
+  overrides: Partial<EvaConfig> = {},
+): Eva {
   running?.stop();
   engine = new FakeEngine(script);
   eva = new Eva({
@@ -52,6 +56,7 @@ export function startEva(script?: FakeTurnScript, options: Partial<EvaOptions> =
       sync: { ...defaultConfig.sync, enabled: false },
       // A chat name is one more model call after a turn, which a test that counts calls would see (#1288).
       chatNames: { ...defaultConfig.chatNames, enabled: false },
+      ...overrides,
     },
     secrets: options.secrets ?? {},
     engines: [engine],

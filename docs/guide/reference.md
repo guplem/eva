@@ -363,7 +363,7 @@ A request from Eva's own computer can come from any program there, so only the t
 - **On the computer itself,** run `eva open`. It opens the page in that computer's browser, already logged in, with no code. Its login link works once, for 2 minutes, and only on that computer. The page listens at `http://127.0.0.1:7420` (or that Eva's port).
 - **The last way in,** when nothing else works: the token `localApiToken` from `secrets.json` in Eva's home folder. On the page, press "Log in with the token instead", and paste it. Never share it.
 - **Settings > Devices > Browsers** lists each browser that this computer allowed. Each computer keeps its own list. Tap **Remove** to log out one, such as a lost phone, or **Log out every device**. A lost phone that is still logged in can allow new devices, so remove it at once.
-- **Keep Eva off Tailscale:** to turn off her Tailscale address, run `eva settings set remoteAccess.tailscaleServe false`.
+- **Keep Eva off Tailscale:** to turn off her Tailscale address, run `eva settings set remoteAccess.tailscaleServe false`. To turn it on again from your phone, send `/link` to your bot and press **Turn on phone access**. Eva then restarts.
 
 ## Chats
 

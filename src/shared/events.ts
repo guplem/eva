@@ -92,6 +92,8 @@ export type EngineEventPayload =
       readonly answer: "allow" | "deny";
       /** True when nobody answered in time and the core denied it. */
       readonly timedOut: boolean;
+      /** True when the person stopped the turn while the request waited. An older Eva sends none. */
+      readonly stopped?: true;
       /** The person's answers to the questions, so every front end shows them. */
       readonly answers?: QuestionAnswers;
     }

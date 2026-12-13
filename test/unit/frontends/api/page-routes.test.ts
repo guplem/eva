@@ -3,6 +3,7 @@
  * the page itself, which a sandboxed frame loads with no cookie.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -202,6 +203,7 @@ describe("Save, Remove and Pin (#1130)", () => {
       version: 1,
       path: "Notes/chart.html",
       savedAt: "2026-10-14T10:30:00.000Z",
+      sha256: createHash("sha256").update(chart).digest("hex"),
     });
     writeFileSync(join(vault, ".eva", "scratch", "steps.html"), chart);
     writeFileSync(join(vault, "Notes", "steps.html"), "<p>my own</p>");
@@ -212,6 +214,20 @@ describe("Save, Remove and Pin (#1130)", () => {
     const pinned = await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
     expect(await pinned.json()).toMatchObject({ pinnedPage: "Notes/chart.html" });
     expect(existsSync(join(vault, ".eva", "pages", "chart.html"))).toBe(false);
+  });
+
+  test("a pin follows its page when a later save moves it to another folder (#1379)", async () => {
+    const chat = eva.createAssistantSession({ source: "web" });
+    await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
+    expect(eva.sessions.get(chat.id).pinnedPage).toBe(".eva/pages/chart.html");
+    // Eva writes a new version, and the person saves it with the notes.
+    writeFileSync(join(vault, ".eva", "scratch", "chart.html"), chart);
+    await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Notes" });
+    expect(eva.sessions.get(chat.id).pinnedPage).toBe("Notes/chart.html");
+    mkdirSync(join(vault, "Health"));
+    writeFileSync(join(vault, ".eva", "scratch", "chart.html"), chart);
+    await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Health" });
+    expect(eva.sessions.get(chat.id).pinnedPage).toBe("Health/chart.html");
   });
 
   test("the places of a page: its project folder, the recent folders and the favorite folders (#1379)", async () => {

@@ -271,7 +271,7 @@ import { WidgetApprovals } from "./widgets/widget-approvals.ts";
 import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
 import { Widgets } from "./widgets/widgets.ts";
-import { ChatPages } from "./pages/chat-pages.ts";
+import { ChatPages, savedPathOf } from "./pages/chat-pages.ts";
 import { pagePlaces, type PagePlaces } from "./pages/page-places.ts";
 import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
@@ -2836,7 +2836,12 @@ export class Eva {
    * folder that the person chose (#1379). With none, the page stays with its older version, or goes to `.eva/pages/`.
    */
   savePage(path: string, folder?: string): { path: string } {
-    return { path: savePage(this.browsedVault(), path, folder, this.options.now()) };
+    const vaultPath = this.browsedVault();
+    const before = savedPathOf(vaultPath, path);
+    const saved = savePage(vaultPath, path, folder, this.options.now());
+    // A pin names the saved file. A save in another place leaves the old file, or nothing, behind.
+    if (before !== null && before !== saved) this.sessions.repinEverywhere(before, saved);
+    return { path: saved };
   }
 
   /** The folders that the chooser of Save suggests for a page (#1379). `sessionId` names the chat that shows it. */

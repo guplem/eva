@@ -10300,6 +10300,87 @@ test("Files: a CSV file shows as a table that sorts and filters, and its plain t
   );
 });
 
+test("Files: an HTML file shows as a page with no network, and its code stays one choice away (#1381)", async ({
+  page,
+}) => {
+  await logIn(page);
+  const name = `${test.info().project.name}-report`;
+  await page.goto(`/#/files/Notes/${name}.html`);
+  const file = page.getByRole("region", { name: "File text" });
+  const frame = page.frameLocator(`iframe[aria-label="Page: ${name}"]`);
+  await expect(frame.getByRole("heading", { name: "Year report" })).toBeVisible();
+  await expect(frame.getByText("The script ran.")).toBeVisible();
+  // The frame has no origin and no network, so the script reads nothing of Eva.
+  await expect(frame.getByText("The page reached nothing.")).toBeVisible();
+  await expect(file.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+
+  await chooseFileAction(page, "Show plain text");
+  await expect(file.locator("iframe")).toHaveCount(0);
+  await expect(file.locator("pre")).toContainText("<h1>Year report</h1>");
+  await chooseFileAction(page, "Show formatted");
+  await expect(frame.getByRole("heading", { name: "Year report" })).toBeVisible();
+
+  // A save shows the new text in the page.
+  await file.getByRole("button", { name: "Edit" }).click();
+  const editor = file.getByRole("textbox");
+  await editor.fill((await editor.inputValue()).replace("<h1>Year report</h1>", "<h1>Month report</h1>"));
+  await file.getByRole("button", { name: "Save" }).click();
+  await expect(frame.getByRole("heading", { name: "Month report" })).toBeVisible();
+
+  await file.getByRole("button", { name: `Open ${name} in full screen` }).click();
+  await expect(page.frameLocator(".widget-full iframe").getByRole("heading", { name: "Month report" })).toBeVisible();
+});
+
+test("Files: an XML file and a file of JSON lines show as trees that fold, and a broken one shows as code (#1381)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/trips.xml");
+  const file = page.getByRole("region", { name: "File text" });
+  const tree = file.locator(".files-tree");
+  await expect(tree.getByText("<name>North coast</name>")).toBeVisible();
+  const trip = tree.getByRole("button", { name: '<trip id="1">' });
+  await expect(trip).toHaveAttribute("aria-expanded", "true");
+  await trip.click();
+  // A folded node says how many items it holds, and hides them.
+  await expect(trip).toHaveAttribute("aria-expanded", "false");
+  await expect(trip).toHaveText('<trip id="1">2 items</trip>');
+  await expect(tree.getByText("<name>North coast</name>")).toHaveCount(0);
+  await trip.click();
+  await expect(tree.getByText("<name>North coast</name>")).toBeVisible();
+  await chooseFileAction(page, "Show plain text");
+  await expect(file.locator("pre")).toContainText('<?xml version="1.0"?>');
+
+  await page.goto("/#/files/Notes/steps.jsonl");
+  await expect(tree.getByRole("button", { name: "{" })).toHaveCount(2);
+  await expect(tree.getByText('"day": "Tuesday"')).toBeVisible();
+
+  await page.goto("/#/files/Notes/broken.xml");
+  await expect(file.locator("pre")).toHaveText("<trips><trip></trips>\n");
+  await expect(file.locator(".code-tag").first()).toHaveText("<trips");
+  await expect(tree).toHaveCount(0);
+  // The only view is the code, so the menu offers no other one.
+  await file.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Show plain text" })).toHaveCount(0);
+});
+
+test("Files: a large tree opens its first levels, and a long list shows 200 items and a button for more (#1381)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/readings.json");
+  const tree = page.getByRole("region", { name: "File text" }).locator(".files-tree");
+  await expect(tree.getByText('"unit": "steps"')).toBeVisible();
+  // The days show, and each day stays folded.
+  const days = tree.getByRole("button", { name: /^\{\d+ items\}$/ });
+  await expect(days).toHaveCount(200);
+  await expect(tree.getByText('"day": 1', { exact: true })).toHaveCount(0);
+  await days.first().click();
+  await expect(tree.getByText('"day": 1', { exact: true })).toBeVisible();
+  await tree.getByRole("button", { name: "Show 50 more items" }).click();
+  await expect(tree.getByRole("button", { name: /^\{\d+ items\}$/ })).toHaveCount(249);
+});
+
 test("Files: a long CSV table shows 200 rows and a button for more, and a broken one shows as plain text (#1210)", async ({
   page,
 }) => {
@@ -10680,7 +10761,7 @@ test("Files: an SVG shows as an image, and its text shows and edits as before (#
   await file.getByRole("button", { name: "Cancel" }).click();
 });
 
-test("Files: JSON shows indented (issue 308), Copy contents puts a text file or an image on the clipboard, and a sound has no such item (issue 738)", async ({
+test("Files: JSON shows as a tree (#1381), Copy contents puts a text file or an image on the clipboard, and a sound has no such item (issue 738)", async ({
   page,
   context,
 }) => {
@@ -10688,8 +10769,9 @@ test("Files: JSON shows indented (issue 308), Copy contents puts a text file or 
   await logIn(page);
   await page.goto("/#/files/Notes/settings.json");
   const file = page.getByRole("region", { name: "File text" });
-  await expect(file.locator("pre")).toHaveText('{\n  "theme": "dark",\n  "size": 2\n}');
-  await expect(file.locator(".code-key").first()).toHaveText('"theme"');
+  const tree = file.locator(".files-tree");
+  await expect(tree.getByRole("listitem").filter({ hasText: '"theme"' }).last()).toHaveText('"theme": "dark"');
+  await expect(tree.locator(".code-key").first()).toHaveText('"theme"');
   // The copy and the plain text hold the file as on disk.
   await chooseFileAction(page, "Copy contents");
   await expect(file.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();

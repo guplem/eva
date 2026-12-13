@@ -6,7 +6,7 @@
  * Under the page, a row says how the page is kept and has Save and Pin (#1130). The row stays out of
  * the frame, so the buttons never cover the page.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { pageSandbox } from "../../../shared/widget-sandbox.ts";
 import { api, type PageFrame as PageToken } from "./api.ts";
 import { FullScreenFrame } from "./FullScreenFrame.tsx";
@@ -14,7 +14,7 @@ import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
 import { PageKeep, PagePin, RemoveSavedButton, type ReadyPage } from "./PageActions.tsx";
 import { useChatPages } from "./page-context.ts";
-import { afterLoad, pageFailedNote, pageLabel, pageName, pageNote } from "./page-frames.ts";
+import { afterLoad, fileNote, pageFailedNote, pageLabel, pageName, pageNote } from "./page-frames.ts";
 import { contractColours } from "./widget-frames.ts";
 import { currentScheme } from "./WidgetGrid.tsx";
 
@@ -23,16 +23,20 @@ const viewMargin = "200px";
 
 /**
  * `answer` shows the page in a bubble, with its row of actions. `column` fills the pinned column,
- * whose header holds the actions.
+ * whose header holds the actions. `file` shows an HTML file of the vault on the Files page (#1381),
+ * with no action: the bar of the file has them.
  */
-export type PagePlace = "answer" | "column";
+export type PagePlace = "answer" | "column" | "file";
 
 export function PageFrame({
   path,
   place = "answer",
+  fallback,
 }: {
   readonly path: string;
   readonly place?: PagePlace;
+  /** What shows under the note of a file that Eva does not show as a page, such as its code. */
+  readonly fallback?: ReactNode;
 }): ReactElement {
   const holder = useRef<HTMLDivElement>(null);
   const inView = useInView(holder);
@@ -43,6 +47,15 @@ export function PageFrame({
   const name = pageName(path);
   const note = noteOf(shown);
   const ready = shown.token?.state === "ready" ? shown.token : null;
+  if (place === "file" && note !== null)
+    return (
+      <>
+        <div ref={holder} className="page-frame in-file is-note">
+          <PageNote text={fileNote(shown.failed || shown.token?.state === "ready" ? null : shown.token)} />
+        </div>
+        {fallback}
+      </>
+    );
   return (
     <div ref={holder} className={`page-frame in-${place}${note === null ? "" : " is-note"}`}>
       {note === null ? (

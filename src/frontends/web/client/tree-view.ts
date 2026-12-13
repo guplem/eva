@@ -52,7 +52,7 @@ function jsonLinesTrees(text: string): readonly TreeNode[] | null {
 const jsonKeywords: ReadonlySet<string> = new Set(["true", "false", "null"]);
 
 /**
- * `JSON.parse` only checks the text. The nodes come from the text itself, as in `prettyJson`: a
+ * `JSON.parse` only checks the text. The nodes come from the text itself: a
  * parsed value would round a large number, sort number keys and drop a twice-named key. The walk
  * keeps its own stack, so a very deep file cannot overflow the stack of the browser.
  */
@@ -104,8 +104,9 @@ const xmlPart = new RegExp(
     String.raw`(?<cdata><!\[CDATA\[[\s\S]*?\]\]>)`,
     // A processing instruction, such as the `<?xml ?>` line.
     String.raw`(?<instruction><\?[\s\S]*?\?>)`,
-    // The rules between `[` and `]` hold `>` signs of their own.
-    String.raw`(?<doctype><!DOCTYPE(?:[^[\]>"']|"[^"]*"|'[^']*'|\[(?:<!--[\s\S]*?-->|[^\]"']|"[^"]*"|'[^']*')*\])*>)`,
+    // The rules between `[` and `]` hold `>` signs of their own. A comment there matches in one way only,
+    // up to its first `--`: a second way would double the time of a file with no `]` at each comment.
+    String.raw`(?<doctype><!DOCTYPE(?:[^[\]>"']|"[^"]*"|'[^']*'|\[(?:<!--(?:[^-]|-(?!-))*-->|<(?!!--)|[^\]"'<]|"[^"]*"|'[^']*')*\])*>)`,
     String.raw`</(?<close>${xmlName})\s*>`,
     String.raw`<(?<open>${xmlName})(?<attributes>(?:${xmlAttribute})*)\s*(?<empty>/?)>`,
     String.raw`(?<text>[^<]+)`,

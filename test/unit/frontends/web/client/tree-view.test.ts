@@ -229,6 +229,14 @@ describe("parseTree: XML", () => {
     expect(lines(parseTree(text, "a.xml")).at(-1)).toBe("<a>&e;</a>");
   });
 
+  test("a document type that never closes its rules gives no tree at once", () => {
+    // Each comment could match in two ways, so the time doubled with each one, and 22 comments froze the tab.
+    const text = `<!DOCTYPE a [${"<!--a-->".repeat(40)}`;
+    const start = performance.now();
+    expect(parseTree(text, "a.xml")).toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   test("a broken file gives no tree", () => {
     expect(parseTree("<a><b></a></b>", "a.xml")).toBeNull();
     expect(parseTree("<a>", "a.xml")).toBeNull();

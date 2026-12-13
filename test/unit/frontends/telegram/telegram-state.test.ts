@@ -35,7 +35,6 @@ test("a good state file loads as saved", () => {
     offset: 3,
     topics: { "1:main": { sessionId: "s1", openedByEva: false, renamed: false } },
     scheduleTopics: { daily: 5 },
-    vaultNewsMessageId: 9,
   };
   saveBotState(path, state);
   expect(loadBotState(path)).toEqual(state);

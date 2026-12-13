@@ -92,7 +92,7 @@ export function entryMenuItems(entry: EntryFacts, actions: EntryActions, open: O
         onChoose: () => actions.copy(fullPathOf(vaultFolder, path)),
       }),
     );
-  // The browser shows a file as it is (#1371). The core refuses a file that it does not download, so the menu does not offer it.
+  // The browser shows a file as it is (#1371). The core refuses a file that it does not download, as for Download.
   const viewable = kind === "file" && entry.downloadable !== false;
   if (viewable)
     items.push(item("Copy", { label: "Copy URL", icon: "link", onChoose: () => actions.copyUrl(viewAddressOf(path)) }));

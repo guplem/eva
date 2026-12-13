@@ -2042,6 +2042,7 @@ function viewResponse(download: VaultDownload): Response {
   if (activeViewTypes.has(type)) response.headers.set("content-security-policy", vaultFilePolicy());
   return response;
 }
+
 /** The RFC 5987 form of a header value: `encodeURIComponent` leaves `'`, `(`, `)` and `*` as they are. */
 function headerName(name: string): string {
   return encodeURIComponent(name).replace(

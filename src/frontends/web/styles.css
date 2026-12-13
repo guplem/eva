@@ -644,6 +644,15 @@ textarea {
   }
 }
 
+/* Behind the app, the document has nothing to scroll: a fixed body gives it no height, and clips each stray part.
+   Without this, a part that reaches below the screen for a moment lets a swipe move the whole app away (#1378).
+   The login page has no app shell, so it still scrolls with the document. */
+body:has(.app) {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
 /* 100dvh follows the visible height when the phone browser shows or hides its address bar. */
 /* A computer: the nav rail, then the content. A phone: the content, then the tab bar. */
 .app {

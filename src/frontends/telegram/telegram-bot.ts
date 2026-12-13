@@ -7,7 +7,7 @@ import { vaultUpgradeRequest } from "../../core/vault/upgrade-request.ts";
 import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
-import type { Eva } from "../../core/eva.ts";
+import { maxLogEntries, type Eva } from "../../core/eva.ts";
 import {
   describeLogEntries,
   describeStatusLines,
@@ -130,7 +130,7 @@ export const commands: readonly { command: string; description: string }[] = [
   { command: "sync", description: "Sync the vault now" },
   { command: "conflicts", description: "Pick a version of each vault note that conflicts" },
   { command: "update", description: "Check for updates, or pick a version of Eva" },
-  { command: "logs", description: "Show the last warnings and errors: /logs [count]" },
+  { command: "logs", description: "Show the last warnings and errors: /logs [count], 100 at most" },
   { command: "restart", description: "Restart Eva" },
   { command: "help", description: "Show the commands" },
 ];
@@ -664,13 +664,14 @@ export class TelegramBot {
         this.inBackground(chatId, topicId, () => this.updates.offer(chatId, topicId));
         return;
       case "logs": {
-        const count = Number.parseInt(rest[0] ?? "", 10);
-        const entries = this.options.eva.recentLogs({
-          minimumLevel: "warn",
-          limit: Number.isNaN(count) ? defaultLogCount : count,
-        });
+        const asked = Number.parseInt(rest[0] ?? "", 10);
+        // The core gives at most this many, so a larger count must not look as if it worked.
+        const count = Number.isNaN(asked) || asked < 1 ? defaultLogCount : Math.min(asked, maxLogEntries);
+        const entries = this.options.eva.recentLogs({ minimumLevel: "warn", limit: count });
         for (const part of splitForTelegram(describeLogEntries(entries), messageLimit))
           await this.send(chatId, topicId, part);
+        if (asked > maxLogEntries)
+          await this.send(chatId, topicId, `/logs shows at most ${String(maxLogEntries)} entries.`);
         return;
       }
       case "restart": {

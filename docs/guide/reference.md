@@ -52,7 +52,7 @@ In Telegram, type `/` to see these commands, each with a short note:
 | `/sync`             | Syncs the vault now.                                                                                                                                         |
 | `/conflicts`        | Picks a version of each note in a vault conflict.                                                                                                            |
 | `/update`           | Checks for updates, or picks a version of Eva.                                                                                                               |
-| `/logs [count]`     | Shows the last warnings and errors, 20 by default.                                                                                                           |
+| `/logs [count]`     | Shows the last warnings and errors, 20 by default and 100 at most.                                                                                           |
 | `/restart`          | Restarts Eva, after you confirm.                                                                                                                             |
 | `/help`             | Shows the commands.                                                                                                                                          |
 

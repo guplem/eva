@@ -184,7 +184,7 @@ export function TelegramCard({ context }: { readonly context: SettingsContext })
         ? "Telegram is paired with your chat."
         : telegram.pairingCode !== null
           ? `Telegram is not paired yet. Send ${telegram.pairingCode} to your bot.`
-          : "Telegram is not set up: save a bot token, then restart Eva.";
+          : "Telegram is not set up: save a bot token.";
   const step = context.setup?.progress.find((each) => each.key === "telegram");
   const [settingUpAgain, setSettingUpAgain] = useState(false);
   const card = (children: ReactNode): ReactElement => (
@@ -206,7 +206,7 @@ export function TelegramCard({ context }: { readonly context: SettingsContext })
           service="Telegram"
           text="Your Telegram bot is paired with your chat."
           words={telegramWords}
-          warning="Eva removes the bot token from this machine. Your bot stops answering until you set it up again."
+          warning="Eva removes the bot token from this machine and forgets your chat. Your bot stops answering until you set it up again. Then you can pair another chat."
           logOut={() => api.removeSecret("telegramBotToken")}
           context={context}
           onLogInAgain={() => setSettingUpAgain(true)}
@@ -230,7 +230,7 @@ export function TelegramCard({ context }: { readonly context: SettingsContext })
           and send <code>/newbot</code>.
         </li>
         <li>Pick a name for your bot. BotFather answers with a token. Copy it.</li>
-        <li>Paste the token here, press Save, then press Restart Eva.</li>
+        <li>Paste the token here and press Save.</li>
         <li>Send the pairing code below to your bot, so that it talks only to you.</li>
         <li>
           Optional: give your bot Eva's face. Save{" "}

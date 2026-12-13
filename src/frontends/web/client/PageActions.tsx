@@ -27,7 +27,7 @@ export type ReadyPage = Extract<PageFrame, { readonly state: "ready" }>;
 
 /** The state of a page in words, and Save or the menu of a saved page. */
 export function PageKeep({ marker, page }: { readonly marker: string; readonly page: ReadyPage }): ReactElement {
-  const { onChanged, chat } = useChatPages();
+  const { onChanged, chat, box } = useChatPages();
   const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState(false);
   // The saved path, while the toast after Save shows.
@@ -51,13 +51,13 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
             >
               Show in Files
             </button>
-            {chat !== null && (
+            {box !== null && (
               <button
                 type="button"
                 data-tooltip="Puts a message in the box that tells Eva where the page is now. You send it."
                 onClick={(event) => {
                   // The text goes after the typed text, and Eva sends nothing.
-                  fillSuggestion(chat, tellEvaText(savedTo), null, event.currentTarget);
+                  fillSuggestion(box, tellEvaText(savedTo), null, event.currentTarget);
                   setSavedTo(null);
                 }}
               >

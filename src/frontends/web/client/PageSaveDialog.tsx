@@ -112,7 +112,13 @@ export function PageSaveDialog({
           {saving ? <ButtonSpinner /> : <Icon name="bookmark" />}
           Save here
         </button>
-        <button type="button" className="ghost" disabled={saving} onClick={() => setBrowsing(true)}>
+        {/* Off until the suggestions arrive: they set the folder at the start, and would undo a pick made before. */}
+        <button
+          type="button"
+          className="ghost"
+          aria-disabled={shown === null || saving ? "true" : undefined}
+          onClick={() => shown !== null && !saving && setBrowsing(true)}
+        >
           <Icon name="folder" />
           Another folder
         </button>

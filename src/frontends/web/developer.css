@@ -233,6 +233,7 @@
   min-height: 6em;
   max-height: 40vh;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: var(--space-3);
   border-radius: var(--radius-input);
   box-shadow: inset 0 0 0 1px var(--line);

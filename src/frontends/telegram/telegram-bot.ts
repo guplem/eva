@@ -41,7 +41,7 @@ import {
   type TelegramMessage,
   type TelegramUpdate,
 } from "./telegram-messages.ts";
-import { isWebhookConflict, PollHealth, sleepUntilAborted, type TelegramPollState } from "./telegram-poll.ts";
+import { isWebhookConflict, PollHealth, sleepUntilAborted, within, type TelegramPollState } from "./telegram-poll.ts";
 import {
   isTopicNotModified,
   messageLimit,
@@ -108,7 +108,8 @@ interface UsageLine {
   readonly text: string;
 }
 
-const confirmAttempts = 3;
+/** The longest wait of a stop for the poll loop, and then for the confirm of the offset. */
+const stopWaitMs = 2_000;
 
 const deviceExpiredText = "This request expired.";
 const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
@@ -161,6 +162,8 @@ export class TelegramBot {
   private readonly remoteAccess: TelegramRemoteAccess;
   private readonly updates: TelegramUpdates;
   private running = false;
+  /** The poll loop that run() started, so a stop can wait for it. */
+  private loop: Promise<void> | null;
   private readonly sender: TelegramSender;
   private readonly poll: PollHealth;
   /** Aborts at stop(), so a wait in the loop ends at once. */
@@ -193,6 +196,7 @@ export class TelegramBot {
     this.allowedChatId = options.allowedChatId;
     this.allowedUserId = options.allowedUserId;
     this.stopping = new AbortController();
+    this.loop = null;
     this.sender = new TelegramSender({
       api: options.api,
       sleep: (ms) => this.sleep(ms),
@@ -301,7 +305,13 @@ export class TelegramBot {
   }
 
   /** Polls until stop() is called. Telegram is the owner's only way in, so no error ends the loop. */
-  async run(): Promise<void> {
+  run(): Promise<void> {
+    const loop = this.runLoop();
+    this.loop = loop;
+    return loop;
+  }
+
+  private async runLoop(): Promise<void> {
     this.running = true;
     this.stopping = new AbortController();
     await this.registerCommands();
@@ -324,6 +334,11 @@ export class TelegramBot {
     return this.running;
   }
 
+  /** True once stop() ran. A test drives pollOnce() with no run(), so `running` cannot tell. */
+  private isStopped(): boolean {
+    return this.stopping.signal.aborted;
+  }
+
   pollState(): TelegramPollState {
     return this.poll.state();
   }
@@ -338,11 +353,16 @@ export class TelegramBot {
         allowed_updates: ["message", "edited_message", "callback_query"],
       });
     } catch (error) {
+      // A long poll can answer after a stop: a stopped bot reports no problem.
+      if (this.isStopped()) return 0;
       if (isWebhookConflict(error)) await this.sender.quietCall("deleteWebhook", {}, noRetryPolicy);
       return this.poll.failed(error);
     }
+    if (this.isStopped()) return 0;
     this.poll.succeeded();
     for (const update of updates) {
+      // After a stop, such as when another machine became the hub, the new bot handles the rest.
+      if (this.isStopped()) break;
       this.state.offset = update.update_id + 1;
       this.saveState();
       try {
@@ -421,13 +441,13 @@ export class TelegramBot {
     this.detachDeviceApprover();
     for (const timer of this.typingTimers.values()) clearInterval(timer);
     this.typingTimers.clear();
-    for (let attempt = 0; attempt < confirmAttempts; attempt += 1) {
-      try {
-        await this.options.api.call("getUpdates", { offset: this.state.offset, timeout: 0 });
-        return;
-      } catch {
-        // Try again; a replayed batch is the cost of three failures.
-      }
+    // The loop can wait for a long poll or a slow send. A restart must not wait for it.
+    await within(this.loop ?? Promise.resolve(), stopWaitMs);
+    try {
+      // One short try: a replayed update is the cost of a failure, and a stop must stay short.
+      await within(this.options.api.call("getUpdates", { offset: this.state.offset, timeout: 0 }), stopWaitMs);
+    } catch {
+      this.options.logger?.log("warn", "Eva could not confirm the last Telegram updates.");
     }
   }
 

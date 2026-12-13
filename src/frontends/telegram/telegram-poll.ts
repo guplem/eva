@@ -155,6 +155,21 @@ function pollProblem(state: TelegramPollState, now: Date): AlertProblem | null {
   return null;
 }
 
+/** Waits for the work, but at most `ms`. A rejection after the bound is ignored; one before it throws. */
+export async function within(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bound = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  // The work may fail after the bound, when nobody waits for it any more.
+  work.catch(() => undefined);
+  try {
+    await Promise.race([work, bound]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Waits, but returns at once when the signal aborts, so a stop never waits. */
 export function sleepUntilAborted(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise<void>((resolve) => {

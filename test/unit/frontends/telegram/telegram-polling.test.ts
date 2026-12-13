@@ -93,6 +93,48 @@ describe("a webhook left on the bot", () => {
   });
 });
 
+describe("a stop", () => {
+  test("ends the batch: the updates after the one that runs wait for the next start", async () => {
+    const bot = createBot();
+    telegram.sendDelayMs = 200;
+    for (const text of ["/help", "/help", "/help"]) telegram.sendText(owner, text);
+    const running = bot.run();
+    await waitFor(() => telegram.callsTo("sendMessage").length > 0);
+    await bot.stop();
+    await running;
+    await Bun.sleep(300);
+    expect(telegram.callsTo("sendMessage")).toHaveLength(1);
+    // The confirm names the first update that no handler saw, so the next start gets the two others.
+    expect(telegram.callsTo("getUpdates").at(-1)?.params).toEqual({ offset: 2, timeout: 0 });
+  });
+
+  test("stays short when a call hangs, and confirms the offset with one try", async () => {
+    const bot = createBot();
+    telegram.sendDelayMs = 20_000;
+    telegram.sendText(owner, "/help");
+    void bot.run();
+    await waitFor(() => telegram.callsTo("sendMessage").length > 0);
+    telegram.failNext("getUpdates", 502, "Bad Gateway", 3);
+    const started = Date.now();
+    await bot.stop();
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(telegram.callsTo("getUpdates").filter((call) => call.params["allowed_updates"] === undefined)).toHaveLength(
+      1,
+    );
+  });
+
+  test("a poll that answers after the stop handles nothing and reports nothing", async () => {
+    const bot = createBot();
+    telegram.sendText(owner, "/help");
+    await bot.stop();
+    expect(await bot.pollOnce()).toBe(0);
+    telegram.failNext("getUpdates", 401, "Unauthorized");
+    await bot.pollOnce();
+    expect(telegram.callsTo("sendMessage")).toHaveLength(0);
+    expect(eva.status().problems).toEqual([]);
+  });
+});
+
 describe("a token that Telegram refuses", () => {
   test("a 401 is a problem at once, which says what to do, and the loop waits 60 seconds", async () => {
     const bot = createBot();

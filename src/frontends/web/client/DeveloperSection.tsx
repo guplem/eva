@@ -3,6 +3,7 @@
  * reference. Anyone who uses Eva can report; the reference helps to plan a change of the page.
  */
 import type { ReactElement } from "react";
+import { DictationExperimentCard } from "./DictationExperimentCard.tsx";
 import { Icon } from "./icons.tsx";
 import { accessFrom, deviceKind, problemReportUrl, type ReportKind } from "./report-problem.ts";
 import { designReferenceItem } from "./settings-routes.ts";
@@ -51,6 +52,7 @@ export function DeveloperSection({ context }: { readonly context: SettingsContex
           </button>
         </div>
       </Card>
+      <DictationExperimentCard />
     </>
   );
 }

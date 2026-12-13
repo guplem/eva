@@ -536,17 +536,14 @@ describe("chats", () => {
     expect(telegram.callsTo("sendMessage")[1]?.params["parse_mode"]).toBeUndefined();
   });
 
-  test("an answer that Telegram refuses for another reason is not sent again as plain text", async () => {
+  test("an answer that Telegram refuses with another 400 goes again as plain text, so it is not lost", async () => {
     createEva((request) => FakeEngine.answer(request, "**Done**"));
     const bot = createBot();
-    telegram.failNext("sendMessage", 400, "Bad Request: message thread not found");
+    telegram.failNext("sendMessage", 400, "Bad Request: message is too long");
     telegram.sendText(owner, "hello");
-    await settle(bot, () => telegram.callsTo("sendMessage").length >= 1);
-    await eva.idle();
-    telegram.sendText(owner, "/help");
-    await settle(bot, () => telegram.sentTexts().some((text) => text.includes("/new")));
-    expect(telegram.sentTexts().filter((text) => text.includes("Done"))).toHaveLength(1);
-    expect(logs.some((log) => log.level === "warn")).toBe(true);
+    await settle(bot, () => telegram.callsTo("sendMessage").length >= 2);
+    expect(telegram.sentTexts().filter((text) => text.includes("Done"))).toEqual(["<b>Done</b>", "**Done**"]);
+    expect(telegram.callsTo("sendMessage")[1]?.params["parse_mode"]).toBeUndefined();
   });
 
   test("a message refused with 429 waits the whole time Telegram asks for, then goes again", async () => {

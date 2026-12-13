@@ -29,6 +29,7 @@ import { type Clock, systemClock } from "../../shared/clock.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
 import { TelegramFiles } from "./telegram-files.ts";
+import { GoneTopics } from "./telegram-gone-topics.ts";
 import { splitForTelegram } from "./telegram-format.ts";
 import {
   keyOf,
@@ -175,6 +176,7 @@ export class TelegramBot {
   private readonly updates: TelegramUpdates;
   private running = false;
   private readonly sender: TelegramSender;
+  private readonly goneTopics: GoneTopics;
   private readonly poll: PollHealth;
   /** Aborts at stop(), so a wait in the loop ends at once. */
   private stopping: AbortController;
@@ -215,6 +217,7 @@ export class TelegramBot {
     this.sender = new TelegramSender({
       api: options.api,
       sleep: (ms) => this.sleep(ms),
+      topicGone: (chatId, topicId) => this.goneTopics.forget(chatId, topicId),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     this.poll = new PollHealth({
@@ -239,6 +242,14 @@ export class TelegramBot {
     this.answeredEdits = new Set();
     this.username = null;
     this.state = loadBotState(options.statePath);
+    this.goneTopics = new GoneTopics({
+      state: this.state,
+      saveState: () => {
+        this.saveState();
+      },
+      isBusy: (sessionId) => this.sessionExists(sessionId) && options.eva.sessions.isBusy(sessionId),
+      titleOf: (sessionId) => options.eva.sessions.list().find((session) => session.id === sessionId)?.title ?? null,
+    });
     this.files = new TelegramFiles({
       api: options.api,
       sender: this.sender,

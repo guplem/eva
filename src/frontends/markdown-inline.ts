@@ -40,10 +40,10 @@ export function inlineHtml(source: string): string {
     return hold(link(url, url)) + match.slice(url.length);
   });
   text = escapeHtml(text);
-  text = text.replace(boldPattern, "<b>$1</b>");
-  text = text.replace(strikePattern, "<s>$1</s>");
-  text = text.replace(starItalicPattern, "<i>$1</i>");
-  text = text.replace(underscoreItalicPattern, "<i>$1</i>");
+  text = wrap(text, boldPattern, "b");
+  text = wrap(text, strikePattern, "s");
+  text = wrap(text, starItalicPattern, "i");
+  text = wrap(text, underscoreItalicPattern, "i");
   // A link's label can hold a code span, so a held piece can hold an earlier one. Only an earlier
   // one: a marker that the text itself carries must never point back, or the restore never ends.
   const restore = (markup: string, below: number): string =>
@@ -52,6 +52,24 @@ export function inlineHtml(source: string): string {
       return index < below ? restore(held[index] ?? "", index) : match;
     });
   return restore(text, held.length);
+}
+
+/**
+ * Wraps each match of an emphasis pattern in a tag. Marks that overlap, such as `**_a**_`, would
+ * cross an earlier tag, and Telegram refuses HTML that does not nest. Such marks stay literal.
+ */
+function wrap(text: string, pattern: RegExp, tag: string): string {
+  return text.replace(pattern, (match, inner: string) => (nests(inner) ? `<${tag}>${inner}</${tag}>` : match));
+}
+
+/** True when every tag in the text closes inside it, in order. */
+function nests(text: string): boolean {
+  const open: string[] = [];
+  for (const [, closing, name] of text.matchAll(/<(\/?)([a-z]+)>/g)) {
+    if (closing === "") open.push(name ?? "");
+    else if (open.pop() !== name) return false;
+  }
+  return open.length === 0;
 }
 
 function link(url: string, label: string): string {

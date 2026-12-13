@@ -161,11 +161,11 @@ afterEach(async () => {
 }, gitHookTimeoutMs);
 
 describe("access (lessons 63, 127)", () => {
-  test("a stranger's chat gets only its chat id, and starts nothing", async () => {
+  test("a stranger's chat hears only that the bot is private, and starts nothing", async () => {
     const bot = createBot();
     telegram.sendText(999, "hello");
     await settle(bot, () => telegram.sentTexts().length > 0);
-    expect(telegram.sentTexts()[0]).toContain("999");
+    expect(telegram.sentTexts()[0]).toBe("This bot is private.");
     expect(eva.sessions.list()).toEqual([]);
   });
 

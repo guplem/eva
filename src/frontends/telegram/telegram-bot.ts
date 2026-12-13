@@ -53,6 +53,7 @@ import {
 } from "./telegram-sender.ts";
 import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
 import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
+import { pairedText, TelegramPairing } from "./telegram-pairing.ts";
 import { TelegramChats } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
@@ -77,7 +78,7 @@ export interface TelegramBotOptions {
   readonly statePath: string;
   readonly allowedChatId: number | null;
   /**
-   * The person who paired the chat. In a group (topics need one), only this person may act.
+   * The person who paired the chat. In a group, only this person may act.
    * Null for a chat paired before Eva kept it: then the chat id alone decides.
    */
   readonly allowedUserId: number | null;
@@ -163,6 +164,7 @@ export class TelegramBot {
   private readonly chats: TelegramChats;
   private readonly remoteAccess: TelegramRemoteAccess;
   private readonly updates: TelegramUpdates;
+  private readonly pairing: TelegramPairing;
   private running = false;
   /** The poll loop that run() started, so a stop can wait for it. */
   private loop: Promise<void> | null;
@@ -243,6 +245,7 @@ export class TelegramBot {
       stopped: () => this.stopping.signal.aborted,
     });
     this.updates = new TelegramUpdates({ eva: options.eva, sender: this.sender });
+    this.pairing = new TelegramPairing(options.clock ?? systemClock);
     this.schedules = new TelegramSchedules({
       api: options.api,
       sender: this.sender,
@@ -502,22 +505,15 @@ export class TelegramBot {
     if (text.length === 0 && file === null && message.voice === undefined && unreadable === null) return;
 
     if (this.allowedChatId === null) {
-      if (text === this.options.pairingCode) {
-        this.allowedChatId = chatId;
-        this.allowedUserId = message.from?.id ?? null;
-        this.options.onPaired(chatId, this.allowedUserId);
-        await this.send(chatId, null, "Paired. This chat now talks to Eva.");
-      } else {
-        await this.send(
-          chatId,
-          null,
-          `This bot is private. Send it the pairing code. Find the code in Settings, Connections, on Eva's page, or run \`eva status\`. Your chat id is ${String(chatId)}.`,
-        );
-      }
+      const answer = this.pairing.answer(chatId, text, this.options.pairingCode);
+      if (answer.kind === "paired") await this.pair(chatId, message.from?.id ?? null);
+      else if (answer.kind === "reply") await this.send(chatId, null, answer.text);
       return;
     }
     if (chatId !== this.allowedChatId || !this.isAllowedSender(message.from?.id)) {
-      await this.send(chatId, null, `This bot is private. Your chat id is ${String(chatId)}.`);
+      const inPairedChat = chatId === this.allowedChatId;
+      const reply = this.pairing.strangerReply(chatId, message.from?.id ?? null, inPairedChat);
+      if (reply !== null) await this.send(chatId, inPairedChat ? topicId : null, reply);
       return;
     }
     if (message.voice !== undefined) {
@@ -1471,6 +1467,21 @@ export class TelegramBot {
 
   private saveState(): void {
     saveBotState(this.options.statePath, this.state);
+  }
+
+  /**
+   * Pairs the chat, says what to do next, and sends the open problems: an alert that came
+   * before the pairing had no chat to go to.
+   */
+  private async pair(chatId: number, userId: number | null): Promise<void> {
+    this.allowedChatId = chatId;
+    this.allowedUserId = userId;
+    this.options.onPaired(chatId, userId);
+    await this.send(chatId, null, pairedText);
+    for (const problem of this.options.eva.status().problemDetails) {
+      if (problem.hidden) continue;
+      await this.sendAlert({ key: problem.key, level: problem.level, message: problem.message, at: problem.since });
+    }
   }
 
   /** What Telegram says about the paired chat when a call to it fails or works. */

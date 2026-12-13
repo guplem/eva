@@ -51,7 +51,8 @@ import {
   TelegramSender,
   telegramMessageLimit,
 } from "./telegram-sender.ts";
-import { isScheduleTopic, loadBotState, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
 import { TelegramChats } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
@@ -114,6 +115,7 @@ const stopWaitMs = 2_000;
 const deviceExpiredText = "This request expired.";
 const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
 const pollProblemKey = "telegram_poll";
+const blockedProblemKey = "telegram_blocked";
 const defaultLogCount = 20;
 
 export const commands: readonly { command: string; description: string }[] = [
@@ -198,7 +200,7 @@ export class TelegramBot {
     this.stopping = new AbortController();
     this.loop = null;
     this.sender = new TelegramSender({
-      api: options.api,
+      api: watchedApi(options.api, this.chatWatch()),
       sleep: (ms) => this.sleep(ms),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
@@ -438,6 +440,7 @@ export class TelegramBot {
     this.unsubscribeAlerts();
     // A bot that stops (another machine became the hub) has no poll problem any more.
     this.options.eva.reportProblem(pollProblemKey, null);
+    this.options.eva.reportProblem(blockedProblemKey, null);
     this.detachDeviceApprover();
     for (const timer of this.typingTimers.values()) clearInterval(timer);
     this.typingTimers.clear();
@@ -481,6 +484,11 @@ export class TelegramBot {
     }
     const message = update.message;
     if (message === undefined) return;
+    const moved = migrationOf(message);
+    if (moved !== null) {
+      this.moveChat(moved.from, moved.to);
+      return;
+    }
     const chatId = message.chat.id;
     // A location from anyone else gets no reply, as any other message with no text.
     if (message.location !== undefined && !("venue" in message) && this.keepLocation(message, true)) {
@@ -1463,6 +1471,30 @@ export class TelegramBot {
 
   private saveState(): void {
     saveBotState(this.options.statePath, this.state);
+  }
+
+  /** What Telegram says about the paired chat when a call to it fails or works. */
+  private chatWatch(): ChatWatch {
+    return {
+      moved: (from, to) => {
+        this.moveChat(from, to);
+      },
+      reachable: (chatId, problem) => {
+        if (chatId === this.allowedChatId) this.options.eva.reportProblem(blockedProblemKey, problem);
+      },
+    };
+  }
+
+  /**
+   * A basic group becomes a supergroup with a new id when the person turns on topics. The pairing
+   * and the topics follow it, or the bot would stop answering in the group.
+   */
+  private moveChat(from: number, to: number): void {
+    if (from !== this.allowedChatId) return;
+    this.allowedChatId = to;
+    this.options.onPaired(to, this.allowedUserId);
+    if (moveChat(this.state, from, to)) this.saveState();
+    this.options.logger?.log("info", "The paired Telegram group became a supergroup; Eva follows it.");
   }
 }
 

@@ -47,6 +47,19 @@ export function placeOf(key: string): { chatId: number; topicId: number | null }
   return { chatId: Number(chat), topicId: topic === "main" ? null : Number(topic) };
 }
 
+/** Gives the topics of a chat that Telegram moved their new chat id. True when one moved. */
+export function moveChat(state: BotState, from: number, to: number): boolean {
+  let moved = false;
+  for (const [key, entry] of Object.entries(state.topics)) {
+    const place = placeOf(key);
+    if (place.chatId !== from) continue;
+    Reflect.deleteProperty(state.topics, key);
+    state.topics[`${String(to)}:${place.topicId === null ? "main" : String(place.topicId)}`] = entry;
+    moved = true;
+  }
+  return moved;
+}
+
 /** Where a chat lives in Telegram, or null when no topic and no main chat shows it. */
 export function targetOf(state: BotState, sessionId: string): { chatId: number; topicId: number | null } | null {
   for (const [key, entry] of Object.entries(state.topics)) {

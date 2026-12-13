@@ -2,7 +2,12 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBotState, saveBotState } from "../../../../src/frontends/telegram/telegram-state.ts";
+import {
+  loadBotState,
+  moveChat,
+  saveBotState,
+  type BotState,
+} from "../../../../src/frontends/telegram/telegram-state.ts";
 
 let folder: string;
 let path: string;
@@ -34,4 +39,20 @@ test("a good state file loads as saved", () => {
   };
   saveBotState(path, state);
   expect(loadBotState(path)).toEqual(state);
+});
+
+test("a move of the chat gives its topics the new chat id, and leaves other chats alone", () => {
+  const state: BotState = {
+    offset: 3,
+    topics: {
+      "-100:main": { sessionId: "s1", openedByEva: false, renamed: false },
+      "-100:12": { sessionId: "s2", openedByEva: true, renamed: true },
+      "42:main": { sessionId: "s3", openedByEva: false, renamed: false },
+    },
+    scheduleTopics: {},
+  };
+  expect(moveChat(state, -100, -1009)).toBe(true);
+  expect(Object.keys(state.topics).sort()).toEqual(["-1009:12", "-1009:main", "42:main"]);
+  expect(state.topics["-1009:12"]?.sessionId).toBe("s2");
+  expect(moveChat(state, -100, -1009)).toBe(false);
 });

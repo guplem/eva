@@ -1,7 +1,7 @@
 /** Cases ported from Wall-I v1 (`server/tests/test_telegram_format.py` at tag server-final, lesson 58). */
 import { describe, expect, test } from "bun:test";
 import {
-  keepFencesWhole,
+  toTelegramParts,
   splitForTelegram,
   toTelegramHtml,
 } from "../../../../src/frontends/telegram/telegram-format.ts";
@@ -76,7 +76,9 @@ describe("toTelegramHtml", () => {
 
   test("a backtick fence with a backtick after it on its line is inline code, not a block (CommonMark)", () => {
     expect(toTelegramHtml("```bash ls```\nafter")).toBe("<code>bash ls</code>\nafter");
-    expect(keepFencesWhole(["```bash ls```", "after"])).toEqual(["```bash ls```", "after"]);
+    expect(toTelegramParts("```bash ls```\nafter")).toEqual([
+      { html: "<code>bash ls</code>\nafter", markdown: "```bash ls```\nafter" },
+    ]);
   });
 
   test("a table becomes aligned columns in pre; a pipe line alone is no table", () => {
@@ -86,31 +88,21 @@ describe("toTelegramHtml", () => {
     expect(toTelegramHtml("| just a line |")).toBe("| just a line |");
   });
 });
-
-describe("keepFencesWhole", () => {
-  test("chunks with no fence are unchanged", () => {
-    expect(keepFencesWhole(["a", "b"])).toEqual(["a", "b"]);
-  });
-
-  test("a block cut in two is closed and reopened", () => {
-    expect(keepFencesWhole(["text\n```ts\nline 1", "line 2\n```\nafter"])).toEqual([
-      "text\n```ts\nline 1\n```",
-      "```ts\nline 2\n```\nafter",
+describe("toTelegramParts with code blocks", () => {
+  test("a block cut in two is closed and opened again", () => {
+    expect(toTelegramParts("text\n```ts\nline 1\nline 2\n```\nafter", 12).map((part) => part.html)).toEqual([
+      'text\n<pre><code class="language-ts">line 1</code></pre>',
+      '<pre><code class="language-ts">line 2</code></pre>\nafter',
     ]);
   });
 
-  test("a block that spans three chunks is reopened in each", () => {
-    expect(keepFencesWhole(["```\na", "b", "c\n```"])).toEqual(["```\na\n```", "```\nb\n```", "```\nc\n```"]);
-  });
-
-  test("a reopened block keeps its fence length, so a shorter inner fence stays code", () => {
-    expect(keepFencesWhole(["````md\n```js\nx", "```\n````\nafter"])).toEqual([
-      "````md\n```js\nx\n````",
-      "````md\n```\n````\nafter",
+  test("a block cut in parts keeps a shorter inner fence as code", () => {
+    expect(toTelegramParts("````md\n```js\nx\n```\n````\nafter", 9).map((part) => part.html)).toEqual([
+      '<pre><code class="language-md">```js\nx</code></pre>',
+      '<pre><code class="language-md">```</code></pre>\nafter',
     ]);
   });
 });
-
 describe("splitForTelegram", () => {
   test("a short message is one chunk", () => {
     expect(splitForTelegram("hello", 4000)).toEqual(["hello"]);

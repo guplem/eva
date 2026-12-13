@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { OfferStore, resolveSendableFile } from "../../core/files/vault-files.ts";
 import type { TelegramApi } from "./telegram-api.ts";
-import { threadOf, type TelegramFile } from "./telegram-messages.ts";
+import type { TelegramFile } from "./telegram-messages.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
 
 /** Telegram lets a bot download at most 20 MB. */
@@ -59,11 +59,11 @@ export class TelegramFiles {
       return;
     }
     try {
-      await this.options.api.upload(
-        "sendDocument",
-        { chat_id: chatId, ...threadOf(topicId) },
-        { field: "document", name: file.name, bytes: new Uint8Array(readFileSync(file.path)) },
-      );
+      await this.options.sender.upload("sendDocument", chatId, topicId, {
+        field: "document",
+        name: file.name,
+        bytes: new Uint8Array(readFileSync(file.path)),
+      });
     } catch (error) {
       await this.options.sender.send(
         chatId,

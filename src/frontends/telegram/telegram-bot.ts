@@ -7,7 +7,7 @@ import { vaultUpgradeRequest } from "../../core/vault/upgrade-request.ts";
 import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
-import type { Eva } from "../../core/eva.ts";
+import { maxLogEntries, type Eva } from "../../core/eva.ts";
 import {
   describeLogEntries,
   describeStatusLines,
@@ -16,7 +16,6 @@ import {
   describeUpdate,
 } from "../cli/client.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
-import { parseProjectQuery } from "../../core/projects/project-catalog.ts";
 
 import { modelAliases, modelTierName, type ModelAlias } from "../../shared/engine-port.ts";
 import { isEvaError } from "../../shared/errors.ts";
@@ -26,7 +25,7 @@ import { reportText } from "../../shared/project-report.ts";
 import { describeUsageLimit } from "../../shared/usage-limit.ts";
 import { type Clock, systemClock } from "../../shared/clock.ts";
 import type { Logger } from "../../shared/logger.ts";
-import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import type { TelegramApi } from "./telegram-api.ts";
 import { TelegramFiles } from "./telegram-files.ts";
 import { GoneTopics } from "./telegram-gone-topics.ts";
 import { splitForTelegram } from "./telegram-format.ts";
@@ -60,16 +59,17 @@ import {
   telegramMessageLimit,
 } from "./telegram-sender.ts";
 import { isScheduleTopic, loadBotState, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
-import { TelegramChats } from "./telegram-chats.ts";
+import { TelegramChats, topicName } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
+import { TelegramProjects } from "./telegram-projects.ts";
 import { TelegramRemoteAccess } from "./telegram-remote-access.ts";
 import { goneReplyText, TelegramReplies } from "./telegram-replies.ts";
 import { TelegramSchedules } from "./telegram-schedules.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
 import { TelegramApprovals } from "./telegram-approvals.ts";
-import { fitProjects, topicNotOpenedText } from "./telegram-texts.ts";
+import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
 
 export interface TelegramBotOptions {
   readonly api: TelegramApi;
@@ -126,19 +126,22 @@ const pollProblemKey = "telegram_poll";
 const defaultLogCount = 20;
 
 export const commands: readonly { command: string; description: string }[] = [
-  { command: "new", description: "Start a new chat in its own topic" },
+  { command: "new", description: "Start a new chat in its own topic: /new [first message]" },
   { command: "delete", description: "Delete this chat everywhere, with its topic" },
   { command: "rename", description: "Rename this chat and its topic: /rename <title>" },
-  { command: "chats", description: "Continue a chat from the web app or the terminal here" },
+  { command: "chats", description: "Continue a chat from the web app or the terminal here: /chats [words]" },
   { command: "stop", description: "Stop Eva's work in this chat" },
   { command: "status", description: "Show Eva's state" },
-  { command: "projects", description: "Search the projects: /projects [words] [status:current] [#tag]" },
+  {
+    command: "projects",
+    description: "Search the projects, and open a chat in one: /projects [words] [status:current] [#tag]",
+  },
   { command: "schedules", description: "List the schedules" },
   { command: "link", description: "The address that opens Eva on any device" },
   { command: "sync", description: "Sync the vault now" },
   { command: "conflicts", description: "Pick a version of each vault note that conflicts" },
   { command: "update", description: "Check for updates, or pick a version of Eva" },
-  { command: "logs", description: "Show the last warnings and errors: /logs [count]" },
+  { command: "logs", description: "Show the last warnings and errors: /logs [count], 100 at most" },
   { command: "restart", description: "Restart Eva" },
   { command: "help", description: "Show the commands" },
 ];
@@ -170,6 +173,7 @@ export class TelegramBot {
   private readonly questions: TelegramQuestions;
   private readonly replies: TelegramReplies;
   private readonly chats: TelegramChats;
+  private readonly projects: TelegramProjects;
   private readonly remoteAccess: TelegramRemoteAccess;
   private readonly updates: TelegramUpdates;
   private running = false;
@@ -193,6 +197,13 @@ export class TelegramBot {
   private readonly answeredEdits: Set<string>;
   /** The bot's own name from getMe, so a command for another bot in a group is not Eva's. Null until known. */
   private username: string | null;
+  /** The words of a `/new <words>` by chat, until the model is picked. Lost at a restart, as the picker press would be. */
+  private readonly firstMessages: Map<string, string>;
+  /** The chat of the last vault upgrade, and whether one opens now: one upgrade runs at a time. */
+  private upgradeSessionId: string | null;
+  private upgradeStarting: boolean;
+  /** True once a restart was asked for, so a second tap restarts nothing more. */
+  private restarting: boolean;
 
   constructor(options: TelegramBotOptions) {
     this.options = options;
@@ -226,6 +237,10 @@ export class TelegramBot {
     this.albums = new AlbumGatherer((ms) => this.sleep(ms));
     this.answeredEdits = new Set();
     this.username = null;
+    this.firstMessages = new Map();
+    this.upgradeSessionId = null;
+    this.upgradeStarting = false;
+    this.restarting = false;
     this.state = loadBotState(options.statePath);
     this.goneTopics = new GoneTopics({
       state: this.state,
@@ -262,6 +277,10 @@ export class TelegramBot {
       sender: this.sender,
       sleep: (ms) => this.sleep(ms),
       stopped: () => this.stopping.signal.aborted,
+      restarting: () => this.restarting,
+      restart: () => {
+        this.restartEva();
+      },
     });
     this.updates = new TelegramUpdates({ eva: options.eva, sender: this.sender });
     this.schedules = new TelegramSchedules({
@@ -302,6 +321,7 @@ export class TelegramBot {
       },
       dispatch: (event, waitedAnswer) => this.dispatch(event, waitedAnswer),
     });
+    this.projects = new TelegramProjects({ eva: options.eva, sender: this.sender, chats: this.chats });
     this.unsubscribe = options.eva.sessions.subscribe((event) => {
       void this.onEvent(event);
     });
@@ -419,14 +439,11 @@ export class TelegramBot {
   private async sendAlert(alert: Alert): Promise<void> {
     if (this.allowedChatId === null) return;
     if (alert.key === "vault_structure") {
-      // The news carries the action, and a reply to it starts the upgrade too (#773).
-      const sent = await this.send(this.allowedChatId, null, alert.message, {
+      // The news carries the action (#773). Only the button starts it: a reply such as "not now"
+      // goes to the main chat as a message.
+      await this.send(this.allowedChatId, null, alert.message, {
         inline_keyboard: [[{ text: "Update the vault", callback_data: "v:upgrade" }]],
       });
-      if (sent !== null) {
-        this.state.vaultNewsMessageId = sent;
-        this.saveState();
-      }
       return;
     }
     if (alert.key === "vault_places" && alert.level !== "resolved") {
@@ -563,14 +580,10 @@ export class TelegramBot {
       return;
     }
     if (parsed.kind === "command") {
-      await this.handleCommand(chatId, topicId, parsed.name, parsed.rest);
+      await this.handleCommand(chatId, topicId, parsed.name, parsed.rest, parsed.after);
       return;
     }
     const repliedTo = message.reply_to_message?.message_id;
-    if (repliedTo !== undefined && repliedTo === this.state.vaultNewsMessageId) {
-      await this.startVaultUpgrade(chatId);
-      return;
-    }
     if (repliedTo !== undefined && (await this.questions.reply(chatId, repliedTo, text))) return;
     // A text waits only behind a slow message of its topic; otherwise the loop handles it at once, as before.
     const idle = this.inbox.isIdle(key);
@@ -752,43 +765,22 @@ export class TelegramBot {
     topicId: number | null,
     name: string,
     rest: readonly string[],
+    after: string,
   ): Promise<void> {
     switch (name) {
       case "new":
-        await this.openChat(chatId, topicId);
+        // The words after the command keep their lines: they are the new chat's first message.
+        await this.openChat(chatId, topicId, after);
         return;
       case "delete":
-        if (topicId === null) {
-          // A chat without topics has only the main chat, so it must be able to delete that one.
-          await this.send(
-            chatId,
-            null,
-            "Delete this chat everywhere? Its messages here stay. The engine keeps its own copy of the chat.",
-            { inline_keyboard: [[{ text: "Delete", callback_data: "d:main" }]] },
-          );
-          return;
-        }
-        await this.send(
-          chatId,
-          topicId,
-          isScheduleTopic(this.state, topicId)
-            ? "Delete the chat of the last firing everywhere? This topic keeps the earlier firings. The engine keeps its own copy of the chat."
-            : "Delete this chat everywhere, and this topic with every message in it? The engine keeps its own copy of the chat.",
-          {
-            inline_keyboard: [[{ text: "Delete", callback_data: `d:${String(topicId)}` }]],
-          },
-        );
+        await this.chats.askDelete(chatId, topicId);
         return;
       case "chats":
-        await this.chats.list(chatId, topicId);
+        await this.chats.list(chatId, topicId, rest.join(" "));
         return;
-      case "stop": {
-        const entry = this.state.topics[keyOf(chatId, topicId)];
-        const stopped = entry !== undefined && this.options.eva.sessions.stop(entry.sessionId);
-        if (stopped) this.stoppedSessions.add(entry.sessionId);
-        await this.send(chatId, topicId, stopped ? "Stopping." : "Eva is not working in this chat.");
+      case "stop":
+        await this.stopWork(chatId, topicId);
         return;
-      }
       case "rename": {
         const entry = this.state.topics[keyOf(chatId, topicId)];
         if (rest.join("").length === 0) {
@@ -834,13 +826,14 @@ export class TelegramBot {
         this.inBackground(chatId, topicId, () => this.updates.offer(chatId, topicId));
         return;
       case "logs": {
-        const count = Number.parseInt(rest[0] ?? "", 10);
-        const entries = this.options.eva.recentLogs({
-          minimumLevel: "warn",
-          limit: Number.isNaN(count) ? defaultLogCount : count,
-        });
+        const asked = Number.parseInt(rest[0] ?? "", 10);
+        // The core gives at most this many, so a larger count must not look as if it worked.
+        const count = Number.isNaN(asked) || asked < 1 ? defaultLogCount : Math.min(asked, maxLogEntries);
+        const entries = this.options.eva.recentLogs({ minimumLevel: "warn", limit: count });
         for (const part of splitForTelegram(describeLogEntries(entries), messageLimit))
           await this.send(chatId, topicId, part);
+        if (asked > maxLogEntries)
+          await this.send(chatId, topicId, `/logs shows at most ${String(maxLogEntries)} entries.`);
         return;
       }
       case "restart": {
@@ -854,11 +847,9 @@ export class TelegramBot {
         });
         return;
       }
-      case "projects": {
-        const projects = this.options.eva.projects(parseProjectQuery(rest.join(" ")));
-        await this.send(chatId, topicId, fitProjects(projects));
+      case "projects":
+        await this.projects.list(chatId, topicId, rest.join(" "));
         return;
-      }
       default:
         await this.send(
           chatId,
@@ -866,6 +857,23 @@ export class TelegramBot {
           commands.map((command) => `/${command.command}: ${command.description}`).join("\n"),
         );
     }
+  }
+
+  /**
+   * /stop: the place's own chat first, then a scheduled run, which binds to its topic only at its
+   * end (#687). As on the web, a message that waits behind the turn still runs, so the phone hears it.
+   */
+  private async stopWork(chatId: number, topicId: number | null): Promise<void> {
+    const own = this.state.topics[keyOf(chatId, topicId)]?.sessionId ?? null;
+    for (const sessionId of [own, this.schedules.runningIn(chatId, topicId)]) {
+      if (sessionId === null) continue;
+      const waiting = this.options.eva.sessions.waitingMessages(sessionId);
+      if (!this.options.eva.sessions.stop(sessionId)) continue;
+      if (sessionId === own) this.stoppedSessions.add(sessionId);
+      await this.send(chatId, topicId, `Stopping.${waitingText(waiting)}`);
+      return;
+    }
+    await this.send(chatId, topicId, "Eva is not working in this chat.");
   }
 
   /**
@@ -889,11 +897,22 @@ export class TelegramBot {
     })();
   }
 
-  /** /new: a topic with its own chat, and the model picker first (lessons 41, 61). */
-  private async openChat(chatId: number, fromTopicId: number | null): Promise<void> {
+  /**
+   * /new: a topic with its own chat, and the model picker first (lessons 41, 61). The words after
+   * the command wait for the pick, so the first turn already runs on the chosen model.
+   */
+  private async openChat(chatId: number, fromTopicId: number | null, firstMessage: string): Promise<void> {
     const opened = await this.openTopicChat(chatId, fromTopicId, "Send /new again");
     if (opened === null) return;
-    await this.send(chatId, opened.topicId, "Which model for this chat?", {
+    // The person typed /new in another topic, and must learn where the new chat went.
+    if (fromTopicId !== null && opened.topicId !== null)
+      await this.send(chatId, fromTopicId, `The new chat is in ${topicName(chatId, opened.topicId, "New chat")}.`);
+    if (firstMessage.length > 0) this.firstMessages.set(opened.sessionId, firstMessage);
+    const question =
+      firstMessage.length > 0
+        ? "Which model for this chat? Your message goes once you pick one."
+        : "Which model for this chat?";
+    await this.send(chatId, opened.topicId, question, {
       inline_keyboard: [
         modelAliases.map((model) => ({
           text: modelTierName(model),
@@ -908,9 +927,21 @@ export class TelegramBot {
    * as the web app sends: Eva routes no slash command into a chat.
    */
   private async startVaultUpgrade(chatId: number): Promise<void> {
-    const opened = await this.openTopicChat(chatId, null, "Press Update the vault again");
-    if (opened === null) return;
-    await this.forward(chatId, opened.topicId, vaultUpgradeRequest);
+    // Two upgrade chats on one vault would change the same notes at once.
+    const running = this.upgradeSessionId;
+    if (this.upgradeStarting || (running !== null && this.options.eva.sessions.isActive(running))) {
+      await this.send(chatId, null, "The upgrade already runs.");
+      return;
+    }
+    this.upgradeStarting = true;
+    try {
+      const opened = await this.openTopicChat(chatId, null, "Press Update the vault again");
+      if (opened === null) return;
+      this.upgradeSessionId = opened.sessionId;
+      await this.forward(chatId, opened.topicId, vaultUpgradeRequest);
+    } finally {
+      this.upgradeStarting = false;
+    }
   }
 
   /** A new topic with a new Assistant chat, or the main chat when the group has no topics. Null when it could not open. */
@@ -931,9 +962,20 @@ export class TelegramBot {
       );
       topicId = topic.message_thread_id;
     } catch (error) {
-      // Only a 400 means "no topics" (lesson 61); a short Telegram problem must not reset the main chat.
-      if (!(error instanceof TelegramError && error.code === 400)) {
-        await this.send(chatId, fromTopicId, topicNotOpenedText(this.describeError(error), retry));
+      // Only a chat with no topics resets the main chat (lesson 61); any other refusal keeps it.
+      const refusal = topicRefusalOf(error);
+      if (refusal !== "no_topics") {
+        await this.send(
+          chatId,
+          fromTopicId,
+          refusal === "no_rights" ? noTopicRightsText : topicNotOpenedText(this.describeError(error), retry),
+        );
+        return null;
+      }
+      const current = this.state.topics[keyOf(chatId, null)];
+      if (current !== undefined && this.options.eva.sessions.isActive(current.sessionId)) {
+        // Never reset a chat while its turn runs (lesson 49).
+        await this.send(chatId, null, `Eva is still working in this chat. ${retry} when she finishes.`);
         return null;
       }
       await this.send(
@@ -941,12 +983,6 @@ export class TelegramBot {
         null,
         "Topics are not available in this chat, so the new chat continues here. The earlier history of this chat is set aside.",
       );
-    }
-    const current = this.state.topics[keyOf(chatId, topicId)];
-    if (topicId === null && current !== undefined && this.options.eva.sessions.isBusy(current.sessionId)) {
-      // Never reset a chat while its turn runs (lesson 49).
-      await this.send(chatId, null, `Eva is still working in this chat. ${retry} when she finishes.`);
-      return null;
     }
     const session = this.options.eva.createAssistantSession({
       source: "telegram",
@@ -986,12 +1022,18 @@ export class TelegramBot {
       }
       if (before.modelAlias === model) {
         // A new chat hears nothing, as for any first choice.
-        if (before.turns.length === 0) return;
+        if (before.turns.length === 0) {
+          await this.sendFirstMessage(chatId, topicId, sessionId);
+          return;
+        }
         await this.send(chatId, topicId, `This chat already uses ${modelTierName(model)}.`);
         return;
       }
       const session = this.options.eva.sessions.setModel(sessionId, model);
-      if (session.turns.length === 0) return;
+      if (session.turns.length === 0) {
+        await this.sendFirstMessage(chatId, topicId, sessionId);
+        return;
+      }
       await this.send(
         chatId,
         topicId,
@@ -1005,6 +1047,14 @@ export class TelegramBot {
       if (!isEvaError(error, "session_busy")) throw error;
       await this.send(chatId, topicId, "Eva is still working in this chat. Change the model when she finishes.");
     }
+  }
+
+  /** The words of a `/new <words>`, once the model is picked. */
+  private async sendFirstMessage(chatId: number, topicId: number | null, sessionId: string): Promise<void> {
+    const text = this.firstMessages.get(sessionId);
+    if (text === undefined) return;
+    this.firstMessages.delete(sessionId);
+    await this.forward(chatId, topicId, text);
   }
 
   private async forward(chatId: number, topicId: number | null, text: string): Promise<boolean> {
@@ -1032,6 +1082,10 @@ export class TelegramBot {
       return false;
     }
     this.startTyping(chatId, topicId, entry.sessionId);
+    // A message before the model pick: the words of `/new <words>` still come first.
+    const first = this.firstMessages.get(entry.sessionId);
+    this.firstMessages.delete(entry.sessionId);
+    if (first !== undefined) void this.options.eva.sessions.send(entry.sessionId, first, "telegram");
     void this.options.eva.sessions.send(entry.sessionId, text, "telegram");
     return true;
   }
@@ -1080,23 +1134,20 @@ export class TelegramBot {
     } else if (kind === "m" && first !== undefined && modelAliases.includes(second as ModelAlias)) {
       await this.chooseModel(chatId, topicOf(query.message), first, second as ModelAlias);
     } else if (kind === "d" && first !== undefined) {
-      if (first === "main") await this.chats.deleteMainChat(chatId);
-      else await this.chats.deleteTopic(chatId, Number(first));
+      await this.chats.pressDelete(chatId, topicOf(query.message), first);
+    } else if (kind === "j" && first !== undefined && second !== undefined) {
+      const topicId = topicOf(query.message);
+      this.inBackground(chatId, topicId, () => this.projects.press(chatId, topicId, first, second));
     } else if (kind === "o" && first !== undefined) {
       await this.chats.continueChat(chatId, topicOf(query.message), first);
     } else if (kind === "f" && first !== undefined) {
       await this.files.sendOffered(chatId, topicOf(query.message), first);
     } else if (kind === "s" && first !== undefined) {
-      const removed = this.options.eva.schedules?.remove(first) ?? false;
-      await this.send(
-        chatId,
-        topicOf(query.message),
-        removed ? `Removed the schedule ${first}.` : `No schedule ${first} exists.`,
-      );
+      await this.schedules.press(chatId, topicOf(query.message), query.message?.message_id, first, second);
     } else if (kind === "c" && first !== undefined && second !== undefined) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.conflicts.pick(chatId, topicId, first, second));
-    } else if (kind === "t" && (first === "install" || first === "sign_in")) {
+    } else if (kind === "t" && (first === "install" || first === "sign_in" || first === "serve")) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.remoteAccess.run(chatId, topicId, first));
     } else if (kind === "u" && (first === "next" || /^\d+\.\d+\.\d+$/.test(first ?? ""))) {
@@ -1116,8 +1167,13 @@ export class TelegramBot {
         describeVaultPlaces(await this.options.eva.createVaultPlaces()),
       );
     } else if (kind === "r" && first === "now") {
-      await this.send(chatId, topicOf(query.message), "Restarting… Eva answers again in a moment.");
-      this.options.eva.restart();
+      const topicId = topicOf(query.message);
+      if (this.restarting) {
+        await this.send(chatId, topicId, "Eva restarts already.");
+        return;
+      }
+      await this.send(chatId, topicId, "Restarting… Eva answers again in a moment.");
+      this.restartEva();
     }
   }
 
@@ -1462,6 +1518,11 @@ export class TelegramBot {
     }
   }
 
+  private restartEva(): void {
+    this.restarting = true;
+    this.options.eva.restart();
+  }
+
   private send(chatId: number, topicId: number | null, text: string, replyMarkup?: unknown): Promise<number | null> {
     return this.sender.send(chatId, topicId, text, replyMarkup);
   }
@@ -1516,6 +1577,13 @@ export class TelegramBot {
   private saveState(): void {
     saveBotState(this.options.statePath, this.state);
   }
+}
+
+/** The line after "Stopping." when messages wait behind the stopped turn: they run next, together. */
+function waitingText(waiting: number): string {
+  if (waiting === 0) return "";
+  const what = waiting === 1 ? "1 message waits" : `${String(waiting)} messages wait`;
+  return ` ${what}, and Eva works on ${waiting === 1 ? "it" : "them"} next. Send /stop again to stop that too.`;
 }
 
 /** A message that another front end or Eva sent. A project work result shows as a short summary. */

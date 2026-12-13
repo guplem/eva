@@ -13,8 +13,6 @@ export interface BotState {
   topics: Record<string, TopicEntry>;
   /** The topic of each schedule, by schedule id. */
   scheduleTopics: Record<string, number>;
-  /** The message of the last vault structure news: a reply to it starts the upgrade (#773). */
-  vaultNewsMessageId?: number;
 }
 
 export function loadBotState(path: string): BotState {
@@ -26,7 +24,6 @@ export function loadBotState(path: string): BotState {
         offset: value.offset,
         topics: value.topics,
         scheduleTopics: value.scheduleTopics ?? {},
-        ...(typeof value.vaultNewsMessageId === "number" ? { vaultNewsMessageId: value.vaultNewsMessageId } : {}),
       };
   }
   return { offset: 0, topics: {}, scheduleTopics: {} };

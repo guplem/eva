@@ -10,11 +10,11 @@ import type { Project } from "../../core/projects/project-catalog.ts";
 import type { SessionRecord } from "../../core/sessions/session-store.ts";
 import { isEvaError } from "../../shared/errors.ts";
 import type { SessionEvent } from "../../shared/events.ts";
-import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import type { TelegramApi } from "./telegram-api.ts";
 import { keyOf, titleOf } from "./telegram-messages.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
 import { isScheduleTopic, placeOf, targetOf, type BotState } from "./telegram-state.ts";
-import { topicNotOpenedText } from "./telegram-texts.ts";
+import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
 import { personWords, reportText } from "../../shared/project-report.ts";
 import { chatKind, chatKindName } from "../../shared/chat-kind.ts";
 
@@ -30,6 +30,8 @@ type OpenedTopic =
   | { readonly kind: "opened"; readonly topicId: number }
   | { readonly kind: "no_topics"; readonly history: ChatHistory }
   | { readonly kind: "failed"; readonly reason: string }
+  /** A group with topics, where the bot may not open one: the main chat stays as it is. */
+  | { readonly kind: "no_rights" }
   /** Another press or a project work opens this chat's topic now. */
   | { readonly kind: "opening" };
 
@@ -55,7 +57,7 @@ export interface TelegramChatsOptions {
   readonly dispatch: (event: SessionEvent, waitedAnswer: string | null) => Promise<void>;
 }
 
-/** At most this many chats in one /chats answer; the web app lists the rest. */
+/** At most this many chats in one /chats answer; words after /chats find the rest. */
 const chatListLimit = 10;
 /** The turns that a topic shows when it opens for a chat that has a history. */
 const replayedTurns = 3;
@@ -85,22 +87,45 @@ export class TelegramChats {
   }
 
   /** /chats: the newest chats of every front end, but not the archived ones. A schedule's chats live in its own topic. */
-  async list(chatId: number, topicId: number | null): Promise<void> {
-    const chats = this.options.eva.sessions
+  async list(chatId: number, topicId: number | null, search: string): Promise<void> {
+    const { eva, sender } = this.options;
+    const chats = eva.sessions
       .list()
       .filter((session) => session.parentId === null && session.source !== "schedule" && !session.archived)
-      .sort((first, second) => lastActivityOf(second).localeCompare(lastActivityOf(first)))
-      .slice(0, chatListLimit);
+      .sort((first, second) => lastActivityOf(second).localeCompare(lastActivityOf(first)));
     if (chats.length === 0) {
-      await this.options.sender.send(chatId, topicId, "No chats yet. Write a message to start one.");
+      await sender.send(chatId, topicId, "No chats yet. Write a message to start one.");
       return;
     }
     // Only a Project chat needs the projects, for its label: a read of every project folder.
-    const projects = chats.some((chat) => chat.mode === "project") ? this.options.eva.projects() : [];
-    await this.options.sender.send(chatId, topicId, "Pick a chat to continue it here:", {
-      inline_keyboard: chats.map((chat) => [
-        { text: `${chatLabel(chat, projects)}${chat.title}`, callback_data: `o:${chat.id}` },
-      ]),
+    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects() : [];
+    // The words search the label too, so "/chats project" finds the Project chats.
+    const words = search
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word.length > 0);
+    const matching = chats.filter((chat) => {
+      const name = `${chatLabel(chat, projects)}${chat.title}`.toLowerCase();
+      return words.every((word) => name.includes(word));
+    });
+    if (matching.length === 0) {
+      await sender.send(chatId, topicId, `No chat matches “${search.trim()}”.`);
+      return;
+    }
+    const waiting = new Set(eva.sessions.pendingApprovals().map((approval) => approval.sessionId));
+    const stateOf = (id: string): string =>
+      waiting.has(id) ? " (waits for you)" : eva.sessions.isActive(id) ? " (working)" : "";
+    const left = matching.length - chatListLimit;
+    const text = [
+      "Pick a chat to continue it here:",
+      ...(left > 0 ? [`…and ${String(left)} more. Add words to search, such as /chats gym.`] : []),
+    ].join("\n");
+    await sender.send(chatId, topicId, text, {
+      inline_keyboard: matching
+        .slice(0, chatListLimit)
+        .map((chat) => [
+          { text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`, callback_data: `o:${chat.id}` },
+        ]),
     });
   }
 
@@ -136,6 +161,10 @@ export class TelegramChats {
       return;
     }
     try {
+      if (opened.kind === "no_rights") {
+        await sender.send(chatId, topicId, noTopicRightsText);
+        return;
+      }
       if (opened.kind === "failed") {
         // A chat with topics must not lose its main chat to a short Telegram problem.
         await sender.send(chatId, topicId, topicNotOpenedText(opened.reason, "Press the chat again"));
@@ -173,7 +202,7 @@ export class TelegramChats {
     const name = titleOf(`${project}: ${event.request}`);
     const opened = await this.openTopicFor(asking.chatId, event.projectSessionId, name);
     // Without a topic, the Project chat lives on the web only: its waiting events go nowhere.
-    if (opened.kind === "no_topics" || opened.kind === "failed") await this.flushOpening(event.projectSessionId);
+    if (opened.kind !== "opened" && opened.kind !== "opening") await this.flushOpening(event.projectSessionId);
     const topicId = opened.kind === "opened" ? opened.topicId : null;
     const url = this.options.eva.status().remoteAccess?.url ?? null;
     const lines = [
@@ -185,8 +214,46 @@ export class TelegramChats {
     await this.options.sender.send(asking.chatId, asking.topicId, lines.join("\n"));
   }
 
+  /**
+   * /delete: asks first. The button names the chat, not the place: a /new without topics gives the
+   * main chat a new chat, and an old button must never delete that one.
+   */
+  async askDelete(chatId: number, topicId: number | null): Promise<void> {
+    const entry = this.options.state.topics[keyOf(chatId, topicId)];
+    if (entry === undefined || !this.sessionExists(entry.sessionId)) {
+      await this.options.sender.send(chatId, topicId, "There is no chat here to delete.");
+      return;
+    }
+    const copy = "The AI program on Eva's computer keeps its own copy of the chat.";
+    const question =
+      topicId === null
+        ? // A chat without topics has only the main chat, so it must be able to delete that one.
+          `Delete this chat everywhere? Its messages here stay. ${copy}`
+        : isScheduleTopic(this.options.state, topicId)
+          ? `Delete the chat of the last firing everywhere? This topic keeps the earlier firings. ${copy}`
+          : `Delete this chat everywhere, and this topic with every message in it? ${copy}`;
+    await this.options.sender.send(chatId, topicId, question, {
+      inline_keyboard: [[{ text: "Delete", callback_data: `d:${entry.sessionId}` }]],
+    });
+  }
+
+  /** The Delete button. It deletes only while its chat still lives in the place of its message. */
+  async pressDelete(chatId: number, topicId: number | null, sessionId: string): Promise<void> {
+    // The old buttons named the place ("main" or a topic id), which another chat can take.
+    if (sessionId === "main" || /^\d+$/.test(sessionId)) {
+      await this.options.sender.send(chatId, topicId, "This button is too old. Send /delete again.");
+      return;
+    }
+    if (this.options.state.topics[keyOf(chatId, topicId)]?.sessionId !== sessionId) {
+      await this.options.sender.send(chatId, topicId, "This button belongs to an earlier chat.");
+      return;
+    }
+    if (topicId === null) await this.deleteMainChat(chatId);
+    else await this.deleteTopic(chatId, topicId);
+  }
+
   /** Deletes the chat in every front end first, so a busy chat keeps its topic. */
-  async deleteTopic(chatId: number, topicId: number): Promise<void> {
+  private async deleteTopic(chatId: number, topicId: number): Promise<void> {
     if (!(await this.deleteChatOf(chatId, topicId))) return;
     // A schedule's topic holds its earlier firings too, so only the firing's chat goes.
     if (isScheduleTopic(this.options.state, topicId)) {
@@ -205,11 +272,7 @@ export class TelegramChats {
   }
 
   /** The main chat has no topic to delete: only its chat goes, and its messages stay. */
-  async deleteMainChat(chatId: number): Promise<void> {
-    if (this.options.state.topics[keyOf(chatId, null)] === undefined) {
-      await this.options.sender.send(chatId, null, "There is no chat here to delete.");
-      return;
-    }
+  private async deleteMainChat(chatId: number): Promise<void> {
     if (await this.deleteChatOf(chatId, null))
       await this.options.sender.send(chatId, null, "Deleted. A new message starts a new chat.");
   }
@@ -266,8 +329,8 @@ export class TelegramChats {
   }
 
   /**
-   * Opens a topic for a chat, binds it, and shows its last turns. Only a refused topic (400)
-   * means that this chat has no topics (lesson 61); any other failure says why. Without a
+   * Opens a topic for a chat, binds it, and shows its last turns. Only a chat that is no forum
+   * has no topics (lesson 61); any other refusal says why. Without a
    * topic, the chat's events still wait: the caller binds the chat elsewhere, then flushes them.
    */
   private async openTopicFor(chatId: number, sessionId: string, name: string): Promise<OpenedTopic> {
@@ -284,7 +347,9 @@ export class TelegramChats {
       });
       topicId = topic.message_thread_id;
     } catch (error) {
-      if (error instanceof TelegramError && error.code === 400) return { kind: "no_topics", history };
+      const refusal = topicRefusalOf(error);
+      if (refusal === "no_topics") return { kind: "no_topics", history };
+      if (refusal === "no_rights") return { kind: "no_rights" };
       return { kind: "failed", reason: this.options.describeError(error) };
     }
     try {
@@ -366,7 +431,7 @@ export class TelegramChats {
 }
 
 /** A topic's name, as a link in a supergroup: only there does Telegram give topics an address. */
-function topicName(chatId: number, topicId: number, title: string): string {
+export function topicName(chatId: number, topicId: number, title: string): string {
   const link = topicLink(chatId, topicId);
   return link === null ? `the topic “${title}”` : `the topic “${title}” (${link})`;
 }

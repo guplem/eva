@@ -48,7 +48,7 @@ export class TelegramConflicts {
     await this.sender.send(
       chatId,
       topicId,
-      `${String(conflicts.length)} ${plural}. "Mine" is this machine's version, "theirs" is the remote's. "Keep both" keeps mine and puts theirs in a copy beside the note. Git keeps both versions either way.`,
+      `${String(conflicts.length)} ${plural}. "Mine" is the version on Eva's computer. "Theirs" is the version in the online copy of the vault, from your other computers. "Keep both" keeps mine and puts theirs in a copy beside the note. Eva keeps both versions either way.`,
     );
     // A committed conflict keeps its picked notes in the list, so the notes that wait for a pick come first.
     const waitingFirst = [...conflicts].sort((a, b) => Number(a.picked !== null) - Number(b.picked !== null));
@@ -56,8 +56,8 @@ export class TelegramConflicts {
       const id = this.conflictOffers.idFor(conflict.path);
       const what =
         conflict.kind === "committed"
-          ? "changed here and on the remote."
-          : "has an edit here that clashes with the remote. Keep theirs leaves this machine's edit in git's stash.";
+          ? "changed here and in the online copy."
+          : "has an edit here that clashes with the online copy. Keep theirs saves this computer's edit apart, so it is not lost.";
       const picked = conflict.picked === null ? "" : ` Picked: ${pickLabels[conflict.picked].toLowerCase()}.`;
       await this.sender.send(chatId, topicId, `${conflict.path} ${what}${picked}`, {
         inline_keyboard: [

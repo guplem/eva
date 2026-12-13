@@ -16,6 +16,7 @@ describe("parseText", () => {
       kind: "command",
       name: "stop",
       rest: ["now", "please"],
+      after: "now please",
     });
   });
 

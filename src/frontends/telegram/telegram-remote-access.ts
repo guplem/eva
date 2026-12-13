@@ -4,7 +4,13 @@
  */
 import type { Eva } from "../../core/eva.ts";
 import type { RemoteAccess } from "../../core/remote-access/remote-access.ts";
-import { actionLabel, describeAccess, remoteAccessStep, setupSteps } from "../../core/remote-access/steps.ts";
+import {
+  actionLabel,
+  describeAccess,
+  remoteAccessStep,
+  setupSteps,
+  turnOnLabel,
+} from "../../core/remote-access/steps.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
 
 const installPollMs = 3_000;
@@ -17,6 +23,9 @@ export interface TelegramRemoteAccessOptions {
   /** Waits between two reads of the install, and returns early when the bot stops. */
   readonly sleep: (ms: number) => Promise<void>;
   readonly stopped: () => boolean;
+  /** True once a restart was asked for: a second tap must not restart Eva again. */
+  readonly restarting: () => boolean;
+  readonly restart: () => void;
 }
 
 export class TelegramRemoteAccess {
@@ -30,11 +39,14 @@ export class TelegramRemoteAccess {
   async show(chatId: number, topicId: number | null, access: RemoteAccess | null): Promise<void> {
     const actions =
       access === null ? [] : setupSteps(access).flatMap((step) => (step.action === null ? [] : [step.action]));
-    const buttons = actions.map((action) => ({ text: actionLabel(action), callback_data: `t:${action}` }));
+    const buttons =
+      access === null
+        ? [{ text: turnOnLabel, callback_data: "t:serve" }]
+        : actions.map((action) => ({ text: actionLabel(action), callback_data: `t:${action}` }));
     await this.options.sender.send(
       chatId,
       topicId,
-      describeAccess({ remoteAccess: access }).join("\n"),
+      describeAccess({ remoteAccess: access, forPhone: true }).join("\n"),
       buttons.length === 0 ? undefined : { inline_keyboard: [buttons] },
     );
   }
@@ -43,12 +55,16 @@ export class TelegramRemoteAccess {
    * A button press. The bot runs it apart from its poll loop: an install takes minutes, and
    * `tailscale up` waits for its link.
    */
-  async run(chatId: number, topicId: number | null, action: "install" | "sign_in"): Promise<void> {
+  async run(chatId: number, topicId: number | null, action: "install" | "sign_in" | "serve"): Promise<void> {
     const eva = this.options.eva;
     const send = (text: string): Promise<number | null> => this.options.sender.send(chatId, topicId, text);
     const before = eva.status().remoteAccess;
+    if (action === "serve") {
+      await this.turnOn(chatId, topicId, before);
+      return;
+    }
     if (before === null) {
-      await send("Phone access is off on this machine.");
+      await send("Phone access is off on this machine. Send /link to turn it on.");
       return;
     }
     // A second tap must not start a second wait, which would post a second answer.
@@ -71,6 +87,29 @@ export class TelegramRemoteAccess {
     eva.installTailscale();
     await send("Installing Tailscale… Eva answers here when it ends.");
     await this.show(chatId, topicId, await this.waitForInstall());
+  }
+
+  /**
+   * The phone turns phone access on, as a logged-in web page can: the paired owner already
+   * allows each new browser from here. The setting stays on the machine. The watcher starts only
+   * at a start, so Eva restarts.
+   */
+  private async turnOn(chatId: number, topicId: number | null, access: RemoteAccess | null): Promise<void> {
+    if (access !== null) {
+      await this.show(chatId, topicId, access);
+      return;
+    }
+    if (this.options.restarting()) {
+      await this.options.sender.send(chatId, topicId, "Eva restarts already.");
+      return;
+    }
+    this.options.eva.updateSettings({ remoteAccess: { tailscaleServe: true } });
+    await this.options.sender.send(
+      chatId,
+      topicId,
+      "Phone access is on. Eva restarts now to start it. Send /link in a minute for the next step.",
+    );
+    this.options.restart();
   }
 
   /** Waits until the install ends, reading the status as the web page does. */

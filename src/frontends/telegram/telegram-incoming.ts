@@ -13,7 +13,8 @@ export const albumQuietMs = 1_500;
 
 export type ParsedText =
   /** One of Eva's commands, in lower case, with the words after it. */
-  | { readonly kind: "command"; readonly name: string; readonly rest: readonly string[] }
+  /** `after` is the text after the command, with its lines: `rest` is the same text as words. */
+  | { readonly kind: "command"; readonly name: string; readonly rest: readonly string[]; readonly after: string }
   /** A word with the shape of a command that Eva does not know, as the person typed it. */
   | { readonly kind: "unknown"; readonly word: string }
   /** A command for another bot in a group. */
@@ -34,7 +35,9 @@ export function parseText(text: string, known: readonly string[], botName: strin
     return { kind: "other_bot" };
   }
   const name = (match[1] ?? "").toLowerCase();
-  return known.includes(name) ? { kind: "command", name, rest } : { kind: "unknown", word: `/${match[1] ?? ""}` };
+  return known.includes(name)
+    ? { kind: "command", name, rest, after: text.trim().replace(/^\S+\s*/, "") }
+    : { kind: "unknown", word: `/${match[1] ?? ""}` };
 }
 
 export function unknownCommandText(word: string): string {

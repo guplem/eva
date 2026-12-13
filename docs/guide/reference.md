@@ -38,23 +38,23 @@ Run these on the computer where Eva runs. Nine commands need Eva to run: `status
 
 In Telegram, type `/` to see these commands, each with a short note:
 
-| Command             | What it does                                                                  |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `/new`              | Starts a new chat in a topic of its own.                                      |
-| `/chats`            | Continues a chat from the web page or the terminal here: see [Chats](#chats). |
-| `/rename <title>`   | Renames this chat and its topic.                                              |
-| `/stop`             | Stops Eva's work in this chat.                                                |
-| `/delete`           | Deletes this chat everywhere, with its topic.                                 |
-| `/status`           | Shows "All good" or the problems, and the requests that wait for you.         |
-| `/projects [words]` | Searches your projects, as `eva projects` does.                               |
-| `/schedules`        | Lists the schedules.                                                          |
-| `/link`             | Shows the address that opens Eva on any device.                               |
-| `/sync`             | Syncs the vault now.                                                          |
-| `/conflicts`        | Picks a version of each note in a vault conflict.                             |
-| `/update`           | Checks for updates, or picks a version of Eva.                                |
-| `/logs [count]`     | Shows the last warnings and errors, 20 by default.                            |
-| `/restart`          | Restarts Eva, after you confirm.                                              |
-| `/help`             | Shows the commands.                                                           |
+| Command             | What it does                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/new [message]`    | Starts a new chat in a topic of its own. A message after it goes first, once you pick the model. In a group, the bot needs the admin right to manage topics. |
+| `/chats [words]`    | Continues a chat from the web page or the terminal here: see [Chats](#chats).                                                                                |
+| `/rename <title>`   | Renames this chat and its topic.                                                                                                                             |
+| `/stop`             | Stops Eva's work in this chat, or the run of a schedule in its topic. A message that waits still runs next.                                                  |
+| `/delete`           | Deletes this chat everywhere, with its topic.                                                                                                                |
+| `/status`           | Shows "All good" or the problems, and the requests that wait for you.                                                                                        |
+| `/projects [words]` | Searches your projects, as `eva projects` does. Tap a project to open a chat in it.                                                                          |
+| `/schedules`        | Lists the schedules. Its Remove button asks you to confirm.                                                                                                  |
+| `/link`             | Shows the address that opens Eva on any device.                                                                                                              |
+| `/sync`             | Syncs the vault now.                                                                                                                                         |
+| `/conflicts`        | Picks a version of each note in a vault conflict.                                                                                                            |
+| `/update`           | Checks for updates, or picks a version of Eva.                                                                                                               |
+| `/logs [count]`     | Shows the last warnings and errors, 20 by default and 100 at most.                                                                                           |
+| `/restart`          | Restarts Eva, after you confirm.                                                                                                                             |
+| `/help`             | Shows the commands.                                                                                                                                          |
 
 A command works in any letter case, such as `/Stop`. In a group, a command with the name of another bot, such as `/stop@other_bot`, is not for Eva. A word such as `/frobnicate`, which looks like a command but is not one, gets an answer, and Eva does not get the message. Any other text that starts with `/`, such as a path, goes to Eva.
 
@@ -301,7 +301,7 @@ A snoozed or dismissed problem moves to the folded **Snoozed and dismissed** lis
 - Eva sends no daily reminder for it. `/status` still counts it.
 - Press **Bring back** to return it to the list of problems that need you.
 
-From a phone: `/status` shows the problems and the version of Eva and each tool, `/logs [n]` shows the last `n` warnings and errors (20 by default), and `/restart` restarts Eva after you confirm. The Settings page has a **Restart Eva** button too. Its **Updates** section shows the version of Eva and each tool.
+From a phone: `/status` shows the problems and the version of Eva and each tool, `/logs [n]` shows the last `n` warnings and errors (20 by default, 100 at most), and `/restart` restarts Eva after you confirm. The Settings page has a **Restart Eva** button too. Its **Updates** section shows the version of Eva and each tool.
 
 | Alert                                 | When                                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -365,12 +365,12 @@ A request from Eva's own computer can come from any program there, so only the t
 - **On the computer itself,** run `eva open`. It opens the page in that computer's browser, already logged in, with no code. Its login link works once, for 2 minutes, and only on that computer. The page listens at `http://127.0.0.1:7420` (or that Eva's port).
 - **The last way in,** when nothing else works: the token `localApiToken` from `secrets.json` in Eva's home folder. On the page, press "Log in with the token instead", and paste it. Never share it.
 - **Settings > Devices > Browsers** lists each browser that this computer allowed. Each computer keeps its own list. Tap **Remove** to log out one, such as a lost phone, or **Log out every device**. A lost phone that is still logged in can allow new devices, so remove it at once.
-- **Keep Eva off Tailscale:** to turn off her Tailscale address, run `eva settings set remoteAccess.tailscaleServe false`.
+- **Keep Eva off Tailscale:** to turn off her Tailscale address, run `eva settings set remoteAccess.tailscaleServe false`. To turn it on again from your phone, send `/link` to your bot and press **Turn on phone access**. Eva then restarts.
 
 ## Chats
 
 - **One list.** Telegram, the web page and `eva chat` share the same chats.
-- **Continue a chat in Telegram:** send `/chats` and tap the chat. It opens in a topic of its own (a thread inside your bot's Telegram chat), with its last 3 turns. The topic then also shows the messages from the web page and the terminal. Without topics, the main Telegram chat continues it.
+- **Continue a chat in Telegram:** send `/chats` and tap the chat. The list shows the 10 newest chats, and marks a chat that works or waits for you. Add words to find another chat, such as `/chats gym`. The words match the title, and "project" or "specialist" match the kind of chat. It opens in a topic of its own (a thread inside your bot's Telegram chat), with its last 3 turns. The topic then also shows the messages from the web page and the terminal. Without topics, the main Telegram chat continues it.
 - **A topic that you delete or close:** its chat moves to the main Telegram chat. Eva says so once, with the name of the chat. She sends its messages, permission requests and questions there. Your next message in the main chat continues that chat.
 - **Project work:** when Eva gives work to a project from Telegram, its chat opens in a topic. In a group, Eva sends the link to that topic. When Tailscale gives Eva an address, she also sends the link to the chat on the web page.
 - **Delete a chat:** send `/delete` in its topic, or pick **Delete chat** in the "More actions" menu (•••) of the chat on the web page. Eva deletes it from Telegram, the web page and the terminal, with its forks. A fork is a new chat that copies an earlier chat up to one message, then continues on its own. The engine keeps its own transcript.
@@ -398,7 +398,7 @@ A request from Eva's own computer can come from any program there, so only the t
   - The share needs the app's background worker. At the first open of the app, and at the first share after an update of Eva, the worker can be missing. Then Eva opens without the shared items: share again.
 - **Add a link to your text:** in the message box of a web chat, select some text, then paste a web link. The text becomes a Markdown link, such as `[the docs](https://example.com)`. Undo gives back the text. A selection with a line break or a square bracket gets the normal paste.
 - **A long message:** the text grows to 3 to 10 lines, by the height of the screen, then scrolls. Drag the handle on top of the box to choose another height, and double-click it to go back. The arrows button at the top right of the box opens a large editor. **Send** works from it too.
-- **Stop a turn:** while Eva works, the **Send** button becomes **Stop**. In Telegram, send `/stop`. A message that you send while Eva works waits in line, and goes in her next turn. In the web app, it shows in a dashed outline, with "Waiting for Eva to finish" under it, until she starts on it. Press **Cancel** to take it back, or **Edit** to put its text and its files back in the message box. When she already started on it, the message stays, and a notice says so.
+- **Stop a turn:** while Eva works, the **Send** button becomes **Stop**. In Telegram, send `/stop`. A message that you send while Eva works waits in line, and goes in her next turn. Stop keeps it: `/stop` says so, and a second `/stop` stops that turn too. In the web app, it shows in a dashed outline, with "Waiting for Eva to finish" under it, until she starts on it. Press **Cancel** to take it back, or **Edit** to put its text and its files back in the message box. When she already started on it, the message stays, and a notice says so.
 - **Messages in Telegram:**
   - **A reply** to a message gives Eva the text of that message, up to 500 characters. Select a part of the message before you reply, and Eva gets only that part. A forwarded message tells Eva that it is forwarded.
   - **An album** of photos or files goes to Eva as one message, with its caption.

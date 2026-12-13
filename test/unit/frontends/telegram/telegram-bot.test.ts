@@ -927,18 +927,19 @@ describe("topics", () => {
     const bot = createBot();
     telegram.sendText(owner, "/new");
     await settle(bot, () => eva.sessions.list().length === 1);
+    const chat = eva.sessions.list()[0]!.id;
     telegram.sendText(owner, "/delete", 500);
     await settle(bot, () =>
       telegram
         .callsTo("sendMessage")
-        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes("d:500")),
+        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes(`d:${chat}`)),
     );
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${chat}`, 500);
     await settle(bot, () => telegram.callsTo("deleteForumTopic").length === 1);
     // The chat is gone from every front end, not only from Telegram (#9).
     expect(eva.sessions.list()).toEqual([]);
     // The main chat has no chat of its own yet, so its delete has nothing to do.
-    telegram.pressButton(owner, "d:main");
+    telegram.sendText(owner, "/delete");
     await settle(bot, () => telegram.sentTexts().includes("There is no chat here to delete."));
   });
 
@@ -952,7 +953,7 @@ describe("topics", () => {
     await settle(bot, () => eva.sessions.list().length === 1);
     telegram.sendText(owner, "long work", 500);
     await settle(bot, () => engine.requests.length === 1);
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`, 500);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("still working")));
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
     expect(eva.sessions.list()).toHaveLength(1);
@@ -1389,9 +1390,9 @@ describe("/delete in the main chat (#9)", () => {
     await settle(bot, () =>
       telegram
         .callsTo("sendMessage")
-        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes("d:main")),
+        .some((call) => JSON.stringify(call.params["reply_markup"] ?? "").includes(`d:${eva.sessions.list()[0]!.id}`)),
     );
-    telegram.pressButton(owner, "d:main");
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`);
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Deleted.")));
     expect(eva.sessions.list()).toEqual([]);
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
@@ -2106,6 +2107,8 @@ describe("approvals and commands", () => {
     telegram.sendText(owner, "/conflicts");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Notes/plan.md")));
     expect(telegram.sentTexts().join("\n")).toContain("Keep both");
+    // A person on a phone may not know git: no "remote" and no "stash".
+    expect(telegram.sentTexts().join("\n")).not.toMatch(/remote|stash/);
     const question = telegram
       .callsTo("sendMessage")
       .find((call) => String(call.params["text"]).includes("Notes/plan.md"));
@@ -2163,7 +2166,8 @@ describe("approvals and commands", () => {
     expect(texts).toContain("Checking for updates…");
     expect(texts).toContain("Vault sync:");
     expect(texts).toContain("This Eva cannot update herself.");
-    expect(texts).toContain("On Eva's computer, run `eva open`.");
+    // A phone has no terminal, so /link names no command.
+    expect(texts).not.toContain("eva open");
     expect(engine.requests).toEqual([]);
   });
 
@@ -2260,7 +2264,7 @@ describe("approvals and commands", () => {
     const bot = createBot();
     telegram.pressButton(owner, "t:install");
     await settle(bot, () => telegram.sentTexts().length >= 1);
-    expect(telegram.sentTexts()[0]).toBe("Phone access is off on this machine.");
+    expect(telegram.sentTexts()[0]).toBe("Phone access is off on this machine. Send /link to turn it on.");
   });
 
   test("/update offers each newer version; a button shows what it brings, and a second one installs it", async () => {
@@ -2456,7 +2460,7 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
-  test("the vault structure news has a button, and the button or a reply starts the upgrade in a new chat (#773)", async () => {
+  test("the vault structure news has a button, and the button starts the upgrade in a new chat (#773)", async () => {
     const bot = createBot();
     eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });
     const news = (): Record<string, unknown> | undefined =>
@@ -2466,21 +2470,17 @@ describe("alerts, logs and restart", () => {
     await settle(bot, () => news() !== undefined);
     expect(String(news()?.["text"])).toContain("Vault and sync, Vault structure");
     expect(String(news()?.["text"])).not.toContain("/vault");
-    // The news is the first message of the test, so the fake gave it its first id. The bot's state
-    // file keeps it, so a reply works after a restart too.
-    await bot.stop();
-    const restarted = createBot();
-    const replyTo = { message_id: 100, chat: { id: owner, type: "private" } };
-    telegram.sendMessageWith(owner, { text: "yes, do it", reply_to_message: replyTo });
-    await settle(restarted, () => engine.requests.length === 1);
-    expect(engine.requests[0]?.prompt).toContain("with the vault-upgrade skill");
     telegram.pressButton(owner, "v:upgrade");
-    await settle(restarted, () => engine.requests.length === 2);
+    await settle(bot, () => engine.requests.length === 1);
+    expect(engine.requests[0]?.prompt).toContain("with the vault-upgrade skill");
+    await eva.idle();
+    telegram.pressButton(owner, "v:upgrade");
+    await settle(bot, () => engine.requests.length === 2);
     expect(engine.requests[1]?.prompt).toContain("with the vault-upgrade skill");
     // Each start is a new chat, in a topic of its own.
     expect(telegram.callsTo("createForumTopic")).toHaveLength(2);
     expect(new Set(eva.sessions.list().map((session) => session.id)).size).toBe(2);
-    await restarted.stop();
+    await bot.stop();
   });
 
   test("the missing places warning has a Create them button that creates them (#1183)", async () => {
@@ -3444,7 +3444,7 @@ describe("schedules (lessons 70, 126)", () => {
     await eva.idle();
     telegram.sendText(owner, "/delete", 500);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("keeps the earlier firings")));
-    telegram.pressButton(owner, "d:500", 500);
+    telegram.pressButton(owner, `d:${eva.sessions.list()[0]!.id}`, 500);
     await settle(bot, () => eva.sessions.list().length === 0);
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Deleted.")));
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
@@ -3501,7 +3501,7 @@ describe("schedules (lessons 70, 126)", () => {
     expect(telegram.sentTexts().at(-1)).toStartWith("Schedules file problems:");
   });
 
-  test("/schedules lists them with a remove button, and the button removes one", async () => {
+  test("/schedules lists them with a remove button, and the button removes one after a confirm", async () => {
     writeSchedules([
       morning,
       { ...morning, id: "evening", name: "Evening", enabled: false },
@@ -3517,21 +3517,27 @@ describe("schedules (lessons 70, 126)", () => {
     expect(String(listing?.["text"])).toContain("• Call (call), ended: 2026-10-01 08:00");
     expect(String(listing?.["text"])).toContain("Schedules file problems:");
     expect(JSON.stringify(listing?.["reply_markup"])).toContain("s:morning");
+    // A remove cannot be undone, so the first tap only asks.
     telegram.pressButton(owner, "s:morning");
-    telegram.pressButton(owner, "s:morning");
-    await settle(bot, () => telegram.sentTexts().length >= 3);
-    expect(telegram.sentTexts().slice(1)).toEqual(["Removed the schedule morning.", "No schedule morning exists."]);
+    telegram.pressButton(owner, "s:morning:yes");
+    telegram.pressButton(owner, "s:morning:yes");
+    await settle(bot, () => telegram.sentTexts().length >= 2);
+    expect(telegram.callsTo("editMessageText").map((call) => call.params["text"])).toEqual([
+      "Remove Morning? This cannot be undone.",
+      "Removed the schedule Morning.",
+    ]);
+    expect(telegram.sentTexts().slice(1)).toEqual(["No schedule morning exists."]);
     writeSchedules([]);
     telegram.sendText(owner, "/schedules");
-    await settle(bot, () => telegram.sentTexts().length >= 4);
+    await settle(bot, () => telegram.sentTexts().length >= 3);
     expect(telegram.sentTexts().at(-1)).toBe("No schedules. Ask Eva to create one.");
   });
 
   test("the remove button answers in the topic of its message (#1073)", async () => {
     writeSchedules([morning]);
     const bot = createBot();
-    telegram.pressButton(owner, "s:morning", 42);
-    await settle(bot, () => telegram.sentTexts().includes("Removed the schedule morning."));
+    telegram.pressButton(owner, "s:evening", 42);
+    await settle(bot, () => telegram.sentTexts().includes("No schedule evening exists."));
     expect(telegram.callsTo("sendMessage").at(-1)?.params["message_thread_id"]).toBe(42);
   });
 });

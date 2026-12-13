@@ -565,7 +565,7 @@ const latestToolKeepMs = 60 * 60_000;
 const latestToolFailureKeepMs = 10 * 60_000;
 /** How long the answer to "can a chat run uv" stays. */
 const uvAnswerKeepMs = 60_000;
-const maxLogEntries = 100;
+export const maxLogEntries = 100;
 /** About a month of releases. A phone scrolls a longer list for nothing. */
 const changelogLength = 30;
 

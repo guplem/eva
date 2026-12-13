@@ -419,6 +419,8 @@ const pageFrameSchema = z.object({
   path: z.string().min(1).max(1_000),
   scheme: z.enum(["light", "dark"]),
   colors: z.record(z.string().max(40), z.string().max(200)).default({}),
+  /** True for a file that the Files page shows (#1381): the file at the path, and no other page of its name. */
+  exact: z.boolean().default(false),
 });
 /** The token of a page frame that loaded. */
 const pageLoadedSchema = z.object({ token: z.string().max(100) });
@@ -919,8 +921,8 @@ async function pagesApi(request: Request, url: URL, eva: Eva): Promise<Response 
   const pages = eva.pages;
   if (pages === null) return json({ error: "No vault is configured." }, 409);
   if (url.pathname === "/api/pages/frame") {
-    const { path, scheme, colors } = pageFrameSchema.parse(await request.json());
-    return json(pages.frame(path, widgetTheme(scheme, colors)));
+    const { path, scheme, colors, exact } = pageFrameSchema.parse(await request.json());
+    return json(pages.frame(path, widgetTheme(scheme, colors), exact));
   }
   if (url.pathname === "/api/pages/loaded")
     return json({ served: pages.loaded(pageLoadedSchema.parse(await request.json()).token) });

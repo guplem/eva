@@ -88,6 +88,49 @@ for (const run of ["desktop", "phone"]) {
   sandbox.write(vault, `Notes/${run}-draft.md`, "# Draft\n");
 }
 sandbox.write(vault, "Notes/settings.json", '{"theme":"dark","size":2}');
+// An HTML file shows as a page (#1381). Its script says that it ran, and that the page reaches nothing.
+// One test edits the file, so each browser run gets its own.
+for (const run of ["desktop", "phone"]) {
+  sandbox.write(
+    vault,
+    `Notes/Formats/${run}-report.html`,
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Year report</title></head>
+<body>
+<h1>Year report</h1>
+<p id="script">The script did not run.</p>
+<p id="network">The network was not tried.</p>
+<script>
+  document.getElementById("script").textContent = "The script ran.";
+  fetch("/api/files").then(
+    () => (document.getElementById("network").textContent = "The page reached Eva."),
+    () => (document.getElementById("network").textContent = "The page reached nothing."),
+  );
+</script>
+</body>
+</html>
+`,
+  );
+}
+// A JSON or XML file shows as a tree (#1381).
+sandbox.write(
+  vault,
+  "Notes/Formats/trips.xml",
+  '<?xml version="1.0"?>\n<trips year="2027">\n  <trip id="1">\n    <name>North coast</name>\n    <days>4</days>\n  </trip>\n  <trip id="2"/>\n</trips>\n',
+);
+sandbox.write(vault, "Notes/Formats/steps.jsonl", '{"day":"Monday","steps":8200}\n{"day":"Tuesday","steps":6400}\n');
+// A tag that never closes: no tree, so the code shows.
+sandbox.write(vault, "Notes/Formats/broken.xml", "<trips><trip></trips>\n");
+// More nodes than a tree opens at once, and more items than one node draws at once.
+sandbox.write(
+  vault,
+  "Notes/Formats/readings.json",
+  JSON.stringify({
+    unit: "steps",
+    days: Array.from({ length: 250 }, (_, index) => ({ day: index + 1, places: { home: index, work: index * 2 } })),
+  }),
+);
 // A CSV file shows as a table (#1210): a quoted cell, a column of amounts and a long cell.
 sandbox.write(
   vault,

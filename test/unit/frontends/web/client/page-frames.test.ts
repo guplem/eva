@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   afterLoad,
   answerPages,
+  fileNote,
   keptWords,
   pinnedLayout,
   pinnedMinWidth,
@@ -120,5 +121,18 @@ describe("savedNotice (#1235)", () => {
   test("names the folder of the saved page, so the person knows where to find it", () => {
     expect(savedNotice(".eva/pages/chart.html")).toBe("Eva saved chart in your files, in .eva/pages.");
     expect(savedNotice(".eva/pages/walks/week.html")).toBe("Eva saved week in your files, in .eva/pages/walks.");
+  });
+});
+
+describe("fileNote (#1381)", () => {
+  test("says why the Files page shows the code of an HTML file and not its page", () => {
+    expect(fileNote(null)).toBe("Eva could not load this page. Its code shows below.");
+    expect(fileNote({ state: "gone", reason: "x" })).toBe("Eva could not load this page. Its code shows below.");
+    expect(fileNote({ state: "too-large", reason: "x" })).toBe(
+      "This page is larger than 2 MB, so Eva does not show it. Its code shows below.",
+    );
+    expect(fileNote({ state: "refused", reason: "a.html holds a secret, so Eva does not show it." })).toBe(
+      "a.html holds a secret, so Eva does not show it. Its code shows below.",
+    );
   });
 });

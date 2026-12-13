@@ -1,48 +1,28 @@
 import { describe, expect, test } from "bun:test";
-import {
-  codeTokens,
-  maxColouredLength,
-  prettyJson,
-  viewOf,
-} from "../../../../../src/frontends/web/client/code-view.ts";
+import { codeTokens, maxColouredLength, viewOf } from "../../../../../src/frontends/web/client/code-view.ts";
 
 describe("viewOf: how the Files page shows a file (issue 308)", () => {
   test("each format gets its own view, and an unknown one shows as plain text", () => {
     expect(viewOf("Methods/Plan.md")).toBe("markdown");
     expect(viewOf("README.MARKDOWN")).toBe("markdown");
     expect(viewOf("md")).toBe("plain");
-    expect(viewOf("data/list.JSON")).toBe("json");
     expect(viewOf("main.py")).toBe("code");
-    expect(viewOf("page.html")).toBe("code");
+    expect(viewOf("config.yaml")).toBe("code");
     expect(viewOf("Media/logo.SVG")).toBe("image");
     expect(viewOf("Bank/Movements.csv")).toBe("table");
     expect(viewOf("list.TSV")).toBe("table");
     expect(viewOf("notes.txt")).toBe("plain");
     expect(viewOf("Makefile")).toBe("plain");
   });
-});
 
-describe("prettyJson", () => {
-  test("JSON gets two spaces of indent", () => {
-    expect(prettyJson('{"a":[1,2],"b":{"c":null}}')).toBe(
-      '{\n  "a": [\n    1,\n    2\n  ],\n  "b": {\n    "c": null\n  }\n}',
-    );
-  });
-
-  test("the indent keeps each value and key as written, so the view never changes the data", () => {
-    expect(prettyJson('{"2":12345678901234567890,"1":1.50,"1":"a, b: [c]"}')).toBe(
-      '{\n  "2": 12345678901234567890,\n  "1": 1.50,\n  "1": "a, b: [c]"\n}',
-    );
-  });
-
-  test("an empty object or list stays on one line, and an escaped quote stays in its string", () => {
-    expect(prettyJson('{ "a" : { }, "b": [ ], "c": "say \\"hi\\"" }')).toBe(
-      '{\n  "a": {},\n  "b": [],\n  "c": "say \\"hi\\""\n}',
-    );
-  });
-
-  test("a broken file stays as it is, so the person sees the real text", () => {
-    expect(prettyJson('{"a":')).toBeNull();
+  test("an HTML file shows as a page, and a JSON or XML file as a tree (#1381)", () => {
+    expect(viewOf("page.html")).toBe("page");
+    expect(viewOf("Reports/Year.HTM")).toBe("page");
+    expect(viewOf("data/list.JSON")).toBe("tree");
+    expect(viewOf("log.jsonl")).toBe("tree");
+    expect(viewOf("feed.rss")).toBe("tree");
+    // Comments are no JSON, so the tree reader would refuse each such file.
+    expect(viewOf("settings.jsonc")).toBe("code");
   });
 });
 
@@ -117,5 +97,12 @@ describe("codeTokens", () => {
       "keyword:let",
       "number:1",
     ]);
+  });
+
+  test("a file of the JSON or XML family that does not parse still gets its colours (#1381)", () => {
+    expect(codeTokens("log.jsonl", '{"a": 1')[1]).toEqual({ kind: "key", text: '"a"' });
+    expect(codeTokens("map.geojson", '{"a": tru')[1]).toEqual({ kind: "key", text: '"a"' });
+    expect(codeTokens("feed.rss", "<rss><channel>")[0]).toEqual({ kind: "tag", text: "<rss" });
+    expect(codeTokens("walk.gpx", "<gpx")[0]).toEqual({ kind: "tag", text: "<gpx" });
   });
 });

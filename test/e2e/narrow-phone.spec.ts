@@ -106,6 +106,43 @@ test("no page scrolls sideways on a narrow phone, also with long names", async (
   }
 });
 
+/** Adds an element far below the screen, as a stray part of a page would, and tries to scroll the document to it. */
+async function scrollPastTheScreen(page: Page): Promise<{ scrolled: number; room: number }> {
+  return page.evaluate(() => {
+    const stray = document.createElement("div");
+    stray.style.cssText = "position: absolute; top: 300vh; left: 0; width: 10px; height: 10px;";
+    document.body.append(stray);
+    scrollTo(0, 400);
+    stray.scrollIntoView();
+    const root = document.documentElement;
+    const result = { scrolled: scrollY, room: root.scrollHeight - innerHeight };
+    scrollTo(0, 0);
+    stray.remove();
+    return result;
+  });
+}
+
+test("the app never scrolls as a whole, also when a part reaches below the screen (#1378)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/chats");
+  await expect(page.locator(".composer-box")).toBeVisible();
+  expect(await scrollPastTheScreen(page)).toEqual({ scrolled: 0, room: 0 });
+  // The header and the tab bar stay at their place.
+  const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(Math.round((nav?.y ?? 0) + (nav?.height ?? 0))).toBe(narrowPhone.height);
+});
+
+test("the login page still scrolls on a low screen (#1378)", async ({ page }) => {
+  await page.setViewportSize({ width: narrowPhone.width, height: 300 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  const scrolled = await page.evaluate(() => {
+    scrollTo(0, 100);
+    return scrollY;
+  });
+  expect(scrolled).toBe(100);
+});
+
 test("a chat and its details do not scroll sideways on a narrow phone", async ({ page }) => {
   await logIn(page);
   const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });

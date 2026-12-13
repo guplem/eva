@@ -143,7 +143,7 @@ import {
   saveVaultFile,
   type BrowsedPath,
 } from "./files/file-browser.ts";
-import { downloadVaultPath, type VaultDownload } from "./files/file-download.ts";
+import { downloadVaultPath, viewVaultFile, type VaultDownload } from "./files/file-download.ts";
 import { thumbnailOf } from "./files/file-thumbnail.ts";
 import { findBacklinks, type BacklinksResult } from "./files/vault-backlinks.ts";
 import { searchVault, type SearchResult } from "./files/vault-search.ts";
@@ -2728,6 +2728,11 @@ export class Eva {
   /** A vault file, or a folder as one zip, for the Download button of the file explorer. */
   downloadFile(path: string): VaultDownload {
     return downloadVaultPath(this.browsedVault(), path, (text) => this.redactor.redact(text));
+  }
+
+  /** A vault file for a tab of its own (#1371): the checks of a download, and never a folder. */
+  viewFile(path: string): VaultDownload {
+    return viewVaultFile(this.browsedVault(), path, (text) => this.redactor.redact(text));
   }
 
   /** A small copy of a vault image for the preview in a chat bubble, with the checks of a download (#1345). */

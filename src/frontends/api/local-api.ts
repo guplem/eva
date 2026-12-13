@@ -14,6 +14,7 @@ import { menuTextLength } from "../../core/composer-menu/composer-menu.ts";
 import { defaultChatNameRules } from "../../core/sessions/chat-namer.ts";
 import { installableTools, type Eva } from "../../core/eva.ts";
 import type { VaultDownload } from "../../core/files/file-download.ts";
+import { textOf } from "../../core/files/file-browser.ts";
 import { pageSecretNames } from "../../core/settings/live-settings.ts";
 import { parseProjectQuery } from "../../core/projects/project-catalog.ts";
 import {
@@ -36,7 +37,7 @@ import { widgetSizes } from "../../core/widgets/widget-kinds.ts";
 import { maxCardRows } from "../../core/widgets/widget-layout.ts";
 import { widgetInputValueSchema } from "../../core/widgets/widget-list.ts";
 import { widgetPolicy, widgetTheme } from "../../core/widgets/widget-policy.ts";
-import { pagePolicy } from "../../core/pages/page-policy.ts";
+import { pagePolicy, vaultFilePolicy } from "../../core/pages/page-policy.ts";
 import webPage from "../web/index.html";
 import icon192 from "../web/icons/icon-192.png" with { type: "file" };
 import icon512 from "../web/icons/icon-512.png" with { type: "file" };
@@ -544,8 +545,16 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
         return deviceLogin(request, url, options);
       if (url.pathname === "/api/login/link") return loginLink(request, options);
       // A Tailscale identity alone never authenticates: any program on this machine can forge the header.
-      if (!hasValidToken(request, options.token) && !hasValidDeviceCookie(request, options.eva))
+      if (!hasValidToken(request, options.token) && !hasValidDeviceCookie(request, options.eva)) {
+        // A strict cookie stays out of a link that another app opens, and an installed iPhone app keeps
+        // its own cookies. So a vault address opens the file on the Files page, behind the login (#1371).
+        if (request.method === "GET" && url.pathname.startsWith("/vault/"))
+          return new Response(null, {
+            status: 303,
+            headers: { location: `/#/files/${url.pathname.slice("/vault/".length)}` },
+          });
         return json({ error: "A valid token is required." }, 401);
+      }
       // The owner's rule: only a person with a shell as Eva's user, who can read the token, allows a device.
       if (url.pathname === "/api/devices/allow" && !hasValidToken(request, options.token))
         return json({ error: "Only the token, from a terminal on Eva's computer, can allow a device." }, 403);
@@ -1307,6 +1316,9 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     const { paths } = existingFilesSchema.parse(await request.json());
     return json({ existing: eva.existingFiles(paths) });
   }
+  // A vault file as the browser shows it, for "Open in a new tab" on the Files page (#1371).
+  if (method === "GET" && parts[0] === "vault")
+    return viewResponse(eva.viewFile(parts.slice(1).map(decodeURIComponent).join("/")));
   if (method === "GET" && url.pathname === "/api/files/download")
     return downloadResponse(eva.downloadFile(url.searchParams.get("path") ?? ""));
   if (method === "GET" && url.pathname === "/api/files/thumbnail") {
@@ -1992,6 +2004,44 @@ function downloadResponse(download: VaultDownload): Response {
   });
 }
 
+/** The types that a browser shows in a tab of its own (#1371). Another file shows as text, or downloads. */
+const viewTypes: Readonly<Record<string, string>> = {
+  ...imageTypes,
+  html: "text/html; charset=utf-8",
+  htm: "text/html; charset=utf-8",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+/** The types that can run a script. They get the sandbox, so a vault file never acts as the person. */
+const activeViewTypes: ReadonlySet<string> = new Set(["text/html; charset=utf-8", "image/svg+xml"]);
+
+/**
+ * A vault file in a tab of its own: the browser renders it. A PDF and a media file get no policy:
+ * they run no script, and a browser refuses its PDF viewer in a sandbox. Markdown, JSON and any other
+ * text show as plain text, and `nosniff` keeps them from running as a page.
+ */
+function viewResponse(download: VaultDownload): Response {
+  const extension = /\.([^.]+)$/.exec(download.name)?.[1]?.toLowerCase() ?? "";
+  const known = viewTypes[extension];
+  const type = known ?? (textOf(download.bytes) === null ? null : "text/plain; charset=utf-8");
+  const response = downloadResponse(download);
+  response.headers.set("cache-control", "no-store");
+  if (type === null) return response;
+  response.headers.set("content-type", type);
+  response.headers.set(
+    "content-disposition",
+    response.headers.get("content-disposition")?.replace(/^attachment;/, "inline;") ?? "inline",
+  );
+  if (activeViewTypes.has(type)) response.headers.set("content-security-policy", vaultFilePolicy());
+  return response;
+}
 /** The RFC 5987 form of a header value: `encodeURIComponent` leaves `'`, `(`, `)` and `*` as they are. */
 function headerName(name: string): string {
   return encodeURIComponent(name).replace(

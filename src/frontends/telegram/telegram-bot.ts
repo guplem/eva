@@ -191,6 +191,9 @@ export class TelegramBot {
   private readonly usageLines: Map<string, UsageLine[]>;
   /** The words of a `/new <words>` by chat, until the model is picked. Lost at a restart, as the picker press would be. */
   private readonly firstMessages: Map<string, string>;
+  /** The chat of the last vault upgrade, and whether one opens now: one upgrade runs at a time. */
+  private upgradeSessionId: string | null;
+  private upgradeStarting: boolean;
 
   constructor(options: TelegramBotOptions) {
     this.options = options;
@@ -220,6 +223,8 @@ export class TelegramBot {
     this.shownUsageWarnings = new Set();
     this.usageLines = new Map();
     this.firstMessages = new Map();
+    this.upgradeSessionId = null;
+    this.upgradeStarting = false;
     this.state = loadBotState(options.statePath);
     this.files = new TelegramFiles({
       api: options.api,
@@ -381,14 +386,11 @@ export class TelegramBot {
   private async sendAlert(alert: Alert): Promise<void> {
     if (this.allowedChatId === null) return;
     if (alert.key === "vault_structure") {
-      // The news carries the action, and a reply to it starts the upgrade too (#773).
-      const sent = await this.send(this.allowedChatId, null, alert.message, {
+      // The news carries the action (#773). Only the button starts it: a reply such as "not now"
+      // goes to the main chat as a message.
+      await this.send(this.allowedChatId, null, alert.message, {
         inline_keyboard: [[{ text: "Update the vault", callback_data: "v:upgrade" }]],
       });
-      if (sent !== null) {
-        this.state.vaultNewsMessageId = sent;
-        this.saveState();
-      }
       return;
     }
     if (alert.key === "vault_places" && alert.level !== "resolved") {
@@ -513,10 +515,6 @@ export class TelegramBot {
     }
     // A plain text that is no reply goes to the chat as before, and the question stays open.
     const repliedTo = message.reply_to_message?.message_id;
-    if (repliedTo !== undefined && repliedTo === this.state.vaultNewsMessageId) {
-      await this.startVaultUpgrade(chatId);
-      return;
-    }
     if (repliedTo !== undefined && (await this.questions.reply(chatId, repliedTo, text))) return;
     await this.forward(chatId, topicId, text);
   }
@@ -744,9 +742,21 @@ export class TelegramBot {
    * as the web app sends: Eva routes no slash command into a chat.
    */
   private async startVaultUpgrade(chatId: number): Promise<void> {
-    const opened = await this.openTopicChat(chatId, null, "Press Update the vault again");
-    if (opened === null) return;
-    await this.forward(chatId, opened.topicId, vaultUpgradeRequest);
+    // Two upgrade chats on one vault would change the same notes at once.
+    const running = this.upgradeSessionId;
+    if (this.upgradeStarting || (running !== null && this.options.eva.sessions.isActive(running))) {
+      await this.send(chatId, null, "The upgrade already runs.");
+      return;
+    }
+    this.upgradeStarting = true;
+    try {
+      const opened = await this.openTopicChat(chatId, null, "Press Update the vault again");
+      if (opened === null) return;
+      this.upgradeSessionId = opened.sessionId;
+      await this.forward(chatId, opened.topicId, vaultUpgradeRequest);
+    } finally {
+      this.upgradeStarting = false;
+    }
   }
 
   /** A new topic with a new Assistant chat, or the main chat when the group has no topics. Null when it could not open. */

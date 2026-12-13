@@ -61,6 +61,16 @@ export function downloadVaultPath(
   }
 }
 
+/**
+ * One file for "Open in a new tab" on the Files page (#1371), with the checks of a download. A
+ * folder throws `file_not_found`: a tab shows one file, and a zip of the folder would only download.
+ */
+export function viewVaultFile(vaultPath: string, requested: string, redact: (text: string) => string): VaultDownload {
+  const { resolved, notFound } = resolveInVault(vaultPath, requested);
+  if (statSync(resolved, { throwIfNoEntry: false })?.isFile() !== true) throw notFound;
+  return downloadVaultPath(vaultPath, requested, redact);
+}
+
 /** A link and its target both count: either path can match the list, and the header marks any name. */
 function isSecret(root: string, secrets: SecretPaths, absolutePaths: readonly string[]): boolean {
   return absolutePaths.some(

@@ -306,6 +306,53 @@ describe("web routes", () => {
     expect((await call(`/api/files/thumbnail?path=${encodeURIComponent("../")}`)).status).toBe(404);
   });
 
+  test("files: a vault address shows a file as the browser renders it, and an HTML page has no origin (#1371)", async () => {
+    const vault = eva.status().vaultPath ?? "";
+    mkdirSync(join(vault, ".eva", "pages"), { recursive: true });
+    writeFileSync(join(vault, ".eva", "pages", "Café plan.html"), "<!doctype html><p>Plan</p>");
+    const page = await call(`/vault/.eva/pages/${encodeURIComponent("Café plan.html")}`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(page.headers.get("content-disposition")).toStartWith("inline;");
+    expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(page.headers.get("cache-control")).toBe("no-store");
+    // The address is Eva's own origin: without the sandbox, a script of the vault could act as the person.
+    const policy = page.headers.get("content-security-policy") ?? "";
+    expect(policy).toStartWith("sandbox allow-scripts;");
+    expect(policy).toContain("connect-src 'none'");
+    expect(policy).not.toContain("allow-same-origin");
+    expect(await page.text()).toBe("<!doctype html><p>Plan</p>");
+
+    writeFileSync(join(vault, "drawing.svg"), "<svg/>");
+    const drawing = await call("/vault/drawing.svg");
+    expect(drawing.headers.get("content-type")).toBe("image/svg+xml");
+    expect(drawing.headers.get("content-security-policy")).toStartWith("sandbox allow-scripts;");
+
+    const note = await call("/vault/.eva/assistant.md");
+    expect(note.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await note.text()).toBe("# You are Eva\n");
+
+    // A PDF viewer does not open in a sandbox, and a passive file runs no script.
+    writeFileSync(join(vault, "letter.pdf"), "%PDF-1.4");
+    const letter = await call("/vault/letter.pdf");
+    expect(letter.headers.get("content-type")).toBe("application/pdf");
+    expect(letter.headers.get("content-security-policy")).toBeNull();
+
+    writeFileSync(join(vault, "data.bin"), new Uint8Array([0, 1, 2]));
+    const binary = await call("/vault/data.bin");
+    expect(binary.headers.get("content-type")).toBe("application/octet-stream");
+    expect(binary.headers.get("content-disposition")).toStartWith("attachment;");
+
+    writeFileSync(join(vault, ".env"), "TOKEN=1\n");
+    expect((await call("/vault/.env")).status).toBe(409);
+    expect((await call("/vault/.eva")).status).toBe(404);
+    expect((await call("/vault/%2E%2E/outside.md")).status).toBe(404);
+    // A browser with no login, such as after a tap on the link in another app, opens the file on the Files page, behind the login.
+    const loggedOut = await fetch(`${api.url}/vault/.eva/Caf%C3%A9%20plan.html`, { redirect: "manual" });
+    expect(loggedOut.status).toBe(303);
+    expect(loggedOut.headers.get("location")).toBe("/#/files/.eva/Caf%C3%A9%20plan.html");
+  });
+
   test("files: a download name keeps its accents, an apostrophe and its brackets", async () => {
     writeFileSync(join(eva.status().vaultPath ?? "", "Café 'plan' (1).md"), "# Plan\n");
     const file = await call(`/api/files/download?path=${encodeURIComponent("Café 'plan' (1).md")}`);

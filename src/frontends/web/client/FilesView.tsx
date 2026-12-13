@@ -54,7 +54,7 @@ import { MarkdownBody } from "./MarkdownBody.tsx";
 import { parseTable, type Table } from "./table-view.ts";
 import { TableView } from "./TableView.tsx";
 import { SaveButton } from "./SaveButton.tsx";
-import { opensNewTab } from "./new-tab.ts";
+import { openInBrowserTab, opensNewTab } from "./new-tab.ts";
 import { Toast } from "./Toast.tsx";
 import { UnlockVaultForm } from "./VaultPasswordForms.tsx";
 import {
@@ -325,6 +325,8 @@ export function FilesView(): ReactElement {
         (caught: unknown) => showError(caught),
       );
     },
+    copyUrl: (address) => actions.copy(new URL(address, window.location.href).href),
+    openTab: (address) => openInBrowserTab(address),
     download: (entryPath, folder) => setDownloading({ path: entryPath, folder, key: Date.now() }),
     encrypt: (entryPath, name) => void encrypt(entryPath, name),
     favorite: (entryPath, on) => {

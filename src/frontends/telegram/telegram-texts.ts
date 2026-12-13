@@ -1,5 +1,6 @@
 /** The longer texts that the bot builds: the project list and an approval answer. */
 import type { SessionEvent } from "../../shared/events.ts";
+import { TelegramError } from "./telegram-api.ts";
 import { type OutwardActionCategory, outwardActionWords } from "../../shared/outward-actions.ts";
 import { describeProjectLines } from "../cli/client.ts";
 import { messageLimit } from "./telegram-sender.ts";
@@ -70,3 +71,26 @@ export function alwaysConfirmText(categories: readonly OutwardActionCategory[]):
 export function topicNotOpenedText(reason: string, retry: string): string {
   return `Telegram did not open the topic: ${reason.replace(/(?<![.!?])$/, ".")} ${retry}.`;
 }
+
+/** Why Telegram gave no topic: the chat has none, the bot may not open one, or another failure. */
+export type TopicRefusal = "no_topics" | "no_rights" | "failed";
+
+/**
+ * Only a chat with no topics may reset the main chat (lesson 61). Telegram gives no structured
+ * field for the reason, so its description is the only signal. An unknown 400 counts as a failure:
+ * the main chat then keeps its history.
+ */
+export function topicRefusalOf(error: unknown): TopicRefusal {
+  if (!(error instanceof TelegramError)) return "failed";
+  if (/not enough rights|CHAT_ADMIN_REQUIRED|RIGHT_FORBIDDEN/i.test(error.description)) return "no_rights";
+  if (error.code !== 400) return "failed";
+  return /not a forum|CHAT_NOT_FORUM|FORUM_DISABLED|supergroups? (and channel chats )?only|only for supergroups/i.test(
+    error.description,
+  )
+    ? "no_topics"
+    : "failed";
+}
+
+/** The answer when the bot is in a group with topics but may not open one. */
+export const noTopicRightsText =
+  "Eva cannot open a topic here. Make the bot an admin of the group, with the right to manage topics.";

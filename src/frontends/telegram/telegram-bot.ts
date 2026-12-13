@@ -27,7 +27,7 @@ import { reportText } from "../../shared/project-report.ts";
 import { describeUsageLimit } from "../../shared/usage-limit.ts";
 import { type Clock, systemClock } from "../../shared/clock.ts";
 import type { Logger } from "../../shared/logger.ts";
-import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import type { TelegramApi } from "./telegram-api.ts";
 import { TelegramFiles } from "./telegram-files.ts";
 import { splitForTelegram } from "./telegram-format.ts";
 import {
@@ -52,7 +52,7 @@ import {
   telegramMessageLimit,
 } from "./telegram-sender.ts";
 import { isScheduleTopic, loadBotState, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
-import { TelegramChats } from "./telegram-chats.ts";
+import { TelegramChats, topicName } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
 import { TelegramRemoteAccess } from "./telegram-remote-access.ts";
@@ -67,7 +67,9 @@ import {
   approvalKeyboard,
   withExplanation,
   fitProjects,
+  noTopicRightsText,
   topicNotOpenedText,
+  topicRefusalOf,
 } from "./telegram-texts.ts";
 
 export interface TelegramBotOptions {
@@ -116,7 +118,7 @@ const pollProblemKey = "telegram_poll";
 const defaultLogCount = 20;
 
 export const commands: readonly { command: string; description: string }[] = [
-  { command: "new", description: "Start a new chat in its own topic" },
+  { command: "new", description: "Start a new chat in its own topic: /new [first message]" },
   { command: "delete", description: "Delete this chat everywhere, with its topic" },
   { command: "rename", description: "Rename this chat and its topic: /rename <title>" },
   { command: "chats", description: "Continue a chat from the web app or the terminal here" },
@@ -187,6 +189,8 @@ export class TelegramBot {
   private readonly shownUsageWarnings: Set<string>;
   /** The usage limit lines of each running turn, sent at its end. */
   private readonly usageLines: Map<string, UsageLine[]>;
+  /** The words of a `/new <words>` by chat, until the model is picked. Lost at a restart, as the picker press would be. */
+  private readonly firstMessages: Map<string, string>;
 
   constructor(options: TelegramBotOptions) {
     this.options = options;
@@ -215,6 +219,7 @@ export class TelegramBot {
     this.pendingText = new Map();
     this.shownUsageWarnings = new Set();
     this.usageLines = new Map();
+    this.firstMessages = new Map();
     this.state = loadBotState(options.statePath);
     this.files = new TelegramFiles({
       api: options.api,
@@ -596,7 +601,8 @@ export class TelegramBot {
     const name = (rawName ?? "").split("@")[0];
     switch (name) {
       case "new":
-        await this.openChat(chatId, topicId);
+        // The words after the command keep their lines: they are the new chat's first message.
+        await this.openChat(chatId, topicId, text.replace(/^\S+\s*/, ""));
         return;
       case "delete":
         await this.chats.askDelete(chatId, topicId);
@@ -708,11 +714,22 @@ export class TelegramBot {
     })();
   }
 
-  /** /new: a topic with its own chat, and the model picker first (lessons 41, 61). */
-  private async openChat(chatId: number, fromTopicId: number | null): Promise<void> {
+  /**
+   * /new: a topic with its own chat, and the model picker first (lessons 41, 61). The words after
+   * the command wait for the pick, so the first turn already runs on the chosen model.
+   */
+  private async openChat(chatId: number, fromTopicId: number | null, firstMessage: string): Promise<void> {
     const opened = await this.openTopicChat(chatId, fromTopicId, "Send /new again");
     if (opened === null) return;
-    await this.send(chatId, opened.topicId, "Which model for this chat?", {
+    // The person typed /new in another topic, and must learn where the new chat went.
+    if (fromTopicId !== null && opened.topicId !== null)
+      await this.send(chatId, fromTopicId, `The new chat is in ${topicName(chatId, opened.topicId, "New chat")}.`);
+    if (firstMessage.length > 0) this.firstMessages.set(opened.sessionId, firstMessage);
+    const question =
+      firstMessage.length > 0
+        ? "Which model for this chat? Your message goes once you pick one."
+        : "Which model for this chat?";
+    await this.send(chatId, opened.topicId, question, {
       inline_keyboard: [
         modelAliases.map((model) => ({
           text: modelTierName(model),
@@ -750,9 +767,20 @@ export class TelegramBot {
       );
       topicId = topic.message_thread_id;
     } catch (error) {
-      // Only a 400 means "no topics" (lesson 61); a short Telegram problem must not reset the main chat.
-      if (!(error instanceof TelegramError && error.code === 400)) {
-        await this.send(chatId, fromTopicId, topicNotOpenedText(this.describeError(error), retry));
+      // Only a chat with no topics resets the main chat (lesson 61); any other refusal keeps it.
+      const refusal = topicRefusalOf(error);
+      if (refusal !== "no_topics") {
+        await this.send(
+          chatId,
+          fromTopicId,
+          refusal === "no_rights" ? noTopicRightsText : topicNotOpenedText(this.describeError(error), retry),
+        );
+        return null;
+      }
+      const current = this.state.topics[keyOf(chatId, null)];
+      if (current !== undefined && this.options.eva.sessions.isActive(current.sessionId)) {
+        // Never reset a chat while its turn runs (lesson 49).
+        await this.send(chatId, null, `Eva is still working in this chat. ${retry} when she finishes.`);
         return null;
       }
       await this.send(
@@ -760,12 +788,6 @@ export class TelegramBot {
         null,
         "Topics are not available in this chat, so the new chat continues here. The earlier history of this chat is set aside.",
       );
-    }
-    const current = this.state.topics[keyOf(chatId, topicId)];
-    if (topicId === null && current !== undefined && this.options.eva.sessions.isBusy(current.sessionId)) {
-      // Never reset a chat while its turn runs (lesson 49).
-      await this.send(chatId, null, `Eva is still working in this chat. ${retry} when she finishes.`);
-      return null;
     }
     const session = this.options.eva.createAssistantSession({
       source: "telegram",
@@ -805,12 +827,18 @@ export class TelegramBot {
       }
       if (before.modelAlias === model) {
         // A new chat hears nothing, as for any first choice.
-        if (before.turns.length === 0) return;
+        if (before.turns.length === 0) {
+          await this.sendFirstMessage(chatId, topicId, sessionId);
+          return;
+        }
         await this.send(chatId, topicId, `This chat already uses ${modelTierName(model)}.`);
         return;
       }
       const session = this.options.eva.sessions.setModel(sessionId, model);
-      if (session.turns.length === 0) return;
+      if (session.turns.length === 0) {
+        await this.sendFirstMessage(chatId, topicId, sessionId);
+        return;
+      }
       await this.send(
         chatId,
         topicId,
@@ -824,6 +852,14 @@ export class TelegramBot {
       if (!isEvaError(error, "session_busy")) throw error;
       await this.send(chatId, topicId, "Eva is still working in this chat. Change the model when she finishes.");
     }
+  }
+
+  /** The words of a `/new <words>`, once the model is picked. */
+  private async sendFirstMessage(chatId: number, topicId: number | null, sessionId: string): Promise<void> {
+    const text = this.firstMessages.get(sessionId);
+    if (text === undefined) return;
+    this.firstMessages.delete(sessionId);
+    await this.forward(chatId, topicId, text);
   }
 
   private async forward(chatId: number, topicId: number | null, text: string): Promise<boolean> {
@@ -851,6 +887,10 @@ export class TelegramBot {
       return false;
     }
     this.startTyping(chatId, topicId, entry.sessionId);
+    // A message before the model pick: the words of `/new <words>` still come first.
+    const first = this.firstMessages.get(entry.sessionId);
+    this.firstMessages.delete(entry.sessionId);
+    if (first !== undefined) void this.options.eva.sessions.send(entry.sessionId, first, "telegram");
     void this.options.eva.sessions.send(entry.sessionId, text, "telegram");
     return true;
   }

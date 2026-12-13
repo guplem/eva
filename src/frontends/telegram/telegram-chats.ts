@@ -10,11 +10,11 @@ import type { Project } from "../../core/projects/project-catalog.ts";
 import type { SessionRecord } from "../../core/sessions/session-store.ts";
 import { isEvaError } from "../../shared/errors.ts";
 import type { SessionEvent } from "../../shared/events.ts";
-import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import type { TelegramApi } from "./telegram-api.ts";
 import { keyOf, titleOf } from "./telegram-messages.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
 import { isScheduleTopic, placeOf, targetOf, type BotState } from "./telegram-state.ts";
-import { topicNotOpenedText } from "./telegram-texts.ts";
+import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
 import { personWords, reportText } from "../../shared/project-report.ts";
 import { chatKind, chatKindName } from "../../shared/chat-kind.ts";
 
@@ -30,6 +30,8 @@ type OpenedTopic =
   | { readonly kind: "opened"; readonly topicId: number }
   | { readonly kind: "no_topics"; readonly history: ChatHistory }
   | { readonly kind: "failed"; readonly reason: string }
+  /** A group with topics, where the bot may not open one: the main chat stays as it is. */
+  | { readonly kind: "no_rights" }
   /** Another press or a project work opens this chat's topic now. */
   | { readonly kind: "opening" };
 
@@ -136,6 +138,10 @@ export class TelegramChats {
       return;
     }
     try {
+      if (opened.kind === "no_rights") {
+        await sender.send(chatId, topicId, noTopicRightsText);
+        return;
+      }
       if (opened.kind === "failed") {
         // A chat with topics must not lose its main chat to a short Telegram problem.
         await sender.send(chatId, topicId, topicNotOpenedText(opened.reason, "Press the chat again"));
@@ -173,7 +179,7 @@ export class TelegramChats {
     const name = titleOf(`${project}: ${event.request}`);
     const opened = await this.openTopicFor(asking.chatId, event.projectSessionId, name);
     // Without a topic, the Project chat lives on the web only: its waiting events go nowhere.
-    if (opened.kind === "no_topics" || opened.kind === "failed") await this.flushOpening(event.projectSessionId);
+    if (opened.kind !== "opened" && opened.kind !== "opening") await this.flushOpening(event.projectSessionId);
     const topicId = opened.kind === "opened" ? opened.topicId : null;
     const url = this.options.eva.status().remoteAccess?.url ?? null;
     const lines = [
@@ -300,8 +306,8 @@ export class TelegramChats {
   }
 
   /**
-   * Opens a topic for a chat, binds it, and shows its last turns. Only a refused topic (400)
-   * means that this chat has no topics (lesson 61); any other failure says why. Without a
+   * Opens a topic for a chat, binds it, and shows its last turns. Only a chat that is no forum
+   * has no topics (lesson 61); any other refusal says why. Without a
    * topic, the chat's events still wait: the caller binds the chat elsewhere, then flushes them.
    */
   private async openTopicFor(chatId: number, sessionId: string, name: string): Promise<OpenedTopic> {
@@ -318,7 +324,9 @@ export class TelegramChats {
       });
       topicId = topic.message_thread_id;
     } catch (error) {
-      if (error instanceof TelegramError && error.code === 400) return { kind: "no_topics", history };
+      const refusal = topicRefusalOf(error);
+      if (refusal === "no_topics") return { kind: "no_topics", history };
+      if (refusal === "no_rights") return { kind: "no_rights" };
       return { kind: "failed", reason: this.options.describeError(error) };
     }
     try {
@@ -400,7 +408,7 @@ export class TelegramChats {
 }
 
 /** A topic's name, as a link in a supergroup: only there does Telegram give topics an address. */
-function topicName(chatId: number, topicId: number, title: string): string {
+export function topicName(chatId: number, topicId: number, title: string): string {
   const link = topicLink(chatId, topicId);
   return link === null ? `the topic “${title}”` : `the topic “${title}” (${link})`;
 }

@@ -22,8 +22,14 @@ export function withExplanation(requestText: string, explanation: string): strin
 /** At most this many projects in one /projects answer: a longer list is hard to read on a phone. */
 const projectListLimit = 20;
 
-/** The /projects answer: whole projects only, within one message, and a note on what was left out. */
-export function fitProjects(projects: Parameters<typeof describeProjectLines>[0]): string {
+/**
+ * The /projects answer: whole projects only, within one message, and a note on what was left out.
+ * `shown` counts the projects in the text, the first ones of the list.
+ */
+export function fitProjects(projects: Parameters<typeof describeProjectLines>[0]): {
+  readonly text: string;
+  readonly shown: number;
+} {
   const lines: string[] = [];
   let shown = 0;
   for (const project of projects.slice(0, projectListLimit)) {
@@ -33,9 +39,10 @@ export function fitProjects(projects: Parameters<typeof describeProjectLines>[0]
     lines.push(...block);
     shown += 1;
   }
-  if (projects.length === 0) return describeProjectLines([]).join("\n");
+  if (projects.length === 0) return { text: describeProjectLines([]).join("\n"), shown: 0 };
   const left = projects.length - shown;
-  return [...lines, ...(left > 0 ? [`…and ${String(left)} more. Add words to narrow the search.`] : [])].join("\n");
+  const more = left > 0 ? [`…and ${String(left)} more. Add words to narrow the search.`] : [];
+  return { text: [...lines, ...more].join("\n"), shown };
 }
 
 export function approvalAnswerText(event: Extract<SessionEvent, { kind: "approval_resolved" }>): string {

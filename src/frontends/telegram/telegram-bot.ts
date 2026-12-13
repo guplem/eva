@@ -16,7 +16,6 @@ import {
   describeUpdate,
 } from "../cli/client.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
-import { parseProjectQuery } from "../../core/projects/project-catalog.ts";
 import type { DeviceLoginRequest } from "../../core/remote-access/device-logins.ts";
 
 import { modelAliases, modelTierName, type ModelAlias } from "../../shared/engine-port.ts";
@@ -55,6 +54,7 @@ import { isScheduleTopic, loadBotState, saveBotState, targetOf, type BotState } 
 import { TelegramChats, topicName } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
+import { TelegramProjects } from "./telegram-projects.ts";
 import { TelegramRemoteAccess } from "./telegram-remote-access.ts";
 import { goneReplyText, TelegramReplies } from "./telegram-replies.ts";
 import { TelegramSchedules } from "./telegram-schedules.ts";
@@ -66,7 +66,6 @@ import {
   approvalAnswerText,
   approvalKeyboard,
   withExplanation,
-  fitProjects,
   noTopicRightsText,
   topicNotOpenedText,
   topicRefusalOf,
@@ -124,7 +123,10 @@ export const commands: readonly { command: string; description: string }[] = [
   { command: "chats", description: "Continue a chat from the web app or the terminal here: /chats [words]" },
   { command: "stop", description: "Stop Eva's work in this chat" },
   { command: "status", description: "Show Eva's state" },
-  { command: "projects", description: "Search the projects: /projects [words] [status:current] [#tag]" },
+  {
+    command: "projects",
+    description: "Search the projects, and open a chat in one: /projects [words] [status:current] [#tag]",
+  },
   { command: "schedules", description: "List the schedules" },
   { command: "link", description: "The address that opens Eva on any device" },
   { command: "sync", description: "Sync the vault now" },
@@ -160,6 +162,7 @@ export class TelegramBot {
   private readonly questions: TelegramQuestions;
   private readonly replies: TelegramReplies;
   private readonly chats: TelegramChats;
+  private readonly projects: TelegramProjects;
   private readonly remoteAccess: TelegramRemoteAccess;
   private readonly updates: TelegramUpdates;
   private running = false;
@@ -292,6 +295,7 @@ export class TelegramBot {
       },
       dispatch: (event, waitedAnswer) => this.dispatch(event, waitedAnswer),
     });
+    this.projects = new TelegramProjects({ eva: options.eva, sender: this.sender, chats: this.chats });
     this.unsubscribe = options.eva.sessions.subscribe((event) => {
       void this.onEvent(event);
     });
@@ -681,11 +685,9 @@ export class TelegramBot {
         });
         return;
       }
-      case "projects": {
-        const projects = this.options.eva.projects(parseProjectQuery(rest.join(" ")));
-        await this.send(chatId, topicId, fitProjects(projects));
+      case "projects":
+        await this.projects.list(chatId, topicId, rest.join(" "));
         return;
-      }
       default:
         await this.send(
           chatId,
@@ -982,6 +984,9 @@ export class TelegramBot {
       await this.chooseModel(chatId, topicOf(query.message), first, second as ModelAlias);
     } else if (kind === "d" && first !== undefined) {
       await this.chats.pressDelete(chatId, topicOf(query.message), first);
+    } else if (kind === "j" && first !== undefined && second !== undefined) {
+      const topicId = topicOf(query.message);
+      this.inBackground(chatId, topicId, () => this.projects.press(chatId, topicId, first, second));
     } else if (kind === "o" && first !== undefined) {
       await this.chats.continueChat(chatId, topicOf(query.message), first);
     } else if (kind === "f" && first !== undefined) {

@@ -46,7 +46,7 @@ In Telegram, type `/` to see these commands, each with a short note:
 | `/stop`             | Stops Eva's work in this chat, or the run of a schedule in its topic. A message that waits still runs next.                                                  |
 | `/delete`           | Deletes this chat everywhere, with its topic.                                                                                                                |
 | `/status`           | Shows Eva's state: "All good", or the problems.                                                                                                              |
-| `/projects [words]` | Searches your projects, as `eva projects` does.                                                                                                              |
+| `/projects [words]` | Searches your projects, as `eva projects` does. Tap a project to open a chat in it.                                                                          |
 | `/schedules`        | Lists the schedules. Its Remove button asks you to confirm.                                                                                                  |
 | `/link`             | Shows the address that opens Eva on any device.                                                                                                              |
 | `/sync`             | Syncs the vault now.                                                                                                                                         |

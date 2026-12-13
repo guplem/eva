@@ -155,7 +155,7 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
   await page.goto(`/#/schedules/${scheduleId}`);
   // A phone shows the page of the schedule alone, with no list.
   if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   expect(await cutShadows(page), "schedule").toEqual([]);
   await page.goto(`/#/schedules/${scheduleId}/edit`);
   if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();

@@ -121,7 +121,7 @@ export const commands: readonly { command: string; description: string }[] = [
   { command: "new", description: "Start a new chat in its own topic: /new [first message]" },
   { command: "delete", description: "Delete this chat everywhere, with its topic" },
   { command: "rename", description: "Rename this chat and its topic: /rename <title>" },
-  { command: "chats", description: "Continue a chat from the web app or the terminal here" },
+  { command: "chats", description: "Continue a chat from the web app or the terminal here: /chats [words]" },
   { command: "stop", description: "Stop Eva's work in this chat" },
   { command: "status", description: "Show Eva's state" },
   { command: "projects", description: "Search the projects: /projects [words] [status:current] [#tag]" },
@@ -613,7 +613,7 @@ export class TelegramBot {
         await this.chats.askDelete(chatId, topicId);
         return;
       case "chats":
-        await this.chats.list(chatId, topicId);
+        await this.chats.list(chatId, topicId, rest.join(" "));
         return;
       case "stop": {
         const entry = this.state.topics[keyOf(chatId, topicId)];

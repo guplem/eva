@@ -57,7 +57,7 @@ export interface TelegramChatsOptions {
   readonly dispatch: (event: SessionEvent, waitedAnswer: string | null) => Promise<void>;
 }
 
-/** At most this many chats in one /chats answer; the web app lists the rest. */
+/** At most this many chats in one /chats answer; words after /chats find the rest. */
 const chatListLimit = 10;
 /** The turns that a topic shows when it opens for a chat that has a history. */
 const replayedTurns = 3;
@@ -87,22 +87,45 @@ export class TelegramChats {
   }
 
   /** /chats: the newest chats of every front end, but not the archived ones. A schedule's chats live in its own topic. */
-  async list(chatId: number, topicId: number | null): Promise<void> {
-    const chats = this.options.eva.sessions
+  async list(chatId: number, topicId: number | null, search: string): Promise<void> {
+    const { eva, sender } = this.options;
+    const chats = eva.sessions
       .list()
       .filter((session) => session.parentId === null && session.source !== "schedule" && !session.archived)
-      .sort((first, second) => lastActivityOf(second).localeCompare(lastActivityOf(first)))
-      .slice(0, chatListLimit);
+      .sort((first, second) => lastActivityOf(second).localeCompare(lastActivityOf(first)));
     if (chats.length === 0) {
-      await this.options.sender.send(chatId, topicId, "No chats yet. Write a message to start one.");
+      await sender.send(chatId, topicId, "No chats yet. Write a message to start one.");
       return;
     }
     // Only a Project chat needs the projects, for its label: a read of every project folder.
-    const projects = chats.some((chat) => chat.mode === "project") ? this.options.eva.projects() : [];
-    await this.options.sender.send(chatId, topicId, "Pick a chat to continue it here:", {
-      inline_keyboard: chats.map((chat) => [
-        { text: `${chatLabel(chat, projects)}${chat.title}`, callback_data: `o:${chat.id}` },
-      ]),
+    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects() : [];
+    // The words search the label too, so "/chats project" finds the Project chats.
+    const words = search
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word.length > 0);
+    const matching = chats.filter((chat) => {
+      const name = `${chatLabel(chat, projects)}${chat.title}`.toLowerCase();
+      return words.every((word) => name.includes(word));
+    });
+    if (matching.length === 0) {
+      await sender.send(chatId, topicId, `No chat matches “${search.trim()}”.`);
+      return;
+    }
+    const waiting = new Set(eva.sessions.pendingApprovals().map((approval) => approval.sessionId));
+    const stateOf = (id: string): string =>
+      waiting.has(id) ? " (waits for you)" : eva.sessions.isActive(id) ? " (working)" : "";
+    const left = matching.length - chatListLimit;
+    const text = [
+      "Pick a chat to continue it here:",
+      ...(left > 0 ? [`…and ${String(left)} more. Add words to search, such as /chats gym.`] : []),
+    ].join("\n");
+    await sender.send(chatId, topicId, text, {
+      inline_keyboard: matching
+        .slice(0, chatListLimit)
+        .map((chat) => [
+          { text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`, callback_data: `o:${chat.id}` },
+        ]),
     });
   }
 

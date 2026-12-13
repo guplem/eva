@@ -272,7 +272,7 @@ import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
 import { Widgets } from "./widgets/widgets.ts";
 import { ChatPages, savedPathOf } from "./pages/chat-pages.ts";
-import { pagePlaces, type PagePlaces } from "./pages/page-places.ts";
+import { olderVersionPath, pagePlaces, type PagePlaces } from "./pages/page-places.ts";
 import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
@@ -2838,9 +2838,12 @@ export class Eva {
   savePage(path: string, folder?: string): { path: string } {
     const vaultPath = this.browsedVault();
     const before = savedPathOf(vaultPath, path);
+    const older = olderVersionPath(vaultPath, path);
     const saved = savePage(vaultPath, path, folder, this.options.now());
-    // A pin names the saved file. A save in another place leaves the old file, or nothing, behind.
-    if (before !== null && before !== saved) this.sessions.repinEverywhere(before, saved);
+    // A pin names the saved file, so it follows the page to its new place. A file that the person changed
+    // is their own now: the save did not replace it, and its pins still show it.
+    if (before !== null && before !== saved && (before === older || !existsSync(join(vaultPath, before))))
+      this.sessions.repinEverywhere(before, saved);
     return { path: saved };
   }
 

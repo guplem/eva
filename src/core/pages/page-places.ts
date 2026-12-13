@@ -9,13 +9,13 @@
  * record ever names a file to delete.
  */
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, opendirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { newEntryPlace, type NewEntryPlace } from "../files/file-browser.ts";
 import { isScratchPath } from "../files/scratch-folders.ts";
-import { plainPageFile } from "./page-entries.ts";
+import { plainPageFile, readPage } from "./page-entries.ts";
 import { pageExtensions, pageNameOf, realRoot, savedPagesFolder, type PageName } from "./page-names.ts";
 
 export const pagePlaceVersion = 1;
@@ -156,14 +156,34 @@ export function pagePlaces(
   const page = pageNameOf(vaultPath, requested);
   const own = page === null ? null : readPagePlace(root, page);
   const usable = (folder: string): boolean => isSaveFolder(vaultPath, folder);
-  // A page that the person moved away has no older version there, as Save sees it.
-  const current = own === null || plainPageFile(root, own.path) === null ? null : folderOf(own.path);
+  // Save starts where it can replace the older version. A page that moved away or changed has none.
+  const current = own !== null && isOlderVersion(root, own) ? folderOf(own.path) : null;
   return {
     current: current !== null && usable(current) ? current : null,
     project: project !== null && usable(project.path) ? project : null,
     recent: recentFolders(root).filter(usable).slice(0, recentPlaceCount),
     favorites: favorites.filter((favorite) => usable(favorite.path)),
   };
+}
+
+/**
+ * True while the file that a record names is the page as Save wrote it: a plain file with the bytes
+ * of the record. An agent can write a record, and a record outlives a page that the person moved
+ * away. A file that changed since the save, also by Eva's own edit, is no longer Save's to replace:
+ * the vault history may not have it yet.
+ */
+export function isOlderVersion(root: string, older: PagePlace): boolean {
+  const file = older.sha256 === null ? null : plainPageFile(root, older.path);
+  const bytes = file === null ? null : readPage(file);
+  return bytes !== null && pageHash(bytes) === older.sha256;
+}
+
+/** The path of the older version of a page in a folder of the person, or null when Save wrote none that still stands. */
+export function olderVersionPath(vaultPath: string, requested: string): string | null {
+  const root = realRoot(vaultPath);
+  const page = pageNameOf(vaultPath, requested);
+  const own = root === null || page === null ? null : readPagePlace(root, page);
+  return root !== null && own !== null && isOlderVersion(root, own) ? own.path : null;
 }
 
 function folderOf(path: string): string {
@@ -206,13 +226,7 @@ function recentFolders(root: string): string[] {
   const places: PagePlace[] = [];
   const budget = { left: maxScannedEntries };
   const walk = (folder: string, depth: number): void => {
-    let names: string[];
-    try {
-      names = readdirSync(join(root, ...folder.split("/"))).sort();
-    } catch {
-      return;
-    }
-    for (const name of names) {
+    for (const name of someNames(join(root, ...folder.split("/")), budget.left)) {
       budget.left -= 1;
       if (budget.left < 0) return;
       const path = `${folder}/${name}`;
@@ -228,6 +242,23 @@ function recentFolders(root: string): string[] {
   // `sort` keeps the order of equal times, so the list is the same on each read.
   places.sort((first, second) => timeOf(second) - timeOf(first));
   return [...new Set(places.map((place) => folderOf(place.path)))];
+}
+
+/** At most `limit` names of a folder, sorted. It never reads the whole of a folder that an agent filled. */
+function someNames(folder: string, limit: number): string[] {
+  const names: string[] = [];
+  try {
+    const entries = opendirSync(folder);
+    try {
+      for (let entry = entries.readSync(); entry !== null && names.length < limit; entry = entries.readSync())
+        names.push(entry.name);
+    } finally {
+      entries.closeSync();
+    }
+  } catch {
+    return [];
+  }
+  return names.sort();
 }
 
 function timeOf(place: PagePlace): number {

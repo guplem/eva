@@ -5,7 +5,7 @@
  * Save and Remove delete only an entry that passed this check, at its literal path in a page folder.
  * So a link that an agent made, at any level, can never lead a page action to a note.
  */
-import { lstatSync, rmSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 
@@ -48,4 +48,28 @@ export function deletePageEntry(root: string, path: string): void {
     throw new EvaError("file_not_writable", `${path} is not a plain page, so Eva does not delete it.`);
   // `rmSync` removes a link itself, never the file that it names.
   rmSync(entry);
+}
+
+/** A page is small: the frame shows one chart or one small tool. */
+export const maxPageBytes = 2 * 1024 * 1024;
+
+/** Windows has no such flag. There, the link check of `resolveSendableFile` runs just before. */
+const noFollow: number = (constants as Partial<typeof constants>).O_NOFOLLOW ?? 0;
+
+/** The bytes of a real file of 2 MB at most, or null: a link put in its place is not followed. */
+export function readPage(path: string): Buffer | null {
+  let handle: number;
+  try {
+    handle = openSync(path, constants.O_RDONLY | noFollow);
+  } catch {
+    return null;
+  }
+  try {
+    const stats = fstatSync(handle);
+    if (!stats.isFile() || stats.size > maxPageBytes) return null;
+    const bytes = Buffer.alloc(stats.size);
+    return bytes.subarray(0, readSync(handle, bytes, 0, stats.size, 0));
+  } finally {
+    closeSync(handle);
+  }
 }

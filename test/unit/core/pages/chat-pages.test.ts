@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   ChatPages,
-  maxPageBytes,
   maxPageTokens,
   pageTokenLifeMs,
   resolveShownPage,
   savedPathOf,
 } from "../../../../src/core/pages/chat-pages.ts";
+import { maxPageBytes } from "../../../../src/core/pages/page-entries.ts";
 import { widgetTheme } from "../../../../src/core/widgets/widget-policy.ts";
 
 let folder: string;

@@ -10,12 +10,12 @@ import { EvaError } from "../../shared/errors.ts";
 import { writeFileAtomic } from "../../shared/files.ts";
 import { containsSecretPattern } from "../../shared/redaction.ts";
 import { errorCode, normalizedPath } from "../files/file-browser.ts";
-import { readPage, resolveShownPage } from "./chat-pages.ts";
-import { deletePageEntry, plainPageFile } from "./page-entries.ts";
+import { resolveShownPage } from "./chat-pages.ts";
+import { deletePageEntry, plainPageFile, readPage } from "./page-entries.ts";
 import { entryOf, ownSavedEntryOf, pageExtensions, pageNameOf, savedPagesFolder, type PageName } from "./page-names.ts";
 import {
   fileNameOf,
-  pageHash,
+  isOlderVersion,
   placeRecordOf,
   readPagePlace,
   saveFolderPlace,
@@ -130,18 +130,6 @@ function saveInFolder(save: FolderSave): string {
   dropPageEntry(root, page.saved);
   deletePageEntry(root, page.scratch);
   return place.entryPath;
-}
-
-/**
- * True while the file that a record names is the page as Save wrote it: a plain file with the bytes
- * of the record. An agent can write a record, and a record outlives a page that the person moved
- * away. A file that changed since the save, also by Eva's own edit, is no longer Save's to replace:
- * the vault history may not have it yet.
- */
-function isOlderVersion(root: string, older: PagePlace): boolean {
-  const file = older.sha256 === null ? null : plainPageFile(root, older.path);
-  const bytes = file === null ? null : readPage(file);
-  return bytes !== null && pageHash(bytes) === older.sha256;
 }
 
 /** Deletes a page entry that may not exist. */

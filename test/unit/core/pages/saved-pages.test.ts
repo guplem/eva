@@ -15,7 +15,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { maxPageBytes, resolveShownPage } from "../../../../src/core/pages/chat-pages.ts";
+import { resolveShownPage } from "../../../../src/core/pages/chat-pages.ts";
+import { maxPageBytes } from "../../../../src/core/pages/page-entries.ts";
 import { removeSavedPage, savePage, writeProblem } from "../../../../src/core/pages/saved-pages.ts";
 import { EvaError } from "../../../../src/shared/errors.ts";
 

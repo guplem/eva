@@ -5,18 +5,16 @@
  * bytes, so each request checks the file again.
  */
 import { randomBytes } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { extname, join } from "node:path";
 import { containsSecretPattern } from "../../shared/redaction.ts";
-import { plainPageFile } from "./page-entries.ts";
+import { maxPageBytes, plainPageFile, readPage } from "./page-entries.ts";
 import { pageExtensions, pageNameOf, realRoot } from "./page-names.ts";
 import { readPagePlace } from "./page-places.ts";
 import { resolveSendableFile } from "../files/vault-files.ts";
 import type { WidgetAnswer } from "../widgets/widget-data.ts";
 import { themeCss, type WidgetTheme } from "../widgets/widget-policy.ts";
 
-/** A page is small: the frame shows one chart or one small tool. */
-export const maxPageBytes = 2 * 1024 * 1024;
 /**
  * A token works only while its frame loads: the web app releases it at the frame's load. So a
  * short life is enough, and a token that a page never used ends soon.
@@ -226,26 +224,5 @@ export class ChatPages {
       return null;
     }
     return session;
-  }
-}
-
-/** Windows has no such flag. There, the link check of `resolveSendableFile` runs just before. */
-const noFollow: number = (constants as Partial<typeof constants>).O_NOFOLLOW ?? 0;
-
-/** The bytes of a real file of 2 MB at most, or null: a link put in its place is not followed. */
-export function readPage(path: string): Buffer | null {
-  let handle: number;
-  try {
-    handle = openSync(path, constants.O_RDONLY | noFollow);
-  } catch {
-    return null;
-  }
-  try {
-    const stats = fstatSync(handle);
-    if (!stats.isFile() || stats.size > maxPageBytes) return null;
-    const bytes = Buffer.alloc(stats.size);
-    return bytes.subarray(0, readSync(handle, bytes, 0, stats.size, 0));
-  } finally {
-    closeSync(handle);
   }
 }

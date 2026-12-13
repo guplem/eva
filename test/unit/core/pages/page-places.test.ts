@@ -70,6 +70,13 @@ describe("pagePlaces", () => {
     expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).current).toBeNull();
   });
 
+  test("a page that changed since its save has no current folder: Save would refuse it there", () => {
+    saveIn("chart", "Notes", 1);
+    write("Notes/chart.html", "<p>my own edit</p>");
+    write(".eva/scratch/chart.html", "<p>new</p>");
+    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).current).toBeNull();
+  });
+
   test("a record with no time that Eva can read comes after the records with a time", () => {
     mkdirSync(join(vault, "Old"));
     write(".eva/pages/a.html.json", JSON.stringify({ version: 1, path: "Old/a.html", savedAt: "last week" }));
@@ -84,10 +91,11 @@ describe("pagePlaces", () => {
     mkdirSync(join(vault, "Deep"));
     write(`${deep}x.html.json`, JSON.stringify({ version: 1, path: "Deep/x.html", savedAt: "2027-01-01T00:00:00Z" }));
     expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual(["Notes"]);
-    // More entries than Eva reads: the names sort before the record, so the read stops before it.
+    // More entries than Eva reads: she stops in the folder, so she may not reach the record.
     for (let index = 0; index < 2001; index += 1)
       writeFileSync(join(vault, ".eva", "pages", `a${String(index)}.txt`), "");
-    expect(pagePlaces(vault, ".eva/scratch/chart.html", null, []).recent).toEqual([]);
+    const { recent } = pagePlaces(vault, ".eva/scratch/chart.html", null, []);
+    expect(recent.every((place) => place === "Notes")).toBe(true);
   });
 
   test.skipIf(process.platform === "win32")("never follows a link in place of the pages folder", () => {

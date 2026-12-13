@@ -2110,6 +2110,8 @@ describe("approvals and commands", () => {
     telegram.sendText(owner, "/conflicts");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Notes/plan.md")));
     expect(telegram.sentTexts().join("\n")).toContain("Keep both");
+    // A person on a phone may not know git: no "remote" and no "stash".
+    expect(telegram.sentTexts().join("\n")).not.toMatch(/remote|stash/);
     const question = telegram
       .callsTo("sendMessage")
       .find((call) => String(call.params["text"]).includes("Notes/plan.md"));

@@ -670,6 +670,8 @@ export class Eva {
   private readonly machine: string;
   private lastRole: MachineRole;
   private readonly roleListeners = new Set<(role: MachineRole) => void>();
+  /** Each listener runs at a save of the Telegram bot token, and the save waits for it. */
+  private readonly telegramTokenListeners = new Set<() => Promise<void>>();
   private lastTurn: LastTurnStatus | null = null;
   /** A slow git step can outlast a timer period; this flag keeps the tick from running twice at once. */
   private backgroundTicking: boolean;
@@ -1379,6 +1381,17 @@ export class Eva {
   /** "hub" when this machine runs Telegram and the schedules. */
   role(): MachineRole {
     return machineRole(this.options.config.vaultPath, this.machine, this.lastRole);
+  }
+
+  /**
+   * Calls the listener when the person saves, changes or removes the Telegram bot token, so the
+   * bot follows with no restart. Returns an unsubscribe.
+   */
+  onTelegramTokenChange(listener: () => Promise<void>): () => void {
+    this.telegramTokenListeners.add(listener);
+    return () => {
+      this.telegramTokenListeners.delete(listener);
+    };
   }
 
   /** Calls the listener when this machine becomes the hub or stops being it. Returns an unsubscribe. */
@@ -3199,10 +3212,17 @@ export class Eva {
    * Saves or removes one secret of the settings page; see `LiveSettings.saveSecret`. A GitHub token
    * also waits for its account, so a restart right after the save still has the commit identity.
    * It also logs the agents' gh in or out: one login serves Eva and her agents (#244).
+   * The Telegram bot follows its token at once, so that save needs no restart.
    */
-  async saveSecret(name: PageSecretName, value: string | null): Promise<{ saved: true; restartNeeded: true }> {
+  async saveSecret(name: PageSecretName, value: string | null): Promise<{ saved: true; restartNeeded: boolean }> {
     const before = this.settings.secrets.githubToken;
     const result = this.settings.saveSecret(name, value);
+    if (name === "telegramBotToken") {
+      // Disconnect also forgets the chat: the person can then pair another chat from the phone.
+      if (value === null) this.settings.update({ telegram: { allowedChatId: null, allowedUserId: null } });
+      for (const listener of [...this.telegramTokenListeners]) await listener();
+      return { saved: true, restartNeeded: false };
+    }
     if (name !== "githubToken") return result;
     const token = this.settings.secrets.githubToken;
     if (token === undefined) saveGitHubAccount(this.options.paths, null);

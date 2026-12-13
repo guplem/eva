@@ -352,6 +352,17 @@ async function setup(host: CliHost, paths: HomePaths, nonInteractive: boolean): 
   }
 }
 
+/**
+ * The code that the bot waits for, or null. The file stays after the token goes, or after a
+ * pairing that another process saved, so it counts only with a token and no paired chat.
+ */
+export function shownPairingCode(paths: HomePaths): string | null {
+  if (loadSecrets(paths).telegramBotToken === undefined) return null;
+  if (loadSettings(paths).config.telegram.allowedChatId !== null) return null;
+  const code = readTextTolerant(paths.telegramPairingCode)?.trim() ?? "";
+  return code === "" ? null : code;
+}
+
 /** `status`, `projects`, `chat` and `work`: these need the running Eva. */
 async function runClientCommand(
   host: CliHost,
@@ -369,7 +380,7 @@ async function runClientCommand(
     if (command.command === "status") {
       const pid = runningInstancePid(paths.lock, { bootId: host.bootId, isProcessAlive: host.isProcessAlive });
       // The lock can be gone while an Eva of an older version still answers, so only no answer says she is off.
-      const status = await describeStatus(client, readTextTolerant(paths.telegramPairingCode)?.trim() ?? null, {
+      const status = await describeStatus(client, shownPairingCode(paths), {
         pid,
         localUrl: client.baseUrl,
         color: wantsColor(host),

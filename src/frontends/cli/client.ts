@@ -54,13 +54,19 @@ export function statusText(
   const lines = [
     ...describeStatusLines(status, terminal),
     describeToolVersions(tools),
-    ...(pairingCode === null ? [] : [`Telegram pairing code: send ${pairingCode} to your bot`]),
+    ...telegramLines(status, pairingCode),
   ];
   return [
     ...(terminal?.color === true ? colorStatusLines(lines) : lines),
     // Only the terminal gets the code: Telegram does not keep the shape of the blocks.
     ...(url === null ? [] : scanCodeLines(url)),
   ].join("\n");
+}
+
+/** Only the hub runs the bot, so a satellite names the hub, and a code file there would be old. */
+function telegramLines(status: EvaStatus, pairingCode: string | null): string[] {
+  if (status.role === "satellite") return [`Telegram: the hub (${status.hub ?? "unknown"}) runs it`];
+  return pairingCode === null ? [] : [`Telegram pairing code: send ${pairingCode} to your bot`];
 }
 
 const terminalLinkHint = "Run `eva link` for every step.";

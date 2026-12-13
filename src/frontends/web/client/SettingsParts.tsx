@@ -249,17 +249,20 @@ export function SecretField({ name, label, saved, help, check, onChanged, onSave
   }, [saved]);
   const save = async (): Promise<boolean> => {
     try {
-      await api.saveSecret(name, value);
+      const { restartNeeded } = await api.saveSecret(name, value);
       setValue("");
       setIsSaved(true);
       onSaved?.();
-      onChanged(
-        restartNote(
-          check === undefined
-            ? `Saved the ${label}. Press Restart Eva to use it in chats.`
-            : `Saved the ${label}. Test uses it now. Press Restart Eva to use it in chats and sync.`,
-        ),
-      );
+      // Eva uses some secrets at once, such as the Telegram bot token.
+      if (!restartNeeded) onChanged(`Saved the ${label}. Eva uses it now.`);
+      else
+        onChanged(
+          restartNote(
+            check === undefined
+              ? `Saved the ${label}. Press Restart Eva to use it in chats.`
+              : `Saved the ${label}. Test uses it now. Press Restart Eva to use it in chats and sync.`,
+          ),
+        );
       return true;
     } catch (error) {
       onChanged(error instanceof Error ? error.message : String(error));
@@ -270,9 +273,13 @@ export function SecretField({ name, label, saved, help, check, onChanged, onSave
   const remove = async (): Promise<void> => {
     if (!window.confirm(`Remove the ${label}?`)) return;
     try {
-      await api.removeSecret(name);
+      const { restartNeeded } = await api.removeSecret(name);
       setIsSaved(false);
-      onChanged(restartNote(`Removed the ${label}. Press Restart Eva to stop using it.`));
+      onChanged(
+        restartNeeded
+          ? restartNote(`Removed the ${label}. Press Restart Eva to stop using it.`)
+          : `Removed the ${label}.`,
+      );
     } catch (error) {
       onChanged(error instanceof Error ? error.message : String(error));
     }

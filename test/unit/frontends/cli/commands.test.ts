@@ -18,7 +18,7 @@ import {
 } from "../../../../src/core/settings/home.ts";
 import { loadSettings } from "../../../../src/core/settings/settings.ts";
 import { startLocalApi, type LocalApi } from "../../../../src/frontends/api/local-api.ts";
-import { describeFailure, runCli, type CliWiring } from "../../../../src/frontends/cli/commands.ts";
+import { describeFailure, runCli, shownPairingCode, type CliWiring } from "../../../../src/frontends/cli/commands.ts";
 import { terminalDeviceApprover } from "../../../../src/frontends/cli/devices.ts";
 import { evaCommand } from "../../../../src/frontends/cli/host.ts";
 import type { SyncNowState } from "../../../../src/core/vault/vault-upkeep.ts";
@@ -1011,5 +1011,26 @@ describe("eva shell-sandbox (#759)", () => {
     expect(calls).toEqual([["/srv/eva/wall.json", "/srv/vault/clone", "ls -v"]]);
     // The command's own output is all that pi reads.
     expect(printed(host)).toBe("");
+  });
+});
+
+describe("the pairing code of eva status", () => {
+  test("shows only with a token and no paired chat: an old file stays after a removal", () => {
+    writeFileSync(paths.telegramPairingCode, "EVA-1A2B3C4D\n");
+    expect(shownPairingCode(paths)).toBeNull();
+    saveSecrets(paths, { telegramBotToken: "123:abc" });
+    expect(shownPairingCode(paths)).toBe("EVA-1A2B3C4D");
+    saveConfig(paths, {
+      ...defaultConfig,
+      telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false },
+    });
+    expect(shownPairingCode(paths)).toBeNull();
+  });
+
+  test("shows nothing when the file is missing or empty", () => {
+    saveSecrets(paths, { telegramBotToken: "123:abc" });
+    expect(shownPairingCode(paths)).toBeNull();
+    writeFileSync(paths.telegramPairingCode, "\n");
+    expect(shownPairingCode(paths)).toBeNull();
   });
 });

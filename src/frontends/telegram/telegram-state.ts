@@ -18,15 +18,20 @@ export interface BotState {
 export function loadBotState(path: string): BotState {
   const read = readJsonTolerant(path);
   if (read.ok && typeof read.value === "object" && read.value !== null) {
-    const value = read.value as Partial<BotState>;
-    if (typeof value.offset === "number" && typeof value.topics === "object")
+    const value = read.value as Record<string, unknown>;
+    // A hand edit can leave null or a list in a part: that part starts empty, and the rest stays.
+    if (typeof value["offset"] === "number")
       return {
-        offset: value.offset,
-        topics: value.topics,
-        scheduleTopics: value.scheduleTopics ?? {},
+        offset: value["offset"],
+        topics: recordOr(value["topics"]) as BotState["topics"],
+        scheduleTopics: recordOr(value["scheduleTopics"]) as BotState["scheduleTopics"],
       };
   }
   return { offset: 0, topics: {}, scheduleTopics: {} };
+}
+
+function recordOr(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 export function saveBotState(path: string, state: BotState): void {
@@ -37,6 +42,19 @@ export function saveBotState(path: string, state: BotState): void {
 export function placeOf(key: string): { chatId: number; topicId: number | null } {
   const [chat, topic] = key.split(":");
   return { chatId: Number(chat), topicId: topic === "main" ? null : Number(topic) };
+}
+
+/** Gives the topics of a chat that Telegram moved their new chat id. True when one moved. */
+export function moveChat(state: BotState, from: number, to: number): boolean {
+  let moved = false;
+  for (const [key, entry] of Object.entries(state.topics)) {
+    const place = placeOf(key);
+    if (place.chatId !== from) continue;
+    Reflect.deleteProperty(state.topics, key);
+    state.topics[`${String(to)}:${place.topicId === null ? "main" : String(place.topicId)}`] = entry;
+    moved = true;
+  }
+  return moved;
 }
 
 /** Where a chat lives in Telegram, or null when no topic and no main chat shows it. */

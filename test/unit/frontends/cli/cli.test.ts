@@ -2367,6 +2367,12 @@ describe("describeStatusLines", () => {
       "▀",
     );
   });
+  test("eva status shows the pairing code on the hub, and names the hub that runs Telegram on a satellite", () => {
+    expect(statusText(status, [], "EVA-1A2B3C4D")).toContain("Telegram pairing code: send EVA-1A2B3C4D to your bot");
+    const satellite = statusText({ ...status, role: "satellite", hub: "laptop" }, [], "EVA-1A2B3C4D");
+    expect(satellite).not.toContain("EVA-1A2B3C4D");
+    expect(satellite).toContain("Telegram: the hub (laptop) runs it");
+  });
   test("starts with All good when nothing is wrong", () => {
     expect(describeStatusLines(status).slice(0, 2)).toEqual(["All good", "Eva 1.2.3, hub: this machine (server)"]);
   });

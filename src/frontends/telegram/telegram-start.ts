@@ -59,36 +59,57 @@ interface StoppableBot {
   stop(): Promise<void>;
 }
 
-/** Keeps a bot running while this machine is the hub, and none while it is a satellite. */
+/**
+ * Keeps a bot running while this machine is the hub and a token is saved, and none otherwise.
+ * A saved, changed or removed token restarts or stops the bot, with no restart of Eva.
+ */
 export class HubTelegram {
+  private readonly eva: Eva;
   private readonly start: () => StoppableBot | null;
   private bot: StoppableBot | null;
-  private readonly unsubscribe: () => void;
+  /** The changes run one at a time, so a new bot starts only after the old one stopped polling. */
+  private changes: Promise<void>;
+  private readonly unsubscribeRole: () => void;
+  private readonly unsubscribeToken: () => void;
 
   constructor(eva: Eva, start: () => StoppableBot | null) {
+    this.eva = eva;
     this.start = start;
     this.bot = null;
-    void this.follow(eva.role());
-    this.unsubscribe = eva.onRoleChange((role) => {
-      void this.follow(role);
+    this.changes = Promise.resolve();
+    void this.queue(() => this.follow(eva.role()));
+    this.unsubscribeRole = eva.onRoleChange((role) => {
+      void this.queue(() => this.follow(role));
     });
+    this.unsubscribeToken = eva.onTelegramTokenChange(() =>
+      this.queue(async () => {
+        await this.halt();
+        await this.follow(this.eva.role());
+      }),
+    );
   }
 
-  /** Stops the bot, if one runs, and stops following the role. */
+  /** Stops the bot, if one runs, and stops following the role and the token. */
   async stop(): Promise<void> {
-    this.unsubscribe();
-    const running = this.bot;
-    this.bot = null;
-    await running?.stop();
+    this.unsubscribeRole();
+    this.unsubscribeToken();
+    await this.queue(() => this.halt());
+  }
+
+  /** Runs a change after the ones before it. The returned promise never rejects: a save must not fail on it. */
+  private queue(change: () => Promise<void>): Promise<void> {
+    this.changes = this.changes.then(change).catch(() => undefined);
+    return this.changes;
   }
 
   private async follow(role: MachineRole): Promise<void> {
-    if (role === "hub" && this.bot === null) {
-      this.bot = this.start();
-    } else if (role === "satellite" && this.bot !== null) {
-      const stopping = this.bot;
-      this.bot = null;
-      await stopping.stop();
-    }
+    if (role === "hub" && this.bot === null) this.bot = this.start();
+    else if (role === "satellite") await this.halt();
+  }
+
+  private async halt(): Promise<void> {
+    const running = this.bot;
+    this.bot = null;
+    await running?.stop();
   }
 }

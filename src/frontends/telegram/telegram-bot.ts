@@ -48,7 +48,7 @@ import {
   unknownCommandText,
   withContext,
 } from "./telegram-incoming.ts";
-import { PollHealth, sleepUntilAborted, type TelegramPollState } from "./telegram-poll.ts";
+import { isWebhookConflict, PollHealth, sleepUntilAborted, within, type TelegramPollState } from "./telegram-poll.ts";
 import {
   isTopicNotModified,
   messageLimit,
@@ -58,7 +58,9 @@ import {
   TelegramSender,
   telegramMessageLimit,
 } from "./telegram-sender.ts";
-import { isScheduleTopic, loadBotState, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
+import { pairedText, TelegramPairing } from "./telegram-pairing.ts";
 import { TelegramChats, topicName } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
 import { TelegramQuestions } from "./telegram-questions.ts";
@@ -77,7 +79,7 @@ export interface TelegramBotOptions {
   readonly statePath: string;
   readonly allowedChatId: number | null;
   /**
-   * The person who paired the chat. In a group (topics need one), only this person may act.
+   * The person who paired the chat. In a group, only this person may act.
    * Null for a chat paired before Eva kept it: then the chat id alone decides.
    */
   readonly allowedUserId: number | null;
@@ -111,7 +113,8 @@ interface UsageLine {
   readonly text: string;
 }
 
-const confirmAttempts = 3;
+/** The longest wait of a stop for the poll loop, and then for the confirm of the offset. */
+const stopWaitMs = 2_000;
 
 const deviceExpiredText = "This request expired.";
 const oldButtonText = "This button is too old. Send the command again.";
@@ -123,6 +126,7 @@ const answeredEditsLimit = 200;
 const doneText = "Done.";
 const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
 const pollProblemKey = "telegram_poll";
+const blockedProblemKey = "telegram_blocked";
 const defaultLogCount = 20;
 
 export const commands: readonly { command: string; description: string }[] = [
@@ -176,7 +180,10 @@ export class TelegramBot {
   private readonly projects: TelegramProjects;
   private readonly remoteAccess: TelegramRemoteAccess;
   private readonly updates: TelegramUpdates;
+  private readonly pairing: TelegramPairing;
   private running = false;
+  /** The poll loop that run() started, so a stop can wait for it. */
+  private loop: Promise<void> | null;
   private readonly sender: TelegramSender;
   private readonly goneTopics: GoneTopics;
   private readonly poll: PollHealth;
@@ -210,8 +217,9 @@ export class TelegramBot {
     this.allowedChatId = options.allowedChatId;
     this.allowedUserId = options.allowedUserId;
     this.stopping = new AbortController();
+    this.loop = null;
     this.sender = new TelegramSender({
-      api: options.api,
+      api: watchedApi(options.api, this.chatWatch()),
       sleep: (ms) => this.sleep(ms),
       topicGone: (chatId, topicId) => this.goneTopics.forget(chatId, topicId),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -283,6 +291,7 @@ export class TelegramBot {
       },
     });
     this.updates = new TelegramUpdates({ eva: options.eva, sender: this.sender });
+    this.pairing = new TelegramPairing(options.clock ?? systemClock);
     this.schedules = new TelegramSchedules({
       api: options.api,
       sender: this.sender,
@@ -348,10 +357,18 @@ export class TelegramBot {
   }
 
   /** Polls until stop() is called. Telegram is the owner's only way in, so no error ends the loop. */
-  async run(): Promise<void> {
+  run(): Promise<void> {
+    const loop = this.runLoop();
+    this.loop = loop;
+    return loop;
+  }
+
+  private async runLoop(): Promise<void> {
     this.running = true;
     this.stopping = new AbortController();
     await this.registerCommands();
+    // A webhook that another tool left on the bot blocks every poll. The updates that wait stay.
+    await this.sender.quietCall("deleteWebhook", {}, sendPolicy);
     while (this.isRunning()) {
       let waitMs: number;
       try {
@@ -367,6 +384,11 @@ export class TelegramBot {
 
   isRunning(): boolean {
     return this.running;
+  }
+
+  /** True once stop() ran. A test drives pollOnce() with no run(), so `running` cannot tell. */
+  private isStopped(): boolean {
+    return this.stopping.signal.aborted;
   }
 
   pollState(): TelegramPollState {
@@ -398,11 +420,17 @@ export class TelegramBot {
         allowed_updates: ["message", "edited_message", "callback_query"],
       });
     } catch (error) {
+      // A long poll can answer after a stop: a stopped bot reports no problem.
+      if (this.isStopped()) return 0;
+      if (isWebhookConflict(error)) await this.sender.quietCall("deleteWebhook", {}, noRetryPolicy);
       return this.poll.failed(error);
     }
+    if (this.isStopped()) return 0;
     this.poll.succeeded();
     if (updates.length > 0 && this.username === null) await this.readUsername();
     for (const update of updates) {
+      // After a stop, such as when another machine became the hub, the new bot handles the rest.
+      if (this.isStopped()) break;
       this.state.offset = update.update_id + 1;
       this.saveState();
       try {
@@ -475,16 +503,17 @@ export class TelegramBot {
     this.unsubscribeAlerts();
     // A bot that stops (another machine became the hub) has no poll problem any more.
     this.options.eva.reportProblem(pollProblemKey, null);
+    this.options.eva.reportProblem(blockedProblemKey, null);
     this.detachDeviceApprover();
     for (const timer of this.typingTimers.values()) clearInterval(timer);
     this.typingTimers.clear();
-    for (let attempt = 0; attempt < confirmAttempts; attempt += 1) {
-      try {
-        await this.options.api.call("getUpdates", { offset: this.state.offset, timeout: 0 });
-        return;
-      } catch {
-        // Try again; a replayed batch is the cost of three failures.
-      }
+    // The loop can wait for a long poll or a slow send. A restart must not wait for it.
+    await within(this.loop ?? Promise.resolve(), stopWaitMs);
+    try {
+      // One short try: a replayed update is the cost of a failure, and a stop must stay short.
+      await within(this.options.api.call("getUpdates", { offset: this.state.offset, timeout: 0 }), stopWaitMs);
+    } catch {
+      this.options.logger?.log("warn", "Eva could not confirm the last Telegram updates.");
     }
   }
 
@@ -519,6 +548,11 @@ export class TelegramBot {
     }
     const message = update.message;
     if (message === undefined) return;
+    const moved = migrationOf(message);
+    if (moved !== null) {
+      this.moveChat(moved.from, moved.to);
+      return;
+    }
     const chatId = message.chat.id;
     // A location from anyone else gets no reply, as any other message with no text.
     if (message.location !== undefined && !("venue" in message) && this.keepLocation(message, true)) {
@@ -532,22 +566,15 @@ export class TelegramBot {
     if (text.length === 0 && file === null && message.voice === undefined && unreadable === null) return;
 
     if (this.allowedChatId === null) {
-      if (text === this.options.pairingCode) {
-        this.allowedChatId = chatId;
-        this.allowedUserId = message.from?.id ?? null;
-        this.options.onPaired(chatId, this.allowedUserId);
-        await this.send(chatId, null, "Paired. This chat now talks to Eva.");
-      } else {
-        await this.send(
-          chatId,
-          null,
-          `This bot is private. Send it the pairing code. Find the code in Settings, Connections, on Eva's page, or run \`eva status\`. Your chat id is ${String(chatId)}.`,
-        );
-      }
+      const answer = this.pairing.answer(chatId, text, this.options.pairingCode);
+      if (answer.kind === "paired") await this.pair(chatId, message.from?.id ?? null);
+      else if (answer.kind === "reply") await this.send(chatId, null, answer.text);
       return;
     }
     if (chatId !== this.allowedChatId || !this.isAllowedSender(message.from?.id)) {
-      await this.send(chatId, null, `This bot is private. Your chat id is ${String(chatId)}.`);
+      const inPairedChat = chatId === this.allowedChatId;
+      const reply = this.pairing.strangerReply(chatId, message.from?.id ?? null, inPairedChat);
+      if (reply !== null) await this.send(chatId, inPairedChat ? topicId : null, reply);
       return;
     }
     const key = keyOf(chatId, topicId);
@@ -1576,6 +1603,45 @@ export class TelegramBot {
 
   private saveState(): void {
     saveBotState(this.options.statePath, this.state);
+  }
+
+  /**
+   * Pairs the chat, says what to do next, and sends the open problems: an alert that came
+   * before the pairing had no chat to go to.
+   */
+  private async pair(chatId: number, userId: number | null): Promise<void> {
+    this.allowedChatId = chatId;
+    this.allowedUserId = userId;
+    this.options.onPaired(chatId, userId);
+    await this.send(chatId, null, pairedText);
+    for (const problem of this.options.eva.status().problemDetails) {
+      if (problem.hidden) continue;
+      await this.sendAlert({ key: problem.key, level: problem.level, message: problem.message, at: problem.since });
+    }
+  }
+
+  /** What Telegram says about the paired chat when a call to it fails or works. */
+  private chatWatch(): ChatWatch {
+    return {
+      moved: (from, to) => {
+        this.moveChat(from, to);
+      },
+      reachable: (chatId, problem) => {
+        if (chatId === this.allowedChatId) this.options.eva.reportProblem(blockedProblemKey, problem);
+      },
+    };
+  }
+
+  /**
+   * A basic group becomes a supergroup with a new id when the person turns on topics. The pairing
+   * and the topics follow it, or the bot would stop answering in the group.
+   */
+  private moveChat(from: number, to: number): void {
+    if (from !== this.allowedChatId) return;
+    this.allowedChatId = to;
+    this.options.onPaired(to, this.allowedUserId);
+    if (moveChat(this.state, from, to)) this.saveState();
+    this.options.logger?.log("info", "The paired Telegram group became a supergroup; Eva follows it.");
   }
 }
 

@@ -16,8 +16,10 @@ export interface TreeNode {
 }
 
 /** The trees of a file, or null when the text does not parse: the file then shows as code. */
-export function parseTree(text: string, path: string): readonly TreeNode[] | null {
+export function parseTree(fileText: string, path: string): readonly TreeNode[] | null {
   const format = treeFormatOf(path);
+  // Many Windows tools start a file with a byte-order mark, which is no part of its data.
+  const text = fileText.replace(/^\uFEFF/, "");
   if (format === "json") {
     const node = jsonTree(text);
     return node === null ? null : [node];
@@ -103,13 +105,15 @@ const xmlPart = new RegExp(
     // A processing instruction, such as the `<?xml ?>` line.
     String.raw`(?<instruction><\?[\s\S]*?\?>)`,
     // The rules between `[` and `]` hold `>` signs of their own.
-    String.raw`(?<doctype><!DOCTYPE(?:[^[\]>"']|"[^"]*"|'[^']*'|\[(?:[^\]"']|"[^"]*"|'[^']*')*\])*>)`,
+    String.raw`(?<doctype><!DOCTYPE(?:[^[\]>"']|"[^"]*"|'[^']*'|\[(?:<!--[\s\S]*?-->|[^\]"']|"[^"]*"|'[^']*')*\])*>)`,
     String.raw`</(?<close>${xmlName})\s*>`,
     String.raw`<(?<open>${xmlName})(?<attributes>(?:${xmlAttribute})*)\s*(?<empty>/?)>`,
     String.raw`(?<text>[^<]+)`,
   ].join("|"),
   "y",
 );
+/** An `&` that starts no entity, such as in "Tom & Jerry": the file is not well formed. */
+const bareAmpersand = /&(?!#\d+;|#x[\da-fA-F]+;|[^\s&;<>]+;)/;
 const xmlAttributePart = new RegExp(String.raw`(\s+)(${xmlName})\s*=\s*("[^"<]*"|'[^'<]*')`, "g");
 
 function tagHead(name: string, attributes: string, end: string): CodeToken[] {
@@ -142,6 +146,7 @@ function xmlTrees(text: string): readonly TreeNode[] | null {
     if (groups["text"] !== undefined) {
       const words = groups["text"].trim();
       if (words === "") continue;
+      if (bareAmpersand.test(words)) return null;
       // Words outside the one element of the file.
       if (open.length === 0) return null;
       add(leaf([token("plain", words)]));

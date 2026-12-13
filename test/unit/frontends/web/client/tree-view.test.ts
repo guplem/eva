@@ -105,6 +105,12 @@ describe("parseTree: JSON", () => {
     expect(lines(parseTree("12", "a.json"))).toEqual(["12"]);
   });
 
+  test("a byte-order mark at the start, as Windows tools write it, is no error", () => {
+    expect(lines(parseTree('\uFEFF{"a":1}', "a.json"))).toEqual(["{", '  "a": 1', "}"]);
+    expect(lines(parseTree('\uFEFF{"a":1}\n[2]', "a.jsonl"))).toEqual(["{", '  "a": 1', "}", "[", "  2", "]"]);
+    expect(lines(parseTree("\uFEFF<a/>", "a.xml"))).toEqual(["<a/>"]);
+  });
+
   test("a text that is no JSON gives no tree", () => {
     expect(parseTree('{"a":', "a.json")).toBeNull();
     expect(parseTree("", "a.json")).toBeNull();
@@ -214,6 +220,15 @@ describe("parseTree: XML", () => {
     ]);
   });
 
+  test("a comment inside the rules of a document type can hold a quote or a bracket", () => {
+    const text = `<!DOCTYPE a [
+<!-- don't ]> -->
+<!ENTITY e "v">
+]>
+<a>&e;</a>`;
+    expect(lines(parseTree(text, "a.xml")).at(-1)).toBe("<a>&e;</a>");
+  });
+
   test("a broken file gives no tree", () => {
     expect(parseTree("<a><b></a></b>", "a.xml")).toBeNull();
     expect(parseTree("<a>", "a.xml")).toBeNull();
@@ -224,6 +239,9 @@ describe("parseTree: XML", () => {
     expect(parseTree('<a id="1></a>', "a.xml")).toBeNull();
     expect(parseTree("<a>1 < 2</a>", "a.xml")).toBeNull();
     expect(parseTree("<!-- only a comment -->", "a.xml")).toBeNull();
+    // An "&" that starts no entity is the most common error of a file written by hand.
+    expect(parseTree("<a>Tom & Jerry</a>", "a.xml")).toBeNull();
+    expect(parseTree("<a>Tom &amp; Jerry &#38; &#x26; friends</a>", "a.xml")).not.toBeNull();
     expect(parseTree("", "a.xml")).toBeNull();
   });
 

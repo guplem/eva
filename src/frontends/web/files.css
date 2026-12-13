@@ -1028,6 +1028,8 @@ a.files-entry[aria-current="true"] {
   white-space: inherit;
   overflow-wrap: inherit;
   transition: none;
+  /* A browser lets nobody select the text of a button, and a person copies a key or a value from here. */
+  user-select: text;
 }
 
 .files-tree-fold:active:not(:disabled) {
@@ -1061,13 +1063,16 @@ a.files-entry[aria-current="true"] {
   }
 }
 
-/* An HTML file as a page (#1381): the frame takes the width and most of the screen, as a PDF does. */
+/* An HTML file as a page (#1381): the frame takes the width and most of the screen, as a PDF does.
+   The page of an answer goes into the side padding of its bubble on a phone: this one keeps its own. */
 .page-frame.in-file {
+  margin-inline: 0;
   padding: var(--space-4);
 }
 
+/* The bar of a phone browser comes and goes, so the height follows the part of the screen in view. */
 .page-frame.in-file .page-box {
-  height: 75vh;
+  height: 75dvh;
 }
 
 .page-frame.in-file.is-note {

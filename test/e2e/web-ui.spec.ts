@@ -10305,7 +10305,7 @@ test("Files: an HTML file shows as a page with no network, and its code stays on
 }) => {
   await logIn(page);
   const name = `${test.info().project.name}-report`;
-  await page.goto(`/#/files/Notes/${name}.html`);
+  await page.goto(`/#/files/Notes/Formats/${name}.html`);
   const file = page.getByRole("region", { name: "File text" });
   const frame = page.frameLocator(`iframe[aria-label="Page: ${name}"]`);
   await expect(frame.getByRole("heading", { name: "Year report" })).toBeVisible();
@@ -10331,11 +10331,25 @@ test("Files: an HTML file shows as a page with no network, and its code stays on
   await expect(page.frameLocator(".widget-full iframe").getByRole("heading", { name: "Month report" })).toBeVisible();
 });
 
+test("Files: an HTML file that Eva does not show as a page shows its code under a note (#1381)", async ({ page }) => {
+  await logIn(page);
+  await page.route("**/api/pages/frame", (route) =>
+    route.fulfill({ json: { state: "too-large", reason: "The file is too large." } }),
+  );
+  await page.goto(`/#/files/Notes/Formats/${test.info().project.name}-report.html`);
+  const file = page.getByRole("region", { name: "File text" });
+  await expect(
+    file.getByText("This page is larger than 2 MB, so Eva does not show it. Its code shows below."),
+  ).toBeVisible();
+  await expect(file.locator("iframe")).toHaveCount(0);
+  await expect(file.locator("pre .code-tag").filter({ hasText: "<html" })).toHaveCount(1);
+});
+
 test("Files: an XML file and a file of JSON lines show as trees that fold, and a broken one shows as code (#1381)", async ({
   page,
 }) => {
   await logIn(page);
-  await page.goto("/#/files/Notes/trips.xml");
+  await page.goto("/#/files/Notes/Formats/trips.xml");
   const file = page.getByRole("region", { name: "File text" });
   const tree = file.locator(".files-tree");
   await expect(tree.getByText("<name>North coast</name>")).toBeVisible();
@@ -10351,11 +10365,11 @@ test("Files: an XML file and a file of JSON lines show as trees that fold, and a
   await chooseFileAction(page, "Show plain text");
   await expect(file.locator("pre")).toContainText('<?xml version="1.0"?>');
 
-  await page.goto("/#/files/Notes/steps.jsonl");
+  await page.goto("/#/files/Notes/Formats/steps.jsonl");
   await expect(tree.getByRole("button", { name: "{" })).toHaveCount(2);
   await expect(tree.getByText('"day": "Tuesday"')).toBeVisible();
 
-  await page.goto("/#/files/Notes/broken.xml");
+  await page.goto("/#/files/Notes/Formats/broken.xml");
   await expect(file.locator("pre")).toHaveText("<trips><trip></trips>\n");
   await expect(file.locator(".code-tag").first()).toHaveText("<trips");
   await expect(tree).toHaveCount(0);
@@ -10368,7 +10382,7 @@ test("Files: a large tree opens its first levels, and a long list shows 200 item
   page,
 }) => {
   await logIn(page);
-  await page.goto("/#/files/Notes/readings.json");
+  await page.goto("/#/files/Notes/Formats/readings.json");
   const tree = page.getByRole("region", { name: "File text" }).locator(".files-tree");
   await expect(tree.getByText('"unit": "steps"')).toBeVisible();
   // The days show, and each day stays folded.

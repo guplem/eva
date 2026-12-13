@@ -89,6 +89,11 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true });
 }, gitHookTimeoutMs);
 
+const cards = (): ReturnType<FakeTelegram["callsTo"]> =>
+  telegram
+    .callsTo("sendMessage")
+    .filter((sent) => /"[aq]:[^"]+"/.test(JSON.stringify(sent.params["reply_markup"] ?? "")));
+
 const ringing = (): string[] =>
   telegram
     .callsTo("sendMessage")
@@ -136,4 +141,27 @@ test("a failed turn says only why", async () => {
   createEva(() => [...writeNote, { kind: "turn_failed", reason: "no login" }]);
   await runTurn(createBot());
   expect(ringing()).toEqual(["The turn failed: no login"]);
+});
+
+test("typing pauses while a request waits for the person, and comes back after the answer", async () => {
+  createEva(async function* (request) {
+    const answer = await request.requestApproval({ requestId: "", toolName: "Bash", summary: "git push" });
+    await Bun.sleep(300);
+    yield* FakeEngine.answer(request, answer);
+  });
+  const bot = createBot();
+  telegram.sendText(owner, "push");
+  await settle(bot, () => cards().length > 0);
+  await settle(bot, () => false, 100);
+  const waiting = telegram.callsTo("sendChatAction").length;
+  await settle(bot, () => false, 200);
+  expect(telegram.callsTo("sendChatAction").length).toBe(waiting);
+  const id = /"a:([^:"]+):allow"/.exec(JSON.stringify(cards()[0]?.params["reply_markup"]))?.[1] ?? "";
+  telegram.pressButton(owner, `a:${id}:allow`);
+  await settle(bot, () => telegram.callsTo("sendChatAction").length > waiting + 1);
+  expect(telegram.callsTo("sendChatAction").length).toBeGreaterThan(waiting + 1);
+  await settle(bot, () => telegram.sentTexts().includes("allow"));
+  const ended = telegram.callsTo("sendChatAction").length;
+  await settle(bot, () => false, 100);
+  expect(telegram.callsTo("sendChatAction").length).toBe(ended);
 });

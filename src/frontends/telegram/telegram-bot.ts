@@ -17,7 +17,6 @@ import {
 } from "../cli/client.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
 import { parseProjectQuery } from "../../core/projects/project-catalog.ts";
-import type { DeviceLoginRequest } from "../../core/remote-access/device-logins.ts";
 
 import { modelAliases, modelTierName, type ModelAlias } from "../../shared/engine-port.ts";
 import { isEvaError } from "../../shared/errors.ts";
@@ -60,15 +59,8 @@ import { goneReplyText, TelegramReplies } from "./telegram-replies.ts";
 import { TelegramSchedules } from "./telegram-schedules.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
-import { approvalExplains, type OutwardActionCategory } from "../../shared/outward-actions.ts";
-import {
-  alwaysConfirmText,
-  approvalAnswerText,
-  approvalKeyboard,
-  withExplanation,
-  fitProjects,
-  topicNotOpenedText,
-} from "./telegram-texts.ts";
+import { TelegramApprovals } from "./telegram-approvals.ts";
+import { fitProjects, topicNotOpenedText } from "./telegram-texts.ts";
 
 export interface TelegramBotOptions {
   readonly api: TelegramApi;
@@ -153,6 +145,8 @@ export class TelegramBot {
   /** The blocks of such a turn after its topic opened, for a turn end with no recorded answer. */
   private readonly pendingText: Map<string, string[]>;
   private readonly typingTimers = new Map<string, ReturnType<typeof setInterval>>();
+  /** Where each running turn shows "typing", so it comes back after a pause for a request. */
+  private readonly typingPlaces: Map<string, { readonly chatId: number; readonly topicId: number | null }>;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeSchedules: () => void;
   private readonly unsubscribeAlerts: () => void;
@@ -169,21 +163,8 @@ export class TelegramBot {
   private readonly poll: PollHealth;
   /** Aborts at stop(), so a wait in the loop ends at once. */
   private stopping: AbortController;
-  /** The approval and device login questions in the chat, by request id, so the answer can replace their buttons. */
-  private readonly approvalMessages: Map<
-    string,
-    {
-      readonly chatId: number;
-      readonly messageId: number;
-      /** Grows when the explanation of the request comes. */
-      text: string;
-      readonly categories: readonly OutwardActionCategory[];
-      /** True while "Do not ask again" asks to confirm. */
-      confirming: boolean;
-      /** The edit that adds the explanation, while Telegram has not taken it. */
-      explaining?: Promise<void>;
-    }
-  >;
+  /** The permission requests and device login questions in the chat. */
+  private readonly approvals: TelegramApprovals;
   /** The chats that /stop stopped, so their failed turn says "Stopped." instead of a failure. */
   private readonly stoppedSessions: Set<string>;
   private readonly detachDeviceApprover: () => void;
@@ -210,7 +191,7 @@ export class TelegramBot {
       describeError: (error) => this.describeError(error),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
-    this.approvalMessages = new Map();
+    this.typingPlaces = new Map();
     this.stoppedSessions = new Set();
     this.outbox = new Map();
     this.answers = new Map();
@@ -233,6 +214,14 @@ export class TelegramBot {
       offersPath: join(dirname(options.statePath), "telegram-conflicts.json"),
     });
     this.questions = new TelegramQuestions({ eva: options.eva, sender: this.sender });
+    this.approvals = new TelegramApprovals({
+      eva: options.eva,
+      sender: this.sender,
+      questions: this.questions,
+      placeOf: (sessionId) => targetOf(this.state, sessionId),
+      pairedChat: () => this.allowedChatId,
+      inOrder: (sessionId, send) => this.inOrder(sessionId, send),
+    });
     this.replies = new TelegramReplies(this.sender);
     this.remoteAccess = new TelegramRemoteAccess({
       eva: options.eva,
@@ -290,11 +279,11 @@ export class TelegramBot {
       name: "Telegram",
       canApprove: () => this.allowedChatId !== null,
       ask: (request) => {
-        void this.askDeviceLogin(request);
+        if (this.allowedChatId !== null) void this.approvals.askDeviceLogin(this.allowedChatId, request);
       },
       // Another approver, such as the web page, may answer first. Then the buttons must go.
       settled: (id, answer) => {
-        void this.closeQuestion(id, answer === "allow" ? "Allowed" : "Denied");
+        void this.approvals.close(id, answer === "allow" ? "Allowed" : "Denied");
       },
     });
   }
@@ -653,11 +642,14 @@ export class TelegramBot {
         // A tool can take seconds to give its version, so the other messages do not wait for it.
         this.inBackground(chatId, topicId, async () => {
           const tools = (await this.options.eva.versions()).tools;
+          // A card can be far up in a topic, or missing: the button sends each one again.
+          const waiting = this.approvals.statusLine();
           const lines = [
             ...describeStatusLines(this.options.eva.status(), null, "Send /link for every step."),
             describeToolVersions(tools),
+            ...(waiting === null ? [] : [waiting.text]),
           ];
-          await this.send(chatId, topicId, lines.join("\n"));
+          await this.send(chatId, topicId, lines.join("\n"), waiting?.replyMarkup);
         });
         return;
       case "schedules":
@@ -887,32 +879,17 @@ export class TelegramBot {
       return;
     }
     if (kind === "q" && first !== undefined) {
-      // The note depends on the press, so the answer to the press waits for it. A throw still stops the spinner.
-      let note: string | null = null;
-      try {
-        if (isAllowed) note = await this.questions.press(first, second, third);
-      } finally {
-        await this.sender.quietCall("answerCallbackQuery", {
-          callback_query_id: query.id,
-          ...(note === null ? {} : { text: note }),
-        });
-      }
+      if (isAllowed) await this.approvals.pressQuestion(query, first, second, third);
+      else await this.sender.quietCall("answerCallbackQuery", { callback_query_id: query.id });
       return;
     }
-    const isApproval = kind === "a" && first !== undefined && (second === "allow" || second === "deny");
-    const isAlwaysYes = kind === "a" && first !== undefined && second === "always-yes";
-    if (isAlwaysYes && isAllowed) {
-      // "Allowed" must follow the save, as the `q:` press above does. A throw still stops the spinner.
-      let saved = false;
-      try {
-        this.options.eva.allowApprovalAlways(first);
-        saved = true;
-      } finally {
-        await this.sender.quietCall("answerCallbackQuery", {
-          callback_query_id: query.id,
-          ...(saved ? { text: "Allowed" } : {}),
-        });
-      }
+    // A request card answers its press itself: the request can be closed, or the card older than the bot.
+    if (kind === "a" && first !== undefined && isAllowed) {
+      await this.approvals.press(query, first, second);
+      return;
+    }
+    if (kind === "w" && first === "again" && isAllowed) {
+      await this.approvals.showWaiting(query);
       return;
     }
     const isDeviceAnswer = kind === "l" && first !== undefined && (second === "allow" || second === "deny");
@@ -921,15 +898,11 @@ export class TelegramBot {
     const answerText = deviceAnswered === false ? deviceExpiredText : second === "allow" ? "Allowed" : "Denied";
     await this.sender.quietCall("answerCallbackQuery", {
       callback_query_id: query.id,
-      ...(isAllowed && (isApproval || isDeviceAnswer) ? { text: answerText } : {}),
+      ...(isAllowed && isDeviceAnswer ? { text: answerText } : {}),
     });
     if (!isAllowed) return;
-    if (isApproval) {
-      this.options.eva.sessions.answerApproval(first, second);
-    } else if (kind === "a" && first !== undefined && (second === "always" || second === "back")) {
-      await this.showApprovalStep(first, second);
-    } else if (isDeviceAnswer) {
-      await this.closeQuestion(first, answerText);
+    if (isDeviceAnswer) {
+      await this.approvals.close(first, answerText);
     } else if (kind === "m" && first !== undefined && modelAliases.includes(second as ModelAlias)) {
       await this.chooseModel(chatId, topicOf(query.message), first, second as ModelAlias);
     } else if (kind === "d" && first !== undefined) {
@@ -1032,14 +1005,14 @@ export class TelegramBot {
     )
       return;
     if (event.kind === "approval_resolved") {
+      // A stopped turn ends at once, so "typing" must not come back for it.
+      if (event.stopped !== true) this.resumeTyping(event.sessionId);
       // After the card, which can still wait in the chat's order.
-      await this.inOrder(event.sessionId, () =>
-        this.questions.has(event.requestId)
-          ? this.questions.close(event)
-          : this.closeQuestion(event.requestId, approvalAnswerText(event)),
-      );
+      await this.inOrder(event.sessionId, () => this.approvals.resolved(event));
       return;
     }
+    // Eva waits for the person now, so the phone must not show that she works.
+    if (event.kind === "approval_needed") this.pauseTyping(event.sessionId);
     if (event.kind === "session_deleted") {
       await this.chats.forgetDeletedChat(event.sessionId, event.heirId);
       return;
@@ -1085,7 +1058,7 @@ export class TelegramBot {
         const chatId = this.allowedChatId;
         const title = this.options.eva.sessions.list().find((session) => session.id === event.sessionId)?.title;
         // In the same order as its close, which then always finds the card.
-        await this.inOrder(event.sessionId, () => this.sendApproval(chatId, null, event, title ?? "another chat"));
+        await this.inOrder(event.sessionId, () => this.approvals.show(chatId, null, event, title ?? "another chat"));
       }
       return;
     }
@@ -1108,7 +1081,7 @@ export class TelegramBot {
         return;
       case "approval_needed":
         // In the chat's order, so the card never comes before the text that explains it.
-        await this.inOrder(event.sessionId, () => this.sendApproval(target.chatId, target.topicId, event, null));
+        await this.inOrder(event.sessionId, () => this.approvals.show(target.chatId, target.topicId, event, null));
         return;
       case "message_received":
         // Its turn starts now, so Telegram shows that Eva works.
@@ -1315,114 +1288,14 @@ export class TelegramBot {
     }
   }
 
-  private async sendApproval(
-    chatId: number,
-    topicId: number | null,
-    event: Extract<SessionEvent, { kind: "approval_needed" }>,
-    chatTitle: string | null,
-  ): Promise<void> {
-    if (event.questions !== undefined) {
-      await this.questions.show(chatId, topicId, event, chatTitle);
-      return;
-    }
-    const where = chatTitle === null ? "" : ` (in “${chatTitle}”)`;
-    const text = `Eva wants to run ${event.toolName}${where}: ${event.summary}`;
-    const categories = event.categories ?? [];
-    const messageId = await this.send(chatId, topicId, text, approvalKeyboard(event.requestId, categories));
-    if (messageId === null) return;
-    this.approvalMessages.set(event.requestId, { chatId, messageId, text, categories, confirming: false });
-    if (approvalExplains(event.toolName, event.summary)) void this.addExplanation(event.requestId);
-  }
-
-  /**
-   * Adds the plain-words explanation under the command (#1338). The core keeps one answer for each
-   * request, so the web app and this bot share one model call. A failure leaves the message as it is.
-   */
-  private async addExplanation(requestId: string): Promise<void> {
-    let result: Awaited<ReturnType<Eva["explainApproval"]>>;
-    try {
-      result = await this.options.eva.explainApproval(requestId);
-    } catch {
-      // The request has an answer already.
-      return;
-    }
-    const question = this.approvalMessages.get(requestId);
-    if (!result.ok || question === undefined) return;
-    question.text = withExplanation(question.text, result.text);
-    // Cancel shows the new text, so the confirm step stays on the screen.
-    if (question.confirming) return;
-    // The answer waits for this edit, so a retried edit never brings the buttons back after it.
-    question.explaining = this.sender.quietCall("editMessageText", {
-      chat_id: question.chatId,
-      message_id: question.messageId,
-      text: question.text,
-      reply_markup: approvalKeyboard(requestId, question.categories),
-    });
-    await question.explaining;
-  }
-
-  /**
-   * "Do not ask again" changes a setting for good, so its press only asks to confirm. Cancel
-   * restores the first question. Neither answers the approval.
-   */
-  private async showApprovalStep(requestId: string, step: "always" | "back"): Promise<void> {
-    const question = this.approvalMessages.get(requestId);
-    if (question === undefined || question.categories.length === 0) return;
-    const confirming = step === "always";
-    question.confirming = confirming;
-    await this.sender.quietCall("editMessageText", {
-      chat_id: question.chatId,
-      message_id: question.messageId,
-      text: confirming ? alwaysConfirmText(question.categories) : question.text,
-      reply_markup: confirming
-        ? {
-            inline_keyboard: [
-              [
-                { text: "Yes, do not ask again", callback_data: `a:${requestId}:always-yes` },
-                { text: "Cancel", callback_data: `a:${requestId}:back` },
-              ],
-            ],
-          }
-        : approvalKeyboard(requestId, question.categories),
-    });
-  }
-
-  /** Shows the answer in the question message; an edit with no keyboard removes the buttons. */
-  private async closeQuestion(requestId: string, answerText: string): Promise<void> {
-    const question = this.approvalMessages.get(requestId);
-    if (question === undefined) return;
-    this.approvalMessages.delete(requestId);
-    await question.explaining;
-    await this.sender.quietCall("editMessageText", {
-      chat_id: question.chatId,
-      message_id: question.messageId,
-      text: `${question.text}\n\n${answerText}`.slice(0, telegramMessageLimit),
-    });
-  }
-
-  /** Asks the paired chat whether a new browser may open the web UI; the page shows the same code. */
-  private async askDeviceLogin(request: DeviceLoginRequest): Promise<void> {
-    const chatId = this.allowedChatId;
-    if (chatId === null) return;
-    const text = `A browser wants to open Eva (code ${request.code}, account ${request.account}). Allow?`;
-    const messageId = await this.send(chatId, null, text, {
-      inline_keyboard: [
-        [
-          { text: "Allow", callback_data: `l:${request.id}:allow` },
-          { text: "Deny", callback_data: `l:${request.id}:deny` },
-        ],
-      ],
-    });
-    if (messageId !== null)
-      this.approvalMessages.set(request.id, { chatId, messageId, text, categories: [], confirming: false });
-  }
-
   private send(chatId: number, topicId: number | null, text: string, replyMarkup?: unknown): Promise<number | null> {
     return this.sender.send(chatId, topicId, text, replyMarkup);
   }
 
   private startTyping(chatId: number, topicId: number | null, sessionId: string): void {
-    if (this.typingTimers.has(sessionId)) return;
+    this.typingPlaces.set(sessionId, { chatId, topicId });
+    // While a request or a question waits, Eva waits for the person: "typing" would say she works.
+    if (this.typingTimers.has(sessionId) || this.waitsForPerson(sessionId)) return;
     const typing = (): void => {
       void this.options.api
         .call("sendChatAction", { chat_id: chatId, action: "typing", ...threadOf(topicId) })
@@ -1433,9 +1306,33 @@ export class TelegramBot {
   }
 
   private stopTyping(sessionId: string): void {
+    this.pauseTyping(sessionId);
+    this.typingPlaces.delete(sessionId);
+  }
+
+  private pauseTyping(sessionId: string): void {
     const timer = this.typingTimers.get(sessionId);
     if (timer !== undefined) clearInterval(timer);
     this.typingTimers.delete(sessionId);
+  }
+
+  /** After the last answer to a request, "typing" comes back while the turn goes on. */
+  private resumeTyping(sessionId: string): void {
+    const place = this.typingPlaces.get(sessionId);
+    if (place !== undefined) this.startTyping(place.chatId, place.topicId, sessionId);
+  }
+
+  private waitsForPerson(sessionId: string): boolean {
+    return this.options.eva.sessions.pendingApprovals().some((pending) => pending.sessionId === sessionId);
+  }
+
+  /**
+   * True when a permission request, not a question, waits for an answer in this chat. The key is
+   * the chat's `keyOf(chatId, topicId)`.
+   */
+  hasOpenApproval(chatKey: string): boolean {
+    const entry = this.state.topics[chatKey];
+    return entry !== undefined && this.approvals.hasOpenApproval(entry.sessionId);
   }
 
   private isAllowedSender(userId: number | undefined): boolean {

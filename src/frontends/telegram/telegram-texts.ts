@@ -103,12 +103,16 @@ export type TopicRefusal = "no_topics" | "no_rights" | "failed";
 
 /**
  * Only a chat with no topics may reset the main chat (lesson 61). Telegram gives no structured
- * field for the reason, so its description is the only signal. An unknown 400 counts as a failure:
- * the main chat then keeps its history.
+ * field for the reason, so its description is the only signal. In a group, an unknown 400 counts
+ * as a failure: the main chat then keeps its history. A private chat (a positive id) has no
+ * admins, and the wording of its refusal is not known, so any refusal there means no topics.
+ * Otherwise /new would fail for ever, or tell the person to make the bot a group admin.
  */
-export function topicRefusalOf(error: unknown): TopicRefusal {
+export function topicRefusalOf(error: unknown, chatId: number): TopicRefusal {
   if (!(error instanceof TelegramError)) return "failed";
-  if (/not enough rights|CHAT_ADMIN_REQUIRED|RIGHT_FORBIDDEN/i.test(error.description)) return "no_rights";
+  const noRights = /not enough rights|CHAT_ADMIN_REQUIRED|RIGHT_FORBIDDEN/i.test(error.description);
+  if (chatId > 0) return error.code === 400 || noRights ? "no_topics" : "failed";
+  if (noRights) return "no_rights";
   if (error.code !== 400) return "failed";
   return /not a forum|CHAT_NOT_FORUM|FORUM_DISABLED|supergroups? (and channel chats )?only|only for supergroups/i.test(
     error.description,

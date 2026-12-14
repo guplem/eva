@@ -347,7 +347,7 @@ export class TelegramChats {
       });
       topicId = topic.message_thread_id;
     } catch (error) {
-      const refusal = topicRefusalOf(error);
+      const refusal = topicRefusalOf(error, chatId);
       if (refusal === "no_topics") return { kind: "no_topics", history };
       if (refusal === "no_rights") return { kind: "no_rights" };
       return { kind: "failed", reason: this.options.describeError(error) };

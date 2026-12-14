@@ -990,7 +990,7 @@ export class TelegramBot {
       topicId = topic.message_thread_id;
     } catch (error) {
       // Only a chat with no topics resets the main chat (lesson 61); any other refusal keeps it.
-      const refusal = topicRefusalOf(error);
+      const refusal = topicRefusalOf(error, chatId);
       if (refusal !== "no_topics") {
         await this.send(
           chatId,

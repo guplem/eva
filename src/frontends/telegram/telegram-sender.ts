@@ -3,6 +3,8 @@ import type { Logger } from "../../shared/logger.ts";
 import { TelegramError, type TelegramApi, type TelegramUpload } from "./telegram-api.ts";
 import { cutText, splitForTelegram, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
 import { threadOf } from "./telegram-messages.ts";
+import { refusesNewMarkup, usesNewMarkup, withoutNewMarkup } from "./telegram-buttons.ts";
+import { refusesTopicColor, topicColor, type TopicKind } from "./telegram-topic-colors.ts";
 
 /** A plain text split leaves room under Telegram's limit. An answer splits by its length after the HTML conversion. */
 export const messageLimit = 3_500;
@@ -53,6 +55,10 @@ export interface TelegramSenderOptions {
 
 export class TelegramSender {
   private readonly options: TelegramSenderOptions;
+  /** True once Telegram refused a newer markup field: buttons then go with no color, copy or reply box. */
+  private plainMarkup = false;
+  /** True once Telegram refused a topic color. */
+  private plainTopics = false;
 
   constructor(options: TelegramSenderOptions) {
     this.options = options;
@@ -143,7 +149,46 @@ export class TelegramSender {
     params: Record<string, unknown>,
     policy: RetryPolicy = sendPolicy,
   ): Promise<Result> {
-    return this.withRetry(() => this.options.api.call<Result>(method, wellFormed(params)), policy);
+    const markup = params["reply_markup"];
+    const plain =
+      markup === undefined || !usesNewMarkup(markup) ? null : { ...params, reply_markup: withoutNewMarkup(markup) };
+    const call = (sent: Record<string, unknown>): Promise<Result> =>
+      this.withRetry(() => this.options.api.call<Result>(method, wellFormed(sent)), policy);
+    if (plain === null) return call(params);
+    if (this.plainMarkup) return call(plain);
+    try {
+      return await call(params);
+    } catch (error) {
+      if (!refusesNewMarkup(error)) throw error;
+      // One refusal turns the new fields off for the process, so no later message fails first.
+      this.plainMarkup = true;
+      this.logFailedCall(method, error);
+      return call(plain);
+    }
+  }
+
+  /**
+   * Opens a topic with the color of its kind. A Telegram that refuses the color gets the topic
+   * again without it, and no later topic has one.
+   */
+  async createTopic(
+    chatId: number,
+    name: string,
+    kind: TopicKind,
+    policy: RetryPolicy = noRetryPolicy,
+  ): Promise<{ message_thread_id: number }> {
+    const params = { chat_id: chatId, name };
+    const call = (sent: Record<string, unknown>): Promise<{ message_thread_id: number }> =>
+      this.callWithRetry("createForumTopic", sent, policy);
+    if (this.plainTopics) return call(params);
+    try {
+      return await call({ ...params, icon_color: topicColor(kind) });
+    } catch (error) {
+      if (!refusesTopicColor(error)) throw error;
+      this.plainTopics = true;
+      this.logFailedCall("createForumTopic", error);
+      return call(params);
+    }
   }
 
   logFailedCall(method: string, error: unknown): void {

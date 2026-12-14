@@ -3,6 +3,7 @@
  * that Eva can do. Before Tailscale works, this chat is the only way from the phone to Eva.
  */
 import type { Eva } from "../../core/eva.ts";
+import { button, copyButton } from "./telegram-buttons.ts";
 import type { RemoteAccess } from "../../core/remote-access/remote-access.ts";
 import {
   actionLabel,
@@ -41,13 +42,17 @@ export class TelegramRemoteAccess {
       access === null ? [] : setupSteps(access).flatMap((step) => (step.action === null ? [] : [step.action]));
     const buttons =
       access === null
-        ? [{ text: turnOnLabel, callback_data: "t:serve" }]
-        : actions.map((action) => ({ text: actionLabel(action), callback_data: `t:${action}` }));
+        ? [button(turnOnLabel, "t:serve", "success")]
+        : actions.map((action) => button(actionLabel(action), `t:${action}`));
+    // A long address is hard to select on a phone: a button copies it.
+    const url = access?.url ?? null;
+    const copy = url === null ? null : copyButton("Copy the address", url);
+    const rows = [...(buttons.length === 0 ? [] : [buttons]), ...(copy === null ? [] : [[copy]])];
     await this.options.sender.send(
       chatId,
       topicId,
       describeAccess({ remoteAccess: access, forPhone: true }).join("\n"),
-      buttons.length === 0 ? undefined : { inline_keyboard: [buttons] },
+      rows.length === 0 ? undefined : { inline_keyboard: rows },
     );
   }
 

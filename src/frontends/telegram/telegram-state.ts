@@ -13,6 +13,8 @@ export interface BotState {
   topics: Record<string, TopicEntry>;
   /** The topic of each schedule, by schedule id. */
   scheduleTopics: Record<string, number>;
+  /** The setup steps that Eva did for each bot, by bot id, such as "topics" (telegram-setup.ts). */
+  botSetup?: Record<string, string[]>;
 }
 
 export function loadBotState(path: string): BotState {
@@ -25,9 +27,18 @@ export function loadBotState(path: string): BotState {
         offset: value["offset"],
         topics: recordOr(value["topics"]) as BotState["topics"],
         scheduleTopics: recordOr(value["scheduleTopics"]) as BotState["scheduleTopics"],
+        botSetup: setupOf(value["botSetup"]),
       };
   }
-  return { offset: 0, topics: {}, scheduleTopics: {} };
+  return { offset: 0, topics: {}, scheduleTopics: {}, botSetup: {} };
+}
+
+/** Only lists of words stay: a bad entry only means that Eva does its steps again. */
+function setupOf(value: unknown): Record<string, string[]> {
+  const setup: Record<string, string[]> = {};
+  for (const [botId, steps] of Object.entries(recordOr(value)))
+    if (Array.isArray(steps)) setup[botId] = steps.filter((step): step is string => typeof step === "string");
+  return setup;
 }
 
 function recordOr(value: unknown): Record<string, unknown> {

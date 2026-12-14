@@ -4,6 +4,7 @@
  * The questions of the model live in `telegram-questions.ts`; this class routes them there.
  */
 import type { Eva } from "../../core/eva.ts";
+import { button } from "./telegram-buttons.ts";
 import type { DeviceLoginRequest } from "../../core/remote-access/device-logins.ts";
 import type { PendingApproval } from "../../core/sessions/session-manager.ts";
 import type { SessionEvent } from "../../shared/events.ts";
@@ -180,10 +181,7 @@ export class TelegramApprovals {
     const text = `A browser wants to open Eva (code ${request.code}, account ${request.account}). Allow?`;
     const messageId = await this.options.sender.send(chatId, null, text, {
       inline_keyboard: [
-        [
-          { text: "Allow", callback_data: `l:${request.id}:allow` },
-          { text: "Deny", callback_data: `l:${request.id}:deny` },
-        ],
+        [button("Allow", `l:${request.id}:allow`, "success"), button("Deny", `l:${request.id}:deny`, "danger")],
       ],
     });
     if (messageId !== null) this.cards.set(request.id, { chatId, messageId, text, categories: [], confirming: false });
@@ -275,7 +273,7 @@ export class TelegramApprovals {
         ? {
             inline_keyboard: [
               [
-                { text: "Yes, do not ask again", callback_data: `a:${requestId}:always-yes` },
+                button("Yes, do not ask again", `a:${requestId}:always-yes`, "danger"),
                 { text: "Cancel", callback_data: `a:${requestId}:back` },
               ],
             ],

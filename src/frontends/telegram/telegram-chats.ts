@@ -4,6 +4,7 @@
  * Telegram from any front end.
  */
 import type { Eva } from "../../core/eva.ts";
+import { button } from "./telegram-buttons.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
 import { pageLine } from "./telegram-pages.ts";
 import type { Project } from "../../core/projects/project-catalog.ts";
@@ -49,6 +50,8 @@ export interface TelegramChatsOptions {
   readonly state: BotState;
   readonly saveState: () => void;
   readonly describeError: (error: unknown) => string;
+  /** The bot's own name without "@", or null while Telegram has not given it: a topic link in a private chat needs it. */
+  readonly username: () => string | null;
   /** Shows "typing" in the topic until the chat's turn ends. */
   readonly startTyping: (chatId: number, topicId: number | null, sessionId: string) => void;
   /** Drops the typing and the answer text that a deleted chat left in the bot. */
@@ -147,13 +150,17 @@ export class TelegramChats {
         topicId,
         bound.topicId === null
           ? "This chat already continues in the main chat."
-          : `This chat already has its topic: ${topicName(bound.chatId, bound.topicId, session.title)}.`,
+          : `This chat already has its topic: ${topicName(bound.chatId, bound.topicId, session.title, this.options.username())}.`,
       );
       return;
     }
     const opened = await this.openTopicFor(chatId, sessionId, session.title);
     if (opened.kind === "opened") {
-      await sender.send(chatId, topicId, `This chat continues in ${topicName(chatId, opened.topicId, session.title)}.`);
+      await sender.send(
+        chatId,
+        topicId,
+        `This chat continues in ${topicName(chatId, opened.topicId, session.title, this.options.username())}.`,
+      );
       return;
     }
     if (opened.kind === "opening") {
@@ -208,7 +215,7 @@ export class TelegramChats {
     const lines = [
       topicId === null
         ? `Project work started in ${project}.${url === null ? " Follow it in the web app, in Project mode." : ""}`
-        : `Project work started in ${project}. Follow it in ${topicName(asking.chatId, topicId, name)}.`,
+        : `Project work started in ${project}. Follow it in ${topicName(asking.chatId, topicId, name, this.options.username())}.`,
       ...(url === null ? [] : [`Web: ${url}/#/chat/${encodeURIComponent(event.projectSessionId)}`]),
     ];
     await this.options.sender.send(asking.chatId, asking.topicId, lines.join("\n"));
@@ -233,7 +240,7 @@ export class TelegramChats {
           ? `Delete the chat of the last firing everywhere? This topic keeps the earlier firings. ${copy}`
           : `Delete this chat everywhere, and this topic with every message in it? ${copy}`;
     await this.options.sender.send(chatId, topicId, question, {
-      inline_keyboard: [[{ text: "Delete", callback_data: `d:${entry.sessionId}` }]],
+      inline_keyboard: [[button("Delete", `d:${entry.sessionId}`, "danger")]],
     });
   }
 
@@ -341,10 +348,9 @@ export class TelegramChats {
     this.opening.set(sessionId, []);
     let topicId: number;
     try {
-      const topic = await this.options.api.call<{ message_thread_id: number }>("createForumTopic", {
-        chat_id: chatId,
-        name: titleOf(name),
-      });
+      const session = this.options.eva.sessions.list().find((chat) => chat.id === sessionId);
+      const kind = session === undefined || chatKind(session) === "assistant" ? "assistant" : "project";
+      const topic = await this.options.sender.createTopic(chatId, titleOf(name), kind);
       topicId = topic.message_thread_id;
     } catch (error) {
       const refusal = topicRefusalOf(error);
@@ -430,16 +436,20 @@ export class TelegramChats {
   }
 }
 
-/** A topic's name, as a link in a supergroup: only there does Telegram give topics an address. */
-export function topicName(chatId: number, topicId: number, title: string): string {
-  const link = topicLink(chatId, topicId);
+/** A topic's name, with its link when Telegram gives the topic an address. */
+export function topicName(chatId: number, topicId: number, title: string, username: string | null = null): string {
+  const link = topicLink(chatId, topicId, username);
   return link === null ? `the topic “${title}”` : `the topic “${title}” (${link})`;
 }
 
-/** A supergroup's id is -100 and then its own id; a topic link needs that own id. */
-function topicLink(chatId: number, topicId: number): string | null {
+/**
+ * A supergroup's id is -100 and then its own id; a topic link needs that own id. A private chat
+ * (a positive id) links through the bot's name (Bot API 10.4), and the link opens only for its person.
+ */
+export function topicLink(chatId: number, topicId: number, username: string | null): string | null {
   const id = String(chatId);
-  return id.startsWith("-100") ? `https://t.me/c/${id.slice(4)}/${String(topicId)}` : null;
+  if (id.startsWith("-100")) return `https://t.me/c/${id.slice(4)}/${String(topicId)}`;
+  return chatId > 0 && username !== null ? `https://t.me/${username}/${String(topicId)}` : null;
 }
 
 /**

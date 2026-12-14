@@ -1,5 +1,6 @@
 /** /update and its buttons: what the policy allows, and any newer version picked by hand, from the phone. */
 import type { Eva } from "../../core/eva.ts";
+import { button } from "./telegram-buttons.ts";
 import { describeRelease, describeUpdate } from "../cli/client.ts";
 import { buttonsPerMessage } from "./telegram-files.ts";
 import { splitForTelegram } from "./telegram-format.ts";
@@ -35,7 +36,7 @@ export class TelegramUpdates {
       update.phase !== "idle"
         ? []
         : [
-            ...(update.target === null ? [] : [{ text: `Install ${update.target}`, callback_data: "u:next:go" }]),
+            ...(update.target === null ? [] : [button(`Install ${update.target}`, "u:next:go", "success")]),
             ...update.releases.map((release) => ({
               text: `${release.version} (${release.level})`,
               callback_data: `u:${release.version}`,
@@ -67,7 +68,7 @@ export class TelegramUpdates {
         chatId,
         topicId,
         part,
-        last ? { inline_keyboard: [[{ text: `Install ${version}`, callback_data: `u:${version}:go` }]] } : undefined,
+        last ? { inline_keyboard: [[button(`Install ${version}`, `u:${version}:go`, "success")]] } : undefined,
       );
     }
   }

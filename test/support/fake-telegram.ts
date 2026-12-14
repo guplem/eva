@@ -78,6 +78,8 @@ export class FakeTelegram {
   /** Old group ids that became a supergroup, with the new id. */
   private readonly migrations = new Map<number, number>();
   private webhook = false;
+  /** The bot's settings and texts (part C of #1383): `getMe` shows the settings. */
+  readonly bot = new FakeBotSetup();
 
   constructor() {
     this.server = Bun.serve({
@@ -386,7 +388,7 @@ export class FakeTelegram {
           : { code: 400, description: "Bad Request: message to delete not found" };
       case "createForumTopic":
         if (this.noTopicChats.has(chatId)) return { code: 400, description: "Bad Request: the chat is not a forum" };
-        return checkTopicName(params["name"]);
+        return checkTopicName(params["name"]) ?? checkTopicColor(params["icon_color"]);
       case "editForumTopic":
         return this.checkThread(params) ?? (params["name"] === undefined ? null : checkTopicName(params["name"]));
       case "deleteForumTopic":
@@ -396,9 +398,9 @@ export class FakeTelegram {
           ? { code: 400, description: "Bad Request: MESSAGE_TOO_LONG" }
           : null;
       case "setMyCommands":
-        return checkCommands(params["commands"]);
+        return checkCommands(params["commands"]) ?? checkScope(params["scope"]);
       default:
-        return null;
+        return this.bot.check(method, params);
     }
   }
 
@@ -413,7 +415,10 @@ export class FakeTelegram {
   private checkEdit(params: Record<string, unknown>): Refusal | null {
     const stored = this.messages.get(messageKey(Number(params["chat_id"]), Number(params["message_id"])));
     if (stored === undefined) return { code: 400, description: "Bad Request: message to edit not found" };
-    const refused = checkText(params) ?? checkKeyboard(params["reply_markup"]);
+    const refused =
+      checkText(params) ??
+      checkKeyboard(params["reply_markup"]) ??
+      checkForceReplyEdit(stored.markup, params["reply_markup"]);
     if (refused !== null) return refused;
     if (stored.text === String(params["text"]) && stored.markup === markupOf(params["reply_markup"]))
       return {
@@ -476,9 +481,9 @@ export class FakeTelegram {
       case "sendDocument":
         return { message_id: this.nextMessageId++ };
       case "getMe":
-        return { id: 1, is_bot: true, username: "eva_test_bot" };
+        return { id: 1, is_bot: true, username: "eva_test_bot", ...this.bot.settings };
       default:
-        return true;
+        return this.bot.result(method, params);
     }
   }
 }
@@ -528,11 +533,15 @@ function checkText(params: Record<string, unknown>): Refusal | null {
 /** Each `callback_data` holds 1 to 64 bytes. */
 function checkKeyboard(markup: unknown): Refusal | null {
   if (typeof markup !== "object" || markup === null) return null;
+  const refused = checkForceReply(markup);
+  if (refused !== null) return refused;
   const rows = (markup as { inline_keyboard?: unknown }).inline_keyboard;
   if (!Array.isArray(rows)) return null;
   for (const row of rows as unknown[]) {
     if (!Array.isArray(row)) continue;
     for (const button of row as { callback_data?: unknown }[]) {
+      const shape = checkButton(button);
+      if (shape !== null) return shape;
       const data = button.callback_data;
       if (data === undefined) continue;
       const bytes = new TextEncoder().encode(textOf(data)).length;
@@ -660,4 +669,144 @@ async function readParams(request: Request): Promise<Record<string, unknown>> {
 /** A parameter as text: a JSON call sends strings and numbers, a multipart form only strings. */
 function textOf(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+// --- Bot setup, button styles, copy buttons, the reply box and topic colors (part C of #1383). ---
+
+/** The topic settings of `setMySettings` and `getMe` (Bot API 10.5); the other settings are not used. */
+const topicSettingNames = ["has_topics_enabled", "allows_users_to_create_topics", "has_topic_sidebar"] as const;
+const descriptionLimit = 512;
+const shortDescriptionLimit = 120;
+/** The field of each kind of inline button; exactly one of them makes the button's kind. */
+const buttonKinds = [
+  "url",
+  "callback_data",
+  "web_app",
+  "login_url",
+  "switch_inline_query",
+  "switch_inline_query_current_chat",
+  "switch_inline_query_chosen_chat",
+  "copy_text",
+  "callback_game",
+  "pay",
+  "disabled",
+];
+const buttonStyles = ["danger", "success", "primary"];
+const copyLimit = 256;
+const topicColors = [0x6fb9f0, 0xffd67e, 0xcb86db, 0x8eee98, 0xff93b2, 0xfb6f5f];
+const scopeTypes = [
+  "default",
+  "all_private_chats",
+  "all_group_chats",
+  "all_chat_administrators",
+  "chat",
+  "chat_administrators",
+  "chat_member",
+];
+
+/** The bot's own settings, texts and command menus, as `setMySettings` and the `setMy…` methods leave them. */
+export class FakeBotSetup {
+  /** A new bot: topics in the private chat are off until the owner or Eva turns them on. */
+  readonly settings: Record<(typeof topicSettingNames)[number], boolean> = {
+    has_topics_enabled: false,
+    allows_users_to_create_topics: true,
+    has_topic_sidebar: false,
+  };
+  description = "";
+  shortDescription = "";
+  /** The commands of each scope, by its JSON. */
+  readonly menus = new Map<string, unknown>();
+
+  check(method: string, params: Record<string, unknown>): Refusal | null {
+    switch (method) {
+      case "setMySettings":
+        for (const name of topicSettingNames)
+          if (params[name] !== undefined && typeof params[name] !== "boolean")
+            return { code: 400, description: `Bad Request: field "${name}" must be of type Boolean` };
+        return null;
+      case "setMyDescription":
+        return textOf(params["description"]).length > descriptionLimit
+          ? { code: 400, description: "Bad Request: BOT_DESCRIPTION_INVALID" }
+          : null;
+      case "setMyShortDescription":
+        return textOf(params["short_description"]).length > shortDescriptionLimit
+          ? { code: 400, description: "Bad Request: BOT_ABOUT_INVALID" }
+          : null;
+      default:
+        return null;
+    }
+  }
+
+  result(method: string, params: Record<string, unknown>): unknown {
+    switch (method) {
+      case "setMySettings":
+        for (const name of topicSettingNames) if (typeof params[name] === "boolean") this.settings[name] = params[name];
+        return true;
+      case "setMyDescription":
+        this.description = textOf(params["description"]);
+        return true;
+      case "getMyDescription":
+        return { description: this.description };
+      case "setMyShortDescription":
+        this.shortDescription = textOf(params["short_description"]);
+        return true;
+      case "getMyShortDescription":
+        return { short_description: this.shortDescription };
+      case "setMyCommands":
+        this.menus.set(JSON.stringify(params["scope"] ?? { type: "default" }), params["commands"]);
+        return true;
+      default:
+        return true;
+    }
+  }
+}
+
+/** A command scope (`BotCommandScope`): one of seven types; a chat scope names its chat. */
+function checkScope(scope: unknown): Refusal | null {
+  if (scope === undefined) return null;
+  const value = scope as { type?: unknown; chat_id?: unknown; user_id?: unknown };
+  if (!scopeTypes.includes(textOf(value.type))) return { code: 400, description: "Bad Request: unsupported scope" };
+  if (textOf(value.type).startsWith("chat") && value.chat_id === undefined)
+    return { code: 400, description: "Bad Request: chat_id not specified" };
+  return null;
+}
+
+/**
+ * An inline button: exactly one kind besides `text`, `icon_custom_emoji_id` and `style`; a style
+ * of three; a copy of 1 to 256 characters.
+ */
+function checkButton(button: Record<string, unknown>): Refusal | null {
+  const kinds = buttonKinds.filter((kind) => button[kind] !== undefined);
+  if (kinds.length !== 1) return { code: 400, description: "Bad Request: BUTTON_TYPE_INVALID" };
+  if (button["style"] !== undefined && !buttonStyles.includes(textOf(button["style"])))
+    return { code: 400, description: "Bad Request: BUTTON_STYLE_INVALID" };
+  const copy = button["copy_text"];
+  if (copy !== undefined) {
+    const length = Array.from(textOf((copy as { text?: unknown }).text)).length;
+    if (length < 1 || length > copyLimit) return { code: 400, description: "Bad Request: COPY_TEXT_INVALID" };
+  }
+  return null;
+}
+
+/** `force_reply` of an inline keyboard (Bot API 10.3) is a Boolean. */
+function checkForceReply(markup: object): Refusal | null {
+  const value = (markup as { force_reply?: unknown }).force_reply;
+  return value === undefined || typeof value === "boolean"
+    ? null
+    : { code: 400, description: 'Bad Request: field "force_reply" must be of type Boolean' };
+}
+
+/** An edit of an inline keyboard cannot change its `force_reply`. An edit with no keyboard removes it. */
+function checkForceReplyEdit(stored: string, markup: unknown): Refusal | null {
+  if (markup === undefined || stored === "") return null;
+  const before = (JSON.parse(stored) as { force_reply?: unknown }).force_reply === true;
+  const after = (markup as { force_reply?: unknown }).force_reply === true;
+  return before === after ? null : { code: 400, description: "Bad Request: REPLY_MARKUP_FORCE_REPLY_CHANGED" };
+}
+
+/** A topic color is one of six. */
+function checkTopicColor(color: unknown): Refusal | null {
+  return color === undefined || topicColors.includes(Number(color))
+    ? null
+    : { code: 400, description: "Bad Request: TOPIC_ICON_COLOR_INVALID" };
 }

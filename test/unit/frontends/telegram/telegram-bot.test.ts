@@ -2394,7 +2394,10 @@ describe("approvals and commands", () => {
     telegram.failNext("setMyCommands", 429, "Too Many Requests: retry after 60", 1, 60);
     await bot.registerCommands();
     expect(sleeps).toEqual([60_000]);
-    expect(telegram.callsTo("setMyCommands")).toHaveLength(2);
+    // The paired chat's menu goes again after the wait, then the menu for everyone.
+    expect(
+      telegram.callsTo("setMyCommands").map((call) => (call.params["scope"] as { type?: string } | undefined)?.type),
+    ).toEqual(["chat", "chat", undefined]);
   });
 });
 

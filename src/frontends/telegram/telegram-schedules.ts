@@ -3,6 +3,7 @@
  * firings, their answers and the file problems (lessons 70, 126).
  */
 import type { Eva } from "../../core/eva.ts";
+import { button } from "./telegram-buttons.ts";
 import type { ScheduleEvent } from "../../core/schedules/scheduler.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
 import { buttonsPerMessage, type TelegramFiles } from "./telegram-files.ts";
@@ -77,10 +78,7 @@ export class TelegramSchedules {
     if (step !== "yes") {
       await this.replace(chatId, topicId, messageId, `Remove ${schedule.name}? This cannot be undone.`, {
         inline_keyboard: [
-          [
-            { text: "Remove", callback_data: `s:${scheduleId}:yes` },
-            { text: "Keep", callback_data: `s:${scheduleId}:no` },
-          ],
+          [button("Remove", `s:${scheduleId}:yes`, "danger"), { text: "Keep", callback_data: `s:${scheduleId}:no` }],
         ],
       });
       return;
@@ -210,7 +208,7 @@ export class TelegramSchedules {
       }
     }
     try {
-      const topic = await api.call<{ message_thread_id: number }>("createForumTopic", { chat_id: chatId, name });
+      const topic = await this.options.sender.createTopic(chatId, name, "schedule");
       state.scheduleTopics[scheduleId] = topic.message_thread_id;
       this.options.saveState();
       return topic.message_thread_id;

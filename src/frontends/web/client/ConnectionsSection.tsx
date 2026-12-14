@@ -240,8 +240,9 @@ export function TelegramCard({ context }: { readonly context: SettingsContext })
         <li>Paste the token here and press Save.</li>
         <li>Send the pairing code below to your bot, so that it talks only to you.</li>
         <li>
-          Optional: give each chat its own topic. Open @BotFather&apos;s app, pick your bot and turn on topics. For a
-          group, the guide (?) gives the steps.
+          Eva turns on topics in the chat with your bot by herself, so each chat gets its own topic. If the chat shows
+          no topics, open @BotFather&apos;s app, pick your bot and turn on topics. For a group, the guide (?) gives the
+          steps.
         </li>
         <li>
           Optional: give your bot Eva's face. Save{" "}

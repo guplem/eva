@@ -4,6 +4,7 @@
  * a message outside every topic belongs to the main chat.
  */
 import { vaultUpgradeRequest } from "../../core/vault/upgrade-request.ts";
+import { button } from "./telegram-buttons.ts";
 import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
@@ -60,6 +61,8 @@ import {
 } from "./telegram-sender.ts";
 import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
 import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
+import { helpKeyboard, helpText, isHelpAction } from "./telegram-help.ts";
+import { registerMenus, setUpBot, type BotInfo } from "./telegram-setup.ts";
 import { pairedText, TelegramPairing } from "./telegram-pairing.ts";
 import { TelegramChats, topicName } from "./telegram-chats.ts";
 import { TelegramConflicts } from "./telegram-conflicts.ts";
@@ -318,6 +321,7 @@ export class TelegramBot {
         this.saveState();
       },
       describeError: (error) => this.describeError(error),
+      username: () => this.username,
       startTyping: (chatId, topicId, sessionId) => {
         this.startTyping(chatId, topicId, sessionId);
       },
@@ -352,8 +356,29 @@ export class TelegramBot {
   }
 
   async registerCommands(): Promise<void> {
-    // It runs once, before the first poll: a menu that gives up stays missing until the next start.
-    await this.sender.quietCall("setMyCommands", { commands }, sendPolicy);
+    // It runs at the start, before the first poll: a menu that gives up stays missing until the next start.
+    await registerMenus(this.sender, commands, this.allowedChatId);
+  }
+
+  /** Reads the bot from Telegram and sets it up, before the first poll (telegram-setup.ts). */
+  private async setUp(): Promise<void> {
+    const me = await this.readMe();
+    if (me === null) return;
+    try {
+      await setUpBot(me, {
+        sender: this.sender,
+        state: this.state,
+        saveState: () => {
+          this.saveState();
+        },
+        ...(this.options.logger === undefined ? {} : { logger: this.options.logger }),
+      });
+    } catch (error) {
+      // For example a full disk in saveState(): the bot works without its setup.
+      this.options.logger?.log("warn", "The Telegram bot setup failed; the bot works without it.", {
+        reason: String(error),
+      });
+    }
   }
 
   /** Polls until stop() is called. Telegram is the owner's only way in, so no error ends the loop. */
@@ -366,6 +391,7 @@ export class TelegramBot {
   private async runLoop(): Promise<void> {
     this.running = true;
     this.stopping = new AbortController();
+    await this.setUp();
     await this.registerCommands();
     // A webhook that another tool left on the bot blocks every poll. The updates that wait stay.
     await this.sender.quietCall("deleteWebhook", {}, sendPolicy);
@@ -401,12 +427,14 @@ export class TelegramBot {
   }
 
   /** One try, with no retry: until it works, a command for any bot name counts as Eva's, as before. */
-  private async readUsername(): Promise<void> {
+  private async readMe(): Promise<BotInfo | null> {
     try {
-      const me = await this.options.api.call<{ username?: string }>("getMe", {});
+      const me = await this.options.api.call<BotInfo>("getMe", {});
       this.username = me.username ?? null;
+      return me;
     } catch (error) {
       this.sender.logFailedCall("getMe", error);
+      return null;
     }
   }
 
@@ -427,7 +455,7 @@ export class TelegramBot {
     }
     if (this.isStopped()) return 0;
     this.poll.succeeded();
-    if (updates.length > 0 && this.username === null) await this.readUsername();
+    if (updates.length > 0 && this.username === null) await this.readMe();
     for (const update of updates) {
       // After a stop, such as when another machine became the hub, the new bot handles the rest.
       if (this.isStopped()) break;
@@ -870,7 +898,7 @@ export class TelegramBot {
             ? ""
             : `${String(running)} ${running === 1 ? "chat is" : "chats are"} running. A restart stops ${running === 1 ? "it" : "them"}. `;
         await this.send(chatId, topicId, `${warning}Restart Eva now?`, {
-          inline_keyboard: [[{ text: "Restart", callback_data: "r:now" }]],
+          inline_keyboard: [[button("Restart", "r:now", "danger")]],
         });
         return;
       }
@@ -878,11 +906,7 @@ export class TelegramBot {
         await this.projects.list(chatId, topicId, rest.join(" "));
         return;
       default:
-        await this.send(
-          chatId,
-          topicId,
-          commands.map((command) => `/${command.command}: ${command.description}`).join("\n"),
-        );
+        await this.send(chatId, topicId, helpText(commands), helpKeyboard());
     }
   }
 
@@ -933,7 +957,11 @@ export class TelegramBot {
     if (opened === null) return;
     // The person typed /new in another topic, and must learn where the new chat went.
     if (fromTopicId !== null && opened.topicId !== null)
-      await this.send(chatId, fromTopicId, `The new chat is in ${topicName(chatId, opened.topicId, "New chat")}.`);
+      await this.send(
+        chatId,
+        fromTopicId,
+        `The new chat is in ${topicName(chatId, opened.topicId, "New chat", this.username)}.`,
+      );
     if (firstMessage.length > 0) this.firstMessages.set(opened.sessionId, firstMessage);
     const question =
       firstMessage.length > 0
@@ -979,14 +1007,7 @@ export class TelegramBot {
   ): Promise<{ readonly topicId: number | null; readonly sessionId: string } | null> {
     let topicId: number | null = null;
     try {
-      const topic = await this.sender.callWithRetry<{ message_thread_id: number }>(
-        "createForumTopic",
-        {
-          chat_id: chatId,
-          name: "New chat",
-        },
-        noRepeatPolicy,
-      );
+      const topic = await this.sender.createTopic(chatId, "New chat", "assistant", noRepeatPolicy);
       topicId = topic.message_thread_id;
     } catch (error) {
       // Only a chat with no topics resets the main chat (lesson 61); any other refusal keeps it.
@@ -1187,6 +1208,9 @@ export class TelegramBot {
           const update = await this.options.eva.updateNow(version);
           return update === null ? "This Eva cannot update herself." : describeUpdate(update);
         });
+    } else if (kind === "h" && first !== undefined && isHelpAction(first)) {
+      // The same handler as the typed command, in the topic of the button.
+      await this.handleCommand(chatId, topicOf(query.message), first, [], "");
     } else if (kind === "v" && first === "upgrade") {
       await this.startVaultUpgrade(chatId);
     } else if (kind === "v" && first === "places") {
@@ -1613,7 +1637,9 @@ export class TelegramBot {
     this.allowedChatId = chatId;
     this.allowedUserId = userId;
     this.options.onPaired(chatId, userId);
-    await this.send(chatId, null, pairedText);
+    await this.send(chatId, null, pairedText, helpKeyboard());
+    // Apart from the poll loop: a 429 on the menu must not hold the first messages.
+    void this.registerCommands();
     for (const problem of this.options.eva.status().problemDetails) {
       if (problem.hidden) continue;
       await this.sendAlert({ key: problem.key, level: problem.level, message: problem.message, at: problem.since });
@@ -1641,6 +1667,7 @@ export class TelegramBot {
     this.allowedChatId = to;
     this.options.onPaired(to, this.allowedUserId);
     if (moveChat(this.state, from, to)) this.saveState();
+    void this.registerCommands();
     this.options.logger?.log("info", "The paired Telegram group became a supergroup; Eva follows it.");
   }
 }

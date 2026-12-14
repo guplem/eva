@@ -275,6 +275,25 @@ export class FakeTelegram {
     });
   }
 
+  // Live previews, the Stop button and the received sign (#1383, part A).
+
+  /** The person taps Stop on a live preview: Telegram sends MessageGenerationStopped. */
+  tapStop(chatId: number, draftId: number, topicId?: number): void {
+    this.updates.push({
+      update_id: this.nextUpdateId++,
+      stopped_message_generation: {
+        chat: { id: chatId, type: "private" },
+        draft_id: draftId,
+        ...(topicId === undefined ? {} : { message_thread_id: topicId }),
+      },
+    });
+  }
+
+  /** The draft calls, in order. */
+  drafts(): RecordedCall[] {
+    return this.callsTo("sendMessageDraft");
+  }
+
   /** The next `times` calls of a method fail; a 429 can carry Telegram's `retry_after`. */
   failNext(
     method: string,
@@ -368,6 +387,12 @@ export class FakeTelegram {
       if (typeof value === "string" && lonePattern.test(value))
         return { code: 400, description: "Bad Request: strings must be encoded in UTF-8" };
     switch (method) {
+      case "sendMessageDraft":
+        return this.checkThread(params) ?? checkDraft(params);
+      case "setMessageReaction":
+        return this.messages.has(messageKey(chatId, Number(params["message_id"])))
+          ? checkReaction(params["reaction"])
+          : { code: 400, description: "Bad Request: message to react not found" };
       case "getUpdates":
         return this.webhook
           ? {
@@ -475,7 +500,15 @@ export class FakeTelegram {
       case "getUpdates": {
         const offset = Number(params["offset"] ?? 0);
         while (this.updates.length > 0 && Number(this.updates[0]?.["update_id"]) < offset) this.updates.shift();
-        return this.updates.filter((update) => Number(update["update_id"]) >= offset);
+        // Telegram sends only the kinds of update that the bot asked for.
+        const allowed = params["allowed_updates"];
+        return this.updates.filter(
+          (update) =>
+            Number(update["update_id"]) >= offset &&
+            (!Array.isArray(allowed) ||
+              allowed.length === 0 ||
+              Object.keys(update).some((key) => key !== "update_id" && allowed.includes(key))),
+        );
       }
       case "deleteWebhook":
         this.webhook = false;
@@ -568,6 +601,45 @@ function checkText(params: Record<string, unknown>): Refusal | null {
   }
   if (text.trim().length === 0) return { code: 400, description: "Bad Request: message text is empty" };
   if (text.length > textLimit) return { code: 400, description: "Bad Request: message is too long" };
+  return null;
+}
+
+// Live previews and the received sign (#1383, part A), as the Bot API documents them.
+
+/** The emoji that a bot may react with (ReactionTypeEmoji). */
+const reactionEmoji = new Set(
+  "❤ 👍 👎 🔥 🥰 👏 😁 🤔 🤯 😱 🤬 😢 🎉 🤩 🤮 💩 🙏 👌 🕊 🤡 🥱 🥴 😍 🐳 ❤‍🔥 🌚 🌭 💯 🤣 ⚡ 🍌 🏆 💔 🤨 😐 🍓 🍾 💋 🖕 😈 😴 😭 🤓 👻 👨‍💻 👀 🎃 🙈 😇 😨 🤝 ✍ 🤗 🫡 🎅 🎄 ☃ 💅 🤪 🗿 🆒 💘 🙉 🦄 😘 💊 🙊 😎 👾 🤷‍♂ 🤷 🤷‍♀ 😡".split(
+    " ",
+  ),
+);
+
+/**
+ * sendMessageDraft: a private chat only (a positive id), a draft_id that is not 0, and a text of
+ * 0 to 4096 characters after parsing. An empty text shows "Thinking...".
+ */
+function checkDraft(params: Record<string, unknown>): Refusal | null {
+  if (Number(params["chat_id"]) <= 0) return { code: 400, description: "Bad Request: chat not found" };
+  const draftId = params["draft_id"];
+  if (typeof draftId !== "number" || !Number.isInteger(draftId) || draftId === 0)
+    return { code: 400, description: "Bad Request: draft_id must be non-zero" };
+  const raw = textOf(params["text"]);
+  let text = raw;
+  if (params["parse_mode"] === "HTML") {
+    const parsed = parseTelegramHtml(raw);
+    if (!parsed.ok) return { code: 400, description: `Bad Request: can't parse entities: ${parsed.reason}` };
+    text = parsed.text;
+  }
+  if (text.length > textLimit) return { code: 400, description: "Bad Request: message is too long" };
+  return null;
+}
+
+/** A bot sets at most one reaction, from the allowed emoji. */
+function checkReaction(reaction: unknown): Refusal | null {
+  if (!Array.isArray(reaction) || reaction.length > 1)
+    return { code: 400, description: "Bad Request: REACTIONS_TOO_MANY" };
+  for (const entry of reaction as { type?: unknown; emoji?: unknown }[])
+    if (entry.type !== "emoji" || !reactionEmoji.has(textOf(entry.emoji)))
+      return { code: 400, description: "Bad Request: REACTION_INVALID" };
   return null;
 }
 

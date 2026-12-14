@@ -76,6 +76,8 @@ import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
 import { TelegramApprovals } from "./telegram-approvals.ts";
 import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
+import { TelegramDrafts } from "./telegram-drafts.ts";
+import { TelegramReactions } from "./telegram-reactions.ts";
 
 export interface TelegramBotOptions {
   readonly api: TelegramApi;
@@ -174,6 +176,9 @@ export class TelegramBot {
   /** The blocks of such a turn after its topic opened, for a turn end with no recorded answer. */
   private readonly pendingText: Map<string, string[]>;
   private readonly typingTimers = new Map<string, ReturnType<typeof setInterval>>();
+  /** The live preview of each running turn in a private chat; "typing" where it cannot show. */
+  private readonly drafts: TelegramDrafts;
+  private readonly reactions: TelegramReactions;
   /** Where each running turn shows "typing", so it comes back after a pause for a request. */
   private readonly typingPlaces: Map<string, { readonly chatId: number; readonly topicId: number | null }>;
   private readonly unsubscribe: () => void;
@@ -242,6 +247,19 @@ export class TelegramBot {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     this.typingPlaces = new Map();
+    this.drafts = new TelegramDrafts({
+      api: options.api,
+      clock: options.clock ?? systemClock,
+      // A real wait, not the retry wait: a test that skips the retry waits would spin the draft loop.
+      sleep: (ms) => sleepUntilAborted(ms, this.stopping.signal),
+      enabled: () => options.classicMessages?.() !== true,
+      fallBack: (sessionId) => {
+        this.resumeTyping(sessionId);
+      },
+      refreshMs: options.typingIntervalMs ?? 4_000,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.reactions = new TelegramReactions(options.api, options.logger);
     this.stoppedSessions = new Set();
     this.outbox = new Map();
     this.answers = new Map();
@@ -314,8 +332,9 @@ export class TelegramBot {
       stopTyping: (sessionId) => {
         this.stopTyping(sessionId);
       },
+      // A scheduled run can end quiet, so its preview shows no text (#687).
       startTyping: (chatId, topicId, sessionId) => {
-        this.startTyping(chatId, topicId, sessionId);
+        this.startTyping(chatId, topicId, sessionId, true);
       },
     });
     this.chats = new TelegramChats({
@@ -451,7 +470,7 @@ export class TelegramBot {
       updates = await this.options.api.call<TelegramUpdate[]>("getUpdates", {
         offset: this.state.offset,
         timeout: this.options.pollTimeoutSeconds ?? 30,
-        allowed_updates: ["message", "edited_message", "callback_query"],
+        allowed_updates: ["message", "edited_message", "callback_query", "stopped_message_generation"],
       });
     } catch (error) {
       // A long poll can answer after a stop: a stopped bot reports no problem.
@@ -541,6 +560,7 @@ export class TelegramBot {
     this.detachDeviceApprover();
     for (const timer of this.typingTimers.values()) clearInterval(timer);
     this.typingTimers.clear();
+    this.drafts.stop();
     // The loop can wait for a long poll or a slow send. A restart must not wait for it.
     await within(this.loop ?? Promise.resolve(), stopWaitMs);
     try {
@@ -571,6 +591,10 @@ export class TelegramBot {
   }
 
   private async handle(update: TelegramUpdate): Promise<void> {
+    if (update.stopped_message_generation !== undefined) {
+      await this.stopTapped(update.stopped_message_generation);
+      return;
+    }
     if (update.callback_query !== undefined) {
       await this.handleButton(update.callback_query);
       return;
@@ -616,6 +640,7 @@ export class TelegramBot {
     const failed = (error: unknown): Promise<void> => this.failedUpdate(update, error);
     if (message.voice !== undefined) {
       const voice = message.voice;
+      this.markReceived(chatId, topicId, message);
       void this.inbox.add(key, () => this.forwardVoice(chatId, topicId, voice, context), failed);
       return;
     }
@@ -631,6 +656,7 @@ export class TelegramBot {
         message.media_group_id === undefined
           ? Promise.resolve([message])
           : this.albums.add(`${String(chatId)}:${message.media_group_id}`, message);
+      this.markReceived(chatId, topicId, message);
       if (album !== null) void this.inbox.add(key, async () => this.forwardFiles(chatId, topicId, await album), failed);
       return;
     }
@@ -646,10 +672,32 @@ export class TelegramBot {
     }
     const repliedTo = message.reply_to_message?.message_id;
     if (repliedTo !== undefined && (await this.questions.reply(chatId, repliedTo, text))) return;
+    this.markReceived(chatId, topicId, message);
     // A text waits only behind a slow message of its topic; otherwise the loop handles it at once, as before.
     const idle = this.inbox.isIdle(key);
     const done = this.inbox.add(key, () => this.deliverText(chatId, topicId, text, context), failed);
     if (idle) await done;
+  }
+
+  /** A message that waits behind a running turn gets a sign, so the person knows that Eva has it (#1383). */
+  private markReceived(chatId: number, topicId: number | null, message: TelegramMessage): void {
+    const sessionId = this.state.topics[keyOf(chatId, topicId)]?.sessionId;
+    if (sessionId === undefined || message.message_id === undefined) return;
+    // A message that answers a question or meets a card does not wait in line.
+    if (!this.options.eva.sessions.isBusy(sessionId) || this.waitingRequest(chatId, topicId) !== null) return;
+    this.reactions.received(chatId, message.message_id);
+  }
+
+  /** The Stop button of a live preview works as /stop in its topic. A draft of an ended turn stops nothing. */
+  private async stopTapped(stopped: NonNullable<TelegramUpdate["stopped_message_generation"]>): Promise<void> {
+    const chatId = stopped.chat.id;
+    if (chatId !== this.allowedChatId) return;
+    const topicId = stopped.message_thread_id ?? null;
+    const sessionId = this.drafts.sessionOfStop(chatId, topicId, stopped.draft_id);
+    if (sessionId === null) return;
+    // Telegram shows no more drafts after the tap.
+    this.drafts.end(sessionId);
+    await this.stopWork(chatId, topicId);
   }
 
   /** A failure apart from the poll loop still reaches the phone as a sentence. */
@@ -1278,9 +1326,14 @@ export class TelegramBot {
   }
 
   private async onEvent(event: SessionEvent): Promise<void> {
-    // Telegram sends finished blocks only. A growing message would hit the edit limits and show
-    // half-written Markdown. A piece must also never release a held block (issue 117).
+    this.drafts.observe(event);
+    // The messages hold finished blocks only: a growing message would hit the edit limits. The
+    // live preview shows the pieces. A piece must never release a held block (issue 117).
     if (event.kind === "text_delta") return;
+    if (event.kind === "turn_finished" || event.kind === "turn_failed") this.drafts.end(event.sessionId);
+    // A draft call that still runs would show its preview over the answer or the card.
+    if (event.kind === "turn_finished" || event.kind === "turn_failed" || event.kind === "approval_needed")
+      void this.inOrder(event.sessionId, () => this.drafts.settled(event.sessionId));
     // Only the web app shows unread and archived chats, fork names, pinned pages and a model header. A mark can come during a turn, and
     // must not release a held block.
     if (
@@ -1356,7 +1409,10 @@ export class TelegramBot {
     if (held !== undefined) {
       this.heldBlocks.delete(event.sessionId);
       const quiet = event.kind !== "turn_finished" && event.kind !== "turn_failed";
-      void this.inOrder(event.sessionId, () => this.sendBlock(target.chatId, target.topicId, held, quiet));
+      void this.inOrder(event.sessionId, async () => {
+        await this.sendBlock(target.chatId, target.topicId, held, quiet);
+        this.drafts.sent(event.sessionId);
+      });
     }
     switch (event.kind) {
       case "text":
@@ -1582,10 +1638,13 @@ export class TelegramBot {
     return this.sender.send(chatId, topicId, text, replyMarkup);
   }
 
-  private startTyping(chatId: number, topicId: number | null, sessionId: string): void {
+  /** Shows that Eva works: the live preview in a private chat, else "typing". */
+  private startTyping(chatId: number, topicId: number | null, sessionId: string, thinkingOnly = false): void {
     this.typingPlaces.set(sessionId, { chatId, topicId });
     // While a request or a question waits, Eva waits for the person: "typing" would say she works.
     if (this.typingTimers.has(sessionId) || this.waitsForPerson(sessionId)) return;
+    // A draft shows that Eva works by itself, so the chat gets no "typing" next to it.
+    if (this.drafts.start(sessionId, chatId, topicId, thinkingOnly)) return;
     const typing = (): void => {
       void this.options.api
         .call("sendChatAction", { chat_id: chatId, action: "typing", ...threadOf(topicId) })
@@ -1597,10 +1656,12 @@ export class TelegramBot {
 
   private stopTyping(sessionId: string): void {
     this.pauseTyping(sessionId);
+    this.drafts.end(sessionId);
     this.typingPlaces.delete(sessionId);
   }
 
   private pauseTyping(sessionId: string): void {
+    this.drafts.pause(sessionId);
     const timer = this.typingTimers.get(sessionId);
     if (timer !== undefined) clearInterval(timer);
     this.typingTimers.delete(sessionId);

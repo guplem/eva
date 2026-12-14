@@ -68,6 +68,8 @@ export class FakeTelegram {
   private readonly errors = new Map<string, ScriptedError>();
   /** A slow connection: each sendMessage answers after this wait, so the order of the sends shows. */
   sendDelayMs = 0;
+  /** A slow method: each call of it answers after this wait. */
+  readonly delaysMs = new Map<string, number>();
   private nextUpdateId = 1;
   private nextMessageId = 100;
   private nextTopicId = 500;
@@ -101,6 +103,8 @@ export class FakeTelegram {
         const call: RecordedCall = { method, params };
         this.calls.push(call);
         if (method === "sendMessage" && this.sendDelayMs > 0) await Bun.sleep(this.sendDelayMs);
+        const delayMs = this.delaysMs.get(method);
+        if (delayMs !== undefined) await Bun.sleep(delayMs);
         const error = this.errors.get(method);
         if (error !== undefined && error.remaining > 0) {
           error.remaining -= 1;

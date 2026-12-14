@@ -384,11 +384,26 @@ export class TelegramBot {
   }
 
   async registerCommands(): Promise<void> {
-    // It runs at the start, before the first poll: a menu that gives up stays missing until the next start.
+    // It runs once at the start: a menu that gives up stays missing until the next start.
     await registerMenus(this.sender, commands, this.allowedChatId);
   }
 
-  /** Reads the bot from Telegram and sets it up, before the first poll (telegram-setup.ts). */
+  /**
+   * Reads the bot from Telegram, sets it up (telegram-setup.ts) and sends its menu. It runs apart
+   * from the poll loop, as pair() does: these calls can wait minutes for a 429, and the first
+   * messages must not wait for them.
+   */
+  private async setUpApart(): Promise<void> {
+    try {
+      await this.setUp();
+      await this.registerCommands();
+    } catch (error) {
+      this.options.logger?.log("warn", "The Telegram bot setup failed; the bot works without it.", {
+        reason: String(error),
+      });
+    }
+  }
+
   private async setUp(): Promise<void> {
     const me = await this.readMe();
     if (me === null) return;
@@ -419,8 +434,7 @@ export class TelegramBot {
   private async runLoop(): Promise<void> {
     this.running = true;
     this.stopping = new AbortController();
-    await this.setUp();
-    await this.registerCommands();
+    void this.setUpApart();
     // A webhook that another tool left on the bot blocks every poll. The updates that wait stay.
     await this.sender.quietCall("deleteWebhook", {}, sendPolicy);
     while (this.isRunning()) {

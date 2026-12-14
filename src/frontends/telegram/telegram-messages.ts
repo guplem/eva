@@ -66,6 +66,12 @@ export interface TelegramUpdate {
     readonly data?: string;
     readonly message?: TelegramMessage;
   };
+  /** The person tapped Stop on a live preview (MessageGenerationStopped, #1383). */
+  readonly stopped_message_generation?: {
+    readonly chat: TelegramChat;
+    readonly message_thread_id?: number;
+    readonly draft_id: number;
+  };
 }
 
 /**

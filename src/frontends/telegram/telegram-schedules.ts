@@ -47,6 +47,11 @@ export class TelegramSchedules {
     return this.running.get(keyOf(chatId, topicId)) ?? null;
   }
 
+  /** A run's chat ended or went. A quiet run sends no answer, so only its turn end or its delete ends the entry. */
+  forget(sessionId: string): void {
+    for (const [place, running] of this.running) if (running === sessionId) this.running.delete(place);
+  }
+
   /** /schedules: every schedule with its next run, a remove button each, and the file's problems. */
   async list(chatId: number, topicId: number | null): Promise<void> {
     const listing = this.listing();

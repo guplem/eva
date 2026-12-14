@@ -354,6 +354,9 @@ export class TelegramBot {
         this.lateTopics.delete(sessionId);
         this.heldBlocks.delete(sessionId);
         this.answers.delete(sessionId);
+        this.stoppedSessions.delete(sessionId);
+        this.firstMessages.delete(sessionId);
+        this.schedules.forget(sessionId);
       },
       dispatch: (event, waitedAnswer) => this.dispatch(event, waitedAnswer),
     });
@@ -1076,6 +1079,9 @@ export class TelegramBot {
       source: "telegram",
       ...(topicId === null ? {} : { telegramTopicId: topicId }),
     });
+    // A new picker in the main chat replaces the old one, whose words can no longer go.
+    const replaced = this.state.topics[keyOf(chatId, topicId)];
+    if (replaced !== undefined) this.firstMessages.delete(replaced.sessionId);
     this.state.topics[keyOf(chatId, topicId)] = {
       sessionId: session.id,
       openedByEva: topicId !== null,
@@ -1395,6 +1401,9 @@ export class TelegramBot {
         this.stopTyping(event.sessionId);
         // Never sent, so its warning key stays free for a chat in Telegram.
         this.takeUsageLines(event.sessionId);
+        this.stoppedSessions.delete(event.sessionId);
+        this.answers.delete(event.sessionId);
+        this.schedules.forget(event.sessionId);
       }
       // Every attached front end shows an approval, also for a chat that lives elsewhere.
       if (event.kind === "approval_needed" && this.allowedChatId !== null) {

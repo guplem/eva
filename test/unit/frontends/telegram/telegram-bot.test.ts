@@ -14,7 +14,7 @@ import { EvaError } from "../../../../src/shared/errors.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
 import { fakeGh } from "../../../support/fake-gh.ts";
 import type { EngineEventPayload } from "../../../../src/shared/events.ts";
-import { FakeTelegram } from "../../../support/fake-telegram.ts";
+import { FakeTelegram, parseTelegramHtml } from "../../../support/fake-telegram.ts";
 import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";
 import { testVaultKeyText } from "../../../support/vault-key.ts";
 
@@ -94,6 +94,8 @@ function createBot(allowedChatId: number | null = owner, extra: Partial<Telegram
     pairingCode: "PAIR-1234",
     onPaired: (chatId) => paired.push(chatId),
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     typingIntervalMs: 20,
     clock: { now: () => clock },
     sleep: (ms) => {
@@ -1516,9 +1518,21 @@ describe("usage limits (issue #67)", () => {
     };
   }
 
+  /** The usage line holds its time in a tag (#1383): the texts as the phone shows them. */
+  function shownOf(params: Record<string, unknown>): string {
+    const text = String(params["text"]);
+    if (params["parse_mode"] !== "HTML") return text;
+    const parsed = parseTelegramHtml(text);
+    return parsed.ok ? parsed.text : text;
+  }
+
+  function shownTexts(): string[] {
+    return telegram.callsTo("sendMessage").map((call) => shownOf(call.params));
+  }
+
   function sentMessages(): { text: string; quiet: boolean }[] {
     return telegram.callsTo("sendMessage").map((call) => ({
-      text: String(call.params["text"]),
+      text: shownOf(call.params),
       quiet: call.params["disable_notification"] === true,
     }));
   }
@@ -1529,7 +1543,7 @@ describe("usage limits (issue #67)", () => {
     const bot = createBot();
     const line = "You used 86% of your 5-hour usage limit. It resets at 9:00 PM.";
     telegram.sendText(owner, "first");
-    await settle(bot, () => telegram.sentTexts().includes(line));
+    await settle(bot, () => shownTexts().includes(line));
     const sent = sentMessages();
     expect(sent.find((message) => message.text === "ok")?.quiet).toBe(false);
     expect(sent.find((message) => message.text === line)?.quiet).toBe(true);
@@ -1544,9 +1558,7 @@ describe("usage limits (issue #67)", () => {
     const web = eva.createAssistantSession({ source: "web" });
     await eva.sessions.send(web.id, "from the web");
     telegram.sendText(owner, "first");
-    await settle(bot, () =>
-      telegram.sentTexts().includes("You used 86% of your 5-hour usage limit. It resets at 12:00."),
-    );
+    await settle(bot, () => shownTexts().includes("You used 86% of your 5-hour usage limit. It resets at 12:00."));
   });
 
   test("two windows in one turn give two lines", async () => {
@@ -1560,8 +1572,8 @@ describe("usage limits (issue #67)", () => {
     });
     const bot = createBot();
     telegram.sendText(owner, "first");
-    await settle(bot, () => telegram.sentTexts().some((text) => text.includes("weekly usage limit")));
-    expect(telegram.sentTexts()).toContain("You used 86% of your 5-hour usage limit. It resets at 12:00.");
+    await settle(bot, () => shownTexts().some((text) => text.includes("weekly usage limit")));
+    expect(shownTexts()).toContain("You used 86% of your 5-hour usage limit. It resets at 12:00.");
   });
 
   test("a warning shows once for each 10% step, and a refusal always shows before the failure", async () => {
@@ -1575,14 +1587,12 @@ describe("usage limits (issue #67)", () => {
     const bot = createBot();
     for (const [index, message] of ["first", "second", "more"].entries()) {
       telegram.sendText(owner, message);
-      await settle(bot, () => telegram.sentTexts().filter((text) => text === "ok").length === index + 1);
+      await settle(bot, () => shownTexts().filter((text) => text === "ok").length === index + 1);
     }
     telegram.sendText(owner, "refuse");
-    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("The turn failed")));
-    await settle(bot, () =>
-      telegram.sentTexts().includes("You used 95% of your 5-hour usage limit. It resets at 12:00."),
-    );
-    const texts = telegram.sentTexts();
+    await settle(bot, () => shownTexts().some((text) => text.startsWith("The turn failed")));
+    await settle(bot, () => shownTexts().includes("You used 95% of your 5-hour usage limit. It resets at 12:00."));
+    const texts = shownTexts();
     expect(texts.filter((text) => text.startsWith("You used 86%"))).toHaveLength(1);
     expect(texts.indexOf("You reached your 5-hour usage limit. It resets at 12:00.")).toBeLessThan(
       texts.findIndex((text) => text.startsWith("The turn failed")),

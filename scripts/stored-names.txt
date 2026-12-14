@@ -169,6 +169,7 @@ machine config.json taskApp.command
 machine config.json telegram
 machine config.json telegram.allowedChatId
 machine config.json telegram.allowedUserId
+machine config.json telegram.classicMessages
 machine config.json telegram.setupDismissed
 machine config.json timeZone
 machine config.json trust
@@ -639,6 +640,7 @@ vault .eva/settings/settings.json readAloud.scope=turn
 vault .eva/settings/settings.json readAloud.speed
 vault .eva/settings/settings.json sync.pullIntervalMinutes
 vault .eva/settings/settings.json sync.sweepSeconds
+vault .eva/settings/settings.json telegram.classicMessages
 vault .eva/settings/settings.json timeZone
 vault .eva/settings/settings.json units
 vault .eva/settings/settings.json units=imperial

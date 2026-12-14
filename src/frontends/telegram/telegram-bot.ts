@@ -24,6 +24,7 @@ import { chatKind } from "../../shared/chat-kind.ts";
 import type { SessionEvent } from "../../shared/events.ts";
 import { reportText } from "../../shared/project-report.ts";
 import { describeUsageLimit } from "../../shared/usage-limit.ts";
+import { usageLimitHtml } from "./telegram-times.ts";
 import { type Clock, systemClock } from "../../shared/clock.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { TelegramApi } from "./telegram-api.ts";
@@ -98,6 +99,8 @@ export interface TelegramBotOptions {
   readonly clock?: Clock;
   /** Waits before a retry. It must return early when the signal aborts, so a stop never waits. */
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** True: answers go as classic messages, with no live preview (the setting `telegram.classicMessages`). Default: false. */
+  readonly classicMessages?: () => boolean;
 }
 
 /** What the running turn of a chat already sent. */
@@ -114,6 +117,8 @@ interface AnswerState {
 interface UsageLine {
   readonly key: string | null;
   readonly text: string;
+  /** The same line as HTML, with the reset time in the phone's time zone. */
+  readonly html: string;
 }
 
 /** The longest wait of a stop for the poll loop, and then for the confirm of the offset. */
@@ -225,6 +230,7 @@ export class TelegramBot {
       api: watchedApi(options.api, this.chatWatch()),
       sleep: (ms) => this.sleep(ms),
       topicGone: (chatId, topicId) => this.goneTopics.forget(chatId, topicId),
+      ...(options.classicMessages === undefined ? {} : { classicMessages: options.classicMessages }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     this.poll = new PollHealth({
@@ -1462,13 +1468,11 @@ export class TelegramBot {
     if (key !== null && (this.shownUsageWarnings.has(key) || held.some((line) => line.key === key))) return;
     // A server clock is often UTC, so the reset time uses the person's time zone setting.
     const timeZone = this.options.eva.publicSettings().config.timeZone ?? undefined;
-    const text = describeUsageLimit(
-      event,
-      (this.options.clock ?? systemClock).now(),
-      timeZone,
-      this.options.eva.displayFormat().clock,
-    );
-    this.usageLines.set(event.sessionId, [...held, { key, text }]);
+    const now = (this.options.clock ?? systemClock).now();
+    const clock = this.options.eva.displayFormat().clock;
+    const text = describeUsageLimit(event, now, timeZone, clock);
+    const html = usageLimitHtml(event, now, timeZone, clock);
+    this.usageLines.set(event.sessionId, [...held, { key, text, html }]);
   }
 
   /** Taken at the turn-end event, so a slow send never picks up a line of the next turn. */
@@ -1485,7 +1489,7 @@ export class TelegramBot {
   private async sendUsageLines(lines: readonly UsageLine[], chatId: number, topicId: number | null): Promise<void> {
     for (const line of lines) {
       if (line.key !== null && this.shownUsageWarnings.has(line.key)) continue;
-      const sent = await this.sender.send(chatId, topicId, line.text, undefined, true);
+      const sent = await this.sender.sendHtml(chatId, topicId, line.html, line.text, true);
       if (sent !== null && line.key !== null) this.shownUsageWarnings.add(line.key);
     }
   }

@@ -91,6 +91,8 @@ export function createBot(allowedChatId: number = owner, extra: Partial<Telegram
     pairingCode: "PAIR-1234",
     onPaired: () => undefined,
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     typingIntervalMs: 20,
     clock: { now: () => clock },
     sleep: () => Promise.resolve(),

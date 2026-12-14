@@ -19,6 +19,8 @@ beforeEach(() => {
       sleeps.push(ms);
       return Promise.resolve();
     },
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     topicGone: (chatId, topicId) => {
       gone.push({ chatId, topicId });
       return gone.length === 1 ? "The topic is gone." : null;

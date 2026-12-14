@@ -79,7 +79,7 @@ test("a saved token starts the bot at once, and the card shows the pairing code 
 test("a removed token stops the bot and forgets the chat, so a new token gives a new pairing code", async () => {
   saveConfig(paths, {
     ...defaultConfig,
-    telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false },
+    telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false, classicMessages: false },
   });
   startHub();
   await eva.saveSecret("telegramBotToken", telegram.token);

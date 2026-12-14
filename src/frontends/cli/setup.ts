@@ -360,8 +360,14 @@ export async function runSetup(given: SetupOptions): Promise<{ changedAfterStart
       "telegramChatId",
       `Telegram chat id that may talk to Eva (Enter to pair with a code instead) [${current === null ? "none" : String(current)}]: `,
     );
-    if (/^-?\d+$/.test(chatId)) saveSetting({ telegram: { allowedChatId: Number(chatId) } });
-    else if (chatId !== "") {
+    // A group id saves no person, so any member of the group could act. The pairing code keeps the
+    // person who sent it, so a group pairs only that way.
+    if (/^\d+$/.test(chatId)) saveSetting({ telegram: { allowedChatId: Number(chatId) } });
+    else if (/^-\d+$/.test(chatId)) {
+      const problem = "This is a group chat id. To pair a group, send the pairing code in the group.";
+      if (!options.interactive) throw new EvaError("config_invalid", problem);
+      options.write(`${problem} The code is in \`eva status\`.`);
+    } else if (chatId !== "") {
       const problem = "A Telegram chat id is a whole number.";
       if (!options.interactive) throw new EvaError("config_invalid", problem);
       options.write(`${problem} Pair the chat with the code from \`eva status\` instead.`);

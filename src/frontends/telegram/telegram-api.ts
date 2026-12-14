@@ -10,14 +10,23 @@ export class TelegramError extends Error {
   readonly description: string;
   /** With a 429: the seconds that Telegram asks the bot to wait. */
   readonly retryAfterSeconds: number | null;
+  /** The new id of a group that became a supergroup: a call to the old id fails with it. */
+  readonly migrateToChatId: number | null;
 
-  constructor(method: string, code: number, description: string, retryAfterSeconds: number | null = null) {
+  constructor(
+    method: string,
+    code: number,
+    description: string,
+    retryAfterSeconds: number | null = null,
+    migrateToChatId: number | null = null,
+  ) {
     super(`Telegram ${method} failed (${String(code)}): ${description}`);
     this.name = "TelegramError";
     this.method = method;
     this.code = code;
     this.description = description;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.migrateToChatId = migrateToChatId;
   }
 }
 
@@ -52,7 +61,7 @@ interface TelegramResponse<Result> {
   readonly result?: Result;
   readonly error_code?: number;
   readonly description?: string;
-  readonly parameters?: { readonly retry_after?: number };
+  readonly parameters?: { readonly retry_after?: number; readonly migrate_to_chat_id?: number };
 }
 
 export class HttpTelegramApi implements TelegramApi {
@@ -128,6 +137,7 @@ export class HttpTelegramApi implements TelegramApi {
         body.error_code ?? response.status,
         body.description ?? "no description",
         body.parameters?.retry_after ?? null,
+        body.parameters?.migrate_to_chat_id ?? null,
       );
     }
     return body.result;

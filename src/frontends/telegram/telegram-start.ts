@@ -12,6 +12,7 @@ import { writeFileAtomic } from "../../shared/files.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { HttpTelegramApi, type TelegramApi } from "./telegram-api.ts";
 import { TelegramBot } from "./telegram-bot.ts";
+import { botIdOf } from "./telegram-state.ts";
 
 export interface TelegramStartOptions {
   readonly paths: HomePaths;
@@ -41,6 +42,7 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     statePath: paths.telegramState,
     allowedChatId: config.telegram.allowedChatId,
     allowedUserId: config.telegram.allowedUserId,
+    botId: botIdOf(token),
     pairingCode,
     onPaired: (chatId, userId) => {
       changeSettings(paths, { telegram: { allowedChatId: chatId, allowedUserId: userId } });
@@ -51,7 +53,10 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     // Eva checks the model at each note, so a model chosen in Settings works with no restart.
     transcribe: options.eva.transcribe,
   });
-  void bot.run();
+  // The loop catches its own errors, so a rejection here is a bug: the phone is cut off, and only the page can say so.
+  bot.run().catch((error: unknown) => {
+    reportStartFailure(options.eva, options.logger, error);
+  });
   return bot;
 }
 
@@ -59,36 +64,88 @@ interface StoppableBot {
   stop(): Promise<void>;
 }
 
-/** Keeps a bot running while this machine is the hub, and none while it is a satellite. */
-export class HubTelegram {
-  private readonly start: () => StoppableBot | null;
-  private bot: StoppableBot | null;
-  private readonly unsubscribe: () => void;
+/** The open problem when the bot did not start: the Telegram card on the web page would say that Eva uses it. */
+const startProblemKey = "telegram_start";
 
-  constructor(eva: Eva, start: () => StoppableBot | null) {
+/** Logs a failed start or a failed poll loop, and tells the web page. The next good start clears it. */
+function reportStartFailure(eva: Eva, logger: Logger | undefined, error: unknown): void {
+  const reason = eva.redact(error instanceof Error ? error.message : String(error));
+  logger?.log("error", "The Telegram bot did not start.", { reason });
+  eva.reportProblem(startProblemKey, {
+    level: "error",
+    message: `Eva could not start the Telegram bot: ${reason}`,
+    resolvedMessage: "The Telegram bot runs again.",
+  });
+}
+
+/**
+ * Keeps a bot running while this machine is the hub and a token is saved, and none otherwise.
+ * A saved, changed or removed token restarts or stops the bot, with no restart of Eva.
+ */
+export class HubTelegram {
+  private readonly eva: Eva;
+  private readonly start: () => StoppableBot | null;
+  private readonly logger: Logger | undefined;
+  private bot: StoppableBot | null;
+  /** The changes run one at a time, so a new bot starts only after the old one stopped polling. */
+  private changes: Promise<void>;
+  private readonly unsubscribeRole: () => void;
+  private readonly unsubscribeToken: () => void;
+
+  constructor(eva: Eva, start: () => StoppableBot | null, logger?: Logger) {
+    this.eva = eva;
     this.start = start;
+    this.logger = logger;
     this.bot = null;
-    void this.follow(eva.role());
-    this.unsubscribe = eva.onRoleChange((role) => {
-      void this.follow(role);
+    this.changes = Promise.resolve();
+    void this.queue(() => this.follow(eva.role()));
+    this.unsubscribeRole = eva.onRoleChange((role) => {
+      void this.queue(() => this.follow(role));
     });
+    this.unsubscribeToken = eva.onTelegramTokenChange(() =>
+      this.queue(async () => {
+        await this.halt();
+        await this.follow(this.eva.role());
+      }),
+    );
   }
 
-  /** Stops the bot, if one runs, and stops following the role. */
+  /** Stops the bot, if one runs, and stops following the role and the token. */
   async stop(): Promise<void> {
-    this.unsubscribe();
-    const running = this.bot;
-    this.bot = null;
-    await running?.stop();
+    this.unsubscribeRole();
+    this.unsubscribeToken();
+    await this.queue(() => this.halt());
+  }
+
+  /** Runs a change after the ones before it. The returned promise never rejects: a save must not fail on it. */
+  private queue(change: () => Promise<void>): Promise<void> {
+    this.changes = this.changes.then(change).catch((error: unknown) => {
+      this.logger?.log("error", "A change of the Telegram bot failed.", { reason: String(error) });
+    });
+    return this.changes;
   }
 
   private async follow(role: MachineRole): Promise<void> {
-    if (role === "hub" && this.bot === null) {
-      this.bot = this.start();
-    } else if (role === "satellite" && this.bot !== null) {
-      const stopping = this.bot;
-      this.bot = null;
-      await stopping.stop();
+    if (role === "hub" && this.bot === null) this.bot = this.startBot();
+    else if (role === "satellite") await this.halt();
+  }
+
+  private startBot(): StoppableBot | null {
+    try {
+      const bot = this.start();
+      this.eva.reportProblem(startProblemKey, null);
+      return bot;
+    } catch (error) {
+      reportStartFailure(this.eva, this.logger, error);
+      return null;
     }
+  }
+
+  private async halt(): Promise<void> {
+    const running = this.bot;
+    this.bot = null;
+    // No bot should run now, such as on a satellite, so a failed start is no longer a problem.
+    this.eva.reportProblem(startProblemKey, null);
+    await running?.stop();
   }
 }

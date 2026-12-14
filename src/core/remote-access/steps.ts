@@ -6,6 +6,9 @@ import type { RemoteAccess, RemoteAccessStep } from "./remote-access.ts";
 
 export const installPage = "https://tailscale.com/download";
 
+/** The label of the button that turns phone access on, in a chat. */
+export const turnOnLabel = "Turn on phone access";
+
 /** One thing the person does. A front end shows `action` as a button that Eva runs. */
 export interface GuideStep {
   readonly text: string;
@@ -71,8 +74,8 @@ export function setupSteps(access: RemoteAccess): GuideStep[] {
   }
 }
 
-/** The 3 steps for each phone or computer. */
-export function deviceSteps(access: RemoteAccess): GuideStep[] {
+/** The 3 steps for each phone or computer. A chat on a phone shows no QR code, so its step names none. */
+export function deviceSteps(access: RemoteAccess, forPhone = false): GuideStep[] {
   const account = access.account ?? null;
   const url = remoteAccessStep(access) === "ready" ? access.url : null;
   return [
@@ -88,8 +91,10 @@ export function deviceSteps(access: RemoteAccess): GuideStep[] {
     {
       text:
         url === null
-          ? "Open Eva's address there, or scan its QR code. Eva shows both here once Tailscale is ready."
-          : `Open ${url}, or scan its QR code. The first time, allow the device in Telegram, or log in with the token.`,
+          ? forPhone
+            ? "Open Eva's address there. Eva shows it here once Tailscale is ready."
+            : "Open Eva's address there, or scan its QR code. Eva shows both here once Tailscale is ready."
+          : `Open ${url}${forPhone ? "" : ", or scan its QR code"}. The first time, allow the device in Telegram, or log in with the token.`,
       link: null,
       action: null,
     },
@@ -103,18 +108,27 @@ export function deviceSteps(access: RemoteAccess): GuideStep[] {
 export function describeAccess(input: {
   readonly remoteAccess: RemoteAccess | null;
   readonly actionHint?: string;
+  /** A chat on a phone: no terminal command, and a button turns phone access on. */
+  readonly forPhone?: boolean;
 }): string[] {
   // The terminal makes a login link, so a person on this computer needs no token or code (#407).
-  const local = "On Eva's computer, run `eva open`. It opens her page in that computer's browser, logged in.";
+  const local =
+    input.forPhone === true
+      ? []
+      : ["On Eva's computer, run `eva open`. It opens her page in that computer's browser, logged in."];
   const access = input.remoteAccess;
   if (access === null)
     return [
-      "Use Eva from any device: off. Run `eva settings set remoteAccess.tailscaleServe true` to turn it on.",
-      local,
+      input.forPhone === true
+        ? `Use Eva from any device: off. Press ${turnOnLabel} to turn it on. Eva then restarts, which stops a chat that runs.`
+        : "Use Eva from any device: off. Run `eva settings set remoteAccess.tailscaleServe true` to turn it on.",
+      ...local,
     ];
-  const devices = deviceSteps(access).map((step, index) => `${String(index + 1)}. ${stepLine(step)}`);
+  const devices = deviceSteps(access, input.forPhone === true).map(
+    (step, index) => `${String(index + 1)}. ${stepLine(step)}`,
+  );
   if (access.url !== null && remoteAccessStep(access) === "ready")
-    return [`Open Eva: ${access.url}`, "On each phone or computer:", ...devices, local];
+    return [`Open Eva: ${access.url}`, "On each phone or computer:", ...devices, ...local];
   const here = setupSteps(access);
   const hint = input.actionHint !== undefined && here.some((step) => step.action !== null) ? [input.actionHint] : [];
   return [
@@ -124,7 +138,7 @@ export function describeAccess(input: {
     "Then, on each phone or computer:",
     ...devices,
     "Eva finds each change by herself within a minute.",
-    local,
+    ...local,
   ];
 }
 

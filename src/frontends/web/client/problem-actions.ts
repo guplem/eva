@@ -75,6 +75,7 @@ const problemCards: Readonly<Record<string, SettingsRoute>> = {
   vault_ahead: { section: "updates", item: "eva-updates" },
   last_location: { section: "personalize", item: "location" },
   telegram_poll: { section: "connections", item: "telegram" },
+  telegram_start: { section: "connections", item: "telegram" },
 };
 
 /** The part of Settings that fixes a problem, as a search result opens it. An unknown key opens the home page. */

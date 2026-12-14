@@ -4219,7 +4219,7 @@ test("Settings: each engine has a Test that runs a tiny real prompt", async ({ p
   await expect(piRow.getByRole("img", { name: "Failed" })).toBeVisible();
   await expect(piRow).toContainText("Eva did not find pi on this machine.");
   await openSettings(page, "Connections");
-  await expect(page.getByText("Telegram is not set up: save a bot token, then restart Eva.")).toBeVisible();
+  await expect(page.getByText("Telegram is not set up: save a bot token.")).toBeVisible();
   await openSettings(page, "Access");
   await expect(page.getByText("Only the Tailscale account that owns this machine.")).toBeVisible();
 });
@@ -9312,7 +9312,7 @@ test("Settings: a paired Telegram bot shows as connected, and disconnects after 
   });
   await page.route("**/api/secrets/telegramBotToken", async (route) => {
     saved = false;
-    await route.fulfill({ json: { restartNeeded: true } });
+    await route.fulfill({ json: { restartNeeded: false } });
   });
   await logIn(page);
   await openSettings(page, "Connections");

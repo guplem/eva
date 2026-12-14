@@ -2715,10 +2715,9 @@ describe("approvals", () => {
     const manager = createManager(engine, { permissionTimeoutMs: 20 });
     await manager.send(newAssistantSession(manager), "go");
     expect(answers).toEqual(["deny"]);
-    expect(events.find((event) => event.kind === "approval_resolved")).toMatchObject({
-      answer: "deny",
-      timedOut: true,
-    });
+    const resolved = events.find((event) => event.kind === "approval_resolved");
+    expect(resolved).toMatchObject({ answer: "deny", timedOut: true });
+    expect(resolved !== undefined && "stopped" in resolved).toBe(false);
   });
 
   function askingManager(
@@ -2782,7 +2781,12 @@ describe("approvals", () => {
     expect(manager.stop(sessionId)).toBe(true);
     await turn;
     expect(answers).toEqual(["expired"]);
-    expect(events.find((event) => event.kind === "approval_resolved")).toMatchObject({ answer: "deny" });
+    // A front end says "Stopped", not "timed out", for a question that the stop closed.
+    expect(events.find((event) => event.kind === "approval_resolved")).toMatchObject({
+      answer: "deny",
+      timedOut: true,
+      stopped: true,
+    });
   });
 
   test("a stop before the mode asks expires the question at once, and the engine never starts", async () => {

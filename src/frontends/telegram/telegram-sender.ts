@@ -415,7 +415,7 @@ function refusesRichMethod(error: TelegramError): boolean {
   return (
     error.code === 404 ||
     error.code === 405 ||
-    /method|not supported|not available|not implemented|unknown|not found/i.test(error.description)
+    /method .*(not found|unknown)|unknown method|not supported|not available|not implemented/i.test(error.description)
   );
 }
 

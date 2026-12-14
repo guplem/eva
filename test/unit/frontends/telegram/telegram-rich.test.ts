@@ -346,6 +346,26 @@ describe("the count of refusals", () => {
     expect(warnings).toEqual([]);
   });
 
+  test("two refusals of content in a row that say unknown or not found keep rich messages on", async () => {
+    telegram.failNext("sendRichMessage", 400, "Bad Request: unknown tag", 1);
+    await sender.sendAnswer(1, null, "# One");
+    telegram.failNext("sendRichMessage", 400, "Bad Request: custom emoji not found", 1);
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
+    expect(telegram.sentRichMarkdown()).toEqual(["# Three"]);
+    expect(warnings).toEqual([]);
+  });
+
+  test("two refusals that name the method turn rich messages off", async () => {
+    telegram.failNext("sendRichMessage", 400, "Bad Request: method sendRichMessage not found", 1);
+    await sender.sendAnswer(1, null, "# One");
+    telegram.failNext("sendRichMessage", 400, "Bad Request: unknown method", 1);
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
+    expect(telegram.sentRichMarkdown()).toEqual([]);
+    expect(warnings.length).toBe(1);
+  });
+
   test("two refusals of the method in a row turn rich messages off, a 404 too", async () => {
     telegram.failNext("sendRichMessage", 404, "Not Found", 2);
     await sender.sendAnswer(1, null, "# One");

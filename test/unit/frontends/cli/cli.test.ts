@@ -2400,6 +2400,15 @@ describe("describeStatusLines", () => {
     expect(describeStatusLines({ ...status, vaultPath: null, vaultAutoSync: false })).not.toContain(off);
   });
 
+  test("a phone gets the sync hint with no terminal command", () => {
+    const lines = describeStatusLines({ ...status, vaultAutoSync: false }, null, {
+      link: "Send /link for every step.",
+      sync: "Send /sync to send the notes.",
+    });
+    expect(lines).toContain("Automatic sync is off. Send /sync to send the notes.");
+    expect(lines.join("\n")).not.toContain("eva sync");
+  });
+
   test("in a terminal, says that Eva runs and gives her local page", () => {
     const terminal = { pid: 4242, localUrl: "http://127.0.0.1:7420", color: false };
     const lines = statusText(status, [], null, terminal).split("\n");

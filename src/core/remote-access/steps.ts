@@ -74,8 +74,8 @@ export function setupSteps(access: RemoteAccess): GuideStep[] {
   }
 }
 
-/** The 3 steps for each phone or computer. */
-export function deviceSteps(access: RemoteAccess): GuideStep[] {
+/** The 3 steps for each phone or computer. A chat on a phone shows no QR code, so its step names none. */
+export function deviceSteps(access: RemoteAccess, forPhone = false): GuideStep[] {
   const account = access.account ?? null;
   const url = remoteAccessStep(access) === "ready" ? access.url : null;
   return [
@@ -91,8 +91,10 @@ export function deviceSteps(access: RemoteAccess): GuideStep[] {
     {
       text:
         url === null
-          ? "Open Eva's address there, or scan its QR code. Eva shows both here once Tailscale is ready."
-          : `Open ${url}, or scan its QR code. The first time, allow the device in Telegram, or log in with the token.`,
+          ? forPhone
+            ? "Open Eva's address there. Eva shows it here once Tailscale is ready."
+            : "Open Eva's address there, or scan its QR code. Eva shows both here once Tailscale is ready."
+          : `Open ${url}${forPhone ? "" : ", or scan its QR code"}. The first time, allow the device in Telegram, or log in with the token.`,
       link: null,
       action: null,
     },
@@ -122,7 +124,9 @@ export function describeAccess(input: {
         : "Use Eva from any device: off. Run `eva settings set remoteAccess.tailscaleServe true` to turn it on.",
       ...local,
     ];
-  const devices = deviceSteps(access).map((step, index) => `${String(index + 1)}. ${stepLine(step)}`);
+  const devices = deviceSteps(access, input.forPhone === true).map(
+    (step, index) => `${String(index + 1)}. ${stepLine(step)}`,
+  );
   if (access.url !== null && remoteAccessStep(access) === "ready")
     return [`Open Eva: ${access.url}`, "On each phone or computer:", ...devices, ...local];
   const here = setupSteps(access);

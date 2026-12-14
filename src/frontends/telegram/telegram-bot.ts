@@ -888,7 +888,10 @@ export class TelegramBot {
           // A card can be far up in a topic, or missing: the button sends each one again.
           const waiting = this.approvals.statusLine();
           const lines = [
-            ...describeStatusLines(this.options.eva.status(), null, "Send /link for every step."),
+            ...describeStatusLines(this.options.eva.status(), null, {
+              link: "Send /link for every step.",
+              sync: "Send /sync to send the notes.",
+            }),
             describeToolVersions(tools),
             ...(waiting === null ? [] : [waiting.text]),
           ];

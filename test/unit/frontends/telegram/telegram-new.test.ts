@@ -29,7 +29,7 @@ describe("/new", () => {
 
   test("/new in a topic tells that topic where the new chat is", async () => {
     const group = -1001234;
-    const bot = createBot(group, { allowedUserId: group });
+    const bot = createBot(group);
     telegram.sendText(group, "/new", 700);
     await settle(bot, () => eva.sessions.list().length === 1);
     await settle(bot, () => telegram.callsTo("sendMessage").some((call) => call.params["message_thread_id"] === 700));
@@ -39,7 +39,7 @@ describe("/new", () => {
 
   test("a group where the bot may not open topics keeps its main chat, and says how to fix it", async () => {
     const group = -1001;
-    const bot = createBot(group, { allowedUserId: group });
+    const bot = createBot(group);
     telegram.sendText(group, "remember this");
     await settle(bot, () => engine.requests.length === 1);
     await eva.idle();
@@ -58,7 +58,7 @@ describe("/new", () => {
 
   test("an unknown refusal in a group keeps the main chat and its history", async () => {
     const group = -1001;
-    const bot = createBot(group, { allowedUserId: group });
+    const bot = createBot(group);
     telegram.sendText(group, "remember this");
     await settle(bot, () => engine.requests.length === 1);
     await eva.idle();

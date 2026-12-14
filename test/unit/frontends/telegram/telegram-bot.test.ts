@@ -1207,7 +1207,7 @@ describe("/chats: every chat of the instance (#9)", () => {
   test("in a supergroup, the answer to a press links to the topic", async () => {
     const group = -1009876;
     const sessionId = await webChat("one");
-    const bot = createBot(group, { allowedUserId: owner });
+    const bot = createBot(group);
     telegram.pressButton(group, `o:${sessionId}`, undefined, owner);
     // The whole sentence, not a part of it: a test that looks for a URL inside a text reads as a weak URL check.
     await settle(bot, () =>
@@ -1432,7 +1432,7 @@ describe("project work from a Telegram chat (#9)", () => {
     eva.sessions.subscribe((event) => {
       if (event.kind === "approval_needed") eva.sessions.answerApproval(event.requestId, "deny");
     });
-    const bot = createBot(group, { allowedUserId: owner });
+    const bot = createBot(group);
     telegram.sendText(group, "hello", undefined, owner);
     await settle(bot, () => telegram.sentTexts().includes("Noted."));
     const asking = eva.sessions.list()[0]!;

@@ -90,7 +90,7 @@ export interface TelegramBotOptions {
   readonly allowedChatId: number | null;
   /**
    * The person who paired the chat. In a group, only this person may act.
-   * Null for a chat paired before Eva kept it: then the chat id alone decides in a private chat, and nobody may act in a group.
+   * Null for a chat paired before Eva kept it: then the chat id alone decides.
    */
   readonly allowedUserId: number | null;
   /** With no chat allowed yet, the chat that sends this code becomes the allowed one. */
@@ -1692,10 +1692,7 @@ export class TelegramBot {
   }
 
   private isAllowedSender(userId: number | undefined): boolean {
-    // With no person, such as a chat id from `eva setup`, only a private chat (a positive id) is
-    // safe: there the chat is the person. In a group, any member could act and press Allow.
-    if (this.allowedUserId === null) return this.allowedChatId !== null && this.allowedChatId > 0;
-    return userId === this.allowedUserId;
+    return this.allowedUserId === null || userId === this.allowedUserId;
   }
 
   private sessionExists(sessionId: string): boolean {

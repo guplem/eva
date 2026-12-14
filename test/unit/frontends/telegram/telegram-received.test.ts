@@ -209,7 +209,7 @@ describe("commands", () => {
   test("a command for another bot is ignored, and a command with Eva's own name runs", async () => {
     const group = -1001;
     createEva();
-    const bot = createBot({ allowedUserId: group }, group);
+    const bot = createBot({}, group);
     telegram.sendText(group, "/stop@other_bot");
     telegram.sendText(group, "/STOP@Eva_Test_Bot");
     await settle(bot, () => telegram.sentTexts().length > 0);

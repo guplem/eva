@@ -1,7 +1,7 @@
 /** Splits an answer by the length that Telegram counts: the text after it parses the HTML. */
 import { describe, expect, test } from "bun:test";
 import {
-  cutText,
+  splitText,
   splitForTelegram,
   telegramTextLength,
   toTelegramHtml,
@@ -81,9 +81,9 @@ describe("toTelegramParts", () => {
   });
 });
 
-describe("cutText", () => {
+describe("splitText", () => {
   test("never cuts between the two halves of an emoji", () => {
-    const pieces = cutText(`a${"😀".repeat(10)}`, 4);
+    const pieces = splitText(`a${"😀".repeat(10)}`, 4);
     expect(pieces.join("")).toBe(`a${"😀".repeat(10)}`);
     for (const piece of pieces) {
       expect(piece.length).toBeLessThanOrEqual(4);

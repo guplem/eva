@@ -1,7 +1,7 @@
 /** Sends messages to Telegram: plain text, Markdown answers, files, and calls that retry after a 429, a 5xx or a network error. */
 import type { Logger } from "../../shared/logger.ts";
 import { TelegramError, type TelegramApi, type TelegramUpload } from "./telegram-api.ts";
-import { cutText, splitForTelegram, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
+import { splitForTelegram, splitText, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
 import { threadOf } from "./telegram-messages.ts";
 
 /** A plain text split leaves room under Telegram's limit. An answer splits by its length after the HTML conversion. */
@@ -91,7 +91,7 @@ export class TelegramSender {
   ): Promise<number | null> {
     try {
       const sent = await this.sendMessage<{ message_id: number }>(chatId, topicId, {
-        text: cutText(text, telegramMessageLimit)[0] ?? "",
+        text: splitText(text, telegramMessageLimit)[0] ?? "",
         ...(replyMarkup === undefined ? {} : { reply_markup: replyMarkup }),
         ...(quiet ? { disable_notification: true } : {}),
       });

@@ -83,7 +83,7 @@ export function splitForTelegram(markdown: string, limit: number): string[] {
   const chunks: string[] = [];
   let current = "";
   for (const line of markdown.split("\n")) {
-    for (const piece of cutText(line, limit)) {
+    for (const piece of splitText(line, limit)) {
       const candidate = current.length === 0 ? piece : `${current}\n${piece}`;
       if (candidate.length <= limit) {
         current = candidate;
@@ -102,7 +102,7 @@ export function splitForTelegram(markdown: string, limit: number): string[] {
  * halves of a surrogate pair, such as an emoji: a lone half is no valid UTF-8, and Telegram
  * refuses the whole message.
  */
-export function cutText(text: string, limit: number): string[] {
+export function splitText(text: string, limit: number): string[] {
   if (text.length <= limit) return [text];
   const pieces: string[] = [];
   let start = 0;
@@ -158,7 +158,7 @@ function blocksOf(markdown: string, limit: number): Block[] {
       const quoted: string[] = [];
       let found = quotePattern.exec(lines[index] ?? "");
       while (index < lines.length && found) {
-        quoted.push(...cutText(found[1] ?? "", limit));
+        quoted.push(...splitText(found[1] ?? "", limit));
         index += 1;
         found = quotePattern.exec(lines[index] ?? "");
       }
@@ -166,7 +166,7 @@ function blocksOf(markdown: string, limit: number): Block[] {
       continue;
     }
     // Inline Markdown only gets shorter as HTML text, so a cut of the Markdown bounds the HTML.
-    for (const piece of cutText(line, Math.max(1, limit - lineGrowth))) {
+    for (const piece of splitText(line, Math.max(1, limit - lineGrowth))) {
       const html = blockLine(piece);
       blocks.push({ html, markdown: piece, length: telegramTextLength(html) });
     }
@@ -225,7 +225,7 @@ function groupLines(lines: readonly string[], limit: number, head: readonly stri
   let group: string[] = [];
   let length = 0;
   for (const line of lines) {
-    for (const piece of cutText(line, room)) {
+    for (const piece of splitText(line, room)) {
       if (group.length > 0 && length + 1 + piece.length > room) {
         groups.push(group);
         group = [];

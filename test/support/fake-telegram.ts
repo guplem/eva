@@ -55,6 +55,9 @@ const allowedTags: Readonly<Record<string, readonly string[]>> = {
   "tg-emoji": ["emoji-id"],
   "tg-time": ["unix", "format"],
 };
+/** Rich messages (Bot API 10.1): at most 32768 characters and 500 blocks. */
+const richTextLimit = 32_768;
+const richBlockLimit = 500;
 const lonePattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const commandPattern = /^[a-z0-9_]{1,32}$/;
 
@@ -78,6 +81,8 @@ export class FakeTelegram {
   /** Old group ids that became a supergroup, with the new id. */
   private readonly migrations = new Map<number, number>();
   private webhook = false;
+  /** Rich messages (#1383, part B): the description of the 400 that each sendRichMessage gets, or null. */
+  private richRefusal: string | null = null;
 
   constructor() {
     this.server = Bun.serve({
@@ -397,9 +402,44 @@ export class FakeTelegram {
           : null;
       case "setMyCommands":
         return checkCommands(params["commands"]);
+      case "sendRichMessage":
+        return this.checkThread(params) ?? this.checkRich(params);
       default:
         return null;
     }
+  }
+
+  // Rich messages (#1383, part B).
+
+  /** The app of the person refuses rich messages from now on: each sendRichMessage gets a 400, as an old Bot API gives. */
+  refuseRichMessages(description = "Bad Request: method not supported"): void {
+    this.richRefusal = description;
+  }
+
+  /** The Markdown of each rich message that Telegram took. */
+  sentRichMarkdown(): string[] {
+    return this.callsTo("sendRichMessage")
+      .filter((call) => call.result !== undefined)
+      .map((call) => textOf((call.params["rich_message"] as { markdown?: unknown } | undefined)?.markdown));
+  }
+
+  /** Exactly one of markdown, html and blocks; at most 32768 characters and an estimated 500 blocks. */
+  private checkRich(params: Record<string, unknown>): Refusal | null {
+    if (this.richRefusal !== null) return { code: 400, description: this.richRefusal };
+    const message = params["rich_message"];
+    if (typeof message !== "object" || message === null)
+      return { code: 400, description: "Bad Request: rich message must be non-empty" };
+    const fields = ["markdown", "html", "blocks"].filter((field) => field in message);
+    if (fields.length !== 1)
+      return { code: 400, description: "Bad Request: exactly one of markdown, html and blocks must be used" };
+    const text = textOf((message as Record<string, unknown>)[fields[0] ?? ""]);
+    if (text.trim().length === 0) return { code: 400, description: "Bad Request: message text is empty" };
+    if (Array.from(text).length > richTextLimit)
+      return { code: 400, description: "Bad Request: RICH_MESSAGE_TOO_LONG" };
+    // A list item, a table row, a paragraph and a quote each are a block: at most one per line.
+    const blocks = text.split("\n").filter((line) => line.trim().length > 0).length;
+    if (blocks > richBlockLimit) return { code: 400, description: "Bad Request: RICH_MESSAGE_TOO_MANY_BLOCKS" };
+    return null;
   }
 
   private checkThread(params: Record<string, unknown>): Refusal | null {
@@ -474,6 +514,7 @@ export class FakeTelegram {
       case "getFile":
         return { file_id: params["file_id"], file_path: `${String(params["file_id"])}.bin` };
       case "sendDocument":
+      case "sendRichMessage":
         return { message_id: this.nextMessageId++ };
       case "getMe":
         return { id: 1, is_bot: true, username: "eva_test_bot" };

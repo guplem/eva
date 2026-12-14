@@ -57,6 +57,8 @@ function createBot(extra: Partial<TelegramBotOptions> = {}, allowedChatId = owne
     pairingCode: "PAIR-1234",
     onPaired: () => undefined,
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     typingIntervalMs: 1000,
     // A short real wait, so the quiet time of an album passes fast.
     sleep: (ms) => Bun.sleep(Math.min(ms, 60)),

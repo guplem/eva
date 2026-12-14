@@ -89,7 +89,7 @@ describe("startTelegram", () => {
     saveSecrets(paths, { telegramBotToken: telegram.token });
     saveConfig(paths, {
       ...defaultConfig,
-      telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false },
+      telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false, classicMessages: false },
     });
     const lines: string[] = [];
     const bot = startTelegram({

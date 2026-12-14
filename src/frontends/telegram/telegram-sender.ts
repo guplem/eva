@@ -3,6 +3,7 @@ import type { Logger } from "../../shared/logger.ts";
 import { TelegramError, type TelegramApi, type TelegramUpload } from "./telegram-api.ts";
 import { cutText, splitForTelegram, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
 import { threadOf } from "./telegram-messages.ts";
+import { toRichParts } from "./telegram-rich.ts";
 
 /** A plain text split leaves room under Telegram's limit. An answer splits by its length after the HTML conversion. */
 export const messageLimit = 3_500;
@@ -49,20 +50,90 @@ export interface TelegramSenderOptions {
    * a line for the main chat that says where the topic's messages go, or null to say nothing.
    */
   readonly topicGone?: (chatId: number, topicId: number) => string | null;
+  /** True: answers go as classic messages, never as rich ones (the setting `telegram.classicMessages`). */
+  readonly classicMessages?: () => boolean;
 }
 
 export class TelegramSender {
   private readonly options: TelegramSenderOptions;
+  /** The rich refusals since the last rich message that Telegram took. */
+  private richRefusals: number;
+  /** False once Telegram refused rich messages twice in a row: answers then go as classic messages until a restart. */
+  private richOn: boolean;
 
   constructor(options: TelegramSenderOptions) {
     this.options = options;
+    this.richRefusals = 0;
+    this.richOn = true;
+  }
+
+  /**
+   * Sends an answer: as rich messages, which show headings, lists and tables, or as classic HTML
+   * messages when the setting asks for them or Telegram refused rich messages. Only the last
+   * message can ring the phone.
+   */
+  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<void> {
+    const rich = this.richOn && this.options.classicMessages?.() !== true;
+    const rest = rich ? await this.sendRich(chatId, topicId, markdown, quiet) : markdown;
+    if (rest !== null) await this.sendClassic(chatId, topicId, rest, quiet);
+  }
+
+  /**
+   * Sends the answer as rich messages. Returns null when it is sent, or the Markdown that is not
+   * sent yet when Telegram refused a rich message, so that the classic path sends it once.
+   */
+  private async sendRich(
+    chatId: number,
+    topicId: number | null,
+    markdown: string,
+    quiet: boolean,
+  ): Promise<string | null> {
+    const parts = toRichParts(markdown);
+    for (const [index, part] of parts.entries()) {
+      const partQuiet = quiet || index < parts.length - 1;
+      try {
+        await this.inTopic(chatId, topicId, (topic) =>
+          this.callWithRetry("sendRichMessage", {
+            chat_id: chatId,
+            ...threadOf(topic),
+            rich_message: { markdown: part.rich },
+            ...(partQuiet ? { disable_notification: true } : {}),
+          }),
+        );
+        this.richRefusals = 0;
+      } catch (error) {
+        if (!isRichRefusal(error)) {
+          this.logFailedCall("sendRichMessage", error);
+          continue;
+        }
+        this.countRichRefusal(error);
+        return parts
+          .slice(index)
+          .map((rest) => rest.markdown)
+          .join("\n");
+      }
+    }
+    return null;
+  }
+
+  private countRichRefusal(error: TelegramError): void {
+    // A blocked chat or a moved group refuses every message, rich or classic.
+    if (error.code === 403 || error.migrateToChatId !== null) return;
+    this.richRefusals += 1;
+    if (this.richRefusals < 2) return;
+    this.richOn = false;
+    this.options.logger?.log(
+      "warn",
+      "Telegram refused rich messages twice. Answers go as classic messages until a restart.",
+      { reason: error.description },
+    );
   }
 
   /**
    * Sends Markdown as Telegram HTML, in parts that each fit Telegram's limit. A part that Telegram
    * refuses goes again as plain text (lesson 58). Only the last part can ring the phone.
    */
-  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<void> {
+  private async sendClassic(chatId: number, topicId: number | null, markdown: string, quiet: boolean): Promise<void> {
     const parts = toTelegramParts(markdown);
     for (const [index, part] of parts.entries()) {
       const partQuiet = quiet || index < parts.length - 1;
@@ -92,11 +163,39 @@ export class TelegramSender {
     try {
       const sent = await this.sendMessage<{ message_id: number }>(chatId, topicId, {
         text: cutText(text, telegramMessageLimit)[0] ?? "",
+        // These texts carry Eva's own addresses. A tailnet address has no preview, and Telegram must not fetch it.
+        link_preview_options: { is_disabled: true },
         ...(replyMarkup === undefined ? {} : { reply_markup: replyMarkup }),
         ...(quiet ? { disable_notification: true } : {}),
       });
       return sent.message_id;
     } catch (error) {
+      this.logFailedCall("sendMessage", error);
+      return null;
+    }
+  }
+
+  /**
+   * Sends one short HTML text, such as a line with a local time. When Telegram refuses the HTML,
+   * the plain text goes instead. Returns the id of the message, or null when Telegram did not take it.
+   */
+  async sendHtml(
+    chatId: number,
+    topicId: number | null,
+    html: string,
+    plain: string,
+    quiet = false,
+  ): Promise<number | null> {
+    try {
+      const sent = await this.sendMessage<{ message_id: number }>(chatId, topicId, {
+        text: html,
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+        ...(quiet ? { disable_notification: true } : {}),
+      });
+      return sent.message_id;
+    } catch (error) {
+      if (isBadRequest(error)) return this.send(chatId, topicId, plain, undefined, quiet);
       this.logFailedCall("sendMessage", error);
       return null;
     }
@@ -212,6 +311,11 @@ function sendRetryMs(error: unknown, retry: number, policy: RetryPolicy): number
 function wellFormed(params: Record<string, unknown>): Record<string, unknown> {
   const text = params["text"];
   return typeof text === "string" && !text.isWellFormed() ? { ...params, text: text.toWellFormed() } : params;
+}
+
+/** A 4xx that is no flood wait: Telegram refused the rich message itself, or the chat. */
+function isRichRefusal(error: unknown): error is TelegramError {
+  return error instanceof TelegramError && error.code >= 400 && error.code < 500 && error.code !== 429;
 }
 
 function isBadRequest(error: unknown): boolean {

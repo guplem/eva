@@ -495,6 +495,12 @@ export const settingPlaces: readonly SettingPlace[] = [
   { title: "Eva's rules", home: "vault", keys: [], link: { section: "personalize", item: "assistant-rules" } },
   { title: "Chat names", home: "vault", keys: ["chatNames"], link: { section: "personalize", item: "chat-names" } },
   {
+    title: "Classic Telegram messages",
+    home: "vault",
+    keys: ["telegram.classicMessages"],
+    link: { section: "connections", item: "telegram" },
+  },
+  {
     title: "Message box menu",
     home: "vault",
     keys: [],

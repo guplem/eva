@@ -74,6 +74,8 @@ const liveSettingKeys: readonly string[] = [
   "lifePlaces",
   // The setup progress reads the files at each request.
   "telegram.setupDismissed",
+  // The bot reads it at each answer.
+  "telegram.classicMessages",
   // The next voice note reads it.
   "voice.modelPath",
   // Each new chat reads them (#1261).

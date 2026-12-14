@@ -20,6 +20,24 @@ export function describeUsageLimit(
   timeZone?: string,
   clock: Clock | null = null,
 ): string {
+  const { state, reset } = usageLimitParts(limit, now, timeZone, clock);
+  return reset === null ? state : `${state} It resets ${reset.text}.`;
+}
+
+/** The reset of a usage limit: its time, the words that say it, and whether it is today. */
+export interface UsageLimitReset {
+  readonly at: Date;
+  readonly text: string;
+  readonly today: boolean;
+}
+
+/** The parts of the line, so a front end can show the reset time in the person's own time zone. */
+export function usageLimitParts(
+  limit: UsageLimit,
+  now: Date,
+  timeZone?: string,
+  clock: Clock | null = null,
+): { readonly state: string; readonly reset: UsageLimitReset | null } {
   const name = windowNames[limit.window];
   const state =
     limit.status === "rejected"
@@ -29,8 +47,9 @@ export function describeUsageLimit(
         : `You used ${String(limit.usedPercent)}% of your ${name}.`;
   const resetsAt = new Date(limit.resetsAt ?? Number.NaN);
   // A stored or relayed event can hold any text, and Intl throws on an invalid date.
-  if (Number.isNaN(resetsAt.getTime())) return state;
-  return `${state} It resets ${resetText(resetsAt, now, validZone(timeZone), clock)}.`;
+  if (Number.isNaN(resetsAt.getTime())) return { state, reset: null };
+  const text = resetText(resetsAt, now, validZone(timeZone), clock);
+  return { state, reset: { at: resetsAt, text, today: text.startsWith("at ") } };
 }
 
 /** True once the window has reset, so a line that stays on screen stops saying the person is blocked. */

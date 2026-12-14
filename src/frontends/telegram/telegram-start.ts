@@ -50,6 +50,8 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     ...(options.logger === undefined ? {} : { logger: options.logger }),
     // Eva checks the model at each note, so a model chosen in Settings works with no restart.
     transcribe: options.eva.transcribe,
+    // Read at each answer, so a change in Settings needs no restart.
+    classicMessages: () => options.eva.publicSettings().config.telegram.classicMessages,
   });
   void bot.run();
   return bot;

@@ -47,6 +47,7 @@ export const sharedSettingKeys: readonly string[] = [
   "chatSuggestions",
   "readAloud",
   "chatNames",
+  "telegram.classicMessages",
 ];
 
 /**

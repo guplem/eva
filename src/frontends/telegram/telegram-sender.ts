@@ -113,11 +113,13 @@ export class TelegramSender {
   /** Uploads a file. It goes again after a 429, and to the main chat when its topic is gone. */
   async upload(method: string, chatId: number, topicId: number | null, file: TelegramUpload): Promise<void> {
     await this.inTopic(chatId, topicId, (topic) =>
-      this.withRetry(() => this.options.api.upload(method, { chat_id: chatId, ...threadOf(topic) }, file), {
-        // A network error or a 5xx can come after Telegram took the file: a second try would show it twice.
-        ...sendPolicy,
-        retryNetworkErrors: false,
-      }),
+      this.inMovedChat({ chat_id: chatId, ...threadOf(topic) }, (params) =>
+        this.withRetry(() => this.options.api.upload(method, params as Record<string, string | number>, file), {
+          // A network error or a 5xx can come after Telegram took the file: a second try would show it twice.
+          ...sendPolicy,
+          retryNetworkErrors: false,
+        }),
+      ),
     );
   }
 
@@ -144,7 +146,27 @@ export class TelegramSender {
     params: Record<string, unknown>,
     policy: RetryPolicy = sendPolicy,
   ): Promise<Result> {
-    return this.withRetry(() => this.options.api.call<Result>(method, wellFormed(params)), policy);
+    return this.inMovedChat(params, (sent) =>
+      this.withRetry(() => this.options.api.call<Result>(method, wellFormed(sent)), policy),
+    );
+  }
+
+  /**
+   * Runs a call, and once more at the new id when Telegram says that the group became a supergroup.
+   * The chat watch moves the pairing, but this message must still arrive: the plain fallback would
+   * fail the same way.
+   */
+  private async inMovedChat<Result>(
+    params: Record<string, unknown>,
+    run: (params: Record<string, unknown>) => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await run(params);
+    } catch (error) {
+      const moved = error instanceof TelegramError ? error.migrateToChatId : null;
+      if (moved === null || params["chat_id"] === moved) throw error;
+      return await run({ ...params, chat_id: moved });
+    }
   }
 
   logFailedCall(method: string, error: unknown): void {

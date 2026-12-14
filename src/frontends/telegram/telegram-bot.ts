@@ -1157,8 +1157,6 @@ export class TelegramBot {
   }
 
   private async forward(chatId: number, topicId: number | null, text: string): Promise<boolean> {
-    // Work that waited in the inbox at a stop: the bot that runs next gets the rest.
-    if (this.isStopped()) return false;
     const key = keyOf(chatId, topicId);
     let entry = this.state.topics[key];
     if (entry === undefined || !this.sessionExists(entry.sessionId)) {
@@ -1182,6 +1180,9 @@ export class TelegramBot {
       await this.send(chatId, topicId, `The message was not sent: ${this.describeError(error)}`);
       return false;
     }
+    // Work that waited in the inbox at a stop still goes to the core: its update is confirmed, so
+    // nothing would bring it back. The core runs the turn, and the next bot shows its answer.
+    // startTyping() starts nothing after a stop.
     this.startTyping(chatId, topicId, entry.sessionId);
     // A message before the model pick: the words of `/new <words>` still come first.
     const first = this.firstMessages.get(entry.sessionId);

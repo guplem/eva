@@ -1,8 +1,9 @@
 /**
  * The live preview of an answer in a private chat (#1383). Telegram shows a draft for about 30
  * seconds, and the bot's next message replaces it. So the draft is only a preview: the finished
- * blocks still go as messages, in the bot's order. A draft never waits in that order, and a
- * refused draft turns the preview off for its chat, so the chat shows "typing" again.
+ * blocks still go as messages, in the bot's order. A draft never waits in that order. A refusal
+ * that says the chat cannot have drafts turns the preview off for its chat, so the chat shows
+ * "typing" again. Any other refusal ends only that draft.
  */
 import type { SessionEvent } from "../../shared/events.ts";
 import type { Clock } from "../../shared/clock.ts";
@@ -40,15 +41,22 @@ interface Draft {
   readonly sessionId: string;
   readonly chatId: number;
   readonly topicId: number | null;
-  /** A scheduled run may end quiet, so its preview never shows text. */
-  readonly thinkingOnly: boolean;
   draftId: number;
+  /** The number of the block that the draft shows; it grows with each new block. */
+  block: number;
+  /** The block of each finished text, by its message id, until the bot sends it. */
+  readonly finished: Map<string, number>;
   /** The Markdown of the block so far. Empty shows "Thinking…". */
   text: string;
   /** The text changed since the last call. */
   dirty: boolean;
   /** A request waits for the person: the card must be what the chat shows. */
   paused: boolean;
+  /**
+   * The bot sent the block, which removed the draft. No call until the next piece or tool: the
+   * turn may end now, and no API call removes a draft, so a "Thinking…" would stay with no work.
+   */
+  hidden: boolean;
   /** In clock milliseconds; 0 before the first call. */
   lastSentAt: number;
 }
@@ -60,6 +68,8 @@ interface ChatState {
   holdUntil: number;
   /** Telegram refused the HTML of a draft once, so the drafts of this chat go as plain text. */
   plain: boolean;
+  /** The kinds of failure already logged for this chat, so each reason shows once. */
+  readonly logged: Set<"refused" | "draft refused" | "network">;
 }
 
 export class TelegramDrafts {
@@ -74,7 +84,6 @@ export class TelegramDrafts {
   private readonly inFlight: Map<string, Promise<void>>;
   private nextDraftId: number;
   private stopped: boolean;
-  private logged: boolean;
 
   constructor(options: TelegramDraftsOptions) {
     this.options = options;
@@ -86,14 +95,13 @@ export class TelegramDrafts {
     // Ids from an earlier run of the bot may still sit on a Stop button, so each run starts elsewhere.
     this.nextDraftId = (Math.floor(options.clock.now().getTime() / 1_000) % (draftIdRange / 1_000)) * 1_000 + 1;
     this.stopped = false;
-    this.logged = false;
   }
 
   /**
    * Shows the preview of a turn. False when the chat cannot have one: a group, the setting, or a
    * refusal. Then the bot shows "typing". A second start of a running turn changes nothing.
    */
-  start(sessionId: string, chatId: number, topicId: number | null, thinkingOnly = false): boolean {
+  start(sessionId: string, chatId: number, topicId: number | null): boolean {
     // Only a private chat has a positive id, and Telegram shows drafts only there.
     if (this.stopped || chatId <= 0 || this.refused.has(chatId) || !this.options.enabled()) return false;
     const existing = this.drafts.get(sessionId);
@@ -107,11 +115,13 @@ export class TelegramDrafts {
         sessionId,
         chatId,
         topicId,
-        thinkingOnly,
         draftId: this.newDraftId(sessionId),
+        block: 0,
+        finished: new Map(),
         text: "",
         dirty: true,
         paused: false,
+        hidden: false,
         lastSentAt: 0,
       });
     }
@@ -119,24 +129,36 @@ export class TelegramDrafts {
     return true;
   }
 
-  /** Reads the events that change the preview: the pieces of a block, a sent block and a tool call. */
+  /** Reads the events that change the preview: the pieces of a block, a finished block and a tool call. */
   observe(event: SessionEvent): void {
     const draft = this.drafts.get(event.sessionId);
     if (draft === undefined) return;
     if (event.kind === "text_delta") {
-      if (draft.thinkingOnly) return;
       if (event.startsBlock === true) this.newBlock(draft);
+      draft.hidden = false;
       draft.text += event.text;
       draft.dirty = true;
-    } else if (event.kind === "tool_started" && draft.text.length > 0) {
+    } else if (event.kind === "text") {
+      draft.finished.set(event.messageId, draft.block);
+    } else if (event.kind === "tool_started" && (draft.text.length > 0 || draft.hidden)) {
       this.newBlock(draft);
+      draft.hidden = false;
     }
   }
 
-  /** The bot sent a block as a message, which removed the draft: "Thinking…" comes back at once. */
-  sent(sessionId: string): void {
+  /**
+   * The bot sent the finished text with this message id, which removed the draft. The preview
+   * waits for the next piece or tool. A newer block that already started keeps its preview.
+   */
+  sent(sessionId: string, messageId: string): void {
     const draft = this.drafts.get(sessionId);
-    if (draft !== undefined) this.newBlock(draft);
+    if (draft === undefined) return;
+    const block = draft.finished.get(messageId);
+    draft.finished.delete(messageId);
+    if (block !== draft.block) return;
+    draft.text = "";
+    draft.dirty = false;
+    draft.hidden = true;
   }
 
   /** A request waits for the person. Its card must not sit under a preview. */
@@ -161,13 +183,17 @@ export class TelegramDrafts {
     await Promise.race([call, this.options.sleep(settleLimitMs)]);
   }
 
-  /** The turn whose Stop button the person tapped, or null for a draft that Eva does not know. */
-  sessionOfStop(chatId: number, topicId: number | null, draftId: number): string | null {
+  /**
+   * The turn whose Stop button the person tapped, and the topic of its draft, or null for a draft
+   * that Eva does not know. Eva issued the draft id, so it names the turn: the thread id of the
+   * update can differ, as for the main chat of a private chat with topics.
+   */
+  sessionOfStop(chatId: number, draftId: number): { sessionId: string; topicId: number | null } | null {
     const sessionId = this.draftIds.get(draftId);
     if (sessionId === undefined) return null;
     const draft = this.drafts.get(sessionId);
-    if (draft?.chatId !== chatId || draft.topicId !== topicId) return null;
-    return sessionId;
+    if (draft?.chatId !== chatId) return null;
+    return { sessionId, topicId: draft.topicId };
   }
 
   /** The bot stops: no call starts any more. */
@@ -178,6 +204,7 @@ export class TelegramDrafts {
   }
 
   private newBlock(draft: Draft): void {
+    draft.block += 1;
     draft.text = "";
     draft.dirty = true;
     // A new id shows the next block as a new draft, not as an edit of the old one.
@@ -195,7 +222,7 @@ export class TelegramDrafts {
   private runChat(chatId: number): void {
     let chat = this.chats.get(chatId);
     if (chat === undefined) {
-      chat = { looping: false, holdUntil: 0, plain: false };
+      chat = { looping: false, holdUntil: 0, plain: false, logged: new Set() };
       this.chats.set(chatId, chat);
     }
     if (chat.looping) return;
@@ -225,7 +252,7 @@ export class TelegramDrafts {
     if (now < chat.holdUntil) return null;
     let due: Draft | null = null;
     for (const draft of this.drafts.values()) {
-      if (draft.chatId !== chatId || draft.paused) continue;
+      if (draft.chatId !== chatId || draft.paused || draft.hidden) continue;
       const needed = draft.dirty || now - draft.lastSentAt >= (this.options.refreshMs ?? defaultRefreshMs);
       if (needed && (due === null || draft.lastSentAt < due.lastSentAt)) due = draft;
     }
@@ -248,6 +275,8 @@ export class TelegramDrafts {
       .then(
         () => undefined,
         (error: unknown) => {
+          // A late answer for a draft that ended or was replaced, such as after a Stop tap, changes nothing.
+          if (this.drafts.get(draft.sessionId) !== draft) return;
           this.failed(draft, chat, error);
         },
       );
@@ -256,38 +285,80 @@ export class TelegramDrafts {
     if (this.inFlight.get(draft.sessionId) === run) this.inFlight.delete(draft.sessionId);
   }
 
-  /** A 429 skips the draft; a refused HTML goes as plain text; any other refusal turns the preview off. */
+  /**
+   * A 429 skips the draft; a refused HTML goes as plain text. A refusal that says the chat cannot
+   * have drafts turns the preview off for the chat. Any other refusal, such as a gone topic, ends
+   * only this draft.
+   */
   private failed(draft: Draft, chat: ChatState, error: unknown): void {
-    const code = error instanceof TelegramError ? error.code : 0;
-    if (code === 429) {
-      const seconds = error instanceof TelegramError ? (error.retryAfterSeconds ?? 1) : 1;
-      chat.holdUntil = this.options.clock.now().getTime() + seconds * 1_000;
+    if (!(error instanceof TelegramError) || error.code < 400 || error.code >= 500) {
+      // A network error or an outage: the next call tries again, and the answer never depends on it.
+      this.logOnce(chat, "network", "A live preview call failed.", draft.chatId, error);
       return;
     }
-    if (code === 400 && !chat.plain && (error as TelegramError).description.includes("can't parse entities")) {
+    if (error.code === 429) {
+      chat.holdUntil = this.options.clock.now().getTime() + (error.retryAfterSeconds ?? 1) * 1_000;
+      return;
+    }
+    if (error.code === 400 && !chat.plain && error.description.includes("can't parse entities")) {
       chat.plain = true;
       draft.dirty = true;
       return;
     }
-    if (code >= 400 && code < 500) {
-      this.refused.add(draft.chatId);
-      this.logOnce("Telegram refused a live preview; this chat shows typing instead.", draft.chatId, error);
-      for (const other of [...this.drafts.values()]) {
-        if (other.chatId !== draft.chatId) continue;
-        this.end(other.sessionId);
-        this.options.fallBack(other.sessionId);
-      }
+    if (!refusesChat(error)) {
+      this.logOnce(
+        chat,
+        "draft refused",
+        "Telegram refused a live preview; this chat shows typing instead.",
+        draft.chatId,
+        error,
+      );
+      this.end(draft.sessionId);
+      this.options.fallBack(draft.sessionId);
       return;
     }
-    // A network error or an outage: the next call tries again, and the answer never depends on it.
-    this.logOnce("A live preview call failed.", draft.chatId, error);
+    this.refused.add(draft.chatId);
+    this.logOnce(
+      chat,
+      "refused",
+      "Telegram refused live previews; this chat shows typing until a restart.",
+      draft.chatId,
+      error,
+    );
+    for (const other of [...this.drafts.values()]) {
+      if (other.chatId !== draft.chatId) continue;
+      this.end(other.sessionId);
+      this.options.fallBack(other.sessionId);
+    }
   }
 
-  private logOnce(message: string, chatId: number, error: unknown): void {
-    if (this.logged) return;
-    this.logged = true;
+  private logOnce(
+    chat: ChatState,
+    kind: "refused" | "draft refused" | "network",
+    message: string,
+    chatId: number,
+    error: unknown,
+  ): void {
+    if (chat.logged.has(kind)) return;
+    chat.logged.add(kind);
     this.options.logger?.log("warn", message, { chatId, reason: String(error) });
   }
+}
+
+/**
+ * True when a refusal says that the chat cannot have drafts at all: an older Bot API or app, a
+ * chat that is no private chat, or a blocked bot. Telegram gives no structured field for this,
+ * so the code and the description are the only signal.
+ */
+function refusesChat(error: TelegramError): boolean {
+  return (
+    error.code === 403 ||
+    error.code === 404 ||
+    error.code === 405 ||
+    /method|not supported|not available|not implemented|unknown|private|chat not found|PEER_ID_INVALID/i.test(
+      error.description,
+    )
+  );
 }
 
 /**

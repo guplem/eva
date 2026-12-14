@@ -132,7 +132,7 @@ describe("the preview", () => {
     expect(shown.endsWith("line 899")).toBe(true);
   });
 
-  test("a tool call and a sent block bring Thinking back, in a new draft", async () => {
+  test("a tool call brings Thinking back, in a new draft", async () => {
     const drafts = createDrafts();
     drafts.start("s1", owner, null);
     await quiet();
@@ -143,11 +143,6 @@ describe("the preview", () => {
     await tick();
     expect(texts().at(-1)).toBe("");
     expect(telegram.drafts().at(-1)?.params["draft_id"]).not.toBe(firstId);
-    drafts.observe(delta("s1", "Second", true));
-    await tick();
-    drafts.sent("s1");
-    await tick();
-    expect(texts().slice(-2)).toEqual(["Second", ""]);
     drafts.stop();
   });
 
@@ -174,18 +169,6 @@ describe("the preview", () => {
     expect(telegram.drafts()).toHaveLength(1);
     await tick(2_000);
     expect(telegram.drafts()).toHaveLength(2);
-    drafts.stop();
-  });
-
-  test("a scheduled run shows Thinking only, as it may end quiet", async () => {
-    const drafts = createDrafts();
-    drafts.start("s1", owner, 77, true);
-    telegram.openTopic(owner, 77);
-    await quiet();
-    drafts.observe(delta("s1", "Secret run text", true));
-    await tick(5_000);
-    expect(texts().every((text) => text === "")).toBe(true);
-    expect(telegram.drafts()[0]?.params["message_thread_id"]).toBe(77);
     drafts.stop();
   });
 
@@ -296,7 +279,7 @@ describe("where the preview does not show", () => {
     expect(telegram.drafts()).toHaveLength(count);
     await drafts.settled("s1");
     drafts.observe(delta("s1", "late", true));
-    drafts.sent("s1");
+    drafts.sent("s1", "m1");
     drafts.pause("s1");
     await tick();
     expect(telegram.drafts()).toHaveLength(count);
@@ -310,16 +293,98 @@ describe("where the preview does not show", () => {
 });
 
 describe("the Stop button", () => {
-  test("a tap names the turn of its draft, in its chat and topic only", async () => {
+  test("a tap names the turn and topic of its draft, in its chat only, whatever thread Telegram reports", async () => {
     telegram.openTopic(owner, 9);
     const drafts = createDrafts();
     drafts.start("s1", owner, 9);
     await quiet();
     const draftId = Number(telegram.drafts()[0]?.params["draft_id"]);
-    expect(drafts.sessionOfStop(owner, 9, draftId)).toBe("s1");
-    expect(drafts.sessionOfStop(owner, null, draftId)).toBeNull();
-    expect(drafts.sessionOfStop(owner, 9, draftId + 1000)).toBeNull();
+    expect(drafts.sessionOfStop(owner, draftId)).toEqual({ sessionId: "s1", topicId: 9 });
+    expect(drafts.sessionOfStop(owner + 1, draftId)).toBeNull();
+    expect(drafts.sessionOfStop(owner, draftId + 1000)).toBeNull();
     drafts.end("s1");
-    expect(drafts.sessionOfStop(owner, 9, draftId)).toBeNull();
+    expect(drafts.sessionOfStop(owner, draftId)).toBeNull();
+  });
+});
+
+function finished(sessionId: string, messageId: string): SessionEvent {
+  return { kind: "text", sessionId, text: "done", messageId } as unknown as SessionEvent;
+}
+
+describe("after a sent block", () => {
+  test("the preview stays away until the next piece or tool, so a quiet end leaves no Thinking", async () => {
+    const drafts = createDrafts({ refreshMs: 1_000 });
+    drafts.start("s1", owner, null);
+    await quiet();
+    drafts.observe(delta("s1", "First", true));
+    drafts.observe(finished("s1", "m1"));
+    await tick();
+    drafts.sent("s1", "m1");
+    const count = telegram.drafts().length;
+    await tick(5_000);
+    await tick(5_000);
+    expect(telegram.drafts()).toHaveLength(count);
+    drafts.observe(tool("s1"));
+    await tick();
+    expect(texts().slice(count)).toEqual([""]);
+    drafts.stop();
+  });
+
+  test("a block sent after the next block started keeps the next block in the preview", async () => {
+    const drafts = createDrafts({ refreshMs: 1_000 });
+    drafts.start("s1", owner, null);
+    await quiet();
+    drafts.observe(delta("s1", "First", true));
+    drafts.observe(finished("s1", "m1"));
+    drafts.observe(delta("s1", "Second", true));
+    await tick();
+    drafts.sent("s1", "m1");
+    await tick(2_000);
+    expect(texts().at(-1)).toBe("Second");
+    expect(telegram.drafts().length).toBeGreaterThan(2);
+    drafts.stop();
+  });
+});
+
+describe("refusals of one draft", () => {
+  test("a gone topic ends only that draft, and the chat keeps its preview", async () => {
+    telegram.openTopic(owner, 5);
+    const drafts = createDrafts();
+    drafts.start("s1", owner, 6);
+    await quiet();
+    expect(fellBack).toEqual(["s1"]);
+    expect(drafts.start("s2", owner, 5)).toBe(true);
+    await tick();
+    expect(telegram.drafts().at(-1)?.result).toBe(true);
+    drafts.stop();
+  });
+
+  test("a refusal that arrives after its draft ended changes nothing", async () => {
+    telegram.failNext("sendMessageDraft", 400, "Bad Request: method not available");
+    const drafts = createDrafts();
+    drafts.start("s1", owner, null);
+    drafts.end("s1");
+    await quiet();
+    expect(fellBack).toEqual([]);
+    expect(drafts.start("s2", owner, null)).toBe(true);
+    drafts.stop();
+  });
+
+  test("each chat logs its refusal once, and a network failure has its own log", async () => {
+    const logs: string[] = [];
+    const drafts = createDrafts({ logger: { log: (_level, message) => logs.push(message) } });
+    telegram.failNext5xx("sendMessageDraft", 1);
+    drafts.start("s1", owner, null);
+    await quiet();
+    expect(logs).toEqual(["A live preview call failed."]);
+    telegram.failNext("sendMessageDraft", 404, "Not Found");
+    await tick(5_000);
+    expect(logs).toHaveLength(2);
+    expect(fellBack).toEqual(["s1"]);
+    telegram.failNext("sendMessageDraft", 404, "Not Found");
+    drafts.start("s2", owner + 1, null);
+    await quiet();
+    expect(logs).toHaveLength(3);
+    drafts.stop();
   });
 });

@@ -136,7 +136,7 @@ test("a private chat shows the answer as it grows, then gets the answer as a mes
   await bot.stop();
 }, 30_000);
 
-test("Stop on the preview stops the turn as /stop does; an unknown draft stops nothing", async () => {
+test("Stop on the preview stops the turn of its draft; an unknown draft stops nothing", async () => {
   createEva(writesThenWaits);
   const bot = createBot();
   telegram.sendText(owner, "Work for long");
@@ -146,7 +146,8 @@ test("Stop on the preview stops the turn as /stop does; an unknown draft stops n
   telegram.tapStop(owner + 1, draftId);
   await settle(bot, () => false, 300).catch(() => undefined);
   expect(telegram.sentTexts()).not.toContain("Stopping.");
-  telegram.tapStop(owner, draftId);
+  // Telegram may report a thread id for the main chat: the draft id names the turn.
+  telegram.tapStop(owner, draftId, 777);
   await settle(bot, () => telegram.sentTexts().includes("Stopped."));
   expect(telegram.sentTexts()).toContain("Stopping.");
   await bot.stop();

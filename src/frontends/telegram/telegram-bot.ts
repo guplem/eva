@@ -180,7 +180,10 @@ export class TelegramBot {
   private readonly drafts: TelegramDrafts;
   private readonly reactions: TelegramReactions;
   /** Where each running turn shows "typing", so it comes back after a pause for a request. */
-  private readonly typingPlaces: Map<string, { readonly chatId: number; readonly topicId: number | null }>;
+  private readonly typingPlaces: Map<
+    string,
+    { readonly chatId: number; readonly topicId: number | null; readonly typingOnly: boolean }
+  >;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeSchedules: () => void;
   private readonly unsubscribeAlerts: () => void;
@@ -332,7 +335,7 @@ export class TelegramBot {
       stopTyping: (sessionId) => {
         this.stopTyping(sessionId);
       },
-      // A scheduled run can end quiet, so its preview shows no text (#687).
+      // A scheduled run can end quiet (#687), so it shows "typing", never a draft.
       startTyping: (chatId, topicId, sessionId) => {
         this.startTyping(chatId, topicId, sessionId, true);
       },
@@ -688,16 +691,19 @@ export class TelegramBot {
     this.reactions.received(chatId, message.message_id);
   }
 
-  /** The Stop button of a live preview works as /stop in its topic. A draft of an ended turn stops nothing. */
+  /**
+   * The Stop button of a live preview stops the turn of its draft, as /stop does. Eva issued the
+   * draft id, so it names the turn, even in a topic where another chat runs. A draft of an ended
+   * turn stops nothing.
+   */
   private async stopTapped(stopped: NonNullable<TelegramUpdate["stopped_message_generation"]>): Promise<void> {
     const chatId = stopped.chat.id;
     if (chatId !== this.allowedChatId) return;
-    const topicId = stopped.message_thread_id ?? null;
-    const sessionId = this.drafts.sessionOfStop(chatId, topicId, stopped.draft_id);
-    if (sessionId === null) return;
+    const tapped = this.drafts.sessionOfStop(chatId, stopped.draft_id);
+    if (tapped === null) return;
     // Telegram shows no more drafts after the tap.
-    this.drafts.end(sessionId);
-    await this.stopWork(chatId, topicId);
+    this.drafts.end(tapped.sessionId);
+    await this.stopSession(chatId, tapped.topicId, tapped.sessionId);
   }
 
   /** A failure apart from the poll loop still reaches the phone as a sentence. */
@@ -971,14 +977,18 @@ export class TelegramBot {
   private async stopWork(chatId: number, topicId: number | null): Promise<void> {
     const own = this.state.topics[keyOf(chatId, topicId)]?.sessionId ?? null;
     for (const sessionId of [own, this.schedules.runningIn(chatId, topicId)]) {
-      if (sessionId === null) continue;
-      const waiting = this.options.eva.sessions.waitingMessages(sessionId);
-      if (!this.options.eva.sessions.stop(sessionId)) continue;
-      if (sessionId === own) this.stoppedSessions.add(sessionId);
-      await this.send(chatId, topicId, `Stopping.${waitingText(waiting)}`);
-      return;
+      if (sessionId !== null && (await this.stopSession(chatId, topicId, sessionId))) return;
     }
     await this.send(chatId, topicId, "Eva is not working in this chat.");
+  }
+
+  /** Stops one running chat and says so in its topic. False when it was not running. */
+  private async stopSession(chatId: number, topicId: number | null, sessionId: string): Promise<boolean> {
+    const waiting = this.options.eva.sessions.waitingMessages(sessionId);
+    if (!this.options.eva.sessions.stop(sessionId)) return false;
+    if (this.state.topics[keyOf(chatId, topicId)]?.sessionId === sessionId) this.stoppedSessions.add(sessionId);
+    await this.send(chatId, topicId, `Stopping.${waitingText(waiting)}`);
+    return true;
   }
 
   /**
@@ -1411,7 +1421,7 @@ export class TelegramBot {
       const quiet = event.kind !== "turn_finished" && event.kind !== "turn_failed";
       void this.inOrder(event.sessionId, async () => {
         await this.sendBlock(target.chatId, target.topicId, held, quiet);
-        this.drafts.sent(event.sessionId);
+        this.drafts.sent(event.sessionId, held.messageId);
       });
     }
     switch (event.kind) {
@@ -1428,7 +1438,7 @@ export class TelegramBot {
         return;
       case "message_received":
         // Its turn starts now, so Telegram shows that Eva works.
-        this.startTyping(target.chatId, target.topicId, event.sessionId);
+        this.startTyping(target.chatId, target.topicId, event.sessionId, event.origin === "schedule");
         // The web chat shows every message, so the topic shows the ones that Telegram did not send.
         // A scheduled prompt stays out: the topic shows only its answer.
         if (event.origin === "telegram" || event.origin === "schedule") return;
@@ -1638,13 +1648,17 @@ export class TelegramBot {
     return this.sender.send(chatId, topicId, text, replyMarkup);
   }
 
-  /** Shows that Eva works: the live preview in a private chat, else "typing". */
-  private startTyping(chatId: number, topicId: number | null, sessionId: string, thinkingOnly = false): void {
-    this.typingPlaces.set(sessionId, { chatId, topicId });
+  /**
+   * Shows that Eva works: the live preview in a private chat, else "typing". A scheduled run shows
+   * "typing" only: it can end quiet, with no message that would remove a draft.
+   */
+  private startTyping(chatId: number, topicId: number | null, sessionId: string, typingOnly = false): void {
+    const only = typingOnly || this.typingPlaces.get(sessionId)?.typingOnly === true;
+    this.typingPlaces.set(sessionId, { chatId, topicId, typingOnly: only });
     // While a request or a question waits, Eva waits for the person: "typing" would say she works.
     if (this.typingTimers.has(sessionId) || this.waitsForPerson(sessionId)) return;
     // A draft shows that Eva works by itself, so the chat gets no "typing" next to it.
-    if (this.drafts.start(sessionId, chatId, topicId, thinkingOnly)) return;
+    if (!only && this.drafts.start(sessionId, chatId, topicId)) return;
     const typing = (): void => {
       void this.options.api
         .call("sendChatAction", { chat_id: chatId, action: "typing", ...threadOf(topicId) })
@@ -1670,7 +1684,7 @@ export class TelegramBot {
   /** After the last answer to a request, "typing" comes back while the turn goes on. */
   private resumeTyping(sessionId: string): void {
     const place = this.typingPlaces.get(sessionId);
-    if (place !== undefined) this.startTyping(place.chatId, place.topicId, sessionId);
+    if (place !== undefined) this.startTyping(place.chatId, place.topicId, sessionId, place.typingOnly);
   }
 
   private waitsForPerson(sessionId: string): boolean {

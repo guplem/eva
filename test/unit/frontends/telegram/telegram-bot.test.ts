@@ -3364,6 +3364,19 @@ describe("schedules (lessons 70, 126)", () => {
     expect(telegram.callsTo("editForumTopic")).toEqual([]);
   });
 
+  test("a scheduled run shows typing, never a live preview: a quiet run sends no message that removes one", async () => {
+    writeSchedules([morning]);
+    createEva((request) => FakeEngine.answer(request, "[[quiet]]"));
+    const bot = createBot(owner, { classicMessages: () => false });
+    await eva.schedules?.tick();
+    clock = new Date("2026-10-14T10:45:00Z");
+    await eva.schedules?.tick();
+    await settle(bot, () => telegram.callsTo("sendChatAction").length > 0);
+    await eva.idle();
+    await bot.pollOnce();
+    expect(telegram.drafts()).toEqual([]);
+  });
+
   test("a scheduled run shows no suggested replies (#1128)", async () => {
     writeSchedules([morning]);
     createEva((request) => FakeEngine.answer(request, "Your day: rest. Go out?\n[[reply: Yes]]"));

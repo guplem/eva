@@ -267,10 +267,12 @@ export class TelegramSender {
       return await call(params);
     } catch (error) {
       if (!refusesNewMarkup(error)) throw error;
-      // One refusal turns the new fields off for the process, so no later message fails first.
+      const result = await call(plain);
+      // Only a refusal that the plain markup cures turns the new fields off for the process, so no
+      // later message fails first.
       this.plainMarkup = true;
       this.logFailedCall(method, error);
-      return call(plain);
+      return result;
     }
   }
 

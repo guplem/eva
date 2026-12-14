@@ -80,6 +80,14 @@ describe("the button helpers", () => {
     expect(refusesNewMarkup(new TelegramError("sendMessage", 400, "Bad Request: message text is empty"))).toBe(false);
     expect(refusesNewMarkup(new TelegramError("sendMessage", 429, "Too Many Requests: button"))).toBe(false);
     expect(refusesNewMarkup(new Error("button"))).toBe(false);
+    for (const description of [
+      "Bad Request: message is not modified: specified new message content and reply markup are exactly the same",
+      "Bad Request: REPLY_MARKUP_TOO_LONG",
+      "Bad Request: BUTTON_URL_INVALID",
+      "Bad Request: can't parse inline keyboard button",
+    ])
+      expect(refusesNewMarkup(new TelegramError("editMessageText", 400, description))).toBe(false);
+    expect(refusesNewMarkup(new TelegramError("sendMessage", 400, "Bad Request: unknown field in button"))).toBe(true);
   });
 });
 
@@ -95,6 +103,16 @@ describe("the fallback of the new markup", () => {
     expect(sent[1]).not.toContain("success");
     expect(sent[2]).not.toContain("success");
     expect(warnings).toEqual(["sendMessage"]);
+  });
+
+  test("a plain retry that fails too keeps the colors for the next message", async () => {
+    telegram.failNext("sendMessage", 400, 'Bad Request: field "style" is unknown', 2);
+    const keyboard = { inline_keyboard: [[button("Allow", "a:1:allow", "success")]] };
+    expect(await sender.send(42, null, "Allow?", keyboard)).toBeNull();
+    expect(await sender.send(42, null, "Again?", keyboard)).not.toBeNull();
+    const sent = telegram.callsTo("sendMessage").map((call) => JSON.stringify(call.params["reply_markup"]));
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toContain("success");
   });
 
   test("another refusal is no markup problem, and nothing goes twice", async () => {

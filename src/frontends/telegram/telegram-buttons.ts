@@ -55,11 +55,11 @@ export function withoutNewMarkup(markup: unknown): unknown {
 }
 
 /**
- * True when Telegram refused a call for its markup. Telegram gives no structured field for this,
- * so its description is the only signal. A refused `callback_data` is no newer field.
+ * True when Telegram refused a call for a newer markup field. Telegram gives no structured field
+ * for this, so its description is the only signal. It must name the new field: a double tap gives
+ * "message is not modified", and a long or wrong keyboard has its own error.
  */
 export function refusesNewMarkup(error: unknown): boolean {
   if (!(error instanceof TelegramError) || error.code !== 400) return false;
-  const description = error.description;
-  return /style|copy_text|force_reply|button|markup/i.test(description) && !/BUTTON_DATA_INVALID/i.test(description);
+  return /style|copy_text|BUTTON_TYPE_INVALID|unknown field/i.test(error.description);
 }

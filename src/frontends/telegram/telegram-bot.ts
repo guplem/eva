@@ -1124,6 +1124,8 @@ export class TelegramBot {
   }
 
   private async forward(chatId: number, topicId: number | null, text: string): Promise<boolean> {
+    // Work that waited in the inbox at a stop: the bot that runs next gets the rest.
+    if (this.isStopped()) return false;
     const key = keyOf(chatId, topicId);
     let entry = this.state.topics[key];
     if (entry === undefined || !this.sessionExists(entry.sessionId)) {
@@ -1594,6 +1596,8 @@ export class TelegramBot {
   }
 
   private startTyping(chatId: number, topicId: number | null, sessionId: string): void {
+    // stop() cleared every timer, and a new one would never end.
+    if (this.isStopped()) return;
     this.typingPlaces.set(sessionId, { chatId, topicId });
     // While a request or a question waits, Eva waits for the person: "typing" would say she works.
     if (this.typingTimers.has(sessionId) || this.waitsForPerson(sessionId)) return;

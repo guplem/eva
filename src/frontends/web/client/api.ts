@@ -774,8 +774,13 @@ export const api = {
   releaseWidgetFrames: (tokens: readonly string[]): Promise<void> =>
     request("POST", "/api/widgets/frames/release", { tokens }, { keepalive: true }),
   /** The token of one page frame in a chat answer (#1129), or the note of a page that Eva cannot show. */
-  pageFrame: (path: string, scheme: "light" | "dark", colors: Readonly<Record<string, string>>): Promise<PageFrame> =>
-    request("POST", "/api/pages/frame", { path, scheme, colors }, { limit: quickRead }),
+  pageFrame: (
+    path: string,
+    scheme: "light" | "dark",
+    colors: Readonly<Record<string, string>>,
+    /** True for a file of the Files page (#1381): the file at the path shows, and no other page of its name. */
+    exact = false,
+  ): Promise<PageFrame> => request("POST", "/api/pages/frame", { path, scheme, colors, exact }, { limit: quickRead }),
   /** Ends the token of a page frame that loaded, and says whether it served the page. */
   pageLoaded: (token: string): Promise<{ readonly served: boolean }> =>
     request("POST", "/api/pages/loaded", { token }, { limit: quickRead }),

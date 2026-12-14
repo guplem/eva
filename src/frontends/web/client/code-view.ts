@@ -1,10 +1,11 @@
 /**
- * The formatted view of a file on the Files page (issue 308): Markdown as a page, JSON with its
- * indent, a CSV file as a table (`table-view.ts`), and code with its comments, strings, numbers
- * and keywords apart from the rest. The tokens are plain text, so React escapes them, and no file text ever becomes HTML.
+ * The formatted view of a file on the Files page (issue 308): Markdown as a page, an HTML file in
+ * a sandboxed frame, a JSON or XML file as a tree (`tree-view.ts`), a CSV file as a table
+ * (`table-view.ts`), and code with its comments, strings, numbers and keywords apart from the rest.
+ * The tokens are plain text, so React escapes them, and no file text ever becomes HTML.
  */
 
-export type FileView = "markdown" | "json" | "image" | "table" | "code" | "plain";
+export type FileView = "markdown" | "page" | "tree" | "image" | "table" | "code" | "plain";
 
 export type TokenKind = "plain" | "comment" | "string" | "number" | "keyword" | "key" | "tag";
 
@@ -108,44 +109,31 @@ function extensionOf(path: string): string {
   return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 }
 
+export type TreeFormat = "json" | "jsonLines" | "xml";
+
+/** The files that show as a tree (`tree-view.ts`, #1381). */
+const formats: Readonly<Record<string, TreeFormat>> = {
+  ...Object.fromEntries("json geojson webmanifest ipynb har".split(" ").map((extension) => [extension, "json"])),
+  jsonl: "jsonLines",
+  ndjson: "jsonLines",
+  ...Object.fromEntries(
+    "xml rss atom xsd xsl xslt plist opml gpx kml".split(" ").map((extension) => [extension, "xml"]),
+  ),
+};
+
+/** The tree format of a file, by its extension, or null for a file that shows in another way. */
+export function treeFormatOf(path: string): TreeFormat | null {
+  return formats[extensionOf(path)] ?? null;
+}
+
 export function viewOf(path: string): FileView {
   const extension = extensionOf(path);
   if (extension === "md" || extension === "markdown") return "markdown";
-  if (extension === "json") return "json";
+  if (extension === "html" || extension === "htm") return "page";
+  if (treeFormatOf(path) !== null) return "tree";
   if (extension === "svg") return "image";
   if (extension === "csv" || extension === "tsv") return "table";
   return extension in grammarOfExtension ? "code" : "plain";
-}
-
-/**
- * The JSON with two spaces of indent, or null when it does not parse. It moves only the spaces:
- * a parse and a new print would round a large number, sort number keys and drop a twice-named key.
- */
-export function prettyJson(text: string): string | null {
-  try {
-    JSON.parse(text);
-  } catch {
-    return null;
-  }
-  let out = "";
-  let depth = 0;
-  let previous = "";
-  const newLine = (): string => `\n${"  ".repeat(depth)}`;
-  for (const part of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s{}[\],:"]+/g)) {
-    const token = part[0];
-    if (token === "{" || token === "[") {
-      depth += 1;
-      out += token + newLine();
-    } else if (token === "}" || token === "]") {
-      depth -= 1;
-      // An empty object or list stays on one line.
-      out = previous === "{" || previous === "[" ? out.trimEnd() + token : out + newLine() + token;
-    } else if (token === ",") out += token + newLine();
-    else if (token === ":") out += ": ";
-    else out += token;
-    previous = token;
-  }
-  return out;
 }
 
 /** A browser draws a span for each token: past this size, the page slows for seconds. */
@@ -170,9 +158,18 @@ function patternOf(grammar: Grammar): RegExp {
   return pattern;
 }
 
+/** A file of a tree format that does not parse shows as code, so each of these formats has a grammar (#1381). */
+function grammarNameOf(path: string): string {
+  const named = grammarOfExtension[extensionOf(path)];
+  if (named !== undefined) return named;
+  const format = treeFormatOf(path);
+  if (format === null) return "";
+  return format === "xml" ? "markup" : "json";
+}
+
 /** The text of the file in tokens. Joined again, they give back the whole text. */
 export function codeTokens(path: string, text: string): CodeToken[] {
-  const grammar = grammars[grammarOfExtension[extensionOf(path)] ?? ""];
+  const grammar = grammars[grammarNameOf(path)];
   if (grammar === undefined || text.length > maxColouredLength) return [{ kind: "plain", text }];
   const tokens: CodeToken[] = [];
   const push = (kind: TokenKind, part: string): void => {

@@ -170,7 +170,7 @@ To use Eva in a group with topics:
 
 1. Make a group with your bot. Turn on **Topics** in the group's settings. Telegram then moves the group to a new id, and Eva follows it.
 2. Make the bot an admin of the group, with the **Manage topics** right. An admin bot reads every message.
-3. Send the pairing code in the group. Only you can use Eva there.
+3. Send the pairing code in the group. Only you can use Eva there. `eva setup` refuses a group chat id: the code is the only way to pair a group.
 4. If the bot answers only commands, send `/setprivacy` to **@BotFather**, pick your bot, and choose **Disable**. Then remove the bot from the group, and add it again.
 
 You do not use Telegram? Press **I do not use Telegram** on the Telegram step of **Settings > Setup**. The step stays in the list, marked **Skipped**, and setup counts as complete. To use Telegram later, press **Do not skip this step**, or save a bot token on the **Telegram** card in **Settings > Connections**.

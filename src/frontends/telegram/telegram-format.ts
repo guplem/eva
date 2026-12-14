@@ -57,7 +57,7 @@ export function toTelegramParts(markdown: string, limit = telegramMessageLimit):
   const flush = (): void => {
     const html = current.map((block) => block.html).join("\n");
     // Telegram refuses a message with no visible text: "message text is empty".
-    if (!isBlank(unescapeHtml(html.replace(/<[^>]*>/g, ""))))
+    if (!isBlank(unescapeHtml(withoutTags(html))))
       parts.push({ html, markdown: current.map((block) => block.markdown).join("\n") });
     current = [];
     length = 0;
@@ -72,13 +72,28 @@ export function toTelegramParts(markdown: string, limit = telegramMessageLimit):
   return parts;
 }
 
+/**
+ * The text of Eva's own HTML, with no tags. The result only gives a length or a blank check, and it
+ * never goes out as HTML. A loop, not a regex, so that no reader takes it for a sanitizer.
+ */
+function withoutTags(html: string): string {
+  let text = "";
+  let inTag = false;
+  for (const char of html) {
+    if (char === "<") inTag = true;
+    else if (char === ">") inTag = false;
+    else if (!inTag) text += char;
+  }
+  return text;
+}
+
 function isBlank(text: string): boolean {
   return text.trim().length === 0;
 }
 
 /** The length of the text that Telegram counts: the HTML without its tags, with each entity as one character. */
 export function telegramTextLength(html: string): number {
-  return unescapeHtml(html.replace(/<[^>]*>/g, "").replaceAll("&quot;", '"')).length;
+  return unescapeHtml(withoutTags(html).replaceAll("&quot;", '"')).length;
 }
 
 /** Splits Markdown into chunks of at most `limit` characters, at line ends where possible. */

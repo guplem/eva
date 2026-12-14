@@ -58,7 +58,7 @@ export interface TelegramSenderOptions {
 
 export class TelegramSender {
   private readonly options: TelegramSenderOptions;
-  /** True once Telegram refused a newer markup field: buttons then go with no color, copy or reply box. */
+  /** True once Telegram refused a newer markup field: buttons then go with no color or copy button. */
   private plainMarkup = false;
   /** True once Telegram refused a topic color. */
   private plainTopics = false;

@@ -481,10 +481,7 @@ export class FakeTelegram {
   private checkEdit(params: Record<string, unknown>): Refusal | null {
     const stored = this.messages.get(messageKey(Number(params["chat_id"]), Number(params["message_id"])));
     if (stored === undefined) return { code: 400, description: "Bad Request: message to edit not found" };
-    const refused =
-      checkText(params) ??
-      checkKeyboard(params["reply_markup"]) ??
-      checkForceReplyEdit(stored.markup, params["reply_markup"]);
+    const refused = checkText(params) ?? checkKeyboard(params["reply_markup"]);
     if (refused !== null) return refused;
     if (stored.text === String(params["text"]) && stored.markup === markupOf(params["reply_markup"]))
       return {
@@ -647,8 +644,6 @@ function checkReaction(reaction: unknown): Refusal | null {
 /** Each `callback_data` holds 1 to 64 bytes. */
 function checkKeyboard(markup: unknown): Refusal | null {
   if (typeof markup !== "object" || markup === null) return null;
-  const refused = checkForceReply(markup);
-  if (refused !== null) return refused;
   const rows = (markup as { inline_keyboard?: unknown }).inline_keyboard;
   if (!Array.isArray(rows)) return null;
   for (const row of rows as unknown[]) {
@@ -785,7 +780,7 @@ function textOf(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
-// --- Bot setup, button styles, copy buttons, the reply box and topic colors (part C of #1383). ---
+// --- Bot setup, button styles, copy buttons and topic colors (part C of #1383). ---
 
 /** The topic settings of `setMySettings` and `getMe` (Bot API 10.5); the other settings are not used. */
 const topicSettingNames = ["has_topics_enabled", "allows_users_to_create_topics", "has_topic_sidebar"] as const;
@@ -900,22 +895,6 @@ function checkButton(button: Record<string, unknown>): Refusal | null {
     if (length < 1 || length > copyLimit) return { code: 400, description: "Bad Request: COPY_TEXT_INVALID" };
   }
   return null;
-}
-
-/** `force_reply` of an inline keyboard (Bot API 10.3) is a Boolean. */
-function checkForceReply(markup: object): Refusal | null {
-  const value = (markup as { force_reply?: unknown }).force_reply;
-  return value === undefined || typeof value === "boolean"
-    ? null
-    : { code: 400, description: 'Bad Request: field "force_reply" must be of type Boolean' };
-}
-
-/** An edit of an inline keyboard cannot change its `force_reply`. An edit with no keyboard removes it. */
-function checkForceReplyEdit(stored: string, markup: unknown): Refusal | null {
-  if (markup === undefined || stored === "") return null;
-  const before = (JSON.parse(stored) as { force_reply?: unknown }).force_reply === true;
-  const after = (markup as { force_reply?: unknown }).force_reply === true;
-  return before === after ? null : { code: 400, description: "Bad Request: REPLY_MARKUP_FORCE_REPLY_CHANGED" };
 }
 
 /** A topic color is one of six. */

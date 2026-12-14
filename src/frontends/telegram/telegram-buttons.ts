@@ -1,7 +1,7 @@
 /**
  * The buttons of the bot's messages, and the newer markup fields of the Bot API: a button color
- * (`style`, 9.4), a copy button (`copy_text`) and the reply box (`force_reply`, 10.3). An older
- * Telegram that refuses one of them gets the message again without them (`withoutNewMarkup`).
+ * (`style`, 9.4) and a copy button (`copy_text`). An older Telegram that refuses one of them gets
+ * the message again without them (`withoutNewMarkup`).
  */
 import { TelegramError } from "./telegram-api.ts";
 
@@ -35,12 +35,12 @@ export function usesNewMarkup(markup: unknown): boolean {
 }
 
 /**
- * The markup without colors and the reply box, and without copy buttons, which have no other
- * form. Any other value stays as it is.
+ * The markup without colors, and without copy buttons, which have no other form. Any other value
+ * stays as it is.
  */
 export function withoutNewMarkup(markup: unknown): unknown {
   if (typeof markup !== "object" || markup === null) return markup;
-  const { force_reply: _forceReply, inline_keyboard: rows, ...rest } = markup as Record<string, unknown>;
+  const { inline_keyboard: rows, ...rest } = markup as Record<string, unknown>;
   if (!Array.isArray(rows)) return { ...rest };
   const plainRows = (rows as unknown[])
     .map((row) =>

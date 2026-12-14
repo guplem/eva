@@ -182,7 +182,7 @@ function questionText(form: FormView): string {
 function keyboard(requestId: string, form: FormView): unknown {
   const index = form.answers.length;
   const question = form.questions[index];
-  if (question === undefined) return { inline_keyboard: [], force_reply: true };
+  if (question === undefined) return { inline_keyboard: [] };
   const options = question.options.map((option, at) => {
     const mark = question.multiSelect && form.picked.includes(at) ? "✓ " : "";
     return [
@@ -196,9 +196,6 @@ function keyboard(requestId: string, form: FormView): unknown {
   const done = question.multiSelect ? [{ text: "Done", callback_data: `q:${requestId}:${String(index)}:done` }] : [];
   return {
     inline_keyboard: [...options, [...done, { text: "Skip", callback_data: `q:${requestId}:skip` }]],
-    // A typed reply answers the question, so the reply box opens at once (Bot API 10.3). An edit
-    // must keep the same value: Telegram cannot change it.
-    force_reply: true,
   };
 }
 

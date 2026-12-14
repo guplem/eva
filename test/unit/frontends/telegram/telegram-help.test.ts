@@ -12,7 +12,7 @@ import {
   useTelegramTestbed,
 } from "../../../support/telegram-command-testbed.ts";
 
-// The bot in use: help buttons, the welcome, colors, the copy button and the reply box (#1383, part C).
+// The bot in use: help buttons, the welcome, colors and the copy button (#1383, part C).
 useTelegramTestbed();
 
 describe("/help and /start", () => {
@@ -47,7 +47,7 @@ describe("/help and /start", () => {
   });
 });
 
-describe("colors, links and the reply box", () => {
+describe("colors and links", () => {
   test("a new chat opens a blue topic, with a link in the private chat once the bot's name is known", async () => {
     startEva();
     const bot = createBot();
@@ -74,7 +74,7 @@ describe("colors, links and the reply box", () => {
     expect(markup).toMatch(/"Deny"[^}]*"style":"danger"/);
   });
 
-  test("a question opens the reply box, and a typed reply answers it", async () => {
+  test("a question card has no reply box: an edit could not remove it, and a typed text answers anyway", async () => {
     startEva(async function* (request) {
       const outcome = await request.askQuestions("AskUserQuestion", [
         { question: "Which color?", header: "", options: [{ label: "Blue", description: "" }], multiSelect: false },
@@ -84,7 +84,7 @@ describe("colors, links and the reply box", () => {
     const bot = createBot();
     telegram.sendText(owner, "paint it");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Which color?")));
-    expect(JSON.parse(markupOf("Which color?"))).toMatchObject({ force_reply: true });
+    expect(JSON.parse(markupOf("Which color?"))).not.toHaveProperty("force_reply");
   });
 
   test("/link gives a button that copies the address", async () => {

@@ -13,7 +13,7 @@ import { TelegramSender } from "../../../../src/frontends/telegram/telegram-send
 import { topicColor } from "../../../../src/frontends/telegram/telegram-topic-colors.ts";
 import { FakeTelegram } from "../../../support/fake-telegram.ts";
 
-// Button colors, the copy button, the reply box, topic colors and topic links (#1383, part C).
+// Button colors, the copy button, topic colors and topic links (#1383, part C).
 let telegram: FakeTelegram;
 let sender: TelegramSender;
 let warnings: string[];
@@ -55,10 +55,9 @@ describe("the button helpers", () => {
     expect(copyButton("Copy", "x".repeat(257))).toBeNull();
   });
 
-  test("the plain markup drops styles, copy buttons, empty rows and the reply box", () => {
+  test("the plain markup drops styles, copy buttons and empty rows", () => {
     const markup = {
       inline_keyboard: [[button("Allow", "a", "success"), button("Deny", "d", "danger")], [copyButton("Copy", "x")]],
-      force_reply: true,
     };
     expect(usesNewMarkup(markup)).toBe(true);
     expect(withoutNewMarkup(markup)).toEqual({
@@ -104,7 +103,7 @@ describe("the fallback of the new markup", () => {
     expect(telegram.callsTo("sendMessage")).toHaveLength(1);
   });
 
-  test("the fake refuses a style, a copy text and a reply box that Telegram refuses", async () => {
+  test("the fake refuses a style and a copy text that Telegram refuses", async () => {
     const refused = (markup: unknown): Promise<unknown> =>
       new HttpTelegramApi({ token: telegram.token, baseUrl: telegram.baseUrl })
         .call("sendMessage", { chat_id: 42, text: "x", reply_markup: markup })
@@ -113,7 +112,6 @@ describe("the fallback of the new markup", () => {
       TelegramError,
     );
     expect(await refused({ inline_keyboard: [[{ text: "A" }]] })).toBeInstanceOf(TelegramError);
-    expect(await refused({ inline_keyboard: [], force_reply: "yes" })).toBeInstanceOf(TelegramError);
   });
 });
 

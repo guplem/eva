@@ -102,7 +102,8 @@ export class TelegramSender {
           this.callWithRetry("sendRichMessage", {
             chat_id: chatId,
             ...threadOf(topic),
-            rich_message: { markdown: part.rich },
+            // A lone half of a surrogate pair is no valid UTF-8, and Telegram refuses the whole call.
+            rich_message: { markdown: part.rich.toWellFormed() },
             ...(partQuiet ? { disable_notification: true } : {}),
           }),
         );

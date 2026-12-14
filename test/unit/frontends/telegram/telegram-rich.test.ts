@@ -273,3 +273,11 @@ describe("escapes of images and tags", () => {
     expect(escapeRichLine('<details open> <b class="x"> <i/>')).toBe('\\<details open> \\<b class="x"> \\<i/>');
   });
 });
+
+describe("a broken emoji", () => {
+  test("goes as a rich message with the lone half replaced", async () => {
+    await sender.sendAnswer(1, null, "# Done \uD83D");
+    expect(telegram.sentRichMarkdown()).toEqual(["# Done �"]);
+    expect(telegram.callsTo("sendMessage")).toEqual([]);
+  });
+});

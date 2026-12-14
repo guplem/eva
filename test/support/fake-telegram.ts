@@ -460,6 +460,7 @@ export class FakeTelegram {
     if (fields.length !== 1)
       return { code: 400, description: "Bad Request: exactly one of markdown, html and blocks must be used" };
     const text = textOf((message as Record<string, unknown>)[fields[0] ?? ""]);
+    if (lonePattern.test(text)) return { code: 400, description: "Bad Request: strings must be encoded in UTF-8" };
     if (text.trim().length === 0) return { code: 400, description: "Bad Request: message text is empty" };
     if (Array.from(text).length > richTextLimit)
       return { code: 400, description: "Bad Request: RICH_MESSAGE_TOO_LONG" };

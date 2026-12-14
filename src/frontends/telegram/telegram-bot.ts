@@ -80,6 +80,7 @@ import { TelegramSchedules } from "./telegram-schedules.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
 import { TelegramApprovals } from "./telegram-approvals.ts";
+import { removeButtons } from "./telegram-cards.ts";
 import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
 
 export interface TelegramBotOptions {
@@ -1223,11 +1224,13 @@ export class TelegramBot {
       // "next" is what the policy allows: a version, or the newest commit of a source checkout.
       const version = first === "next" ? undefined : first;
       if (second !== "go" && version !== undefined) await this.updates.show(chatId, topicId, version);
-      else if (second === "go")
+      else if (second === "go") {
+        await this.removeButtonsOf(query);
         this.runApart(chatId, topicId, version === undefined ? "Updating…" : `Updating to ${version}…`, async () => {
           const update = await this.options.eva.updateNow(version);
           return update === null ? "This Eva cannot update herself." : describeUpdate(update);
         });
+      }
     } else if (kind === "v" && first === "upgrade") {
       await this.startVaultUpgrade(chatId);
     } else if (kind === "v" && first === "places") {
@@ -1236,6 +1239,7 @@ export class TelegramBot {
       );
     } else if (kind === "r" && first === "now") {
       const topicId = topicOf(query.message);
+      await this.removeButtonsOf(query);
       if (this.restarting) {
         await this.send(chatId, topicId, "Eva restarts already.");
         return;
@@ -1243,6 +1247,15 @@ export class TelegramBot {
       await this.send(chatId, topicId, "Restarting… Eva answers again in a moment.");
       this.restartEva();
     }
+  }
+
+  /**
+   * Takes the buttons off the pressed message, for a button that must act once. Its guard lives in
+   * memory, so a tap after Eva is back, such as on Restart, would act again.
+   */
+  private async removeButtonsOf(query: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
+    const message = query.message;
+    if (message?.message_id !== undefined) await removeButtons(this.sender, message.chat.id, message.message_id);
   }
 
   /** A suggested reply goes as a typed message of that topic, so it waits in line as one (#1128). */

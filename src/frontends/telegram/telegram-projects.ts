@@ -29,11 +29,14 @@ export class TelegramProjects {
    */
   private readonly lists: Map<string, readonly string[]>;
   private nextListId: number;
+  /** The buttons whose chat opens now, as `<listId>:<index>`. */
+  private readonly pressing: Set<string>;
 
   constructor(options: TelegramProjectsOptions) {
     this.options = options;
     this.lists = new Map();
     this.nextListId = 0;
+    this.pressing = new Set();
   }
 
   async list(chatId: number, topicId: number | null, words: string): Promise<void> {
@@ -80,10 +83,20 @@ export class TelegramProjects {
       await sender.send(chatId, topicId, "This list is old. Send /projects again.");
       return;
     }
-    const title = eva.projects().find((project) => project.id === projectId)?.title ?? projectId;
-    await sender.send(chatId, topicId, `Opening a chat in ${title}…`);
-    // A project that works in clones may need a new clone first, which takes a while.
-    const session = await eva.createProjectSession({ projectId, source: "telegram" });
-    await chats.continueChat(chatId, topicId, session.id);
+    // A second tap while the first one opens the chat would open a second chat.
+    const button = `${listId}:${index}`;
+    if (this.pressing.has(button)) return;
+    this.pressing.add(button);
+    try {
+      const title = eva.projects().find((project) => project.id === projectId)?.title ?? projectId;
+      await sender.send(chatId, topicId, `Opening a chat in ${title}…`);
+      // A project that works in clones may need a new clone first, which takes a while.
+      const session = await eva.createProjectSession({ projectId, source: "telegram" });
+      // Its topic takes the chat's title: the project's name says more than "New chat". The chat can still get a name later.
+      if (!session.titleByHand) eva.sessions.renameAutomatically(session.id, title);
+      await chats.continueChat(chatId, topicId, session.id);
+    } finally {
+      this.pressing.delete(button);
+    }
   }
 }

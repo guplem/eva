@@ -132,6 +132,14 @@ const deviceExpiredText = "This request expired.";
 const oldButtonText = "This button is too old. Send the command again.";
 const editText = "Eva does not read edits. Send the message again.";
 const waitsForButtonText = "Eva waits for your answer above. Press Allow or Deny. Your message was not sent.";
+const unseenRequestText =
+  "Eva waits for your answer to a request. Send /status and press Show them again. Your message was not sent.";
+const questionWaitsText =
+  "Eva waits for your answer to a question. To answer it, reply to its message. Your message was not sent.";
+
+/** What a typed text meets: the one question that it answers, or a request that blocks it, with the line for the chat. */
+type WaitingRequest =
+  { readonly kind: "question"; readonly requestId: string } | { readonly kind: "blocked"; readonly text: string };
 /** The edited messages that already got the edit sentence. Old ones go first, so the set stays small. */
 const answeredEditsLimit = 200;
 /** The end of a turn whose answer made no sound, so the phone still learns that Eva finished. */
@@ -679,44 +687,46 @@ export class TelegramBot {
   }
 
   /**
-   * What a typed text meets in its chat: the one open question, which it answers, or a permission
-   * request, which needs a button. Null when the text goes to Eva.
+   * What a typed text meets in its chat: the one open question, which it answers, or a request that
+   * blocks it, with the line that says why. Null when the text goes to Eva. The core's open
+   * requests decide, not the cards in memory, so this also works after a restart of the bot.
    */
-  private waitingRequest(
-    chatId: number,
-    topicId: number | null,
-  ): { readonly kind: "question"; readonly requestId: string } | { readonly kind: "permission" } | null {
+  private waitingRequest(chatId: number, topicId: number | null): WaitingRequest | null {
     const sessionId = this.state.topics[keyOf(chatId, topicId)]?.sessionId;
     if (sessionId === undefined) return null;
     const open = this.options.eva.sessions.pendingApprovals().filter((request) => request.sessionId === sessionId);
-    const questions = open.filter(
-      (request) => request.questions !== undefined && this.questions.has(request.requestId),
-    );
+    const questions = open.filter((request) => request.questions !== undefined);
+    const known = questions.filter((request) => this.questions.has(request.requestId));
+    const [question] = known;
+    if (question !== undefined && questions.length === 1) return { kind: "question", requestId: question.requestId };
     // With two forms, a text cannot tell which one it answers: a reply to the form can.
-    if (questions.length > 1) return null;
-    const [question] = questions;
-    if (question !== undefined) return { kind: "question", requestId: question.requestId };
-    const shown = open.some((request) => request.questions === undefined && this.hasApprovalCard(request.requestId));
-    return shown ? { kind: "permission" } : null;
-  }
-
-  /** True when the chat shows the buttons of this permission request. */
-  private hasApprovalCard(requestId: string): boolean {
-    return this.approvals.showsCard(requestId);
+    if (known.length > 0) return { kind: "blocked", text: questionWaitsText };
+    // A card that this bot does not know, such as one from before a restart: /status shows it again.
+    if (questions.length > 0) return { kind: "blocked", text: unseenRequestText };
+    const permissions = open.filter((request) => request.questions === undefined);
+    if (permissions.length === 0) return null;
+    const shown = permissions.some((request) => this.approvals.showsCard(request.requestId));
+    return { kind: "blocked", text: shown ? waitsForButtonText : unseenRequestText };
   }
 
   /**
-   * Sends a typed text. While a permission request waits, the text would run after the answer and
-   * surprise the person, so it is not sent. A plain text answers the one open question.
+   * Sends a typed text. While a request waits, the text would run after the answer and surprise
+   * the person, so it is not sent. A plain text answers the one open question. A reply or a
+   * forward could be meant for Eva or for the question, so it goes nowhere and says how to answer.
    */
   private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<void> {
     const waiting = this.waitingRequest(chatId, topicId);
-    if (waiting?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
       return;
     }
-    if (waiting?.kind === "question" && context.length === 0 && (await this.questions.answer(waiting.requestId, text)))
-      return;
+    if (waiting?.kind === "question") {
+      if (context.length > 0) {
+        await this.send(chatId, topicId, questionWaitsText);
+        return;
+      }
+      if (await this.questions.answer(waiting.requestId, text)) return;
+    }
     await this.forward(chatId, topicId, withContext(context, text));
   }
 
@@ -733,8 +743,9 @@ export class TelegramBot {
     const first = messages.find((message) => (message.caption ?? "").trim().length > 0) ?? messages[0];
     const caption = (first?.caption ?? "").trim();
     const context = first === undefined ? "" : replyContextOf(first);
-    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
+    const waiting = this.waitingRequest(chatId, topicId);
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
       return;
     }
     const entry = this.state.topics[keyOf(chatId, topicId)];
@@ -793,8 +804,9 @@ export class TelegramBot {
     voice: TelegramFile,
     context: string,
   ): Promise<void> {
-    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
+    const waiting = this.waitingRequest(chatId, topicId);
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
       return;
     }
     const transcribe = this.options.transcribe;

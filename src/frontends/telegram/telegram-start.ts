@@ -12,6 +12,7 @@ import { writeFileAtomic } from "../../shared/files.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { HttpTelegramApi, type TelegramApi } from "./telegram-api.ts";
 import { TelegramBot } from "./telegram-bot.ts";
+import { botIdOf } from "./telegram-state.ts";
 
 export interface TelegramStartOptions {
   readonly paths: HomePaths;
@@ -41,6 +42,7 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     statePath: paths.telegramState,
     allowedChatId: config.telegram.allowedChatId,
     allowedUserId: config.telegram.allowedUserId,
+    botId: botIdOf(token),
     pairingCode,
     onPaired: (chatId, userId) => {
       changeSettings(paths, { telegram: { allowedChatId: chatId, allowedUserId: userId } });

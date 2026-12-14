@@ -58,7 +58,15 @@ import {
   TelegramSender,
   telegramMessageLimit,
 } from "./telegram-sender.ts";
-import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import {
+  adoptBot,
+  isScheduleTopic,
+  loadBotState,
+  moveChat,
+  saveBotState,
+  targetOf,
+  type BotState,
+} from "./telegram-state.ts";
 import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
 import { pairedText, TelegramPairing } from "./telegram-pairing.ts";
 import { TelegramChats, topicName } from "./telegram-chats.ts";
@@ -86,6 +94,8 @@ export interface TelegramBotOptions {
   /** With no chat allowed yet, the chat that sends this code becomes the allowed one. */
   readonly pairingCode: string;
   readonly onPaired: (chatId: number, userId: number | null) => void;
+  /** The bot of the token (the number before ":"), so a new token starts over. Null when unknown. */
+  readonly botId?: number | null;
   readonly logger?: Logger;
   readonly pollTimeoutSeconds?: number;
   readonly typingIntervalMs?: number;
@@ -128,6 +138,8 @@ const closedChatText = "Eva closed this chat to reuse its clone. Start a new cha
 const pollProblemKey = "telegram_poll";
 const blockedProblemKey = "telegram_blocked";
 const defaultLogCount = 20;
+/** A day with no update: the next poll asks from offset 0 once. */
+const quietPollResetMs = 24 * 60 * 60_000;
 
 export const commands: readonly { command: string; description: string }[] = [
   { command: "new", description: "Start a new chat in its own topic: /new [first message]" },
@@ -250,6 +262,7 @@ export class TelegramBot {
     this.upgradeStarting = false;
     this.restarting = false;
     this.state = loadBotState(options.statePath);
+    if (options.botId !== undefined && options.botId !== null && adoptBot(this.state, options.botId)) this.saveState();
     this.goneTopics = new GoneTopics({
       state: this.state,
       saveState: () => {
@@ -415,7 +428,7 @@ export class TelegramBot {
     let updates: TelegramUpdate[];
     try {
       updates = await this.options.api.call<TelegramUpdate[]>("getUpdates", {
-        offset: this.state.offset,
+        offset: this.pollOffset(),
         timeout: this.options.pollTimeoutSeconds ?? 30,
         allowed_updates: ["message", "edited_message", "callback_query"],
       });
@@ -432,6 +445,7 @@ export class TelegramBot {
       // After a stop, such as when another machine became the hub, the new bot handles the rest.
       if (this.isStopped()) break;
       this.state.offset = update.update_id + 1;
+      this.state.lastUpdateAt = this.now().toISOString();
       this.saveState();
       try {
         await this.handle(update);
@@ -441,6 +455,26 @@ export class TelegramBot {
       }
     }
     return 0;
+  }
+
+  /**
+   * The offset of the next poll. After a week with no update, Telegram picks the next update id at
+   * random, and a lower id than the offset would never come. So after a quiet day, one poll asks
+   * from 0. This is safe: each poll passed the offset after every handled update, which confirmed
+   * them, so offset 0 returns only updates that are not confirmed.
+   */
+  private pollOffset(): number {
+    const now = this.now();
+    const last = Date.parse(this.state.lastUpdateAt ?? "");
+    if (!Number.isNaN(last) && now.getTime() - last < quietPollResetMs) return this.state.offset;
+    // No save here: the next update saves the time, and a lost time only repeats one harmless poll.
+    this.state.lastUpdateAt = now.toISOString();
+    // A state file from before Eva kept the time only starts the count.
+    return Number.isNaN(last) ? this.state.offset : 0;
+  }
+
+  private now(): Date {
+    return (this.options.clock ?? systemClock).now();
   }
 
   /**

@@ -9,6 +9,13 @@ interface TopicEntry {
 
 export interface BotState {
   offset: number;
+  /**
+   * The bot of the offset and the topics: update ids and topics belong to one bot. Missing in a
+   * file from before Eva kept it.
+   */
+  botId?: number;
+  /** When the last update came (ISO time), for the poll from offset 0 after a quiet day. */
+  lastUpdateAt?: string;
   /** Key: `<chatId>:<topicId>` or `<chatId>:main`. */
   topics: Record<string, TopicEntry>;
   /** The topic of each schedule, by schedule id. */
@@ -20,16 +27,41 @@ export function loadBotState(path: string): BotState {
   if (read.ok && typeof read.value === "object" && read.value !== null) {
     const value = read.value as Record<string, unknown>;
     // A hand edit can leave null or a list in a part: that part starts empty, and the rest stays.
-    if (typeof value["offset"] === "number")
+    if (typeof value["offset"] === "number") {
+      const botId = value["botId"];
+      const lastUpdateAt = value["lastUpdateAt"];
       return {
         offset: value["offset"],
+        ...(typeof botId === "number" ? { botId } : {}),
+        ...(typeof lastUpdateAt === "string" ? { lastUpdateAt } : {}),
         topics: recordOr(value["topics"]) as BotState["topics"],
         scheduleTopics: recordOr(value["scheduleTopics"]) as BotState["scheduleTopics"],
       };
+    }
   }
   return { offset: 0, topics: {}, scheduleTopics: {} };
 }
 
+/** The bot's id: the number before ":" in its token. Only the id is kept: the token is a secret. */
+export function botIdOf(token: string): number | null {
+  const id = /^(\d+):/.exec(token)?.[1];
+  return id === undefined ? null : Number(id);
+}
+
+/**
+ * Fits the state to the bot of the token. The offset and the topics of another bot mean nothing
+ * to this one: an old offset can skip every update, even the pairing code. True when it changed.
+ */
+export function adoptBot(state: BotState, botId: number): boolean {
+  if (state.botId === botId) return false;
+  if (state.botId !== undefined) {
+    state.offset = 0;
+    for (const key of Object.keys(state.topics)) Reflect.deleteProperty(state.topics, key);
+    for (const key of Object.keys(state.scheduleTopics)) Reflect.deleteProperty(state.scheduleTopics, key);
+  }
+  state.botId = botId;
+  return true;
+}
 function recordOr(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }

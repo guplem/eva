@@ -43,7 +43,10 @@ export class TelegramRemoteAccess {
     const buttons =
       access === null
         ? [button(turnOnLabel, "t:serve", "success")]
-        : actions.map((action) => button(actionLabel(action), `t:${action}`));
+        : actions.map((action) =>
+            // An install moves on to the next step, as an Install of an update does.
+            button(actionLabel(action), `t:${action}`, action === "install" ? "success" : undefined),
+          );
     // A long address is hard to select on a phone: a button copies it.
     const url = access?.url ?? null;
     const copy = url === null ? null : copyButton("Copy the address", url);

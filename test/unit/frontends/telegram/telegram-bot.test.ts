@@ -2223,6 +2223,9 @@ describe("approvals and commands", () => {
     await settle(bot, () => telegram.sentTexts().length >= 1);
     expect(telegram.sentTexts()[0]).toContain("Install Tailscale on this machine");
     expect(JSON.stringify(telegram.callsTo("sendMessage")[0]?.params["reply_markup"])).toContain("t:install");
+    expect(JSON.stringify(telegram.callsTo("sendMessage")[0]?.params["reply_markup"])).toContain(
+      '"t:install","style":"success"',
+    );
 
     // The install takes a while: the bot waits apart, and a second tap starts no second wait.
     telegram.pressButton(owner, "t:install");
@@ -2604,6 +2607,7 @@ describe("alerts, logs and restart", () => {
     const question = telegram.callsTo("sendMessage").find((call) => String(call.params["text"]).includes("Restart"));
     expect(String(question?.params["text"])).toContain("1 chat is running");
     expect(JSON.stringify(question?.params["reply_markup"])).toContain('"r:now"');
+    expect(JSON.stringify(question?.params["reply_markup"])).toContain('"r:now","style":"danger"');
     expect(restarts).toEqual([]);
     telegram.pressButton(owner, "r:now");
     await settle(bot, () => restarts.length === 1);
@@ -3552,6 +3556,9 @@ describe("schedules (lessons 70, 126)", () => {
       "Remove Morning? This cannot be undone.",
       "Removed the schedule Morning.",
     ]);
+    expect(JSON.stringify(telegram.callsTo("editMessageText")[0]?.params["reply_markup"])).toContain(
+      '"s:morning:yes","style":"danger"',
+    );
     expect(telegram.sentTexts().slice(1)).toEqual(["No schedule morning exists."]);
     writeSchedules([]);
     telegram.sendText(owner, "/schedules");

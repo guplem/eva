@@ -22,6 +22,7 @@ describe("/delete", () => {
     telegram.sendText(owner, "/delete");
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Delete this chat")));
     expect(markupOf("Delete this chat")).toContain(`d:${first}`);
+    expect(markupOf("Delete this chat")).toContain(`"d:${first}","style":"danger"`);
     // The person does not tap. Later, /new in a chat with no topics gives the main chat a new chat.
     telegram.failNext("createForumTopic", 400, "Bad Request: the chat is not a forum");
     telegram.sendText(owner, "/new");

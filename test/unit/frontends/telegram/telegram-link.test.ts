@@ -27,6 +27,7 @@ describe("/link with phone access off", () => {
     expect(text).not.toContain("`");
     expect(text).toContain("Turn on phone access");
     expect(markupOf("Use Eva from any device")).toContain('"t:serve"');
+    expect(markupOf("Use Eva from any device")).toContain('"t:serve","style":"success"');
   });
 
   test("the button saves the setting, and Eva restarts to start phone access", async () => {

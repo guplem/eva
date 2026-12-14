@@ -69,7 +69,7 @@ export class TelegramSender {
   private richRefusals: number;
   /** The refusals of any kind since the last rich message that Telegram took. */
   private richRefusalsInRow: number;
-  /** False once Telegram refused the method twice in a row, or any rich message five times: answers then go as classic messages until a restart. */
+  /** False once Telegram refused the method twice in a row, or any rich message five times in a row: answers then go as classic messages until a restart. */
   private richOn: boolean;
 
   constructor(options: TelegramSenderOptions) {

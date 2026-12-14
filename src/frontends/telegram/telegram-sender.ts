@@ -32,7 +32,10 @@ interface RetryPolicy {
   readonly maxRetries?: number;
 }
 
-/** For a send, and for a call that runs once and is worth a wait, such as the command menu. */
+/**
+ * For a send, and for a call that runs once and is worth a wait, such as the command menu. A send
+ * that timed out after Telegram took it shows twice: a lost answer is worse than a repeated one.
+ */
 export const sendPolicy: RetryPolicy = { waitBudgetMs: sendWaitBudgetMs };
 /** For a call that must not run twice, such as createForumTopic: only a 429 goes again. */
 export const noRepeatPolicy: RetryPolicy = { waitBudgetMs: sendWaitBudgetMs, retryNetworkErrors: false };

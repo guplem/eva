@@ -60,6 +60,7 @@ import {
 } from "./telegram-sender.ts";
 import {
   adoptBot,
+  forgetOtherChats,
   isScheduleTopic,
   loadBotState,
   moveChat,
@@ -262,7 +263,10 @@ export class TelegramBot {
     this.upgradeStarting = false;
     this.restarting = false;
     this.state = loadBotState(options.statePath);
-    if (options.botId !== undefined && options.botId !== null && adoptBot(this.state, options.botId)) this.saveState();
+    const newBot = options.botId !== undefined && options.botId !== null && adoptBot(this.state, options.botId);
+    // A topic of a chat paired before must not get answers or Allow cards: others may read it.
+    const oldChats = options.allowedChatId !== null && forgetOtherChats(this.state, options.allowedChatId);
+    if (newBot || oldChats) this.saveState();
     this.goneTopics = new GoneTopics({
       state: this.state,
       saveState: () => {
@@ -288,7 +292,7 @@ export class TelegramBot {
       eva: options.eva,
       sender: this.sender,
       questions: this.questions,
-      placeOf: (sessionId) => targetOf(this.state, sessionId),
+      placeOf: (sessionId) => targetOf(this.state, sessionId, this.allowedChatId),
       pairedChat: () => this.allowedChatId,
       inOrder: (sessionId, send) => this.inOrder(sessionId, send),
     });
@@ -330,6 +334,7 @@ export class TelegramBot {
       saveState: () => {
         this.saveState();
       },
+      pairedChat: () => this.allowedChatId,
       describeError: (error) => this.describeError(error),
       startTyping: (chatId, topicId, sessionId) => {
         this.startTyping(chatId, topicId, sessionId);
@@ -1333,7 +1338,7 @@ export class TelegramBot {
       void this.inOrder(event.sessionId, this.replies.withdraw(event.sessionId));
       return;
     }
-    const target = targetOf(this.state, event.sessionId);
+    const target = targetOf(this.state, event.sessionId, this.allowedChatId);
     if (target === null) {
       // A topic that opens later in this turn missed these blocks, so it shows the whole answer at the turn end.
       if (event.kind === "text") this.lateTopics.add(event.sessionId);
@@ -1646,6 +1651,7 @@ export class TelegramBot {
   private async pair(chatId: number, userId: number | null): Promise<void> {
     this.allowedChatId = chatId;
     this.allowedUserId = userId;
+    if (forgetOtherChats(this.state, chatId)) this.saveState();
     this.options.onPaired(chatId, userId);
     await this.send(chatId, null, pairedText);
     for (const problem of this.options.eva.status().problemDetails) {

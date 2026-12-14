@@ -89,12 +89,37 @@ export function moveChat(state: BotState, from: number, to: number): boolean {
   return moved;
 }
 
-/** Where a chat lives in Telegram, or null when no topic and no main chat shows it. */
-export function targetOf(state: BotState, sessionId: string): { chatId: number; topicId: number | null } | null {
+/**
+ * Where a chat lives in the paired chat, or null when no topic and no main chat there shows it.
+ * A place in another chat never counts: after a new pairing, others may read the old chat.
+ */
+export function targetOf(
+  state: BotState,
+  sessionId: string,
+  pairedChat: number | null,
+): { chatId: number; topicId: number | null } | null {
   for (const [key, entry] of Object.entries(state.topics)) {
-    if (entry.sessionId === sessionId) return placeOf(key);
+    const place = placeOf(key);
+    if (entry.sessionId === sessionId && place.chatId === pairedChat) return place;
   }
   return null;
+}
+
+/**
+ * Forgets the topics of every chat but the paired one. A schedule topic names no chat, so a
+ * dropped chat takes every schedule topic with it: the next firing opens a new one. True when
+ * anything went.
+ */
+export function forgetOtherChats(state: BotState, pairedChat: number): boolean {
+  let dropped = false;
+  for (const key of Object.keys(state.topics)) {
+    if (placeOf(key).chatId === pairedChat) continue;
+    Reflect.deleteProperty(state.topics, key);
+    dropped = true;
+  }
+  if (!dropped) return false;
+  for (const key of Object.keys(state.scheduleTopics)) Reflect.deleteProperty(state.scheduleTopics, key);
+  return true;
 }
 
 /** A schedule's topic holds all its firings, so a delete or a rename of one firing keeps it. */

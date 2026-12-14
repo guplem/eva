@@ -1,6 +1,6 @@
 /** Rich messages: an answer goes as one rich message, with a classic fallback when Telegram refuses it (#1383). */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { HttpTelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
+import { HttpTelegramApi, TelegramError, type TelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
 import { TelegramSender } from "../../../../src/frontends/telegram/telegram-sender.ts";
 import { escapeRichLine, needsRich, toRichParts } from "../../../../src/frontends/telegram/telegram-rich.ts";
 import type { Logger } from "../../../../src/shared/logger.ts";
@@ -136,11 +136,35 @@ describe("retries and topics", () => {
     expect(telegram.callsTo("sendMessage")).toEqual([]);
   });
 
-  test("a 5xx that never ends loses no other part and falls back to nothing twice", async () => {
+  test("a 5xx that never ends sends that part as classic HTML", async () => {
     telegram.failNext5xx("sendRichMessage", 10);
-    await sender.sendAnswer(1, null, "# Hello");
-    expect(telegram.callsTo("sendMessage")).toEqual([]);
+    const sent = await sender.sendAnswer(1, null, "# Hello");
+    expect(sent).toBe(true);
+    expect(telegram.sentRichMarkdown()).toEqual([]);
+    expect(telegram.sentTexts()).toEqual(["<b>Hello</b>"]);
     expect(warnings).toEqual(["A Telegram call failed."]);
+  });
+
+  test("a 5xx on a later part sends that part and the rest as classic HTML, each item once", async () => {
+    const http = new HttpTelegramApi({ token: telegram.token, baseUrl: telegram.baseUrl });
+    let richCalls = 0;
+    const api: TelegramApi = {
+      call: (method, params) => {
+        if (method === "sendRichMessage" && ++richCalls >= 2)
+          return Promise.reject(new TelegramError(method, 502, "Bad Gateway"));
+        return http.call(method, params);
+      },
+      upload: (method, params, file) => http.upload(method, params, file),
+      download: (path) => http.download(path),
+    };
+    const failing = new TelegramSender({ api, sleep: () => Promise.resolve() });
+    const lines = Array.from({ length: 400 }, (_, index) => `- [ ] item ${String(index)}`);
+    const sent = await failing.sendAnswer(1, null, lines.join("\n"));
+    expect(sent).toBe(true);
+    expect(telegram.sentRichMarkdown().length).toBe(1);
+    const shown = [...telegram.sentRichMarkdown(), ...telegram.sentTexts()].join("\n");
+    expect(shown.match(/item 0\b/g)?.length).toBe(1);
+    expect(shown.match(/item 399\b/g)?.length).toBe(1);
   });
 
   test("a topic that is gone sends the rich message to the main chat", async () => {

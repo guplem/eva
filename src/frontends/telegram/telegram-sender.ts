@@ -96,7 +96,7 @@ export class TelegramSender {
 
   /**
    * Sends the answer as rich messages. Returns null when it is sent, or the Markdown that is not
-   * sent yet when Telegram refused a rich message, so that the classic path sends it once.
+   * sent yet when a rich message failed, so that the classic path sends it once.
    */
   private async sendRich(
     chatId: number,
@@ -120,11 +120,9 @@ export class TelegramSender {
         this.richRefusals = 0;
         this.richRefusalsInRow = 0;
       } catch (error) {
-        if (!isRichRefusal(error)) {
-          this.logFailedCall("sendRichMessage", error);
-          continue;
-        }
-        this.countRichRefusal(error);
+        // An outage after the retries is no refusal, but the classic path still sends the part.
+        if (isRichRefusal(error)) this.countRichRefusal(error);
+        else this.logFailedCall("sendRichMessage", error);
         return parts
           .slice(index)
           .map((rest) => rest.markdown)

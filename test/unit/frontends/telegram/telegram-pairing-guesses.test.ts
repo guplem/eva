@@ -22,10 +22,13 @@ function pairingAt(start: number): { pairing: TelegramPairing; advance: (ms: num
 }
 
 describe("a guess", () => {
-  test("a text that does not look like a code gets the hint, and never locks the chat", () => {
-    const { pairing } = pairingAt(0);
-    for (let message = 0; message < 8; message += 1)
-      expect(pairing.answer(1, "hi", code)).toEqual({ kind: "reply", text: hint });
+  test("a text that does not look like a code gets the hint once a day, and never locks the chat", () => {
+    const { pairing, advance } = pairingAt(0);
+    expect(pairing.answer(1, "hi", code)).toEqual({ kind: "reply", text: hint });
+    for (let message = 0; message < 8; message += 1) expect(pairing.answer(1, "hi", code)).toEqual({ kind: "silent" });
+    expect(pairing.answer(2, "hi", code)).toEqual({ kind: "reply", text: hint });
+    advance(24 * 60 * minute);
+    expect(pairing.answer(1, "hi", code)).toEqual({ kind: "reply", text: hint });
     expect(pairing.answer(1, code, code)).toEqual({ kind: "paired" });
   });
 

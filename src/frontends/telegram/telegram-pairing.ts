@@ -61,7 +61,7 @@ export class TelegramPairing {
   private allWrongCodes: GuessWindow | null;
   /** The end of the silence of each locked chat (ms). */
   private readonly lockedUntil: Map<number, number>;
-  /** When each stranger got the last notice (ms), so a chat of strangers cannot make the bot spam. */
+  /** When each stranger, or each chat that got the pairing hint, got the last notice (ms), so nobody can make the bot spam. */
   private readonly noticed: Map<string, number>;
 
   constructor(clock: Clock) {
@@ -82,7 +82,13 @@ export class TelegramPairing {
     if (holdsPairingCode(text, code)) return { kind: "paired" };
     if ((this.allWrongCodes?.count ?? 0) >= globalWrongCodeLimit) return { kind: "silent" };
     // A bare /start, from the Start button of a new bot, or a "hi" is no guess.
-    if (!looksLikeCode(text)) return { kind: "reply", text: pairingHint };
+    if (!looksLikeCode(text)) {
+      // Such texts never lock the chat, so only the notice window keeps them from making the bot spam.
+      const key = `hint:${String(chatId)}`;
+      if (this.noticed.has(key)) return { kind: "silent" };
+      this.noticed.set(key, now);
+      return { kind: "reply", text: pairingHint };
+    }
     this.allWrongCodes ??= { count: 0, since: now };
     this.allWrongCodes.count += 1;
     const wrong = this.wrongCodes.get(chatId) ?? { count: 0, since: now };

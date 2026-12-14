@@ -476,18 +476,23 @@ export class TelegramBot {
 
   /**
    * The offset of the next poll. After a week with no update, Telegram picks the next update id at
-   * random, and a lower id than the offset would never come. So after a quiet day, one poll asks
-   * from 0. This is safe: each poll passed the offset after every handled update, which confirmed
+   * random, and a lower id than the offset would never come: a poll with the old offset confirms
+   * it away. So after a quiet day, the offset goes back to 0 and stays there until an update
+   * comes. This is safe: each poll passed the offset after every handled update, which confirmed
    * them, so offset 0 returns only updates that are not confirmed.
    */
   private pollOffset(): number {
-    const now = this.now();
     const last = Date.parse(this.state.lastUpdateAt ?? "");
-    if (!Number.isNaN(last) && now.getTime() - last < quietPollResetMs) return this.state.offset;
-    // No save here: the next update saves the time, and a lost time only repeats one harmless poll.
-    this.state.lastUpdateAt = now.toISOString();
     // A state file from before Eva kept the time only starts the count.
-    return Number.isNaN(last) ? this.state.offset : 0;
+    if (Number.isNaN(last)) {
+      this.state.lastUpdateAt = this.now().toISOString();
+      return this.state.offset;
+    }
+    if (this.state.offset !== 0 && this.now().getTime() - last >= quietPollResetMs) {
+      this.state.offset = 0;
+      this.saveState();
+    }
+    return this.state.offset;
   }
 
   private now(): Date {

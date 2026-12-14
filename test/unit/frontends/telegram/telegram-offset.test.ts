@@ -1,6 +1,6 @@
 /**
  * The poll offset belongs to one bot: a new token starts at 0 and forgets the old bot's topics.
- * After a quiet day, one poll asks from 0, because Telegram picks a random next update id after
+ * After a quiet day, the polls ask from 0 until an update comes, because Telegram picks a random next update id after
  * a week with no update.
  */
 import { expect, test } from "bun:test";
@@ -71,12 +71,27 @@ test("a state file from before the bot id keeps its offset, and learns the bot i
   expect(loadBotState(statePath()).botId).toBe(222);
 });
 
-test("after a day with no update, one poll asks from offset 0", async () => {
+test("after a day with no update, every poll asks from offset 0 until an update comes", async () => {
   saveOldState(222, new Date(clock.getTime() - 25 * hour));
   const bot = createBot(owner, { botId: 222 });
   await bot.pollOnce();
+  expect(loadBotState(statePath()).offset).toBe(0);
   await bot.pollOnce();
-  expect(polledOffsets()).toEqual([0, 50]);
+  expect(polledOffsets()).toEqual([0, 0]);
+});
+
+test("after a quiet day and a failed poll, an update with a low id still comes", async () => {
+  saveOldState(222, new Date(clock.getTime() - 25 * hour));
+  const bot = createBot(owner, { botId: 222 });
+  await bot.pollOnce();
+  telegram.failNext5xx("getUpdates");
+  await bot.pollOnce();
+  telegram.sendText(owner, "/help");
+  await bot.pollOnce();
+  expect(polledOffsets()).toEqual([0, 0, 0]);
+  expect(telegram.callsTo("sendMessage").length).toBeGreaterThan(0);
+  await bot.pollOnce();
+  expect(polledOffsets()[3]).toBe(2);
 });
 
 test("an update keeps the offset: the next quiet day counts from it", async () => {

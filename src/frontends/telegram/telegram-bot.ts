@@ -1033,8 +1033,9 @@ export class TelegramBot {
   private async openChat(chatId: number, fromTopicId: number | null, firstMessage: string): Promise<void> {
     const opened = await this.openTopicChat(chatId, fromTopicId, "Send /new again");
     if (opened === null) return;
-    // The person typed /new in another topic, and must learn where the new chat went.
-    if (fromTopicId !== null && opened.topicId !== null)
+    // The person typed /new in another place, and must learn where the new chat went: a new topic
+    // is easy to miss.
+    if (opened.topicId !== null)
       await this.send(
         chatId,
         fromTopicId,
@@ -1250,9 +1251,11 @@ export class TelegramBot {
     // The device answer comes first, so the reply to the press can say that the request expired.
     const deviceAnswered = isAllowed && isDeviceAnswer ? this.options.eva.deviceLogins.answer(first, second) : null;
     const answerText = deviceAnswered === false ? deviceExpiredText : second === "allow" ? "Allowed" : "Denied";
+    // A tap on New chat opens a topic that is easy to miss, so the tap gets a short sign.
+    const newChat = isAllowed && kind === "h" && first === "new";
     await this.sender.quietCall("answerCallbackQuery", {
       callback_query_id: query.id,
-      ...(isAllowed && isDeviceAnswer ? { text: answerText } : {}),
+      ...(isAllowed && isDeviceAnswer ? { text: answerText } : newChat ? { text: "Opening a new chat." } : {}),
     });
     if (!isAllowed) return;
     if (isDeviceAnswer) {

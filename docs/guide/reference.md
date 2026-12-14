@@ -38,23 +38,23 @@ Run these on the computer where Eva runs. Nine commands need Eva to run: `status
 
 In Telegram, type `/` to see these commands, each with a short note:
 
-| Command             | What it does                                                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/new [message]`    | Starts a new chat in a topic of its own. A message after it goes first, once you pick the model. In a group, the bot needs the admin right to manage topics. |
-| `/chats [words]`    | Continues a chat from the web page or the terminal here: see [Chats](#chats).                                                                                |
-| `/rename <title>`   | Renames this chat and its topic.                                                                                                                             |
-| `/stop`             | Stops Eva's work in this chat, or the run of a schedule in its topic. A message that waits still runs next.                                                  |
-| `/delete`           | Deletes this chat everywhere, with its topic.                                                                                                                |
-| `/status`           | Shows "All good" or the problems, and the requests that wait for you.                                                                                        |
-| `/projects [words]` | Searches your projects, as `eva projects` does. Tap a project to open a chat in it.                                                                          |
-| `/schedules`        | Lists the schedules. Its Remove button asks you to confirm.                                                                                                  |
-| `/link`             | Shows the address that opens Eva on any device, with a button that copies it.                                                                                |
-| `/sync`             | Syncs the vault now.                                                                                                                                         |
-| `/conflicts`        | Picks a version of each note in a vault conflict.                                                                                                            |
-| `/update`           | Checks for updates, or picks a version of Eva.                                                                                                               |
-| `/logs [count]`     | Shows the last warnings and errors, 20 by default and 100 at most.                                                                                           |
-| `/restart`          | Restarts Eva, after you confirm.                                                                                                                             |
-| `/help`             | Shows a button for each main action, and every command. `/start` does the same.                                                                              |
+| Command             | What it does                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/new [message]`    | Starts a new chat in a topic of its own, and leaves a link to it where you sent it. A message after it goes first, once you pick the model. In a group, the bot needs the admin right to manage topics. |
+| `/chats [words]`    | Continues a chat from the web page or the terminal here: see [Chats](#chats).                                                                                                                           |
+| `/rename <title>`   | Renames this chat and its topic.                                                                                                                                                                        |
+| `/stop`             | Stops Eva's work in this chat, or the run of a schedule in its topic. A message that waits still runs next.                                                                                             |
+| `/delete`           | Deletes this chat everywhere, with its topic.                                                                                                                                                           |
+| `/status`           | Shows "All good" or the problems, and the requests that wait for you.                                                                                                                                   |
+| `/projects [words]` | Searches your projects, as `eva projects` does. Tap a project to open a chat in it.                                                                                                                     |
+| `/schedules`        | Lists the schedules. Its Remove button asks you to confirm.                                                                                                                                             |
+| `/link`             | Shows the address that opens Eva on any device, with a button that copies it.                                                                                                                           |
+| `/sync`             | Syncs the vault now.                                                                                                                                                                                    |
+| `/conflicts`        | Picks a version of each note in a vault conflict.                                                                                                                                                       |
+| `/update`           | Checks for updates, or picks a version of Eva.                                                                                                                                                          |
+| `/logs [count]`     | Shows the last warnings and errors, 20 by default and 100 at most.                                                                                                                                      |
+| `/restart`          | Restarts Eva, after you confirm.                                                                                                                                                                        |
+| `/help`             | Shows a button for each main action, and every command. `/start` does the same.                                                                                                                         |
 
 The buttons of `/help` are **New chat**, **Chats**, **Stop**, **Status**, **Link**, **Sync** and **Update**. A button does what its command does, in the topic where you tap it. The welcome after the pairing shows the same buttons. The command menu shows every command only in your paired chat. Anyone else sees only `/start` and `/help`.
 

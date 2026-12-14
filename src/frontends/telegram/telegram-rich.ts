@@ -5,7 +5,7 @@
  * and Telegram's own HTML tags. An escape keeps that text plain, as the person sees it on the web.
  * A code block and inline code stay verbatim.
  */
-import { closesFence, openingFencePattern } from "../markdown-fence.ts";
+import { closesFence, listMarkerPattern, openingFencePattern } from "../markdown-fence.ts";
 import { cutText } from "./telegram-format.ts";
 
 /**
@@ -35,6 +35,13 @@ interface Limits {
 
 const tableRowPattern = /^\s*\|.*\|\s*$/;
 const tableSeparatorPattern = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+/** Quote markers and a list marker, which a fence can follow on its own line. */
+const containerPattern = /^((?:[ \t]*>[ \t]?)*)([ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?/;
+const quotePrefixPattern = /^(?:[ \t]*>[ \t]?)+/;
+/** A line of an indented code block: four spaces or a tab. */
+const indentedCodePattern = /^(?: {4}|\t)\s*\S/;
+/** A tag of the exact shape that rich Markdown shows as format, such as `<b>`, `</b>` or `<br/>`. */
+const keptTagPattern = /^<(\/?)([a-z]+)>|^<(br)\s?\/>/i;
 /** The HTML tags of rich Markdown that GitHub Markdown also shows as format. Every other tag stays text. */
 const keptTags = new Set([
   "b",
@@ -102,25 +109,30 @@ function unitsOf(markdown: string, limits: Limits): Unit[] {
   const lines = markdown.split("\n");
   const units: Unit[] = [];
   let index = 0;
+  let inList = false;
+  let afterBlank = true;
   while (index < lines.length) {
     const line = lines[index] ?? "";
-    const fence = openingFencePattern.exec(line);
-    if (fence) {
-      const opening = fence[2] ?? "```";
-      const body: string[] = [];
-      index += 1;
-      while (index < lines.length && !closesFence(lines[index] ?? "", opening)) {
-        body.push(lines[index] ?? "");
-        index += 1;
-      }
-      index += 1;
-      const room = limits.characters - line.length - opening.length - 2;
-      for (const group of groupLines(body, room, limits.characters)) {
-        const text = [line, ...group, opening].join("\n");
-        units.push({ rich: text, markdown: text, blocks: 1 });
-      }
+    const fence = fenceOf(line);
+    if (fence !== null) {
+      index = fenceUnits(lines, index, fence, limits, units);
+      afterBlank = false;
       continue;
     }
+    const blank = line.trim().length === 0;
+    if (!blank && listMarkerPattern.test(line)) inList = true;
+    else if (!blank && !/^\s/.test(line)) inList = false;
+    if (afterBlank && !inList && indentedCodePattern.test(line)) {
+      // An indented code block runs until a line that is neither indented nor blank.
+      while (index < lines.length && /^(?: {4}|\t)|^\s*$/.test(lines[index] ?? "")) {
+        const code = lines[index] ?? "";
+        units.push({ rich: code, markdown: code, blocks: code.trim().length === 0 ? 0 : 1 });
+        index += 1;
+      }
+      afterBlank = (lines[index - 1] ?? "").trim().length === 0;
+      continue;
+    }
+    afterBlank = blank;
     if (tableRowPattern.test(line) && tableSeparatorPattern.test(lines[index + 1] ?? "")) {
       const head = [line, lines[index + 1] ?? ""];
       const rows: string[] = [];
@@ -139,6 +151,64 @@ function unitsOf(markdown: string, limits: Limits): Unit[] {
     index += 1;
   }
   return units;
+}
+
+/** The opening of a fenced code block, which can stand after a list marker or a quote's `>`. */
+interface Fence {
+  /** The fence characters, such as "```". */
+  readonly run: string;
+  /** The text before each line inside the block: a quote keeps its `>`, a list marker becomes spaces. */
+  readonly inner: string;
+  /** The fence and its language, such as "```bash". */
+  readonly info: string;
+  /** True inside a quote: a line with no `>` ends the block. */
+  readonly quoted: boolean;
+}
+
+function fenceOf(line: string): Fence | null {
+  const container = containerPattern.exec(line);
+  const quote = container?.[1] ?? "";
+  const marker = container?.[2] ?? "";
+  const rest = line.slice(quote.length + marker.length);
+  const fence = openingFencePattern.exec(rest);
+  if (fence === null) return null;
+  const indent = fence[1] ?? "";
+  return {
+    run: fence[2] ?? "```",
+    inner: quote + " ".repeat(marker.length) + indent,
+    info: rest.slice(indent.length),
+    quoted: quote.length > 0,
+  };
+}
+
+/**
+ * Adds the units of the code block that opens at `start`, and returns the index after it. Each
+ * part of a long block opens and closes as the block does, so a fence in a list item or a quote
+ * stays in its place. Code stays verbatim.
+ */
+function fenceUnits(lines: readonly string[], start: number, fence: Fence, limits: Limits, units: Unit[]): number {
+  const body: string[] = [];
+  let index = start + 1;
+  let closing: string | null = null;
+  while (index < lines.length) {
+    const line = lines[index] ?? "";
+    if (fence.quoted && !/^\s*>/.test(line)) break;
+    index += 1;
+    if (closesFence(fence.quoted ? line.replace(quotePrefixPattern, "") : line, fence.run)) {
+      closing = line;
+      break;
+    }
+    body.push(line);
+  }
+  const close = closing ?? fence.inner + fence.run;
+  const later = fence.inner + fence.info;
+  const opening = lines[start] ?? "";
+  const room = limits.characters - Math.max(opening.length, later.length) - close.length - 2;
+  for (const [part, group] of groupLines(body, room, limits.characters).entries()) {
+    const text = [part === 0 ? opening : later, ...group, close].join("\n");
+    units.push({ rich: text, markdown: text, blocks: 1 });
+  }
+  return index;
 }
 
 /** A table in as few parts as the limits allow; each part repeats the header row. */
@@ -217,6 +287,12 @@ export function escapeRichLine(line: string, tableRow = false): string {
       index += 2;
       continue;
     }
+    if (pair === "![") {
+      // An image becomes a media block, which Telegram may refuse for a path it cannot reach: a link is safe.
+      result += "\\![";
+      index += 2;
+      continue;
+    }
     if (character === "$") result += "\\$";
     else if (character === "<" && !keptTag(line.slice(index))) result += "\\<";
     else if (character === "&" && !keptEntity(line.slice(index))) result += "\\&";
@@ -232,11 +308,16 @@ function closingRun(line: string, from: number, size: number): number {
   return -1;
 }
 
-/** True for a tag that GitHub Markdown shows too, and for a `<` that starts no tag, such as `a < b`. */
+/**
+ * True only for a tag of the exact shape that GitHub Markdown shows as format too. Any other `<`
+ * stays text, so "a<b and c>d" never becomes bold.
+ */
 function keptTag(text: string): boolean {
-  const tag = /^<\/?([a-z][\w-]*)/i.exec(text);
-  if (tag === null) return !/^<[!?/]/.test(text);
-  return keptTags.has((tag[1] ?? "").toLowerCase());
+  const tag = keptTagPattern.exec(text);
+  if (tag === null) return false;
+  if (tag[3] !== undefined) return true;
+  const name = (tag[2] ?? "").toLowerCase();
+  return keptTags.has(name) && (name !== "br" || tag[1] === "");
 }
 
 /** True for a `&` that starts no named entity, or one that Telegram takes. */

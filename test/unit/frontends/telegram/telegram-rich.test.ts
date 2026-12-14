@@ -196,7 +196,7 @@ describe("escapes", () => {
     expect(escapeRichLine("a == b, x || y, R&D &copy; &amp;")).toBe("a \\=\\= b, x \\|\\| y, R&D \\&copy; &amp;");
     expect(escapeRichLine("| a || b |", true)).toBe("| a || b |");
     expect(escapeRichLine("see <b>bold</b> and <script> and <!-- c --> and 1 < 2")).toBe(
-      "see <b>bold</b> and \\<script> and \\<!-- c --> and 1 < 2",
+      "see <b>bold</b> and \\<script> and \\<!-- c --> and 1 \\< 2",
     );
   });
 
@@ -207,5 +207,69 @@ describe("escapes", () => {
 
   test("an empty answer gives one empty part", () => {
     expect(toRichParts("")).toEqual([{ rich: "", markdown: "" }]);
+  });
+});
+
+describe("code inside other blocks", () => {
+  const richOf = (markdown: string): string =>
+    toRichParts(markdown)
+      .map((part) => part.rich)
+      .join("\n");
+
+  test("a fence inside a list item keeps its indented closing line, so the rest stays prose", () => {
+    const answer = ["1. Run:", "   ```bash", "   echo $HOME", "   ```", "2. Then pay $5"].join("\n");
+    expect(richOf(answer)).toBe(["1. Run:", "   ```bash", "   echo $HOME", "   ```", "2. Then pay \\$5"].join("\n"));
+  });
+
+  test("each part of a long block in a list item closes with the same indented line", () => {
+    const body = Array.from({ length: 40 }, (_, index) => `   line ${String(index)}`);
+    const parts = toRichParts(["1. Run:", "   ```sh", ...body, "   ```", "2. Done $5"].join("\n"), {
+      characters: 150,
+      blocks: 450,
+    });
+    const code = parts.filter((part) => part.rich.includes("```"));
+    expect(code.length).toBeGreaterThan(1);
+    for (const part of code.slice(0, -1)) expect(part.rich.endsWith("\n   ```")).toBe(true);
+    expect(code.at(-1)?.rich.endsWith("\n   ```\n2. Done \\$5")).toBe(true);
+  });
+
+  test("a fence on a list marker's line is code, and the text after it is prose again", () => {
+    const answer = ["- ```bash", "  echo $HOME", "  ```", "- next costs $5"].join("\n");
+    expect(richOf(answer)).toBe(["- ```bash", "  echo $HOME", "  ```", "- next costs \\$5"].join("\n"));
+  });
+
+  test("a long block on a list marker's line opens each later part with no second list item", () => {
+    const body = Array.from({ length: 40 }, (_, index) => `  line ${String(index)}`);
+    const parts = toRichParts(["- ```sh", ...body, "  ```"].join("\n"), { characters: 150, blocks: 450 });
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts[0]?.rich.startsWith("- ```sh\n")).toBe(true);
+    for (const part of parts.slice(1)) expect(part.rich.startsWith("  ```sh\n")).toBe(true);
+  });
+
+  test("a fence inside a quote is code", () => {
+    const answer = ["> ```js", "> let a = $x", "> ```", "> after $5"].join("\n");
+    expect(richOf(answer)).toBe(["> ```js", "> let a = $x", "> ```", "> after \\$5"].join("\n"));
+  });
+
+  test("an indented code block stays verbatim, but an indented line of a list item is prose", () => {
+    expect(richOf(["Text", "", "    echo $HOME", "    a == b", "", "after $5"].join("\n"))).toBe(
+      ["Text", "", "    echo $HOME", "    a == b", "", "after \\$5"].join("\n"),
+    );
+    expect(richOf(["- item", "", "    more $5"].join("\n"))).toBe(["- item", "", "    more \\$5"].join("\n"));
+    expect(richOf(["Text", "    not code $5"].join("\n"))).toBe(["Text", "    not code \\$5"].join("\n"));
+  });
+});
+
+describe("escapes of images and tags", () => {
+  test("an inline image becomes a plain link, but stays as it is in inline code", () => {
+    expect(escapeRichLine("see ![plan](plan.png) and `![x](y)`")).toBe("see \\![plan](plan.png) and `![x](y)`");
+  });
+
+  test("keep only a tag of the exact allowed shape", () => {
+    expect(escapeRichLine("if a<b and c>d")).toBe("if a\\<b and c>d");
+    expect(escapeRichLine("<b>x</b><br><br/><br /><details><summary>s</summary></details>")).toBe(
+      "<b>x</b><br><br/><br /><details><summary>s</summary></details>",
+    );
+    expect(escapeRichLine('<details open> <b class="x"> <i/>')).toBe('\\<details open> \\<b class="x"> \\<i/>');
   });
 });

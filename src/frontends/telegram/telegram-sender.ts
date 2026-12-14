@@ -104,7 +104,8 @@ export class TelegramSender {
 
   /** Plain text of any length, in parts: `send` would cut it at Telegram's limit with no sign. Only the last part can ring. */
   async sendPlain(chatId: number, topicId: number | null, text: string, quiet = false): Promise<void> {
-    const parts = splitForTelegram(text, messageLimit);
+    // Telegram refuses a message with no visible text.
+    const parts = splitForTelegram(text, messageLimit).filter((part) => part.trim().length > 0);
     for (const [index, part] of parts.entries())
       await this.send(chatId, topicId, part, undefined, quiet || index < parts.length - 1);
   }

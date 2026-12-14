@@ -1489,7 +1489,8 @@ export class TelegramBot {
           const sendReplies = this.offerReplies(event, target, answer);
           await this.inOrder(event.sessionId, async () => {
             const markers = extractFileMarkers(answer);
-            if (markers.text.length > 0) await this.sender.sendAnswer(target.chatId, target.topicId, markers.text);
+            const sent =
+              markers.text.length > 0 && (await this.sender.sendAnswer(target.chatId, target.topicId, markers.text));
             if (markers.show.length > 0) await this.sendPageLine(target.chatId, target.topicId, event.sessionId);
             for (const path of markers.attach) await this.files.sendVaultFile(target.chatId, target.topicId, path);
             if (markers.offer.length > 0) await this.files.offerFiles(target.chatId, target.topicId, markers.offer);
@@ -1497,7 +1498,7 @@ export class TelegramBot {
             await sendReplies();
             if (event.kind === "turn_failed")
               await this.send(target.chatId, target.topicId, stopped ? "Stopped." : `The turn failed: ${event.reason}`);
-            else if (markers.text.length === 0 && markers.show.length === 0 && markers.attach.length === 0)
+            else if (!sent && markers.show.length === 0 && markers.attach.length === 0)
               await this.send(target.chatId, target.topicId, doneText);
           });
           return;
@@ -1595,9 +1596,10 @@ export class TelegramBot {
       answer = { attached: new Set(), offered: new Set(), shown: false, rang: false };
       this.answers.set(event.sessionId, answer);
     }
-    if (markers.text.length > 0) await this.sender.sendAnswer(chatId, topicId, markers.text, quiet);
+    // A block that makes no part, such as an empty code fence, sends nothing: then "Done." must ring.
+    const sent = markers.text.length > 0 && (await this.sender.sendAnswer(chatId, topicId, markers.text, quiet));
     if (markers.show.length > 0) answer.shown = true;
-    answer.rang = !quiet && markers.text.length > 0;
+    answer.rang = !quiet && sent;
     for (const path of markers.attach) {
       if (answer.attached.has(path)) continue;
       answer.attached.add(path);

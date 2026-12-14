@@ -63,9 +63,10 @@ export class TelegramSender {
 
   /**
    * Sends Markdown as Telegram HTML, in parts that each fit Telegram's limit. A part that Telegram
-   * refuses goes again as plain text (lesson 58). Only the last part can ring the phone.
+   * refuses goes again as plain text (lesson 58). Only the last part can ring the phone. False when
+   * the Markdown made no part, such as an empty code fence, so nothing went.
    */
-  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<void> {
+  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<boolean> {
     const parts = toTelegramParts(markdown);
     for (const [index, part] of parts.entries()) {
       const partQuiet = quiet || index < parts.length - 1;
@@ -82,6 +83,7 @@ export class TelegramSender {
         else this.logFailedCall("sendMessage", error);
       }
     }
+    return parts.length > 0;
   }
 
   /** Sends plain text. Returns the id of the message, or null when Telegram did not take it. */

@@ -144,6 +144,8 @@ export class HubTelegram {
   private async halt(): Promise<void> {
     const running = this.bot;
     this.bot = null;
+    // No bot should run now, such as on a satellite, so a failed start is no longer a problem.
+    this.eva.reportProblem(startProblemKey, null);
     await running?.stop();
   }
 }

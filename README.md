@@ -49,7 +49,7 @@ Eva updates herself from new releases. You choose which ones in **Settings > Upd
 
 ### In Telegram
 
-Write to your bot as you write to a person. Eva answers in the same Telegram chat. Each Telegram topic (a thread inside your bot's Telegram chat) is a separate Eva chat. Send `/new` to start one. Topics need a setting of your bot: see [Telegram topics](docs/guide/setup.md#telegram-topics). Telegram, the web page and the terminal share the same chats: see [Chats](docs/guide/reference.md#chats).
+Write to your bot as you write to a person. Eva answers in the same Telegram chat. Each Telegram topic (a thread inside your bot's Telegram chat) is a separate Eva chat. Send `/new` to start one. Eva turns on topics in your bot by herself: see [Telegram topics](docs/guide/setup.md#telegram-topics). `/help` shows a button for each main action. Telegram, the web page and the terminal share the same chats: see [Chats](docs/guide/reference.md#chats).
 
 Type `/` in the Telegram chat to see all the commands, with a short note for each.
 

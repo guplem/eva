@@ -194,7 +194,9 @@ function keyboard(requestId: string, form: FormView): unknown {
     ];
   });
   const done = question.multiSelect ? [{ text: "Done", callback_data: `q:${requestId}:${String(index)}:done` }] : [];
-  return { inline_keyboard: [...options, [...done, { text: "Skip", callback_data: `q:${requestId}:skip` }]] };
+  return {
+    inline_keyboard: [...options, [...done, { text: "Skip", callback_data: `q:${requestId}:skip` }]],
+  };
 }
 
 /** One line for each question: its text and the answer, in the labels that Telegram showed. */

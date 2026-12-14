@@ -55,6 +55,9 @@ const allowedTags: Readonly<Record<string, readonly string[]>> = {
   "tg-emoji": ["emoji-id"],
   "tg-time": ["unix", "format"],
 };
+/** Rich messages (Bot API 10.1): at most 32768 characters and 500 blocks. */
+const richTextLimit = 32_768;
+const richBlockLimit = 500;
 const lonePattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const commandPattern = /^[a-z0-9_]{1,32}$/;
 
@@ -65,6 +68,8 @@ export class FakeTelegram {
   private readonly errors = new Map<string, ScriptedError>();
   /** A slow connection: each sendMessage answers after this wait, so the order of the sends shows. */
   sendDelayMs = 0;
+  /** A slow method: each call of it answers after this wait. */
+  readonly delaysMs = new Map<string, number>();
   private nextUpdateId = 1;
   private nextMessageId = 100;
   private nextTopicId = 500;
@@ -78,6 +83,10 @@ export class FakeTelegram {
   /** Old group ids that became a supergroup, with the new id. */
   private readonly migrations = new Map<number, number>();
   private webhook = false;
+  /** The bot's settings and texts (part C of #1383): `getMe` shows the settings. */
+  readonly bot = new FakeBotSetup();
+  /** Rich messages (#1383, part B): the description of the 400 that each sendRichMessage gets, or null. */
+  private richRefusal: string | null = null;
 
   constructor() {
     this.server = Bun.serve({
@@ -94,6 +103,8 @@ export class FakeTelegram {
         const call: RecordedCall = { method, params };
         this.calls.push(call);
         if (method === "sendMessage" && this.sendDelayMs > 0) await Bun.sleep(this.sendDelayMs);
+        const delayMs = this.delaysMs.get(method);
+        if (delayMs !== undefined) await Bun.sleep(delayMs);
         const error = this.errors.get(method);
         if (error !== undefined && error.remaining > 0) {
           error.remaining -= 1;
@@ -268,6 +279,25 @@ export class FakeTelegram {
     });
   }
 
+  // Live previews, the Stop button and the received sign (#1383, part A).
+
+  /** The person taps Stop on a live preview: Telegram sends MessageGenerationStopped. */
+  tapStop(chatId: number, draftId: number, topicId?: number): void {
+    this.updates.push({
+      update_id: this.nextUpdateId++,
+      stopped_message_generation: {
+        chat: { id: chatId, type: "private" },
+        draft_id: draftId,
+        ...(topicId === undefined ? {} : { message_thread_id: topicId }),
+      },
+    });
+  }
+
+  /** The draft calls, in order. */
+  drafts(): RecordedCall[] {
+    return this.callsTo("sendMessageDraft");
+  }
+
   /** The next `times` calls of a method fail; a 429 can carry Telegram's `retry_after`. */
   failNext(
     method: string,
@@ -361,6 +391,12 @@ export class FakeTelegram {
       if (typeof value === "string" && lonePattern.test(value))
         return { code: 400, description: "Bad Request: strings must be encoded in UTF-8" };
     switch (method) {
+      case "sendMessageDraft":
+        return this.checkThread(params) ?? checkDraft(params);
+      case "setMessageReaction":
+        return this.messages.has(messageKey(chatId, Number(params["message_id"])))
+          ? checkReaction(params["reaction"])
+          : { code: 400, description: "Bad Request: message to react not found" };
       case "getUpdates":
         return this.webhook
           ? {
@@ -386,7 +422,7 @@ export class FakeTelegram {
           : { code: 400, description: "Bad Request: message to delete not found" };
       case "createForumTopic":
         if (this.noTopicChats.has(chatId)) return { code: 400, description: "Bad Request: the chat is not a forum" };
-        return checkTopicName(params["name"]);
+        return checkTopicName(params["name"]) ?? checkTopicColor(params["icon_color"]);
       case "editForumTopic":
         return this.checkThread(params) ?? (params["name"] === undefined ? null : checkTopicName(params["name"]));
       case "deleteForumTopic":
@@ -396,10 +432,46 @@ export class FakeTelegram {
           ? { code: 400, description: "Bad Request: MESSAGE_TOO_LONG" }
           : null;
       case "setMyCommands":
-        return checkCommands(params["commands"]);
+        return checkCommands(params["commands"]) ?? checkScope(params["scope"]);
+      case "sendRichMessage":
+        return this.checkThread(params) ?? this.checkRich(params);
       default:
-        return null;
+        return this.bot.check(method, params);
     }
+  }
+
+  // Rich messages (#1383, part B).
+
+  /** The app of the person refuses rich messages from now on: each sendRichMessage gets a 400, as an old Bot API gives. */
+  refuseRichMessages(description = "Bad Request: method not supported"): void {
+    this.richRefusal = description;
+  }
+
+  /** The Markdown of each rich message that Telegram took. */
+  sentRichMarkdown(): string[] {
+    return this.callsTo("sendRichMessage")
+      .filter((call) => call.result !== undefined)
+      .map((call) => textOf((call.params["rich_message"] as { markdown?: unknown } | undefined)?.markdown));
+  }
+
+  /** Exactly one of markdown, html and blocks; at most 32768 characters and an estimated 500 blocks. */
+  private checkRich(params: Record<string, unknown>): Refusal | null {
+    if (this.richRefusal !== null) return { code: 400, description: this.richRefusal };
+    const message = params["rich_message"];
+    if (typeof message !== "object" || message === null)
+      return { code: 400, description: "Bad Request: rich message must be non-empty" };
+    const fields = ["markdown", "html", "blocks"].filter((field) => field in message);
+    if (fields.length !== 1)
+      return { code: 400, description: "Bad Request: exactly one of markdown, html and blocks must be used" };
+    const text = textOf((message as Record<string, unknown>)[fields[0] ?? ""]);
+    if (lonePattern.test(text)) return { code: 400, description: "Bad Request: strings must be encoded in UTF-8" };
+    if (text.trim().length === 0) return { code: 400, description: "Bad Request: message text is empty" };
+    if (Array.from(text).length > richTextLimit)
+      return { code: 400, description: "Bad Request: RICH_MESSAGE_TOO_LONG" };
+    // A list item, a table row, a paragraph and a quote each are a block: at most one per line.
+    const blocks = text.split("\n").filter((line) => line.trim().length > 0).length;
+    if (blocks > richBlockLimit) return { code: 400, description: "Bad Request: RICH_MESSAGE_TOO_MANY_BLOCKS" };
+    return null;
   }
 
   private checkThread(params: Record<string, unknown>): Refusal | null {
@@ -430,7 +502,15 @@ export class FakeTelegram {
       case "getUpdates": {
         const offset = Number(params["offset"] ?? 0);
         while (this.updates.length > 0 && Number(this.updates[0]?.["update_id"]) < offset) this.updates.shift();
-        return this.updates.filter((update) => Number(update["update_id"]) >= offset);
+        // Telegram sends only the kinds of update that the bot asked for.
+        const allowed = params["allowed_updates"];
+        return this.updates.filter(
+          (update) =>
+            Number(update["update_id"]) >= offset &&
+            (!Array.isArray(allowed) ||
+              allowed.length === 0 ||
+              Object.keys(update).some((key) => key !== "update_id" && allowed.includes(key))),
+        );
       }
       case "deleteWebhook":
         this.webhook = false;
@@ -474,11 +554,12 @@ export class FakeTelegram {
       case "getFile":
         return { file_id: params["file_id"], file_path: `${String(params["file_id"])}.bin` };
       case "sendDocument":
+      case "sendRichMessage":
         return { message_id: this.nextMessageId++ };
       case "getMe":
-        return { id: 1, is_bot: true, username: "eva_test_bot" };
+        return { id: 1, is_bot: true, username: "eva_test_bot", ...this.bot.settings };
       default:
-        return true;
+        return this.bot.result(method, params);
     }
   }
 }
@@ -525,6 +606,45 @@ function checkText(params: Record<string, unknown>): Refusal | null {
   return null;
 }
 
+// Live previews and the received sign (#1383, part A), as the Bot API documents them.
+
+/** The emoji that a bot may react with (ReactionTypeEmoji). */
+const reactionEmoji = new Set(
+  "❤ 👍 👎 🔥 🥰 👏 😁 🤔 🤯 😱 🤬 😢 🎉 🤩 🤮 💩 🙏 👌 🕊 🤡 🥱 🥴 😍 🐳 ❤‍🔥 🌚 🌭 💯 🤣 ⚡ 🍌 🏆 💔 🤨 😐 🍓 🍾 💋 🖕 😈 😴 😭 🤓 👻 👨‍💻 👀 🎃 🙈 😇 😨 🤝 ✍ 🤗 🫡 🎅 🎄 ☃ 💅 🤪 🗿 🆒 💘 🙉 🦄 😘 💊 🙊 😎 👾 🤷‍♂ 🤷 🤷‍♀ 😡".split(
+    " ",
+  ),
+);
+
+/**
+ * sendMessageDraft: a private chat only (a positive id), a draft_id that is not 0, and a text of
+ * 0 to 4096 characters after parsing. An empty text shows "Thinking...".
+ */
+function checkDraft(params: Record<string, unknown>): Refusal | null {
+  if (Number(params["chat_id"]) <= 0) return { code: 400, description: "Bad Request: chat not found" };
+  const draftId = params["draft_id"];
+  if (typeof draftId !== "number" || !Number.isInteger(draftId) || draftId === 0)
+    return { code: 400, description: "Bad Request: draft_id must be non-zero" };
+  const raw = textOf(params["text"]);
+  let text = raw;
+  if (params["parse_mode"] === "HTML") {
+    const parsed = parseTelegramHtml(raw);
+    if (!parsed.ok) return { code: 400, description: `Bad Request: can't parse entities: ${parsed.reason}` };
+    text = parsed.text;
+  }
+  if (text.length > textLimit) return { code: 400, description: "Bad Request: message is too long" };
+  return null;
+}
+
+/** A bot sets at most one reaction, from the allowed emoji. */
+function checkReaction(reaction: unknown): Refusal | null {
+  if (!Array.isArray(reaction) || reaction.length > 1)
+    return { code: 400, description: "Bad Request: REACTIONS_TOO_MANY" };
+  for (const entry of reaction as { type?: unknown; emoji?: unknown }[])
+    if (entry.type !== "emoji" || !reactionEmoji.has(textOf(entry.emoji)))
+      return { code: 400, description: "Bad Request: REACTION_INVALID" };
+  return null;
+}
+
 /** Each `callback_data` holds 1 to 64 bytes. */
 function checkKeyboard(markup: unknown): Refusal | null {
   if (typeof markup !== "object" || markup === null) return null;
@@ -533,6 +653,8 @@ function checkKeyboard(markup: unknown): Refusal | null {
   for (const row of rows as unknown[]) {
     if (!Array.isArray(row)) continue;
     for (const button of row as { callback_data?: unknown }[]) {
+      const shape = checkButton(button);
+      if (shape !== null) return shape;
       const data = button.callback_data;
       if (data === undefined) continue;
       const bytes = new TextEncoder().encode(textOf(data)).length;
@@ -660,4 +782,128 @@ async function readParams(request: Request): Promise<Record<string, unknown>> {
 /** A parameter as text: a JSON call sends strings and numbers, a multipart form only strings. */
 function textOf(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+// --- Bot setup, button styles, copy buttons and topic colors (part C of #1383). ---
+
+/** The topic settings of `setMySettings` and `getMe` (Bot API 10.5); the other settings are not used. */
+const topicSettingNames = ["has_topics_enabled", "allows_users_to_create_topics", "has_topic_sidebar"] as const;
+const descriptionLimit = 512;
+const shortDescriptionLimit = 120;
+/** The field of each kind of inline button; exactly one of them makes the button's kind. */
+const buttonKinds = [
+  "url",
+  "callback_data",
+  "web_app",
+  "login_url",
+  "switch_inline_query",
+  "switch_inline_query_current_chat",
+  "switch_inline_query_chosen_chat",
+  "copy_text",
+  "callback_game",
+  "pay",
+  "disabled",
+];
+const buttonStyles = ["danger", "success", "primary"];
+const copyLimit = 256;
+const topicColors = [0x6fb9f0, 0xffd67e, 0xcb86db, 0x8eee98, 0xff93b2, 0xfb6f5f];
+const scopeTypes = [
+  "default",
+  "all_private_chats",
+  "all_group_chats",
+  "all_chat_administrators",
+  "chat",
+  "chat_administrators",
+  "chat_member",
+];
+
+/** The bot's own settings, texts and command menus, as `setMySettings` and the `setMy…` methods leave them. */
+export class FakeBotSetup {
+  /** A new bot: topics in the private chat are off until the owner or Eva turns them on. */
+  readonly settings: Record<(typeof topicSettingNames)[number], boolean> = {
+    has_topics_enabled: false,
+    allows_users_to_create_topics: true,
+    has_topic_sidebar: false,
+  };
+  description = "";
+  shortDescription = "";
+  /** The commands of each scope, by its JSON. */
+  readonly menus = new Map<string, unknown>();
+
+  check(method: string, params: Record<string, unknown>): Refusal | null {
+    switch (method) {
+      case "setMySettings":
+        for (const name of topicSettingNames)
+          if (params[name] !== undefined && typeof params[name] !== "boolean")
+            return { code: 400, description: `Bad Request: field "${name}" must be of type Boolean` };
+        return null;
+      case "setMyDescription":
+        return textOf(params["description"]).length > descriptionLimit
+          ? { code: 400, description: "Bad Request: BOT_DESCRIPTION_INVALID" }
+          : null;
+      case "setMyShortDescription":
+        return textOf(params["short_description"]).length > shortDescriptionLimit
+          ? { code: 400, description: "Bad Request: BOT_ABOUT_INVALID" }
+          : null;
+      default:
+        return null;
+    }
+  }
+
+  result(method: string, params: Record<string, unknown>): unknown {
+    switch (method) {
+      case "setMySettings":
+        for (const name of topicSettingNames) if (typeof params[name] === "boolean") this.settings[name] = params[name];
+        return true;
+      case "setMyDescription":
+        this.description = textOf(params["description"]);
+        return true;
+      case "getMyDescription":
+        return { description: this.description };
+      case "setMyShortDescription":
+        this.shortDescription = textOf(params["short_description"]);
+        return true;
+      case "getMyShortDescription":
+        return { short_description: this.shortDescription };
+      case "setMyCommands":
+        this.menus.set(JSON.stringify(params["scope"] ?? { type: "default" }), params["commands"]);
+        return true;
+      default:
+        return true;
+    }
+  }
+}
+
+/** A command scope (`BotCommandScope`): one of seven types; a chat scope names its chat. */
+function checkScope(scope: unknown): Refusal | null {
+  if (scope === undefined) return null;
+  const value = scope as { type?: unknown; chat_id?: unknown; user_id?: unknown };
+  if (!scopeTypes.includes(textOf(value.type))) return { code: 400, description: "Bad Request: unsupported scope" };
+  if (textOf(value.type).startsWith("chat") && value.chat_id === undefined)
+    return { code: 400, description: "Bad Request: chat_id not specified" };
+  return null;
+}
+
+/**
+ * An inline button: exactly one kind besides `text`, `icon_custom_emoji_id` and `style`; a style
+ * of three; a copy of 1 to 256 characters.
+ */
+function checkButton(button: Record<string, unknown>): Refusal | null {
+  const kinds = buttonKinds.filter((kind) => button[kind] !== undefined);
+  if (kinds.length !== 1) return { code: 400, description: "Bad Request: BUTTON_TYPE_INVALID" };
+  if (button["style"] !== undefined && !buttonStyles.includes(textOf(button["style"])))
+    return { code: 400, description: "Bad Request: BUTTON_STYLE_INVALID" };
+  const copy = button["copy_text"];
+  if (copy !== undefined) {
+    const length = Array.from(textOf((copy as { text?: unknown }).text)).length;
+    if (length < 1 || length > copyLimit) return { code: 400, description: "Bad Request: COPY_TEXT_INVALID" };
+  }
+  return null;
+}
+
+/** A topic color is one of six. */
+function checkTopicColor(color: unknown): Refusal | null {
+  return color === undefined || topicColors.includes(Number(color))
+    ? null
+    : { code: 400, description: "Bad Request: TOPIC_ICON_COLOR_INVALID" };
 }

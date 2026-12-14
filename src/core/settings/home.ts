@@ -499,8 +499,10 @@ export const configSchema = z.object({
       allowedUserId: z.number().int().nullable().default(null),
       /** True: the person does not use Telegram, so the setup hides its step until a bot token is saved (#920). */
       setupDismissed: z.boolean().default(false),
+      /** True: answers go as classic Telegram messages, for a Telegram app that does not show rich messages. */
+      classicMessages: z.boolean().default(false),
     })
-    .default({ allowedChatId: null, allowedUserId: null, setupDismissed: false }),
+    .default({ allowedChatId: null, allowedUserId: null, setupDismissed: false, classicMessages: false }),
   trust: z
     .object({ trustedRepositoryOwners: z.array(z.string().min(1)).default([]) })
     .default({ trustedRepositoryOwners: [] }),

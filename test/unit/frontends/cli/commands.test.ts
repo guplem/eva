@@ -1022,7 +1022,7 @@ describe("the pairing code of eva status", () => {
     expect(shownPairingCode(paths)).toBe("EVA-1A2B3C4D");
     saveConfig(paths, {
       ...defaultConfig,
-      telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false },
+      telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false, classicMessages: false },
     });
     expect(shownPairingCode(paths)).toBeNull();
   });

@@ -37,6 +37,23 @@ describe("/new", () => {
     expect(String(line?.params["text"])).toBe("The new chat is in the topic “New chat” (https://t.me/c/1234/500).");
   });
 
+  test("/new in the main chat leaves a line with the topic's link there too", async () => {
+    const group = -1001234;
+    const bot = createBot(group);
+    telegram.sendText(group, "/new");
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("The new chat is in")));
+    const line = telegram.callsTo("sendMessage").find((call) => String(call.params["text"]).startsWith("The new chat"));
+    expect(line?.params["message_thread_id"]).toBeUndefined();
+    expect(String(line?.params["text"])).toBe("The new chat is in the topic “New chat” (https://t.me/c/1234/500).");
+  });
+
+  test("New chat on the help buttons answers the tap with a short sign", async () => {
+    const bot = createBot();
+    telegram.pressButton(owner, "h:new");
+    await settle(bot, () => telegram.callsTo("answerCallbackQuery").length > 0);
+    expect(telegram.callsTo("answerCallbackQuery")[0]?.params["text"]).toBe("Opening a new chat.");
+  });
+
   test("a group where the bot may not open topics keeps its main chat, and says how to fix it", async () => {
     const group = -1001;
     const bot = createBot(group);

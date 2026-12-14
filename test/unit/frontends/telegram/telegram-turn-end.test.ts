@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Eva } from "../../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
 import { HttpTelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
-import { TelegramBot } from "../../../../src/frontends/telegram/telegram-bot.ts";
+import { TelegramBot, type TelegramBotOptions } from "../../../../src/frontends/telegram/telegram-bot.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
 import { fakeGh } from "../../../support/fake-gh.ts";
@@ -45,7 +45,7 @@ function createEva(script?: FakeTurnScript): void {
   });
 }
 
-function createBot(): TelegramBot {
+function createBot(options: Partial<TelegramBotOptions> = {}): TelegramBot {
   return new TelegramBot({
     api: new HttpTelegramApi({ token: telegram.token, baseUrl: telegram.baseUrl }),
     eva,
@@ -55,8 +55,11 @@ function createBot(): TelegramBot {
     pairingCode: "PAIR-1234",
     onPaired: () => undefined,
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     typingIntervalMs: 20,
     sleep: () => Promise.resolve(),
+    ...options,
   });
 }
 
@@ -158,7 +161,8 @@ test("typing pauses while a request waits for the person, and comes back after t
     await Bun.sleep(300);
     yield* FakeEngine.answer(request, answer);
   });
-  const bot = createBot();
+  // The typing path: a group, the setting, or a refused draft (#1383).
+  const bot = createBot({ classicMessages: () => true });
   telegram.sendText(owner, "push");
   await settle(bot, () => cards().length > 0);
   await settle(bot, () => false, 100);

@@ -22,12 +22,12 @@ afterEach(() => {
 
 test("a state file with null or wrong parts loads with empty parts, and keeps the offset", () => {
   writeFileSync(path, JSON.stringify({ offset: 7, topics: null, scheduleTopics: [1], vaultNewsMessageId: "x" }));
-  expect(loadBotState(path)).toEqual({ offset: 7, topics: {}, scheduleTopics: {} });
+  expect(loadBotState(path)).toEqual({ offset: 7, topics: {}, scheduleTopics: {}, botSetup: {} });
 });
 
 test("a state file with no offset starts over", () => {
   writeFileSync(path, JSON.stringify({ topics: {} }));
-  expect(loadBotState(path)).toEqual({ offset: 0, topics: {}, scheduleTopics: {} });
+  expect(loadBotState(path)).toEqual({ offset: 0, topics: {}, scheduleTopics: {}, botSetup: {} });
 });
 
 test("a good state file loads as saved", () => {
@@ -35,6 +35,7 @@ test("a good state file loads as saved", () => {
     offset: 3,
     topics: { "1:main": { sessionId: "s1", openedByEva: false, renamed: false } },
     scheduleTopics: { daily: 5 },
+    botSetup: { "1": ["topics"] },
   };
   saveBotState(path, state);
   expect(loadBotState(path)).toEqual(state);

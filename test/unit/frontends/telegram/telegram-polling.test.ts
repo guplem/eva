@@ -54,6 +54,8 @@ function createBot(extra: Partial<TelegramBotOptions> = {}): TelegramBot {
     pairingCode: "",
     onPaired: () => undefined,
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     clock: { now: () => clock },
     sleep: (ms) => {
       sleeps.push(ms);
@@ -79,6 +81,20 @@ describe("a webhook left on the bot", () => {
     expect(methods.indexOf("deleteWebhook")).toBeGreaterThanOrEqual(0);
     expect(methods.indexOf("deleteWebhook")).toBeLessThan(methods.indexOf("getUpdates"));
     expect(telegram.callsTo("deleteWebhook")[0]?.params["drop_pending_updates"]).toBeUndefined();
+  });
+
+  test("a slow setup and a slow menu never hold the first poll", async () => {
+    telegram.delaysMs.set("getMe", 3_000);
+    telegram.delaysMs.set("setMyCommands", 3_000);
+    const bot = createBot();
+    const started = Date.now();
+    const running = bot.run();
+    await waitFor(() => telegram.callsTo("getUpdates").length > 0);
+    expect(Date.now() - started).toBeLessThan(2_000);
+    const methods = telegram.calls.map((call) => call.method);
+    expect(methods.indexOf("deleteWebhook")).toBeLessThan(methods.indexOf("getUpdates"));
+    await bot.stop();
+    await running;
   });
 
   test("a 409 that names a webhook deletes it again and never counts as another poller", async () => {

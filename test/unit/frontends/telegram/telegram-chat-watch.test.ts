@@ -56,6 +56,8 @@ function createBot(extra: Partial<TelegramBotOptions> = {}): TelegramBot {
     pairingCode: "",
     onPaired: (chatId, userId) => paired.push({ chatId, userId }),
     pollTimeoutSeconds: 0,
+    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
+    classicMessages: () => true,
     sleep: () => Promise.resolve(),
     ...extra,
   });

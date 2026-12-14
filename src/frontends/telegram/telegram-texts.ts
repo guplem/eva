@@ -1,5 +1,6 @@
 /** The longer texts that the bot builds: the project list and an approval answer. */
 import type { SessionEvent } from "../../shared/events.ts";
+import { button, type InlineButton } from "./telegram-buttons.ts";
 import { TelegramError } from "./telegram-api.ts";
 import { type OutwardActionCategory, outwardActionWords } from "../../shared/outward-actions.ts";
 import { describeProjectLines } from "../cli/client.ts";
@@ -73,13 +74,8 @@ export function approvalAnswerText(event: Extract<SessionEvent, { kind: "approva
 export function approvalKeyboard(
   requestId: string,
   categories: readonly OutwardActionCategory[],
-): { inline_keyboard: { text: string; callback_data: string }[][] } {
-  const rows = [
-    [
-      { text: "Allow", callback_data: `a:${requestId}:allow` },
-      { text: "Deny", callback_data: `a:${requestId}:deny` },
-    ],
-  ];
+): { inline_keyboard: InlineButton[][] } {
+  const rows = [[button("Allow", `a:${requestId}:allow`, "success"), button("Deny", `a:${requestId}:deny`, "danger")]];
   if (categories.length > 0) rows.push([{ text: "Do not ask again", callback_data: `a:${requestId}:always` }]);
   return { inline_keyboard: rows };
 }

@@ -989,3 +989,93 @@ a.files-entry[aria-current="true"] {
     font-size: 16px;
   }
 }
+
+/* A JSON or XML file as a tree (#1381). Without wrap, a line keeps its spaces and scrolls sideways, as code does. */
+.files-tree {
+  white-space: pre;
+}
+
+.files-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The line under the arrow of a node leads the eye from its first line to its last one. */
+.files-tree ul ul {
+  margin-left: 7px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+}
+
+/* A leaf has no arrow, so it keeps the room of one: its text lines up with the text of a node. */
+.files-tree-leaf {
+  padding-left: calc(14px + var(--space-1));
+}
+
+/* The scale of a button press would move a whole line of the tree, so the fold has none. */
+.files-tree-fold {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: none;
+  font: inherit;
+  text-align: left;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  transition: none;
+  /* A browser lets nobody select the text of a button, and a person copies a key or a value from here. */
+  user-select: text;
+}
+
+.files-tree-fold:active:not(:disabled) {
+  transform: none;
+}
+
+/* The arrow sits in the middle of the first line of text. */
+.files-tree-fold .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: calc((1.5em - 14px) / 2);
+  color: var(--muted);
+}
+
+.files-tree-fold[aria-expanded="false"] .icon {
+  transform: rotate(-90deg);
+}
+
+.files-tree-count {
+  margin-inline: var(--space-2);
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* On a phone, a button is as high as a finger needs. Each line of the tree takes that height, so the lines keep one rhythm. */
+@media (max-width: 760px) {
+  .files-tree-fold,
+  .files-tree-leaf {
+    padding-block: var(--space-2);
+  }
+}
+
+/* An HTML file as a page (#1381): the frame takes the width and most of the screen, as a PDF does.
+   The page of an answer goes into the side padding of its bubble on a phone: this one keeps its own. */
+.page-frame.in-file {
+  margin-inline: 0;
+  padding: var(--space-4);
+}
+
+/* The bar of a phone browser comes and goes, so the height follows the part of the screen in view. */
+.page-frame.in-file .page-box {
+  height: 75dvh;
+}
+
+.page-frame.in-file.is-note {
+  margin: var(--space-4) var(--space-4) 0;
+  padding: 0;
+}

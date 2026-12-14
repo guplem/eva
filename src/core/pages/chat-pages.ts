@@ -81,8 +81,11 @@ export function savedPathOf(vaultPath: string, requested: string): string | null
  * The scratch file is the newest version, because Save removes the scratch copy, so it answers while
  * it is a file that Eva shows. Otherwise the saved file of the name answers. The rule needs no
  * state, and a later edit of the saved file shows in every old answer and in a pin.
+ * `exact` is for a file that the person opens on the Files page (#1381): the file at the path
+ * shows, and never another page of its name, so the page and its code are one file.
  */
-export function resolveShownPage(vaultPath: string, requested: string): ShownPage {
+export function resolveShownPage(vaultPath: string, requested: string, exact = false): ShownPage {
+  if (exact) return shownFile(vaultPath, requested, requested, "note");
   const page = pageNameOf(vaultPath, requested);
   const root = realRoot(vaultPath);
   if (page === null || root === null) return shownFile(vaultPath, requested, requested, "note");
@@ -125,6 +128,8 @@ function hasEntry(path: string): boolean {
 
 interface PageSession {
   readonly requested: string;
+  /** True for a file of the Files page: see `resolveShownPage`. */
+  readonly exact: boolean;
   readonly theme: WidgetTheme;
   readonly expiresAt: number;
   /** The token served the page itself, so its frame shows the page and not a 404. */
@@ -146,8 +151,8 @@ export class ChatPages {
   }
 
   /** A token for one page, with the theme that its frame shows, or the note of a page that Eva cannot show. */
-  frame(requested: string, theme: WidgetTheme): PageFrame {
-    const shown = resolveShownPage(this.options.vaultPath, requested);
+  frame(requested: string, theme: WidgetTheme, exact = false): PageFrame {
+    const shown = resolveShownPage(this.options.vaultPath, requested, exact);
     if (shown.state !== "ready") return shown;
     const now = this.options.now().getTime();
     for (const [token, session] of this.sessions) if (session.expiresAt <= now) this.sessions.delete(token);
@@ -158,14 +163,14 @@ export class ChatPages {
       this.sessions.delete(oldest);
     }
     const token = randomBytes(32).toString("base64url");
-    this.sessions.set(token, { requested, theme, expiresAt: now + pageTokenLifeMs, served: false });
+    this.sessions.set(token, { requested, exact, theme, expiresAt: now + pageTokenLifeMs, served: false });
     return {
       state: "ready",
       src: `/widgets/${token}/${pageName}`,
       token,
       kept: shown.kept,
       path: shown.relativePath,
-      saved: savedPathOf(this.options.vaultPath, requested),
+      saved: exact ? null : savedPathOf(this.options.vaultPath, requested),
     };
   }
 
@@ -187,7 +192,7 @@ export class ChatPages {
     if (path === "eva/theme.css")
       return { status: 200, contentType: "text/css; charset=utf-8", body: themeCss(session.theme) };
     if (path !== pageName) return { status: 404 };
-    const shown = resolveShownPage(this.options.vaultPath, session.requested);
+    const shown = resolveShownPage(this.options.vaultPath, session.requested, session.exact);
     if (shown.state !== "ready") return { status: 404 };
     const body = readPage(shown.path);
     // The file can change between the check and the read, so the bytes that go out pass the checks again.

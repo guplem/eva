@@ -216,6 +216,36 @@ describe("resolveShownPage and saved pages (#1130)", () => {
   });
 });
 
+describe("an exact file, as the Files page opens it (#1381)", () => {
+  test("shows the file at the path, also when a newer scratch page has its name", () => {
+    write(".eva/scratch/chart.html", "<p>new</p>");
+    write(".eva/pages/chart.html", page);
+    expect(resolveShownPage(vault, ".eva/pages/chart.html", true)).toMatchObject({
+      state: "ready",
+      relativePath: ".eva/pages/chart.html",
+    });
+    // A file that is gone leads to no page of the same name.
+    rmSync(join(vault, ".eva/scratch/chart.html"));
+    expect(resolveShownPage(vault, ".eva/scratch/chart.html", true)).toMatchObject({ state: "gone" });
+  });
+
+  test("keeps the checks of a page: a note that is no HTML file is refused", () => {
+    write("Notes/plan.md", "# Plan\n");
+    expect(resolveShownPage(vault, "Notes/plan.md", true)).toMatchObject({ state: "refused" });
+  });
+
+  test("its token serves the file at the path, and names no saved page", () => {
+    write(".eva/scratch/chart.html", "<p>new</p>");
+    write(".eva/pages/chart.html", page);
+    const all = pages();
+    const frame = all.frame(".eva/pages/chart.html", theme, true);
+    if (frame.state !== "ready") throw new Error("no frame");
+    expect(frame).toMatchObject({ path: ".eva/pages/chart.html", saved: null });
+    const answer = all.serve(frame.token, "page.html", "GET");
+    expect(new TextDecoder().decode(answer?.body as Uint8Array)).toBe(page);
+  });
+});
+
 describe("ChatPages", () => {
   test("tells the frame how its page is kept and which file it shows", () => {
     write(".eva/pages/chart.html", page);

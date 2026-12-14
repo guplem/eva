@@ -103,3 +103,14 @@ export function pageNote(frame: Exclude<PageFrame, { readonly state: "ready" }>)
   if (frame.state === "too-large") return "This page is larger than 2 MB, so Eva does not show it.";
   return frame.reason;
 }
+
+/**
+ * The note over the code of an HTML file that the Files page does not show as a page (#1381).
+ * Null stands for a frame that gave up. The file is open, so "gone" means that it just went.
+ */
+export function fileNote(frame: Exclude<PageFrame, { readonly state: "ready" }> | null): string {
+  const shown = "Its code shows below.";
+  if (frame === null || frame.state === "gone") return `Eva could not load this page. ${shown}`;
+  if (frame.state === "too-large") return `This page is larger than 2 MB, so Eva does not show it. ${shown}`;
+  return `${frame.reason} ${shown}`;
+}

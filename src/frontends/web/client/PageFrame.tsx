@@ -6,7 +6,7 @@
  * Under the page, a row says how the page is kept and has Save and Pin (#1130). The row stays out of
  * the frame, so the buttons never cover the page.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { pageSandbox } from "../../../shared/widget-sandbox.ts";
 import { api, type PageFrame as PageToken } from "./api.ts";
 import { FullScreenFrame } from "./FullScreenFrame.tsx";
@@ -14,7 +14,7 @@ import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
 import { PageKeep, PagePin, RemoveSavedButton, type ReadyPage } from "./PageActions.tsx";
 import { useChatPages } from "./page-context.ts";
-import { afterLoad, pageFailedNote, pageLabel, pageName, pageNote } from "./page-frames.ts";
+import { afterLoad, fileNote, pageFailedNote, pageLabel, pageName, pageNote } from "./page-frames.ts";
 import { contractColours } from "./widget-frames.ts";
 import { currentScheme } from "./WidgetGrid.tsx";
 
@@ -23,58 +23,71 @@ const viewMargin = "200px";
 
 /**
  * `answer` shows the page in a bubble, with its row of actions. `column` fills the pinned column,
- * whose header holds the actions.
+ * whose header holds the actions. `file` shows an HTML file of the vault on the Files page (#1381),
+ * with no action: the bar of the file has them.
  */
-export type PagePlace = "answer" | "column";
+export type PagePlace = "answer" | "column" | "file";
 
 export function PageFrame({
   path,
   place = "answer",
+  fallback,
 }: {
   readonly path: string;
   readonly place?: PagePlace;
+  /** What shows under the note of a file that Eva does not show as a page, such as its code. */
+  readonly fallback?: ReactNode;
 }): ReactElement {
   const holder = useRef<HTMLDivElement>(null);
   const inView = useInView(holder);
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
   const { version } = useChatPages();
-  const shown = usePageToken(path, inView, version);
+  const file = place === "file";
+  const shown = usePageToken(path, inView, version, file);
   const name = pageName(path);
-  const note = noteOf(shown);
+  const chatNote = noteOf(shown);
+  const note =
+    chatNote !== null && file
+      ? fileNote(shown.failed || shown.token?.state === "ready" ? null : shown.token)
+      : chatNote;
   const ready = shown.token?.state === "ready" ? shown.token : null;
   return (
-    <div ref={holder} className={`page-frame in-${place}${note === null ? "" : " is-note"}`}>
-      {note === null ? (
-        <div className="page-box">
-          <PageView shown={shown} path={path} />
-          <div className="frame-corner">
-            <button
-              type="button"
-              className="icon-button widget-full-button"
-              aria-label={`Open ${name} in full screen`}
-              onClick={() => setFull(true)}
-            >
-              <Icon name="expand" />
-            </button>
+    // One root for a page and for a note, so the frame keeps the element that it watches.
+    <>
+      <div ref={holder} className={`page-frame in-${place}${note === null ? "" : " is-note"}`}>
+        {note === null ? (
+          <div className="page-box">
+            <PageView shown={shown} path={path} />
+            <div className="frame-corner">
+              <button
+                type="button"
+                className="icon-button widget-full-button"
+                aria-label={`Open ${name} in full screen`}
+                onClick={() => setFull(true)}
+              >
+                <Icon name="expand" />
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <PageNote text={note} />
-      )}
-      {note !== null && shown.token !== null && shown.token.state !== "ready" && shown.token.saved !== undefined && (
-        <div className="page-caption">
-          <RemoveSavedButton marker={path} />
-        </div>
-      )}
-      {place === "answer" && ready !== null && note === null && (
-        <div className="page-caption">
-          <PageKeep marker={path} page={ready} />
-          <PagePin marker={path} page={ready} />
-        </div>
-      )}
-      {full && <PageFullScreen path={path} page={ready} onClose={closeFull} />}
-    </div>
+        ) : (
+          <PageNote text={note} />
+        )}
+        {note !== null && shown.token !== null && shown.token.state !== "ready" && shown.token.saved !== undefined && (
+          <div className="page-caption">
+            <RemoveSavedButton marker={path} />
+          </div>
+        )}
+        {place === "answer" && ready !== null && note === null && (
+          <div className="page-caption">
+            <PageKeep marker={path} page={ready} />
+            <PagePin marker={path} page={ready} />
+          </div>
+        )}
+        {full && <PageFullScreen path={path} page={ready} exact={file} onClose={closeFull} />}
+      </div>
+      {file && note !== null && fallback}
+    </>
   );
 }
 
@@ -82,11 +95,14 @@ export function PageFrame({
 export function PageFullScreen({
   path,
   page,
+  exact = false,
   onClose,
 }: {
   readonly path: string;
   /** The page as the frame that opens full screen knows it, or null before its first token. */
   readonly page: ReadyPage | null;
+  /** True for a file of the Files page: the file at the path shows, and no other page of its name. */
+  readonly exact?: boolean;
   readonly onClose: () => void;
 }): ReactElement {
   return (
@@ -95,15 +111,15 @@ export function PageFullScreen({
       onClose={onClose}
       actions={page === null ? undefined : <PagePin marker={path} page={page} words={false} />}
     >
-      <FullPage path={path} />
+      <FullPage path={path} exact={exact} />
     </FullScreenFrame>
   );
 }
 
 /** Full screen loads the page again in a frame of its own, with a token of its own, or shows the same note as the bubble. */
-function FullPage({ path }: { readonly path: string }): ReactElement {
+function FullPage({ path, exact }: { readonly path: string; readonly exact: boolean }): ReactElement {
   const { version } = useChatPages();
-  const shown = usePageToken(path, true, version);
+  const shown = usePageToken(path, true, version, exact);
   const note = noteOf(shown);
   return note === null ? (
     <PageView shown={shown} path={path} />
@@ -195,7 +211,7 @@ interface ShownToken {
  * browser leaves the page. A new `version` of the chat's pages asks again too (#1130), and a frame
  * out of view asks once it comes into view.
  */
-function usePageToken(path: string, inView: boolean, version: number): ShownToken {
+function usePageToken(path: string, inView: boolean, version: number, exact: boolean): ShownToken {
   const [token, setToken] = useState<PageToken | null>(null);
   const [failed, setFailed] = useState(false);
   const [scheme, setScheme] = useState(currentScheme);
@@ -250,7 +266,7 @@ function usePageToken(path: string, inView: boolean, version: number): ShownToke
     const { scheme: shownScheme, colours } = shownTheme();
     askedTheme.current = themeKey();
     api
-      .pageFrame(path, shownScheme, colours)
+      .pageFrame(path, shownScheme, colours, exact)
       .then((next) => {
         if (!current) {
           if (next.state === "ready") void api.releasePageFrames([next.token]).catch(() => undefined);
@@ -269,7 +285,7 @@ function usePageToken(path: string, inView: boolean, version: number): ShownToke
     return () => {
       current = false;
     };
-  }, [path, inView, have, wanted, failed, release]);
+  }, [path, exact, inView, have, wanted, failed, release]);
 
   const loaded = useCallback((): void => {
     const held = live.current;

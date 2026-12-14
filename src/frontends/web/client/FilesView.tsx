@@ -33,7 +33,7 @@ import { copyText } from "./CopyButton.tsx";
 import { FileBar } from "./FileBar.tsx";
 import { DownloadButton, DownloadWait, useDownload, type FetchFile } from "./DownloadButton.tsx";
 import { useShowError } from "./error-toast.tsx";
-import { codeTokens, prettyJson, viewOf } from "./code-view.ts";
+import { codeTokens, viewOf } from "./code-view.ts";
 import {
   childPath,
   fileAddressOf,
@@ -51,8 +51,11 @@ import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
 import { MoreMenu, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { PageFrame } from "./PageFrame.tsx";
 import { parseTable, type Table } from "./table-view.ts";
 import { TableView } from "./TableView.tsx";
+import { parseTree, type TreeNode } from "./tree-view.ts";
+import { TreeView } from "./TreeView.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { openInBrowserTab, opensNewTab } from "./new-tab.ts";
 import { Toast } from "./Toast.tsx";
@@ -1442,7 +1445,11 @@ function FilePreview({
   const viewItems: MenuItem[] = [];
   // A CSV file that is no table, such as one with a quote that never closes, has only its plain text.
   const table = useMemo(() => (view === "table" ? parseTable(file.text, file.path) : null), [view, file]);
-  if (draft === null && (view === "markdown" || view === "json" || view === "image" || table !== null)) {
+  // A JSON or XML file with an error has only its code (#1381).
+  const tree = useMemo(() => (view === "tree" ? parseTree(file.text, file.path) : null), [view, file]);
+  // The frame reads the file from the vault, with no unlock, so an encrypted page has only its code.
+  const page = view === "page" && source === undefined;
+  if (draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page)) {
     const formatted = view === "image" ? "Show image" : "Show formatted";
     viewItems.push({ label: plain ? formatted : "Show plain text", icon: "code", onChoose: () => setPlain(!plain) });
   }
@@ -1571,7 +1578,16 @@ function FilePreview({
           onChange={(event) => setDraft({ ...draft, text: event.target.value })}
         />
       ) : (
-        <FileText path={file.path} text={file.text} table={table} plain={plain} wrap={wrap} />
+        <FileText
+          path={file.path}
+          text={file.text}
+          version={file.version}
+          table={table}
+          tree={tree}
+          page={page}
+          plain={plain}
+          wrap={wrap}
+        />
       )}
     </section>
   );
@@ -1580,14 +1596,23 @@ function FilePreview({
 function FileText({
   path,
   text,
+  version,
   table,
+  tree,
+  page,
   plain,
   wrap,
 }: {
   readonly path: string;
   readonly text: string;
+  /** The version of the text, which a save changes. */
+  readonly version: string;
   /** The table of a CSV file, or null for any other file. */
   readonly table: Table | null;
+  /** The tree of a JSON or XML file, or null for any other file. */
+  readonly tree: readonly TreeNode[] | null;
+  /** True for an HTML file that shows as a page. */
+  readonly page: boolean;
   readonly plain: boolean;
   readonly wrap: boolean;
 }): ReactElement {
@@ -1602,6 +1627,19 @@ function FileText({
       <SvgImage key={text} path={path} text={text} />
     );
   if (plain || view === "plain") return <pre className={textClass}>{text}</pre>;
+  // A new text is a new tree: the folds of the old one name nodes that moved.
+  if (tree !== null) return <TreeView key={text} nodes={tree} wrap={wrap} />;
+  // The frame runs the scripts of the file with no origin and no network (#1129). A save gives a
+  // new version, so the frame loads the new text.
+  if (page)
+    return (
+      <PageFrame
+        key={version}
+        path={path}
+        place="file"
+        fallback={<CodeText path={path} text={text} className={textClass} />}
+      />
+    );
   if (view === "markdown") {
     const { frontMatter, body } = splitFrontMatter(text);
     return (
@@ -1614,7 +1652,7 @@ function FileText({
       </>
     );
   }
-  return <CodeText path={path} text={view === "json" ? (prettyJson(text) ?? text) : text} className={textClass} />;
+  return <CodeText path={path} text={text} className={textClass} />;
 }
 
 /**

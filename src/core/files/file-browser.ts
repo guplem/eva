@@ -231,6 +231,38 @@ function placeEntry(vaultPath: string, requested: string, action: string): Place
  * the vault layout. The idle sweep commits a new file. Git keeps no empty folder.
  */
 export function createVaultEntry(vaultPath: string, requested: string, name: string, kind: "file" | "folder"): string {
+  const { resolved, notFound, target, entryPath } = newEntryPlace(vaultPath, requested, name);
+  try {
+    if (!statSync(resolved).isDirectory()) throw notWritable("Pick a folder for the new entry.");
+    if (existsAt(target)) throw notWritable(`${name} is in this folder already. Pick another name.`);
+    // "wx" never opens an entry that another program made at this name meanwhile.
+    if (kind === "folder") mkdirSync(target);
+    else writeFileSync(target, "", { flag: "wx" });
+  } catch (error) {
+    if (error instanceof EvaError) throw error;
+    if (errorCode(error) === "ENOENT") throw notFound;
+    if (errorCode(error) === "EEXIST") throw notWritable(`${name} is in this folder already. Pick another name.`);
+    throw notWritable("Eva has no permission to write here.");
+  }
+  return entryPath;
+}
+
+/** Where a new entry goes: the real folder, the real path of the entry, and its path from the vault root. */
+export interface NewEntryPlace {
+  readonly root: string;
+  readonly resolved: string;
+  readonly target: string;
+  readonly entryPath: string;
+  readonly notFound: EvaError;
+}
+
+/**
+ * The place of a new entry named `name` in the folder at `requested`, after the checks of the Files
+ * page. It reads the disk and writes nothing, so Save of a chat page uses the same rules (#1379).
+ * Throws `file_not_found` for a folder outside the vault or in git data, and `file_not_writable`
+ * for a name that is not allowed, a secret name, a clone, `.eva/` and an entry of the vault layout.
+ */
+export function newEntryPlace(vaultPath: string, requested: string, name: string): NewEntryPlace {
   const { root, path, resolved, notFound } = resolveInVault(vaultPath, requested);
   // Windows drops a dot or a space at the end of a name, so `Projects.` would name `Projects`.
   if (path.split("/").some((part) => /[. ]$/.test(part))) throw notFound;
@@ -247,20 +279,7 @@ export function createVaultEntry(vaultPath: string, requested: string, name: str
     throw notWritable("Eva keeps this folder out of reach of the page, so she makes nothing in it.");
   if (secretMatcherOf(root).matches(entryPath))
     throw notWritable("A secret file stays out of reach of the page, so Eva does not make it.");
-  const target = join(resolved, name);
-  try {
-    if (!statSync(resolved).isDirectory()) throw notWritable("Pick a folder for the new entry.");
-    if (existsAt(target)) throw notWritable(`${name} is in this folder already. Pick another name.`);
-    // "wx" never opens an entry that another program made at this name meanwhile.
-    if (kind === "folder") mkdirSync(target);
-    else writeFileSync(target, "", { flag: "wx" });
-  } catch (error) {
-    if (error instanceof EvaError) throw error;
-    if (errorCode(error) === "ENOENT") throw notFound;
-    if (errorCode(error) === "EEXIST") throw notWritable(`${name} is in this folder already. Pick another name.`);
-    throw notWritable("Eva has no permission to write here.");
-  }
-  return parts.join("/");
+  return { root, resolved, target: join(resolved, name), entryPath, notFound };
 }
 
 /** A folder this large takes long to check, and a delete of it is rarely what the person wants. */

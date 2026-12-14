@@ -821,7 +821,11 @@ export function ProjectView({
               {openedTree === null ? (
                 <ChatSkeleton />
               ) : (
-                <UnpinnedChatPages tree={tree}>
+                <UnpinnedChatPages
+                  tree={tree}
+                  chat={branch.id}
+                  takesMessages={tree.find((session) => session.id === branch.id)?.closed !== true}
+                >
                   <Conversation
                     root={tree[0] ?? { ...chat, turns: [] }}
                     tree={tree}

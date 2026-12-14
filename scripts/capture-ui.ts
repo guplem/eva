@@ -51,6 +51,66 @@ const scenes: readonly Scene<undefined>[] = [
       await deleteChat(page, id);
     },
   },
+  {
+    name: "chat-page",
+    // A page in a chat answer, with Save and Pin under it (#1130).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll daily-steps");
+      await page.getByRole("button", { name: "Save to files: daily-steps" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "page-save-toast",
+    // The message after a save, with Show in Files and Tell Eva (#1379).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll yearly-steps");
+      await page.getByRole("button", { name: "Save to files: yearly-steps" }).click();
+      await page.getByRole("dialog", { name: "Save yearly-steps" }).getByRole("button", { name: "Save here" }).click();
+      await page.getByRole("button", { name: "Tell Eva" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.getByRole("button", { name: "Close the message" }).click();
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "page-save-chooser",
+    // The chooser of Save under a page of a chat (#1379).
+    show: async (page) => {
+      const id = await newChat(page);
+      // An earlier save in a folder, so the chooser has a recent folder to suggest.
+      await send(page, "sketch the stroll monthly-steps");
+      await page.getByRole("button", { name: "Save to files: monthly-steps" }).click();
+      const earlier = page.getByRole("dialog", { name: "Save monthly-steps" });
+      await earlier.getByRole("radiogroup").waitFor();
+      // Each view runs the scene, and the demo keeps the page of the view before. The chooser then starts at its folder.
+      if (!(await earlier.getByRole("radio", { name: /Journal/ }).isVisible())) {
+        await earlier.getByRole("button", { name: "Another folder" }).click();
+        const picker = page.getByRole("dialog", { name: "A folder for monthly-steps" });
+        await picker.getByRole("button", { name: "Journal", exact: true }).click();
+        await picker.getByRole("button", { name: "Pick Journal" }).click();
+      }
+      await earlier.getByRole("button", { name: "Save here" }).click();
+      await page.getByRole("link", { name: "In your notes: monthly-steps" }).waitFor();
+      // The message of that save would cover the chooser on a phone.
+      await page.getByRole("button", { name: "Close the message" }).click();
+      await send(page, "sketch the stroll weekly-steps");
+      await page.getByRole("button", { name: "Save to files: weekly-steps" }).click();
+      await page.getByRole("dialog", { name: "Save weekly-steps" }).getByRole("radiogroup").waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
 ];
 
 const [outDir, prefix, ...given] = process.argv.slice(2);

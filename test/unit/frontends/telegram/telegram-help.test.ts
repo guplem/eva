@@ -98,7 +98,7 @@ describe("colors and links", () => {
     startEva(undefined, { remoteAccess });
     const bot = createBot();
     telegram.sendText(owner, "/link");
-    await settle(bot, () => telegram.sentTexts().some((text) => text.includes("https://eva.example.ts.net")));
+    await settle(bot, () => telegram.sentTexts().some((text) => /(^|\s)https:\/\/eva\.example\.ts\.net/.test(text)));
     expect(markupOf("https://eva.example.ts.net")).toContain('"copy_text":{"text":"https://eva.example.ts.net"}');
     expect(eva.status().remoteAccess?.url).toBe("https://eva.example.ts.net");
   });

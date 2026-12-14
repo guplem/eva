@@ -662,7 +662,13 @@ export class TelegramBot {
     if (repliedTo !== undefined && (await this.questions.reply(chatId, repliedTo, text))) return;
     // A text waits only behind a slow message of its topic; otherwise the loop handles it at once, as before.
     const idle = this.inbox.isIdle(key);
-    const done = this.inbox.add(key, () => this.deliverText(chatId, topicId, text, context), failed);
+    const done = this.inbox.add(
+      key,
+      async () => {
+        await this.deliverText(chatId, topicId, text, context);
+      },
+      failed,
+    );
     if (idle) await done;
   }
 
@@ -714,20 +720,20 @@ export class TelegramBot {
    * the person, so it is not sent. A plain text answers the one open question. A reply or a
    * forward could be meant for Eva or for the question, so it goes nowhere and says how to answer.
    */
-  private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<void> {
+  private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<boolean> {
     const waiting = this.waitingRequest(chatId, topicId);
     if (waiting?.kind === "blocked") {
       await this.send(chatId, topicId, waiting.text);
-      return;
+      return false;
     }
     if (waiting?.kind === "question") {
       if (context.length > 0) {
         await this.send(chatId, topicId, questionWaitsText);
-        return;
+        return false;
       }
-      if (await this.questions.answer(waiting.requestId, text)) return;
+      if (await this.questions.answer(waiting.requestId, text)) return true;
     }
-    await this.forward(chatId, topicId, withContext(context, text));
+    return this.forward(chatId, topicId, withContext(context, text));
   }
 
   /**
@@ -1291,10 +1297,21 @@ export class TelegramBot {
       ...(isAllowed && reply === null ? { text: goneReplyText } : {}),
     });
     if (reply === null || message === undefined) return;
-    // The edit follows the send, so the topic never claims a reply that Eva refused.
-    const sent = await this.forward(message.chat.id, topicId, reply.text);
-    const messageId = reply.messageId ?? message.message_id;
-    if (messageId !== undefined) await this.replies.showChosen(message.chat.id, messageId, reply.text, sent);
+    const chatId = message.chat.id;
+    const key = keyOf(chatId, topicId);
+    // As a typed text: in line behind a slow message of the topic, such as a voice note, and with its checks.
+    const idle = this.inbox.isIdle(key);
+    const done = this.inbox.add(
+      key,
+      async () => {
+        // The edit follows the send, so the topic never claims a reply that Eva refused.
+        const sent = await this.deliverText(chatId, topicId, reply.text, "");
+        const messageId = reply.messageId ?? message.message_id;
+        if (messageId !== undefined) await this.replies.showChosen(chatId, messageId, reply.text, sent);
+      },
+      (error) => this.failedUpdate({ update_id: 0, callback_query: query }, error),
+    );
+    if (idle) await done;
   }
 
   /** Registers the suggested replies of a finished answer at once, and returns their send for the turn end (#1128). */

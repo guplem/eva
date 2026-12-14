@@ -62,3 +62,19 @@ test("a pairing with another chat forgets the old chat's topics and schedule top
   expect(Object.keys(state.topics)).toEqual([`${String(owner)}:main`]);
   expect(state.scheduleTopics).toEqual({});
 });
+
+test("a pairing with another chat forgets the schedule topics, even when the old chat kept no topic", async () => {
+  saveBotState(statePath(), { offset: 0, chatId: oldGroup, topics: {}, scheduleTopics: { daily: 700 } });
+  const bot = createBot(owner, { allowedChatId: null });
+  telegram.sendText(owner, "PAIR-1234");
+  await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Paired.")));
+  const state = loadBotState(statePath());
+  expect(state.scheduleTopics).toEqual({});
+  expect(state.chatId).toBe(owner);
+});
+
+test("a bot of the same paired chat keeps its schedule topics", () => {
+  saveBotState(statePath(), { offset: 0, chatId: owner, topics: {}, scheduleTopics: { daily: 700 } });
+  createBot(owner);
+  expect(loadBotState(statePath()).scheduleTopics).toEqual({ daily: 700 });
+});

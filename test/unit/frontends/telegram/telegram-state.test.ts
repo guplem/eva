@@ -55,3 +55,11 @@ test("a move of the chat gives its topics the new chat id, and leaves other chat
   expect(state.topics["-1009:12"]?.sessionId).toBe("s2");
   expect(moveChat(state, -100, -1009)).toBe(false);
 });
+
+test("a move of the paired chat moves the chat of the schedule topics too", () => {
+  const state: BotState = { offset: 3, chatId: -100, topics: {}, scheduleTopics: { daily: 5 } };
+  expect(moveChat(state, -100, -1009)).toBe(true);
+  expect(state.chatId).toBe(-1009);
+  saveBotState(path, state);
+  expect(loadBotState(path).chatId).toBe(-1009);
+});

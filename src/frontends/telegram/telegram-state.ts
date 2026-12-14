@@ -16,6 +16,8 @@ export interface BotState {
   botId?: number;
   /** When the last update came (ISO time), for the poll from offset 0 after a quiet day. */
   lastUpdateAt?: string;
+  /** The paired chat of the schedule topics. Missing in a file from before Eva kept it. */
+  chatId?: number;
   /** Key: `<chatId>:<topicId>` or `<chatId>:main`. */
   topics: Record<string, TopicEntry>;
   /** The topic of each schedule, by schedule id. */
@@ -30,10 +32,12 @@ export function loadBotState(path: string): BotState {
     if (typeof value["offset"] === "number") {
       const botId = value["botId"];
       const lastUpdateAt = value["lastUpdateAt"];
+      const chatId = value["chatId"];
       return {
         offset: value["offset"],
         ...(typeof botId === "number" ? { botId } : {}),
         ...(typeof lastUpdateAt === "string" ? { lastUpdateAt } : {}),
+        ...(typeof chatId === "number" ? { chatId } : {}),
         topics: recordOr(value["topics"]) as BotState["topics"],
         scheduleTopics: recordOr(value["scheduleTopics"]) as BotState["scheduleTopics"],
       };
@@ -86,6 +90,10 @@ export function moveChat(state: BotState, from: number, to: number): boolean {
     state.topics[`${String(to)}:${place.topicId === null ? "main" : String(place.topicId)}`] = entry;
     moved = true;
   }
+  if (state.chatId === from) {
+    state.chatId = to;
+    moved = true;
+  }
   return moved;
 }
 
@@ -107,8 +115,8 @@ export function targetOf(
 
 /**
  * Forgets the topics of every chat but the paired one. A schedule topic names no chat, so a
- * dropped chat takes every schedule topic with it: the next firing opens a new one. True when
- * anything went.
+ * change of the paired chat takes every schedule topic with it: the next firing opens a new one.
+ * The state keeps the paired chat for this. True when anything changed.
  */
 export function forgetOtherChats(state: BotState, pairedChat: number): boolean {
   let dropped = false;
@@ -117,9 +125,13 @@ export function forgetOtherChats(state: BotState, pairedChat: number): boolean {
     Reflect.deleteProperty(state.topics, key);
     dropped = true;
   }
-  if (!dropped) return false;
-  for (const key of Object.keys(state.scheduleTopics)) Reflect.deleteProperty(state.scheduleTopics, key);
-  return true;
+  // A file from before Eva kept the chat names it only by the topics that went.
+  const otherChat = state.chatId === undefined ? dropped : state.chatId !== pairedChat;
+  if (otherChat) for (const key of Object.keys(state.scheduleTopics)) Reflect.deleteProperty(state.scheduleTopics, key);
+  // A first chat id alone waits for the next save: a save at the start of the bot must not fail on it.
+  const changed = dropped || otherChat;
+  state.chatId = pairedChat;
+  return changed;
 }
 
 /** A schedule's topic holds all its firings, so a delete or a rename of one firing keeps it. */

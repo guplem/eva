@@ -155,4 +155,21 @@ describe("HubTelegram", () => {
     await hub.stop();
     expect(steps).toEqual([]);
   });
+
+  test("a failed start clears its problem when another machine becomes the hub", async () => {
+    claimHub(vault, "server", new Date("2026-10-18T09:00:00Z"));
+    const core = createEva({ ...defaultConfig, vaultPath: vault, machineName: "server" });
+    const startProblem = (): unknown =>
+      core.status().problemDetails.find((problem) => problem.key === "telegram_start");
+    const hub = new HubTelegram(core, () => {
+      throw new Error("the state folder is full");
+    });
+    await Bun.sleep(0);
+    expect(startProblem()).toBeDefined();
+    claimHub(vault, "laptop", new Date("2026-10-18T09:30:00Z"));
+    await core.backgroundTick();
+    await Bun.sleep(0);
+    expect(startProblem()).toBeUndefined();
+    await hub.stop();
+  });
 });

@@ -1,7 +1,7 @@
 /** Sends messages to Telegram: plain text, Markdown answers, files, and calls that retry after a 429, a 5xx or a network error. */
 import type { Logger } from "../../shared/logger.ts";
 import { TelegramError, type TelegramApi, type TelegramUpload } from "./telegram-api.ts";
-import { cutText, splitForTelegram, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
+import { splitForTelegram, splitText, telegramMessageLimit, toTelegramParts } from "./telegram-format.ts";
 import { threadOf } from "./telegram-messages.ts";
 import { refusesNewMarkup, usesNewMarkup, withoutNewMarkup } from "./telegram-buttons.ts";
 import { refusesTopicColor, topicColor, type TopicKind } from "./telegram-topic-colors.ts";
@@ -35,7 +35,10 @@ interface RetryPolicy {
   readonly maxRetries?: number;
 }
 
-/** For a send, and for a call that runs once and is worth a wait, such as the command menu. */
+/**
+ * For a send, and for a call that runs once and is worth a wait, such as the command menu. A send
+ * that timed out after Telegram took it shows twice: a lost answer is worse than a repeated one.
+ */
 export const sendPolicy: RetryPolicy = { waitBudgetMs: sendWaitBudgetMs };
 /** For a call that must not run twice, such as createForumTopic: only a 429 goes again. */
 export const noRepeatPolicy: RetryPolicy = { waitBudgetMs: sendWaitBudgetMs, retryNetworkErrors: false };
@@ -80,12 +83,15 @@ export class TelegramSender {
    * Sends an answer: as rich messages when it has a table, a heading or a task list, which the
    * classic HTML shows badly. Any other answer, and every answer when the setting asks for it or
    * Telegram refused rich messages, goes as classic HTML messages, the proven path: a wrong rich
-   * render gives no error. Only the last message can ring the phone.
+   * render gives no error. Only the last message can ring the phone. False when the Markdown made
+   * no message, such as an empty code fence.
    */
-  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<void> {
+  async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<boolean> {
     const rich = this.richOn && this.options.classicMessages?.() !== true && needsRich(markdown);
     const rest = rich ? await this.sendRich(chatId, topicId, markdown, quiet) : markdown;
-    if (rest !== null) await this.sendClassic(chatId, topicId, rest, quiet);
+    // A rich answer has a table, a heading or a task list, so it always makes a message.
+    if (rest === null) return true;
+    return (await this.sendClassic(chatId, topicId, rest, quiet)) || rest !== markdown;
   }
 
   /**
@@ -145,9 +151,15 @@ export class TelegramSender {
 
   /**
    * Sends Markdown as Telegram HTML, in parts that each fit Telegram's limit. A part that Telegram
-   * refuses goes again as plain text (lesson 58). Only the last part can ring the phone.
+   * refuses goes again as plain text (lesson 58). Only the last part can ring the phone. False when
+   * the Markdown made no part, such as an empty code fence, so nothing went.
    */
-  private async sendClassic(chatId: number, topicId: number | null, markdown: string, quiet: boolean): Promise<void> {
+  private async sendClassic(
+    chatId: number,
+    topicId: number | null,
+    markdown: string,
+    quiet: boolean,
+  ): Promise<boolean> {
     const parts = toTelegramParts(markdown);
     for (const [index, part] of parts.entries()) {
       const partQuiet = quiet || index < parts.length - 1;
@@ -164,6 +176,7 @@ export class TelegramSender {
         else this.logFailedCall("sendMessage", error);
       }
     }
+    return parts.length > 0;
   }
 
   /** Sends plain text. Returns the id of the message, or null when Telegram did not take it. */
@@ -176,7 +189,7 @@ export class TelegramSender {
   ): Promise<number | null> {
     try {
       const sent = await this.sendMessage<{ message_id: number }>(chatId, topicId, {
-        text: cutText(text, telegramMessageLimit)[0] ?? "",
+        text: splitText(text, telegramMessageLimit)[0] ?? "",
         // These texts carry Eva's own addresses. A tailnet address has no preview, and Telegram must not fetch it.
         link_preview_options: { is_disabled: true },
         ...(replyMarkup === undefined ? {} : { reply_markup: replyMarkup }),
@@ -217,7 +230,8 @@ export class TelegramSender {
 
   /** Plain text of any length, in parts: `send` would cut it at Telegram's limit with no sign. Only the last part can ring. */
   async sendPlain(chatId: number, topicId: number | null, text: string, quiet = false): Promise<void> {
-    const parts = splitForTelegram(text, messageLimit);
+    // Telegram refuses a message with no visible text.
+    const parts = splitForTelegram(text, messageLimit).filter((part) => part.trim().length > 0);
     for (const [index, part] of parts.entries())
       await this.send(chatId, topicId, part, undefined, quiet || index < parts.length - 1);
   }
@@ -225,11 +239,13 @@ export class TelegramSender {
   /** Uploads a file. It goes again after a 429, and to the main chat when its topic is gone. */
   async upload(method: string, chatId: number, topicId: number | null, file: TelegramUpload): Promise<void> {
     await this.inTopic(chatId, topicId, (topic) =>
-      this.withRetry(() => this.options.api.upload(method, { chat_id: chatId, ...threadOf(topic) }, file), {
-        // A network error or a 5xx can come after Telegram took the file: a second try would show it twice.
-        ...sendPolicy,
-        retryNetworkErrors: false,
-      }),
+      this.inMovedChat({ chat_id: chatId, ...threadOf(topic) }, (params) =>
+        this.withRetry(() => this.options.api.upload(method, params as Record<string, string | number>, file), {
+          // A network error or a 5xx can come after Telegram took the file: a second try would show it twice.
+          ...sendPolicy,
+          retryNetworkErrors: false,
+        }),
+      ),
     );
   }
 
@@ -260,7 +276,9 @@ export class TelegramSender {
     const plain =
       markup === undefined || !usesNewMarkup(markup) ? null : { ...params, reply_markup: withoutNewMarkup(markup) };
     const call = (sent: Record<string, unknown>): Promise<Result> =>
-      this.withRetry(() => this.options.api.call<Result>(method, wellFormed(sent)), policy);
+      this.inMovedChat(sent, (moved) =>
+        this.withRetry(() => this.options.api.call<Result>(method, wellFormed(moved)), policy),
+      );
     if (plain === null) return call(params);
     if (this.plainMarkup) return call(plain);
     try {
@@ -297,6 +315,24 @@ export class TelegramSender {
       this.plainTopics = true;
       this.logFailedCall("createForumTopic", error);
       return call(params);
+    }
+  }
+
+  /**
+   * Runs a call, and once more at the new id when Telegram says that the group became a supergroup.
+   * The chat watch moves the pairing, but this message must still arrive: the plain fallback would
+   * fail the same way.
+   */
+  private async inMovedChat<Result>(
+    params: Record<string, unknown>,
+    run: (params: Record<string, unknown>) => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await run(params);
+    } catch (error) {
+      const moved = error instanceof TelegramError ? error.migrateToChatId : null;
+      if (moved === null || params["chat_id"] === moved) throw error;
+      return await run({ ...params, chat_id: moved });
     }
   }
 

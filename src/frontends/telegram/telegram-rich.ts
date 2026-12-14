@@ -6,7 +6,7 @@
  * A code block and inline code stay verbatim.
  */
 import { closesFence, listMarkerPattern, openingFencePattern } from "../markdown-fence.ts";
-import { cutText } from "./telegram-format.ts";
+import { splitText } from "./telegram-format.ts";
 
 /**
  * Telegram takes up to 32768 characters and 500 blocks in one rich message. Each part stays
@@ -161,7 +161,7 @@ function unitsOf(markdown: string, limits: Limits): Unit[] {
       units.push(...tableUnits(head, rows, limits));
       continue;
     }
-    for (const piece of cutText(line, Math.max(1, Math.floor(limits.characters / 2)))) {
+    for (const piece of splitText(line, Math.max(1, Math.floor(limits.characters / 2)))) {
       // Each line counts as two blocks: a list item and its list, or a paragraph in a quote.
       units.push({
         rich: escapeRichLine(piece),
@@ -268,7 +268,7 @@ function groupLines(lines: readonly string[], room: number, characters: number):
   let group: string[] = [];
   let length = 0;
   for (const line of lines) {
-    for (const piece of cutText(line, limit)) {
+    for (const piece of splitText(line, limit)) {
       if (group.length > 0 && length + 1 + piece.length > limit) {
         groups.push(group);
         group = [];

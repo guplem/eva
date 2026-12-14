@@ -12,6 +12,7 @@ import { writeFileAtomic } from "../../shared/files.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { HttpTelegramApi, type TelegramApi } from "./telegram-api.ts";
 import { TelegramBot } from "./telegram-bot.ts";
+import { botIdOf } from "./telegram-state.ts";
 
 export interface TelegramStartOptions {
   readonly paths: HomePaths;
@@ -41,6 +42,7 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     statePath: paths.telegramState,
     allowedChatId: config.telegram.allowedChatId,
     allowedUserId: config.telegram.allowedUserId,
+    botId: botIdOf(token),
     pairingCode,
     onPaired: (chatId, userId) => {
       changeSettings(paths, { telegram: { allowedChatId: chatId, allowedUserId: userId } });
@@ -53,12 +55,29 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     // Read at each answer, so a change in Settings needs no restart.
     classicMessages: () => options.eva.publicSettings().config.telegram.classicMessages,
   });
-  void bot.run();
+  // The loop catches its own errors, so a rejection here is a bug: the phone is cut off, and only the page can say so.
+  bot.run().catch((error: unknown) => {
+    reportStartFailure(options.eva, options.logger, error);
+  });
   return bot;
 }
 
 interface StoppableBot {
   stop(): Promise<void>;
+}
+
+/** The open problem when the bot did not start: the Telegram card on the web page would say that Eva uses it. */
+const startProblemKey = "telegram_start";
+
+/** Logs a failed start or a failed poll loop, and tells the web page. The next good start clears it. */
+function reportStartFailure(eva: Eva, logger: Logger | undefined, error: unknown): void {
+  const reason = eva.redact(error instanceof Error ? error.message : String(error));
+  logger?.log("error", "The Telegram bot did not start.", { reason });
+  eva.reportProblem(startProblemKey, {
+    level: "error",
+    message: `Eva could not start the Telegram bot: ${reason}`,
+    resolvedMessage: "The Telegram bot runs again.",
+  });
 }
 
 /**
@@ -68,15 +87,17 @@ interface StoppableBot {
 export class HubTelegram {
   private readonly eva: Eva;
   private readonly start: () => StoppableBot | null;
+  private readonly logger: Logger | undefined;
   private bot: StoppableBot | null;
   /** The changes run one at a time, so a new bot starts only after the old one stopped polling. */
   private changes: Promise<void>;
   private readonly unsubscribeRole: () => void;
   private readonly unsubscribeToken: () => void;
 
-  constructor(eva: Eva, start: () => StoppableBot | null) {
+  constructor(eva: Eva, start: () => StoppableBot | null, logger?: Logger) {
     this.eva = eva;
     this.start = start;
+    this.logger = logger;
     this.bot = null;
     this.changes = Promise.resolve();
     void this.queue(() => this.follow(eva.role()));
@@ -100,18 +121,33 @@ export class HubTelegram {
 
   /** Runs a change after the ones before it. The returned promise never rejects: a save must not fail on it. */
   private queue(change: () => Promise<void>): Promise<void> {
-    this.changes = this.changes.then(change).catch(() => undefined);
+    this.changes = this.changes.then(change).catch((error: unknown) => {
+      this.logger?.log("error", "A change of the Telegram bot failed.", { reason: String(error) });
+    });
     return this.changes;
   }
 
   private async follow(role: MachineRole): Promise<void> {
-    if (role === "hub" && this.bot === null) this.bot = this.start();
+    if (role === "hub" && this.bot === null) this.bot = this.startBot();
     else if (role === "satellite") await this.halt();
+  }
+
+  private startBot(): StoppableBot | null {
+    try {
+      const bot = this.start();
+      this.eva.reportProblem(startProblemKey, null);
+      return bot;
+    } catch (error) {
+      reportStartFailure(this.eva, this.logger, error);
+      return null;
+    }
   }
 
   private async halt(): Promise<void> {
     const running = this.bot;
     this.bot = null;
+    // No bot should run now, such as on a satellite, so a failed start is no longer a problem.
+    this.eva.reportProblem(startProblemKey, null);
     await running?.stop();
   }
 }

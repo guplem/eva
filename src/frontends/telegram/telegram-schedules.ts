@@ -6,6 +6,7 @@ import type { Eva } from "../../core/eva.ts";
 import { button } from "./telegram-buttons.ts";
 import type { ScheduleEvent } from "../../core/schedules/scheduler.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import { isMessageNotModified } from "./telegram-cards.ts";
 import { buttonsPerMessage, type TelegramFiles } from "./telegram-files.ts";
 import { keyOf } from "./telegram-messages.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
@@ -45,6 +46,11 @@ export class TelegramSchedules {
   /** The chat of the scheduled run that works in this place now, or null. */
   runningIn(chatId: number, topicId: number | null): string | null {
     return this.running.get(keyOf(chatId, topicId)) ?? null;
+  }
+
+  /** A run's chat ended or went. A quiet run sends no answer, so only its turn end or its delete ends the entry. */
+  forget(sessionId: string): void {
+    for (const [place, running] of this.running) if (running === sessionId) this.running.delete(place);
   }
 
   /** /schedules: every schedule with its next run, a remove button each, and the file's problems. */
@@ -135,6 +141,8 @@ export class TelegramSchedules {
         });
         return;
       } catch (error) {
+        // A second tap asks for the same edit: the message shows it already, so a new one would repeat it.
+        if (isMessageNotModified(error)) return;
         this.options.sender.logFailedCall("editMessageText", error);
       }
     }

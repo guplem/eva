@@ -73,13 +73,14 @@ describe("/new", () => {
     expect(eva.sessions.list().map((session) => session.id)).toEqual([before]);
   });
 
-  test("an unknown refusal keeps the main chat and its history", async () => {
-    const bot = createBot();
-    telegram.sendText(owner, "remember this");
+  test("an unknown refusal in a group keeps the main chat and its history", async () => {
+    const group = -1001;
+    const bot = createBot(group);
+    telegram.sendText(group, "remember this");
     await settle(bot, () => engine.requests.length === 1);
     await eva.idle();
     telegram.failNext("createForumTopic", 400, "Bad Request: TOPIC_NAME_INVALID");
-    telegram.sendText(owner, "/new");
+    telegram.sendText(group, "/new");
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Telegram did not open the topic")));
     expect(telegram.sentTexts().filter((text) => text.includes("set aside"))).toEqual([]);
     expect(eva.sessions.list()).toHaveLength(1);

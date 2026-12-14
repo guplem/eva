@@ -1528,11 +1528,26 @@ describe("runSetup", () => {
     const lines: string[] = [];
     await setup({ telegramToken: "123456:telegram-token-value", telegramChatId: "my chat" }, { lines });
     expect(lines.join("\n")).toContain("whole number");
-    await setup({ telegramChatId: "-100123" });
-    expect(loadSettings(homePaths(home)).config.telegram.allowedChatId).toBe(-100123);
+    await setup({ telegramChatId: "12345" });
+    expect(loadSettings(homePaths(home)).config.telegram.allowedChatId).toBe(12345);
     let caught: unknown;
     try {
       await setup({ telegramChatId: "my chat" }, { interactive: false });
+    } catch (error) {
+      caught = error;
+    }
+    expect(isEvaError(caught, "config_invalid")).toBe(true);
+  });
+
+  // A group id saves no person, so any member of the group could act and press Allow.
+  setupTest("a group chat id is refused: a group pairs with the code sent in it", async () => {
+    const lines: string[] = [];
+    await setup({ telegramToken: "123456:telegram-token-value", telegramChatId: "-100123" }, { lines });
+    expect(loadSettings(homePaths(home)).config.telegram.allowedChatId).toBeNull();
+    expect(lines.join("\n")).toContain("send the pairing code in the group");
+    let caught: unknown;
+    try {
+      await setup({ telegramChatId: "-100123" }, { interactive: false });
     } catch (error) {
       caught = error;
     }
@@ -2398,6 +2413,15 @@ describe("describeStatusLines", () => {
     expect(describeStatusLines(status)).not.toContain(off);
     // With no vault there is nothing to sync.
     expect(describeStatusLines({ ...status, vaultPath: null, vaultAutoSync: false })).not.toContain(off);
+  });
+
+  test("a phone gets the sync hint with no terminal command", () => {
+    const lines = describeStatusLines({ ...status, vaultAutoSync: false }, null, {
+      link: "Send /link for every step.",
+      sync: "Send /sync to send the notes.",
+    });
+    expect(lines).toContain("Automatic sync is off. Send /sync to send the notes.");
+    expect(lines.join("\n")).not.toContain("eva sync");
   });
 
   test("in a terminal, says that Eva runs and gives her local page", () => {

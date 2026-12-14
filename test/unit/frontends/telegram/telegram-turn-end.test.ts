@@ -133,6 +133,15 @@ test("a turn that ends with no text says that Eva finished", async () => {
   expect(ringing()).toEqual(["Done."]);
 });
 
+test("a last block that is only an empty code fence sends nothing, so the turn end still rings", async () => {
+  createEva((request) => {
+    const [, end] = FakeEngine.answer(request, "x");
+    return [{ kind: "text", text: "```\n```", messageId: "m1" }, ...(end ? [end] : [])];
+  });
+  await runTurn(createBot());
+  expect(ringing()).toEqual(["Done."]);
+});
+
 test("a turn whose last block rang says no Done", async () => {
   createEva();
   await runTurn(createBot());

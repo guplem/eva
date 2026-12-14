@@ -1123,6 +1123,19 @@ describe("renames (issue 46)", () => {
     expect(events.map((event) => event.kind)).toEqual(["page_pinned", "page_pinned"]);
   });
 
+  test("a page that moved keeps the pin of every chat that pins it (#1379)", () => {
+    const manager = createManager(new FakeEngine());
+    const first = newAssistantSession(manager);
+    const second = newAssistantSession(manager);
+    manager.pinPage(first, ".eva/pages/chart.html");
+    manager.pinPage(second, ".eva/pages/steps.html");
+    events.length = 0;
+    manager.repinEverywhere(".eva/pages/chart.html", "Notes/chart.html");
+    expect(manager.get(first).pinnedPage).toBe("Notes/chart.html");
+    expect(manager.get(second).pinnedPage).toBe(".eva/pages/steps.html");
+    expect(events.map((event) => event.kind)).toEqual(["page_pinned"]);
+  });
+
   test("a fork name is redacted, and the first branch takes one too (issues 637, 647)", async () => {
     const redactor = new Redactor();
     redactor.addSecret("the-telegram-token-value");

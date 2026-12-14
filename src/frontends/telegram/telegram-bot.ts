@@ -60,7 +60,16 @@ import {
   TelegramSender,
   telegramMessageLimit,
 } from "./telegram-sender.ts";
-import { isScheduleTopic, loadBotState, moveChat, saveBotState, targetOf, type BotState } from "./telegram-state.ts";
+import {
+  adoptBot,
+  forgetOtherChats,
+  isScheduleTopic,
+  loadBotState,
+  moveChat,
+  saveBotState,
+  targetOf,
+  type BotState,
+} from "./telegram-state.ts";
 import { migrationOf, watchedApi, type ChatWatch } from "./telegram-chat-watch.ts";
 import { helpKeyboard, helpText, isHelpAction } from "./telegram-help.ts";
 import { registerMenus, setUpBot, type BotInfo } from "./telegram-setup.ts";
@@ -75,6 +84,7 @@ import { TelegramSchedules } from "./telegram-schedules.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
 import { TelegramApprovals } from "./telegram-approvals.ts";
+import { removeButtons } from "./telegram-cards.ts";
 import { noTopicRightsText, topicNotOpenedText, topicRefusalOf } from "./telegram-texts.ts";
 import { TelegramDrafts } from "./telegram-drafts.ts";
 import { TelegramReactions } from "./telegram-reactions.ts";
@@ -92,6 +102,8 @@ export interface TelegramBotOptions {
   /** With no chat allowed yet, the chat that sends this code becomes the allowed one. */
   readonly pairingCode: string;
   readonly onPaired: (chatId: number, userId: number | null) => void;
+  /** The bot of the token (the number before ":"), so a new token starts over. Null when unknown. */
+  readonly botId?: number | null;
   readonly logger?: Logger;
   readonly pollTimeoutSeconds?: number;
   readonly typingIntervalMs?: number;
@@ -130,6 +142,14 @@ const deviceExpiredText = "This request expired.";
 const oldButtonText = "This button is too old. Send the command again.";
 const editText = "Eva does not read edits. Send the message again.";
 const waitsForButtonText = "Eva waits for your answer above. Press Allow or Deny. Your message was not sent.";
+const unseenRequestText =
+  "Eva waits for your answer to a request. Send /status and press Show them again. Your message was not sent.";
+const questionWaitsText =
+  "Eva waits for your answer to a question. To answer it, reply to its message. Your message was not sent.";
+
+/** What a typed text meets: the one question that it answers, or a request that blocks it, with the line for the chat. */
+type WaitingRequest =
+  { readonly kind: "question"; readonly requestId: string } | { readonly kind: "blocked"; readonly text: string };
 /** The edited messages that already got the edit sentence. Old ones go first, so the set stays small. */
 const answeredEditsLimit = 200;
 /** The end of a turn whose answer made no sound, so the phone still learns that Eva finished. */
@@ -138,6 +158,8 @@ const closedChatText = "Eva closed this chat to reuse its clone. Start a new cha
 const pollProblemKey = "telegram_poll";
 const blockedProblemKey = "telegram_blocked";
 const defaultLogCount = 20;
+/** A day with no update: the next poll asks from offset 0 once. */
+const quietPollResetMs = 24 * 60 * 60_000;
 
 export const commands: readonly { command: string; description: string }[] = [
   { command: "new", description: "Start a new chat in its own topic: /new [first message]" },
@@ -280,6 +302,10 @@ export class TelegramBot {
     this.upgradeStarting = false;
     this.restarting = false;
     this.state = loadBotState(options.statePath);
+    const newBot = options.botId !== undefined && options.botId !== null && adoptBot(this.state, options.botId);
+    // A topic of a chat paired before must not get answers or Allow cards: others may read it.
+    const oldChats = options.allowedChatId !== null && forgetOtherChats(this.state, options.allowedChatId);
+    if (newBot || oldChats) this.saveState();
     this.goneTopics = new GoneTopics({
       state: this.state,
       saveState: () => {
@@ -305,7 +331,7 @@ export class TelegramBot {
       eva: options.eva,
       sender: this.sender,
       questions: this.questions,
-      placeOf: (sessionId) => targetOf(this.state, sessionId),
+      placeOf: (sessionId) => targetOf(this.state, sessionId, this.allowedChatId),
       pairedChat: () => this.allowedChatId,
       inOrder: (sessionId, send) => this.inOrder(sessionId, send),
     });
@@ -348,6 +374,7 @@ export class TelegramBot {
       saveState: () => {
         this.saveState();
       },
+      pairedChat: () => this.allowedChatId,
       describeError: (error) => this.describeError(error),
       username: () => this.username,
       startTyping: (chatId, topicId, sessionId) => {
@@ -359,6 +386,9 @@ export class TelegramBot {
         this.lateTopics.delete(sessionId);
         this.heldBlocks.delete(sessionId);
         this.answers.delete(sessionId);
+        this.stoppedSessions.delete(sessionId);
+        this.firstMessages.delete(sessionId);
+        this.schedules.forget(sessionId);
       },
       dispatch: (event, waitedAnswer) => this.dispatch(event, waitedAnswer),
     });
@@ -485,7 +515,7 @@ export class TelegramBot {
     let updates: TelegramUpdate[];
     try {
       updates = await this.options.api.call<TelegramUpdate[]>("getUpdates", {
-        offset: this.state.offset,
+        offset: this.pollOffset(),
         timeout: this.options.pollTimeoutSeconds ?? 30,
         allowed_updates: ["message", "edited_message", "callback_query", "stopped_message_generation"],
       });
@@ -502,6 +532,7 @@ export class TelegramBot {
       // After a stop, such as when another machine became the hub, the new bot handles the rest.
       if (this.isStopped()) break;
       this.state.offset = update.update_id + 1;
+      this.state.lastUpdateAt = this.now().toISOString();
       this.saveState();
       try {
         await this.handle(update);
@@ -511,6 +542,31 @@ export class TelegramBot {
       }
     }
     return 0;
+  }
+
+  /**
+   * The offset of the next poll. After a week with no update, Telegram picks the next update id at
+   * random, and a lower id than the offset would never come: a poll with the old offset confirms
+   * it away. So after a quiet day, the offset goes back to 0 and stays there until an update
+   * comes. This is safe: each poll passed the offset after every handled update, which confirmed
+   * them, so offset 0 returns only updates that are not confirmed.
+   */
+  private pollOffset(): number {
+    const last = Date.parse(this.state.lastUpdateAt ?? "");
+    // A state file from before Eva kept the time only starts the count.
+    if (Number.isNaN(last)) {
+      this.state.lastUpdateAt = this.now().toISOString();
+      return this.state.offset;
+    }
+    if (this.state.offset !== 0 && this.now().getTime() - last >= quietPollResetMs) {
+      this.state.offset = 0;
+      this.saveState();
+    }
+    return this.state.offset;
+  }
+
+  private now(): Date {
+    return (this.options.clock ?? systemClock).now();
   }
 
   /**
@@ -692,7 +748,13 @@ export class TelegramBot {
     this.markReceived(chatId, topicId, message);
     // A text waits only behind a slow message of its topic; otherwise the loop handles it at once, as before.
     const idle = this.inbox.isIdle(key);
-    const done = this.inbox.add(key, () => this.deliverText(chatId, topicId, text, context), failed);
+    const done = this.inbox.add(
+      key,
+      async () => {
+        await this.deliverText(chatId, topicId, text, context);
+      },
+      failed,
+    );
     if (idle) await done;
   }
 
@@ -741,45 +803,47 @@ export class TelegramBot {
   }
 
   /**
-   * What a typed text meets in its chat: the one open question, which it answers, or a permission
-   * request, which needs a button. Null when the text goes to Eva.
+   * What a typed text meets in its chat: the one open question, which it answers, or a request that
+   * blocks it, with the line that says why. Null when the text goes to Eva. The core's open
+   * requests decide, not the cards in memory, so this also works after a restart of the bot.
    */
-  private waitingRequest(
-    chatId: number,
-    topicId: number | null,
-  ): { readonly kind: "question"; readonly requestId: string } | { readonly kind: "permission" } | null {
+  private waitingRequest(chatId: number, topicId: number | null): WaitingRequest | null {
     const sessionId = this.state.topics[keyOf(chatId, topicId)]?.sessionId;
     if (sessionId === undefined) return null;
     const open = this.options.eva.sessions.pendingApprovals().filter((request) => request.sessionId === sessionId);
-    const questions = open.filter(
-      (request) => request.questions !== undefined && this.questions.has(request.requestId),
-    );
+    const questions = open.filter((request) => request.questions !== undefined);
+    const known = questions.filter((request) => this.questions.has(request.requestId));
+    const [question] = known;
+    if (question !== undefined && questions.length === 1) return { kind: "question", requestId: question.requestId };
     // With two forms, a text cannot tell which one it answers: a reply to the form can.
-    if (questions.length > 1) return null;
-    const [question] = questions;
-    if (question !== undefined) return { kind: "question", requestId: question.requestId };
-    const shown = open.some((request) => request.questions === undefined && this.hasApprovalCard(request.requestId));
-    return shown ? { kind: "permission" } : null;
-  }
-
-  /** True when the chat shows the buttons of this permission request. */
-  private hasApprovalCard(requestId: string): boolean {
-    return this.approvals.showsCard(requestId);
+    if (known.length > 0) return { kind: "blocked", text: questionWaitsText };
+    // A card that this bot does not know, such as one from before a restart: /status shows it again.
+    if (questions.length > 0) return { kind: "blocked", text: unseenRequestText };
+    const permissions = open.filter((request) => request.questions === undefined);
+    if (permissions.length === 0) return null;
+    const shown = permissions.some((request) => this.approvals.showsCard(request.requestId));
+    return { kind: "blocked", text: shown ? waitsForButtonText : unseenRequestText };
   }
 
   /**
-   * Sends a typed text. While a permission request waits, the text would run after the answer and
-   * surprise the person, so it is not sent. A plain text answers the one open question.
+   * Sends a typed text. While a request waits, the text would run after the answer and surprise
+   * the person, so it is not sent. A plain text answers the one open question. A reply or a
+   * forward could be meant for Eva or for the question, so it goes nowhere and says how to answer.
    */
-  private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<void> {
+  private async deliverText(chatId: number, topicId: number | null, text: string, context: string): Promise<boolean> {
     const waiting = this.waitingRequest(chatId, topicId);
-    if (waiting?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
-      return;
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
+      return false;
     }
-    if (waiting?.kind === "question" && context.length === 0 && (await this.questions.answer(waiting.requestId, text)))
-      return;
-    await this.forward(chatId, topicId, withContext(context, text));
+    if (waiting?.kind === "question") {
+      if (context.length > 0) {
+        await this.send(chatId, topicId, questionWaitsText);
+        return false;
+      }
+      if (await this.questions.answer(waiting.requestId, text)) return true;
+    }
+    return this.forward(chatId, topicId, withContext(context, text));
   }
 
   /**
@@ -795,8 +859,9 @@ export class TelegramBot {
     const first = messages.find((message) => (message.caption ?? "").trim().length > 0) ?? messages[0];
     const caption = (first?.caption ?? "").trim();
     const context = first === undefined ? "" : replyContextOf(first);
-    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
+    const waiting = this.waitingRequest(chatId, topicId);
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
       return;
     }
     const entry = this.state.topics[keyOf(chatId, topicId)];
@@ -855,8 +920,9 @@ export class TelegramBot {
     voice: TelegramFile,
     context: string,
   ): Promise<void> {
-    if (this.waitingRequest(chatId, topicId)?.kind === "permission") {
-      await this.send(chatId, topicId, waitsForButtonText);
+    const waiting = this.waitingRequest(chatId, topicId);
+    if (waiting?.kind === "blocked") {
+      await this.send(chatId, topicId, waiting.text);
       return;
     }
     const transcribe = this.options.transcribe;
@@ -932,7 +998,10 @@ export class TelegramBot {
           // A card can be far up in a topic, or missing: the button sends each one again.
           const waiting = this.approvals.statusLine();
           const lines = [
-            ...describeStatusLines(this.options.eva.status(), null, "Send /link for every step."),
+            ...describeStatusLines(this.options.eva.status(), null, {
+              link: "Send /link for every step.",
+              sync: "Send /sync to send the notes.",
+            }),
             describeToolVersions(tools),
             ...(waiting === null ? [] : [waiting.text]),
           ];
@@ -1090,7 +1159,7 @@ export class TelegramBot {
       topicId = topic.message_thread_id;
     } catch (error) {
       // Only a chat with no topics resets the main chat (lesson 61); any other refusal keeps it.
-      const refusal = topicRefusalOf(error);
+      const refusal = topicRefusalOf(error, chatId);
       if (refusal !== "no_topics") {
         await this.send(
           chatId,
@@ -1115,6 +1184,9 @@ export class TelegramBot {
       source: "telegram",
       ...(topicId === null ? {} : { telegramTopicId: topicId }),
     });
+    // A new picker in the main chat replaces the old one, whose words can no longer go.
+    const replaced = this.state.topics[keyOf(chatId, topicId)];
+    if (replaced !== undefined) this.firstMessages.delete(replaced.sessionId);
     this.state.topics[keyOf(chatId, topicId)] = {
       sessionId: session.id,
       openedByEva: topicId !== null,
@@ -1208,6 +1280,9 @@ export class TelegramBot {
       await this.send(chatId, topicId, `The message was not sent: ${this.describeError(error)}`);
       return false;
     }
+    // Work that waited in the inbox at a stop still goes to the core: its update is confirmed, so
+    // nothing would bring it back. The core runs the turn, and the next bot shows its answer.
+    // startTyping() starts nothing after a stop.
     this.startTyping(chatId, topicId, entry.sessionId);
     // A message before the model pick: the words of `/new <words>` still come first.
     const first = this.firstMessages.get(entry.sessionId);
@@ -1284,11 +1359,13 @@ export class TelegramBot {
       // "next" is what the policy allows: a version, or the newest commit of a source checkout.
       const version = first === "next" ? undefined : first;
       if (second !== "go" && version !== undefined) await this.updates.show(chatId, topicId, version);
-      else if (second === "go")
+      else if (second === "go") {
+        await this.removeButtonsOf(query);
         this.runApart(chatId, topicId, version === undefined ? "Updating…" : `Updating to ${version}…`, async () => {
           const update = await this.options.eva.updateNow(version);
           return update === null ? "This Eva cannot update herself." : describeUpdate(update);
         });
+      }
     } else if (kind === "h" && first !== undefined && isHelpAction(first)) {
       // The same handler as the typed command, in the topic of the button.
       await this.handleCommand(chatId, topicOf(query.message), first, [], "");
@@ -1300,6 +1377,7 @@ export class TelegramBot {
       );
     } else if (kind === "r" && first === "now") {
       const topicId = topicOf(query.message);
+      await this.removeButtonsOf(query);
       if (this.restarting) {
         await this.send(chatId, topicId, "Eva restarts already.");
         return;
@@ -1307,6 +1385,15 @@ export class TelegramBot {
       await this.send(chatId, topicId, "Restarting… Eva answers again in a moment.");
       this.restartEva();
     }
+  }
+
+  /**
+   * Takes the buttons off the pressed message, for a button that must act once. Its guard lives in
+   * memory, so a tap after Eva is back, such as on Restart, would act again.
+   */
+  private async removeButtonsOf(query: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
+    const message = query.message;
+    if (message?.message_id !== undefined) await removeButtons(this.sender, message.chat.id, message.message_id);
   }
 
   /** A suggested reply goes as a typed message of that topic, so it waits in line as one (#1128). */
@@ -1330,10 +1417,21 @@ export class TelegramBot {
       ...(isAllowed && reply === null ? { text: goneReplyText } : {}),
     });
     if (reply === null || message === undefined) return;
-    // The edit follows the send, so the topic never claims a reply that Eva refused.
-    const sent = await this.forward(message.chat.id, topicId, reply.text);
-    const messageId = reply.messageId ?? message.message_id;
-    if (messageId !== undefined) await this.replies.showChosen(message.chat.id, messageId, reply.text, sent);
+    const chatId = message.chat.id;
+    const key = keyOf(chatId, topicId);
+    // As a typed text: in line behind a slow message of the topic, such as a voice note, and with its checks.
+    const idle = this.inbox.isIdle(key);
+    const done = this.inbox.add(
+      key,
+      async () => {
+        // The edit follows the send, so the topic never claims a reply that Eva refused.
+        const sent = await this.deliverText(chatId, topicId, reply.text, "");
+        const messageId = reply.messageId ?? message.message_id;
+        if (messageId !== undefined) await this.replies.showChosen(chatId, messageId, reply.text, sent);
+      },
+      (error) => this.failedUpdate({ update_id: 0, callback_query: query }, error),
+    );
+    if (idle) await done;
   }
 
   /** Registers the suggested replies of a finished answer at once, and returns their send for the turn end (#1128). */
@@ -1409,7 +1507,7 @@ export class TelegramBot {
       void this.inOrder(event.sessionId, this.replies.withdraw(event.sessionId));
       return;
     }
-    const target = targetOf(this.state, event.sessionId);
+    const target = targetOf(this.state, event.sessionId, this.allowedChatId);
     if (target === null) {
       // A topic that opens later in this turn missed these blocks, so it shows the whole answer at the turn end.
       if (event.kind === "text") this.lateTopics.add(event.sessionId);
@@ -1419,6 +1517,9 @@ export class TelegramBot {
         this.stopTyping(event.sessionId);
         // Never sent, so its warning key stays free for a chat in Telegram.
         this.takeUsageLines(event.sessionId);
+        this.stoppedSessions.delete(event.sessionId);
+        this.answers.delete(event.sessionId);
+        this.schedules.forget(event.sessionId);
       }
       // Every attached front end shows an approval, also for a chat that lives elsewhere.
       if (event.kind === "approval_needed" && this.allowedChatId !== null) {
@@ -1501,7 +1602,8 @@ export class TelegramBot {
           const sendReplies = this.offerReplies(event, target, answer);
           await this.inOrder(event.sessionId, async () => {
             const markers = extractFileMarkers(answer);
-            if (markers.text.length > 0) await this.sender.sendAnswer(target.chatId, target.topicId, markers.text);
+            const sent =
+              markers.text.length > 0 && (await this.sender.sendAnswer(target.chatId, target.topicId, markers.text));
             if (markers.show.length > 0) await this.sendPageLine(target.chatId, target.topicId, event.sessionId);
             for (const path of markers.attach) await this.files.sendVaultFile(target.chatId, target.topicId, path);
             if (markers.offer.length > 0) await this.files.offerFiles(target.chatId, target.topicId, markers.offer);
@@ -1509,7 +1611,7 @@ export class TelegramBot {
             await sendReplies();
             if (event.kind === "turn_failed")
               await this.send(target.chatId, target.topicId, stopped ? "Stopped." : `The turn failed: ${event.reason}`);
-            else if (markers.text.length === 0 && markers.show.length === 0 && markers.attach.length === 0)
+            else if (!sent && markers.show.length === 0 && markers.attach.length === 0)
               await this.send(target.chatId, target.topicId, doneText);
           });
           return;
@@ -1605,9 +1707,10 @@ export class TelegramBot {
       answer = { attached: new Set(), offered: new Set(), shown: false, rang: false };
       this.answers.set(event.sessionId, answer);
     }
-    if (markers.text.length > 0) await this.sender.sendAnswer(chatId, topicId, markers.text, quiet);
+    // A block that makes no part, such as an empty code fence, sends nothing: then "Done." must ring.
+    const sent = markers.text.length > 0 && (await this.sender.sendAnswer(chatId, topicId, markers.text, quiet));
     if (markers.show.length > 0) answer.shown = true;
-    answer.rang = !quiet && markers.text.length > 0;
+    answer.rang = !quiet && sent;
     for (const path of markers.attach) {
       if (answer.attached.has(path)) continue;
       answer.attached.add(path);
@@ -1670,6 +1773,8 @@ export class TelegramBot {
    * "typing" only: it can end quiet, with no message that would remove a draft.
    */
   private startTyping(chatId: number, topicId: number | null, sessionId: string, typingOnly = false): void {
+    // stop() cleared every timer, and a new one would never end.
+    if (this.isStopped()) return;
     const only = typingOnly || this.typingPlaces.get(sessionId)?.typingOnly === true;
     this.typingPlaces.set(sessionId, { chatId, topicId, typingOnly: only });
     // While a request or a question waits, Eva waits for the person: "typing" would say she works.
@@ -1732,6 +1837,7 @@ export class TelegramBot {
   private async pair(chatId: number, userId: number | null): Promise<void> {
     this.allowedChatId = chatId;
     this.allowedUserId = userId;
+    if (forgetOtherChats(this.state, chatId)) this.saveState();
     this.options.onPaired(chatId, userId);
     await this.send(chatId, null, pairedText, helpKeyboard());
     // Apart from the poll loop: a 429 on the menu must not hold the first messages.

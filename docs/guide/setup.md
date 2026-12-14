@@ -154,7 +154,7 @@ A bot is a Telegram account that a program controls. Eva talks to you through yo
 1. In Telegram, open a chat with **@BotFather** (the official bot that makes bots), and send `/newbot`.
 2. Give it a name, such as `My Eva`, and a user name that ends in `bot`, such as `my_eva_123_bot`.
 3. BotFather answers with a **token**: a long code such as `123456789:AAH...`. Paste it into setup, or into the **Telegram** step of **Settings > Setup**. Never share it: whoever has it controls the bot. Eva then gives the bot a short description, which a stranger sees in an empty chat with it, and a command menu. She keeps a description that you wrote in BotFather, and sets hers only when the bot has none.
-4. Pair your Telegram chat, so that Eva answers only you. The Telegram card in **Settings > Connections** shows a pairing code, such as `EVA-1A2B3C4D`. On Eva's computer, `eva status` shows it too. Send that code to your bot, in any letter case. The bot then says what to do next, and sends the problems that are open. After 5 wrong codes, the bot does not answer that chat for 15 minutes.
+4. Pair your Telegram chat, so that Eva answers only you. The Telegram card in **Settings > Connections** shows a pairing code, such as `EVA-1A2B3C4D`. On Eva's computer, `eva status` shows it too. Send that code to your bot, in any letter case. The bot then says what to do next, and sends the problems that are open. Only a text that starts with `EVA-`, or a word after `/start`, counts as a guess. After 5 wrong codes in 15 minutes, the bot does not answer that chat for 15 minutes, not even the right code. After 30 wrong codes from all chats in 15 minutes, the bot answers no chat until the 15 minutes end. The right code from a chat that is not locked still pairs.
 5. Optional: give your bot Eva's face. Save [this picture](../../src/frontends/web/icons/icon-512.png), send `/setuserpic` to BotFather, pick your bot and send the picture.
 
 ### Telegram topics
@@ -172,7 +172,7 @@ To use Eva in a group with topics:
 
 1. Make a group with your bot. Turn on **Topics** in the group's settings. Telegram then moves the group to a new id, and Eva follows it.
 2. Make the bot an admin of the group, with the **Manage topics** right. An admin bot reads every message.
-3. Send the pairing code in the group. Only you can use Eva there.
+3. Send the pairing code in the group. Only you can use Eva there. `eva setup` refuses a group chat id: the code is the only way to pair a group.
 4. If the bot answers only commands, send `/setprivacy` to **@BotFather**, pick your bot, and choose **Disable**. Then remove the bot from the group, and add it again.
 
 You do not use Telegram? Press **I do not use Telegram** on the Telegram step of **Settings > Setup**. The step stays in the list, marked **Skipped**, and setup counts as complete. To use Telegram later, press **Do not skip this step**, or save a bot token on the **Telegram** card in **Settings > Connections**.

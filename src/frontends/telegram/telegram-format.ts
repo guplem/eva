@@ -48,18 +48,17 @@ export function toTelegramHtml(markdown: string): string {
  * Converts Markdown into messages that each stay within `limit` after Telegram parses them. The
  * split comes after the conversion, because an aligned table can grow many times wider than its
  * Markdown. A code block, a table or a quote that passes the limit goes in parts, each closed
- * and opened again; each part of a table repeats its header.
+ * and opened again; each part of a table repeats its header. An answer with no visible text gives no part.
  */
 export function toTelegramParts(markdown: string, limit = telegramMessageLimit): TelegramPart[] {
   const parts: TelegramPart[] = [];
   let current: Block[] = [];
   let length = 0;
   const flush = (): void => {
-    if (current.length === 0) return;
-    parts.push({
-      html: current.map((block) => block.html).join("\n"),
-      markdown: current.map((block) => block.markdown).join("\n"),
-    });
+    const html = current.map((block) => block.html).join("\n");
+    // Telegram refuses a message with no visible text: "message text is empty".
+    if (!isBlank(unescapeHtml(html.replace(/<[^>]*>/g, ""))))
+      parts.push({ html, markdown: current.map((block) => block.markdown).join("\n") });
     current = [];
     length = 0;
   };
@@ -70,7 +69,11 @@ export function toTelegramParts(markdown: string, limit = telegramMessageLimit):
     current.push(block);
   }
   flush();
-  return parts.length === 0 ? [{ html: "", markdown: "" }] : parts;
+  return parts;
+}
+
+function isBlank(text: string): boolean {
+  return text.trim().length === 0;
 }
 
 /** The length of the text that Telegram counts: the HTML without its tags, with each entity as one character. */
@@ -83,7 +86,7 @@ export function splitForTelegram(markdown: string, limit: number): string[] {
   const chunks: string[] = [];
   let current = "";
   for (const line of markdown.split("\n")) {
-    for (const piece of cutText(line, limit)) {
+    for (const piece of splitText(line, limit)) {
       const candidate = current.length === 0 ? piece : `${current}\n${piece}`;
       if (candidate.length <= limit) {
         current = candidate;
@@ -102,7 +105,7 @@ export function splitForTelegram(markdown: string, limit: number): string[] {
  * halves of a surrogate pair, such as an emoji: a lone half is no valid UTF-8, and Telegram
  * refuses the whole message.
  */
-export function cutText(text: string, limit: number): string[] {
+export function splitText(text: string, limit: number): string[] {
   if (text.length <= limit) return [text];
   const pieces: string[] = [];
   let start = 0;
@@ -137,11 +140,12 @@ function blocksOf(markdown: string, limit: number): Block[] {
       index += 1;
       const language = fence[3] ?? "";
       for (const group of groupLines(body, limit, []))
-        blocks.push({
-          html: pre(group.join("\n"), language),
-          markdown: [line.trim(), ...group, opening].join("\n"),
-          length: group.join("\n").length,
-        });
+        if (!isBlank(group.join("\n")))
+          blocks.push({
+            html: pre(group.join("\n"), language),
+            markdown: [line.trim(), ...group, opening].join("\n"),
+            length: group.join("\n").length,
+          });
       continue;
     }
     if (tableRowPattern.test(line) && tableSeparatorPattern.test(lines[index + 1] ?? "")) {
@@ -158,7 +162,7 @@ function blocksOf(markdown: string, limit: number): Block[] {
       const quoted: string[] = [];
       let found = quotePattern.exec(lines[index] ?? "");
       while (index < lines.length && found) {
-        quoted.push(...cutText(found[1] ?? "", limit));
+        quoted.push(...splitText(found[1] ?? "", limit));
         index += 1;
         found = quotePattern.exec(lines[index] ?? "");
       }
@@ -166,7 +170,7 @@ function blocksOf(markdown: string, limit: number): Block[] {
       continue;
     }
     // Inline Markdown only gets shorter as HTML text, so a cut of the Markdown bounds the HTML.
-    for (const piece of cutText(line, Math.max(1, limit - lineGrowth))) {
+    for (const piece of splitText(line, Math.max(1, limit - lineGrowth))) {
       const html = blockLine(piece);
       blocks.push({ html, markdown: piece, length: telegramTextLength(html) });
     }
@@ -225,7 +229,7 @@ function groupLines(lines: readonly string[], limit: number, head: readonly stri
   let group: string[] = [];
   let length = 0;
   for (const line of lines) {
-    for (const piece of cutText(line, room)) {
+    for (const piece of splitText(line, room)) {
       if (group.length > 0 && length + 1 + piece.length > room) {
         groups.push(group);
         group = [];

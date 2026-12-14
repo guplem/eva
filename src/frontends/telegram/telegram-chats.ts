@@ -49,6 +49,8 @@ export interface TelegramChatsOptions {
   /** The bot's state; a bound chat keeps its topic in it. */
   readonly state: BotState;
   readonly saveState: () => void;
+  /** The paired chat: a place in any other chat does not count. */
+  readonly pairedChat: () => number | null;
   readonly describeError: (error: unknown) => string;
   /** The bot's own name without "@", or null while Telegram has not given it: a topic link in a private chat needs it. */
   readonly username: () => string | null;
@@ -143,7 +145,7 @@ export class TelegramChats {
       await sender.send(chatId, topicId, "That chat no longer exists.");
       return;
     }
-    const bound = targetOf(this.options.state, sessionId);
+    const bound = targetOf(this.options.state, sessionId, this.options.pairedChat());
     if (bound !== null) {
       await sender.send(
         chatId,
@@ -202,7 +204,7 @@ export class TelegramChats {
    * gets a link to it, and to the web chat when Tailscale gives Eva an address.
    */
   async showProjectWork(event: Extract<SessionEvent, { kind: "project_work_started" }>): Promise<void> {
-    const asking = targetOf(this.options.state, event.sessionId);
+    const asking = targetOf(this.options.state, event.sessionId, this.options.pairedChat());
     if (asking === null || !this.sessionExists(event.projectSessionId)) return;
     const project =
       this.options.eva.projects().find((candidate) => candidate.id === event.projectId)?.title ?? event.projectId;
@@ -293,7 +295,7 @@ export class TelegramChats {
     this.options.forgetLive(sessionId);
     for (const [key, entry] of Object.entries(this.options.state.topics)) {
       if (entry.sessionId !== sessionId) continue;
-      if (heirId !== undefined && targetOf(this.options.state, heirId) === null) {
+      if (heirId !== undefined && targetOf(this.options.state, heirId, this.options.pairedChat()) === null) {
         this.options.state.topics[key] = { ...entry, sessionId: heirId };
         this.options.saveState();
         continue;
@@ -353,7 +355,7 @@ export class TelegramChats {
       const topic = await this.options.sender.createTopic(chatId, titleOf(name), kind);
       topicId = topic.message_thread_id;
     } catch (error) {
-      const refusal = topicRefusalOf(error);
+      const refusal = topicRefusalOf(error, chatId);
       if (refusal === "no_topics") return { kind: "no_topics", history };
       if (refusal === "no_rights") return { kind: "no_rights" };
       return { kind: "failed", reason: this.options.describeError(error) };

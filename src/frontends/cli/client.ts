@@ -69,17 +69,28 @@ function telegramLines(status: EvaStatus, pairingCode: string | null): string[] 
   return pairingCode === null ? [] : [`Telegram pairing code: send ${pairingCode} to your bot`];
 }
 
-const terminalLinkHint = "Run `eva link` for every step.";
+/** The lines of the status that name a way to act: a terminal command, or a phone command. */
+export interface StatusHints {
+  /** Where the person finds every step of the remote access. */
+  readonly link: string;
+  /** How the person sends the notes while the automatic sync is off. */
+  readonly sync: string;
+}
+
+const terminalHints: StatusHints = {
+  link: "Run `eva link` for every step.",
+  sync: "Send /sync, or run eva sync, to send the notes.",
+};
 
 /**
  * The status for `eva status` and Telegram /status: a verdict first, then the problems, then the details.
  * Telegram gets no terminal: only a running Eva answers there, and a phone cannot open the local page.
- * So Telegram also passes a `linkHint` that names its /link command.
+ * So Telegram also passes `hints` that name its own commands, with no terminal command.
  */
 export function describeStatusLines(
   status: EvaStatus,
   terminal: StatusTerminal | null = null,
-  linkHint = terminalLinkHint,
+  hints: StatusHints = terminalHints,
 ): string[] {
   const count = status.problems.length;
   return [
@@ -98,7 +109,7 @@ export function describeStatusLines(
     describeSync(status.vaultSync),
     // An older Eva sends no field: read it as on.
     ...(status.vaultPath !== null && (status as Partial<EvaStatus>).vaultAutoSync === false
-      ? ["Automatic sync is off. Send /sync, or run eva sync, to send the notes."]
+      ? [`Automatic sync is off. ${hints.sync}`]
       : []),
     // Over JSON the date arrives as text; new Date reads both forms.
     `Last push: ${status.vaultSync.lastPushAt === null ? "none since start" : new Date(status.vaultSync.lastPushAt).toISOString()}`,
@@ -107,7 +118,7 @@ export function describeStatusLines(
     describeLastTurn(status.lastTurn),
     ...(status.update === null ? [] : [describeUpdate(status.update)]),
     ...(terminal === null ? [] : [`Local page: ${terminal.localUrl}`]),
-    ...describeRemoteAccess(status.remoteAccess, linkHint),
+    ...describeRemoteAccess(status.remoteAccess, hints.link),
   ];
 }
 
@@ -203,7 +214,7 @@ export function describeRole(status: Pick<EvaStatus, "role" | "machine" | "hub">
  * The web UI's address for the phone, or the next setup step; nothing when phone access is off.
  * A front end with no terminal, such as Telegram, passes its own `linkHint`.
  */
-export function describeRemoteAccess(remote: EvaStatus["remoteAccess"], linkHint = terminalLinkHint): string[] {
+export function describeRemoteAccess(remote: EvaStatus["remoteAccess"], linkHint = terminalHints.link): string[] {
   if (remote === null) return [];
   if (remote.url !== null) return [`Phone access: ${remote.url}`];
   const next = setupSteps(remote)[0];

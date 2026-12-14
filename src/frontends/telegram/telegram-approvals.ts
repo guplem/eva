@@ -17,7 +17,7 @@ import {
   alwaysConfirmText,
   approvalAnswerText,
   approvalKeyboard,
-  cutText,
+  splitText,
   requestText,
   withExplanation,
 } from "./telegram-texts.ts";
@@ -134,8 +134,14 @@ export class TelegramApprovals {
     }
     this.adopt(query, pending, step);
     if (step === "allow" || step === "deny") {
-      this.options.eva.sessions.answerApproval(requestId, step);
-      await this.answerPress(query, step === "allow" ? "Allowed" : "Denied");
+      // As below: the note follows the answer, and a throw still stops the spinner.
+      let answered = false;
+      try {
+        this.options.eva.sessions.answerApproval(requestId, step);
+        answered = true;
+      } finally {
+        await this.answerPress(query, answered ? (step === "allow" ? "Allowed" : "Denied") : null);
+      }
       return;
     }
     if (step === "always-yes") {
@@ -196,7 +202,7 @@ export class TelegramApprovals {
     await editCard(this.options.sender, "editMessageText", {
       chat_id: card.chatId,
       message_id: card.messageId,
-      text: `${cutText(card.text, telegramMessageLimit - answerText.length - 2)}\n\n${answerText}`,
+      text: `${splitText(card.text, telegramMessageLimit - answerText.length - 2)}\n\n${answerText}`,
     });
   }
 

@@ -7,7 +7,7 @@ import type { ApprovalQuestion, QuestionAnswer, QuestionAnswers, SessionEvent } 
 import { answerText, pickOption } from "../../shared/questions.ts";
 import { editCard, removeButtons } from "./telegram-cards.ts";
 import { telegramMessageLimit, type TelegramSender } from "./telegram-sender.ts";
-import { cutText } from "./telegram-texts.ts";
+import { splitText } from "./telegram-texts.ts";
 
 /** A button shows a short label. Telegram cuts a longer one itself, with no sign. */
 const buttonLabelLimit = 60;
@@ -54,7 +54,7 @@ export class TelegramQuestions {
     const known = this.forms.get(event.requestId);
     const where = chatTitle === null ? "" : ` (in “${chatTitle}”)`;
     const form = known ?? { where, questions: event.questions ?? [], answers: [], picked: [] };
-    const text = cutText(questionText(form), telegramMessageLimit);
+    const text = splitText(questionText(form), telegramMessageLimit);
     const messageId = await this.sender.send(chatId, topicId, text, keyboard(event.requestId, form));
     if (messageId === null) return false;
     if (known !== undefined) await removeButtons(this.sender, known.chatId, known.messageId);
@@ -133,7 +133,7 @@ export class TelegramQuestions {
     await editCard(this.sender, "editMessageText", {
       chat_id: form.chatId,
       message_id: form.messageId,
-      text: cutText(`${head}\n\n${end}`, telegramMessageLimit),
+      text: splitText(`${head}\n\n${end}`, telegramMessageLimit),
     });
   }
 
@@ -152,7 +152,7 @@ export class TelegramQuestions {
     await editCard(this.sender, "editMessageText", {
       chat_id: form.chatId,
       message_id: form.messageId,
-      text: cutText(questionText(form), telegramMessageLimit),
+      text: splitText(questionText(form), telegramMessageLimit),
       reply_markup: keyboard(requestId, form),
     });
   }

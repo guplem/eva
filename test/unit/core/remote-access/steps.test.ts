@@ -66,6 +66,18 @@ describe("the steps for each new device", () => {
     expect(notReady[1]?.text).toContain("same account as this machine");
     expect(notReady[2]?.text).not.toContain("https://");
   });
+
+  test("a phone gets no QR code: Telegram does not show one", () => {
+    const ready = { ...base, step: "ready" as const, url: "https://server.example-tailnet.ts.net" };
+    expect(deviceSteps(ready, true)[2]?.text).toBe(
+      "Open https://server.example-tailnet.ts.net. The first time, allow the device in Telegram, or log in with the token.",
+    );
+    expect(deviceSteps({ ...base, step: "install" }, true)[2]?.text).toBe(
+      "Open Eva's address there. Eva shows it here once Tailscale is ready.",
+    );
+    const lines = describeAccess({ remoteAccess: ready, forPhone: true }).join("\n");
+    expect(lines).not.toContain("QR");
+  });
 });
 
 describe("describeAccess", () => {

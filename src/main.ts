@@ -333,8 +333,10 @@ async function serve(paths: HomePaths): Promise<number> {
     `Eva ${evaVersion} runs on ${api.url}. Vault: ${config.vaultPath ?? "not configured (run eva setup)"}.`,
   );
 
-  const telegram = new HubTelegram(eva, () =>
-    startTelegram({ paths, eva, logger, writeLine: (line) => writeLine(host, line) }),
+  const telegram = new HubTelegram(
+    eva,
+    () => startTelegram({ paths, eva, logger, writeLine: (line) => writeLine(host, line) }),
+    logger,
   );
   // After the bot starts, so that the alert reaches Telegram too.
   if (startedAfterUncleanExit) eva.reportUncleanExit();

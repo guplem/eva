@@ -62,14 +62,17 @@ export class TelegramSender {
   private plainMarkup = false;
   /** True once Telegram refused a topic color. */
   private plainTopics = false;
-  /** The rich refusals since the last rich message that Telegram took. */
+  /** The refusals of the method itself since the last rich message that Telegram took. */
   private richRefusals: number;
-  /** False once Telegram refused rich messages twice in a row: answers then go as classic messages until a restart. */
+  /** The refusals of any kind since the last rich message that Telegram took. */
+  private richRefusalsInRow: number;
+  /** False once Telegram refused the method twice in a row, or any rich message five times: answers then go as classic messages until a restart. */
   private richOn: boolean;
 
   constructor(options: TelegramSenderOptions) {
     this.options = options;
     this.richRefusals = 0;
+    this.richRefusalsInRow = 0;
     this.richOn = true;
   }
 
@@ -109,6 +112,7 @@ export class TelegramSender {
           }),
         );
         this.richRefusals = 0;
+        this.richRefusalsInRow = 0;
       } catch (error) {
         if (!isRichRefusal(error)) {
           this.logFailedCall("sendRichMessage", error);
@@ -127,12 +131,14 @@ export class TelegramSender {
   private countRichRefusal(error: TelegramError): void {
     // A blocked chat or a moved group refuses every message, rich or classic.
     if (error.code === 403 || error.migrateToChatId !== null) return;
-    this.richRefusals += 1;
-    if (this.richRefusals < 2) return;
+    this.richRefusalsInRow += 1;
+    // A refusal of one answer's content, such as too many blocks, says nothing of the next answer.
+    if (refusesRichMethod(error)) this.richRefusals += 1;
+    if (this.richRefusals < 2 && this.richRefusalsInRow < 5) return;
     this.richOn = false;
     this.options.logger?.log(
       "warn",
-      "Telegram refused rich messages twice. Answers go as classic messages until a restart.",
+      "Telegram refused rich messages too often. Answers go as classic messages until a restart.",
       { reason: error.description },
     );
   }
@@ -363,6 +369,18 @@ function wellFormed(params: Record<string, unknown>): Record<string, unknown> {
 /** A 4xx that is no flood wait: Telegram refused the rich message itself, or the chat. */
 function isRichRefusal(error: unknown): error is TelegramError {
   return error instanceof TelegramError && error.code >= 400 && error.code < 500 && error.code !== 429;
+}
+
+/**
+ * True when Telegram refused the method itself, not the content of one answer: an older Bot API
+ * or app. Telegram gives no structured field for this, so the code and the description are the only signal.
+ */
+function refusesRichMethod(error: TelegramError): boolean {
+  return (
+    error.code === 404 ||
+    error.code === 405 ||
+    /method|not supported|not available|not implemented|unknown|not found/i.test(error.description)
+  );
 }
 
 function isBadRequest(error: unknown): boolean {

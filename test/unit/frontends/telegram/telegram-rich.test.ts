@@ -109,10 +109,10 @@ describe("a refusal", () => {
   });
 
   test("a rich message that Telegram takes between two refusals starts the count again", async () => {
-    telegram.failNext("sendRichMessage", 400, "Bad Request: can't parse rich message");
+    telegram.failNext("sendRichMessage", 404, "Not Found: method not found");
     await sender.sendAnswer(1, null, "# One");
     await sender.sendAnswer(1, null, "# Two");
-    telegram.failNext("sendRichMessage", 400, "Bad Request: can't parse rich message");
+    telegram.failNext("sendRichMessage", 404, "Not Found: method not found");
     await sender.sendAnswer(1, null, "# Three");
     await sender.sendAnswer(1, null, "# Four");
     expect(telegram.sentRichMarkdown()).toEqual(["# Two", "# Four"]);
@@ -307,5 +307,35 @@ describe("the choice between rich and classic", () => {
     await sender.sendAnswer(1, null, "Hello **you**, it costs $5.");
     expect(telegram.callsTo("sendRichMessage")).toEqual([]);
     expect(telegram.sentTexts()).toEqual(["Hello <b>you</b>, it costs $5."]);
+  });
+});
+
+describe("the count of refusals", () => {
+  test("a refusal of one answer's content sends only that answer classic", async () => {
+    telegram.failNext("sendRichMessage", 400, "Bad Request: RICH_MESSAGE_TOO_MANY_BLOCKS", 2);
+    await sender.sendAnswer(1, null, "# One");
+    telegram.failNext("sendRichMessage", 400, "Bad Request: can't parse rich message: unexpected end", 1);
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
+    expect(telegram.sentTexts()).toEqual(["<b>One</b>", "<b>Two</b>"]);
+    expect(telegram.sentRichMarkdown()).toEqual(["# Three"]);
+    expect(warnings).toEqual([]);
+  });
+
+  test("two refusals of the method in a row turn rich messages off, a 404 too", async () => {
+    telegram.failNext("sendRichMessage", 404, "Not Found", 2);
+    await sender.sendAnswer(1, null, "# One");
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
+    expect(telegram.callsTo("sendRichMessage").length).toBe(2);
+    expect(warnings.length).toBe(1);
+  });
+
+  test("five refusals in a row of any kind turn rich messages off", async () => {
+    telegram.failNext("sendRichMessage", 400, "Bad Request: RICH_MESSAGE_TOO_LONG", 10);
+    for (const word of ["One", "Two", "Three", "Four", "Five", "Six"]) await sender.sendAnswer(1, null, `# ${word}`);
+    expect(telegram.callsTo("sendRichMessage").length).toBe(5);
+    expect(telegram.sentTexts().length).toBe(6);
+    expect(warnings.length).toBe(1);
   });
 });

@@ -105,6 +105,24 @@ describe("the texts of the bot", () => {
     expect(telegram.callsTo("setMyDescription")).toHaveLength(1);
   });
 
+  test("an owner's own texts stay, and only an empty one gets Eva's", async () => {
+    telegram.bot.description = "My own words.";
+    await setUp({ id: 7, has_topics_enabled: true });
+    expect(telegram.bot.description).toBe("My own words.");
+    expect(telegram.callsTo("setMyDescription")).toEqual([]);
+    expect(telegram.bot.shortDescription).toBe(botShortDescription);
+    expect(state.botSetup?.["7"]).toContain("descriptions");
+  });
+
+  test("a refused read sets nothing and goes again at the next start", async () => {
+    telegram.failNext("getMyDescription", 400, "Bad Request: something odd");
+    await setUp({ id: 7, has_topics_enabled: true });
+    expect(telegram.callsTo("setMyDescription")).toEqual([]);
+    expect(state.botSetup?.["7"] ?? []).not.toContain("descriptions");
+    await setUp({ id: 7, has_topics_enabled: true });
+    expect(telegram.bot.description).toBe(botDescription);
+  });
+
   test("a refused text is logged and goes again at the next start", async () => {
     telegram.failNext("setMyShortDescription", 400, "Bad Request: BOT_ABOUT_INVALID");
     await setUp({ id: 7, has_topics_enabled: true });

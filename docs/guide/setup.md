@@ -153,7 +153,7 @@ A bot is a Telegram account that a program controls. Eva talks to you through yo
 
 1. In Telegram, open a chat with **@BotFather** (the official bot that makes bots), and send `/newbot`.
 2. Give it a name, such as `My Eva`, and a user name that ends in `bot`, such as `my_eva_123_bot`.
-3. BotFather answers with a **token**: a long code such as `123456789:AAH...`. Paste it into setup, or into the **Telegram** step of **Settings > Setup**. Never share it: whoever has it controls the bot. Eva then gives the bot a short description, which a stranger sees in an empty chat with it, and a command menu.
+3. BotFather answers with a **token**: a long code such as `123456789:AAH...`. Paste it into setup, or into the **Telegram** step of **Settings > Setup**. Never share it: whoever has it controls the bot. Eva then gives the bot a short description, which a stranger sees in an empty chat with it, and a command menu. She keeps a description that you wrote in BotFather, and sets hers only when the bot has none.
 4. Pair your Telegram chat, so that Eva answers only you. The Telegram card in **Settings > Connections** shows a pairing code, such as `EVA-1A2B3C4D`. On Eva's computer, `eva status` shows it too. Send that code to your bot, in any letter case. The bot then says what to do next, and sends the problems that are open. After 5 wrong codes, the bot does not answer that chat for 15 minutes.
 5. Optional: give your bot Eva's face. Save [this picture](../../src/frontends/web/icons/icon-512.png), send `/setuserpic` to BotFather, pick your bot and send the picture.
 

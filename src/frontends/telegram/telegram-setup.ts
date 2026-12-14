@@ -59,8 +59,8 @@ export async function setUpBot(me: BotInfo, options: BotSetupOptions): Promise<v
     }
   }
   if (!done.has("descriptions")) {
-    const described = await tryCall(options.sender, "setMyDescription", { description: botDescription });
-    const short = await tryCall(options.sender, "setMyShortDescription", { short_description: botShortDescription });
+    const described = await setIfEmpty(options.sender, "Description", "description", botDescription);
+    const short = await setIfEmpty(options.sender, "ShortDescription", "short_description", botShortDescription);
     if (described && short) record("descriptions");
   }
 }
@@ -94,6 +94,28 @@ export async function registerMenus(
     }
   }
   await tryCall(sender, "setMyCommands", { commands: strangerCommands }, { waitBudgetMs: 120_000 });
+}
+
+/**
+ * Sets one text of the bot only when it is empty: the owner may have written their own text in
+ * BotFather. True when the text is in place, Eva's or the owner's.
+ */
+async function setIfEmpty(
+  sender: TelegramSender,
+  name: "Description" | "ShortDescription",
+  field: "description" | "short_description",
+  text: string,
+): Promise<boolean> {
+  let current: Record<string, unknown>;
+  try {
+    current = await sender.callWithRetry<Record<string, unknown>>(`getMy${name}`, {}, setupPolicy);
+  } catch (error) {
+    sender.logFailedCall(`getMy${name}`, error);
+    return false;
+  }
+  const existing = current[field];
+  if (typeof existing === "string" && existing.trim().length > 0) return true;
+  return tryCall(sender, `setMy${name}`, { [field]: text });
 }
 
 /** A call that logs its failure and says whether it worked. */

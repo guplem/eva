@@ -279,6 +279,10 @@ export class TelegramBot {
       sleep: (ms) => sleepUntilAborted(ms, this.stopping.signal),
       enabled: () => options.classicMessages?.() !== true,
       fallBack: (sessionId) => {
+        // A new draft in this turn would be refused again, each second. stopTyping() clears the
+        // mark at the turn end, so the next turn tries a draft again.
+        const place = this.typingPlaces.get(sessionId);
+        if (place !== undefined) this.typingPlaces.set(sessionId, { ...place, typingOnly: true });
         this.resumeTyping(sessionId);
       },
       refreshMs: options.typingIntervalMs ?? 4_000,

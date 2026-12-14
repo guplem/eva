@@ -188,6 +188,20 @@ test("a refused draft falls back to typing at once, and the answer still comes",
   await bot.stop();
 }, 30_000);
 
+test("a draft refused for its topic alone shows typing for the rest of the turn, with no new draft", async () => {
+  createEva(writesThenWaits);
+  telegram.failNext("sendMessageDraft", 400, "Bad Request: message thread not found", 100);
+  const bot = createBot();
+  telegram.sendText(owner, "Tell me");
+  await settle(bot, () => telegram.callsTo("sendChatAction").length > 0);
+  // A new draft for the same turn would be refused again, once each second.
+  await settle(bot, () => false, 2_500).catch(() => undefined);
+  expect(telegram.drafts()).toHaveLength(1);
+  release();
+  await settle(bot, () => answers().includes("The whole answer."));
+  await bot.stop();
+}, 30_000);
+
 test("a message that waits behind a running turn gets the received sign; one to an idle chat does not", async () => {
   createEva(writesThenWaits);
   const bot = createBot();

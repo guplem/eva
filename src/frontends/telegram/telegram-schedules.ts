@@ -5,6 +5,7 @@
 import type { Eva } from "../../core/eva.ts";
 import type { ScheduleEvent } from "../../core/schedules/scheduler.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
+import { isMessageNotModified } from "./telegram-cards.ts";
 import { buttonsPerMessage, type TelegramFiles } from "./telegram-files.ts";
 import { keyOf } from "./telegram-messages.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
@@ -137,6 +138,8 @@ export class TelegramSchedules {
         });
         return;
       } catch (error) {
+        // A second tap asks for the same edit: the message shows it already, so a new one would repeat it.
+        if (isMessageNotModified(error)) return;
         this.options.sender.logFailedCall("editMessageText", error);
       }
     }

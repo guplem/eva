@@ -59,7 +59,7 @@ describe("/chats", () => {
   test("a group where the bot may not open topics keeps its main chat when a chat is picked", async () => {
     const group = -1001;
     const web = eva.createAssistantSession({ source: "web", title: "From the web" });
-    const bot = createBot(group);
+    const bot = createBot(group, { allowedUserId: group });
     telegram.failNext("createForumTopic", 400, "Bad Request: not enough rights to create a topic");
     telegram.pressButton(group, `o:${web.id}`);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("admin")));

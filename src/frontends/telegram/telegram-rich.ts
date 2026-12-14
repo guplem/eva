@@ -26,6 +26,7 @@ interface Unit {
   readonly rich: string;
   readonly markdown: string;
   readonly blocks: number;
+  readonly kind: "code" | "table" | "line";
 }
 
 interface Limits {
@@ -78,6 +79,22 @@ const keptEntities = new Set([
 const punctuationPattern = /[!-/:-@[-`{-~]/;
 const defaultLimits: Limits = { characters: richCharacterLimit, blocks: richBlockLimit };
 
+/** A heading and a task list item: lines that the classic HTML shows badly, as a table. */
+const headingPattern = /^ {0,3}#{1,6}(?:\s|$)/;
+const taskPattern = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\[[ xX]\](?:\s|$)/;
+
+/**
+ * True when rich Markdown shows the answer better than classic HTML: it has a table, a heading
+ * or a task list outside code. Any other answer goes the classic, proven way.
+ */
+export function needsRich(markdown: string): boolean {
+  return unitsOf(markdown, defaultLimits).some(
+    (unit) =>
+      unit.kind === "table" ||
+      (unit.kind === "line" && (headingPattern.test(unit.markdown) || taskPattern.test(unit.markdown))),
+  );
+}
+
 /** Splits an answer into rich messages at block borders. A long code block or table goes in parts that each stay valid. */
 export function toRichParts(markdown: string, limits: Limits = defaultLimits): RichPart[] {
   const parts: RichPart[] = [];
@@ -126,7 +143,7 @@ function unitsOf(markdown: string, limits: Limits): Unit[] {
       // An indented code block runs until a line that is neither indented nor blank.
       while (index < lines.length && /^(?: {4}|\t)|^\s*$/.test(lines[index] ?? "")) {
         const code = lines[index] ?? "";
-        units.push({ rich: code, markdown: code, blocks: code.trim().length === 0 ? 0 : 1 });
+        units.push({ rich: code, markdown: code, blocks: code.trim().length === 0 ? 0 : 1, kind: "code" });
         index += 1;
       }
       afterBlank = (lines[index - 1] ?? "").trim().length === 0;
@@ -146,7 +163,12 @@ function unitsOf(markdown: string, limits: Limits): Unit[] {
     }
     for (const piece of cutText(line, Math.max(1, Math.floor(limits.characters / 2)))) {
       // Each line counts as two blocks: a list item and its list, or a paragraph in a quote.
-      units.push({ rich: escapeRichLine(piece), markdown: piece, blocks: piece.trim().length === 0 ? 0 : 2 });
+      units.push({
+        rich: escapeRichLine(piece),
+        markdown: piece,
+        blocks: piece.trim().length === 0 ? 0 : 2,
+        kind: "line",
+      });
     }
     index += 1;
   }
@@ -206,7 +228,7 @@ function fenceUnits(lines: readonly string[], start: number, fence: Fence, limit
   const room = limits.characters - Math.max(opening.length, later.length) - close.length - 2;
   for (const [part, group] of groupLines(body, room, limits.characters).entries()) {
     const text = [part === 0 ? opening : later, ...group, close].join("\n");
-    units.push({ rich: text, markdown: text, blocks: 1 });
+    units.push({ rich: text, markdown: text, blocks: 1, kind: "code" });
   }
   return index;
 }
@@ -224,6 +246,7 @@ function tableUnits(head: readonly string[], rows: readonly string[], limits: Li
       rich: [...richHead, ...group.map((row) => escapeRichLine(row, true))].join("\n"),
       markdown: lines.join("\n"),
       blocks: 1 + 1 + group.length,
+      kind: "table",
     });
     group = [];
     length = headLength;

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { HttpTelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
 import { TelegramSender } from "../../../../src/frontends/telegram/telegram-sender.ts";
-import { escapeRichLine, toRichParts } from "../../../../src/frontends/telegram/telegram-rich.ts";
+import { escapeRichLine, needsRich, toRichParts } from "../../../../src/frontends/telegram/telegram-rich.ts";
 import type { Logger } from "../../../../src/shared/logger.ts";
 import { FakeTelegram } from "../../../support/fake-telegram.ts";
 
@@ -63,9 +63,13 @@ describe("an answer", () => {
   });
 
   test("keeps a price and a tag plain, and a code block verbatim", async () => {
-    await sender.sendAnswer(1, null, ["It costs $5 and $10, see <config>.", "```", "echo $HOME <x>", "```"].join("\n"));
+    await sender.sendAnswer(
+      1,
+      null,
+      ["# Note", "It costs $5 and $10, see <config>.", "```", "echo $HOME <x>", "```"].join("\n"),
+    );
     expect(telegram.sentRichMarkdown()).toEqual([
-      ["It costs \\$5 and \\$10, see \\<config>.", "```", "echo $HOME <x>", "```"].join("\n"),
+      ["# Note", "It costs \\$5 and \\$10, see \\<config>.", "```", "echo $HOME <x>", "```"].join("\n"),
     ]);
   });
 
@@ -77,7 +81,7 @@ describe("an answer", () => {
   });
 
   test("a quiet answer makes no sound", async () => {
-    await sender.sendAnswer(1, null, "Hello", true);
+    await sender.sendAnswer(1, null, "# Hello", true);
     expect(telegram.callsTo("sendRichMessage")[0]?.params["disable_notification"]).toBe(true);
   });
 });
@@ -95,63 +99,63 @@ describe("a refusal", () => {
 
   test("two refusals in a row turn rich messages off for the process, with one warning", async () => {
     telegram.refuseRichMessages();
-    await sender.sendAnswer(1, null, "One");
+    await sender.sendAnswer(1, null, "# One");
     expect(warnings).toEqual([]);
-    await sender.sendAnswer(1, null, "Two");
-    await sender.sendAnswer(1, null, "Three");
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
     expect(telegram.callsTo("sendRichMessage").length).toBe(2);
-    expect(telegram.sentTexts()).toEqual(["One", "Two", "Three"]);
+    expect(telegram.sentTexts()).toEqual(["<b>One</b>", "<b>Two</b>", "<b>Three</b>"]);
     expect(warnings.length).toBe(1);
   });
 
   test("a rich message that Telegram takes between two refusals starts the count again", async () => {
     telegram.failNext("sendRichMessage", 400, "Bad Request: can't parse rich message");
-    await sender.sendAnswer(1, null, "One");
-    await sender.sendAnswer(1, null, "Two");
+    await sender.sendAnswer(1, null, "# One");
+    await sender.sendAnswer(1, null, "# Two");
     telegram.failNext("sendRichMessage", 400, "Bad Request: can't parse rich message");
-    await sender.sendAnswer(1, null, "Three");
-    await sender.sendAnswer(1, null, "Four");
-    expect(telegram.sentRichMarkdown()).toEqual(["Two", "Four"]);
-    expect(telegram.sentTexts()).toEqual(["One", "Three"]);
+    await sender.sendAnswer(1, null, "# Three");
+    await sender.sendAnswer(1, null, "# Four");
+    expect(telegram.sentRichMarkdown()).toEqual(["# Two", "# Four"]);
+    expect(telegram.sentTexts()).toEqual(["<b>One</b>", "<b>Three</b>"]);
   });
 
   test("a blocked chat is no rich refusal", async () => {
     telegram.failNext("sendRichMessage", 403, "Forbidden: bot was blocked by the user", 2);
-    await sender.sendAnswer(1, null, "One");
-    await sender.sendAnswer(1, null, "Two");
-    await sender.sendAnswer(1, null, "Three");
-    expect(telegram.sentRichMarkdown()).toEqual(["Three"]);
+    await sender.sendAnswer(1, null, "# One");
+    await sender.sendAnswer(1, null, "# Two");
+    await sender.sendAnswer(1, null, "# Three");
+    expect(telegram.sentRichMarkdown()).toEqual(["# Three"]);
   });
 });
 
 describe("retries and topics", () => {
   test("a 429 waits and sends the rich message again", async () => {
     telegram.failNext("sendRichMessage", 429, "Too Many Requests: retry after 1", 1, 1);
-    await sender.sendAnswer(1, null, "Hello");
-    expect(telegram.sentRichMarkdown()).toEqual(["Hello"]);
+    await sender.sendAnswer(1, null, "# Hello");
+    expect(telegram.sentRichMarkdown()).toEqual(["# Hello"]);
     expect(telegram.callsTo("sendMessage")).toEqual([]);
   });
 
   test("a 5xx that never ends loses no other part and falls back to nothing twice", async () => {
     telegram.failNext5xx("sendRichMessage", 10);
-    await sender.sendAnswer(1, null, "Hello");
+    await sender.sendAnswer(1, null, "# Hello");
     expect(telegram.callsTo("sendMessage")).toEqual([]);
     expect(warnings).toEqual(["A Telegram call failed."]);
   });
 
   test("a topic that is gone sends the rich message to the main chat", async () => {
-    await sender.sendAnswer(1, 77, "Hello");
+    await sender.sendAnswer(1, 77, "# Hello");
     expect(gone).toEqual([77]);
     const rich = telegram.callsTo("sendRichMessage").filter((call) => call.result !== undefined);
     expect(rich.map((call) => call.params["message_thread_id"])).toEqual([undefined]);
-    expect(telegram.sentRichMarkdown()).toEqual(["Hello"]);
+    expect(telegram.sentRichMarkdown()).toEqual(["# Hello"]);
     expect(telegram.sentTexts()).toEqual(["The topic is gone."]);
   });
 });
 
 describe("a long answer", () => {
   test("goes in parts at block borders, and only the last one rings", async () => {
-    const lines = Array.from({ length: 400 }, (_, index) => `- item ${String(index)}`);
+    const lines = Array.from({ length: 400 }, (_, index) => `- [ ] item ${String(index)}`);
     await sender.sendAnswer(1, null, lines.join("\n"));
     const calls = telegram.callsTo("sendRichMessage");
     expect(calls.length).toBeGreaterThan(1);
@@ -181,7 +185,7 @@ describe("a long answer", () => {
   });
 
   test("a refusal sends the whole long answer as classic messages, each item once", async () => {
-    const lines = Array.from({ length: 400 }, (_, index) => `- item ${String(index)}`);
+    const lines = Array.from({ length: 400 }, (_, index) => `- [ ] item ${String(index)}`);
     telegram.refuseRichMessages();
     await sender.sendAnswer(1, null, lines.join("\n"));
     expect(telegram.callsTo("sendRichMessage").length).toBe(1);
@@ -279,5 +283,29 @@ describe("a broken emoji", () => {
     await sender.sendAnswer(1, null, "# Done \uD83D");
     expect(telegram.sentRichMarkdown()).toEqual(["# Done �"]);
     expect(telegram.callsTo("sendMessage")).toEqual([]);
+  });
+});
+
+describe("the choice between rich and classic", () => {
+  test("an answer goes as a rich message only when it has a table, a heading or a task list", () => {
+    expect(needsRich("# Plan")).toBe(true);
+    expect(needsRich("Text\n  ### Small heading")).toBe(true);
+    expect(needsRich("- [ ] Buy milk")).toBe(true);
+    expect(needsRich("1. [x] Done")).toBe(true);
+    expect(needsRich("| a | b |\n|---|---|\n| 1 | 2 |")).toBe(true);
+  });
+
+  test("any other answer goes the classic way", () => {
+    expect(needsRich("Hello **you**, it costs $5.\n- a list\n> a quote")).toBe(false);
+    expect(needsRich("#hashtag and a | pipe |")).toBe(false);
+    expect(needsRich(["```md", "# not a heading", "| a | b |", "|---|---|", "```"].join("\n"))).toBe(false);
+    expect(needsRich(["- ```md", "  # not a heading", "  ```"].join("\n"))).toBe(false);
+    expect(needsRich(["Text", "", "    # not a heading"].join("\n"))).toBe(false);
+  });
+
+  test("a plain answer goes as classic HTML, with no rich call", async () => {
+    await sender.sendAnswer(1, null, "Hello **you**, it costs $5.");
+    expect(telegram.callsTo("sendRichMessage")).toEqual([]);
+    expect(telegram.sentTexts()).toEqual(["Hello <b>you</b>, it costs $5."]);
   });
 });

@@ -5,7 +5,7 @@ import { cutText, splitForTelegram, telegramMessageLimit, toTelegramParts } from
 import { threadOf } from "./telegram-messages.ts";
 import { refusesNewMarkup, usesNewMarkup, withoutNewMarkup } from "./telegram-buttons.ts";
 import { refusesTopicColor, topicColor, type TopicKind } from "./telegram-topic-colors.ts";
-import { toRichParts } from "./telegram-rich.ts";
+import { needsRich, toRichParts } from "./telegram-rich.ts";
 
 /** A plain text split leaves room under Telegram's limit. An answer splits by its length after the HTML conversion. */
 export const messageLimit = 3_500;
@@ -74,12 +74,13 @@ export class TelegramSender {
   }
 
   /**
-   * Sends an answer: as rich messages, which show headings, lists and tables, or as classic HTML
-   * messages when the setting asks for them or Telegram refused rich messages. Only the last
-   * message can ring the phone.
+   * Sends an answer: as rich messages when it has a table, a heading or a task list, which the
+   * classic HTML shows badly. Any other answer, and every answer when the setting asks for it or
+   * Telegram refused rich messages, goes as classic HTML messages, the proven path: a wrong rich
+   * render gives no error. Only the last message can ring the phone.
    */
   async sendAnswer(chatId: number, topicId: number | null, markdown: string, quiet = false): Promise<void> {
-    const rich = this.richOn && this.options.classicMessages?.() !== true;
+    const rich = this.richOn && this.options.classicMessages?.() !== true && needsRich(markdown);
     const rest = rich ? await this.sendRich(chatId, topicId, markdown, quiet) : markdown;
     if (rest !== null) await this.sendClassic(chatId, topicId, rest, quiet);
   }

@@ -17,7 +17,7 @@ import {
   alwaysConfirmText,
   approvalAnswerText,
   approvalKeyboard,
-  splitText,
+  cutText,
   requestText,
   withExplanation,
 } from "./telegram-texts.ts";
@@ -202,7 +202,7 @@ export class TelegramApprovals {
     await editCard(this.options.sender, "editMessageText", {
       chat_id: card.chatId,
       message_id: card.messageId,
-      text: `${splitText(card.text, telegramMessageLimit - answerText.length - 2)}\n\n${answerText}`,
+      text: `${cutText(card.text, telegramMessageLimit - answerText.length - 2)}\n\n${answerText}`,
     });
   }
 

@@ -14,8 +14,8 @@ const answerRoom = 40;
  * so the command gets shorter: the explanation and the answer line always fit.
  */
 export function withExplanation(requestText: string, explanation: string): string {
-  const tail = splitText(`\n\nWhat it does:\n${explanation}`, messageLimit - answerRoom - 200, "");
-  return splitText(requestText, messageLimit - answerRoom - tail.length) + tail;
+  const tail = cutText(`\n\nWhat it does:\n${explanation}`, messageLimit - answerRoom - 200, "");
+  return cutText(requestText, messageLimit - answerRoom - tail.length) + tail;
 }
 
 /**
@@ -23,14 +23,14 @@ export function withExplanation(requestText: string, explanation: string): strin
  * that the close adds always fits: a cut answer line leaves Allow and Deny on the phone.
  */
 export function requestText(toolName: string, where: string, summary: string): string {
-  return splitText(`Eva wants to run ${toolName}${where}: ${summary}`, messageLimit - answerRoom);
+  return cutText(`Eva wants to run ${toolName}${where}: ${summary}`, messageLimit - answerRoom);
 }
 
 /**
  * The text cut to at most `limit` UTF-16 units, with the mark at its end. A cut never splits a
  * surrogate pair: Telegram refuses a lone half.
  */
-export function splitText(text: string, limit: number, mark = "…"): string {
+export function cutText(text: string, limit: number, mark = "…"): string {
   if (text.length <= limit) return text;
   let end = limit - mark.length;
   const last = text.charCodeAt(end - 1);

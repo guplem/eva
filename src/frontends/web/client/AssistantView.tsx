@@ -176,7 +176,7 @@ export function AssistantView({
     },
     [shownBranchId, onChanged],
   );
-  const pages = useChatPageState(turnsKey(tree), pinnedPath, onPin);
+  const pages = useChatPageState(turnsKey(tree), pinnedPath, onPin, shownBranchId);
   const pinnedColumn = selected !== undefined && pinnedPath !== null && pinnedLayout.place === "column";
   // Where the chat and both columns do not fit, the details cover the column, and only while the person asks.
   const detailsOverPin = pinnedColumn && pinnedLayout.inspector === "over";

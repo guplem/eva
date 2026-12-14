@@ -271,7 +271,8 @@ import { WidgetApprovals } from "./widgets/widget-approvals.ts";
 import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
 import { Widgets } from "./widgets/widgets.ts";
-import { ChatPages } from "./pages/chat-pages.ts";
+import { ChatPages, savedPathOf } from "./pages/chat-pages.ts";
+import { olderVersionPath, pagePlaces, type PagePlaces } from "./pages/page-places.ts";
 import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
@@ -2843,9 +2844,39 @@ export class Eva {
     return { path: duplicateVaultFile(this.browsedVault(), path) };
   }
 
-  /** Keeps the page of a chat answer in `.eva/pages/` (#1130). Answers its saved path. The idle sweep commits it. */
-  savePage(path: string): { path: string } {
-    return { path: savePage(this.browsedVault(), path) };
+  /**
+   * Keeps the page of a chat answer (#1130). Answers its saved path. The idle sweep commits it. `folder` is the
+   * folder that the person chose (#1379). With none, the page stays with its older version, or goes to `.eva/pages/`.
+   */
+  savePage(path: string, folder?: string): { path: string } {
+    const vaultPath = this.browsedVault();
+    const before = savedPathOf(vaultPath, path);
+    const older = olderVersionPath(vaultPath, path);
+    const saved = savePage(vaultPath, path, folder, this.options.now());
+    // A pin names the saved file, so it follows the page to its new place. A file that the person changed
+    // is their own now: the save did not replace it, and its pins still show it.
+    if (before !== null && before !== saved && (before === older || !existsSync(join(vaultPath, before))))
+      this.sessions.repinEverywhere(before, saved);
+    return { path: saved };
+  }
+
+  /** The folders that the chooser of Save suggests for a page (#1379). `sessionId` names the chat that shows it. */
+  pagePlaces(path: string, sessionId?: string): PagePlaces {
+    const projectId = this.sessions.list().find((session) => session.id === sessionId)?.projectId ?? null;
+    const project =
+      projectId === null ? null : (this.projects().find((candidate) => candidate.id === projectId) ?? null);
+    // A project in an extra root has no folder in the vault, so it is no place for a page.
+    const folder = project?.vaultFolder ?? null;
+    const folders = this.favoriteFiles().filter((favorite) => favorite.kind === "folder");
+    return pagePlaces(
+      this.browsedVault(),
+      path,
+      project === null || folder === null ? null : { path: folder, title: project.title },
+      folders.map((favorite) => ({
+        path: favorite.path,
+        ...(favorite.title === undefined ? {} : { title: favorite.title }),
+      })),
+    );
   }
 
   /** Deletes a saved page, and unpins it from each chat, so no column shows a page that is gone (#1130). */

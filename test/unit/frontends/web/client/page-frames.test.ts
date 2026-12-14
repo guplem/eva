@@ -5,6 +5,7 @@ import {
   fileNote,
   keptWords,
   pinnedLayout,
+  placeChoices,
   pinnedMinWidth,
   maxPageTries,
   pageFailedNote,
@@ -12,6 +13,9 @@ import {
   pageName,
   pageNote,
   savedNotice,
+  startPlace,
+  tellEvaText,
+  withPickedPlace,
 } from "../../../../../src/frontends/web/client/page-frames.ts";
 
 describe("answerPages (#1129)", () => {
@@ -121,6 +125,77 @@ describe("savedNotice (#1235)", () => {
   test("names the folder of the saved page, so the person knows where to find it", () => {
     expect(savedNotice(".eva/pages/chart.html")).toBe("Eva saved chart in your files, in .eva/pages.");
     expect(savedNotice(".eva/pages/walks/week.html")).toBe("Eva saved week in your files, in .eva/pages/walks.");
+  });
+});
+
+describe("the chooser of Save (#1379)", () => {
+  const project = "Projects/2026-01-02-0304-example-app";
+
+  test("Eva's own folder is always the first choice, and the start with no older version", () => {
+    const places = { current: null, project: null, recent: [], favorites: [] };
+    expect(placeChoices(places)).toEqual([{ path: ".eva/pages", name: "Eva's pages", hint: "Eva keeps it for you" }]);
+    expect(startPlace(places)).toBe(".eva/pages");
+  });
+
+  test("lists the project of the chat, the recent folders and the favorites, each folder once", () => {
+    const choices = placeChoices({
+      current: null,
+      project: { path: project, title: "Example app" },
+      recent: ["Health/Charts", project, "Notes"],
+      favorites: [
+        { path: "Notes" },
+        { path: "Projects/2026-03-04-0506-other", title: "Other" },
+        { path: "health/charts" },
+      ],
+    });
+    expect(choices).toEqual([
+      { path: ".eva/pages", name: "Eva's pages", hint: "Eva keeps it for you" },
+      { path: project, name: "Example app", hint: "The project of this chat" },
+      { path: "Health/Charts", name: "Charts", hint: "Used before" },
+      { path: "Notes", name: "Notes", hint: "Used before" },
+      { path: "Projects/2026-03-04-0506-other", name: "Other", hint: "Favorite" },
+    ]);
+  });
+
+  test("starts at the folder of the older version, and lists it when no other list has it", () => {
+    const places = { current: "Notes/Old", project: null, recent: [], favorites: [{ path: "Notes" }] };
+    expect(startPlace(places)).toBe("Notes/Old");
+    expect(placeChoices(places).map((choice) => [choice.path, choice.hint])).toEqual([
+      [".eva/pages", "Eva keeps it for you"],
+      ["Notes/Old", "The older version is here"],
+      ["Notes", "Favorite"],
+    ]);
+    expect(placeChoices({ ...places, recent: ["Notes/Old"] })[1]).toEqual({
+      path: "Notes/Old",
+      name: "Old",
+      hint: "The older version is here",
+    });
+  });
+
+  test("a folder that the person browsed to joins the list once, after the suggestions", () => {
+    const choices = placeChoices({ current: null, project: null, recent: ["Notes"], favorites: [] });
+    expect(withPickedPlace(choices, "Health/Charts").at(-1)).toEqual({
+      path: "Health/Charts",
+      name: "Charts",
+      hint: "You picked it",
+    });
+    expect(withPickedPlace(choices, "notes")).toEqual(choices);
+    expect(withPickedPlace(choices, null)).toEqual(choices);
+  });
+});
+
+describe("tellEvaText (#1379)", () => {
+  test("names the page and its whole path, and asks for each later change there", () => {
+    expect(tellEvaText(`Projects/2026-01-02-0304-example-app/q3.html`)).toBe(
+      "I saved the page q3 in my files. It is now Projects/2026-01-02-0304-example-app/q3.html. " +
+        "From now on, when I ask for a change to this page, edit that file.",
+    );
+  });
+});
+
+describe("savedNotice in a chosen folder (#1379)", () => {
+  test("names the folder that the person chose", () => {
+    expect(savedNotice("Notes/chart.html")).toBe("Eva saved chart in your files, in Notes.");
   });
 });
 

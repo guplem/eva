@@ -547,6 +547,11 @@ export class SessionManager {
     for (const session of this.list()) if (session.pinnedPage === path) this.pinPage(session.id, null);
   }
 
+  /** Moves each pin of a page that a save moved to another place (#1379), so no column shows the old version. */
+  repinEverywhere(from: string, to: string): void {
+    for (const session of this.list()) if (session.pinnedPage === from) this.pinPage(session.id, to);
+  }
+
   /**
    * Records that the person saw the first `turnCount` turns of a chat. A page that loaded before
    * an answer sends an old count, so the count never goes back. It never goes past the stored

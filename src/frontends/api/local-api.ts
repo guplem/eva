@@ -426,6 +426,10 @@ const pageFrameSchema = z.object({
 const pageLoadedSchema = z.object({ token: z.string().max(100) });
 /** A page to save or remove, by the path of its marker. */
 const pagePathSchema = z.object({ path: z.string().min(1).max(1_000) });
+/** The page to save, and the folder that the person chose for it (#1379). With no folder, Eva picks the place. */
+const pageSaveSchema = z.object({ path: z.string().min(1).max(1_000), folder: z.string().max(1_000).optional() });
+/** The page that the chooser of Save opens for, and the chat that shows it (#1379). */
+const pagePlacesSchema = z.object({ path: z.string().min(1).max(1_000), session: z.string().max(200).optional() });
 /** The page to pin beside a chat, or null to unpin (#1130). */
 const pinSchema = z.object({ path: z.string().min(1).max(1_000).nullable() });
 /** The default places of a form (#984), by their path from the vault root. */
@@ -930,8 +934,16 @@ async function pagesApi(request: Request, url: URL, eva: Eva): Promise<Response 
     pages.release(widgetReleaseSchema.parse(await request.json()).tokens);
     return new Response(null, { status: 204 });
   }
-  // Save and Remove write only in `.eva/` (#1130). They give the page itself no new access.
-  if (url.pathname === "/api/pages/save") return json(eva.savePage(pagePathSchema.parse(await request.json()).path));
+  // Save writes in `.eva/` (#1130), or in a folder that the Files page can write in (#1379). Remove deletes only in
+  // `.eva/`. Neither gives the page itself new access.
+  if (url.pathname === "/api/pages/save") {
+    const { path, folder } = pageSaveSchema.parse(await request.json());
+    return json(eva.savePage(path, folder));
+  }
+  if (url.pathname === "/api/pages/places") {
+    const { path, session } = pagePlacesSchema.parse(await request.json());
+    return json(eva.pagePlaces(path, session));
+  }
   if (url.pathname === "/api/pages/remove")
     return json(eva.removePage(pagePathSchema.parse(await request.json()).path));
   return null;

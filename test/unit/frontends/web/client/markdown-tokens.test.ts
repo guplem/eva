@@ -290,6 +290,21 @@ describe("markdownLines: the pretty raw view of Markdown (#1393)", () => {
     expect(lines[0]?.kind).toBe("heading");
   });
 
+  test("a wiki link has dim brackets and the name in the colour of a link", () => {
+    expect(marked([lineOf("See [[Trip plan]] and [[Notes/Walks|the walks]].")])).toEqual([
+      "marker:[[",
+      "link-text:Trip plan",
+      "marker:]]",
+      "marker:[[",
+      "link-text:Notes/Walks",
+      "marker:|",
+      "link-text:the walks",
+      "marker:]]",
+    ]);
+    // As the backlinks read them: no bracket and no line break inside.
+    expect(marked([lineOf("[[a [b]] and [[]] and [[open")])).toEqual([]);
+  });
+
   test("the time grows with the size of the text, not with its square", () => {
     const hostile = [
       "**a ".repeat(40_000),

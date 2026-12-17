@@ -287,6 +287,7 @@ function inline(text: string, tableRow: boolean): { tokens: RawToken[]; inCommen
   let inComment = false;
   let plainStart = 0;
   const closeBracket = nextOf(text, "]");
+  const openBracket = nextOf(text, "[");
   // Each `]` that starts no address. Many `[` find the same `]`, so its address is read only once.
   const noAddress = new Set<number>();
   const codeClose = codeSpanCloses(text);
@@ -311,6 +312,12 @@ function inline(text: string, tableRow: boolean): { tokens: RawToken[]; inCommen
           : hold(index, close + run, [{ kind: "code", text: text.slice(index, close + run) }]);
     } else if (character === "<") {
       index = angle(text, index, hold, () => (inComment = true));
+    } else if (
+      character === "[" &&
+      text.charAt(index + 1) === "[" &&
+      isWikiLink(index, closeBracket, openBracket, text)
+    ) {
+      index = wikiLink(text, index, closeBracket, hold);
     } else if (character === "[" || (character === "!" && text.charAt(index + 1) === "[")) {
       index = link(text, index, { closeBracket, noAddress }, hold);
     } else if (character === "h" && !/[A-Za-z\d]/.test(text.charAt(index - 1))) {
@@ -351,6 +358,24 @@ function angle(text: string, index: number, hold: Hold, openComment: () => void)
   const tag = tagPattern.exec(text);
   if (tag === null) return index + 1;
   return hold(index, index + tag[0].length, [{ kind: "tag", text: tag[0] }]);
+}
+
+/** `[[Note]]` or `[[Note|label]]`, as the backlinks of the Files page read it: no bracket inside. */
+function isWikiLink(index: number, closeBracket: Int32Array, openBracket: Int32Array, text: string): boolean {
+  const close = closeBracket[index + 2] ?? -1;
+  if (close <= index + 2 || text.charAt(close + 1) !== "]") return false;
+  const inner = openBracket[index + 2] ?? -1;
+  return inner === -1 || inner > close;
+}
+
+/** The name of a wiki link has the colour of a link, and its brackets are dim. */
+function wikiLink(text: string, index: number, closeBracket: Int32Array, hold: Hold): number {
+  const close = closeBracket[index + 2] ?? index + 2;
+  const inside = text.slice(index + 2, close);
+  const pipe = inside.indexOf("|");
+  const name = pipe === -1 ? inside : inside.slice(0, pipe);
+  const label = pipe === -1 ? [] : [marker("|"), { kind: "link-text" as const, text: inside.slice(pipe + 1) }];
+  return hold(index, close + 2, [marker("[["), { kind: "link-text", text: name }, ...label, marker("]]")]);
 }
 
 interface Brackets {

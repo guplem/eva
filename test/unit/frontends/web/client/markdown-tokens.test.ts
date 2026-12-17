@@ -276,6 +276,20 @@ describe("markdownLines: the pretty raw view of Markdown (#1393)", () => {
     expect(markdownLines(text)).toEqual([{ kind: "plain", tokens: [{ kind: "plain", text }] }]);
   });
 
+  test("a lone carriage return ends a line, as a text box shows it", () => {
+    const text = "# Old\rA **mac** file\r\rlast\r\nend";
+    const lines = markdownLines(text);
+    expect(joined(lines)).toBe(text);
+    expect(lines.map((line) => line.tokens.map((token) => token.text).join(""))).toEqual([
+      "# Old\r",
+      "A **mac** file\r",
+      "\r",
+      "last\r\n",
+      "end",
+    ]);
+    expect(lines[0]?.kind).toBe("heading");
+  });
+
   test("the time grows with the size of the text, not with its square", () => {
     const hostile = [
       "**a ".repeat(40_000),

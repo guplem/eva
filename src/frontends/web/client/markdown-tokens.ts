@@ -82,19 +82,16 @@ export function markdownLines(text: string): RawLine[] {
   return result;
 }
 
+/** A line ends at `\r\n`, `\n` or a lone `\r`, as a text box shows it. */
 function sourceLines(text: string): SourceLine[] {
   const lines: SourceLine[] = [];
+  const endings = /\r\n?|\n/g;
   let start = 0;
-  while (start < text.length) {
-    const end = text.indexOf("\n", start);
-    if (end === -1) {
-      lines.push({ body: text.slice(start), ending: "" });
-      break;
-    }
-    const carriage = end > start && text.charAt(end - 1) === "\r" ? 1 : 0;
-    lines.push({ body: text.slice(start, end - carriage), ending: text.slice(end - carriage, end + 1) });
-    start = end + 1;
+  for (let found = endings.exec(text); found !== null; found = endings.exec(text)) {
+    lines.push({ body: text.slice(start, found.index), ending: found[0] });
+    start = endings.lastIndex;
   }
+  if (start < text.length) lines.push({ body: text.slice(start), ending: "" });
   return lines;
 }
 

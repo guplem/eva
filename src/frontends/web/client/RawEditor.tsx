@@ -101,7 +101,7 @@ export function RawEditor({
         <code>
           {nodes}
           {/* A textarea shows an empty line after a final line break, so the layer needs one too. */}
-          {(shown === "" || shown.endsWith("\n")) && <span className="raw-line"> </span>}
+          {(shown === "" || shown.endsWith("\n") || shown.endsWith("\r")) && <span className="raw-line"> </span>}
         </code>
       </pre>
     </div>

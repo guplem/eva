@@ -78,6 +78,14 @@ function remoteTemplate(): string {
   return remote;
 }
 
+/**
+ * Builds the seeded remote now. It takes about ten git processes. A hook that also sets up a vault could pass its
+ * time limit on a slow Windows CI runner, so a test file calls this in a hook of its own, before all its tests.
+ */
+export function prepareGitTemplate(): void {
+  remoteTemplate();
+}
+
 export function createGitSandbox(): GitSandbox {
   const root = mkdtempSync(join(tmpdir(), "eva-git-"));
   const remote = join(root, "remote.git");

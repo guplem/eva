@@ -7,7 +7,7 @@
  * directly: these are live bindings, so each test sees the values of its own `beforeEach`. A test
  * changes `eva` and `clock` only through `setEva` and `setClock`.
  */
-import { afterEach, beforeEach } from "bun:test";
+import { afterEach, beforeAll, beforeEach } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,13 @@ import { defaultConfig, homePaths, type EvaConfig } from "../../src/core/setting
 import { systemProcessRunner } from "../../src/shared/process-runner.ts";
 import { FakeEngine } from "./fake-engine.ts";
 import { fakeGh } from "./fake-gh.ts";
-import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "./git-sandbox.ts";
+import {
+  createGitSandbox,
+  gitEnvironment,
+  type GitSandbox,
+  gitHookTimeoutMs,
+  prepareGitTemplate,
+} from "./git-sandbox.ts";
 import { testVaultKeyText } from "./vault-key.ts";
 import { newestStructureVersion } from "../../src/core/vault/vault-structure.ts";
 import { lifeKindPlaces, lifeKinds } from "../../src/shared/life-kinds.ts";
@@ -98,6 +104,9 @@ export function useNewestStructure(): void {
 
 /** Gives each test of the calling file a fresh vault, home and clock, and stops its Eva after it. */
 export function useEvaTestbed(): void {
+  // The seeded remote has a hook of its own. In one hook with the vault, the git processes of the first test took
+  // more than the time limit on a slow Windows CI runner, and the test failed.
+  beforeAll(prepareGitTemplate, gitHookTimeoutMs);
   beforeEach(() => {
     sandbox = createGitSandbox();
     vault = sandbox.clone("vault");

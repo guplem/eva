@@ -9,6 +9,7 @@
  * Each file uploads when the person picks it, so Send waits for no upload.
  * The command button opens the menu of the vault's text actions, such as Polish, and saved prompts (issue 661).
  * A text action rewrites the typed text and sends nothing; Undo brings the typed text back.
+ * The text shows its Markdown marks in colour while the person types (#1393).
  */
 import {
   useEffect,
@@ -58,6 +59,7 @@ import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Segmented } from "./Segmented.tsx";
+import { RawEditor } from "./RawEditor.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
 import { MenuButton, MenuItems, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { fillsSuggestion, readRepliesWhileTyping, shownReplies, suggestionHint } from "./suggested-replies.ts";
@@ -697,7 +699,9 @@ export function Composer({
             />
           )}
           <div className="composer-field">
-            <textarea
+            <RawEditor
+              path="message.md"
+              wrapperClassName="composer-text"
               ref={box}
               className={height.share === null ? undefined : "resized"}
               style={textStyle}

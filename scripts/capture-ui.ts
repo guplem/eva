@@ -81,6 +81,33 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-composer-raw",
+    // The message box shows the marks of a Markdown draft in colour while the person types (#1393).
+    show: async (page) => {
+      const id = await newChat(page);
+      await page
+        .getByLabel("Message")
+        .first()
+        .fill(
+          [
+            "## Plan for the trip",
+            "A **bold** idea, an *easy* walk and `trips.md`.",
+            "See [the guide](https://example.com/guides/walking) first.",
+            "> Pack light,",
+            "> and leave early.",
+            "```ts",
+            'const steps = ["pack", "walk"];',
+            "```",
+          ].join("\n"),
+        );
+      return id;
+    },
+    after: async (page, id) => {
+      await page.getByLabel("Message").first().fill("");
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "page-save-chooser",
     // The chooser of Save under a page of a chat (#1379).
     show: async (page) => {

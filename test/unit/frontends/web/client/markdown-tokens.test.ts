@@ -285,6 +285,31 @@ describe("markdownLines: the pretty raw view of Markdown (#1393)", () => {
       "<a ".repeat(50_000),
       "[a](b ".repeat(25_000),
       `#${" ".repeat(150_000)}x`,
+      // A failed address scan must not start again at each character of its run, or at each bracket.
+      "http:///".repeat(18_750),
+      `${"[".repeat(75_000)}](${"x".repeat(75_000)}`,
+      `${"![".repeat(37_500)}](${"x".repeat(75_000)}`,
+      // The rest of the family, at 150,000 characters each.
+      "*".repeat(150_000),
+      "*a".repeat(75_000),
+      "_".repeat(150_000),
+      "_a".repeat(75_000),
+      "`".repeat(150_000),
+      "`a".repeat(75_000),
+      "~~".repeat(75_000),
+      "~~a".repeat(50_000),
+      "<".repeat(150_000),
+      "<a".repeat(75_000),
+      "<!--".repeat(37_500),
+      "[[".repeat(75_000),
+      `${"[[".repeat(37_500)}${"a".repeat(37_500)}]]`,
+      "[[a|".repeat(37_500),
+      "* ".repeat(75_000),
+      "> ".repeat(75_000),
+      "> ```\n".repeat(25_000),
+      "*a **b ".repeat(21_428),
+      "](".repeat(75_000),
+      `[a](${"(".repeat(150_000)}`,
     ];
     for (const text of hostile) {
       const start = performance.now();

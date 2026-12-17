@@ -290,6 +290,8 @@ function inline(text: string, tableRow: boolean): { tokens: RawToken[]; inCommen
   let inComment = false;
   let plainStart = 0;
   const closeBracket = nextOf(text, "]");
+  // Each `]` that starts no address. Many `[` find the same `]`, so its address is read only once.
+  const noAddress = new Set<number>();
   const codeClose = codeSpanCloses(text);
   const hold = (start: number, end: number, tokens: readonly RawToken[]): number => {
     flat.push(text.slice(plainStart, start));
@@ -313,7 +315,7 @@ function inline(text: string, tableRow: boolean): { tokens: RawToken[]; inCommen
     } else if (character === "<") {
       index = angle(text, index, hold, () => (inComment = true));
     } else if (character === "[" || (character === "!" && text.charAt(index + 1) === "[")) {
-      index = link(text, index, closeBracket, hold);
+      index = link(text, index, { closeBracket, noAddress }, hold);
     } else if (character === "h" && !/[A-Za-z\d]/.test(text.charAt(index - 1))) {
       index = bareUrl(text, index, hold);
     } else if (character === "|" && tableRow) {
@@ -354,8 +356,13 @@ function angle(text: string, index: number, hold: Hold, openComment: () => void)
   return hold(index, index + tag[0].length, [{ kind: "tag", text: tag[0] }]);
 }
 
+interface Brackets {
+  readonly closeBracket: Int32Array;
+  readonly noAddress: Set<number>;
+}
+
 /** `[text](address "title")`, `![alt](address)` or `[text][label]`. A bracket that starts no link stays text. */
-function link(text: string, index: number, closeBracket: Int32Array, hold: Hold): number {
+function link(text: string, index: number, { closeBracket, noAddress }: Brackets, hold: Hold): number {
   const open = text.charAt(index) === "!" ? index + 1 : index;
   const close = closeBracket[open + 1] ?? -1;
   if (close <= open + 1) return index + 1;
@@ -363,9 +370,13 @@ function link(text: string, index: number, closeBracket: Int32Array, hold: Hold)
   const label = { kind: "link-text" as const, text: text.slice(open + 1, close) };
   const after = text.charAt(close + 1);
   if (after === "(") {
+    if (noAddress.has(close)) return index + 1;
     addressPattern.lastIndex = close + 2;
     const address = addressPattern.exec(text);
-    if (address === null) return index + 1;
+    if (address === null) {
+      noAddress.add(close);
+      return index + 1;
+    }
     const end = close + 2 + address[0].length;
     return hold(index, end, [
       opening,
@@ -395,7 +406,8 @@ function bareUrl(text: string, index: number, hold: Hold): number {
   const found = bareUrlPattern.exec(text);
   if (found === null) return index + 1;
   const url = found[0].slice(0, bareUrlEnd(found[0]));
-  if (!/^https?:\/\/[^/?#]/.test(url)) return index + 1;
+  // The formatted view also keeps the whole run as text. A scan from each character of the run would be quadratic.
+  if (!/^https?:\/\/[^/?#]/.test(url)) return index + found[0].length;
   return hold(index, index + url.length, [{ kind: "url", text: url }]);
 }
 

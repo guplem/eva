@@ -13,6 +13,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import {
   captureTargets,
   deleteChat,
@@ -156,7 +157,48 @@ const scenes: readonly Scene<undefined>[] = [
       await deleteChat(page, id);
     },
   },
+  {
+    name: "files-markdown-raw",
+    // A note in the raw view, with the colours of its Markdown and a folded link address (#1393).
+    show: async (page) => {
+      await openFile(page, "Notes/Formats/field-guide.md");
+      await page.getByRole("group", { name: "File view" }).getByRole("button", { name: "Raw" }).click();
+      await page.locator("pre.raw-text").waitFor();
+    },
+  },
+  {
+    name: "files-markdown-edit",
+    // A note in the editor, which colours the source while the person types (#1393).
+    show: async (page) => {
+      await openFile(page, "Notes/Formats/field-guide.md");
+      await page.getByRole("button", { name: "Edit" }).click();
+      await page.locator(".raw-editor-layer").waitFor();
+    },
+    after: async (page) => {
+      await page.getByRole("button", { name: "Cancel" }).click();
+    },
+  },
+  {
+    name: "files-code-edit",
+    // A code file in the editor, with the colours of its language (#1393).
+    show: async (page) => {
+      await openFile(page, "Notes/Formats/garden.py");
+      await page.getByRole("button", { name: "Edit" }).click();
+      await page.locator(".raw-editor-layer").waitFor();
+    },
+    after: async (page) => {
+      await page.getByRole("button", { name: "Cancel" }).click();
+    },
+  },
 ];
+
+/** Opens a file of the demo vault on the Files page, and waits for its bar. */
+async function openFile(page: Page, path: string): Promise<void> {
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#/files/${path}`);
+  await page.locator(".files-file-bar").waitFor();
+}
 
 const [outDir, prefix, ...given] = process.argv.slice(2);
 if (outDir === undefined || prefix === undefined) {

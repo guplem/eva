@@ -3,13 +3,14 @@
  * film: the size, the actions of the file, the button that makes the file large, and its menu.
  * The menu can also copy the file (issue 738).
  */
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { readAppearance } from "./appearance.ts";
 import { useBackLayer } from "./back-layer-hook.ts";
 import { useIsPhone } from "./ChatHeader.tsx";
 import { copiedMs } from "./CopyButton.tsx";
 import { useShowError } from "./error-toast.tsx";
 import { withGroupItem } from "./file-actions.ts";
+import { fileBarRoom, type FileBarRoom } from "./file-bar-room.ts";
 import { sizeWords } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
 import { MoreMenu, type MenuItem } from "./Menu.tsx";
@@ -20,6 +21,7 @@ export function FileBar({
   onLarge,
   items,
   copy = null,
+  lead,
   children,
 }: {
   readonly size: number;
@@ -29,6 +31,11 @@ export function FileBar({
   readonly items: readonly MenuItem[];
   /** Puts the file on the clipboard, or null for a file that the clipboard cannot hold. */
   readonly copy?: (() => Promise<void>) | null;
+  /**
+   * A control at the start of the bar, such as the choice of the formatted or the raw view. It gets true when the bar
+   * is too narrow for its words, so it shows its icons alone.
+   */
+  readonly lead?: ((compact: boolean) => ReactNode) | undefined;
   /** The actions that show in the bar, such as Edit. */
   readonly children?: ReactNode;
 }): ReactElement {
@@ -51,6 +58,8 @@ export function FileBar({
     return () => clearTimeout(timer);
   }, [copied]);
 
+  const bar = useRef<HTMLDivElement>(null);
+  const room = useBarRoom(bar);
   const isPhone = useIsPhone();
   /** The Appearance setting changes on the Settings page, so the file reads it once, as it opens. */
   const [oneFolder] = useState(() => readAppearance().filesView === "single");
@@ -77,7 +86,8 @@ export function FileBar({
   const withCopy = copyItem === null ? [...items] : withGroupItem(items, copyItem);
   const allItems = canLarge ? withGroupItem(withCopy, largeItem) : withCopy;
   return (
-    <div className="files-file-bar">
+    <div className="files-file-bar" ref={bar} data-room={room}>
+      {lead?.(room !== "wide")}
       <span className="files-size">{sizeWords(size)}</span>
       <div className="files-file-actions">
         {/* The menu has the same item, but a person makes the file large often, so it is one tap away. */}
@@ -101,4 +111,20 @@ export function FileBar({
       </div>
     </div>
   );
+}
+
+/** The room of the bar, from its width. A layout effect measures before the paint, so the bar never jumps. */
+function useBarRoom(bar: RefObject<HTMLDivElement | null>): FileBarRoom {
+  const [room, setRoom] = useState<FileBarRoom>("wide");
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (element === null) return;
+    const measure = (): void => setRoom(fileBarRoom(element.offsetWidth));
+    measure();
+    // A turned phone, a dragged divider or a large file gives the bar a new width.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [bar]);
+  return room;
 }

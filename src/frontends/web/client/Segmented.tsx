@@ -28,6 +28,7 @@ export function Segmented<T extends string>({
   choices,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   /** The name that a screen reader reads for the group, such as "Theme". */
   readonly label: string;
@@ -35,6 +36,8 @@ export function Segmented<T extends string>({
   readonly choices: readonly SegmentedChoice<T>[];
   readonly onChange: (value: T) => void;
   readonly disabled?: boolean;
+  /** Shows each option as its icon alone, for a narrow place. The label stays for a screen reader and shows as a tooltip. */
+  readonly compact?: boolean;
 }): ReactElement {
   const track = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<PillPlace | null>(null);
@@ -96,13 +99,14 @@ export function Segmented<T extends string>({
           // An option in a form must never send the form.
           type="button"
           aria-pressed={choice.value === value}
+          data-tooltip={compact ? choice.label : undefined}
           disabled={disabled}
           onClick={() => {
             if (choice.value !== value) onChange(choice.value);
           }}
         >
           {choice.icon !== undefined && <Icon name={choice.icon} />}
-          {choice.label}
+          {compact ? <span className="visually-hidden">{choice.label}</span> : choice.label}
         </button>
       ))}
     </div>

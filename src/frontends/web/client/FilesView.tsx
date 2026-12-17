@@ -52,7 +52,9 @@ import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
 import { MoreMenu, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import { RawEditor } from "./RawEditor.tsx";
 import { RawText } from "./RawText.tsx";
+import { Segmented, type SegmentedChoice } from "./Segmented.tsx";
 import { parseTable, type Table } from "./table-view.ts";
 import { TableView } from "./TableView.tsx";
 import { parseTree, type TreeNode } from "./tree-view.ts";
@@ -1423,7 +1425,8 @@ function FilePreview({
   startEditing = false,
 }: FilePreviewProps): ReactElement {
   const files = source ?? plainSource(file.path);
-  const [plain, setPlain] = useState(false);
+  /** True when the person chose the raw view of a file that also has a formatted view (#1393). */
+  const [raw, setRaw] = useState(false);
   /** The edit, or null outside the editor. */
   const [draft, setDraftState] = useState<Draft | null>(
     () => draftOf(file.path) ?? (startEditing && file.editable ? { text: file.text, version: file.version } : null),
@@ -1450,10 +1453,9 @@ function FilePreview({
   const tree = useMemo(() => (view === "tree" ? parseTree(file.text, file.path) : null), [view, file]);
   // The frame reads the file from the vault, with no unlock, so an encrypted page has only its code.
   const page = view === "page" && source === undefined;
-  if (draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page)) {
-    const formatted = view === "image" ? "Show image" : "Show formatted";
-    viewItems.push({ label: plain ? formatted : "Show plain text", icon: "code", onChoose: () => setPlain(!plain) });
-  }
+  // The editor shows only the source, so it offers no other view.
+  const twoViews =
+    draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page);
   // A text area wraps by itself, so the editor needs no wrap item.
   if (draft === null) {
     viewItems.push({
@@ -1515,6 +1517,19 @@ function FilePreview({
         items={items}
         // The text area of the editor copies by itself.
         copy={draft === null ? () => copyText(file.text) : null}
+        lead={
+          twoViews
+            ? (compact) => (
+                <Segmented
+                  label="File view"
+                  value={raw ? "raw" : "formatted"}
+                  choices={fileViews}
+                  onChange={(chosen) => setRaw(chosen === "raw")}
+                  compact={compact}
+                />
+              )
+            : undefined
+        }
       >
         {/* It stays while the person edits, so a Cancel or a Save does not walk the vault again. */}
         <BacklinksButton path={file.path} smart={smart} />
@@ -1570,8 +1585,12 @@ function FilePreview({
         </div>
       )}
       {draft !== null ? (
-        <textarea
+        // The editor shows the source with the colours of the raw view (#1393).
+        <RawEditor
+          path={file.path}
+          typeface="mono"
           className="files-editor"
+          wrapperClassName="files-editor-frame"
           aria-label={`Text of ${file.path}`}
           value={draft.text}
           spellCheck={false}
@@ -1586,13 +1605,18 @@ function FilePreview({
           table={table}
           tree={tree}
           page={page}
-          plain={plain}
+          raw={raw}
           wrap={wrap}
         />
       )}
     </section>
   );
 }
+
+const fileViews: readonly SegmentedChoice<"formatted" | "raw">[] = [
+  { value: "formatted", label: "Formatted", icon: "formatted" },
+  { value: "raw", label: "Raw", icon: "code" },
+];
 
 function FileText({
   path,
@@ -1601,7 +1625,7 @@ function FileText({
   table,
   tree,
   page,
-  plain,
+  raw,
   wrap,
 }: {
   readonly path: string;
@@ -1614,38 +1638,31 @@ function FileText({
   readonly tree: readonly TreeNode[] | null;
   /** True for an HTML file that shows as a page. */
   readonly page: boolean;
-  readonly plain: boolean;
+  /** True for the source with the colours of its syntax, in place of the formatted view. */
+  readonly raw: boolean;
   readonly wrap: boolean;
 }): ReactElement {
   const view = viewOf(path);
-  const textClass = wrap ? "files-text wrap" : "files-text";
+  // The source of every file shows in the pretty raw view (#1393). A file with no grammar shows plain text.
+  const source = <RawText path={path} text={text} className="files-text" wrap={wrap} foldLinks={true} />;
+  if (raw) return source;
   // A new text is a new table: a filter of the old one could name a column that is gone.
-  if (table !== null && !plain) return <TableView key={text} table={table} wrap={wrap} />;
-  if (view === "image")
-    return plain ? (
-      <RawText path={path} text={text} className={textClass} />
-    ) : (
-      <SvgImage key={text} path={path} text={text} />
-    );
-  if (plain || view === "plain") return <pre className={textClass}>{text}</pre>;
+  if (table !== null) return <TableView key={text} table={table} wrap={wrap} />;
+  if (view === "image") return <SvgImage key={text} path={path} text={text} />;
   // A new text is a new tree: the folds of the old one name nodes that moved.
   if (tree !== null) return <TreeView key={text} nodes={tree} wrap={wrap} />;
   // The frame runs the scripts of the file with no origin and no network (#1129). A save gives a
   // new version, so the frame loads the new text.
-  if (page)
-    return (
-      <PageFrame
-        key={version}
-        path={path}
-        place="file"
-        fallback={<RawText path={path} text={text} className={textClass} />}
-      />
-    );
+  if (page) return <PageFrame key={version} path={path} place="file" fallback={source} />;
   if (view === "markdown") {
     const { frontMatter, body } = splitFrontMatter(text);
     return (
       <>
-        {frontMatter !== null && <pre className={`${textClass} files-front-matter`}>{frontMatter}</pre>}
+        {frontMatter !== null && (
+          <pre className={wrap ? "files-text files-front-matter wrap" : "files-text files-front-matter"}>
+            {frontMatter}
+          </pre>
+        )}
         <MarkdownBody
           html={toWebHtml(body)}
           className={wrap ? "answer-body files-markdown wrap" : "answer-body files-markdown"}
@@ -1653,7 +1670,7 @@ function FileText({
       </>
     );
   }
-  return <RawText path={path} text={text} className={textClass} />;
+  return source;
 }
 
 /**
@@ -1667,7 +1684,7 @@ function SvgImage({ path, text }: { readonly path: string; readonly text: string
   if (broken)
     return (
       <div role="status" className="callout warning files-problem">
-        The browser cannot draw this SVG. Choose Show plain text to read it.
+        The browser cannot draw this SVG. Choose Raw to read its text.
       </div>
     );
   return (

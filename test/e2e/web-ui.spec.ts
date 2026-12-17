@@ -9394,7 +9394,17 @@ async function chooseFileAction(page: Page, item: string): Promise<void> {
   await page.getByRole("menu", { name: "File actions" }).getByRole("menuitem", { name: item, exact: true }).click();
 }
 
-test("Files: folders open, a Markdown file shows formatted or plain, and Back returns to the last folder (issue 253)", async ({
+/** The Formatted / Raw control in the bar of the open file (#1393). */
+function fileViews(page: Page): Locator {
+  return page.getByRole("region", { name: "File text" }).getByRole("group", { name: "File view" });
+}
+
+/** Picks the Formatted or the Raw view of the open file (#1393). */
+async function chooseFileView(page: Page, view: "Formatted" | "Raw"): Promise<void> {
+  await fileViews(page).getByRole("button", { name: view, exact: true }).click();
+}
+
+test("Files: folders open, a Markdown file shows formatted or raw, and Back returns to the last folder (issue 253)", async ({
   page,
 }) => {
   await logIn(page);
@@ -9407,12 +9417,20 @@ test("Files: folders open, a Markdown file shows formatted or plain, and Back re
     .click();
   const file = page.getByRole("region", { name: "File text" });
   await expect(file.getByRole("heading", { name: "Example app" })).toBeVisible();
-  await chooseFileAction(page, "Show plain text");
+  // Formatted is the default view (#1393).
+  await expect(fileViews(page).getByRole("button", { name: "Formatted" })).toHaveAttribute("aria-pressed", "true");
+  await chooseFileView(page, "Raw");
+  await expect(fileViews(page).getByRole("button", { name: "Raw" })).toHaveAttribute("aria-pressed", "true");
   await expect(file.getByRole("heading", { name: "Example app" })).toHaveCount(0);
-  await expect(file.getByText("# Example app")).toBeVisible();
+  // The raw view colours the whole source, the front matter too.
+  await expect(file.locator(".raw-heading")).toHaveText("# Example app\n");
+  await expect(file.locator(".raw-heading .raw-marker")).toHaveText("# ");
+  await expect(file.locator(".raw-front-matter").filter({ hasText: "status: active" })).toHaveCount(1);
   // The address holds the path, so a reload keeps the file and Back goes up a folder.
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "AGENTS.md" })).toBeVisible();
+  // Each time a file opens, it shows formatted again.
+  await expect(file.getByRole("heading", { name: "Example app" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Example app" })).toBeVisible();
   await page.getByRole("navigation", { name: "Folder path" }).getByRole("link", { name: "Vault" }).click();
@@ -9802,9 +9820,9 @@ test("Files: a wide screen shows each folder of the path as a column, and the fi
   await page.keyboard.press("Enter");
   // The menu opens with the focus on its first item.
   await expect(page.getByRole("menuitem", { name: "Add to favorites" })).toBeFocused();
-  await page.getByRole("menuitem", { name: "Show plain text" }).focus();
+  await page.getByRole("menuitem", { name: "Make the file large" }).focus();
   await page.keyboard.press("Enter");
-  await expect(file.getByRole("heading", { name: "Example app" })).toHaveCount(0);
+  await expect(vaultList).toBeHidden();
   await expect(more).toBeFocused();
   // A tap outside only closes the menu: the person picked nothing, so the focus stays where the tap left it.
   await more.click();
@@ -10285,10 +10303,10 @@ test("Files: a CSV file shows as a table that sorts and filters, and its plain t
     expect(await box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   }
 
-  await chooseFileAction(page, "Show plain text");
+  await chooseFileView(page, "Raw");
   await expect(table).toHaveCount(0);
   await expect(file.locator("pre")).toContainText('2025-07-01,"Corner bakery, north",-6.50,food');
-  await chooseFileAction(page, "Show formatted");
+  await chooseFileView(page, "Formatted");
   await expect(table).toBeVisible();
 
   // Edit opens the text of the file, not the table. A sort never changes it: the rows keep the order of the file.
@@ -10314,10 +10332,11 @@ test("Files: an HTML file shows as a page with no network, and its code stays on
   await expect(frame.getByText("The page reached nothing.")).toBeVisible();
   await expect(file.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
 
-  await chooseFileAction(page, "Show plain text");
+  await chooseFileView(page, "Raw");
   await expect(file.locator("iframe")).toHaveCount(0);
   await expect(file.locator("pre")).toContainText("<h1>Year report</h1>");
-  await chooseFileAction(page, "Show formatted");
+  await expect(file.locator("pre .code-tag").filter({ hasText: "<h1" })).toHaveCount(1);
+  await chooseFileView(page, "Formatted");
   await expect(frame.getByRole("heading", { name: "Year report" })).toBeVisible();
 
   // A save shows the new text in the page.
@@ -10362,8 +10381,9 @@ test("Files: an XML file and a file of JSON lines show as trees that fold, and a
   await expect(tree.getByText("<name>North coast</name>")).toHaveCount(0);
   await trip.click();
   await expect(tree.getByText("<name>North coast</name>")).toBeVisible();
-  await chooseFileAction(page, "Show plain text");
+  await chooseFileView(page, "Raw");
   await expect(file.locator("pre")).toContainText('<?xml version="1.0"?>');
+  await expect(file.locator("pre .code-tag").filter({ hasText: "<trips" })).toHaveCount(1);
 
   await page.goto("/#/files/Notes/Formats/steps.jsonl");
   await expect(tree.getByRole("button", { name: "{" })).toHaveCount(2);
@@ -10373,9 +10393,8 @@ test("Files: an XML file and a file of JSON lines show as trees that fold, and a
   await expect(file.locator("pre")).toHaveText("<trips><trip></trips>\n");
   await expect(file.locator(".code-tag").first()).toHaveText("<trips");
   await expect(tree).toHaveCount(0);
-  // The only view is the code, so the menu offers no other one.
-  await file.getByRole("button", { name: "More actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Show plain text" })).toHaveCount(0);
+  // The only view is the code, so the bar offers no other one.
+  await expect(fileViews(page)).toHaveCount(0);
 });
 
 test("Files: a large tree opens its first levels, and a long list shows 200 items and a button for more (#1381)", async ({
@@ -10422,7 +10441,7 @@ test("Files: a long CSV table shows 200 rows and a button for more, and a broken
       .getByRole("menuitem", { name: "Wrap long lines" })
       .or(menu.getByRole("menuitem", { name: "Do not wrap long lines" })),
   ).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Show plain text" })).toHaveCount(0);
+  await expect(fileViews(page)).toHaveCount(0);
 });
 
 test("Files: long lines wrap, and the More actions menu turns the wrap off and on (issue 484)", async ({ page }) => {
@@ -10766,12 +10785,115 @@ test("Files: an SVG shows as an image, and its text shows and edits as before (#
   const image = file.getByRole("img", { name: "logo.svg" });
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(40);
-  await chooseFileAction(page, "Show plain text");
+  await chooseFileView(page, "Raw");
   await expect(file.locator("pre")).toContainText('<rect width="40"');
-  await chooseFileAction(page, "Show image");
+  await expect(file.locator("pre .code-tag").filter({ hasText: "<rect" })).toHaveCount(1);
+  await chooseFileView(page, "Formatted");
   await expect(image).toBeVisible();
   await file.getByRole("button", { name: "Edit" }).click();
   await expect(file.getByRole("textbox", { name: "Text of Media/logo.svg" })).toContainText("<svg");
+  // The editor colours the source too (#1393).
+  await expect(file.locator(".raw-editor-layer .code-tag").filter({ hasText: "<rect" })).toHaveCount(1);
+  await file.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("Files: the raw view of a note colours its Markdown and folds each link address, and wrap still works (#1393)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  await expect(file.getByRole("heading", { name: "Field guide" })).toBeVisible();
+  await chooseFileView(page, "Raw");
+  const raw = file.locator("pre.raw-text");
+  await expect(raw.locator(".raw-heading").first()).toHaveText("# Field guide\n");
+  await expect(raw.locator(".raw-strong").filter({ hasText: "raised beds" })).toHaveCount(1);
+  await expect(raw.locator(".raw-quote")).toHaveCount(1);
+  await expect(raw.locator(".raw-code-span").filter({ hasText: "dry" })).toHaveCount(1);
+  // The code of a fenced block has the colours of its language.
+  await expect(raw.locator(".raw-code .code-keyword").filter({ hasText: "def" })).toHaveCount(1);
+
+  // A link address shows as "…" until a tap.
+  const fold = raw.getByRole("button", { name: "Show the address" });
+  await expect(fold).toHaveText("…");
+  // The button keeps the height of its line, also on a phone, so the lines of the text stay even.
+  const chip = await fold.boundingBox();
+  const lineHeight = await raw.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+  expect(chip?.height ?? 0).toBeLessThanOrEqual(lineHeight + 1);
+  await fold.click();
+  const address = raw.locator(".raw-fold[aria-expanded='true']");
+  await expect(address).toHaveText("https://example.com/weather/forecast-for-the-garden");
+  // The shown address is part of its line: it wraps as text does, and pushes no part of the line to a new row.
+  const closing = raw
+    .locator(".raw-line")
+    .filter({ has: page.locator(".raw-fold[aria-expanded='true']") })
+    .locator(".raw-marker", { hasText: ")" });
+  const [addressEnd, closingTop] = await Promise.all([
+    address.evaluate((element) => [...element.getClientRects()].at(-1)?.top ?? 0),
+    closing.evaluate((element) => element.getBoundingClientRect().top),
+  ]);
+  expect(Math.round(closingTop)).toBe(Math.round(addressEnd));
+  await page.keyboard.press("Tab");
+  await expect(raw.getByRole("button", { name: "Show the address" })).toHaveText("…");
+  // The keyboard opens and closes it too.
+  await fold.focus();
+  await page.keyboard.press("Enter");
+  await expect(address).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await expect(address).toHaveCount(0);
+
+  // The wrap item of the menu works in the raw view too.
+  await expect(raw).toHaveClass(/\bwrap\b/);
+  await chooseFileAction(page, "Do not wrap long lines");
+  await expect(raw).not.toHaveClass(/\bwrap\b/);
+  await chooseFileAction(page, "Wrap long lines");
+  await expect(raw).toHaveClass(/\bwrap\b/);
+});
+
+test("Files: Edit shows the coloured source of a note while the person types (#1393)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  await file.getByRole("button", { name: "Edit" }).click();
+  const editor = file.getByRole("textbox", { name: "Text of Notes/Formats/field-guide.md" });
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveAttribute("spellcheck", "false");
+  const layer = file.locator(".raw-editor-layer");
+  await expect(layer.locator(".raw-heading").first()).toHaveText("# Field guide\n");
+  await expect(layer.locator(".raw-front-matter").first()).toHaveText("---\n");
+  // The layer lies exactly under the text box, so each coloured glyph sits under its caret place.
+  const [box, under] = await Promise.all([editor.boundingBox(), layer.boundingBox()]);
+  expect(under).toEqual(box);
+  // The editor fills the pane below the bar.
+  const pane = await file.boundingBox();
+  expect(Math.round((box?.width ?? 0) - (pane?.width ?? 0))).toBe(0);
+
+  await editor.press("Control+End");
+  await editor.pressSequentially("\n## Fresh part\n");
+  await expect(layer.locator(".raw-heading").filter({ hasText: "## Fresh part" })).toHaveCount(1);
+  await expect(file.getByRole("button", { name: "Save" })).toBeEnabled();
+  await file.getByRole("button", { name: "Cancel" }).click();
+  await expect(file.getByRole("heading", { name: "Field guide" })).toBeVisible();
+});
+
+test("Files: a code file shows its colours in the raw view and in the editor, with no other view (#1393)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/garden.py");
+  const file = page.getByRole("region", { name: "File text" });
+  await expect(file.locator("pre .code-keyword").filter({ hasText: "def" })).toHaveCount(1);
+  await expect(file.locator("pre .code-comment")).toHaveText("# Each bed takes 4.5 liters.");
+  // A code file has only its source, so the bar offers no other view.
+  await expect(fileViews(page)).toHaveCount(0);
+
+  await file.getByRole("button", { name: "Edit" }).click();
+  const editor = file.getByRole("textbox", { name: "Text of Notes/Formats/garden.py" });
+  const layer = file.locator(".raw-editor-layer");
+  await expect(layer.locator(".code-keyword").filter({ hasText: "def" })).toHaveCount(1);
+  await editor.press("Control+End");
+  await editor.pressSequentially("# A new note\n");
+  await expect(layer.locator(".code-comment").filter({ hasText: "# A new note" })).toHaveCount(1);
   await file.getByRole("button", { name: "Cancel" }).click();
 });
 
@@ -10790,8 +10912,9 @@ test("Files: JSON shows as a tree (#1381), Copy contents puts a text file or an 
   await chooseFileAction(page, "Copy contents");
   await expect(file.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('{"theme":"dark","size":2}');
-  await chooseFileAction(page, "Show plain text");
+  await chooseFileView(page, "Raw");
   await expect(file.locator("pre")).toHaveText('{"theme":"dark","size":2}');
+  await expect(file.locator("pre .code-key")).toHaveText(['"theme"', '"size"']);
   // The text box of the editor copies and wraps by itself (issue 484).
   await file.getByRole("button", { name: "Edit" }).click();
   await file.getByRole("button", { name: "More actions" }).click();
@@ -10799,8 +10922,8 @@ test("Files: JSON shows as a tree (#1381), Copy contents puts a text file or an 
   await expect(menu.getByRole("menuitem", { name: "Download" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Copy contents" })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: /wrap/ })).toHaveCount(0);
-  // The plain view is still on from above, so the item would read "Show formatted".
-  await expect(menu.getByRole("menuitem", { name: /Show (plain text|formatted)/ })).toHaveCount(0);
+  // The editor shows only the source, so the bar offers no other view.
+  await expect(fileViews(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await file.getByRole("button", { name: "Cancel" }).click();
 

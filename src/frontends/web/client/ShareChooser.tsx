@@ -7,16 +7,20 @@ import type { ListedSession } from "./api.ts";
 import { chatActivity, chatTime, groupChats, shareChoices, type ShareChoice } from "./chat-list.ts";
 import { ChatItemText, ChatSearchField } from "./ChatListParts.tsx";
 import { Dialog } from "./Dialog.tsx";
+import { ButtonSpinner } from "./Loading.tsx";
 import { Icon } from "./icons.tsx";
 
 export function ShareChooser({
   sessions,
+  picked,
   onNewChat,
   onPick,
   onCancel,
 }: {
   /** Every listed session: a chat opens its newest branch, so the forks count too. */
   readonly sessions: readonly ListedSession[];
+  /** The id of the chat whose box takes the share now, or null. */
+  readonly picked: string | null;
   readonly onNewChat: () => void;
   readonly onPick: (choice: ShareChoice<ListedSession>) => void;
   /** Cancel, Back and a drag down drop the share, as Back does in the share target of a native app. */
@@ -25,10 +29,12 @@ export function ShareChooser({
   const [query, setQuery] = useState("");
   const choices = shareChoices(sessions, query);
   const now = new Date();
+  const busy = picked !== null;
   return (
-    <Dialog label="Share with Eva" closeLabel="Cancel" onClose={onCancel}>
+    // While a chat takes the share, Cancel and Back do nothing: the sheet closes when the chat opens.
+    <Dialog label="Share with Eva" closeLabel="Cancel" onClose={busy ? ignore : onCancel} closeDisabled={busy}>
       <h2>Share with Eva</h2>
-      <button className="primary large" onClick={onNewChat}>
+      <button className="primary large" disabled={busy} onClick={onNewChat}>
         <Icon name="plus" /> New chat
       </button>
       <ChatSearchField query={query} onChange={setQuery} />
@@ -38,8 +44,15 @@ export function ShareChooser({
           <section key={group} className="chat-group" aria-label={group}>
             <h3>{group}</h3>
             {chats.map((choice) => (
-              <button key={choice.chat.id} className="list-item chat-item" onClick={() => onPick(choice)}>
+              <button
+                key={choice.chat.id}
+                className="list-item chat-item"
+                disabled={busy}
+                aria-busy={picked === choice.chat.id}
+                onClick={() => onPick(choice)}
+              >
                 <ChatItemText chat={choice.chat} time={chatTime(chatActivity(choice.chat), now)} state={null} />
+                {picked === choice.chat.id && <ButtonSpinner />}
               </button>
             ))}
           </section>
@@ -47,4 +60,8 @@ export function ShareChooser({
       </div>
     </Dialog>
   );
+}
+
+function ignore(): void {
+  // The sheet waits for the chat to take the share.
 }

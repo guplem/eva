@@ -11,12 +11,16 @@ test.beforeEach(() => {
   test.skip(test.info().project.name !== "phone");
 });
 
+/** The chats that a test made. They go after the test, so the Chats list of a later test does not hold them. */
+const madeChats: string[] = [];
+
 // Every test of the demo server shares the unsent text of a new chat, so it is empty again, also after a failure.
 test.afterEach(async ({ page }) => {
   const { revision } = (await (await page.request.get("/api/unsent-texts")).json()) as { revision: number };
   await page.request.put("/api/unsent-texts/new-chat", {
     data: { text: "", keepEmpty: false, writer: "share-test", base: revision },
   });
+  for (const id of madeChats.splice(0)) await page.request.delete(`/api/sessions/${id}`);
 });
 
 /** The text that the shared title, text and link give in a message box. */
@@ -41,8 +45,34 @@ async function makeChat(page: Page, title: string): Promise<string> {
   const made = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
   expect(made.ok()).toBe(true);
   const { id } = (await made.json()) as { id: string };
+  madeChats.push(id);
   expect((await page.request.post(`/api/sessions/${id}/rename`, { data: { title } })).ok()).toBe(true);
   return id;
+}
+
+/** The text that Eva keeps in the box of a chat's branch. */
+async function storedText(page: Page, key: string): Promise<string> {
+  const stored = (await (await page.request.get("/api/unsent-texts")).json()) as {
+    texts: Record<string, { text: string }>;
+  };
+  return stored.texts[key]?.text ?? "";
+}
+
+/** Sends a message to a chat, and waits for the answer. Gives the id that a fork at this answer needs. */
+async function answeredMessage(page: Page, chatId: string, words: string): Promise<string> {
+  const sent = await page.request.post(`/api/sessions/${chatId}/messages`, {
+    data: { text: words, id: crypto.randomUUID() },
+  });
+  expect(sent.ok()).toBe(true);
+  const lastMessageId = async (): Promise<string | null> => {
+    const chat = (await (await page.request.get(`/api/sessions/${chatId}`)).json()) as {
+      running: boolean;
+      turns: { lastMessageId: string | null }[];
+    };
+    return chat.running ? null : (chat.turns[0]?.lastMessageId ?? null);
+  };
+  await expect.poll(lastMessageId).not.toBeNull();
+  return (await lastMessageId()) ?? "";
 }
 
 /** Logs in, and opens the New chat page under the control of the service worker: Android posts a share only then. */
@@ -156,6 +186,7 @@ test("a share to a chat that exists fills that chat's box, and sends nothing (#1
   // Eva sends nothing: the chat has no turn.
   const opened = (await (await page.request.get(`/api/sessions/${chatId}`)).json()) as { turns: unknown[] };
   expect(opened.turns).toEqual([]);
+  await expect.poll(() => storedText(page, chatId)).toBe(sharedText);
   // The chat takes the place of the page that the share opened: Back leaves the chat, as in a native app.
   await page.goBack();
   await expect(page).toHaveURL(/#\/files$/);
@@ -170,7 +201,29 @@ test("Cancel in the sheet drops the share (#1391)", async ({ page }) => {
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
   await expect(sheet).toHaveCount(0);
+  // Once the share is gone, no box can get it any more.
+  await expect.poll(() => page.evaluate(() => caches.has("eva-share"))).toBe(false);
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => caches.has("eva-share"))).toBe(false);
+  expect(await storedNewChatText(page)).toBe("");
+});
+
+test("a share to a chat with a fork fills the box of its newest branch (#1391)", async ({ page }) => {
+  await openApp(page);
+  const chatId = await makeChat(page, "Pebble cairn log");
+  const answer = await answeredMessage(page, chatId, "count the pebble cairns");
+  const forked = await page.request.post(`/api/sessions/${chatId}/fork`, { data: { atMessageId: answer } });
+  expect(forked.ok()).toBe(true);
+  const { session: fork } = (await forked.json()) as { session: { id: string } };
+  madeChats.push(fork.id);
+  // The page reads the new fork, so the sheet knows that it is the newest branch.
+  await page.reload();
+  await share(page);
+
+  await page.getByRole("dialog", { name: "Share with Eva" }).getByRole("button", { name: "Pebble cairn log" }).click();
+
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(sharedText);
+  // Each branch has its own box: the fork's box has the share, and the first branch's box has none.
+  await expect.poll(() => storedText(page, fork.id)).toBe(sharedText);
+  expect(await storedText(page, chatId)).toBe("");
 });

@@ -2,7 +2,8 @@
  * The text that waits in the message box of a chat that does not exist yet. The home page (#761) and the New chat
  * page of Chats (#1037) share it, so a text never gets lost between them. Eva puts a text there for the person to
  * send: a mention of a project (issues 657 and 668), or the text of a widget (#696). Eva never sends it, and she
- * keeps the text that the person typed before.
+ * keeps the text that the person typed before. A share from the Android share menu goes to this box or to the box of
+ * a chat that exists (#1391).
  */
 import { goTo } from "./back-layers.ts";
 import { unsentTexts } from "./Composer.tsx";

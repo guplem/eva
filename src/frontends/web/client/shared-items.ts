@@ -1,6 +1,7 @@
 /**
  * A share from the Android share menu (#1300). The service worker keeps the shared text and files in a cache, and
- * opens the page. The page takes them out here, and puts them in the box of a new chat. Eva sends nothing.
+ * opens the page. The page takes them out here, and puts them in the box of a new chat or of a chat that exists
+ * (#1391). Eva sends nothing.
  */
 import { sharedFileUrl, sharedIndexUrl, sharedNameHeader, shareCache } from "../share-target.ts";
 
@@ -66,7 +67,7 @@ export async function takeSharedItems(caches: ShareCaches): Promise<SharedItems 
   }
 }
 
-/** What the New chat page does with a share. A test gives fakes. */
+/** What the page does with a share: the box that gets it. A test gives fakes. */
 export interface ShareTaker {
   readonly caches: ShareCaches;
   /** Reads the unsent texts from Eva, so the shared text goes after the newest typed text, from any device. */
@@ -79,8 +80,8 @@ export interface ShareTaker {
 let taking = false;
 
 /**
- * Puts a waiting share in the box of a new chat. The New chat page calls it once the person is logged in, so a share
- * that waits for the login, or for the next open of the app, is not lost.
+ * Puts a waiting share in the box that the taker gives. The New chat page calls it once the person is logged in and
+ * picked the box, so a share that waits for the login, or for the next open of New chat, is not lost.
  */
 export async function takeShare(taker: ShareTaker): Promise<void> {
   if (taking) return;

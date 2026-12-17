@@ -133,6 +133,17 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
   const takesShare = page.kind === "new-chat" && blocker === null && defaults !== null;
   // A share waits in the worker's cache until the person picks a new chat or a chat that exists (#1391).
   const [choosing, setChoosing] = useState(false);
+  // The chat that the person picked, while its box takes the share.
+  const [picked, setPicked] = useState<string | null>(null);
+  // The chat that took the share. It opens after the sheet closes: the close steps back over the sheet's history
+  // entry, and the chat must take the place of the entry below it.
+  const [shared, setShared] = useState<{ chatId: string; branchId: string } | null>(null);
+  const onShared = page.kind === "new-chat" ? page.onShared : undefined;
+  useEffect(() => {
+    if (shared === null) return;
+    setShared(null);
+    onShared?.(shared.chatId, shared.branchId);
+  }, [shared, onShared]);
   const shareSessions = page.kind === "new-chat" ? page.sessions : [];
   // A ref, so a new list does not ask the cache again. The list is read before the page shows.
   const hasChats = useRef(false);
@@ -152,14 +163,19 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
   const shareChooser = choosing && page.kind === "new-chat" && (
     <ShareChooser
       sessions={page.sessions}
+      picked={picked}
       onNewChat={() => {
         setChoosing(false);
         takeShareIntoNewChat();
       }}
       onPick={({ chat, branchId }) => {
-        setChoosing(false);
-        // The chat opens once its box has the share, so the box shows the text at once.
-        void takeShareIntoChat(branchId).finally(() => page.onShared(chat.id, branchId));
+        // The sheet stays until the box has the share: a tap on the page below must not open another chat first.
+        setPicked(chat.id);
+        void takeShareIntoChat(branchId).finally(() => {
+          setChoosing(false);
+          setPicked(null);
+          setShared({ chatId: chat.id, branchId });
+        });
       }}
       onCancel={() => {
         setChoosing(false);

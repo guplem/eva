@@ -703,6 +703,7 @@ function RawToggle({
 }): ReactElement {
   const button = useRef<HTMLButtonElement>(null);
   const placeBefore = useRef<{ readonly top: number; readonly scroll: number } | null>(null);
+  useEffect(loadRawFaces, []);
   useLayoutEffect(() => {
     const element = button.current;
     const before = placeBefore.current;
@@ -735,6 +736,19 @@ function RawToggle({
       <Icon name="code" />
     </button>
   );
+}
+
+/**
+ * A browser reads a font face only when text first needs it. A face of the mono font that comes after the raw view
+ * shows gives its text new line breaks. That is a second change of the size of the bubble, which morphs and moves the
+ * switch away from the finger. So a message with a switch asks for the faces of the raw view at once. The browser
+ * reads each face one time.
+ */
+function loadRawFaces(): void {
+  for (const face of ["400", "600", "italic 500", "italic 600"]) {
+    // Without a face, the raw view shows in the next font of the list.
+    void document.fonts.load(`${face} 1em "IBM Plex Mono"`).catch(() => undefined);
+  }
 }
 
 // The first line of a tooltip shows in bold (see `Tooltip.tsx`).

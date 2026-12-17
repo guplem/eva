@@ -193,6 +193,17 @@ test("the Raw text switch stays at its place on the screen, also when the chat i
   const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
   const toggle = answer.getByRole("button", { name: "Raw text" });
   await expect(toggle).toBeVisible();
+  // The browser has each face of the raw view before the tap. A face that comes after the raw view shows gives its text
+  // new line breaks: a second change of the size of the bubble, which morphs and moves the switch.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ["400", "600", "italic 500", "italic 600"].filter(
+          (face) => !document.fonts.check(`${face} 1em "IBM Plex Mono"`),
+        ),
+      ),
+    )
+    .toEqual([]);
   expect(await page.locator(".branches").evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   const placeOf = async (): Promise<number> => (await toggle.boundingBox())?.y ?? -1;
   const keepsPlace = async (): Promise<void> => {

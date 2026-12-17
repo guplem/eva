@@ -32,7 +32,7 @@ import { BranchMapColumn, BranchSwitcher, pickRow, useBranchStates, type ShownBr
 import { endedProjectWork, tasksOfTurn, tasksStillRun } from "./chat-details.ts";
 import { Composer, storedChoices, unsentTexts } from "./Composer.tsx";
 import { FullChatNotice } from "./FullChatNotice.tsx";
-import { isGliding, markFollowing } from "./send-glide.ts";
+import { isGliding, markFollowing, scrollToKeepPlace, takeKeptPlace } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
 import { type MorphHandoff, skipNextMorph, useBubbleMorph } from "./bubble-morph-player.ts";
 import {
@@ -203,11 +203,14 @@ export function Conversation({
       ref={scroller}
       onScroll={(event) => {
         const element = event.currentTarget;
-        isAtBottom.current = followsBottom(isAtBottom.current, lastScroll.current, {
-          top: element.scrollTop,
-          height: element.scrollHeight,
-          visible: element.clientHeight,
-        });
+        // A scroll that keeps a switch at its place is Eva's, so it tells nothing about where the person reads.
+        if (!takeKeptPlace(element)) {
+          isAtBottom.current = followsBottom(isAtBottom.current, lastScroll.current, {
+            top: element.scrollTop,
+            height: element.scrollHeight,
+            visible: element.clientHeight,
+          });
+        }
         lastScroll.current = { top: element.scrollTop, height: element.scrollHeight };
         markFollowing(element, isAtBottom.current);
       }}
@@ -699,14 +702,15 @@ function RawToggle({
   readonly className?: string;
 }): ReactElement {
   const button = useRef<HTMLButtonElement>(null);
-  const placeBefore = useRef<number | null>(null);
+  const placeBefore = useRef<{ readonly top: number; readonly scroll: number } | null>(null);
   useLayoutEffect(() => {
     const element = button.current;
     const before = placeBefore.current;
     placeBefore.current = null;
     if (element === null || before === null) return;
-    const moved = element.getBoundingClientRect().top - before;
-    element.closest(".branches")?.scrollBy({ top: moved, behavior: "instant" });
+    const moved = element.getBoundingClientRect().top - before.top;
+    const view = element.closest(".branches");
+    if (view !== null) scrollToKeepPlace(view, moved, before.scroll);
   }, [raw]);
   return (
     <button
@@ -718,7 +722,11 @@ function RawToggle({
       data-tooltip={raw ? formattedHint : rawHint}
       onClick={() => {
         const element = button.current;
-        placeBefore.current = element?.getBoundingClientRect().top ?? null;
+        const view = element?.closest(".branches");
+        placeBefore.current =
+          element === null || view === null || view === undefined
+            ? null
+            : { top: element.getBoundingClientRect().top, scroll: view.scrollTop };
         const bubble = element?.closest(".message");
         if (bubble !== null && bubble !== undefined) skipNextMorph(bubble);
         onToggle();

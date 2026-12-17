@@ -213,15 +213,33 @@ test("the Raw text switch stays at its place on the screen, also when the chat i
     }
     await page.waitForTimeout(400);
     expect(Math.abs((await placeOf()) - before)).toBeLessThan(1.5);
+    // A chat that follows its end snaps to it at the next change of its size. The scroll that keeps the place must not
+    // start the follow of a chat that is near its end, or that snap moves the switch. The view itself is 1 px shorter.
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: size.width, height: size.height - 1 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(Math.abs((await placeOf()) - before)).toBeLessThan(3);
+    await page.setViewportSize(size);
   };
-  // The newest answer, with the chat at its end.
+  const atEnd = (): Promise<void> =>
+    expect
+      .poll(() =>
+        page.locator(".branches").evaluate((view) => Math.abs(view.scrollHeight - view.scrollTop - view.clientHeight)),
+      )
+      .toBeLessThanOrEqual(1);
+  // The newest answer, with the chat at its end. The glide of the send gets there first.
+  await atEnd();
   await keepsPlace();
   await keepsPlace();
-  // An earlier answer, with the chat scrolled up to it.
+  // An earlier answer, with the chat scrolled up a little: near its end, but the person reads up.
   await box.fill("a later plain note");
   await box.press("Control+Enter");
   await expect(page.locator(".message.answer .answer-actions")).toHaveCount(4);
-  await toggle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await atEnd();
+  await page.locator(".branches").evaluate((view) => {
+    view.scrollTop -= 40;
+  });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await keepsPlace();
   await keepsPlace();
 });

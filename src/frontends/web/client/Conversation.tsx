@@ -34,7 +34,7 @@ import { Composer, storedChoices, unsentTexts } from "./Composer.tsx";
 import { FullChatNotice } from "./FullChatNotice.tsx";
 import { isGliding, markFollowing } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
-import { type MorphHandoff, useBubbleMorph } from "./bubble-morph-player.ts";
+import { type MorphHandoff, skipNextMorph, useBubbleMorph } from "./bubble-morph-player.ts";
 import {
   answerFiles,
   sentFiles,
@@ -686,6 +686,8 @@ export function UserMessage({
 /**
  * The switch of a message between its formatted text and its Markdown source in colour (#1393). Only an icon, as Read
  * aloud, so the actions of an answer keep one row. The state lives in the page only: each load shows the formatted text.
+ * The text above the switch changes its height at once, with no morph, and the chat scrolls by the same amount. So the
+ * switch stays under the finger. A chat that follows its newest message snaps to its bottom, which keeps it there too.
  */
 function RawToggle({
   raw,
@@ -696,14 +698,31 @@ function RawToggle({
   readonly onToggle: () => void;
   readonly className?: string;
 }): ReactElement {
+  const button = useRef<HTMLButtonElement>(null);
+  const placeBefore = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const element = button.current;
+    const before = placeBefore.current;
+    placeBefore.current = null;
+    if (element === null || before === null) return;
+    const moved = element.getBoundingClientRect().top - before;
+    element.closest(".branches")?.scrollBy({ top: moved, behavior: "instant" });
+  }, [raw]);
   return (
     <button
+      ref={button}
       type="button"
       className={className === undefined ? "ghost raw-toggle" : `ghost raw-toggle ${className}`}
       aria-label="Raw text"
       aria-pressed={raw}
       data-tooltip={raw ? formattedHint : rawHint}
-      onClick={onToggle}
+      onClick={() => {
+        const element = button.current;
+        placeBefore.current = element?.getBoundingClientRect().top ?? null;
+        const bubble = element?.closest(".message");
+        if (bubble !== null && bubble !== undefined) skipNextMorph(bubble);
+        onToggle();
+      }}
     >
       <Icon name="code" />
     </button>

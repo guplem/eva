@@ -176,6 +176,56 @@ test("the menus of the message box show over its coloured text", async ({ page }
   await box.fill("");
 });
 
+test("the Raw text switch stays at its place on the screen, also when the chat is scrolled up", async ({ page }) => {
+  await logIn(page);
+  await newChat(page);
+  const box = messageBox(page);
+  // The chat must be longer than its view, or no scroll can keep a place. A short chat grows down from its top.
+  for (const [index, words] of [
+    "a first warm-up note",
+    "a second warm-up note",
+    "show me the tour of marks",
+  ].entries()) {
+    await box.fill(words);
+    await box.press("Control+Enter");
+    await expect(page.locator(".message.answer .answer-actions")).toHaveCount(index + 1);
+  }
+  const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
+  const toggle = answer.getByRole("button", { name: "Raw text" });
+  await expect(toggle).toBeVisible();
+  expect(await page.locator(".branches").evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const placeOf = async (): Promise<number> => (await toggle.boundingBox())?.y ?? -1;
+  const keepsPlace = async (): Promise<void> => {
+    // A new answer grows to its size first, and the chat follows it.
+    await expect
+      .poll(() =>
+        page.evaluate(() => [...document.querySelectorAll(".message")].flatMap((m) => m.getAnimations()).length),
+      )
+      .toBe(0);
+    await page.waitForTimeout(100);
+    const before = await placeOf();
+    // A click of Playwright would first scroll the switch clear of the message box, which moves it too.
+    await toggle.evaluate((element: HTMLElement) => element.click());
+    // The switch moves in no frame after the tap, also not at the end of a morph.
+    for (let frame = 0; frame < 3; frame += 1) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+      expect(Math.abs((await placeOf()) - before)).toBeLessThanOrEqual(1);
+    }
+    await page.waitForTimeout(400);
+    expect(Math.abs((await placeOf()) - before)).toBeLessThanOrEqual(1);
+  };
+  // The newest answer, with the chat at its end.
+  await keepsPlace();
+  await keepsPlace();
+  // An earlier answer, with the chat scrolled up to it.
+  await box.fill("a later plain note");
+  await box.press("Control+Enter");
+  await expect(page.locator(".message.answer .answer-actions")).toHaveCount(4);
+  await toggle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await keepsPlace();
+  await keepsPlace();
+});
+
 test("an @ mention and a send still work in the coloured message box", async ({ page }) => {
   await logIn(page);
   await newChat(page);

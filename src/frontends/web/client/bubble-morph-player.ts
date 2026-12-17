@@ -52,6 +52,17 @@ function nothing(): void {
   // Nothing to free.
 }
 
+/** The bubbles whose next change of content shows at its new size at once. */
+const atOnce = new WeakSet<Element>();
+
+/**
+ * Shows the next change of the bubble `element` with no morph. A switch in the bubble, such as Raw text (#1393), keeps
+ * its place on the screen by a scroll of the chat. A morph would clamp that scroll while the bubble is still short.
+ */
+export function skipNextMorph(element: Element): void {
+  atOnce.add(element);
+}
+
 /**
  * Morphs the bubble `ref` each time its content changes its size. A new bubble shows at once, unless `handoff` names
  * the bubble that it replaces. Then it grows from the last size of that bubble.
@@ -84,6 +95,7 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
     // after the DOM changed and before the paint. So the bubble was last seen at the size of the running morph, or
     // else at the last target, and the new content never shows in a frame at the wrong size.
     const watcher = new MutationObserver(() => {
+      const skip = atOnce.delete(element);
       const active = isMorphing() ? running : null;
       const shown = active === null ? target : sizeOf(element);
       const time = active?.currentTime ?? null;
@@ -100,6 +112,7 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
       }
       target = natural;
       running = null;
+      if (skip) return;
       if (sizeChanged(shown, natural)) start(shown, natural);
     });
     watcher.observe(element, { childList: true, subtree: true, characterData: true });

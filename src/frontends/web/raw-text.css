@@ -124,6 +124,11 @@
   color: var(--syntax-comment);
 }
 
+/* The read-only view leaves a small gap after the front matter. The editor moves no line, so it has none. */
+.raw-text:not(.raw-editor-layer) .raw-front-matter:not(:has(+ .raw-front-matter)) {
+  margin-bottom: var(--space-2);
+}
+
 .raw-link-text,
 .raw-url {
   color: var(--accent-ink);

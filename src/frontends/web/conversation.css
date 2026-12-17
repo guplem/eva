@@ -1242,10 +1242,15 @@ button.ghost .icon {
   padding-inline: var(--space-2);
 }
 
-/* The box has little padding at its right side, so the fill of a code block stops nearer to the text there. */
-.composer-text .raw-editor-layer :is(.raw-code, .raw-fence, .raw-front-matter) {
-  margin-inline-end: calc(-1 * var(--space-1));
-  padding-inline-end: var(--space-1);
+/*
+ * On a computer, the box has little padding at its right side, so the fill of a code block stops nearer to the text
+ * there. On a phone, the buttons beside the text give room on both sides, so the fill reaches as far on each side.
+ */
+@media (min-width: 761px) {
+  .composer-text .raw-editor-layer :is(.raw-code, .raw-fence, .raw-front-matter) {
+    margin-inline-end: calc(-1 * var(--space-1));
+    padding-inline-end: var(--space-1);
+  }
 }
 
 /*

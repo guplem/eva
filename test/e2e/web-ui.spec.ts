@@ -10816,9 +10816,23 @@ test("Files: the raw view of a note colours its Markdown and folds each link add
   // A link address shows as "…" until a tap.
   const fold = raw.getByRole("button", { name: "Show the address" });
   await expect(fold).toHaveText("…");
+  // The button keeps the height of its line, also on a phone, so the lines of the text stay even.
+  const chip = await fold.boundingBox();
+  const lineHeight = await raw.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+  expect(chip?.height ?? 0).toBeLessThanOrEqual(lineHeight + 1);
   await fold.click();
   const address = raw.locator(".raw-fold[aria-expanded='true']");
   await expect(address).toHaveText("https://example.com/weather/forecast-for-the-garden");
+  // The shown address is part of its line: it wraps as text does, and pushes no part of the line to a new row.
+  const closing = raw
+    .locator(".raw-line")
+    .filter({ has: page.locator(".raw-fold[aria-expanded='true']") })
+    .locator(".raw-marker", { hasText: ")" });
+  const [addressEnd, closingTop] = await Promise.all([
+    address.evaluate((element) => [...element.getClientRects()].at(-1)?.top ?? 0),
+    closing.evaluate((element) => element.getBoundingClientRect().top),
+  ]);
+  expect(Math.round(closingTop)).toBe(Math.round(addressEnd));
   await page.keyboard.press("Tab");
   await expect(raw.getByRole("button", { name: "Show the address" })).toHaveText("…");
   // The keyboard opens and closes it too.

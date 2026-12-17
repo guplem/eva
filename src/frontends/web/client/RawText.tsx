@@ -85,23 +85,30 @@ function tokenNode(token: RawToken, index: number): ReactNode {
 
 /**
  * A link address that shows as `…` until a tap, as in MarkdownEditing. The source stays in the page as hidden
- * text, and the button takes no selection, so a copy of the view gives the real source.
+ * text, and the button takes no selection, so a copy of the view gives the real source. The button is a span:
+ * a browser lays out a real button as one box, so a long address would move the rest of its line to a new row.
  */
 function FoldedAddress({ token }: { readonly token: RawToken }): ReactElement {
   const [open, setOpen] = useState(false);
   return (
     <span className={rawTokenClass(token)}>
-      <button
-        type="button"
+      <span
+        role="button"
+        tabIndex={0}
         className="raw-fold"
         aria-expanded={open}
         aria-label={open ? undefined : "Show the address"}
         data-tooltip={open ? "Hide the address" : "Show the address"}
         onClick={() => setOpen((shown) => !shown)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          setOpen((shown) => !shown);
+        }}
         onBlur={() => setOpen(false)}
       >
         {open ? token.text : "…"}
-      </button>
+      </span>
       <span className="raw-fold-source" aria-hidden="true">
         {token.text}
       </span>

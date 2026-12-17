@@ -146,6 +146,7 @@
 
 /* A folded link address: a small chip with "…" that shows the address on a tap. */
 .raw-fold {
+  position: relative;
   display: inline;
   margin: 0;
   padding: 0 0.35em;
@@ -158,8 +159,18 @@
   white-space: inherit;
   overflow-wrap: inherit;
   text-align: inherit;
+  cursor: pointer;
   /* The hidden source beside it is the text that a copy takes. */
   user-select: none;
+}
+
+/* An invisible margin gives a finger a larger target, and moves no text. An open address is target enough. */
+@media (pointer: coarse) {
+  .raw-fold[aria-expanded="false"]::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
+  }
 }
 
 .raw-fold[aria-expanded="true"] {

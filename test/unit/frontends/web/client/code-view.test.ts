@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { codeTokens, maxColouredLength, viewOf } from "../../../../../src/frontends/web/client/code-view.ts";
+import {
+  codeTokens,
+  languageTokens,
+  maxColouredLength,
+  viewOf,
+} from "../../../../../src/frontends/web/client/code-view.ts";
 
 describe("viewOf: how the Files page shows a file (issue 308)", () => {
   test("each format gets its own view, and an unknown one shows as plain text", () => {
@@ -104,5 +109,28 @@ describe("codeTokens", () => {
     expect(codeTokens("map.geojson", '{"a": tru')[1]).toEqual({ kind: "key", text: '"a"' });
     expect(codeTokens("feed.rss", "<rss><channel>")[0]).toEqual({ kind: "tag", text: "<rss" });
     expect(codeTokens("walk.gpx", "<gpx")[0]).toEqual({ kind: "tag", text: "<gpx" });
+  });
+});
+
+describe("languageTokens: the code of a fenced block (#1393)", () => {
+  const kinds = (language: string, text: string): string[] =>
+    languageTokens(language, text)
+      .filter((token) => token.kind !== "plain")
+      .map((token) => `${token.kind}:${token.text}`);
+
+  test("the info word of a fence picks the grammar, by its extension or its common name", () => {
+    expect(kinds("java", "public class A {}")).toEqual(["keyword:public", "keyword:class"]);
+    expect(kinds("TypeScript", "const a = 1;")).toEqual(["keyword:const", "number:1"]);
+    expect(kinds("python", "def f(): pass")).toEqual(["keyword:def", "keyword:pass"]);
+    expect(kinds("bash", "# note")).toEqual(["comment:# note"]);
+    expect(kinds("json", '{"a": true}')).toEqual(['key:"a"', "keyword:true"]);
+    expect(kinds("html", "<p>")).toEqual(["tag:<p", "tag:>"]);
+    expect(kinds("yaml", "on: yes")).toEqual(["keyword:on", "keyword:yes"]);
+  });
+
+  test("an unknown or empty language gives one plain token", () => {
+    expect(languageTokens("", "if a")).toEqual([{ kind: "plain", text: "if a" }]);
+    expect(languageTokens("brainfuck", "+-")).toEqual([{ kind: "plain", text: "+-" }]);
+    expect(languageTokens("constructor", "if")).toEqual([{ kind: "plain", text: "if" }]);
   });
 });

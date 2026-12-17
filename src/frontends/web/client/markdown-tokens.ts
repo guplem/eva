@@ -332,7 +332,7 @@ function inline(text: string, tableRow: boolean): { tokens: RawToken[]; inCommen
   const source = flat.join("");
   const flags = new Uint8Array(source.length);
   const markers = new Uint8Array(source.length);
-  emphasize(source, 0, source.length, 0, 0, flags, markers);
+  emphasize(source, flags, markers);
   return { tokens: emit(source, atoms, flags, markers), inComment };
 }
 
@@ -497,65 +497,65 @@ const isSpace = (character: string): boolean => /\s/.test(character);
 const isWord = (character: string): boolean => /\w/.test(character);
 
 /**
- * Pairs each opening mark with the first closing mark after it, as the lazy patterns of `markdown-inline.ts`
- * do, then reads the parts between with the next delimiter. The closing marks are found once, so each
- * delimiter reads the text a fixed number of times.
+ * Runs each delimiter over the whole line in turn, as the patterns of `markdown-inline.ts` do. Each opening mark
+ * pairs with the first closing mark after it, as a lazy pattern does. A pair that crosses a pair of an earlier
+ * delimiter stays text: the formatted view keeps such marks literal, so its tags nest. The closing marks are
+ * found once, and the pairs of one delimiter never overlap, so each delimiter reads the line a fixed number of times.
  */
-function emphasize(
-  source: string,
-  low: number,
-  high: number,
-  level: number,
-  flag: number,
-  flags: Uint8Array,
-  markers: Uint8Array,
-): void {
-  const delimiter = delimiters[level];
-  if (delimiter === undefined) {
-    flags.fill(flag, low, high);
-    return;
-  }
-  const { mark, wordBound } = delimiter;
-  const single = mark.charAt(0);
-  const at = (position: number): string => (position >= low && position < high ? source.charAt(position) : "");
-  const opens = (position: number): boolean => {
-    const before = at(position - 1);
-    const after = at(position + mark.length);
-    if (after === "" || isSpace(after) || (wordBound && after === single)) return false;
-    return !wordBound || !(isWord(before) || before === single);
-  };
-  const closes = (position: number): boolean => {
-    const before = at(position - 1);
-    const after = at(position + mark.length);
-    if (before === "" || isSpace(before) || (wordBound && before === single)) return false;
-    return !wordBound || !(isWord(after) || after === single);
-  };
-  // A search with indexOf could read far past the range, many times over.
-  const closers: number[] = [];
-  for (let position = low; position + mark.length <= high; position += 1) {
-    if (source.startsWith(mark, position) && closes(position)) closers.push(position);
-  }
-  let next = 0;
-  let outside = low;
-  let position = low;
-  while (position < high) {
-    if (!source.startsWith(mark, position) || !opens(position)) {
-      position += 1;
-      continue;
+function emphasize(source: string, flags: Uint8Array, markers: Uint8Array): void {
+  const length = source.length;
+  // The innermost pair around each character, or 0 for none. Two marks nest when they lie in the same pair.
+  const region = new Int32Array(length);
+  let regions = 0;
+  for (const delimiter of delimiters) {
+    const { mark, wordBound } = delimiter;
+    const single = mark.charAt(0);
+    // The mark of an earlier pair is a tag in the formatted view by now, so it reads as the end of a tag.
+    const at = (position: number): string =>
+      position < 0 || position >= length ? "" : markers[position] === 1 ? ">" : source.charAt(position);
+    const free = (position: number): boolean =>
+      source.startsWith(mark, position) && markers[position] !== 1 && markers[position + mark.length - 1] !== 1;
+    const opens = (position: number): boolean => {
+      const before = at(position - 1);
+      const after = at(position + mark.length);
+      if (after === "" || isSpace(after) || (wordBound && after === single)) return false;
+      return !wordBound || !(isWord(before) || before === single);
+    };
+    const closes = (position: number): boolean => {
+      const before = at(position - 1);
+      const after = at(position + mark.length);
+      if (before === "" || isSpace(before) || (wordBound && before === single)) return false;
+      return !wordBound || !(isWord(after) || after === single);
+    };
+    const closers: number[] = [];
+    for (let position = 0; position + mark.length <= length; position += 1) {
+      if (free(position) && closes(position)) closers.push(position);
     }
-    while (next < closers.length && (closers[next] ?? 0) < position + mark.length + 1) next += 1;
-    const close = closers[next];
-    if (close === undefined) break;
-    emphasize(source, outside, position, level + 1, flag, flags, markers);
-    for (const start of [position, close]) {
-      flags.fill(flag, start, start + mark.length);
-      markers.fill(1, start, start + mark.length);
+    const pairs: [number, number][] = [];
+    let next = 0;
+    let position = 0;
+    while (position < length) {
+      if (!free(position) || !opens(position)) {
+        position += 1;
+        continue;
+      }
+      while (next < closers.length && (closers[next] ?? 0) < position + mark.length + 1) next += 1;
+      const close = closers[next];
+      if (close === undefined) break;
+      if (region[position] === region[close]) pairs.push([position, close]);
+      position = close + mark.length;
     }
-    emphasize(source, position + mark.length, close, level + 1, flag | delimiter.flag, flags, markers);
-    position = close + mark.length;
-    outside = position;
+    for (const [open, close] of pairs) {
+      regions += 1;
+      const outer = region[open];
+      for (let inside = open + mark.length; inside < close; inside += 1) {
+        flags[inside] = (flags[inside] ?? 0) | delimiter.flag;
+        if (region[inside] === outer) region[inside] = regions;
+      }
+      markers.fill(1, open, open + mark.length);
+      markers.fill(1, close, close + mark.length);
+    }
   }
-  emphasize(source, outside, high, level + 1, flag, flags, markers);
 }
 
 /** Joins the characters into tokens, and puts the held parts back with the emphasis around them. */

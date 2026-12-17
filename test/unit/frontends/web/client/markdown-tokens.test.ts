@@ -305,6 +305,29 @@ describe("markdownLines: the pretty raw view of Markdown (#1393)", () => {
     expect(marked([lineOf("[[a [b]] and [[]] and [[open")])).toEqual([]);
   });
 
+  test("italic around bold shows italic on its outer parts, as the formatted view does", () => {
+    expect(marked([lineOf("*a **b** c*")])).toEqual([
+      "marker:*",
+      "plain+emphasis:a ",
+      "marker+emphasis:**",
+      "plain+strong+emphasis:b",
+      "marker+emphasis:**",
+      "plain+emphasis: c",
+      "marker:*",
+    ]);
+    expect(marked([lineOf("_a __b__ c_")])).toEqual([
+      "marker:_",
+      "plain+emphasis:a ",
+      "marker+emphasis:__",
+      "plain+strong+emphasis:b",
+      "marker+emphasis:__",
+      "plain+emphasis: c",
+      "marker:_",
+    ]);
+    // A pair that crosses a bold pair stays text, as in the formatted view.
+    expect(marked([lineOf("*a **b* c**")])).toEqual(["marker:**", "plain+strong:b* c", "marker:**"]);
+  });
+
   test("the time grows with the size of the text, not with its square", () => {
     const hostile = [
       "**a ".repeat(40_000),

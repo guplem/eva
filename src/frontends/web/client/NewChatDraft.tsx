@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { EffortLevel, EngineName, ModelAlias } from "../../../shared/engine-port.ts";
-import { api, type ChatBlocker, type SessionRecord } from "./api.ts";
+import { api, type ChatBlocker, type ListedSession, type SessionRecord } from "./api.ts";
 import { chatSubtitle } from "./chat-details.ts";
 import { Composer, type ChatChoices } from "./Composer.tsx";
 import { UserMessage } from "./Conversation.tsx";
@@ -16,7 +16,17 @@ import { outbox } from "./page-outbox.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
 import { goTo } from "./back-layers.ts";
 import { withFixRequest, withProjectMention } from "./mentions.ts";
-import { fillNewChat, newChatTextKey, sharedFilesKey, takeShareIntoNewChat } from "./new-chat-text.ts";
+import {
+  cancelShare,
+  fillNewChat,
+  newChatTextKey,
+  sharedFilesKey,
+  takeShareIntoChat,
+  takeShareIntoNewChat,
+  waitingShare,
+} from "./new-chat-text.ts";
+import { shareChoices } from "./chat-list.ts";
+import { ShareChooser } from "./ShareChooser.tsx";
 import type { WidgetFrames } from "./WidgetGrid.tsx";
 import type { NavVisorState } from "./nav-visor.ts";
 import { Icon } from "./icons.tsx";
@@ -61,6 +71,10 @@ export type DraftPage =
       readonly onShowList: () => void;
       /** True when a chat in the list has an answer that the person has not read. */
       readonly listHasUnread: boolean;
+      /** Every listed session, for the chats that a share can go to (#1391). */
+      readonly sessions: readonly ListedSession[];
+      /** Opens the branch of a chat that got a share, in the place of this page. */
+      readonly onShared: (chatId: string, branchId: string) => void;
     };
 
 interface NewChatDraftProps {
@@ -117,9 +131,42 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
   // Only this page takes a share (#1300): the home page's box would lose the files when the page opens New chat. The
   // share waits until the box shows and can attach, so a setup step that blocks the box does not lose its files.
   const takesShare = page.kind === "new-chat" && blocker === null && defaults !== null;
+  // A share waits in the worker's cache until the person picks a new chat or a chat that exists (#1391).
+  const [choosing, setChoosing] = useState(false);
+  const shareSessions = page.kind === "new-chat" ? page.sessions : [];
+  // A ref, so a new list does not ask the cache again. The list is read before the page shows.
+  const hasChats = useRef(false);
+  hasChats.current = shareChoices(shareSessions, "").length > 0;
   useEffect(() => {
-    if (takesShare) takeShareIntoNewChat();
+    if (!takesShare) return;
+    let current = true;
+    void waitingShare().then((waits) => {
+      if (!current || !waits) return;
+      if (hasChats.current) setChoosing(true);
+      else takeShareIntoNewChat();
+    });
+    return () => {
+      current = false;
+    };
   }, [takesShare]);
+  const shareChooser = choosing && page.kind === "new-chat" && (
+    <ShareChooser
+      sessions={page.sessions}
+      onNewChat={() => {
+        setChoosing(false);
+        takeShareIntoNewChat();
+      }}
+      onPick={({ chat, branchId }) => {
+        setChoosing(false);
+        // The chat opens once its box has the share, so the box shows the text at once.
+        void takeShareIntoChat(branchId).finally(() => page.onShared(chat.id, branchId));
+      }}
+      onCancel={() => {
+        setChoosing(false);
+        void cancelShare();
+      }}
+    />
+  );
 
   const shown =
     defaults === null
@@ -252,6 +299,7 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
           )}
         </section>
       </div>
+      {shareChooser}
     </>
   );
 }

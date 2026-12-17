@@ -5,7 +5,7 @@ import { applyAppearance, readAppearance } from "./appearance.ts";
 import { startCues } from "./cues.ts";
 import { watchKeyboard } from "./keyboard-watch.ts";
 import { watchLeaving } from "./leave-guard.ts";
-import { goTo, watchLayers } from "./back-layers.ts";
+import { watchLayers } from "./back-layers.ts";
 import { logInWithLink, loginLinkOf } from "./login-link.ts";
 import { watchScrollPills } from "./scroll-pill-watch.ts";
 import { sameSettingsPage } from "./settings-routes.ts";
@@ -57,10 +57,11 @@ void loginNotice.then((notice) => {
 function openShare(): void {
   const address = new URL(window.location.href);
   if (!address.searchParams.has(sharedQuery)) return;
-  // A clean address, so a bookmark or a reload never carries the query.
+  // A clean address, so a bookmark or a reload never carries the query. The page of the share takes the place of the
+  // entry, so the chat that gets the share takes it in turn, and Back leaves Eva as in a native app (#1391).
   address.searchParams.delete(sharedQuery);
+  address.hash = assistantChatAddressOf(newChatPageId);
   window.history.replaceState(window.history.state, "", address.pathname + address.search + address.hash);
-  goTo(assistantChatAddressOf(newChatPageId));
 }
 
 // The service worker shows Eva's alerts while the app is closed. A browser without one still runs the page.

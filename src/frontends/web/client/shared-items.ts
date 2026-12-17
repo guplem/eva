@@ -98,3 +98,16 @@ export async function takeShare(taker: ShareTaker): Promise<void> {
     taking = false;
   }
 }
+
+/**
+ * True when a share waits in the worker's cache (#1391). The share stays there while the person picks the chat that
+ * gets it, so a reload shows the choice again. A cache that fails holds no share.
+ */
+export async function shareWaits(caches: Pick<ShareCaches, "has">): Promise<boolean> {
+  return caches.has(shareCache).catch(() => false);
+}
+
+/** Drops the waiting share, as Back does in the share target of a native app (#1391). */
+export async function dropShare(caches: Pick<ShareCaches, "delete">): Promise<void> {
+  await caches.delete(shareCache).catch(() => false);
+}

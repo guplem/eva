@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  dropShare,
   sharedText,
+  shareWaits,
   takeShare,
   takeSharedItems,
   type ShareCaches,
@@ -154,5 +156,26 @@ describe("takeShare (#1300)", () => {
     expect(steps).toEqual([]);
     await takeShare({ ...taker, caches: fakeCaches(new Map([[sharedIndexUrl, index(0)]])) });
     expect(steps).toEqual(["sync"]);
+  });
+});
+
+describe("shareWaits and dropShare (#1391)", () => {
+  test("a waiting share stays in the cache while the person picks where it goes", async () => {
+    const caches = fakeCaches(new Map([[sharedIndexUrl, index(0, "Hi")]]));
+    expect(await shareWaits(caches)).toBe(true);
+    expect(caches.deleted).toEqual([]);
+    expect(await shareWaits(fakeCaches(new Map()))).toBe(false);
+  });
+
+  test("a cache that fails says that no share waits", async () => {
+    const broken = { ...fakeCaches(new Map()), has: () => Promise.reject(new Error("no storage")) };
+    expect(await shareWaits(broken)).toBe(false);
+  });
+
+  test("a cancel drops the share, and a cache that fails to drop it does not throw", async () => {
+    const caches = fakeCaches(new Map([[sharedIndexUrl, index(0, "Hi")]]));
+    await dropShare(caches);
+    expect(caches.deleted).toEqual([shareCache]);
+    await dropShare({ ...caches, delete: () => Promise.reject(new Error("no storage")) });
   });
 });

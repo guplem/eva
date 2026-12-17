@@ -4,7 +4,19 @@ import { api, type ChatBlocker, type ChatFacts, type ListedSession, type Session
 import { ChatPages, useChatPageState } from "./page-context.ts";
 import { PinnedBar, PinnedColumn, turnsKey, usePinnedLayout } from "./PinnedPage.tsx";
 import { useShownChat, type ChatApprovals } from "./ApprovalCard.tsx";
-import { chatForks, chatPreview, chatState, chatTime, groupChats, matchesSearch, type ChatState } from "./chat-list.ts";
+import {
+  chatForks,
+  chatPreview,
+  chatState,
+  chatActivity,
+  chatTime,
+  chatTree,
+  groupChats,
+  matchesSearch,
+  rootChats,
+  rootIdOf,
+  type ChatState,
+} from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
 import { useOpenedTree } from "./opened-chats.ts";
 import { ChatPanelLoading, ChatSkeleton } from "./Loading.tsx";
@@ -12,7 +24,7 @@ import { latestId, type LiveState } from "./live-state.ts";
 import { chatSubtitle } from "./chat-details.ts";
 import { seenPart, showsLastTurn } from "./branch-path.ts";
 import { BranchesButton, useBranchStates, useForkMenu, useShownBranch } from "./Branches.tsx";
-import { chatTree, Conversation, rootChats, rootIdOf } from "./Conversation.tsx";
+import { Conversation } from "./Conversation.tsx";
 import { Icon } from "./icons.tsx";
 import {
   ChatHeader,
@@ -27,6 +39,7 @@ import { BackButton } from "./MainNav.tsx";
 import { useContextMenu, type MenuItem } from "./Menu.tsx";
 import { ChatPanel, tasksOf, useChatPanelShown } from "./ChatPanel.tsx";
 import { NewChatDraft } from "./NewChatDraft.tsx";
+import { ChatItemText, ChatSearchField } from "./ChatListParts.tsx";
 import { BusyProjects } from "./MentionPicker.tsx";
 import { busyProjects } from "./mentions.ts";
 import { assistantChatAddressOf, assistantChatIdOf, linkedChatIdOf, newChatPageId } from "./navigation.ts";
@@ -258,6 +271,18 @@ export function AssistantView({
     onNavigate();
   };
 
+  /**
+   * Opens the branch of a chat that got a share (#1391). The chat takes the place of the New chat page that the share
+   * opened, so Back does not open that empty page again.
+   */
+  const openSharedChat = (chatId: string, branchId: string): void => {
+    setPickedBranchId(branchId);
+    setSelectedId(chatId);
+    replaceAddress(assistantChatAddressOf(chatId));
+    clearAction();
+    onNavigate();
+  };
+
   /** Shows the New chat page. Its first message makes the chat, so a tap leaves no empty chat behind. */
   const newChat = (): void => {
     goTo(assistantChatAddressOf(newChatPageId), () => setSelectedId(newChatPageId));
@@ -305,26 +330,17 @@ export function AssistantView({
                   </>
                 )}
               </div>
-              <label className="chat-search">
-                <Icon name="search" />
-                <input
-                  type="search"
-                  aria-label="Search chats"
-                  placeholder="Search chats"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
+              <ChatSearchField query={query} onChange={setQuery} />
               {chats.length > 0 && shown.length === 0 && <span className="chip">No chat matches.</span>}
               {showArchived && chats.length === 0 && <span className="chip">No archived chat.</span>}
-              {groupChats(shown, timeOf, now).map(({ group, chats: inGroup }) => (
+              {groupChats(shown, chatActivity, now).map(({ group, chats: inGroup }) => (
                 <section key={group} className="chat-group" aria-label={group}>
                   <h3>{group}</h3>
                   {inGroup.map((chat) => (
                     <ChatItem
                       key={chat.id}
                       chat={chat}
-                      time={chatTime(timeOf(chat), now)}
+                      time={chatTime(chatActivity(chat), now)}
                       state={stateOf(chat)}
                       isSelected={chat.id === selected?.id}
                       onSelect={() => select(chat.id)}
@@ -368,7 +384,7 @@ export function AssistantView({
             <BusyProjects.Provider value={busy}>
               {selected === undefined ? (
                 <NewChatDraft
-                  page={{ kind: "new-chat", onShowList, listHasUnread }}
+                  page={{ kind: "new-chat", onShowList, listHasUnread, sessions, onShared: openSharedChat }}
                   blocker={blocker}
                   voiceNotes={voiceNotes}
                   onStarted={openNewChat}
@@ -438,11 +454,6 @@ export function AssistantView({
   );
 }
 
-/** The time the list sorts a chat by: its last turn, or its start. */
-function timeOf(chat: ListedSession): Date {
-  return new Date(chat.lastTurnAt ?? chat.createdAt);
-}
-
 /** One branch of a chat in the list. */
 interface ForkItem {
   readonly session: ListedSession;
@@ -492,12 +503,7 @@ function ChatItem({
         {...tabLinkProps(assistantChatAddressOf(chat.id), onSelect)}
         {...props}
       >
-        <span className="chat-item-title">
-          {chat.source === "schedule" && <Icon name="clock" label="Schedule" />}
-          {chat.title}
-        </span>
-        <span className="chat-item-time">{time}</span>
-        <span className="chat-item-preview">{chatPreview(chat, state)}</span>
+        <ChatItemText chat={chat} time={time} state={state} />
         <ChatStatePill state={state} />
       </button>
       {/* A sibling of the row, not a child: a button cannot hold a button. */}

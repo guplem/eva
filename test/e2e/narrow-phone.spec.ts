@@ -106,6 +106,31 @@ test("no page scrolls sideways on a narrow phone, also with long names", async (
   }
 });
 
+test("the bar of a note keeps the Formatted / Raw control and Edit on the screen of a narrow phone (#1393)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  const bar = file.locator(".files-file-bar");
+  const views = file.getByRole("group", { name: "File view" });
+  await expectNoSideScroll(page, "the formatted note", views);
+  // The options keep their names for a screen reader, also when they show only an icon.
+  await expect(views.getByRole("button", { name: "Formatted" })).toBeVisible();
+  await views.getByRole("button", { name: "Raw" }).click();
+  await expectNoSideScroll(page, "the raw note", file.locator("pre.raw-text"));
+  // One row holds the whole bar, so the text starts high on the screen.
+  const row = await bar.evaluate((element) => {
+    const tops = [...element.querySelectorAll<HTMLElement>("button")]
+      .filter((button) => button.offsetParent !== null)
+      .map((button) => Math.round(button.getBoundingClientRect().top + button.getBoundingClientRect().height / 2));
+    return Math.max(...tops) - Math.min(...tops);
+  });
+  expect(row).toBeLessThanOrEqual(2);
+  await file.getByRole("button", { name: "Edit" }).click();
+  await expectNoSideScroll(page, "the editor", file.getByRole("textbox", { name: /^Text of / }));
+});
+
 /** Adds an element far below the screen, as a stray part of a page would, and tries to scroll the document to it. */
 async function scrollPastTheScreen(page: Page): Promise<{ scrolled: number; room: number }> {
   return page.evaluate(() => {

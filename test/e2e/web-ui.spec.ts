@@ -10821,25 +10821,26 @@ test("Files: the raw view of a note colours its Markdown and folds each link add
   const lineHeight = await raw.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
   expect(chip?.height ?? 0).toBeLessThanOrEqual(lineHeight + 1);
   await fold.click();
-  const address = raw.locator(".raw-fold[aria-expanded='true']");
+  const address = raw.locator(".raw-fold-open");
   await expect(address).toHaveText("https://example.com/weather/forecast-for-the-garden");
   // The shown address is part of its line: it wraps as text does, and pushes no part of the line to a new row.
   const closing = raw
     .locator(".raw-line")
-    .filter({ has: page.locator(".raw-fold[aria-expanded='true']") })
+    .filter({ has: page.locator(".raw-fold-open") })
     .locator(".raw-marker", { hasText: ")" });
   const [addressEnd, closingTop] = await Promise.all([
     address.evaluate((element) => [...element.getClientRects()].at(-1)?.top ?? 0),
     closing.evaluate((element) => element.getBoundingClientRect().top),
   ]);
   expect(Math.round(closingTop)).toBe(Math.round(addressEnd));
-  await page.keyboard.press("Tab");
-  await expect(raw.getByRole("button", { name: "Show the address" })).toHaveText("…");
-  // The keyboard opens and closes it too.
+  // A click on the open address folds it again.
+  await address.click();
+  await expect(fold).toHaveText("…");
+  // The keyboard opens it too.
   await fold.focus();
   await page.keyboard.press("Enter");
   await expect(address).toHaveCount(1);
-  await page.keyboard.press("Space");
+  await address.click();
   await expect(address).toHaveCount(0);
 
   // The wrap item of the menu works in the raw view too.
@@ -10911,6 +10912,51 @@ test("Files: the bar of the editor and its menu stay over the coloured text (#13
   });
   expect(scrolled).toBeGreaterThan(0);
   expect(await isOnTop(cancel)).toBe(true);
+});
+
+test("Files: an open link address is text to select, and a copy of the raw view gives the source once (#1393)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  await chooseFileView(page, "Raw");
+  const raw = file.locator("pre.raw-text");
+  const url = "https://example.com/weather/forecast-for-the-garden";
+  const copyOfView = (): Promise<string> =>
+    raw.evaluate((element) => {
+      const selection = window.getSelection();
+      selection?.selectAllChildren(element);
+      const text = selection?.toString() ?? "";
+      selection?.removeAllRanges();
+      return text;
+    });
+  const times = (text: string): number => text.split(url).length - 1;
+  expect(times(await copyOfView())).toBe(1);
+  await raw.getByRole("button", { name: "Show the address" }).click();
+  const address = raw.locator(".raw-fold-open");
+  await expect(address).toHaveText(url);
+  expect(times(await copyOfView())).toBe(1);
+  // A drag over the open address selects it, and leaves it open.
+  const { first, last } = await address.evaluate((element) => {
+    const rects = [...element.getClientRects()];
+    const start = rects[0];
+    const end = rects.at(-1);
+    return {
+      first: { x: (start?.left ?? 0) + 1, y: (start?.top ?? 0) + (start?.height ?? 0) / 2 },
+      last: { x: (end?.right ?? 0) - 1, y: (end?.top ?? 0) + (end?.height ?? 0) / 2 },
+    };
+  });
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(last.x, last.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(address).toHaveCount(1);
+  const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+  expect(selected.length).toBeGreaterThan(url.length - 3);
+  expect(url).toContain(selected);
+  // It looks like the dim text of an address, not like a link of a web page.
+  expect(await address.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe("none");
 });
 
 test("Files: a code file shows its colours in the raw view and in the editor, with no other view (#1393)", async ({

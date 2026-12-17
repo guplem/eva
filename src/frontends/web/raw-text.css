@@ -168,6 +168,7 @@
 
 /* A folded link address: a small chip with "…" that shows the address on a tap. */
 .raw-fold {
+  --fold-target: calc(var(--touch-target) + var(--space-1));
   position: relative;
   display: inline;
   margin: 0;
@@ -186,19 +187,25 @@
   user-select: none;
 }
 
-/* An invisible margin gives a finger a larger target, and moves no text. An open address is target enough. */
+/*
+ * An invisible area gives a finger a target of 40 px, and moves no text. It reaches 10 px into the line above and
+ * the line below, which hold only text. An open address is target enough.
+ */
 @media (pointer: coarse) {
-  .raw-fold[aria-expanded="false"]::after {
+  .raw-fold::after {
     content: "";
     position: absolute;
-    inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--fold-target));
+    height: var(--fold-target);
+    transform: translate(-50%, -50%);
   }
 }
 
-.raw-fold[aria-expanded="true"] {
-  padding: 0;
-  background: transparent;
-  text-decoration: underline dotted;
+/* An open address is plain dim text, which a person can select and copy. A tap folds it again. */
+.raw-fold-open {
+  cursor: pointer;
 }
 
 .raw-fold:focus-visible {

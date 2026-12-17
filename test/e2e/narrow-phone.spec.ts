@@ -212,4 +212,36 @@ test.describe("with a touch screen", () => {
     }
     expect(await pastTheEdge(page)).toEqual([]);
   });
+
+  test("a tap shows a link address of the raw view and a second tap folds it; the chip is a large target (#1393)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await page.goto("/#/files/Notes/Formats/field-guide.md");
+    const file = page.getByRole("region", { name: "File text" });
+    await file.getByRole("group", { name: "File view" }).getByRole("button", { name: "Raw" }).tap();
+    const raw = file.locator("pre.raw-text");
+    const fold = raw.locator(".raw-fold").first();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    // The chip takes a tap up to 20 px above and below its middle, and no tap further away.
+    const box = await fold.boundingBox();
+    const middle = { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
+    const hits = await page.evaluate(
+      ({ x, y }) =>
+        [-21, -19, 19, 21].map((offset) => document.elementFromPoint(x, y + offset)?.closest(".raw-fold") !== null),
+      middle,
+    );
+    expect(hits).toEqual([false, true, true, false]);
+    // The target moves no text: the chip keeps the height of its line.
+    const lineHeight = await raw.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+    expect(box?.height ?? 0).toBeLessThanOrEqual(lineHeight + 1);
+
+    await fold.tap();
+    const address = raw.locator(".raw-fold-open");
+    await expect(address).toHaveText("https://example.com/weather/forecast-for-the-garden");
+    await address.tap();
+    await expect(address).toHaveCount(0);
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(fold).toHaveText("…");
+  });
 });

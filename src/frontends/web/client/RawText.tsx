@@ -84,34 +84,57 @@ function tokenNode(token: RawToken, index: number): ReactNode {
 }
 
 /**
- * A link address that shows as `…` until a tap, as in MarkdownEditing. The source stays in the page as hidden
- * text, and the button takes no selection, so a copy of the view gives the real source. The button is a span:
- * a browser lays out a real button as one box, so a long address would move the rest of its line to a new row.
+ * A link address that shows as `…` until a tap, as in MarkdownEditing. While it is folded, the source stays in the
+ * page as hidden text, and the button takes no selection, so a copy of the view gives the real source. An open
+ * address is the source itself, as text that a person can select. A click that selects nothing folds it again.
+ * The button is a span: a browser lays out a real button as one box, so a long address would move the rest of its
+ * line to a new row.
  */
 function FoldedAddress({ token }: { readonly token: RawToken }): ReactElement {
   const [open, setOpen] = useState(false);
+  if (open) {
+    // Chromium starts no drag selection inside a focusable element, so the open address is not a button.
+    return (
+      <span className={rawTokenClass(token)}>
+        <span
+          className="raw-fold-open"
+          data-tooltip="Hide the address"
+          onClick={(event) => {
+            // A drag that selects the address ends in a click too. It must not fold what the person selects.
+            if (!selectsInside(event.currentTarget)) setOpen(false);
+          }}
+        >
+          {token.text}
+        </span>
+      </span>
+    );
+  }
   return (
     <span className={rawTokenClass(token)}>
       <span
         role="button"
         tabIndex={0}
         className="raw-fold"
-        aria-expanded={open}
-        aria-label={open ? undefined : "Show the address"}
-        data-tooltip={open ? "Hide the address" : "Show the address"}
-        onClick={() => setOpen((shown) => !shown)}
+        aria-expanded="false"
+        aria-label="Show the address"
+        data-tooltip="Show the address"
+        onClick={() => setOpen(true)}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
-          setOpen((shown) => !shown);
+          setOpen(true);
         }}
-        onBlur={() => setOpen(false)}
       >
-        {open ? token.text : "…"}
+        …
       </span>
       <span className="raw-fold-source" aria-hidden="true">
         {token.text}
       </span>
     </span>
   );
+}
+
+function selectsInside(element: Element): boolean {
+  const selection = window.getSelection();
+  return selection !== null && !selection.isCollapsed && selection.containsNode(element, true);
 }

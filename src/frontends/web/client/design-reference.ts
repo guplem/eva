@@ -67,6 +67,17 @@ export const colourGroups: readonly ColourGroup[] = [
       { name: "--bad-bg", use: "Background of a problem" },
     ],
   },
+  {
+    title: "Code, the same for every seed",
+    tokens: [
+      { name: "--syntax-comment", use: "Comments, and the marks of code in Markdown" },
+      { name: "--syntax-string", use: "Strings" },
+      { name: "--syntax-number", use: "Numbers" },
+      { name: "--syntax-keyword", use: "Keywords" },
+      { name: "--syntax-key", use: "Keys and attributes" },
+      { name: "--syntax-tag", use: "Tags" },
+    ],
+  },
 ];
 
 export interface TypeStyle {

@@ -3,27 +3,32 @@
  * package MarkdownEditing. The Files page and the chat both draw it (RawText.tsx, RawEditor.tsx).
  */
 
-/* The colours of code come from the seed, and a style or a weight marks each kind too. */
+/* Each kind of code has its own hue, and a style or a weight marks some kinds too. */
 .code-comment {
-  color: var(--muted);
+  color: var(--syntax-comment);
   font-style: italic;
 }
 
-.code-keyword,
+.code-keyword {
+  color: var(--syntax-keyword);
+  font-weight: 600;
+}
+
 .code-tag {
-  color: var(--accent-ink);
+  color: var(--syntax-tag);
   font-weight: 600;
 }
 
 .code-number {
-  color: var(--accent-ink);
+  color: var(--syntax-number);
 }
 
 .code-string {
-  color: var(--soft-ink);
+  color: var(--syntax-string);
 }
 
 .code-key {
+  color: var(--syntax-key);
   font-weight: 600;
 }
 
@@ -112,6 +117,11 @@
 .raw-front-matter:not(:has(+ .raw-front-matter)) {
   border-end-start-radius: 8px;
   border-end-end-radius: 8px;
+}
+
+/* --muted is too light on the fill of a block. The marks there take the dim colour of a comment. */
+:is(.raw-code, .raw-fence, .raw-front-matter) .raw-marker {
+  color: var(--syntax-comment);
 }
 
 .raw-link-text,

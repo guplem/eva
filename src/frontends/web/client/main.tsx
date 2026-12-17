@@ -52,7 +52,7 @@ void loginNotice.then((notice) => {
 
 /**
  * The service worker opens the page with this query after a share from the Android share menu (#1300). The New chat
- * page takes the share once the person is logged in.
+ * page asks where the share goes once the person is logged in (#1391).
  */
 function openShare(): void {
   const address = new URL(window.location.href);

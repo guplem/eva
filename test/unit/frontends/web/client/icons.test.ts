@@ -68,6 +68,7 @@ const designIcons: readonly IconName[] = [
   "expand",
   "shrink",
   "wrap",
+  "formatted",
   "code",
   "panel",
   "star",

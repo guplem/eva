@@ -11,6 +11,7 @@ import {
   pageFailedNote,
   pageLabel,
   pageName,
+  pageLinkOf,
   pageNote,
   savedNotice,
   startPlace,
@@ -125,6 +126,20 @@ describe("savedNotice (#1235)", () => {
   test("names the folder of the saved page, so the person knows where to find it", () => {
     expect(savedNotice(".eva/pages/chart.html")).toBe("Eva saved chart in your files, in .eva/pages.");
     expect(savedNotice(".eva/pages/walks/week.html")).toBe("Eva saved week in your files, in .eva/pages/walks.");
+  });
+});
+
+describe("pageLinkOf (#1394)", () => {
+  test("gives the whole address that opens the file of the page in a tab of its own", () => {
+    expect(pageLinkOf(".eva/scratch/week.html", "https://eva.example.ts.net/#/chats/abc")).toBe(
+      "https://eva.example.ts.net/vault/.eva/scratch/week.html",
+    );
+  });
+
+  test("escapes each part of the path, so a name with a space or a # still opens its page", () => {
+    expect(pageLinkOf("Walks/my week #2.html", "http://localhost:4000/")).toBe(
+      "http://localhost:4000/vault/Walks/my%20week%20%232.html",
+    );
   });
 });
 

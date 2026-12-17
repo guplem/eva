@@ -4,13 +4,15 @@
  * shows it beside the chat. A saved page shows its state in words and a check, and its menu shows
  * it in Files or removes it. The words say "files", and a toast after Save names the folder, so the
  * person knows where to find the page (#1235). The toast also offers to tell Eva the new place.
+ * Copy link gives a link that opens the page alone in a browser tab (#1394).
  */
 import { useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { api, type PageFrame } from "./api.ts";
 import { useEscape } from "./back-layer-hook.ts";
 import { goTo } from "./back-layers.ts";
-import { dialogBackdropClass } from "./Dialog.tsx";
+import { Dialog, dialogBackdropClass } from "./Dialog.tsx";
+import { copyText } from "./CopyButton.tsx";
 import { exitFade } from "./exit-fade.ts";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
@@ -19,7 +21,7 @@ import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { MenuButton } from "./Menu.tsx";
 import { fillSuggestion } from "./new-chat-text.ts";
 import { isPinned, useChatPages } from "./page-context.ts";
-import { keptWords, pageName, savedNotice, tellEvaText } from "./page-frames.ts";
+import { keptWords, pageLinkOf, pageName, savedNotice, tellEvaText, temporaryLinkWarning } from "./page-frames.ts";
 import { PageSaveDialog } from "./PageSaveDialog.tsx";
 import { Toast } from "./Toast.tsx";
 
@@ -27,7 +29,7 @@ export type ReadyPage = Extract<PageFrame, { readonly state: "ready" }>;
 
 /** The state of a page in words, and Save or the menu of a saved page. */
 export function PageKeep({ marker, page }: { readonly marker: string; readonly page: ReadyPage }): ReactElement {
-  const { onChanged, chat, box } = useChatPages();
+  const { onChanged, chat } = useChatPages();
   const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState(false);
   // The saved path, while the toast after Save shows.
@@ -35,39 +37,7 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
   const name = pageName(marker);
   const words = keptWords(page.kept);
   // The toast lives beside the button, so it stays when the button turns into "Saved to files".
-  const toast =
-    savedTo === null ? null : (
-      <Toast
-        message={savedNotice(savedTo)}
-        onClose={() => setSavedTo(null)}
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setSavedTo(null);
-                goTo(fileAddressOf(savedTo));
-              }}
-            >
-              Show in Files
-            </button>
-            {box !== null && (
-              <button
-                type="button"
-                data-tooltip="Puts a message in the box that tells Eva where the page is now. You send it."
-                onClick={(event) => {
-                  // The text goes after the typed text, and Eva sends nothing.
-                  fillSuggestion(box, tellEvaText(savedTo), null, event.currentTarget);
-                  setSavedTo(null);
-                }}
-              >
-                Tell Eva
-              </button>
-            )}
-          </>
-        }
-      />
-    );
+  const toast = savedTo === null ? null : <SavedToast savedTo={savedTo} onClose={() => setSavedTo(null)} />;
   if (words === null) {
     return (
       <>
@@ -141,6 +111,156 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
           }}
         />
       )}
+    </>
+  );
+}
+
+/**
+ * The toast after Save: it names the folder, opens it in Files, and offers to tell Eva the new
+ * place. After Save first of Copy link (#1394), it also says that the link is copied. When the
+ * browser refuses that copy, because the tap was before the save, it offers a Copy link button.
+ */
+function SavedToast({
+  savedTo,
+  link = null,
+  onClose,
+}: {
+  readonly savedTo: string;
+  readonly link?: { readonly copied: boolean; readonly address: string } | null;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { box } = useChatPages();
+  const showError = useShowError();
+  const notice = savedNotice(savedTo);
+  return (
+    <Toast
+      message={link?.copied === true ? `${notice} Link copied.` : notice}
+      onClose={onClose}
+      actions={
+        <>
+          {link !== null && !link.copied && (
+            <button
+              type="button"
+              onClick={() => {
+                copyText(link.address).then(onClose, (caught: unknown) => showError(caught));
+              }}
+            >
+              Copy link
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              goTo(fileAddressOf(savedTo));
+            }}
+          >
+            Show in Files
+          </button>
+          {box !== null && (
+            <button
+              type="button"
+              data-tooltip="Puts a message in the box that tells Eva where the page is now. You send it."
+              onClick={(event) => {
+                // The text goes after the typed text, and Eva sends nothing.
+                fillSuggestion(box, tellEvaText(savedTo), null, event.currentTarget);
+                onClose();
+              }}
+            >
+              Tell Eva
+            </button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Copy link (#1394): the link opens the page alone in a browser tab, so the person can bookmark
+ * it. A temporary page asks first, because its link stops working when Eva deletes the page or
+ * when Save moves it. "Save first" opens the chooser of Save, then copies the link of the saved file.
+ */
+export function PageLink({ marker, page }: { readonly marker: string; readonly page: ReadyPage }): ReactElement {
+  const { onChanged, chat } = useChatPages();
+  const showError = useShowError();
+  const [asking, setAsking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [copies, setCopies] = useState(0);
+  const [saved, setSaved] = useState<{
+    readonly path: string;
+    readonly link: { readonly copied: boolean; readonly address: string };
+  } | null>(null);
+  const name = pageName(marker);
+  const copy = (path: string, after: () => void): void => {
+    copyText(pageLinkOf(path, window.location.href)).then(
+      () => {
+        after();
+        setCopies((count) => count + 1);
+      },
+      (caught: unknown) => showError(caught),
+    );
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="ghost page-action"
+        aria-label={`Copy link: ${name}`}
+        data-tooltip="Copy a link that opens this page alone in a browser tab."
+        aria-haspopup={page.kept === "temporary" ? "dialog" : undefined}
+        onClick={() => {
+          if (page.kept === "temporary") setAsking(true);
+          else copy(page.path, () => undefined);
+        }}
+      >
+        <Icon name="link" />
+        <span>Copy link</span>
+      </button>
+      {asking && (
+        <Dialog label={`Copy the link of ${name}?`} closeLabel="Cancel" onClose={() => setAsking(false)}>
+          <h2>Copy the link of {name}?</h2>
+          <p className="muted">{temporaryLinkWarning}</p>
+          <div className="button-row">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setAsking(false);
+                setChoosing(true);
+              }}
+            >
+              <Icon name="bookmark" />
+              Save first
+            </button>
+            <button type="button" className="ghost" onClick={() => copy(page.path, () => setAsking(false))}>
+              <Icon name="link" />
+              Copy temporary link
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {choosing && (
+        <PageSaveDialog
+          marker={marker}
+          chat={chat}
+          onClose={() => setChoosing(false)}
+          onSaved={(path) => {
+            setChoosing(false);
+            onChanged();
+            // One toast at a time: the one after the save says that the link is copied.
+            setCopies(0);
+            const address = pageLinkOf(path, window.location.href);
+            // The save took time, so a browser can refuse the copy: the toast then offers a tap for it.
+            copyText(address).then(
+              () => setSaved({ path, link: { copied: true, address } }),
+              () => setSaved({ path, link: { copied: false, address } }),
+            );
+          }}
+        />
+      )}
+      {saved !== null && <SavedToast savedTo={saved.path} link={saved.link} onClose={() => setSaved(null)} />}
+      {copies > 0 && <Toast key={copies} message="Link copied." onClose={() => setCopies(0)} />}
     </>
   );
 }

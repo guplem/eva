@@ -304,3 +304,43 @@ test("Save in a folder that the person picks, and Tell Eva puts the new place in
   await nextChooser.getByRole("button", { name: "Cancel" }).click();
   await expect(save).toBeVisible();
 });
+
+test("Copy link warns on a temporary page, and Save first copies the link of the saved page (#1394)", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await sketch(page, "linked-stroll");
+  const answer = page.locator(".message.answer").first();
+  const copyLink = answer.getByRole("button", { name: "Copy link: linked-stroll" });
+  const clipboard = (): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+  const origin = new URL(page.url()).origin;
+
+  // A temporary page asks first, and the person can still take the temporary link.
+  await copyLink.click();
+  const question = page.getByRole("dialog", { name: "Copy the link of linked-stroll?" });
+  await expect(question).toContainText("7 days");
+  await question.getByRole("button", { name: "Copy temporary link" }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(clipboard).toBe(`${origin}/vault/.eva/scratch/linked-stroll.html`);
+
+  // Save first opens the chooser, and the link then leads to the saved file.
+  await copyLink.click();
+  await question.getByRole("button", { name: "Save first" }).click();
+  await page.getByRole("dialog", { name: "Save linked-stroll" }).getByRole("button", { name: "Save here" }).click();
+  const link = `${origin}/vault/.eva/pages/linked-stroll.html`;
+  await expect.poll(clipboard).toBe(link);
+  await expect(page.locator(".toast").filter({ hasText: "in .eva/pages. Link copied." })).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Saved to files: linked-stroll" })).toBeVisible();
+
+  // A saved page copies its link at once, with no question.
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await copyLink.click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(clipboard).toBe(link);
+
+  // The link opens the page alone in a tab.
+  const response = await page.request.get(link);
+  expect(response.headers()["content-type"]).toContain("text/html");
+});

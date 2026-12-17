@@ -5,6 +5,7 @@
 import type { PageFrame, PageKept } from "../../../core/pages/chat-pages.ts";
 import type { PagePlaces } from "../../../core/pages/page-places.ts";
 import { extractFileMarkers } from "../../../shared/file-markers.ts";
+import { viewAddressOf } from "./file-paths.ts";
 
 /** The pages that the markers of a whole answer name, each once. */
 export function answerPages(answer: string): readonly string[] {
@@ -50,6 +51,15 @@ export function keptWords(kept: PageKept): string | null {
 export function savedNotice(savedPath: string): string {
   const folder = savedPath.split("/").slice(0, -1).join("/");
   return `Eva saved ${pageName(savedPath)} in your files, in ${folder}.`;
+}
+
+/**
+ * The link of Copy link (#1394): the address that opens the file of the page alone in a browser
+ * tab, behind the login, as "Copy URL" on the Files page does (#1371). `base` is the address of
+ * the web app now.
+ */
+export function pageLinkOf(path: string, base: string): string {
+  return new URL(viewAddressOf(path), base).href;
 }
 
 /** Eva's own folder for saved pages. Save starts there for a page with no older version. */
@@ -187,3 +197,7 @@ export function fileNote(frame: Exclude<PageFrame, { readonly state: "ready" }> 
   if (frame.state === "too-large") return `This page is larger than 2 MB, so Eva does not show it. ${shown}`;
   return `${frame.reason} ${shown}`;
 }
+
+/** Why Copy link asks before it copies the link of a temporary page (#1394). Save moves the page, so its old link breaks too. */
+export const temporaryLinkWarning =
+  "This page is temporary. Its link stops working when Eva deletes the page after 7 days, or when you save it. Save it first to keep the link for good.";

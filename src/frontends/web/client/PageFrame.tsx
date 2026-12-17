@@ -3,7 +3,7 @@
  * bubble, with a full-screen button. The frame has no origin and the page has no network, so the
  * page cannot read Eva's API, the login cookie or the internet. A frame asks for its token only
  * while it is in view, and the token ends at the frame's load: a loaded page needs no request.
- * Under the page, a row says how the page is kept and has Save and Pin (#1130). The row stays out of
+ * Under the page, a row says how the page is kept and has Save, Pin (#1130) and Copy link (#1394). The row stays out of
  * the frame, so the buttons never cover the page.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -12,7 +12,7 @@ import { api, type PageFrame as PageToken } from "./api.ts";
 import { FullScreenFrame } from "./FullScreenFrame.tsx";
 import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
-import { PageKeep, PagePin, RemoveSavedButton, type ReadyPage } from "./PageActions.tsx";
+import { PageKeep, PageLink, PagePin, RemoveSavedButton, type ReadyPage } from "./PageActions.tsx";
 import { useChatPages } from "./page-context.ts";
 import { afterLoad, fileNote, pageFailedNote, pageLabel, pageName, pageNote } from "./page-frames.ts";
 import { contractColours } from "./widget-frames.ts";
@@ -82,6 +82,7 @@ export function PageFrame({
           <div className="page-caption">
             <PageKeep marker={path} page={ready} />
             <PagePin marker={path} page={ready} />
+            <PageLink marker={path} page={ready} />
           </div>
         )}
         {full && <PageFullScreen path={path} page={ready} exact={file} onClose={closeFull} />}

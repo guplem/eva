@@ -80,7 +80,7 @@ function link(url: string, label: string): string {
  * The length of the URL without its trailing punctuation. It counts each bracket once and updates
  * the counts as it trims, so a long tail of punctuation costs linear time.
  */
-function bareUrlEnd(url: string): number {
+export function bareUrlEnd(url: string): number {
   const counts = new Map<string, number>();
   for (const character of url) counts.set(character, (counts.get(character) ?? 0) + 1);
   let end = url.length;

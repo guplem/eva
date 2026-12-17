@@ -33,7 +33,7 @@ import { copyText } from "./CopyButton.tsx";
 import { FileBar } from "./FileBar.tsx";
 import { DownloadButton, DownloadWait, useDownload, type FetchFile } from "./DownloadButton.tsx";
 import { useShowError } from "./error-toast.tsx";
-import { codeTokens, viewOf } from "./code-view.ts";
+import { viewOf } from "./code-view.ts";
 import {
   childPath,
   fileAddressOf,
@@ -52,6 +52,7 @@ import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
 import { MoreMenu, useContextMenu, type MenuItem } from "./Menu.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import { RawText } from "./RawText.tsx";
 import { parseTable, type Table } from "./table-view.ts";
 import { TableView } from "./TableView.tsx";
 import { parseTree, type TreeNode } from "./tree-view.ts";
@@ -1622,7 +1623,7 @@ function FileText({
   if (table !== null && !plain) return <TableView key={text} table={table} wrap={wrap} />;
   if (view === "image")
     return plain ? (
-      <CodeText path={path} text={text} className={textClass} />
+      <RawText path={path} text={text} className={textClass} />
     ) : (
       <SvgImage key={text} path={path} text={text} />
     );
@@ -1637,7 +1638,7 @@ function FileText({
         key={version}
         path={path}
         place="file"
-        fallback={<CodeText path={path} text={text} className={textClass} />}
+        fallback={<RawText path={path} text={text} className={textClass} />}
       />
     );
   if (view === "markdown") {
@@ -1652,7 +1653,7 @@ function FileText({
       </>
     );
   }
-  return <CodeText path={path} text={text} className={textClass} />;
+  return <RawText path={path} text={text} className={textClass} />;
 }
 
 /**
@@ -1673,31 +1674,5 @@ function SvgImage({ path, text }: { readonly path: string; readonly text: string
     <div className="files-media">
       <img src={address} alt={name} onError={() => setBroken(true)} />
     </div>
-  );
-}
-
-function CodeText({
-  path,
-  text,
-  className,
-}: {
-  readonly path: string;
-  readonly text: string;
-  readonly className: string;
-}): ReactElement {
-  return (
-    <pre className={className}>
-      <code>
-        {codeTokens(path, text).map((token, index) =>
-          token.kind === "plain" ? (
-            token.text
-          ) : (
-            <span key={index} className={`code-${token.kind}`}>
-              {token.text}
-            </span>
-          ),
-        )}
-      </code>
-    </pre>
   );
 }

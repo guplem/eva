@@ -1170,13 +1170,29 @@ body:has(.app) {
   gap: 2px;
 }
 
-.chat-group h3 {
+/* The share sheet's groups look like the Chats list, not like the headings of a dialog (#1391). */
+.chat-group h3,
+.dialog .chat-group h3 {
   margin: 8px 8px 2px;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+/*
+ * The chats of the share sheet scroll in their own box, so New chat, the search and Cancel stay in view with many
+ * chats (#1391). The rows have no shadow, so the box needs no room for one.
+ */
+.share-chooser-chats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 /* The way to the archived chats, at the end of the list, so it never pushes a chat down. */

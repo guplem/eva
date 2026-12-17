@@ -79,16 +79,27 @@ export async function copyText(text: string): Promise<void> {
   if (!copied) throw new Error("This browser cannot copy here. Select the text and copy it.");
 }
 
-/** Copy from a menu: it copies the text, then says "Copied.". Draw `toast` next to the menu. */
-export function useCopyToast(): { readonly copy: (text: string) => void; readonly toast: ReactElement | null } {
+/**
+ * Copy from a menu: it copies the text, then says `message`. Draw `toast` next to the menu.
+ * `after` runs once the copy worked, such as to close the dialog of the button.
+ */
+export function useCopyToast(message = "Copied."): {
+  readonly copy: (text: string, after?: () => void) => void;
+  readonly toast: ReactElement | null;
+  readonly hide: () => void;
+} {
   const showError = useShowError();
   // A count, so a second copy starts the toast again.
   const [copies, setCopies] = useState(0);
-  const copy = (text: string): void => {
+  const copy = (text: string, after?: () => void): void => {
     copyText(text)
-      .then(() => setCopies((count) => count + 1))
+      .then(() => {
+        after?.();
+        setCopies((count) => count + 1);
+      })
       .catch((caught: unknown) => showError(caught));
   };
-  const toast = copies > 0 ? <Toast key={copies} message="Copied." onClose={() => setCopies(0)} /> : null;
-  return { copy, toast };
+  const hide = (): void => setCopies(0);
+  const toast = copies > 0 ? <Toast key={copies} message={message} onClose={hide} /> : null;
+  return { copy, toast, hide };
 }

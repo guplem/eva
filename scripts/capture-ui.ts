@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
   captureTargets,
+  demoUrl,
   deleteChat,
   hideHints,
   launchBrowser,
@@ -188,6 +189,57 @@ const scenes: readonly Scene<undefined>[] = [
     },
     after: async (page) => {
       await page.getByRole("button", { name: "Cancel" }).click();
+    },
+  },
+  {
+    name: "page-link-question",
+    // Copy link of a temporary page asks first (#1394).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll hourly-steps");
+      await page.getByRole("button", { name: "Copy link: hourly-steps" }).click();
+      await page.getByRole("dialog", { name: "Copy the link of hourly-steps?" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "share-chooser",
+    // The sheet that asks where a share from the Android share menu goes (#1391).
+    show: async (page) => {
+      const ids: string[] = [];
+      for (const title of ["Weekend trip ideas", "Garden plan"]) {
+        const made = await page.request.post(`${demoUrl}api/sessions`, { data: { mode: "assistant" } });
+        const { id } = (await made.json()) as { id: string };
+        await page.request.post(`${demoUrl}api/sessions/${id}/rename`, { data: { title } });
+        ids.push(id);
+      }
+      // Android posts a share only to a page that the service worker controls.
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.goto(`${demoUrl}#/chats/new`);
+      await page.reload();
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+      await page.evaluate(() => {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = "/share";
+        form.enctype = "multipart/form-data";
+        const text = document.createElement("input");
+        text.name = "text";
+        text.value = "https://example.com/a";
+        form.append(text);
+        document.body.append(form);
+        form.submit();
+      });
+      await page.getByRole("dialog", { name: "Share with Eva" }).getByRole("button", { name: "Garden plan" }).waitFor();
+      return ids;
+    },
+    after: async (page, ids) => {
+      await page.getByRole("dialog", { name: "Share with Eva" }).getByRole("button", { name: "Cancel" }).click();
+      for (const id of Array.isArray(ids) ? ids : []) await deleteChat(page, id);
     },
   },
 ];

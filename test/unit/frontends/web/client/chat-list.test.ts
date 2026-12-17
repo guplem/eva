@@ -7,6 +7,10 @@ import {
   chatTime,
   groupChats,
   matchesSearch,
+  rootChats,
+  rootIdOf,
+  shareChoices,
+  chatTree,
   unreadChats,
 } from "../../../../../src/frontends/web/client/chat-list.ts";
 import type { SessionRecord } from "../../../../../src/core/sessions/session-store.ts";
@@ -268,5 +272,63 @@ describe("chatForks", () => {
       ["b", "Fork 1"],
       ["c", "Fork 2"],
     ]);
+  });
+});
+
+describe("shareChoices (#1391)", () => {
+  type Listed = Parameters<typeof shareChoices>[0][number];
+  const chat = (id: string, fields: Partial<Listed> = {}): Listed => ({
+    id,
+    parentId: null,
+    mode: "assistant",
+    archived: false,
+    title: `Chat ${id}`,
+    createdAt: "2026-10-19T09:00:00.000Z",
+    lastTurnAt: null,
+    ...fields,
+  });
+
+  test("lists the Assistant chats that are not archived, the newest first", () => {
+    const sessions = [
+      chat("old", { lastTurnAt: "2026-10-18T09:00:00.000Z" }),
+      chat("new", { lastTurnAt: "2026-10-19T12:00:00.000Z" }),
+      chat("archived", { archived: true }),
+      chat("project", { mode: "project" }),
+    ];
+    expect(shareChoices(sessions, "").map((choice) => choice.chat.id)).toEqual(["new", "old"]);
+  });
+
+  test("each chat opens the branch with the newest activity", () => {
+    const sessions = [
+      chat("main", { lastTurnAt: "2026-10-19T10:00:00.000Z" }),
+      chat("fork", { parentId: "main", title: "Fork", lastTurnAt: "2026-10-19T11:00:00.000Z" }),
+      chat("quiet", { lastTurnAt: "2026-10-18T10:00:00.000Z" }),
+    ];
+    expect(shareChoices(sessions, "").map((choice) => [choice.chat.id, choice.branchId])).toEqual([
+      ["main", "fork"],
+      ["quiet", "quiet"],
+    ]);
+  });
+
+  test("the search keeps the chats whose title matches", () => {
+    const sessions = [chat("a", { title: "Trip to the coast" }), chat("b", { title: "Tax papers" })];
+    expect(shareChoices(sessions, "coast").map((choice) => choice.chat.id)).toEqual(["a"]);
+  });
+});
+
+describe("chatTree and rootChats", () => {
+  type Link = Pick<SessionRecord, "id" | "parentId" | "lastTurnAt" | "createdAt">;
+  const link = (id: string, parentId: string | null, lastTurnAt: string | null = null): Link => ({
+    id,
+    parentId,
+    lastTurnAt,
+    createdAt: "2026-10-19T09:00:00.000Z",
+  });
+
+  test("a tree holds the chat and every fork below it, and the roots go newest first", () => {
+    const sessions = [link("a", null), link("b", "a"), link("c", "b"), link("d", null, "2026-10-19T10:00:00.000Z")];
+    expect(chatTree(sessions[0]!, sessions).map((session) => session.id)).toEqual(["a", "b", "c"]);
+    expect(rootChats(sessions).map((session) => session.id)).toEqual(["d", "a"]);
+    expect(rootIdOf(sessions[2]!, sessions)).toBe("a");
   });
 });

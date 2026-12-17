@@ -1166,43 +1166,6 @@ function counted(count: number, noun: string): string {
   return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** The facts that link a chat to its forks. */
-type ChatLink = Pick<SessionRecord, "id" | "parentId">;
-
-/** A chat and each of its forks, the chat first. */
-export function chatTree<S extends ChatLink>(root: S, sessions: readonly S[]): S[] {
-  return [root, ...descendantsOf(root.id, sessions)];
-}
-
-function descendantsOf<S extends ChatLink>(sessionId: string, sessions: readonly S[]): S[] {
-  const children = sessions.filter((session) => session.parentId === sessionId);
-  return children.flatMap((child) => [child, ...descendantsOf(child.id, sessions)]);
-}
-
-/** The first chat of a fork's line, found through the parents that the list still has. */
-export function rootIdOf(chat: ChatLink, sessions: readonly ChatLink[]): string {
-  let current = chat;
-  const seen = new Set<string>();
-  while (current.parentId !== null && !seen.has(current.id)) {
-    seen.add(current.id);
-    const parent = sessions.find((candidate) => candidate.id === current.parentId);
-    if (parent === undefined) break;
-    current = parent;
-  }
-  return current.id;
-}
-
-/** The chats that start a tree: no parent, newest first. */
-export function rootChats<S extends ChatLink & Pick<SessionRecord, "lastTurnAt" | "createdAt">>(
-  sessions: readonly S[],
-): S[] {
-  return sessions
-    .filter((session) => session.parentId === null)
-    .sort((first, second) =>
-      (second.lastTurnAt ?? second.createdAt).localeCompare(first.lastTurnAt ?? first.createdAt),
-    );
-}
-
 /** The note of a chat that came from another clone (issue 523). A deleted parent gets no link. */
 function forkedFromNote(
   root: SessionRecord,

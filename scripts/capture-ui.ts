@@ -108,6 +108,24 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-raw",
+    // An answer and a sent message, each in its raw text with the colours of Markdown (#1393).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "A **loud** word and `a snippet`, show me the tour of marks");
+      const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
+      await answer.getByRole("button", { name: "Raw text" }).click();
+      const sent = page.locator(".msg.me").first();
+      await sent.hover();
+      await sent.getByRole("button", { name: "Raw text" }).click();
+      await page.mouse.move(0, 0);
+      return id;
+    },
+    after: async (page, id) => {
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "page-save-chooser",
     // The chooser of Save under a page of a chat (#1379).
     show: async (page) => {

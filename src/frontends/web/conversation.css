@@ -315,6 +315,8 @@
   padding: var(--bubble-padding-block) var(--bubble-padding-inline);
   max-width: 72%;
   white-space: pre-wrap;
+  /* The Raw text switch sits beside the bubble. */
+  position: relative;
 }
 
 .who {
@@ -744,6 +746,51 @@
 ::highlight(eva-read-aloud) {
   background-color: var(--soft);
   color: var(--soft-ink);
+}
+
+/* A message in its Markdown source (#1393). The mono font has the size of code in an answer, and long lines break. */
+.message-raw {
+  margin: 0;
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+/* The Raw text switch shows its state with a fill too, not with the colour of its icon alone. */
+button.ghost.raw-toggle[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+/*
+ * A sent message has no row of actions, so its switch sits left of the bubble, at its foot. It takes no room in the
+ * bubble, so the bubble keeps its size. A mouse shows it on a hover, and a touch screen always shows it.
+ */
+.user-raw-toggle {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  margin-right: var(--space-1);
+  padding: var(--space-1) 6px;
+  white-space: normal;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-raw-toggle:not([aria-pressed="true"], :focus-visible) {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .msg.me:hover .user-raw-toggle {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .user-raw-toggle {
+    justify-content: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 
 /* The tasks of an answer are information, so they sit at the right end, apart from the actions. */

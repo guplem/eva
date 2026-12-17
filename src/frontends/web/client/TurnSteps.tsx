@@ -27,6 +27,7 @@ import {
 import { Icon } from "./icons.tsx";
 import { ProgressBar } from "./Loading.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { RawText } from "./RawText.tsx";
 import { ExplanationPanel, type Explanation } from "./StepExplanation.tsx";
 import { Tabs } from "./Tabs.tsx";
 import { errorText } from "./SettingsParts.tsx";
@@ -67,6 +68,7 @@ export function StepFold({
   endedWork,
   vaultLinks = false,
   bubble,
+  raw = false,
 }: {
   /** Each message holds its whole text. */
   readonly steps: readonly TurnStep[];
@@ -83,6 +85,8 @@ export function StepFold({
   readonly vaultLinks?: boolean;
   /** The message that the answer shows below in full. A step after it keeps it in the list, as one line. */
   readonly bubble?: TurnStep;
+  /** True while the answer shows its raw text (#1393), so each message of the list does too. */
+  readonly raw?: boolean;
 }): ReactElement | null {
   const [open, setOpen] = useState(live);
   const [onlyMessages, setOnlyMessages] = useState(false);
@@ -135,6 +139,7 @@ export function StepFold({
                 text={step.text}
                 live={live}
                 vaultLinks={vaultLinks}
+                raw={raw}
               />
             ) : (
               <li key={`${step.id ?? ""}-${String(index)}`} className={step.isError ? "failed" : undefined}>
@@ -174,23 +179,27 @@ function WholeMessage({
   text,
   live,
   vaultLinks,
+  raw,
 }: {
   readonly text: string;
   readonly live: boolean;
   readonly vaultLinks: boolean;
+  readonly raw: boolean;
 }): ReactElement {
   // A text that stays cut can end inside a file marker, so the cut line is hidden as while it streams.
-  const html = useMemo(
-    () => toWebHtml(shownAnswerText(text, live || text.endsWith("…")), { vaultLinks }),
-    [text, live, vaultLinks],
-  );
+  const shown = useMemo(() => shownAnswerText(text, live || text.endsWith("…")), [text, live]);
+  const html = useMemo(() => toWebHtml(shown, { vaultLinks }), [shown, vaultLinks]);
   return (
     <li className="step-whole-message">
       <span className="step-message-head">
         <Icon name="eve" />
         Message
       </span>
-      <MarkdownBody html={html} className="answer-body step-message-body" copy={!live} live={live} />
+      {raw ? (
+        <RawText path="message.md" text={shown} wrap className="message-raw step-message-body" />
+      ) : (
+        <MarkdownBody html={html} className="answer-body step-message-body" copy={!live} live={live} />
+      )}
     </li>
   );
 }

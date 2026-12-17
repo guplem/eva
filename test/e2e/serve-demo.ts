@@ -591,6 +591,27 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     );
     return;
   }
+  // An answer with each Markdown mark, for its pretty raw view (#1393).
+  if (lastLine.includes("tour of marks")) {
+    const answer = [
+      "## Trip plan",
+      "",
+      "A **bold** step, an *easy* walk and the `trips.md` note.",
+      "Read [the long guide](https://example.com/guides/walking/a-very-long-address-that-must-break-on-a-phone.html) first.",
+      "",
+      "> Pack light,",
+      "> and leave early.",
+      "",
+      "```ts",
+      'const steps = ["pack", "walk"];',
+      "```",
+      "",
+      "- first",
+      "- second",
+    ].join("\n");
+    yield* FakeEngine.answer(request, answer);
+    return;
+  }
   if (lastLine.includes("list")) {
     yield* FakeEngine.answer(request, "Two steps:\n- first\n- second\n\nDone.");
     return;

@@ -158,3 +158,33 @@ test("a chat and its details do not scroll sideways on a narrow phone", async ({
   await page.getByRole("heading", { level: 1 }).getByRole("button").click();
   await expectNoSideScroll(page, "the chat details", page.getByRole("dialog", { name: "This chat" }));
 });
+
+test.describe("with a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("the raw text of a message fits its bubble on a narrow phone, and a tap shows it (#1393)", async ({ page }) => {
+    await logIn(page);
+    const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
+    const { id } = (await created.json()) as { id: string };
+    await page.goto(`/#/chat/${id}`);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("show me the tour of marks with https://example.com/an-address-with-no-break-point-at-all");
+    await composer.press("Control+Enter");
+    const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
+    await answer.getByRole("button", { name: "Raw text" }).tap();
+    const sent = page.locator(".msg.me").filter({ hasText: "tour of marks" }).first();
+    await sent.getByRole("button", { name: "Raw text" }).tap();
+    for (const bubble of [answer, sent.locator(".message.user")]) {
+      const raw = bubble.locator("pre.raw-text");
+      await expect(raw).toBeVisible();
+      // A pre may scroll sideways on purpose. This one breaks each long line, so each line stays in the bubble.
+      const past = await raw.evaluate((element) => {
+        const edge = element.closest(".message")?.getBoundingClientRect().right ?? 0;
+        const lines = [...element.querySelectorAll(".raw-line, .raw-line > *")];
+        return lines.filter((line) => line.getBoundingClientRect().right > edge + 1).map((line) => line.textContent);
+      });
+      expect(past).toEqual([]);
+    }
+    expect(await pastTheEdge(page)).toEqual([]);
+  });
+});

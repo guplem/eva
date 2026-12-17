@@ -28,6 +28,62 @@ function boxLayer(page: Page): Locator {
   return page.locator(".composer .raw-editor-layer");
 }
 
+test("an answer shows its Markdown source in colour, and its formatted text again", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await newChat(page);
+  await messageBox(page).fill("show me the tour of marks");
+  await messageBox(page).press("Control+Enter");
+  const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
+  const toggle = answer.getByRole("button", { name: "Raw text" });
+  // Formatted is the default.
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(answer.locator(".answer-body h2")).toHaveText("Trip plan");
+  await expect(answer.locator("pre.raw-text")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const raw = answer.locator("pre.raw-text");
+  await expect(raw).toBeVisible();
+  await expect(answer.locator(".answer-body").first()).toBeHidden();
+  await expect(raw).toContainText("## Trip plan");
+  await expect(raw.locator(".raw-heading")).toContainText("Trip plan");
+  await expect(raw.locator(".raw-strong").first()).toContainText("bold");
+  await expect(raw.locator(".raw-fence").first()).toContainText("```ts");
+  // A bubble has no cursor, so the address of a link stays whole.
+  await expect(raw).toContainText("a-very-long-address-that-must-break-on-a-phone.html");
+  await expect(raw.getByRole("button", { name: "Show the address" })).toHaveCount(0);
+  // Copy gives the same source in both modes.
+  await answer.getByRole("button", { name: "Copy", exact: true }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("A **bold** step, an *easy* walk");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(raw).toHaveCount(0);
+  await expect(answer.locator(".answer-body h2")).toBeVisible();
+});
+
+test("a sent message shows its source in colour", async ({ page }) => {
+  await logIn(page);
+  await newChat(page);
+  await messageBox(page).fill("A **loud** word and `a snippet` to echo");
+  await messageBox(page).press("Control+Enter");
+  const sent = page.locator(".msg.me").filter({ hasText: "loud" }).first();
+  await expect(sent).toBeVisible();
+  const toggle = sent.getByRole("button", { name: "Raw text" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(sent.locator("pre.raw-text")).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const raw = sent.locator(".message.user pre.raw-text");
+  await expect(raw.locator(".raw-strong")).toContainText("loud");
+  await expect(raw.locator(".raw-code-span")).toContainText("a snippet");
+  await toggle.click();
+  await expect(raw).toHaveCount(0);
+  await expect(sent.locator(".message.user")).toContainText("A **loud** word");
+});
+
 test("the message box colours Markdown while the person types, and keeps the plain text", async ({ page }) => {
   await logIn(page);
   await newChat(page);

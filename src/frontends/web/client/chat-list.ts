@@ -1,7 +1,7 @@
 /** The parts of the chat list that need no page: groups, times, previews, states and the search. */
 import { shownAnswerText } from "../../../shared/file-markers.ts";
 import type { ListedSession, SessionRecord } from "./api.ts";
-import { branchNames, hasUnseenTurns, type BranchSession, type UnseenFacts } from "./branch-path.ts";
+import { branchNames, firstShownBranch, hasUnseenTurns, type BranchSession, type UnseenFacts } from "./branch-path.ts";
 import { plainLine } from "../../../shared/plain-line.ts";
 import { turnLine } from "../../../shared/project-report.ts";
 import { clockTime, type Clock } from "../../../shared/time-format.ts";
@@ -148,4 +148,65 @@ export function chatForks<S extends Pick<BranchSession, "id" | "forkName">>(
   if (tree.length < 2) return [];
   const names = branchNames(tree);
   return tree.map((session) => ({ session, name: names.get(session.id) ?? "" }));
+}
+
+/** The facts that link a chat to its forks. */
+type ChatLink = Pick<SessionRecord, "id" | "parentId">;
+
+/** A chat and each of its forks, the chat first. */
+export function chatTree<S extends ChatLink>(root: S, sessions: readonly S[]): S[] {
+  return [root, ...descendantsOf(root.id, sessions)];
+}
+
+function descendantsOf<S extends ChatLink>(sessionId: string, sessions: readonly S[]): S[] {
+  const children = sessions.filter((session) => session.parentId === sessionId);
+  return children.flatMap((child) => [child, ...descendantsOf(child.id, sessions)]);
+}
+
+/** The first chat of a fork's line, found through the parents that the list still has. */
+export function rootIdOf(chat: ChatLink, sessions: readonly ChatLink[]): string {
+  let current = chat;
+  const seen = new Set<string>();
+  while (current.parentId !== null && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parent = sessions.find((candidate) => candidate.id === current.parentId);
+    if (parent === undefined) break;
+    current = parent;
+  }
+  return current.id;
+}
+
+/** The chats that start a tree: no parent, newest first. */
+export function rootChats<S extends ChatLink & Pick<SessionRecord, "lastTurnAt" | "createdAt">>(
+  sessions: readonly S[],
+): S[] {
+  return sessions
+    .filter((session) => session.parentId === null)
+    .sort((first, second) =>
+      (second.lastTurnAt ?? second.createdAt).localeCompare(first.lastTurnAt ?? first.createdAt),
+    );
+}
+
+/** A chat that can get a share from the Android share menu, and the branch that gets it (#1391). */
+export interface ShareChoice<S> {
+  readonly chat: S;
+  /** The branch that the chat shows when it opens: its box gets the share. */
+  readonly branchId: string;
+}
+
+/**
+ * The chats of the share chooser (#1391): the chats of the Chats list, the newest first, that match the search. A
+ * share goes to the box of the branch that the chat shows when it opens, because each branch has its own box.
+ */
+export function shareChoices<
+  S extends ChatLink & Pick<SessionRecord, "mode" | "archived" | "title" | "lastTurnAt" | "createdAt">,
+>(sessions: readonly S[], query: string): ShareChoice<S>[] {
+  return rootChats(sessions.filter((session) => session.mode === "assistant"))
+    .filter((chat) => !chat.archived && matchesSearch(chat.title, query))
+    .map((chat) => ({ chat, branchId: firstShownBranch([chat, ...chatTree(chat, sessions).slice(1)]).id }));
+}
+
+/** The time that a list sorts and groups a chat by: its last turn, or its start. */
+export function chatActivity(chat: Pick<SessionRecord, "lastTurnAt" | "createdAt">): Date {
+  return new Date(chat.lastTurnAt ?? chat.createdAt);
 }

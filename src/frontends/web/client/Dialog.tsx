@@ -45,9 +45,12 @@ export function Dialog({
 }): ReactElement {
   const close = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  // A ref, so a change of `closeDisabled` does not reopen the Escape listener or its focus.
+  // Refs, so a change of `closeDisabled` or a new `onClose` does not reopen the Escape listener or its focus. A parent
+  // that renders again at each live event gives a new `onClose`, and the focus must not leave a field in the dialog.
   const disabled = useRef(closeDisabled);
   disabled.current = closeDisabled;
+  const closing = useRef(onClose);
+  closing.current = onClose;
   useBackLayer(back, () => {
     if (!closeDisabled) onClose();
   });
@@ -62,11 +65,11 @@ export function Dialog({
       if (dialogs[dialogs.length - 1] !== box.current) return;
       // The schedule forms listen on the window, after the document: they must not close too.
       event.stopPropagation();
-      if (!disabled.current) onClose();
+      if (!disabled.current) closing.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
   return (
     <div
       ref={exitFade}

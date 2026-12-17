@@ -126,7 +126,7 @@ function headerName(name) {
 
 /**
  * The share target of the manifest (#1300). The worker keeps the shared text and files in a cache, so the post never
- * reaches the core. Then it opens the page, which takes them into the box of a new chat.
+ * reaches the core. Then it opens the page, which asks where they go: a new chat or a chat that exists (#1391).
  * A worker answers this post, so the strict login cookie needs no change.
  */
 async function keepShare(request) {

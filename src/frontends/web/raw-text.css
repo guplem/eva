@@ -238,6 +238,8 @@
   border-radius: 0;
   background: transparent;
   pointer-events: none;
+  /* A bold or an italic that the browser makes up can be wider than the text of the textarea. */
+  font-synthesis: none;
 }
 
 .raw-editor-layer .raw-code-span {

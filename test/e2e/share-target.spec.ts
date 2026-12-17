@@ -27,11 +27,8 @@ test.afterEach(async ({ page }) => {
 const sharedText = "Example\nLook at this\nhttps://example.com/a";
 
 /** The unsent text of a new chat that Eva keeps. Every device and every test of the demo server shares it. */
-async function storedNewChatText(page: Page): Promise<string> {
-  const stored = (await (await page.request.get("/api/unsent-texts")).json()) as {
-    texts: Record<string, { text: string }>;
-  };
-  return stored.texts["new-chat"]?.text ?? "";
+function storedNewChatText(page: Page): Promise<string> {
+  return storedText(page, "new-chat");
 }
 
 /** Empties the box of a new chat, and waits until Eva keeps the empty text. */
@@ -175,7 +172,14 @@ test("a share to a chat that exists fills that chat's box, and sends nothing (#1
   await share(page);
 
   const sheet = page.getByRole("dialog", { name: "Share with Eva" });
-  await sheet.getByRole("searchbox", { name: "Search chats" }).fill("walnut");
+  const search = sheet.getByRole("searchbox", { name: "Search chats" });
+  await search.fill("acorn");
+  // A turn in another chat makes the page draw again, and the sheet lists that chat. The search keeps the focus, so
+  // a phone keyboard stays up.
+  await answeredMessage(page, await makeChat(page, "Busy acorn chat"), "count the acorn caps");
+  await expect(sheet.getByRole("button", { name: /Busy acorn chat/ })).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.fill("walnut");
   await sheet.getByRole("button", { name: "Walnut grove plan" }).click();
 
   await expect(sheet).toHaveCount(0);

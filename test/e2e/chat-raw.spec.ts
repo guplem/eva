@@ -140,6 +140,42 @@ test("the layer of the message box keeps the size and the scroll of the text", a
   await box.fill("");
 });
 
+/** True when the middle of `target` shows `target` itself, or a part of it, and no other layer over it. */
+async function isOnTop(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit !== null && element.contains(hit);
+  });
+}
+
+test("the menus of the message box show over its coloured text", async ({ page }) => {
+  await logIn(page);
+  await newChat(page);
+  const box = messageBox(page);
+  // Many lines, so the coloured layer lies under the place of each menu.
+  const lines = Array.from({ length: 12 }, (_, index) => `**Line** ${String(index + 1)} of the draft`).join("\n");
+  await box.fill(`${lines}\n`);
+  await box.pressSequentially("@exam");
+  const mentions = page.getByRole("listbox", { name: "Mention a project or a file" });
+  const option = mentions.getByRole("option", { name: /Example app/ });
+  await expect(option).toBeVisible();
+  expect(await isOnTop(option)).toBe(true);
+  await box.press("Escape");
+
+  // The plus button on a phone, or the chip of the engine on a computer.
+  await page.locator(".composer .chip-picker > button").first().click();
+  const menu = page.locator(".composer .chip-menu");
+  await expect(menu).toBeVisible();
+  const buttons = menu.getByRole("button");
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    if (await button.isVisible()) expect(await isOnTop(button)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await box.fill("");
+});
+
 test("an @ mention and a send still work in the coloured message box", async ({ page }) => {
   await logIn(page);
   await newChat(page);

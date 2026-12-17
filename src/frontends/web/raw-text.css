@@ -199,10 +199,12 @@
  * the textarea that moves a glyph onto the layer. So no rule of the layer may change the width of a glyph:
  * no padding, no border, no other size, and bold or italic only in a face with the same widths.
  */
+/* Its own stacking context keeps the layer under a sticky bar or a menu of the page, which have a z-index too. */
 .raw-editor {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
+  isolation: isolate;
 }
 
 .raw-editor > * {

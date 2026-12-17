@@ -10876,6 +10876,43 @@ test("Files: Edit shows the coloured source of a note while the person types (#1
   await expect(file.getByRole("heading", { name: "Field guide" })).toBeVisible();
 });
 
+/** True when the middle of `target` shows `target` itself, or a part of it, and no other layer over it. */
+async function isOnTop(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit !== null && element.contains(hit);
+  });
+}
+
+test("Files: the bar of the editor and its menu stay over the coloured text (#1393)", async ({ page }) => {
+  await logIn(page);
+  // A low window makes the pane scroll, so the text passes under the bar.
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 420 });
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  await file.getByRole("button", { name: "Edit" }).click();
+  await expect(file.locator(".raw-editor-layer .raw-heading").first()).toBeVisible();
+  await file.getByRole("button", { name: "More actions" }).click();
+  const items = page.getByRole("menu", { name: "File actions" }).getByRole("menuitem");
+  await expect(items.first()).toBeVisible();
+  // The menu scrolls in a low window: bring each item into its view first.
+  for (const item of await items.all()) {
+    await item.scrollIntoViewIfNeeded();
+    expect(await isOnTop(item)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+
+  const cancel = file.getByRole("button", { name: "Cancel" });
+  // The text box scrolls, and its coloured layer follows it.
+  const scrolled = await file.locator("textarea.raw-editor-input").evaluate((element) => {
+    element.scrollTop = 120;
+    return element.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  expect(await isOnTop(cancel)).toBe(true);
+});
+
 test("Files: a code file shows its colours in the raw view and in the editor, with no other view (#1393)", async ({
   page,
 }) => {

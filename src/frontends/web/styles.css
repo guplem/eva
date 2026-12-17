@@ -251,6 +251,7 @@
   --sheet-shadow: 0 -10px 40px oklch(0.1 0.03 var(--h) / 0.25);
   --radius-rail: 18px;
   --radius-input: 14px;
+  --radius-inline-code: 4px;
 
   --font: "Quicksand", "Nunito", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;

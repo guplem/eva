@@ -751,7 +751,7 @@
 /* A message in its Markdown source (#1393). The mono font has the size of code in an answer, and long lines break. */
 .message-raw {
   margin: 0;
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   line-height: 1.6;
 }
 
@@ -791,7 +791,7 @@ button.ghost.raw-toggle[aria-pressed="true"] {
   right: 100%;
   bottom: 0;
   margin-right: var(--space-1);
-  padding: var(--space-1) 6px;
+  padding: var(--space-1) var(--space-2);
   white-space: normal;
 }
 

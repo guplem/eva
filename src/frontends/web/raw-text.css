@@ -96,7 +96,7 @@
 }
 
 .raw-code-span {
-  border-radius: 4px;
+  border-radius: var(--radius-inline-code);
 }
 
 /* The fill of a block reaches into the padding of the view. The margin and the padding cancel, so no text moves. */
@@ -109,14 +109,14 @@
 
 .raw-fence:has(+ :is(.raw-code, .raw-fence)),
 .raw-front-matter:first-child {
-  border-start-start-radius: 8px;
-  border-start-end-radius: 8px;
+  border-start-start-radius: var(--radius-input);
+  border-start-end-radius: var(--radius-input);
 }
 
 :is(.raw-code, .raw-fence) + .raw-fence,
 .raw-front-matter:not(:has(+ .raw-front-matter)) {
-  border-end-start-radius: 8px;
-  border-end-end-radius: 8px;
+  border-end-start-radius: var(--radius-input);
+  border-end-end-radius: var(--radius-input);
 }
 
 /* --muted is too light on the fill of a block. The marks there take the dim colour of a comment. */
@@ -177,7 +177,7 @@
   position: relative;
   display: inline;
   margin: 0;
-  padding: 0 0.35em;
+  padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--chip);

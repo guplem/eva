@@ -137,6 +137,7 @@ The seed is an appearance setting, as the theme is. Store it per browser with th
 | Bottom sheets                               | 30 px at the top                     |
 | Nav rail buttons                            | 18 px                                |
 | Step lines, code blocks, inputs             | 14 px                                |
+| Code in a line of text                      | 4 px                                 |
 
 Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 14 and 18 px. Eva has one density: the small one. Page padding is 28 px on a computer and 14 px on a phone.
 

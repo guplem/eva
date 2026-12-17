@@ -35,6 +35,8 @@ export interface RawLine {
   readonly tokens: readonly RawToken[];
   /** The level of a heading, from 1 to 6. */
   readonly level?: number;
+  /** True for a line of a fenced block inside a quote: the line starts with the marks of the quote. */
+  readonly quoted?: boolean;
 }
 
 interface SourceLine {
@@ -57,7 +59,8 @@ export function markdownLines(text: string): RawLine[] {
   let inComment = false;
   while (index < lines.length) {
     const line = lines[index] ?? { body: "", ending: "" };
-    const fence = inComment ? null : fenceOf(line.body);
+    const quoted = inComment ? "" : (quotePattern.exec(line.body)?.[0] ?? "");
+    const fence = inComment ? null : fenceOf(line.body.slice(quoted.length));
     if (fence === null) {
       const parsed = blockLine(line, inComment);
       inComment = parsed.inComment;
@@ -65,21 +68,56 @@ export function markdownLines(text: string): RawLine[] {
       index += 1;
       continue;
     }
-    result.push({ kind: "fence", tokens: [...fence.tokens, plain(line.ending)].filter(filled) });
-    index += 1;
-    const body: SourceLine[] = [];
-    while (index < lines.length && !closesFence(lines[index]?.body ?? "", fence.run)) {
-      body.push(lines[index] ?? { body: "", ending: "" });
-      index += 1;
-    }
-    result.push(...codeLines("code", body, languageTokens(fence.language, joinLines(body))));
-    const closing = lines[index];
-    if (closing !== undefined) {
-      result.push(markerLine("fence", closing));
-      index += 1;
-    }
+    index = fencedBlock(lines, index, quoted, fence, result);
   }
   return result;
+}
+
+/**
+ * A fenced block from its opening line, as in the formatted view. A block inside a quote keeps the marks of the
+ * quote on each line, and a line that leaves the quote ends the block. Gives the next line.
+ */
+function fencedBlock(
+  lines: readonly SourceLine[],
+  start: number,
+  quoted: string,
+  fence: Fence,
+  result: RawLine[],
+): number {
+  const extra = quoted === "" ? {} : { quoted: true };
+  const opening = lines[start] ?? { body: "", ending: "" };
+  result.push({
+    kind: "fence",
+    tokens: [marker(quoted), ...fence.tokens, plain(opening.ending)].filter(filled),
+    ...extra,
+  });
+  const prefixes: string[] = [];
+  const body: SourceLine[] = [];
+  let index = start + 1;
+  let closing: SourceLine | undefined;
+  for (; index < lines.length; index += 1) {
+    const line = lines[index] ?? { body: "", ending: "" };
+    const prefix = quoted === "" ? "" : (quotePattern.exec(line.body)?.[0] ?? null);
+    if (prefix === null) break;
+    const inner = { body: line.body.slice(prefix.length), ending: line.ending };
+    if (closesFence(inner.body, fence.run)) {
+      closing = inner;
+      prefixes.push(prefix);
+      index += 1;
+      break;
+    }
+    prefixes.push(prefix);
+    body.push(inner);
+  }
+  const code = codeLines("code", body, languageTokens(fence.language, joinLines(body)));
+  code.forEach((line, at) => {
+    result.push({ ...line, tokens: [marker(prefixes[at] ?? ""), ...line.tokens].filter(filled), ...extra });
+  });
+  if (closing !== undefined) {
+    const line = markerLine("fence", closing);
+    result.push({ ...line, tokens: [marker(prefixes.at(-1) ?? ""), ...line.tokens].filter(filled), ...extra });
+  }
+  return index;
 }
 
 /** A line ends at `\r\n`, `\n` or a lone `\r`, as a text box shows it. */

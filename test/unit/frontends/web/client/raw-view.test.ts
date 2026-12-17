@@ -26,6 +26,8 @@ describe("the classes of the pretty raw view (#1393)", () => {
   test("a line gets the class of its kind", () => {
     expect(rawLineClass({ kind: "plain", tokens: [] })).toBe("raw-line");
     expect(rawLineClass({ kind: "front-matter", tokens: [] })).toBe("raw-line raw-front-matter");
+    // A fenced block inside a quote keeps the bar of the quote.
+    expect(rawLineClass({ kind: "code", tokens: [], quoted: true })).toBe("raw-line raw-code raw-in-quote");
   });
 });
 

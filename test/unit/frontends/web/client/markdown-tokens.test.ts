@@ -328,6 +328,30 @@ describe("markdownLines: the pretty raw view of Markdown (#1393)", () => {
     expect(marked([lineOf("*a **b* c**")])).toEqual(["marker:**", "plain+strong:b* c", "marker:**"]);
   });
 
+  test("a fenced block inside a quote colours its code inside the quote", () => {
+    const lines = markdownLines('> ```js\n> let a = "x";\n> ```\n> after');
+    expect(lines.map((line) => [line.kind, line.quoted === true])).toEqual([
+      ["fence", true],
+      ["code", true],
+      ["fence", true],
+      ["quote", false],
+    ]);
+    expect(marked(lines.slice(0, 3))).toEqual([
+      "marker:> ",
+      "marker:```",
+      "marker:js",
+      "marker:> ",
+      "keyword:let",
+      'string:"x"',
+      "marker:> ",
+      "marker:```",
+    ]);
+    // A line that leaves the quote ends the block.
+    const left = markdownLines("> ```\n> code\nplain *a*");
+    expect(left.map((line) => line.kind)).toEqual(["fence", "code", "plain"]);
+    expect(marked(left.slice(2))).toEqual(["marker:*", "plain+emphasis:a", "marker:*"]);
+  });
+
   test("the time grows with the size of the text, not with its square", () => {
     const hostile = [
       "**a ".repeat(40_000),

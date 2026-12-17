@@ -35,7 +35,12 @@ export function rawTokenClass(token: RawToken): string | undefined {
 }
 
 export function rawLineClass(line: RawLine): string {
-  return line.kind === "plain" ? "raw-line" : `raw-line raw-${line.kind}`;
+  const names = [
+    "raw-line",
+    line.kind === "plain" ? "" : `raw-${line.kind}`,
+    line.quoted === true ? "raw-in-quote" : "",
+  ];
+  return names.filter((name) => name !== "").join(" ");
 }
 
 /** The computed properties of the textarea that the layer takes, by their CSS names. */

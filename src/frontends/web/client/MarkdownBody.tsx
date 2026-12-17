@@ -82,6 +82,7 @@ export function MarkdownBody({
   className,
   copy = true,
   live = false,
+  hidden = false,
 }: {
   /** HTML from `toWebHtml`, which escapes all text and adds only its own tags, so it is safe. */
   readonly html: string;
@@ -93,6 +94,11 @@ export function MarkdownBody({
    * it opens: a link keeps the browser's menu until the answer ends.
    */
   readonly live?: boolean;
+  /**
+   * True while the message shows its raw text in place of this one (#1393). The body stays on the page, so read aloud
+   * still reads and marks its words.
+   */
+  readonly hidden?: boolean;
 }): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   const [bars, setBars] = useState<readonly CodeBar[]>([]);
@@ -137,6 +143,7 @@ export function MarkdownBody({
       <div
         ref={body}
         className={className}
+        hidden={hidden}
         dangerouslySetInnerHTML={{ __html: html }}
         {...(live ? {} : linkMenu.props)}
       />

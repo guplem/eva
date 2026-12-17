@@ -1,0 +1,318 @@
+/*
+ * The pretty raw view (#1393): source text with the colours of its syntax, in the look of the Sublime Text
+ * package MarkdownEditing. The Files page and the chat both draw it (RawText.tsx, RawEditor.tsx).
+ */
+
+/* Each kind of code has its own hue, and a style or a weight marks some kinds too. */
+.code-comment {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.code-keyword {
+  color: var(--syntax-keyword);
+  font-weight: 600;
+}
+
+.code-tag {
+  color: var(--syntax-tag);
+  font-weight: 600;
+}
+
+.code-number {
+  color: var(--syntax-number);
+}
+
+.code-string {
+  color: var(--syntax-string);
+}
+
+.code-key {
+  color: var(--syntax-key);
+  font-weight: 600;
+}
+
+/*
+ * The fill of code lies under the text of the editor too, where it must let the caret and the selection show
+ * through. So it is a thin wash of the ink, which suits both themes.
+ */
+.raw-text {
+  --raw-code-fill: color-mix(in oklch, var(--ink) 6%, transparent);
+  font-family: var(--mono);
+  tab-size: 4;
+}
+
+.raw-text.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The view sets the font. Without this, the code font of every `code` would reach the editor of the chat. */
+.raw-text > code,
+.raw-editor-layer > code {
+  font: inherit;
+}
+
+/* Without wrap, the lines take the width of the longest one, so the fill of a code block reaches its end. */
+.raw-text:not(.wrap, .raw-editor-layer) > code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Each line is a block, so a code block and a quote fill the width. Its own line break ends it. */
+.raw-line {
+  display: block;
+}
+
+.raw-marker,
+.raw-list-marker,
+.raw-link-address,
+.raw-link-label,
+.raw-rule,
+.raw-reference,
+.raw-quote {
+  color: var(--muted);
+}
+
+.raw-heading,
+.raw-strong {
+  font-weight: 600;
+}
+
+.raw-emphasis {
+  font-style: italic;
+}
+
+.raw-strike {
+  text-decoration: line-through;
+}
+
+.raw-code-span,
+.raw-code,
+.raw-fence,
+.raw-front-matter {
+  background: var(--raw-code-fill);
+}
+
+.raw-code-span {
+  border-radius: var(--radius-inline-code);
+}
+
+/* The fill of a block reaches into the padding of the view. The margin and the padding cancel, so no text moves. */
+.raw-code,
+.raw-fence,
+.raw-front-matter {
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+.raw-fence:has(+ :is(.raw-code, .raw-fence)),
+.raw-front-matter:first-child {
+  border-start-start-radius: var(--radius-input);
+  border-start-end-radius: var(--radius-input);
+}
+
+:is(.raw-code, .raw-fence) + .raw-fence,
+.raw-front-matter:not(:has(+ .raw-front-matter)) {
+  border-end-start-radius: var(--radius-input);
+  border-end-end-radius: var(--radius-input);
+}
+
+/* --muted is too light on the fill of a block. The marks there take the dim colour of a comment. */
+:is(.raw-code, .raw-fence, .raw-front-matter) .raw-marker {
+  color: var(--syntax-comment);
+}
+
+/* The read-only view leaves a small gap after the front matter. The editor moves no line, so it has none. */
+.raw-text:not(.raw-editor-layer) .raw-front-matter:not(:has(+ .raw-front-matter)) {
+  margin-bottom: var(--space-2);
+}
+
+.raw-link-text,
+.raw-url {
+  color: var(--accent-ink);
+}
+
+.raw-url {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+}
+
+.raw-reference .raw-url {
+  color: var(--muted);
+}
+
+/* The bar of a quote sits in the padding of the view, so it moves no text. Square ends join the bars of its lines. */
+.raw-quote,
+.raw-in-quote {
+  position: relative;
+}
+
+.raw-quote::before,
+.raw-in-quote::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--space-2));
+  width: 3px;
+  background: color-mix(in oklch, var(--accent) 70%, var(--muted));
+}
+
+/* A fenced block inside a quote: its fill starts at the bar, so its corners there are square. */
+.raw-in-quote {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.raw-in-quote::before {
+  left: 0;
+}
+
+/* A folded link address: a small chip with "…" that shows the address on a tap. */
+.raw-fold {
+  --fold-target: calc(var(--touch-target) + var(--space-1));
+  position: relative;
+  display: inline;
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  /* The hidden source beside it is the text that a copy takes. */
+  user-select: none;
+}
+
+/*
+ * An invisible area gives a finger a target of 40 px, and moves no text. It reaches 10 px into the line above and
+ * the line below, which hold only text. An open address is target enough.
+ */
+@media (pointer: coarse) {
+  .raw-fold::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--fold-target));
+    height: var(--fold-target);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* An open address is plain dim text, which a person can select and copy. A tap folds it again. */
+.raw-fold-open {
+  cursor: pointer;
+}
+
+.raw-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.raw-fold-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
+/*
+ * The editor: a textarea with clear text over a layer that draws the same text in colour. Both share one grid
+ * cell, so the layer takes the size of the textarea, whatever sets it. RawEditor.tsx copies each property of
+ * the textarea that moves a glyph onto the layer. So no rule of the layer may change the width of a glyph:
+ * no padding, no border, no other size, and bold or italic only in a face with the same widths.
+ */
+/* Its own stacking context keeps the layer under a sticky bar or a menu of the page, which have a z-index too. */
+.raw-editor {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  isolation: isolate;
+}
+
+.raw-editor > * {
+  grid-area: 1 / 1;
+}
+
+.raw-editor-input {
+  -webkit-text-fill-color: transparent;
+}
+
+.raw-editor-input::placeholder {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* The text of a selection shows in the layer, through the highlight. */
+.raw-editor-input::selection {
+  background: color-mix(in oklch, var(--accent) 30%, transparent);
+}
+
+/* The ink comes from the theme here: a colour copied from the textarea would keep the old theme after a switch. */
+.raw-editor-layer {
+  position: relative;
+  z-index: 1;
+  color: var(--ink);
+  box-sizing: border-box;
+  /* The layer counts for no size, so the textarea alone sets the size of the cell. */
+  contain: size;
+  overflow: hidden;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+  /* A bold or an italic that the browser makes up can be wider than the text of the textarea. */
+  font-synthesis: none;
+}
+
+.raw-editor-layer .raw-code-span {
+  border-radius: 0;
+}
+
+/*
+ * A proportional font, such as the font of the chat, has no bold of the same widths. A stroke of the text's
+ * own colour makes it bold and keeps each glyph in place. An italic shows as a colour instead.
+ */
+.raw-proportional .raw-editor-layer :is(.raw-heading, .raw-strong, .code-keyword, .code-tag, .code-key) {
+  font-weight: inherit;
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
+.raw-proportional .raw-editor-layer :is(.raw-emphasis, .code-comment) {
+  font-style: inherit;
+}
+
+.raw-proportional .raw-editor-layer .raw-emphasis {
+  color: var(--soft-ink);
+}
+
+/* A large text gets its colours a moment after a key press. Meanwhile the textarea shows its own text. */
+.raw-editor.raw-stale .raw-editor-input {
+  -webkit-text-fill-color: currentColor;
+}
+
+.raw-editor.raw-stale .raw-editor-layer {
+  visibility: hidden;
+}
+
+/* Forced colours choose their own text colours, so the textarea shows its own text there. */
+@media (forced-colors: active) {
+  .raw-editor-input {
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .raw-editor-layer {
+    display: none;
+  }
+}

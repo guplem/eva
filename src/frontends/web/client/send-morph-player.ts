@@ -180,7 +180,11 @@ export function startSendMorph(shell: HTMLElement): SendMorph | null {
       surface.append(holder, face);
       inside.append(shade, surface);
       document.body.append(ghost);
-      if (field !== null) copy.querySelector("textarea")?.scrollTo({ top: field.scrollTop });
+      if (field !== null) {
+        copy.querySelector("textarea")?.scrollTo({ top: field.scrollTop });
+        // The coloured layer draws the text of the box (#1393), so it needs the same scroll.
+        copy.querySelector(".raw-editor-layer")?.scrollTo({ top: field.scrollTop });
+      }
 
       let hidden: HTMLElement | null = null;
       const hide = (bubble: HTMLElement | null): void => {

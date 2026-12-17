@@ -21,6 +21,18 @@ async function logIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
+/** Opens a new chat and sends a message, once the chat shows. A message typed before that can go to no chat. */
+async function sendInNewChat(page: Page, text: string): Promise<void> {
+  const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`/#/chat/${id}`);
+  await expect(page.getByRole("region", { name: /^Branch/ })).toBeVisible();
+  const composer = page.getByLabel("Message").first();
+  await composer.fill(text);
+  await composer.press("Control+Enter");
+  await expect(page.locator(".msg.me").first()).toBeVisible();
+}
+
 /**
  * Each visible element that reaches past the right edge of the screen, or of a box that scrolls.
  * A box that scrolls hides this from the width of the page, so the test looks at each element,
@@ -106,6 +118,31 @@ test("no page scrolls sideways on a narrow phone, also with long names", async (
   }
 });
 
+test("the bar of a note keeps the Formatted / Raw control and Edit on the screen of a narrow phone (#1393)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/Formats/field-guide.md");
+  const file = page.getByRole("region", { name: "File text" });
+  const bar = file.locator(".files-file-bar");
+  const views = file.getByRole("group", { name: "File view" });
+  await expectNoSideScroll(page, "the formatted note", views);
+  // The options keep their names for a screen reader, also when they show only an icon.
+  await expect(views.getByRole("button", { name: "Formatted" })).toBeVisible();
+  await views.getByRole("button", { name: "Raw" }).click();
+  await expectNoSideScroll(page, "the raw note", file.locator("pre.raw-text"));
+  // One row holds the whole bar, so the text starts high on the screen.
+  const row = await bar.evaluate((element) => {
+    const tops = [...element.querySelectorAll<HTMLElement>("button")]
+      .filter((button) => button.offsetParent !== null)
+      .map((button) => Math.round(button.getBoundingClientRect().top + button.getBoundingClientRect().height / 2));
+    return Math.max(...tops) - Math.min(...tops);
+  });
+  expect(row).toBeLessThanOrEqual(2);
+  await file.getByRole("button", { name: "Edit" }).click();
+  await expectNoSideScroll(page, "the editor", file.getByRole("textbox", { name: /^Text of / }));
+});
+
 /** Adds an element far below the screen, as a stray part of a page would, and tries to scroll the document to it. */
 async function scrollPastTheScreen(page: Page): Promise<{ scrolled: number; room: number }> {
   return page.evaluate(() => {
@@ -157,4 +194,123 @@ test("a chat and its details do not scroll sideways on a narrow phone", async ({
 
   await page.getByRole("heading", { level: 1 }).getByRole("button").click();
   await expectNoSideScroll(page, "the chat details", page.getByRole("dialog", { name: "This chat" }));
+});
+
+test.describe("with a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("the raw text of a message fits its bubble on a narrow phone, and a tap shows it (#1393)", async ({ page }) => {
+    await logIn(page);
+    await sendInNewChat(
+      page,
+      "show me the tour of marks with https://example.com/an-address-with-no-break-point-at-all",
+    );
+    const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
+    await answer.getByRole("button", { name: "Raw text" }).tap();
+    const sent = page.locator(".msg.me").filter({ hasText: "tour of marks" }).first();
+    await sent.getByRole("button", { name: "Raw text" }).tap();
+    for (const bubble of [answer, sent.locator(".message.user")]) {
+      const raw = bubble.locator("pre.raw-text");
+      await expect(raw).toBeVisible();
+      // A pre may scroll sideways on purpose. This one breaks each long line, so each line stays in the bubble.
+      const past = await raw.evaluate((element) => {
+        const edge = element.closest(".message")?.getBoundingClientRect().right ?? 0;
+        const lines = [...element.querySelectorAll(".raw-line, .raw-line > *")];
+        return lines.filter((line) => line.getBoundingClientRect().right > edge + 1).map((line) => line.textContent);
+      });
+      expect(past).toEqual([]);
+    }
+    expect(await pastTheEdge(page)).toEqual([]);
+  });
+
+  test("a tap shows a link address of the raw view and a second tap folds it; the chip is a large target (#1393)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await page.goto("/#/files/Notes/Formats/field-guide.md");
+    const file = page.getByRole("region", { name: "File text" });
+    await file.getByRole("group", { name: "File view" }).getByRole("button", { name: "Raw" }).tap();
+    const raw = file.locator("pre.raw-text");
+    const fold = raw.locator(".raw-fold").first();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    // The chip takes a tap up to 20 px above and below its middle, and no tap further away.
+    const box = await fold.boundingBox();
+    const middle = { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
+    const hits = await page.evaluate(
+      ({ x, y }) =>
+        [-21, -19, 19, 21].map((offset) => document.elementFromPoint(x, y + offset)?.closest(".raw-fold") !== null),
+      middle,
+    );
+    expect(hits).toEqual([false, true, true, false]);
+    // The target moves no text: the chip keeps the height of its line.
+    const lineHeight = await raw.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+    expect(box?.height ?? 0).toBeLessThanOrEqual(lineHeight + 1);
+
+    await fold.tap();
+    const address = raw.locator(".raw-fold-open");
+    await expect(address).toHaveText("https://example.com/weather/forecast-for-the-garden");
+    await address.tap();
+    await expect(address).toHaveCount(0);
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(fold).toHaveText("…");
+  });
+
+  test("the Raw text switches take a tap of 40 px, show no tooltip, and keep the row of actions (#1393)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    await sendInNewChat(page, "show me the tour of marks");
+    const toggle = page.locator(".answer-actions").getByRole("button", { name: "Raw text" }).first();
+    await expect(toggle).toBeVisible();
+    const actions = toggle.locator("xpath=..");
+    // The bubble grows to its size first, and cuts its content while it grows.
+    await expect
+      .poll(() => toggle.evaluate((element) => element.closest(".message")?.getAnimations().length ?? 0))
+      .toBe(0);
+    // The actions keep one row: the target of the switch adds no width.
+    const rows = await actions.evaluate((element) => {
+      const middles = [...element.querySelectorAll("button")].map((button) => {
+        const box = button.getBoundingClientRect();
+        return Math.round(box.top + box.height / 2);
+      });
+      return new Set(middles).size;
+    });
+    expect(rows).toBe(1);
+    // A square of 40 px from the lower left corner of the switch takes the tap. The button at its left keeps its own.
+    const square = await toggle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const corners = [
+        [box.left, box.bottom - 39.5],
+        [box.left + 38.5, box.bottom - 39.5],
+        [box.left, box.bottom - 0.5],
+        [box.left + 38.5, box.bottom - 0.5],
+      ];
+      const before = element.previousElementSibling?.getBoundingClientRect();
+      return {
+        corners: corners.map(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest(".raw-toggle") === element),
+        neighbour:
+          before === undefined
+            ? true
+            : document.elementFromPoint(before.right - 1, before.top + before.height / 2)?.closest(".raw-toggle") ===
+              null,
+      };
+    });
+    expect(square).toEqual({ corners: [true, true, true, true], neighbour: true });
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // A tap shows no tooltip: it would cover the bubble on a phone.
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    const sent = page.locator(".msg.me").filter({ hasText: "tour of marks" }).first().getByRole("button", {
+      name: "Raw text",
+    });
+    const own = await sent.boundingBox();
+    expect(own?.width ?? 0).toBeGreaterThanOrEqual(40);
+    expect(own?.height ?? 0).toBeGreaterThanOrEqual(40);
+    await sent.tap();
+    await expect(sent).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  });
 });

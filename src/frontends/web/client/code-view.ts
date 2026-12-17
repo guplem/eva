@@ -167,9 +167,40 @@ function grammarNameOf(path: string): string {
   return format === "xml" ? "markup" : "json";
 }
 
+/** The common names of a fenced block's language that are no file extension (#1393). */
+const extensionOfLanguage: Readonly<Record<string, string>> = {
+  javascript: "js",
+  typescript: "ts",
+  python: "py",
+  ruby: "rb",
+  shell: "sh",
+  console: "sh",
+  powershell: "ps1",
+  pwsh: "ps1",
+  csharp: "cs",
+  "c#": "cs",
+  "c++": "cpp",
+  golang: "go",
+  kotlin: "kt",
+  rust: "rs",
+  xhtml: "html",
+};
+
 /** The text of the file in tokens. Joined again, they give back the whole text. */
 export function codeTokens(path: string, text: string): CodeToken[] {
-  const grammar = grammars[grammarNameOf(path)];
+  return grammarTokens(grammarNameOf(path), text);
+}
+
+/** The code of a fenced Markdown block in tokens, by the language word after its fence, such as `java`. */
+export function languageTokens(language: string, text: string): CodeToken[] {
+  // The word comes from the text, so a word such as "constructor" must not find a field of Object.
+  const name = language.toLowerCase();
+  const extension = Object.hasOwn(extensionOfLanguage, name) ? (extensionOfLanguage[name] ?? name) : name;
+  return grammarTokens(Object.hasOwn(grammarOfExtension, extension) ? (grammarOfExtension[extension] ?? "") : "", text);
+}
+
+function grammarTokens(name: string, text: string): CodeToken[] {
+  const grammar = grammars[name];
   if (grammar === undefined || text.length > maxColouredLength) return [{ kind: "plain", text }];
   const tokens: CodeToken[] = [];
   const push = (kind: TokenKind, part: string): void => {

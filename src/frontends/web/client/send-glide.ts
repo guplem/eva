@@ -24,6 +24,27 @@ export function isFollowing(box: Element): boolean {
   return following.get(box) ?? true;
 }
 
+/** The views whose next scroll event comes from a scroll of Eva that keeps a place. */
+const keptPlaces = new WeakSet<Element>();
+
+/**
+ * Scrolls `box` by `top` px to keep a part at its place on the screen, such as a switch that changed the height of the
+ * text above it. This scroll says nothing about the person: a view near its end must not start to follow its newest
+ * message because of it, or the next snap moves the part away.
+ * `scrollBefore` is the scroll of the view before the change. Shorter content makes the browser move the view by
+ * itself, and that move is no scroll of the person either.
+ */
+export function scrollToKeepPlace(box: Element, top: number, scrollBefore: number): void {
+  box.scrollBy({ top, behavior: "instant" });
+  // A view that did not move sends no event, so the mark would wait for a scroll of the person.
+  if (box.scrollTop !== scrollBefore) keptPlaces.add(box);
+}
+
+/** True, one time, for the scroll event of `scrollToKeepPlace`. The follow of the view stays as it was. */
+export function takeKeptPlace(box: Element): boolean {
+  return keptPlaces.delete(box);
+}
+
 /** True while a glide owns the scroll of `box`. The chat must not snap to its end then: the glide gets there. */
 export function isGliding(box: Element): boolean {
   return running.has(box);

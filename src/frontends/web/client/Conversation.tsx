@@ -32,9 +32,9 @@ import { BranchMapColumn, BranchSwitcher, pickRow, useBranchStates, type ShownBr
 import { endedProjectWork, tasksOfTurn, tasksStillRun } from "./chat-details.ts";
 import { Composer, storedChoices, unsentTexts } from "./Composer.tsx";
 import { FullChatNotice } from "./FullChatNotice.tsx";
-import { isGliding, markFollowing } from "./send-glide.ts";
+import { isGliding, markFollowing, scrollToKeepPlace, takeKeptPlace } from "./send-glide.ts";
 import { answerKey, noteShown, sentKey, takeShown } from "./shown-messages.ts";
-import { type MorphHandoff, useBubbleMorph } from "./bubble-morph-player.ts";
+import { type MorphHandoff, skipNextMorph, useBubbleMorph } from "./bubble-morph-player.ts";
 import {
   answerFiles,
   sentFiles,
@@ -72,6 +72,7 @@ import { answerPages } from "./page-frames.ts";
 import { useShowError } from "./error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { MarkdownBody } from "./MarkdownBody.tsx";
+import { RawText } from "./RawText.tsx";
 import { ReadAloudBar, ReadAloudButton } from "./ReadAloud.tsx";
 import { loadReadAloudSettings } from "./read-aloud-settings.ts";
 import { stepsWithDraft, type LiveState } from "./live-state.ts";
@@ -202,11 +203,14 @@ export function Conversation({
       ref={scroller}
       onScroll={(event) => {
         const element = event.currentTarget;
-        isAtBottom.current = followsBottom(isAtBottom.current, lastScroll.current, {
-          top: element.scrollTop,
-          height: element.scrollHeight,
-          visible: element.clientHeight,
-        });
+        // A scroll that keeps a switch at its place is Eva's, so it tells nothing about where the person reads.
+        if (!takeKeptPlace(element)) {
+          isAtBottom.current = followsBottom(isAtBottom.current, lastScroll.current, {
+            top: element.scrollTop,
+            height: element.scrollHeight,
+            visible: element.clientHeight,
+          });
+        }
         lastScroll.current = { top: element.scrollTop, height: element.scrollHeight };
         markFollowing(element, isAtBottom.current);
       }}
@@ -664,17 +668,92 @@ export function UserMessage({
   }, [waits, text]);
   // The note of each sent file tells the agent where it is. The person sees the file itself (#1302).
   const shown = useMemo(() => sentFiles(text), [text]);
+  const [raw, setRaw] = useState(false);
   return (
     <div className={`msg me${delivery === null ? "" : ` ${delivery.state}`}`} data-turn={turnKey}>
       <div className={`message user${settled ? " settled" : ""}`}>
         <div className="who">{senderName(fromEva)}</div>
-        {shown.text}
+        {raw ? <RawText path="message.md" text={shown.text} wrap className="message-raw" /> : shown.text}
         <FileChips files={shown.files} />
+        {/* After the text, so a screen reader reads the message first. A bubble that waits for its stored copy has no
+            switch: the copy takes its place, as a live answer gets its actions only once it is stored. */}
+        {!waits && shown.text !== "" && (
+          <RawToggle raw={raw} onToggle={() => setRaw((on) => !on)} className="user-raw-toggle" />
+        )}
       </div>
       {delivery !== null && <DeliveryLine delivery={delivery} />}
     </div>
   );
 }
+
+/**
+ * The switch of a message between its formatted text and its Markdown source in colour (#1393). Only an icon, as Read
+ * aloud, so the actions of an answer keep one row. The state lives in the page only: each load shows the formatted text.
+ * The text above the switch changes its height at once, with no morph, and the chat scrolls by the same amount. So the
+ * switch stays under the finger. A chat that follows its newest message snaps to its bottom, which keeps it there too.
+ */
+function RawToggle({
+  raw,
+  onToggle,
+  className,
+}: {
+  readonly raw: boolean;
+  readonly onToggle: () => void;
+  readonly className?: string;
+}): ReactElement {
+  const button = useRef<HTMLButtonElement>(null);
+  const placeBefore = useRef<{ readonly top: number; readonly scroll: number } | null>(null);
+  useEffect(loadRawFaces, []);
+  useLayoutEffect(() => {
+    const element = button.current;
+    const before = placeBefore.current;
+    placeBefore.current = null;
+    if (element === null || before === null) return;
+    const moved = element.getBoundingClientRect().top - before.top;
+    const view = element.closest(".branches");
+    if (view !== null) scrollToKeepPlace(view, moved, before.scroll);
+  }, [raw]);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className={className === undefined ? "ghost raw-toggle" : `ghost raw-toggle ${className}`}
+      aria-label="Raw text"
+      aria-pressed={raw}
+      data-tooltip={raw ? formattedHint : rawHint}
+      onClick={() => {
+        const element = button.current;
+        const view = element?.closest(".branches");
+        placeBefore.current =
+          element === null || view === null || view === undefined
+            ? null
+            : { top: element.getBoundingClientRect().top, scroll: view.scrollTop };
+        const bubble = element?.closest(".message");
+        if (bubble !== null && bubble !== undefined) skipNextMorph(bubble);
+        onToggle();
+      }}
+    >
+      <Icon name="code" />
+    </button>
+  );
+}
+
+/**
+ * A browser reads a font face only when text first needs it. A face of the mono font that comes after the raw view
+ * shows gives its text new line breaks. That is a second change of the size of the bubble, which morphs and moves the
+ * switch away from the finger. So a message with a switch asks for the faces of the raw view at once. The browser
+ * reads each face one time.
+ */
+function loadRawFaces(): void {
+  for (const face of ["400", "600", "italic 500", "italic 600"]) {
+    // Without a face, the raw view shows in the next font of the list.
+    void document.fonts.load(`${face} 1em "IBM Plex Mono"`).catch(() => undefined);
+  }
+}
+
+// The first line of a tooltip shows in bold (see `Tooltip.tsx`).
+const rawHint = "Raw text\nShow the Markdown source of this message, with its marks in colour.";
+const formattedHint = "Formatted text\nShow this message formatted again.";
 
 /** The state line under an unsent message. The state shows with an icon and a word, not with colour alone. */
 function DeliveryLine({ delivery }: { readonly delivery: Delivery }): ReactElement {
@@ -836,6 +915,8 @@ function StoredAnswer({
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
   // It also grows from the last size of that answer, so its actions come in smoothly (#1331).
   const [morph] = useState<MorphHandoff>(() => (settled ? { takeFrom: answerKey(owner.id) } : {}));
+  // The answer shows its Markdown source in place of its formatted text (#1393).
+  const [raw, setRaw] = useState(false);
   // A closed chat takes no new turn, so it offers no way to start one.
   const { retry: canRetry, fork: canFork } = answerActions(owner, turn);
   // The step list folds the earlier messages of the turn. Read aloud reads them first when the scope is the whole turn.
@@ -853,6 +934,7 @@ function StoredAnswer({
         summary={activityOf(turn)}
         endedWork={endedWork}
         vaultLinks={owner.mode === "assistant"}
+        raw={raw}
         actions={
           <>
             <div className="answer-actions">
@@ -879,6 +961,7 @@ function StoredAnswer({
                   firstTurn={owner.turns[0] === turn}
                 />
               )}
+              {shown.body !== "" && <RawToggle raw={raw} onToggle={() => setRaw((on) => !on)} />}
               {/* Information, not an action on the message, so it stands apart at the right (#864). */}
               {turn.taskCount > 0 && (
                 <button className="ghost answer-tasks" onClick={onShowTasks}>
@@ -943,6 +1026,7 @@ function AnswerBody({
   failure = null,
   endedWork,
   vaultLinks = false,
+  raw = false,
 }: {
   readonly shown: ShownAnswer;
   readonly omitted: number;
@@ -960,6 +1044,8 @@ function AnswerBody({
   readonly endedWork?: ReadonlyMap<string, boolean>;
   /** True in an Assistant chat: its agent works in the vault root, so a path in a code span opens the Files page. */
   readonly vaultLinks?: boolean;
+  /** True while the answer shows its Markdown source in colour (#1393). Copy and read aloud keep the same text. */
+  readonly raw?: boolean;
 }): ReactElement {
   const { listed, lastMessage, body } = shown;
   const html = useMemo(() => toWebHtml(body, { vaultLinks }), [body, vaultLinks]);
@@ -978,8 +1064,10 @@ function AnswerBody({
         {...(endedWork === undefined ? {} : { endedWork })}
         vaultLinks={vaultLinks}
         {...(lastMessage === undefined ? {} : { bubble: lastMessage })}
+        raw={raw}
       />
-      {body !== "" && <MarkdownBody html={html} className="answer-body" copy={!live} live={live} />}
+      {body !== "" && <MarkdownBody html={html} className="answer-body" copy={!live} live={live} hidden={raw} />}
+      {body !== "" && raw && <RawText path="message.md" text={body} wrap className="message-raw" />}
       {pages.map((path) => (
         <PageFrame key={path} path={path} />
       ))}

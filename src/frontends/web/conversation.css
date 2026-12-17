@@ -209,6 +209,9 @@
     padding-inline: var(--space-1);
   }
 
+  /* The Raw text switch made the row of actions longer (#1393). The tasks button shows only its number here too,
+     so the row stays one row beside the list and the inspector. */
+  .answer-tasks-words,
   .branch-map-column h2,
   .branch-map-column .branch-row-text,
   .branch-map-column .pill {
@@ -315,6 +318,8 @@
   padding: var(--bubble-padding-block) var(--bubble-padding-inline);
   max-width: 72%;
   white-space: pre-wrap;
+  /* The Raw text switch sits beside the bubble. */
+  position: relative;
 }
 
 .who {
@@ -746,6 +751,74 @@
   color: var(--soft-ink);
 }
 
+/* A message in its Markdown source (#1393). The mono font has the size of code in an answer, and long lines break. */
+.message-raw {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* The Raw text switch shows its state with a fill too, not with the colour of its icon alone. */
+button.ghost.raw-toggle[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+/*
+ * On a touch screen, an invisible area gives a finger a target of 40 px. It moves no button of the row. It reaches
+ * right, where the row has room, and only into the gap at the left, so it takes no tap from Read aloud. The row ends
+ * the card, which cuts what reaches below it, so the area reaches up.
+ */
+@media (pointer: coarse) {
+  .raw-toggle {
+    --raw-toggle-target: calc(var(--touch-target) + var(--space-1));
+    position: relative;
+  }
+
+  .answer-actions .raw-toggle::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: -1px;
+    width: max(100%, var(--raw-toggle-target));
+    height: max(100%, var(--raw-toggle-target));
+  }
+}
+
+/*
+ * A sent message has no row of actions, so its switch sits left of the bubble, at its foot. It takes no room in the
+ * bubble, so the bubble keeps its size. A mouse shows it on a hover, and a touch screen always shows it.
+ */
+.user-raw-toggle {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  margin-right: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-raw-toggle:not([aria-pressed="true"], :focus-visible) {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .msg.me:hover .user-raw-toggle {
+    opacity: 1;
+  }
+}
+
+/* It sits outside the bubble, in the empty room at its side, so it can take the whole target. */
+@media (pointer: coarse) {
+  .user-raw-toggle {
+    position: absolute;
+    justify-content: center;
+    min-width: var(--raw-toggle-target);
+    min-height: var(--raw-toggle-target);
+  }
+}
+
 /* The tasks of an answer are information, so they sit at the right end, apart from the actions. */
 .answer-actions .answer-tasks {
   margin-left: auto;
@@ -1161,6 +1234,29 @@ button.ghost .icon {
 }
 
 /*
+ * The text shows its Markdown in colour (#1393). The fill of a code block and the bar of a quote reach past the text
+ * on each side. So the text gets room for them in its padding, and the margin keeps each glyph where it was.
+ */
+.composer-text {
+  margin-inline: calc(-1 * var(--space-2));
+}
+
+.composer-box .composer-text > textarea {
+  padding-inline: var(--space-2);
+}
+
+/*
+ * On a computer, the box has little padding at its right side, so the fill of a code block stops nearer to the text
+ * there. On a phone, the buttons beside the text give room on both sides, so the fill reaches as far on each side.
+ */
+@media (min-width: 761px) {
+  .composer-text .raw-editor-layer :is(.raw-code, .raw-fence, .raw-front-matter) {
+    margin-inline-end: calc(-1 * var(--space-1));
+    padding-inline-end: var(--space-1);
+  }
+}
+
+/*
  * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit.
  * A scroll bar showed as soon as a chat opened (#1172), so the row has none. A mouse scrolls it with Shift and the
  * wheel, and Tab moves along the chips.
@@ -1376,7 +1472,7 @@ button.ghost .icon {
 
 /* In a folded box the button sits above Send, beside the text, so only the full box makes room for it. */
 .composer-box:not(.folded):has(> .composer-expand) textarea {
-  padding-inline-end: var(--space-8);
+  padding-inline-end: calc(var(--space-8) + var(--space-2));
 }
 
 /* In a folded box the expand button sits above Send in one column. The text stays tall enough to hold both. */

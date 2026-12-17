@@ -84,6 +84,17 @@ Semantic colours do not follow the seed:
 
 The file kinds of the Files page have their own fixed colours, `--type-red` to `--type-pink`. They do not follow the seed either. The Projects home page gives each project one of them, by a hash of its folder name.
 
+The colours of code have their own fixed tokens too. They show a kind of text and carry no state. Each one has a contrast of at least 4.5:1 on `--panel`, on `--chip` and on `--soft`, also under the fill of a code block:
+
+| Token              | Light                  | Dark                    | Code                                                   |
+| ------------------ | ---------------------- | ----------------------- | ------------------------------------------------------ |
+| `--syntax-comment` | `oklch(0.5 0.02 250)`  | `oklch(0.73 0.025 250)` | Comments, in italic, and the marks of code in Markdown |
+| `--syntax-string`  | `oklch(0.48 0.13 150)` | `oklch(0.8 0.14 150)`   | Strings                                                |
+| `--syntax-number`  | `oklch(0.5 0.14 50)`   | `oklch(0.8 0.13 60)`    | Numbers                                                |
+| `--syntax-keyword` | `oklch(0.48 0.2 305)`  | `oklch(0.79 0.14 305)`  | Keywords, in weight 600                                |
+| `--syntax-key`     | `oklch(0.46 0.14 255)` | `oklch(0.8 0.1 235)`    | Keys and attributes, in weight 600                     |
+| `--syntax-tag`     | `oklch(0.49 0.18 15)`  | `oklch(0.78 0.13 15)`   | Tags, in weight 600                                    |
+
 `styles.css` gives a name to each shared value of this guide. Use the name, not the value:
 
 - Shadows: `--shadow`, `--shadow-small`, `--menu-shadow`, `--dialog-shadow`, `--sheet-shadow` and `--send-shadow`. Use `--shadow-small` for a card in a box that scrolls and has little padding.
@@ -109,7 +120,7 @@ The seed is an appearance setting, as the theme is. Store it per browser with th
 ## Typography
 
 - **Interface:** Quicksand, a variable font. The interface uses mostly weights 500, 600 and 700. Fallback: `"Nunito", system-ui, sans-serif`. Body text uses weight 500, at 13 px.
-- **Code, paths, commands and codes:** IBM Plex Mono, weights 400 and 500. Fallback: `ui-monospace, monospace`.
+- **Code, paths, commands and codes:** IBM Plex Mono, weights 400, 500 and 600, and the italics of 500 and 600. Fallback: `ui-monospace, monospace`. The bold and the italic of code have their own faces: a face that the browser makes up can be wider, and the pretty raw editor needs each glyph to keep its width (#1393). The coloured layer of that editor turns off the faces that the browser makes up (`font-synthesis: none`).
 - **Scale (px):** 11, 12, 13 (body), 14, 15, 17 to 18, 19 to 20 (page titles), 24 to 32 (greetings and large titles), 32 to 40 (pairing code). Uppercase labels use 11 to 13 px, with a letter spacing from 0.04em to 0.09em.
 - Bundle the fonts with the web client. The executable must work with no internet access.
 
@@ -126,6 +137,7 @@ The seed is an appearance setting, as the theme is. Store it per browser with th
 | Bottom sheets                               | 30 px at the top                     |
 | Nav rail buttons                            | 18 px                                |
 | Step lines, code blocks, inputs             | 14 px                                |
+| Code in a line of text                      | 4 px                                 |
 
 Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 14 and 18 px. Eva has one density: the small one. Page padding is 28 px on a computer and 14 px on a phone.
 

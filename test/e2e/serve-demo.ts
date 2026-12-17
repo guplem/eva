@@ -120,6 +120,57 @@ sandbox.write(
   '<?xml version="1.0"?>\n<trips year="2027">\n  <trip id="1">\n    <name>North coast</name>\n    <days>4</days>\n  </trip>\n  <trip id="2"/>\n</trips>\n',
 );
 sandbox.write(vault, "Notes/Formats/steps.jsonl", '{"day":"Monday","steps":8200}\n{"day":"Tuesday","steps":6400}\n');
+// A note with each kind of Markdown, and a code file, for the raw view and the editor (#1393).
+sandbox.write(
+  vault,
+  "Notes/Formats/field-guide.md",
+  `---
+title: Field guide
+tags: [garden, notes]
+---
+# Field guide
+
+A short guide to the **raised beds** and the *herbs* of the garden.
+
+## Watering
+
+> Water early in the day, so the leaves dry before night.
+
+- Check the soil with a finger: water when it is \`dry\` at 2 cm.
+- Read the [weather notes](https://example.com/weather/forecast-for-the-garden) first.
+- See also [[Seed list]] and ~~the old plan~~.
+
+1. Fill the can.
+2. Water the roots, not the leaves.
+
+\`\`\`python
+def liters(beds: int) -> float:
+    # Each bed takes 4.5 liters.
+    return beds * 4.5
+\`\`\`
+
+---
+
+The end of the guide.
+`,
+);
+sandbox.write(
+  vault,
+  "Notes/Formats/garden.py",
+  `"""Plans the water of the garden."""
+
+BEDS = 3
+
+
+def liters(beds: int) -> float:
+    # Each bed takes 4.5 liters.
+    return beds * 4.5
+
+
+if __name__ == "__main__":
+    print(f"Water: {liters(BEDS)} liters")
+`,
+);
 // A tag that never closes: no tree, so the code shows.
 sandbox.write(vault, "Notes/Formats/broken.xml", "<trips><trip></trips>\n");
 // More nodes than a tree opens at once, and more items than one node draws at once.
@@ -589,6 +640,27 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
       request,
       `Which plants get water today?\n[[reply: ${longest}]]\n[[reply: Only the roses]]`,
     );
+    return;
+  }
+  // An answer with each Markdown mark, for its pretty raw view (#1393).
+  if (lastLine.includes("tour of marks")) {
+    const answer = [
+      "## Trip plan",
+      "",
+      "A **bold** step, an *easy* walk and the `trips.md` note.",
+      "Read [the long guide](https://example.com/guides/walking/a-very-long-address-that-must-break-on-a-phone.html) first.",
+      "",
+      "> Pack light,",
+      "> and leave early.",
+      "",
+      "```ts",
+      'const steps = ["pack", "walk"];',
+      "```",
+      "",
+      "- first",
+      "- second",
+    ].join("\n");
+    yield* FakeEngine.answer(request, answer);
     return;
   }
   if (lastLine.includes("list")) {

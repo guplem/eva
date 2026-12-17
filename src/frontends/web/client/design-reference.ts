@@ -67,6 +67,17 @@ export const colourGroups: readonly ColourGroup[] = [
       { name: "--bad-bg", use: "Background of a problem" },
     ],
   },
+  {
+    title: "Code, the same for every seed",
+    tokens: [
+      { name: "--syntax-comment", use: "Comments, and the marks of code in Markdown" },
+      { name: "--syntax-string", use: "Strings" },
+      { name: "--syntax-number", use: "Numbers" },
+      { name: "--syntax-keyword", use: "Keywords" },
+      { name: "--syntax-key", use: "Keys and attributes" },
+      { name: "--syntax-tag", use: "Tags" },
+    ],
+  },
 ];
 
 export interface TypeStyle {
@@ -337,7 +348,8 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   expand: "Make the file preview large",
   shrink: "Make the file preview small again",
   wrap: "Wrap the long lines of a file",
-  code: "Show the plain text or the formatted view of a file",
+  formatted: "Show the formatted view of a file",
+  code: "Show the raw source of a file",
   star: "A favorite file or folder: filled when it is one",
   bookmark: "Save a page of a chat, so it stays after 7 days",
   pin: "Pin a page of a chat beside the chat, or unpin it",

@@ -61,7 +61,9 @@ Eva's web page shows your chats, your projects, your files, your schedules (remi
 
 On Eva's own computer, run `eva open` to open her page. On Windows, her icon next to the clock opens it too: see [Open Eva on her own computer](docs/guide/setup.md#open-eva-on-her-own-computer).
 
-Eva can read her answers aloud on the web page, with a bar to move back and forth: see [Chats](docs/guide/reference.md#chats).
+Eva can read her answers aloud on the web page, with a bar to move back and forth: see [Chats](docs/guide/reference.md#chats). Each message can also show its Markdown source in colour, and the message box colours the Markdown that you type.
+
+The Files page shows a note, a page, a table or a tree formatted. Tap **Raw** to see its source with the colours of its syntax, and tap **Edit** to change it in the same colours: see [Optional features](docs/guide/reference.md#optional-features).
 
 A device without Tailscale cannot open Eva. That is on purpose: Eva can act on your computer, so only your own devices may reach her.
 

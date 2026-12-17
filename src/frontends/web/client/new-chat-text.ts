@@ -2,7 +2,8 @@
  * The text that waits in the message box of a chat that does not exist yet. The home page (#761) and the New chat
  * page of Chats (#1037) share it, so a text never gets lost between them. Eva puts a text there for the person to
  * send: a mention of a project (issues 657 and 668), or the text of a widget (#696). Eva never sends it, and she
- * keeps the text that the person typed before.
+ * keeps the text that the person typed before. A share from the Android share menu goes to this box or to the box of
+ * a chat that exists (#1391).
  */
 import { goTo } from "./back-layers.ts";
 import { unsentTexts } from "./Composer.tsx";
@@ -12,7 +13,7 @@ import { askFocus, clearTextSource, noteFill } from "./text-sources.ts";
 import { filledText } from "./new-chat.ts";
 import { isTouchScreen } from "./touch-focus.ts";
 import { pendingFiles } from "./pending-files.ts";
-import { takeShare } from "./shared-items.ts";
+import { dropShare, shareWaits, takeShare } from "./shared-items.ts";
 import { textAfterTyped } from "./widget-asks.ts";
 
 /** The key of the unsent text of a new chat, which has no chat yet. A chat id never takes it. */
@@ -67,4 +68,34 @@ export function takeShareIntoNewChat(): void {
       pendingFiles.offer(sharedFilesKey, files);
     },
   });
+}
+
+/**
+ * Puts a share in the box of a chat that exists (#1391). Each branch of a chat has its own box, so the id of the
+ * branch that opens keys the text and the files. The text goes after the typed text, with the same chip as in a new
+ * chat. Eva sends nothing.
+ */
+export async function takeShareIntoChat(branchId: string): Promise<void> {
+  if (typeof caches === "undefined") return;
+  await takeShare({
+    caches,
+    sync: () => unsentTexts.sync(),
+    fillText: (text) => {
+      unsentTexts.set(branchId, textAfterTyped(unsentTexts.get(branchId), text));
+      noteFill(branchId, "another app");
+    },
+    offerFiles: (files) => {
+      pendingFiles.offer(branchId, files);
+    },
+  });
+}
+
+/** True when a share waits for the person to pick where it goes. A page without the browser's caches has none. */
+export function waitingShare(): Promise<boolean> {
+  return typeof caches === "undefined" ? Promise.resolve(false) : shareWaits(caches);
+}
+
+/** Drops the waiting share: the person cancelled it. */
+export function cancelShare(): Promise<void> {
+  return typeof caches === "undefined" ? Promise.resolve() : dropShare(caches);
 }

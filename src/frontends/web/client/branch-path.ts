@@ -126,7 +126,9 @@ export function branchNames(tree: readonly Pick<BranchSession, "id" | "forkName"
 }
 
 /** The branch that a chat shows when it opens: the one with the newest activity. */
-export function firstShownBranch<S extends BranchSession>(tree: readonly [S, ...S[]]): S {
+export function firstShownBranch<S extends Pick<BranchSession, "lastTurnAt" | "createdAt">>(
+  tree: readonly [S, ...S[]],
+): S {
   const activity = (session: S): string => session.lastTurnAt ?? session.createdAt;
   return tree.reduce((newest, session) => (activity(session) > activity(newest) ? session : newest));
 }

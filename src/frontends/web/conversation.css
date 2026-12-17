@@ -209,6 +209,9 @@
     padding-inline: var(--space-1);
   }
 
+  /* The Raw text switch made the row of actions longer (#1393). The tasks button shows only its number here too,
+     so the row stays one row beside the list and the inspector. */
+  .answer-tasks-words,
   .branch-map-column h2,
   .branch-map-column .branch-row-text,
   .branch-map-column .pill {

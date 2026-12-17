@@ -762,6 +762,27 @@ button.ghost.raw-toggle[aria-pressed="true"] {
 }
 
 /*
+ * On a touch screen, an invisible area gives a finger a target of 40 px. It moves no button of the row. It reaches
+ * right, where the row has room, and only into the gap at the left, so it takes no tap from Read aloud. The row ends
+ * the card, which cuts what reaches below it, so the area reaches up.
+ */
+@media (pointer: coarse) {
+  .raw-toggle {
+    --raw-toggle-target: calc(var(--touch-target) + var(--space-1));
+    position: relative;
+  }
+
+  .answer-actions .raw-toggle::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: -1px;
+    width: max(100%, var(--raw-toggle-target));
+    height: max(100%, var(--raw-toggle-target));
+  }
+}
+
+/*
  * A sent message has no row of actions, so its switch sits left of the bubble, at its foot. It takes no room in the
  * bubble, so the bubble keeps its size. A mouse shows it on a hover, and a touch screen always shows it.
  */
@@ -785,11 +806,13 @@ button.ghost.raw-toggle[aria-pressed="true"] {
   }
 }
 
+/* It sits outside the bubble, in the empty room at its side, so it can take the whole target. */
 @media (pointer: coarse) {
   .user-raw-toggle {
+    position: absolute;
     justify-content: center;
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
+    min-width: var(--raw-toggle-target);
+    min-height: var(--raw-toggle-target);
   }
 }
 

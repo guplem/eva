@@ -244,4 +244,68 @@ test.describe("with a touch screen", () => {
     await expect(fold).toHaveAttribute("aria-expanded", "false");
     await expect(fold).toHaveText("…");
   });
+
+  test("the Raw text switches take a tap of 40 px, show no tooltip, and keep the row of actions (#1393)", async ({
+    page,
+  }) => {
+    await logIn(page);
+    const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
+    const { id } = (await created.json()) as { id: string };
+    await page.goto(`/#/chat/${id}`);
+    const composer = page.getByLabel("Message").first();
+    await composer.fill("show me the tour of marks");
+    await composer.press("Control+Enter");
+    const toggle = page.locator(".answer-actions").getByRole("button", { name: "Raw text" }).first();
+    await expect(toggle).toBeVisible();
+    const actions = toggle.locator("xpath=..");
+    // The bubble grows to its size first, and cuts its content while it grows.
+    await expect
+      .poll(() => toggle.evaluate((element) => element.closest(".message")?.getAnimations().length ?? 0))
+      .toBe(0);
+    // The actions keep one row: the target of the switch adds no width.
+    const rows = await actions.evaluate((element) => {
+      const middles = [...element.querySelectorAll("button")].map((button) => {
+        const box = button.getBoundingClientRect();
+        return Math.round(box.top + box.height / 2);
+      });
+      return new Set(middles).size;
+    });
+    expect(rows).toBe(1);
+    // A square of 40 px from the lower left corner of the switch takes the tap. The button at its left keeps its own.
+    const square = await toggle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const corners = [
+        [box.left, box.bottom - 39.5],
+        [box.left + 38.5, box.bottom - 39.5],
+        [box.left, box.bottom - 0.5],
+        [box.left + 38.5, box.bottom - 0.5],
+      ];
+      const before = element.previousElementSibling?.getBoundingClientRect();
+      return {
+        corners: corners.map(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest(".raw-toggle") === element),
+        neighbour:
+          before === undefined
+            ? true
+            : document.elementFromPoint(before.right - 1, before.top + before.height / 2)?.closest(".raw-toggle") ===
+              null,
+      };
+    });
+    expect(square).toEqual({ corners: [true, true, true, true], neighbour: true });
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // A tap shows no tooltip: it would cover the bubble on a phone.
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    const sent = page.locator(".msg.me").filter({ hasText: "tour of marks" }).first().getByRole("button", {
+      name: "Raw text",
+    });
+    const own = await sent.boundingBox();
+    expect(own?.width ?? 0).toBeGreaterThanOrEqual(40);
+    expect(own?.height ?? 0).toBeGreaterThanOrEqual(40);
+    await sent.tap();
+    await expect(sent).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  });
 });

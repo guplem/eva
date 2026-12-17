@@ -21,6 +21,18 @@ async function logIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
+/** Opens a new chat and sends a message, once the chat shows. A message typed before that can go to no chat. */
+async function sendInNewChat(page: Page, text: string): Promise<void> {
+  const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`/#/chat/${id}`);
+  await expect(page.getByRole("region", { name: /^Branch/ })).toBeVisible();
+  const composer = page.getByLabel("Message").first();
+  await composer.fill(text);
+  await composer.press("Control+Enter");
+  await expect(page.locator(".msg.me").first()).toBeVisible();
+}
+
 /**
  * Each visible element that reaches past the right edge of the screen, or of a box that scrolls.
  * A box that scrolls hides this from the width of the page, so the test looks at each element,
@@ -189,12 +201,10 @@ test.describe("with a touch screen", () => {
 
   test("the raw text of a message fits its bubble on a narrow phone, and a tap shows it (#1393)", async ({ page }) => {
     await logIn(page);
-    const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
-    const { id } = (await created.json()) as { id: string };
-    await page.goto(`/#/chat/${id}`);
-    const composer = page.getByLabel("Message").first();
-    await composer.fill("show me the tour of marks with https://example.com/an-address-with-no-break-point-at-all");
-    await composer.press("Control+Enter");
+    await sendInNewChat(
+      page,
+      "show me the tour of marks with https://example.com/an-address-with-no-break-point-at-all",
+    );
     const answer = page.locator(".message.answer").filter({ hasText: "Trip plan" }).first();
     await answer.getByRole("button", { name: "Raw text" }).tap();
     const sent = page.locator(".msg.me").filter({ hasText: "tour of marks" }).first();
@@ -249,12 +259,7 @@ test.describe("with a touch screen", () => {
     page,
   }) => {
     await logIn(page);
-    const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
-    const { id } = (await created.json()) as { id: string };
-    await page.goto(`/#/chat/${id}`);
-    const composer = page.getByLabel("Message").first();
-    await composer.fill("show me the tour of marks");
-    await composer.press("Control+Enter");
+    await sendInNewChat(page, "show me the tour of marks");
     const toggle = page.locator(".answer-actions").getByRole("button", { name: "Raw text" }).first();
     await expect(toggle).toBeVisible();
     const actions = toggle.locator("xpath=..");

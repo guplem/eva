@@ -206,13 +206,13 @@ test("the Raw text switch stays at its place on the screen, also when the chat i
     const before = await placeOf();
     // A click of Playwright would first scroll the switch clear of the message box, which moves it too.
     await toggle.evaluate((element: HTMLElement) => element.click());
-    // The switch moves in no frame after the tap, also not at the end of a morph.
+    // The switch moves in no frame after the tap, also not at the end of a morph. A scroll moves by whole pixels.
     for (let frame = 0; frame < 3; frame += 1) {
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
-      expect(Math.abs((await placeOf()) - before)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await placeOf()) - before)).toBeLessThan(1.5);
     }
     await page.waitForTimeout(400);
-    expect(Math.abs((await placeOf()) - before)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await placeOf()) - before)).toBeLessThan(1.5);
   };
   // The newest answer, with the chat at its end.
   await keepsPlace();

@@ -12,7 +12,7 @@ import { api, type PageFrame } from "./api.ts";
 import { useEscape } from "./back-layer-hook.ts";
 import { goTo } from "./back-layers.ts";
 import { Dialog, dialogBackdropClass } from "./Dialog.tsx";
-import { copyText } from "./CopyButton.tsx";
+import { copyText, useCopyToast } from "./CopyButton.tsx";
 import { exitFade } from "./exit-fade.ts";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
@@ -122,29 +122,26 @@ export function PageKeep({ marker, page }: { readonly marker: string; readonly p
  */
 function SavedToast({
   savedTo,
-  link = null,
+  linkCopied = false,
+  copyLink = null,
   onClose,
 }: {
   readonly savedTo: string;
-  readonly link?: { readonly copied: boolean; readonly address: string } | null;
+  readonly linkCopied?: boolean;
+  /** The Copy link button of the toast, or null for none. */
+  readonly copyLink?: (() => void) | null;
   readonly onClose: () => void;
 }): ReactElement {
   const { box } = useChatPages();
-  const showError = useShowError();
   const notice = savedNotice(savedTo);
   return (
     <Toast
-      message={link?.copied === true ? `${notice} Link copied.` : notice}
+      message={linkCopied ? `${notice} Link copied.` : notice}
       onClose={onClose}
       actions={
         <>
-          {link !== null && !link.copied && (
-            <button
-              type="button"
-              onClick={() => {
-                copyText(link.address).then(onClose, (caught: unknown) => showError(caught));
-              }}
-            >
+          {copyLink !== null && (
+            <button type="button" onClick={copyLink}>
               Copy link
             </button>
           )}
@@ -183,24 +180,12 @@ function SavedToast({
  */
 export function PageLink({ marker, page }: { readonly marker: string; readonly page: ReadyPage }): ReactElement {
   const { onChanged, chat } = useChatPages();
-  const showError = useShowError();
+  const { copy, toast, hide } = useCopyToast("Link copied.");
   const [asking, setAsking] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [copies, setCopies] = useState(0);
-  const [saved, setSaved] = useState<{
-    readonly path: string;
-    readonly link: { readonly copied: boolean; readonly address: string };
-  } | null>(null);
+  const [saved, setSaved] = useState<{ readonly path: string; readonly copied: boolean } | null>(null);
   const name = pageName(marker);
-  const copy = (path: string, after: () => void): void => {
-    copyText(pageLinkOf(path, window.location.href)).then(
-      () => {
-        after();
-        setCopies((count) => count + 1);
-      },
-      (caught: unknown) => showError(caught),
-    );
-  };
+  const linkOf = (path: string): string => pageLinkOf(path, window.location.href);
   return (
     <>
       <button
@@ -211,7 +196,7 @@ export function PageLink({ marker, page }: { readonly marker: string; readonly p
         aria-haspopup={page.kept === "temporary" ? "dialog" : undefined}
         onClick={() => {
           if (page.kept === "temporary") setAsking(true);
-          else copy(page.path, () => undefined);
+          else copy(linkOf(page.path));
         }}
       >
         <Icon name="link" />
@@ -233,7 +218,7 @@ export function PageLink({ marker, page }: { readonly marker: string; readonly p
               <Icon name="bookmark" />
               Save first
             </button>
-            <button type="button" className="ghost" onClick={() => copy(page.path, () => setAsking(false))}>
+            <button type="button" className="ghost" onClick={() => copy(linkOf(page.path), () => setAsking(false))}>
               <Icon name="link" />
               Copy temporary link
             </button>
@@ -249,18 +234,24 @@ export function PageLink({ marker, page }: { readonly marker: string; readonly p
             setChoosing(false);
             onChanged();
             // One toast at a time: the one after the save says that the link is copied.
-            setCopies(0);
-            const address = pageLinkOf(path, window.location.href);
+            hide();
             // The save took time, so a browser can refuse the copy: the toast then offers a tap for it.
-            copyText(address).then(
-              () => setSaved({ path, link: { copied: true, address } }),
-              () => setSaved({ path, link: { copied: false, address } }),
+            copyText(linkOf(path)).then(
+              () => setSaved({ path, copied: true }),
+              () => setSaved({ path, copied: false }),
             );
           }}
         />
       )}
-      {saved !== null && <SavedToast savedTo={saved.path} link={saved.link} onClose={() => setSaved(null)} />}
-      {copies > 0 && <Toast key={copies} message="Link copied." onClose={() => setCopies(0)} />}
+      {saved !== null && (
+        <SavedToast
+          savedTo={saved.path}
+          linkCopied={saved.copied}
+          copyLink={saved.copied ? null : () => copy(linkOf(saved.path), () => setSaved(null))}
+          onClose={() => setSaved(null)}
+        />
+      )}
+      {toast}
     </>
   );
 }

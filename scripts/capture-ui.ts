@@ -113,6 +113,21 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "page-link-question",
+    // Copy link of a temporary page asks first (#1394).
+    show: async (page) => {
+      const id = await newChat(page);
+      await send(page, "sketch the stroll hourly-steps");
+      await page.getByRole("button", { name: "Copy link: hourly-steps" }).click();
+      await page.getByRole("dialog", { name: "Copy the link of hourly-steps?" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "share-chooser",
     // The sheet that asks where a share from the Android share menu goes (#1391).
     show: async (page) => {

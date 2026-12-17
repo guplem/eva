@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { tellEvaText } from "../../src/frontends/web/client/page-frames.ts";
+import { demoChartPage } from "./demo-pages.ts";
 
 /**
  * Save and Pin of a page of a chat (#1130) in a real browser. Each test sketches a page with a name
@@ -303,4 +304,50 @@ test("Save in a folder that the person picks, and Tell Eva puts the new place in
   await expect(nextChooser.getByRole("radio", { name: /Eva's pages/ })).toBeChecked();
   await nextChooser.getByRole("button", { name: "Cancel" }).click();
   await expect(save).toBeVisible();
+});
+
+test("Copy link warns on a temporary page, and Save first copies the link of the saved page (#1394)", async ({
+  page,
+  context,
+}, testInfo) => {
+  // A name for each project: the saved page outlives the test, and the next run then starts from a saved page.
+  const name = `linked-${testInfo.project.name}`;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await logIn(page);
+  await sketch(page, name);
+  const answer = page.locator(".message.answer").first();
+  const copyLink = answer.getByRole("button", { name: `Copy link: ${name}` });
+  const clipboard = (): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+  const origin = new URL(page.url()).origin;
+
+  // A temporary page asks first, and the person can still take the temporary link.
+  await copyLink.click();
+  const question = page.getByRole("dialog", { name: `Copy the link of ${name}?` });
+  await expect(question).toContainText("7 days");
+  await question.getByRole("button", { name: "Copy temporary link" }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(clipboard).toBe(`${origin}/vault/.eva/scratch/${name}.html`);
+
+  // Save first opens the chooser, and the link then leads to the saved file.
+  await copyLink.click();
+  await question.getByRole("button", { name: "Save first" }).click();
+  await page
+    .getByRole("dialog", { name: `Save ${name}` })
+    .getByRole("button", { name: "Save here" })
+    .click();
+  const link = `${origin}/vault/.eva/pages/${name}.html`;
+  await expect.poll(clipboard).toBe(link);
+  await expect(page.locator(".toast").filter({ hasText: "in .eva/pages. Link copied." })).toBeVisible();
+  await expect(answer.getByRole("button", { name: `Saved to files: ${name}` })).toBeVisible();
+
+  // A saved page copies its link at once, with no question.
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await copyLink.click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(clipboard).toBe(link);
+
+  // The link opens the page alone in a tab.
+  const response = await page.request.get(link, { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toBe(demoChartPage);
 });

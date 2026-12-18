@@ -226,7 +226,7 @@ export interface AnswerTimeouts {
   readonly questionMs: number | null;
 }
 
-/** Thirty minutes: ample for the short message that a scheduled run writes after a refused action. */
+/** Thirty minutes: enough for the short message that a scheduled run writes after a refused action. */
 const defaultScheduledAnswerMarginMs = 30 * 60_000;
 
 /** How an approval ends: the person's answer, the answers to its questions, or no answer in time. */
@@ -1427,6 +1427,7 @@ export class SessionManager {
     if (runtime.busy) return;
     const handled: PendingBatch[] = [];
     let followUps = 0;
+    let scheduledRun = false;
     // The busy flag is set with no await before it, so a second drain can never start (lesson 49).
     runtime.busy = true;
     try {
@@ -1455,8 +1456,9 @@ export class SessionManager {
           startedAt: this.options.now().toISOString(),
         };
         this.turnMessages.set(sessionId, message);
-        if (batch.messages.length > 0 && batch.messages.every((sent) => sent.origin === "schedule"))
-          this.scheduledTurns.add(sessionId);
+        // A follow-up of the mode has no message, so it belongs to the run that it follows.
+        if (batch.messages.length > 0) scheduledRun = batch.messages.every((sent) => sent.origin === "schedule");
+        if (scheduledRun) this.scheduledTurns.add(sessionId);
         else this.scheduledTurns.delete(sessionId);
         this.emit(sessionId, { kind: "turn_started", message });
         let followUp: string | null = null;
@@ -2041,12 +2043,15 @@ ${engineText}`,
 
   /**
    * A scheduled run waits for its yes until shortly before the cap: the person is away, and a late
-   * tap must still act (#1405). The margin leaves the run time to say what it did not do.
+   * tap must still act (#1405). The margin leaves the run time to say what it did not do. It never
+   * waits less than the person's own time to answer, so a run late in its turn is no worse off.
    */
   private permissionLimitMs(sessionId: string, limits: AnswerTimeouts, clock: TurnClock | undefined): number | null {
     const capLeft = clock?.capLeftMs() ?? null;
     if (!this.scheduledTurns.has(sessionId) || capLeft === null) return limits.permissionMs;
-    return Math.max(0, capLeft - (this.options.scheduledAnswerMarginMs ?? defaultScheduledAnswerMarginMs));
+    const scheduled = capLeft - (this.options.scheduledAnswerMarginMs ?? defaultScheduledAnswerMarginMs);
+    if (scheduled <= 0) return limits.permissionMs;
+    return limits.permissionMs === null ? scheduled : Math.max(limits.permissionMs, scheduled);
   }
 
   private requestApproval(

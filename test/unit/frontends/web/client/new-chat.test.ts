@@ -26,10 +26,20 @@ describe("greeting", () => {
 });
 
 describe("suggestions (#1231)", () => {
-  test("with no saved list, show the 5 practical defaults", () => {
+  test("with no saved list, show the 5 practical defaults (#1402)", () => {
     expect(suggestions(null)).toEqual(defaultChatSuggestions);
     expect(defaultChatSuggestions).toHaveLength(maxChatSuggestions);
-    expect(defaultChatSuggestions).toContain("What should I do now?");
+    expect(defaultChatSuggestions).toEqual([
+      "What should I do now?",
+      "What do I have today?",
+      "Let me tell you about something that happened",
+      "Note this down: ",
+      "What's pending?",
+    ]);
+  });
+
+  test("a default that the person completes keeps its space in the message box (#1402)", () => {
+    expect(filledText(undefined, null, "Note this down: ")).toBe("Note this down: ");
   });
 
   test("a saved list replaces the defaults, even an empty one", () => {

@@ -49,14 +49,15 @@ export function greetingView(
 
 /**
  * The message suggestions of an empty chat (#1231): practical requests that a person sends often. A tap puts one in
- * the message box, and the person edits the list in Settings.
+ * the message box, and the person edits the list in Settings. Some tell Eva something, not only ask her (#1402).
  */
 export const defaultChatSuggestions: readonly string[] = [
   "What should I do now?",
   "What do I have today?",
-  "What should I wear today?",
-  "Summarize yesterday's notes",
-  "Plan my week",
+  "Let me tell you about something that happened",
+  // The trailing space puts the cursor where the person types the note. A saved list loses it: Eva trims each text.
+  "Note this down: ",
+  "What's pending?",
 ];
 
 /** The suggestions to show: the saved list, or the defaults when the person never saved one. */

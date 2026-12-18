@@ -15,8 +15,9 @@ A schedule is not the only place for a reminder. Pick the place by the kind of r
 
 - **Work that you must do at that time**, such as "on 24 November, check Gmail for a reply and tell me": always write a schedule with a `prompt`.
 - **A message that the person asks Eva herself to send**, such as "message me at 9": write a schedule.
-- **A reminder only for the person**, such as "remind me to call the bank on 24 November": follow the vault's rules for reminders and tasks.
+- **A reminder only for the person**, such as "remind me to call the bank on 24 November at 10:00": follow the vault's rules for reminders and tasks.
   - Read `AGENTS.md` at the vault root, and the `AGENTS.md` of the folder that the reminder is about.
+  - A reminder is a fixed moment: a given day or a given time. Something that the person can do from a day on, or by a day, is a task with a start day or a due day. Follow the vault's rules for tasks, and write no schedule.
   - When these files name a place, such as the reminder app, put the reminder there. Do not write a schedule.
   - When the app of that place is "not set", do what the vault says: ask the person which app to use. Offer an Eva schedule as one answer.
   - When the vault names no place for reminders, write a schedule. Tell the person that the vault names no place for reminders.
@@ -103,12 +104,46 @@ Example:
 }
 ```
 
-**When the person agreed to a watch that Eva offered** for a reply (_Following a reply_ in Eva's prompt), prefer one check on a date. Write `from` alone, with a `prompt`. Tell the prompt what to say in each case:
+**A watch of a reply.** Write one when the person agreed to a watch that Eva offered (_Following a reply_ in Eva's prompt), or when a step of a case waits for someone (the rules of the cases folder). It looks once a day, stays quiet, and ends on the chase day:
 
-- When the reply came: what changed, and the next step.
-- When no reply came: that no reply came, and an offer of the next action, such as a reminder. Never end this run with `[[quiet]]`: the person must get the message.
+- Use `"every": "1d"`, `from` the next morning, such as `09:00`, and `until` the chase day. When the chase day is more than 30 days away, such as for a blocked step, use `"every": "1w"`.
+- Name the chase day in the prompt. Tell the prompt what to say in each case:
+  - When the reply came: record it, as above. Say what changed and the next step, and add a line `[[done]]`.
+  - When no reply came, before the chase day: answer only `[[quiet]]`.
+  - When no reply came, on the chase day or later: say so, give the next step, and offer the next action, such as a chase. Add a line `[[done]]`. Never end this run with `[[quiet]]`: the person must get the message.
+- Give the schedule an id that names the matter, such as `bank-claim-reply`. For a step of a case, write that id in the step's `watch` key.
+- When Eva cannot read the reply, such as a promised call, or an email while Gmail is off, write a one-off on the chase day instead. Write `from` alone, and a `text` that asks the person, such as "Did the workshop call?". A `text` costs no model turn.
+- Look more often than once a day only when the person asks, or when the matter is urgent.
 
-For a promised call, write a `text` that asks the person, such as "Did the workshop call?". Use a watch that repeats only when the reply is urgent.
+Example:
+
+```json
+{
+  "id": "bank-claim-reply",
+  "name": "Bank claim reply",
+  "every": "1d",
+  "from": "2026-11-04T09:00",
+  "until": "2026-11-17",
+  "model": "sonnet",
+  "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing, with one exception: when the answer came, record it in Life/Cases/2026-11-03-bank-claim/Case.md, and set done-on on the step "Get the bank's answer". If it came, say in two sentences what changed and the next step, and add a line [[done]]. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, say that the bank has not answered, give the next step, offer to send a chase email, and add a line [[done]]."
+}
+```
+
+**The due-soon message.** The rule "A near due day" of the vault's root `AGENTS.md` asks for it. It warns the person of each near due day, so no due day needs a copy in the reminder app. Write it with these fields:
+
+```json
+{
+  "id": "due-soon",
+  "name": "Due soon",
+  "at": "08:00",
+  "model": "sonnet",
+  "prompt": "Tell me what is due soon. Only read. Read the due days of the task app, as the vault's root AGENTS.md says. Read the open cases and the projects. List each task that is overdue, or due today or in the next 3 days. List the current step of each open case that has no waiting-for, and whose due-by is in that window. List each deadline of a case or a project that is 14 days away or less. Give each one in one short line, with its day, the nearest first. If nothing is listed, answer only [[quiet]]."
+}
+```
+
+- Keep the id `due-soon`: it tells a later chat that the person already chose. Never create a second one.
+- Use 08:00, unless the person names another time. The person can change it on the **Schedules** page.
+- Tell the person what it costs: one small model turn each day, also on a quiet day.
 
 Keep every other entry and key as it is. Write the file as JSON with two spaces of indent.
 

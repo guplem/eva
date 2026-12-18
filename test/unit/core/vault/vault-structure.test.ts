@@ -153,24 +153,30 @@ describe("the CHANGELOG", () => {
     // A reworded line would make the upgrade miss a vault that already has v18.
     const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
     // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks, so the
-    // template may word "When the task app chooses" in another way.
+    // template may word "When the task app chooses" in another way. Since v22, the template has a
+    // new rule for a due day, and v22 tells a pending v18 to skip the rules that it replaces.
     expect(entry).toContain("- **When the task app chooses,**");
     for (const line of [
       "**A thing to do with a due day**",
       "| A reminder on a given day | The reminder app |",
       "A reminder on a given day always goes to the reminder app.",
-      "| The reminder app | not set |",
-      "| What chooses the next thing to do | not set |",
-    ]) {
+    ])
+      expect(entry).toContain(line);
+    for (const line of ["| The reminder app | not set |", "| What chooses the next thing to do | not set |"]) {
       expect(entry).toContain(line);
       expect(files["AGENTS.md"]).toContain(line);
     }
-    for (const line of ["**When the task app chooses what to do,**", "**A due day gets a dated reminder:**"]) {
-      expect(entry).toContain(line);
-      expect(files["Life/Cases/AGENTS.md"]).toContain(line);
-    }
+    expect(entry).toContain("**When the task app chooses what to do,**");
+    expect(files["Life/Cases/AGENTS.md"]).toContain("**When the task app chooses what to do,**");
+    expect(entry).toContain("**A due day gets a dated reminder:**");
     expect(entry).toContain("A single payment reminder → the reminder app.");
-    expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment reminder → the reminder app.");
+    const v22 = changelog.slice(changelog.indexOf("\n## v22\n"));
+    for (const line of [
+      "**A thing to do with a due day**",
+      "**A due day gets a dated reminder:**",
+      "A single payment reminder → the reminder app.",
+    ])
+      expect(v22).toContain(line);
   });
 
   test("v19 keeps the task reference on each step and leaves project lists out of a general question (#1147)", () => {
@@ -221,6 +227,39 @@ describe("the CHANGELOG", () => {
     expect(entry).toContain("such as `Licence.secrets` to `Licence.eva-secret`");
   });
 
+  test("v22 keeps reminders for fixed moments, and creates no task, reminder or schedule alone (#1404)", () => {
+    const v22 = structureChanges.find((change) => change.version === 22);
+    expect(v22?.summary).toStartWith("Your reminder app holds only what must happen at a fixed moment");
+    expect(v22?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBeGreaterThanOrEqual(22);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    const entry = changelog.slice(changelog.indexOf("\n## v22\n"));
+    // A write to an outside app is in no commit, so `undo` cannot take it back.
+    expect(entry).toContain("The upgrade creates, moves or deletes no task, no reminder and no schedule");
+    expect(entry).toContain('The default is "show the list, change nothing".');
+    expect(entry).toContain("_Personal rules_ stays byte for byte.");
+    // A reworded line would make the upgrade miss a vault that already has v22.
+    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    const detect = {
+      "AGENTS.md": "**A near due day reaches the person without the task app.**",
+      "Life/Cases/AGENTS.md": "**A step with `waiting-for` gets a watch, not a task or a reminder.**",
+    };
+    for (const [path, line] of Object.entries(detect)) {
+      expect(entry).toContain(line);
+      expect(files[path]).toContain(line);
+    }
+    for (const line of [
+      "A reminder at a fixed moment always goes to the reminder app.",
+      "Eva's `due-soon` schedule warns of it",
+    ]) {
+      expect(entry).toContain(line);
+      expect(files["Projects/AGENTS.md"]).toContain(line);
+    }
+    expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment to make");
+  });
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

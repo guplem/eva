@@ -11,7 +11,7 @@ The vault has three parts: the person's life, what they build, and what they kno
 | Folder | What goes here | Not here |
 | --- | --- | --- |
 | `Life/About me.md` | The basics only: name, birthday, their own phone and email, region, home address, current jobs and studies, languages. | Anything else about them → the folders below. |
-| `Life/Cases/` | Matters the person deals with. A case has a goal and steps, and it closes when the goal is reached or dropped. A claim, a refund, a fine, this year's tax return, a trip, a party, a move, a surgery, a job application, buying a home or a car, a short paid job, a gift. | One reminder with a date and nothing else to keep → the reminder app. Something that already happened and needs no follow-up → one dated line in the note of what it was about. |
+| `Life/Cases/` | Matters the person deals with. A case has a goal and steps, and it closes when the goal is reached or dropped. A claim, a refund, a fine, this year's tax return, a trip, a party, a move, a surgery, a job application, buying a home or a car, a short paid job, a gift. | One task with nothing else to keep → the task app. One reminder at a fixed moment → the reminder app. Something that already happened and needs no follow-up → one dated line in the note of what it was about. |
 | `Life/Inventory/` | Everything the person has or uses, even when someone else owns it: a car, a home, a phone, a passport, a licence, a subscription, a membership, the phone line, an account, a card, an investment, a loan, an insurance. Each thing's contracts go in its folder, such as the car insurance or the rent. | A thing of someone else that the person does not use → a line in its owner's `Person.md`. |
 | `Life/People/` | One folder for each person who matters: who they are to the person, tastes, allergies, gift ideas, history, agreements. | Their phone, email and birthday → the contacts app. A day spent together → `Life/Diary/`. |
 | `Life/Providers/` | The businesses and self-employed people that serve the person: the car workshop, the plumber, the dentist's clinic, the hair salon, the tax adviser. How to book, who to ask for, prices paid, how it went. | A place to visit some day → the maps app. A company that the person deals with only through a contract, such as the bank or a streaming service → the `provider` key of its item. An employer → `Life/Periods/`. |
@@ -52,8 +52,9 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | What it is | Where it goes |
 | --- | --- |
 | An event at a fixed time | The calendar |
-| A task, or something to watch, read or try some day | The task app |
-| A reminder on a given day | The reminder app |
+| A task, also something to watch, read or try some day | The task app |
+| A reminder at a fixed moment | The reminder app |
+| Something that Eva must read or react to later, such as whether a reply came | An Eva schedule, with the `schedule` skill |
 | Someone else's phone, email, address or birthday | The contacts app |
 | A big file, or a group of files that holds one, such as a book, a long PDF, a video or the files of one video project | The cloud drive |
 | A scan of a document or a card needed in a hurry on a device without Eva, such as an ID or an insurance card | The cloud drive |
@@ -64,13 +65,19 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | A place to visit some day, such as a restaurant to try or a city to see | The maps app |
 | A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN. A password export. | The password manager |
 
-**A task** is something to do when there is time, at no set moment. **A reminder** is something to remember or to do on a given day or at a given time.
+**A task** is something that the person does when they choose. It can have a start day: the first day when it can be done, such as "after the payslip arrives". It can have a due day: the last day to do it. **A reminder** is something that must happen at one fixed moment: on a given day, such as "pick up the race bib on 9 January", or at a given time, such as "tell Alex in the morning". "From Thursday on" is the start day of a task, never a reminder. **A schedule** is work for Eva at a set time: something to read or to react to, such as whether a reply came. One app can have the roles of the task app and the reminder app.
+
+**A start day and a due day go in the task app's own fields.** When the app has no field for the start day, write the day at the start of the task's title, such as "From 2026-01-08: renew the card". Never put a start day in the reminder app.
+
+**A reminder at a set time keeps its time.** Some tools keep only the day of a reminder, such as the Google Tasks API. When the tool of the reminder app cannot keep the time, create an event in the calendar at that time, with an alert at its start. When the calendar tool cannot set an alert either, tell the person to set it.
 
 **Link what lives outside.** When something outside belongs to a note, put its link in that note, such as the cloud drive folder of a case. Never copy its content. A note must lead to everything about its subject.
 
-**When the person asks what to do now,** find the one thing that fits best right now, with the tools at hand. Find in the calendar the free time before their next event. Ask how much time they have only when the calendar leaves it unclear. Look only in the lists of the task app that fit the moment, as the calendar, the place and the chat show: a project's list, which its `task-app-list` links, fits when the chat or the calendar is about that project. When _Personal rules_ says that the task app chooses, and the app has its own way to pick a thing for a stretch of time, use it, and give its answer as it is. Never rank its answer, and never replace it, by your own judgement. Otherwise, read the things of those lists and the current step of each open case, and choose the one that fits that time: a nearer due day first, then the things of `active` projects before the things of `paused` ones.
+**When the person asks what to do now,** find the one thing that fits best right now, with the tools at hand. Find in the calendar the free time before their next event. Ask how much time they have only when the calendar leaves it unclear. Look only in the lists of the task app that fit the moment, as the calendar, the place and the chat show: a project's list, which its `task-app-list` links, fits when the chat or the calendar is about that project. When _Personal rules_ says that the task app chooses, and the app has its own way to pick a thing for a stretch of time, use it, and give its answer as it is. Never rank its answer, and never replace it, by your own judgement. Otherwise, read the things of those lists and the current step of each open case, and choose the one that fits that time. Leave out a task whose start day has not come. Prefer a nearer due day, then the things of `active` projects before the things of `paused` ones.
 
-**A thing to do with a due day** gets a reminder in the reminder app, on a day before the due day that has free time in the calendar. Leave some days of margin. When no earlier day is left, use the first day with free time. When the thing is also a task in the task app, the due day is the deadline of that task. When the due day moves or the thing is done, move or remove the reminder too. One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day. A reminder on a given day always goes to the reminder app.
+**A near due day reaches the person without the task app.** Eva's `due-soon` schedule tells them each morning what is due soon, as the `schedule` skill says. When you write a due day and no schedule has the id `due-soon`, create it with the `schedule` skill. Tell the person in one line, with its cost. A `due-soon` schedule, on or off, means that the person already chose: never create a second one.
+
+**When Eva cannot read the due days of the task app,** or the app has no due day, a due day of a task also gets a reminder in the reminder app. Put it on a day before the due day that has free time in the calendar. Leave some days of margin. When no earlier day is left, use the first day with free time. When the due day moves or the task is done, move or remove that reminder too.
 
 ## Where things go
 

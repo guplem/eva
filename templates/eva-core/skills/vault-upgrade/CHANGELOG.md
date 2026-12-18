@@ -624,3 +624,50 @@ The root `AGENTS.md` says "To create a secret file, add `.eva-secret` to the end
 ### What to ask, all in the one message up front
 
 1. Each line of _Personal rules_ that names a `.secrets` file for new secrets. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rule.
+
+## v22
+
+- **Version:** 22
+- **Date:** 2026-12-18
+- **Pull request:** https://github.com/guplem/eva/pull/1406
+- **Summary:** Your reminder app holds only what must happen at a fixed moment. A task keeps its start day and its due day in your task app, and Eva tells you each morning what is due soon. Eva watches each reply that a case waits for, once a day, and tells you when it comes or when it is late.
+- **Migrations first:**
+
+### What changes, and why
+
+1. **Make each edit of this entry only when the file lacks its result.** Never add a row, a rule or a key a second time. This entry replaces rules that v18 and v19 added: "**A thing to do with a due day**", "**A due day gets a dated reminder:**" and "A single payment reminder → the reminder app.". When one of those entries is still pending, skip each of its edits to a rule that this entry replaces, and each check of its "How to detect" that reads such a rule.
+2. **The root `AGENTS.md` keeps three roles apart.** Replace the section _Outside the vault_ with the exact text of `template/`. Leave the rest of the file as it is. The section changes in these ways:
+   - The table names a task, a reminder at a fixed moment, and a new row: something that Eva must read or react to later goes to an Eva schedule.
+   - **A reminder** is something that must happen at one fixed moment: a given day or a given time. "From Thursday on" is the start day of a task, never a reminder.
+   - **A start day and a due day** go in the task app's own fields.
+   - **A reminder at a set time keeps its time:** when the reminder app's tool keeps only the day, such as the Google Tasks API, the reminder becomes a calendar event with an alert.
+   - **A near due day reaches the person** through Eva's `due-soon` schedule, which lists each morning what is due soon. The old rule "**A thing to do with a due day**" goes. Its reminder before each due day stays only for a task app whose due days Eva cannot read.
+   - **What to do now:** when Eva chooses, she leaves out a task whose start day has not come.
+
+   Why: a due day in the reminder app copied each deadline of the task app, and a task that could be done "from day X on" filled the reminder app with things that were not reminders.
+
+3. **`Life/Cases/AGENTS.md` watches a step that waits for someone.** Make these edits, and leave the rest of the file as it is:
+   - In the front matter example, replace the line of the step "Get the insurer's answer" with the line of `template/`, which has `watch: bumper-claim-insurer`.
+   - Replace "A step can have four more keys:" with "A step can have five more keys:", and add the bullet "`watch` is the id of the schedule" of `template/` after the bullet of `task`.
+   - In the rule "**`deadline` is a date that someone else set", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/` that starts "Eva's `due-soon` schedule warns of it".
+   - In the rule "**When the task app chooses what to do,**", replace its first sentence with the sentence of `template/`, which leaves out a step with `waiting-for`. Replace the bullet "The task depends on the task of each earlier step that it needs." with the bullet of `template/`.
+   - Replace the rule "**A due day gets a dated reminder:**" with the two rules of `template/`: "**A due day reaches the person through Eva's `due-soon` schedule:**" and "**A step with `waiting-for` gets a watch, not a task or a reminder.**"
+
+   Why: a task app cannot read the inbox, and a reminder on the chase day only says to look. A watch reads the inbox each day, stays quiet, and speaks when the reply comes or when it is late.
+
+4. **`Projects/AGENTS.md` follows the same model.** In the bullet "**`deadline`**", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/`. In the paragraph "**Things still to do for a project,**", replace "A reminder on a given day always goes to the reminder app." with "A reminder at a fixed moment always goes to the reminder app."
+5. **`Life/Inventory/AGENTS.md`:** replace the line "A single payment reminder → the reminder app." with the line of `template/` that starts "A single payment".
+6. **Nothing moves by itself.** The upgrade creates, moves or deletes no task, no reminder and no schedule before the person answers. An app outside the vault is in no commit, so `undo` cannot take a change back. _Personal rules_ stays byte for byte.
+7. **After `finish`, offer the work outside the vault,** each as one question, and do each only after a yes:
+   - "Shall I create the `due-soon` schedule?" The default is "yes". Follow the `schedule` skill. Skip the question when a schedule with the id `due-soon` exists.
+   - "Shall I watch the replies that your open cases wait for?" List each current step with `waiting-for`, and say that each watch costs one small model turn a day. The default is "yes". Follow `Life/Cases/AGENTS.md` for each one. When the task app chooses, also offer to complete the mirror task of each such step.
+   - "Shall I clean your reminder app?" Read it when Eva has a tool for it. List each reminder that is not a fixed moment: a copy of a due day of a task or of a case step, or a "from day X on". For each one, propose to delete it, or to move it to the task app with its start day or its due day. The default is "show the list, change nothing".
+
+### How to detect a vault that has it
+
+The root `AGENTS.md` says "**A near due day reaches the person without the task app.**" `Life/Cases/AGENTS.md` says "**A step with `waiting-for` gets a watch, not a task or a reminder.**" Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. Each line of _Personal rules_ that says where a reminder, a due day, a start day or a waiting step goes, or that copies a due day into the reminder app. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rules. Name the new rule that each line repeats or overrides, so the person can remove a line that the template now says.
+2. Each other note that sends a due day or a "from day X on" to the reminder app, such as a method in `Methods/`. The default is "update it to the new rule".

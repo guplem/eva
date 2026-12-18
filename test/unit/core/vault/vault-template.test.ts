@@ -414,37 +414,44 @@ describe("the vault template", () => {
     expect(map).toContain("fits when the chat or the calendar is about that project");
   });
 
-  test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {
+  test("a reminder is a fixed moment, and a task keeps its start day and its due day in the task app (#1404)", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
-    expect(map).toContain("| A reminder on a given day | The reminder app |");
-    // Each word names one kind of thing, so the agent never puts a dated reminder in the task app.
-    expect(map).toContain("**A task** is something to do when there is time, at no set moment.");
-    expect(map).toContain("**A reminder** is something to remember or to do on a given day or at a given time.");
+    expect(map).toContain("| A reminder at a fixed moment | The reminder app |");
     expect(map).toContain("| The reminder app | not set |");
-    // A task app that chooses answers only when asked, so it never reminds of a day.
-    expect(map).toContain("**A thing to do with a due day**");
-    expect(map).toContain("that has free time in the calendar");
+    // "From Thursday on" filled the reminder app with tasks that were not reminders.
+    expect(map).toContain("**A reminder** is something that must happen at one fixed moment");
+    expect(map).toContain('"From Thursday on" is the start day of a task, never a reminder.');
+    expect(map).toContain("**A start day and a due day go in the task app's own fields.**");
+    expect(map).toContain("Never put a start day in the reminder app.");
+    expect(map).toContain("Leave out a task whose start day has not come.");
+    // What Eva must read or react to is hers: a task app or a reminder cannot read the inbox.
     expect(map).toContain(
-      "One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.",
+      "| Something that Eva must read or react to later, such as whether a reply came | An Eva schedule, with the `schedule` skill |",
     );
-    // With a plain list app, a step lives only in the case file, so the rule must not send it to the task app.
-    expect(map).toContain("When the thing is also a task in the task app, the due day is the deadline of that task.");
-    expect(files["Projects/AGENTS.md"]).toContain(
-      'It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.',
+    // Some tools keep only the day of a reminder, so a time goes to the calendar.
+    expect(map).toContain("**A reminder at a set time keeps its time.**");
+    expect(map).toContain("create an event in the calendar at that time, with an alert at its start");
+    // A task app that holds due days needs no copy of each one in the reminder app.
+    expect(map).not.toContain("**A thing to do with a due day**");
+    expect(map).toContain("**A near due day reaches the person without the task app.**");
+    expect(map).toContain("A `due-soon` schedule, on or off, means that the person already chose");
+    // A plain list app keeps its warning.
+    expect(map).toContain("**When Eva cannot read the due days of the task app,**");
+    expect(map).toContain(
+      "One task with nothing else to keep → the task app. One reminder at a fixed moment → the reminder app.",
     );
-    // A project's list in the task app holds its things to do, but not a reminder on a day.
-    expect(map).toContain("A reminder on a given day always goes to the reminder app.");
-    expect(files["Projects/AGENTS.md"]).toContain("A reminder on a given day always goes to the reminder app.");
-    // No rule still sends a dated reminder to the task app.
-    expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
-    expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");
+    expect(files["Projects/AGENTS.md"]).toContain("Eva's `due-soon` schedule warns of it");
+    expect(files["Projects/AGENTS.md"]).toContain("A reminder at a fixed moment always goes to the reminder app.");
+    expect(files["Life/Inventory/AGENTS.md"]).toContain(
+      "- A single payment to make → a task with its due day in the task app.",
+    );
   });
 
-  test("each step of an open case has a mirror task when the task app chooses (#1147)", () => {
+  test("each step of an open case that is for the person has a mirror task when the task app chooses (#1147, #1404)", () => {
     const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
     expect(cases).toContain(
-      "**When the task app chooses what to do,** each step without `done-on` has a mirror task in it.",
+      "**When the task app chooses what to do,** each step without `done-on` and without `waiting-for` has a mirror task in it.",
     );
     // A title can change, and two steps can have similar titles, so the step keeps the task's reference (#1147).
     expect(cases).toContain("  - `task` is the reference of the step's mirror task in the task app");
@@ -460,23 +467,41 @@ describe("the vault template", () => {
     expect(cases).toContain(
       "The description holds only the step, plus at most one line about the case and the path of the case.",
     );
-    // The app proposes a step only when it is ready.
+    // The app proposes a step only when it is ready, also after a step that has a watch and no task.
     expect(cases).toContain("The task depends on the task of each earlier step that it needs");
+    expect(cases).toContain(
+      "Create the task of a step only when each earlier step that it needs is done or has a task.",
+    );
     expect(cases).toContain("`due-by` is the deadline of the task.");
     expect(cases).toContain("The case file is the source of truth.");
     expect(cases).toContain("Complete the task when the step gets `done-on`.");
     expect(cases).toContain("When the case closes, complete or delete each task that is still open.");
-    // The owner chose which days remind: a day that Eva estimated for a chase is only noise.
-    expect(cases).toContain(
-      "**A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do.",
-    );
-    expect(cases).toContain("A step with `waiting-for` gets none.");
     // The old rules forbade a task for a step (#1093 kept them).
     expect(cases).not.toContain("A step never does.");
     expect(cases).not.toContain("or the task app.");
     expect(cases).toContain("Never copy a step into the calendar as an event.");
   });
 
+  test("a case's due days reach the person through due-soon, and a step that waits for someone gets a watch (#1404)", () => {
+    const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
+    expect(cases).not.toContain("**A due day gets a dated reminder:**");
+    expect(cases).toContain("**A due day reaches the person through Eva's `due-soon` schedule:**");
+    expect(cases).toContain("No due day of a case goes to the reminder app.");
+    expect(cases).toContain("**A step with `waiting-for` gets a watch, not a task or a reminder.**");
+    // The step keeps the id of its watch, as it keeps the reference of its task.
+    expect(cases).toContain("watch: bumper-claim-insurer }");
+    expect(cases).toContain("A step can have five more keys:");
+    expect(cases).toContain("  - `watch` is the id of the schedule that watches a step with `waiting-for`");
+    // A daily watch costs one model turn: a far chase day gets a weekly one.
+    expect(cases).toContain("the watch looks for it once a day, and stays quiet until it comes");
+    expect(cases).toContain(
+      "When `due-by` is more than 30 days away, such as for a blocked step, it looks once a week.",
+    );
+    expect(cases).toContain("When the step gets `done-on`, or the case closes, turn its watch off.");
+    expect(cases).toContain(
+      "When the schedule cannot be written, put a reminder on the `due-by` day in the reminder app instead",
+    );
+  });
   test("a period files its records by topic and keeps the work of a short job (#949)", () => {
     const periods = vaultTemplateFiles(answers)["Life/Periods/AGENTS.md"] ?? "";
     expect(periods).toContain("`Documents/<topic>/`");

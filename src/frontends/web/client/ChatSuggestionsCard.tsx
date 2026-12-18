@@ -20,13 +20,17 @@ function rowsOf(texts: readonly string[]): readonly Row[] {
   return texts.map((text, key) => ({ key, text }));
 }
 
+// The form trims each text, as the core does. So it compares trimmed texts: the trailing space of a default, such as
+// "Note this down: ", is no change (#1402).
+const usual = cleanSuggestions(defaultChatSuggestions);
+
 function sameTexts(one: readonly string[], other: readonly string[]): boolean {
   return one.length === other.length && one.every((text, index) => text === other[index]);
 }
 
 export function ChatSuggestionsCard({ context }: { readonly context: SettingsContext }): ReactElement {
   const saved = context.settings.config.chatSuggestions;
-  const shown = suggestions(saved);
+  const shown = cleanSuggestions(suggestions(saved));
   const [rows, setRows] = useState<readonly Row[]>(() => rowsOf(shown));
   const [nextKey, setNextKey] = useState(shown.length);
   const cleaned = cleanSuggestions(rows.map((row) => row.text));
@@ -43,8 +47,7 @@ export function ChatSuggestionsCard({ context }: { readonly context: SettingsCon
   }, [focusTarget, id]);
 
   // A null list follows the defaults, so a later change of a default reaches this person too.
-  const save = (): Promise<boolean> =>
-    context.saveNow({ chatSuggestions: sameTexts(cleaned, defaultChatSuggestions) ? null : cleaned });
+  const save = (): Promise<boolean> => context.saveNow({ chatSuggestions: sameTexts(cleaned, usual) ? null : cleaned });
   useLeaveGuard(changed, save);
 
   return (
@@ -98,10 +101,10 @@ export function ChatSuggestionsCard({ context }: { readonly context: SettingsCon
           Save the list
         </SaveButton>
         <button
-          disabled={sameTexts(cleaned, defaultChatSuggestions)}
+          disabled={sameTexts(cleaned, usual)}
           onClick={() => {
-            setRows(rowsOf(defaultChatSuggestions));
-            setNextKey(defaultChatSuggestions.length);
+            setRows(rowsOf(usual));
+            setNextKey(usual.length);
           }}
         >
           Use the usual ones

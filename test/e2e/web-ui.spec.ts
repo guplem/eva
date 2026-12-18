@@ -5633,6 +5633,9 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   await expect(page).toHaveURL(/#\/settings\/personalize\/chat-suggestions$/);
   const card = page.getByRole("region", { name: "Chat suggestions" });
   await expect(card.getByRole("textbox")).toHaveCount(5);
+  // The form trims each text, so the space after "Note this down:" is no unsaved change (#1402).
+  await expect(card.getByRole("button", { name: "Save the list" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Use the usual ones" })).toBeDisabled();
   await card.getByRole("textbox", { name: "Suggestion 1" }).fill("Plan my morning walk");
   await card.getByRole("button", { name: "Remove suggestion 2" }).click();
   // The button goes with its row, so the focus goes to Add, which a full list had turned off.
@@ -5650,9 +5653,9 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
     .toEqual({
       chatSuggestions: [
         "Plan my morning walk",
-        "What should I wear today?",
-        "Summarize yesterday's notes",
-        "Plan my week",
+        "Let me tell you about something that happened",
+        "Note this down:",
+        "What's pending?",
         "Water the plants?",
       ],
     });
@@ -5664,9 +5667,9 @@ test("the person edits the suggestions in Settings, and the New chat page shows 
   const cards = page.getByRole("group", { name: "Suggestions" }).getByRole("button");
   await expect(cards).toHaveText([
     "Plan my morning walk",
-    "What should I wear today?",
-    "Summarize yesterday's notes",
-    "Plan my week",
+    "Let me tell you about something that happened",
+    "Note this down:",
+    "What's pending?",
     "Water the plants?",
   ]);
 

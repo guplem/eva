@@ -206,7 +206,7 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("**Never create the watch without a yes,**");
     expect(assistantBasePrompt).toContain("When the person says no, never offer it again for that matter");
     expect(assistantBasePrompt).toContain("draft it and show it before you send it");
-    expect(skill("schedule")).toContain("Write one when the person agreed to a watch that Eva offered");
+    expect(skill("schedule")).toContain("Write one when the person agrees to a watch that Eva offered");
     expect(skill("schedule")).not.toContain("Tell the prompt to only read, and to change nothing.");
   });
 
@@ -228,10 +228,14 @@ describe("assistantBasePrompt", () => {
     // The due-soon message replaces a copy of each due day in the reminder app.
     expect(schedule).toContain("**The due-soon message.**");
     expect(schedule).toContain('"id": "due-soon"');
-    expect(schedule).toContain("one small model turn each day, also on a quiet day");
+    expect(schedule).toContain("one model turn each day, also on a quiet day");
+    // A weekly run must land on the chase day, or the person never hears that no reply came.
+    expect(schedule).toContain("Put `from` on the same weekday as the chase day");
+    expect(schedule).toContain("Never let `from` come after the chase day.");
     // "From day X on" is a task, never a reminder.
     expect(schedule).toContain("A reminder is a fixed moment: a given day or a given time.");
   });
+
   test("names no person: the person's rules come from their vault", () => {
     expect(assistantBasePrompt).not.toMatch(/\b(he|she|his|her)\b/i);
   });

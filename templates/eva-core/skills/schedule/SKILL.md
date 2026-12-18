@@ -104,16 +104,19 @@ Example:
 }
 ```
 
-**A watch of a reply.** Write one when the person agreed to a watch that Eva offered (_Following a reply_ in Eva's prompt), or when a step of a case waits for someone (the rules of the cases folder). It looks once a day, stays quiet, and ends on the chase day:
+**A watch of a reply.** Write one when the person agrees to a watch that Eva offered (_Following a reply_ in Eva's prompt). Write one also when a step of a case waits for someone (the rules of the cases folder). The watch looks once a day, stays quiet, and ends on the chase day:
 
-- Use `"every": "1d"`, `from` the next morning, such as `09:00`, and `until` the chase day. When the chase day is more than 30 days away, such as for a blocked step, use `"every": "1w"`.
+- Use `"every": "1d"`, `from` the next morning, such as `09:00`, and `until` the chase day. When the chase day is today, use a time later today. Never let `from` come after the chase day.
+- When the chase day is more than 30 days away, such as for a blocked step, use `"every": "1w"`. Put `from` on the same weekday as the chase day, in the next 7 days, so that a run comes on the chase day.
 - Name the chase day in the prompt. Tell the prompt what to say in each case:
-  - When the reply came: record it, as above. Say what changed and the next step, and add a line `[[done]]`.
+  - When the reply came: record it in the note of the matter, and follow the rules of its folder for the next step, such as its mirror task. Say what changed and the next step, and add a line `[[done]]`.
   - When no reply came, before the chase day: answer only `[[quiet]]`.
-  - When no reply came, on the chase day or later: say so, give the next step, and offer the next action, such as a chase. Add a line `[[done]]`. Never end this run with `[[quiet]]`: the person must get the message.
+  - When no reply came, on the chase day or later: say so, give the next step, and offer the next action, such as to write to them again. Add a line `[[done]]`. Never end this run with `[[quiet]]`: the person must get the message.
 - Give the schedule an id that names the matter, such as `bank-claim-reply`. For a step of a case, write that id in the step's `watch` key.
-- When Eva cannot read the reply, such as a promised call, or an email while Gmail is off, write a one-off on the chase day instead. Write `from` alone, and a `text` that asks the person, such as "Did the workshop call?". A `text` costs no model turn.
+- When the chase day moves, change `until` and the day in the prompt. For a one-off, change `from`.
+- When Eva cannot read the reply, such as a promised call, write a one-off on the chase day instead. Write `from` alone, and a `text` that asks the person, such as "Did the workshop call?". A `text` costs no model turn. Do the same for an email while Gmail is off: this wins over the Gmail rule above. Tell the person that a watch needs Gmail on.
 - Look more often than once a day only when the person asks, or when the matter is urgent.
+- Never put a double quote inside a `prompt`: JSON breaks. Use single quotes.
 
 Example:
 
@@ -125,7 +128,7 @@ Example:
   "from": "2026-11-04T09:00",
   "until": "2026-11-17",
   "model": "sonnet",
-  "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing, with one exception: when the answer came, record it in Life/Cases/2026-11-03-bank-claim/Case.md, and set done-on on the step "Get the bank's answer". If it came, say in two sentences what changed and the next step, and add a line [[done]]. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, say that the bank has not answered, give the next step, offer to send a chase email, and add a line [[done]]."
+  "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing, except for one thing. When the answer came, record it in Life/Cases/2026-11-03-bank-claim/Case.md, as the rules of its folder say, and set done-on on the step 'Get the bank answer'. If it came, say in two sentences what changed and the next step, and add a line [[done]]. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, say that the bank has not answered. Give the next step, offer to write to the bank again, and add a line [[done]]."
 }
 ```
 
@@ -137,17 +140,18 @@ Example:
   "name": "Due soon",
   "at": "08:00",
   "model": "sonnet",
-  "prompt": "Tell me what is due soon. Only read. Read the due days of the task app, as the vault's root AGENTS.md says. Read the open cases and the projects. List each task that is overdue, or due today or in the next 3 days. List the current step of each open case that has no waiting-for, and whose due-by is in that window. List each deadline of a case or a project that is 14 days away or less. Give each one in one short line, with its day, the nearest first. If nothing is listed, answer only [[quiet]]."
+  "prompt": "Tell me what is due soon. Only read. Read the due days of the task app, as the vault's root AGENTS.md says. If you cannot read them, skip the task app. Read the open cases (the steps, with done-on, waiting-for and due-by, and the deadline) and the projects (their deadline). List each task that is overdue, or due today or in the next 3 days. List the current step of each open case that has no waiting-for and whose due-by is overdue or in that window. List each deadline of a case or a project that is 14 days away or less. Give each one in one short line, with its day, the nearest first. If nothing is listed, answer only [[quiet]]."
 }
 ```
 
 - Keep the id `due-soon`: it tells a later chat that the person already chose. Never create a second one.
+- Create it also when Eva cannot read the task app: the cases and the projects still need it.
 - Use 08:00, unless the person names another time. The person can change it on the **Schedules** page.
-- Tell the person what it costs: one small model turn each day, also on a quiet day.
+- Tell the person what it costs: one model turn each day, also on a quiet day. The turn reads the task app, the open cases and the projects, so it costs more as they grow.
 
 Keep every other entry and key as it is. Write the file as JSON with two spaces of indent.
 
-Eva follows the level that the person set for "Change the schedules": Allow, Ask or Deny. If the write is refused or denied, tell the person that nothing changed, and stop.
+Eva follows the level that the person set for "Change the schedules": Allow, Ask or Deny. If the write is refused or denied, tell the person that nothing changed. When the vault's rules name another place for that case, such as a reminder in the reminder app, follow them. Otherwise, stop.
 
 If the write fails for another reason, do not try a second way, such as a shell command. Tell the person the reason that the tool gave. Then tell them to add or edit the schedule on the **Schedules** page of the web app, and give each field that you would have written.
 
@@ -164,6 +168,7 @@ Read the file again after you edit it, and check each point:
 - Each entry has a `name`, and at least one step: `text`, `file` or `prompt`.
 - `enabled` is absent, `true` or `false`.
 - `until` is absent, or a day such as `2026-11-30`, on a schedule that repeats.
+- A watch of a reply has a run on its chase day: `from` is not after it, and a weekly `from` falls on its weekday.
 
 Eva skips an entry that fails a check. It says so once in the main chat, in a message that starts "Schedules file problems:", and in `/schedules`.
 

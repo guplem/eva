@@ -31,12 +31,20 @@ export class TurnClock {
   private capTimer: unknown = null;
   private waits = 0;
   private stopped = false;
+  private readonly startedAt: number;
 
   private constructor(
     private readonly options: TurnClockOptions,
     private readonly seams: ClockSeams,
   ) {
     this.remainingMs = options.limitMs;
+    this.startedAt = seams.now();
+  }
+
+  /** The time before the cap stops the turn, waits included. Null: no cap. */
+  capLeftMs(): number | null {
+    if (this.options.capMs === null) return null;
+    return Math.max(0, this.options.capMs - (this.seams.now() - this.startedAt));
   }
 
   static start(options: TurnClockOptions, seams: ClockSeams = realSeams): TurnClock {

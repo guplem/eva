@@ -199,6 +199,11 @@ export interface SessionManagerOptions {
   readonly turnTimeoutMs: number;
   /** A turn stops after this time even while it waits for the person: a running chat pauses the vault sync. */
   readonly turnCapMs: number;
+  /**
+   * Nobody watches a scheduled run, so its permission waits until this long before the cap,
+   * not the person's time to answer (#1405). The run then still has time to tell the person.
+   */
+  readonly scheduledAnswerMarginMs?: number;
   /** Where an error of the work after a turn goes. The turn has its end event already. */
   readonly logger?: Logger;
 }
@@ -220,6 +225,9 @@ export interface AnswerTimeouts {
   readonly permissionMs: number | null;
   readonly questionMs: number | null;
 }
+
+/** Thirty minutes: ample for the short message that a scheduled run writes after a refused action. */
+const defaultScheduledAnswerMarginMs = 30 * 60_000;
 
 /** How an approval ends: the person's answer, the answers to its questions, or no answer in time. */
 type ApprovalOutcome = PrepareAnswer | { readonly answers: QuestionAnswers };
@@ -357,6 +365,8 @@ export class SessionManager {
   private readonly turnDrafts = new Map<string, string>();
   /** The message of each running turn, by session id, from the turn start: the steps start later. */
   private readonly turnMessages = new Map<string, TurnMessage>();
+  /** The sessions whose running turn a schedule started, with no message of the person (#1405). */
+  private readonly scheduledTurns = new Set<string>();
   /** The count of turns that a branch delete put before each running turn (issue 1312). */
   private readonly movedBeforeTurn = new Map<string, number>();
   private readonly sequence = new SequenceCounter();
@@ -1445,6 +1455,9 @@ export class SessionManager {
           startedAt: this.options.now().toISOString(),
         };
         this.turnMessages.set(sessionId, message);
+        if (batch.messages.length > 0 && batch.messages.every((sent) => sent.origin === "schedule"))
+          this.scheduledTurns.add(sessionId);
+        else this.scheduledTurns.delete(sessionId);
         this.emit(sessionId, { kind: "turn_started", message });
         let followUp: string | null = null;
         try {
@@ -1462,6 +1475,7 @@ export class SessionManager {
         } finally {
           // The end event forgets the message too. This also covers a turn that throws before it.
           this.turnMessages.delete(sessionId);
+          this.scheduledTurns.delete(sessionId);
           this.movedBeforeTurn.delete(sessionId);
         }
         // After a stop, the person wants Eva to end the work, not to go on with the mode's next step.
@@ -2025,6 +2039,16 @@ ${engineText}`,
     });
   }
 
+  /**
+   * A scheduled run waits for its yes until shortly before the cap: the person is away, and a late
+   * tap must still act (#1405). The margin leaves the run time to say what it did not do.
+   */
+  private permissionLimitMs(sessionId: string, limits: AnswerTimeouts, clock: TurnClock | undefined): number | null {
+    const capLeft = clock?.capLeftMs() ?? null;
+    if (!this.scheduledTurns.has(sessionId) || capLeft === null) return limits.permissionMs;
+    return Math.max(0, capLeft - (this.options.scheduledAnswerMarginMs ?? defaultScheduledAnswerMarginMs));
+  }
+
   private requestApproval(
     sessionId: string,
     toolName: string,
@@ -2038,8 +2062,8 @@ ${engineText}`,
     const requestId = this.options.newId();
     const redactor = this.options.redactor;
     const limits = this.options.answerTimeouts();
-    const limitMs = questions === null ? limits.permissionMs : limits.questionMs;
     const clock = this.turnClocks.get(sessionId);
+    const limitMs = questions === null ? this.permissionLimitMs(sessionId, limits, clock) : limits.questionMs;
     clock?.pause();
     return new Promise<ApprovalOutcome>((resolve) => {
       const timer =

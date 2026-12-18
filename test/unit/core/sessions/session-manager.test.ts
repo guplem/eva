@@ -60,6 +60,7 @@ function createManager(
     redactor?: Redactor;
     turnTimeoutMs?: number;
     turnCapMs?: number;
+    scheduledAnswerMarginMs?: number;
     chatNaming?: SessionManagerOptions["chatNaming"];
     chatDefaults?: SessionManagerOptions["chatDefaults"];
     outwardActionLevels?: SessionManagerOptions["outwardActionLevels"];
@@ -94,6 +95,9 @@ function createManager(
     }),
     turnTimeoutMs: overrides.turnTimeoutMs ?? 30_000,
     turnCapMs: overrides.turnCapMs ?? 60_000,
+    ...(overrides.scheduledAnswerMarginMs === undefined
+      ? {}
+      : { scheduledAnswerMarginMs: overrides.scheduledAnswerMarginMs }),
     ...(overrides.chatNaming === undefined ? {} : { chatNaming: overrides.chatNaming }),
     ...(overrides.chatDefaults === undefined ? {} : { chatDefaults: overrides.chatDefaults }),
     ...(overrides.outwardActionLevels === undefined ? {} : { outwardActionLevels: overrides.outwardActionLevels }),
@@ -2718,6 +2722,62 @@ describe("approvals", () => {
     const resolved = events.find((event) => event.kind === "approval_resolved");
     expect(resolved).toMatchObject({ answer: "deny", timedOut: true });
     expect(resolved !== undefined && "stopped" in resolved).toBe(false);
+  });
+
+  test("a scheduled run's permission outlasts the time to answer, so one late tap still acts (#1405)", async () => {
+    const answers: string[] = [];
+    const engine = new FakeEngine(async function* (request) {
+      answers.push(await request.requestApproval({ requestId: "x", toolName: "gmail_send", summary: "send" }));
+      yield* FakeEngine.answer(request, "sent");
+    });
+    const manager = createManager(engine, {
+      permissionTimeoutMs: 20,
+      turnCapMs: 5_000,
+      scheduledAnswerMarginMs: 1_000,
+    });
+    const sessionId = newAssistantSession(manager);
+    const run = manager.sendWithResult(sessionId, "Send the chase email.", "schedule");
+    await waitUntil(() => manager.pendingApprovals().length === 1);
+    // Far past the 20 ms of the setting: nobody watches a scheduled run.
+    await Bun.sleep(150);
+    manager.answerApproval(manager.pendingApprovals()[0]?.requestId ?? "", "allow");
+    expect(await run).toBeNull();
+    expect(manager.get(sessionId).turns.at(-1)?.answerText).toBe("sent");
+    expect(answers).toEqual(["allow"]);
+  });
+
+  test("a scheduled run's permission with no answer ends before the cap, so the run can still tell the person (#1405)", async () => {
+    const answers: string[] = [];
+    const engine = new FakeEngine(async function* (request) {
+      answers.push(await request.requestApproval({ requestId: "x", toolName: "gmail_send", summary: "send" }));
+      yield* FakeEngine.answer(request, "Not sent. The draft is below.");
+    });
+    const manager = createManager(engine, { permissionTimeoutMs: 20, turnCapMs: 400, scheduledAnswerMarginMs: 200 });
+    const started = Date.now();
+    const sessionId = newAssistantSession(manager);
+    const failure = await manager.sendWithResult(sessionId, "Send the chase email.", "schedule");
+    expect(Date.now() - started).toBeGreaterThanOrEqual(150);
+    expect(answers).toEqual(["deny"]);
+    expect(failure).toBeNull();
+    expect(manager.get(sessionId).turns.at(-1)?.answerText).toBe("Not sent. The draft is below.");
+    expect(events.find((event) => event.kind === "approval_resolved")).toMatchObject({ timedOut: true });
+  });
+
+  test("a message of the person in a scheduled run's chat keeps the time to answer (#1405)", async () => {
+    const answers: string[] = [];
+    const engine = new FakeEngine(async function* (request) {
+      answers.push(await request.requestApproval({ requestId: "x", toolName: "gmail_send", summary: "send" }));
+      yield* FakeEngine.answer(request, "done");
+    });
+    const manager = createManager(engine, {
+      permissionTimeoutMs: 20,
+      turnCapMs: 5_000,
+      scheduledAnswerMarginMs: 1_000,
+    });
+    const started = Date.now();
+    await manager.sendWithResult(newAssistantSession(manager), "send it", "api");
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(answers).toEqual(["deny"]);
   });
 
   function askingManager(

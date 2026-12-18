@@ -108,13 +108,13 @@ Example:
 
 - Use `"every": "1d"`, `from` the next morning, such as `09:00`, and `until` the chase day. When the chase day is today, use a time later today. Never let `from` come after the chase day.
 - When the chase day is more than 30 days away, such as for a blocked step, use `"every": "1w"`. Put `from` on the same weekday as the chase day, in the next 7 days, so that a run comes on the chase day.
-- Name the chase day in the prompt. Tell the prompt what to say in each case:
+- Name the chase day in the prompt. Write in the prompt what to say for each result:
   - When the reply came: record it in the note of the matter, and follow the rules of its folder for the next step, such as its mirror task. Say what changed and the next step, and add a line `[[done]]`.
   - When no reply came, before the chase day: answer only `[[quiet]]`.
   - When no reply came, on the chase day or later: say so, give the next step, and offer the next action, such as to write to them again. Add a line `[[done]]`. Never end this run with `[[quiet]]`: the person must get the message.
 - Give the schedule an id that names the matter, such as `bank-claim-reply`. For a step of a case, write that id in the step's `watch` key.
 - When the chase day moves, change `until` and the day in the prompt. For a one-off, change `from`.
-- When Eva cannot read the reply, such as a promised call, write a one-off on the chase day instead. Write `from` alone, and a `text` that asks the person, such as "Did the workshop call?". A `text` costs no model turn. Do the same for an email while Gmail is off: this wins over the Gmail rule above. Tell the person that a watch needs Gmail on.
+- When Eva cannot read the reply, such as a promised call, write a one-off instead. Write `from` alone, at 18:00 on the chase day, and a `text` that asks the person, such as "Did the workshop call?". A `text` costs no model turn. Do the same for an email while Gmail is off. This rule wins over the Gmail rule above. Tell the person that a watch needs Gmail on.
 - Look more often than once a day only when the person asks, or when the matter is urgent.
 - Never put a double quote inside a `prompt`: JSON breaks. Use single quotes.
 
@@ -128,7 +128,7 @@ Example:
   "from": "2026-11-04T09:00",
   "until": "2026-11-17",
   "model": "sonnet",
-  "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing, except for one thing. When the answer came, record it in Life/Cases/2026-11-03-bank-claim/Case.md, as the rules of its folder say, and set done-on on the step 'Get the bank answer'. If it came, say in two sentences what changed and the next step, and add a line [[done]]. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, say that the bank has not answered. Give the next step, offer to write to the bank again, and add a line [[done]]."
+  "prompt": "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing but this case. When the answer came, record it in Life/Cases/2026-11-03-bank-claim/Case.md, as the rules of its folder say. Set done-on on the step 'Get the bank answer', and add the next step with its due-by, its mirror task or its watch. If it came, say in two sentences what changed and the next step, and add a line [[done]]. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, say that the bank has not answered. Give the next step, offer to write to the bank again, and add a line [[done]]."
 }
 ```
 
@@ -140,7 +140,7 @@ Example:
   "name": "Due soon",
   "at": "08:00",
   "model": "sonnet",
-  "prompt": "Tell me what is due soon. Only read. Read the due days of the task app, as the vault's root AGENTS.md says. If you cannot read them, skip the task app. Read the open cases (the steps, with done-on, waiting-for and due-by, and the deadline) and the projects (their deadline). List each task that is overdue, or due today or in the next 3 days. List the current step of each open case that has no waiting-for and whose due-by is overdue or in that window. List each deadline of a case or a project that is 14 days away or less. Give each one in one short line, with its day, the nearest first. If nothing is listed, answer only [[quiet]]."
+  "prompt": "Tell me what is due soon. Only read. Read the due days of the task app, as the vault's root AGENTS.md says. If you cannot read them, skip the task app. Read the open cases (the steps, with done-on, waiting-for and due-by, and the deadline) and the projects that are not closed (their deadline). List each task that is overdue, or due today or in the next 3 days. List the current step of each open case that has no waiting-for and no task, and whose due-by is overdue or in that window. A step with a task is already in the task app. List each deadline of a case or a project that is 14 days away or less. Give each one in one short line, with its day, the nearest first. If nothing is listed, answer only [[quiet]]."
 }
 ```
 

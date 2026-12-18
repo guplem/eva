@@ -19,4 +19,17 @@ describe("scheduledPrompt", () => {
     expect(scheduledPrompt("Check the mail.")).toBeNull();
     expect(scheduledPrompt(`${scheduledRunNote} and more`)).toBeNull();
   });
+
+  test("still folds a run stored with the note before #1405", () => {
+    const oldNote =
+      "[A scheduled run. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this schedule is over for good, add a line [[done]]: Eva turns the schedule off.]";
+    expect(scheduledPrompt(`Check the mail.\n\n${oldNote}`)).toBe("Check the mail.");
+  });
+});
+
+describe("scheduledRunNote", () => {
+  test("tells a run that waits in vain for a yes to keep the draft for the person (#1405)", () => {
+    expect(scheduledRunNote).toContain("When an action that needs the person's yes is refused");
+    expect(scheduledRunNote).toContain("show the draft");
+  });
 });

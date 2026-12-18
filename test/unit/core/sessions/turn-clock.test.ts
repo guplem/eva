@@ -92,4 +92,15 @@ describe("the clock of a turn (#938)", () => {
     time.advance(1_000);
     expect(reached).toBe(0);
   });
+
+  test("tells the time left before the cap, waits included, so a long wait can end before it (#1405)", () => {
+    const time = new FakeTime();
+    const clock = TurnClock.start({ limitMs: 100, capMs: 1_000, onLimit: () => undefined }, time.seams);
+    time.advance(30);
+    clock.pause();
+    time.advance(400);
+    expect(clock.capLeftMs()).toBe(570);
+    const uncapped = TurnClock.start({ limitMs: 100, capMs: null, onLimit: () => undefined }, time.seams);
+    expect(uncapped.capLeftMs()).toBeNull();
+  });
 });

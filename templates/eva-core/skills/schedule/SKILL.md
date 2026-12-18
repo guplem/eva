@@ -82,10 +82,11 @@ Each schedule is one object in `schedules`:
 - Write `until`: the last day to check. Pick it from the request, or about one month after the `[Local time: ...]` line.
 - Write each fact of the check in the prompt, such as the sender, the subject, and "sent after 2026-11-03". Each run starts with no memory.
 - Tell the prompt to change nothing, with one exception. When the reply belongs to a matter in the vault, such as a case, tell the prompt to record the reply in that file, and to mark the step done. Name the file in the prompt.
-- Each scheduled run gets a note that teaches two markers:
+- Each scheduled run gets a note that teaches two markers, and what to do after a refused action:
   - A line `[[quiet]]` ends a run that has nothing to tell. Nobody gets a message, and Eva deletes the run's chat. A run with a file still goes out, and so does a run in which the person wrote.
   - A line `[[done]]` ends the watch. The run's message, if any, goes out. Then Eva turns the schedule off.
   - A failed run is never quiet and never ends the watch. The person gets the failure.
+  - An action that needs the person's yes, such as a Gmail send, waits for their tap for hours, not minutes. When nobody taps, the run says what it did not do and shows the draft. So a scheduled prompt can send, and it never needs a second way around the yes.
 - When the check needs Gmail and Gmail is off, write no schedule. Tell the person to turn Gmail on in the Google settings of Eva.
 - Tell the person what each run costs: one small model turn.
 

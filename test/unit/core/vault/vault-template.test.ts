@@ -431,7 +431,8 @@ describe("the vault template", () => {
     );
     // Some tools keep only the day of a reminder, so a time goes to the calendar.
     expect(map).toContain("**A reminder at a set time keeps its time.**");
-    expect(map).toContain("create an event in the calendar at that time, with an alert at its start");
+    expect(map).toContain("create a calendar event at that time instead, with an alert at its start");
+    expect(map).toContain("For a part of the day, such as the morning, use its start");
     // A task app that holds due days needs no copy of each one in the reminder app.
     expect(map).not.toContain("**A thing to do with a due day**");
     expect(map).toContain("**A near due day reaches the person without the task app.**");
@@ -487,7 +488,7 @@ describe("the vault template", () => {
     const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
     expect(cases).not.toContain("**A due day gets a dated reminder:**");
     expect(cases).toContain("**A due day reaches the person through Eva's `due-soon` schedule:**");
-    expect(cases).toContain("No due day of a case goes to the reminder app, except in a fallback");
+    expect(cases).toContain("Never put a due day of a case in the reminder app. There are two exceptions:");
     expect(cases).toContain("**A step with `waiting-for` gets a watch, not a task or a reminder.**");
     // The step keeps the id of its watch, as it keeps the reference of its task.
     expect(cases).toContain("watch: bumper-claim-insurer }");
@@ -499,13 +500,14 @@ describe("the vault template", () => {
       "When `due-by` is more than 30 days away, such as for a blocked step, the watch looks once a week.",
     );
     // A reply that Eva cannot read gets one free message, and a moved chase day moves the watch.
-    expect(cases).toContain("the watch is one message on the `due-by` day that asks the person");
+    expect(cases).toContain("the watch is one message on the `due-by` day. It asks the person");
     expect(cases).toContain("When `due-by` moves, change the watch: its last day and the day in its prompt.");
     expect(cases).toContain(
       "When the step gets `done-on`, loses `waiting-for`, or the case closes, turn its watch off.",
     );
     // After the wait, the next step for the person gets its mirror task.
-    expect(cases).toContain("Then create the mirror task of the new current step, when the task app chooses.");
+    expect(cases).toContain("When such a step becomes the current step, create its watch");
+    expect(cases).toContain("or its watch when it has `waiting-for`.");
     expect(cases).toContain(
       "When the schedule cannot be written, put a reminder on the `due-by` day in the reminder app instead",
     );

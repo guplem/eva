@@ -437,7 +437,8 @@ describe("the vault template", () => {
     expect(map).toContain("**A near due day reaches the person without the task app.**");
     expect(map).toContain("A `due-soon` schedule, on or off, means that the person already chose");
     // A plain list app keeps its warning.
-    expect(map).toContain("**When Eva cannot read the due days of the task app,**");
+    expect(map).toContain("**A reminder before a due day** is the fallback.");
+    expect(map).toContain("When the person refuses it, write that choice in _Personal rules_.");
     expect(map).toContain(
       "One task with nothing else to keep → the task app. One reminder at a fixed moment → the reminder app.",
     );
@@ -486,22 +487,30 @@ describe("the vault template", () => {
     const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
     expect(cases).not.toContain("**A due day gets a dated reminder:**");
     expect(cases).toContain("**A due day reaches the person through Eva's `due-soon` schedule:**");
-    expect(cases).toContain("No due day of a case goes to the reminder app.");
+    expect(cases).toContain("No due day of a case goes to the reminder app, except in a fallback");
     expect(cases).toContain("**A step with `waiting-for` gets a watch, not a task or a reminder.**");
     // The step keeps the id of its watch, as it keeps the reference of its task.
     expect(cases).toContain("watch: bumper-claim-insurer }");
     expect(cases).toContain("A step can have five more keys:");
     expect(cases).toContain("  - `watch` is the id of the schedule that watches a step with `waiting-for`");
     // A daily watch costs one model turn: a far chase day gets a weekly one.
-    expect(cases).toContain("the watch looks for it once a day, and stays quiet until it comes");
+    expect(cases).toContain("the watch looks for the reply once a day, and stays quiet.");
     expect(cases).toContain(
-      "When `due-by` is more than 30 days away, such as for a blocked step, it looks once a week.",
+      "When `due-by` is more than 30 days away, such as for a blocked step, the watch looks once a week.",
     );
-    expect(cases).toContain("When the step gets `done-on`, or the case closes, turn its watch off.");
+    // A reply that Eva cannot read gets one free message, and a moved chase day moves the watch.
+    expect(cases).toContain("the watch is one message on the `due-by` day that asks the person");
+    expect(cases).toContain("When `due-by` moves, change the watch: its last day and the day in its prompt.");
+    expect(cases).toContain(
+      "When the step gets `done-on`, loses `waiting-for`, or the case closes, turn its watch off.",
+    );
+    // After the wait, the next step for the person gets its mirror task.
+    expect(cases).toContain("Then create the mirror task of the new current step, when the task app chooses.");
     expect(cases).toContain(
       "When the schedule cannot be written, put a reminder on the `due-by` day in the reminder app instead",
     );
   });
+
   test("a period files its records by topic and keeps the work of a short job (#949)", () => {
     const periods = vaultTemplateFiles(answers)["Life/Periods/AGENTS.md"] ?? "";
     expect(periods).toContain("`Documents/<topic>/`");

@@ -260,6 +260,7 @@ describe("the CHANGELOG", () => {
     }
     expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment to make");
   });
+
   test("names only migrations that this Eva knows", () => {
     const known = new Set(
       migrations.filter((migration) => migration.store === "vault").map((migration) => migration.id),

@@ -52,7 +52,7 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | What it is | Where it goes |
 | --- | --- |
 | An event at a fixed time | The calendar |
-| A task, also something to watch, read or try some day | The task app |
+| A task, also something to see, read or try some day | The task app |
 | A reminder at a fixed moment | The reminder app |
 | Something that Eva must read or react to later, such as whether a reply came | An Eva schedule, with the `schedule` skill |
 | Someone else's phone, email, address or birthday | The contacts app |
@@ -75,9 +75,9 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 
 **When the person asks what to do now,** find the one thing that fits best right now, with the tools at hand. Find in the calendar the free time before their next event. Ask how much time they have only when the calendar leaves it unclear. Look only in the lists of the task app that fit the moment, as the calendar, the place and the chat show: a project's list, which its `task-app-list` links, fits when the chat or the calendar is about that project. When _Personal rules_ says that the task app chooses, and the app has its own way to pick a thing for a stretch of time, use it, and give its answer as it is. Never rank its answer, and never replace it, by your own judgement. Otherwise, read the things of those lists and the current step of each open case, and choose the one that fits that time. Leave out a task whose start day has not come. Prefer a nearer due day, then the things of `active` projects before the things of `paused` ones.
 
-**A near due day reaches the person without the task app.** Eva's `due-soon` schedule tells them each morning what is due soon, as the `schedule` skill says. When you write a due day and no schedule has the id `due-soon`, create it with the `schedule` skill. Tell the person in one line, with its cost. A `due-soon` schedule, on or off, means that the person already chose: never create a second one.
+**A near due day reaches the person without the task app.** Eva's `due-soon` schedule tells them each morning what is due soon, as the `schedule` skill says. When you write a due day and no schedule has the id `due-soon`, create it with the `schedule` skill. Tell the person in one line, with what it costs. A `due-soon` schedule, on or off, means that the person already chose: never create a second one. When the person refuses it, write that choice in _Personal rules_.
 
-**When Eva cannot read the due days of the task app,** or the app has no due day, a due day of a task also gets a reminder in the reminder app. Put it on a day before the due day that has free time in the calendar. Leave some days of margin. When no earlier day is left, use the first day with free time. When the due day moves or the task is done, move or remove that reminder too.
+**A reminder before a due day** is the fallback. Use it when Eva cannot read the due days of the task app, when the app has no due day, or when the person refused `due-soon`. Put the reminder in the reminder app, on a day before the due day that has free time in the calendar. Leave some days of margin. When no earlier day is left, use the first day with free time. When the due day moves or the task is done, move or remove that reminder too.
 
 ## Where things go
 

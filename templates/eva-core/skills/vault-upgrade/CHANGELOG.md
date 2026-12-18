@@ -635,32 +635,35 @@ The root `AGENTS.md` says "To create a secret file, add `.eva-secret` to the end
 
 ### What changes, and why
 
-1. **Make each edit of this entry only when the file lacks its result.** Never add a row, a rule or a key a second time. This entry replaces rules that v18 and v19 added: "**A thing to do with a due day**", "**A due day gets a dated reminder:**" and "A single payment reminder → the reminder app.". When one of those entries is still pending, skip each of its edits to a rule that this entry replaces, and each check of its "How to detect" that reads such a rule.
-2. **The root `AGENTS.md` keeps three roles apart.** Replace the section _Outside the vault_ with the exact text of `template/`. Leave the rest of the file as it is. The section changes in these ways:
+1. **Make each edit of this entry only when the file lacks its result.** Never add a row, a rule or a key a second time. This entry replaces rules that v18 added. When v18 is still pending:
+   - Skip each edit of v18 to "**A thing to do with a due day**", "**A due day gets a dated reminder:**", the sentence "It gets a dated reminder" and the line "A single payment reminder → the reminder app.".
+   - Skip each test of its "How to detect" that reads one of these rules.
+   - After `finish`, ask its question only about the mirror tasks. Leave out its reminders.
+2. **The root `AGENTS.md` keeps three roles apart.** Replace the section from `## Outside the vault` up to `## Where things go` with the exact text of `template/`. Keep each line of the person in that section, as the first question below says. Then make one more edit: in the `Life/Cases/` row of the _Their life_ table, replace "One reminder with a date and nothing else to keep → the reminder app." with the two sentences of `template/`. Leave the rest of the file as it is. The section changes in these ways:
    - The table names a task, a reminder at a fixed moment, and a new row: something that Eva must read or react to later goes to an Eva schedule.
    - **A reminder** is something that must happen at one fixed moment: a given day or a given time. "From Thursday on" is the start day of a task, never a reminder.
    - **A start day and a due day** go in the task app's own fields.
-   - **A reminder at a set time keeps its time:** when the reminder app's tool keeps only the day, such as the Google Tasks API, the reminder becomes a calendar event with an alert.
-   - **A near due day reaches the person** through Eva's `due-soon` schedule, which lists each morning what is due soon. The old rule "**A thing to do with a due day**" goes. Its reminder before each due day stays only for a task app whose due days Eva cannot read.
+   - **A reminder at a set time keeps its time.** When the reminder app's tool keeps only the day, such as the Google Tasks API, the reminder becomes a calendar event with an alert.
+   - **A near due day reaches the person** through Eva's `due-soon` schedule, which lists each morning what is due soon. The old rule "**A thing to do with a due day**" goes. Its reminder before a due day stays only as a fallback: when Eva cannot read the task app's due days, or when the person refuses `due-soon`.
    - **What to do now:** when Eva chooses, she leaves out a task whose start day has not come.
 
-   Why: a due day in the reminder app copied each deadline of the task app, and a task that could be done "from day X on" filled the reminder app with things that were not reminders.
+   Why: a due day in the reminder app copied each deadline of the task app. A task that could be done "from day X on" filled the reminder app with things that were not reminders.
 
 3. **`Life/Cases/AGENTS.md` watches a step that waits for someone.** Make these edits, and leave the rest of the file as it is:
    - In the front matter example, replace the line of the step "Get the insurer's answer" with the line of `template/`, which has `watch: bumper-claim-insurer`.
-   - Replace "A step can have four more keys:" with "A step can have five more keys:", and add the bullet "`watch` is the id of the schedule" of `template/` after the bullet of `task`.
-   - In the rule "**`deadline` is a date that someone else set", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/` that starts "Eva's `due-soon` schedule warns of it".
+   - Replace "A step can have four more keys:" with "A step can have five more keys:". Add the bullet of `template/` that starts "`watch` is the id of the schedule" after the bullet of `task`.
+   - In the rule that starts "**`deadline` is a date that someone else set,", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/` that starts "Eva's `due-soon` schedule warns of it". When v18 is pending, replace instead the sentences from "Add one task for it in the task app" to "A step never does.".
    - In the rule "**When the task app chooses what to do,**", replace its first sentence with the sentence of `template/`, which leaves out a step with `waiting-for`. Replace the bullet "The task depends on the task of each earlier step that it needs." with the bullet of `template/`.
-   - Replace the rule "**A due day gets a dated reminder:**" with the two rules of `template/`: "**A due day reaches the person through Eva's `due-soon` schedule:**" and "**A step with `waiting-for` gets a watch, not a task or a reminder.**"
+   - Replace the rule "**A due day gets a dated reminder:**" with the two rules of `template/`: "**A due day reaches the person through Eva's `due-soon` schedule:**" and "**A step with `waiting-for` gets a watch, not a task or a reminder.**", with its bullets. When the old rule is missing, add the two rules after the rule "**When the task app chooses what to do,**" and its bullets.
 
    Why: a task app cannot read the inbox, and a reminder on the chase day only says to look. A watch reads the inbox each day, stays quiet, and speaks when the reply comes or when it is late.
 
-4. **`Projects/AGENTS.md` follows the same model.** In the bullet "**`deadline`**", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/`. In the paragraph "**Things still to do for a project,**", replace "A reminder on a given day always goes to the reminder app." with "A reminder at a fixed moment always goes to the reminder app."
-5. **`Life/Inventory/AGENTS.md`:** replace the line "A single payment reminder → the reminder app." with the line of `template/` that starts "A single payment".
+4. **`Projects/AGENTS.md` follows the same model.** In the bullet "**`deadline`**", replace the sentence that starts "It gets a dated reminder" with the sentence of `template/` that starts "Eva's `due-soon` schedule warns of it". In the paragraph "**Things still to do for a project,**", replace "A reminder on a given day always goes to the reminder app." with "A reminder at a fixed moment always goes to the reminder app.".
+5. **`Life/Inventory/AGENTS.md`:** replace the line "A single payment reminder → the reminder app." with the line of `template/` that starts "A single payment to make". When v18 is pending, the old line ends "→ the task app." instead.
 6. **Nothing moves by itself.** The upgrade creates, moves or deletes no task, no reminder and no schedule before the person answers. An app outside the vault is in no commit, so `undo` cannot take a change back. _Personal rules_ stays byte for byte.
-7. **After `finish`, offer the work outside the vault,** each as one question, and do each only after a yes:
+7. **After `finish`, offer the work outside the vault.** Ask one question for each item. Do each item only after a yes:
    - "Shall I create the `due-soon` schedule?" The default is "yes". Follow the `schedule` skill. Skip the question when a schedule with the id `due-soon` exists.
-   - "Shall I watch the replies that your open cases wait for?" List each current step with `waiting-for`, and say that each watch costs one small model turn a day. The default is "yes". Follow `Life/Cases/AGENTS.md` for each one. When the task app chooses, also offer to complete the mirror task of each such step.
+   - "Shall I watch the replies that your open cases wait for?" List each current step with `waiting-for`. Say that each watch costs one model turn a day. The default is "yes". Follow `Life/Cases/AGENTS.md` for each one. When the task app chooses, also offer to complete the mirror task of each such step.
    - "Shall I clean your reminder app?" Read it when Eva has a tool for it. List each reminder that is not a fixed moment: a copy of a due day of a task or of a case step, or a "from day X on". For each one, propose to delete it, or to move it to the task app with its start day or its due day. The default is "show the list, change nothing".
 
 ### How to detect a vault that has it
@@ -669,5 +672,6 @@ The root `AGENTS.md` says "**A near due day reaches the person without the task 
 
 ### What to ask, all in the one message up front
 
-1. Each line of _Personal rules_ that says where a reminder, a due day, a start day or a waiting step goes, or that copies a due day into the reminder app. The default is "keep it as it is", because the upgrade never changes _Personal rules_ and its lines win over the new rules. Name the new rule that each line repeats or overrides, so the person can remove a line that the template now says.
-2. Each other note that sends a due day or a "from day X on" to the reminder app, such as a method in `Methods/`. The default is "update it to the new rule".
+1. Each line of the person in the section _Outside the vault_ of the root `AGENTS.md`, if any. The default is "keep it in _Personal rules_".
+2. Each line of _Personal rules_ that says where a reminder, a due day, a start day or a waiting step goes. Ask also about each line that copies a due day into the reminder app. The default is "keep it as it is": the upgrade never changes _Personal rules_, and its lines win over the new rules. Name the new rule that each line repeats or overrides. Then the person can remove a line that the template now says.
+3. Each other note that sends a due day or a "from day X on" to the reminder app, such as a method in `Methods/`. The default is "update it to the new rule".

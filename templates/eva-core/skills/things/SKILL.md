@@ -35,14 +35,14 @@ Pass them to `add` and `edit`. `edit` changes only the fields that you pass.
 - `--name`: the name. It is also the file name.
 - `--description`: what to do, the current step, and notes.
 - `--importance`: `negligible`, `desirable`, `mandatory` (the default) or `critical`.
-- `--duration-min`, `--duration-max`: how long it takes. The default is 0 to 5 minutes.
+- `--duration-min`, `--duration-max`: how long it takes. The default is 0 to 5 minutes. The minimum must not be longer than the maximum.
 - `--start`: not before this moment. Move it forward while the Thing waits for someone.
 - `--finish`: the deadline. For a repeating Thing, the end of the repetitions.
-- `--repetitions <n> --repetitions-unit <unit>`: how often. Units: `total`, `any-time`, `hour`, `day`, `week`, `month`, `year`. Three times a week: `--repetitions 3 --repetitions-unit week`.
-- `--wait <n> --wait-unit <unit>`: the pause after each completion.
+- `--repetitions <n> --repetitions-unit <unit>`: how often. Units: `total`, `any-time`, `minute`, `hour`, `day`, `week`, `month`, `year`. Three times a week: `--repetitions 3 --repetitions-unit week`.
+- `--wait <n> --wait-unit <unit>`: the pause after each completion. Units: `minute` to `year`.
 - `--schedule "mon-fri 09:00-17:00"`: when it can be done. Repeat it for more windows. On `edit`, the windows replace the old ones.
 - `--need <need>`: a condition that the Thing needs, such as "At home". Repeat it. `edit --remove-need` removes one.
-- `--depends-on <thing>`: do it only after that Thing. `--depends-on-fully` waits until that Thing has no repetition left. `edit --remove-dependency` removes one.
+- `--depends-on <thing>`: do it only after that Thing. `--depends-on-fully <thing>` waits until that Thing has no repetition left. `edit --remove-dependency` removes one.
 - `--clear <fields>`: removes `description`, `start`, `finish`, `schedule`, `needs` or `dependencies`.
 
 ## Needs
@@ -50,7 +50,7 @@ Pass them to `add` and `edit`. `edit` changes only the fields that you pass.
 A Need is a condition that the person meets or not at a moment, such as "At home" or "No rain". The vault has one list of Needs: `eva things needs`. Each Need has a name and one sentence.
 
 - **A reason for a rejection is often a Need.** "Not now, it rains" means the Thing needs "No rain". Run `eva things reject <thing> --need "No rain"`. The command adds the Need to the Thing and to the list, and marks it as not met now. Use the spelling of a Need that the list already has. When the Need is new, give it its sentence: `eva things needs edit "No rain" "It does not rain."`.
-- `eva things needs add <name> <sentence>`, `needs edit <name> <sentence>` and `needs remove <name>` change the list.
+- `eva things needs add <name> [sentence]`, `needs edit <name> <sentence>` and `needs remove <name>` change the list. `edit` and `remove` refuse a name that the list does not have.
 
 ## The session
 
@@ -60,7 +60,7 @@ A session is the time that the person has now. The command picks the active Thin
 - `eva things session start <duration>` starts a session and picks a Thing. An active Thing stays active.
 - `eva things session change` changes it:
   - `--unmet-need <need>` and `--met-need <need>` (repeat them), or `--clear-unmet-needs` to mark every Need as met.
-  - `--avoid-folder <folder>` and `--prefer-folder <folder>`, with `--avoidance deprioritize|avoid|completely-avoid`.
+  - `--avoid-folder <folder>` and `--prefer-folder <folder>`, with `--avoidance <type>`. The type says how the pick treats an avoided folder: `deprioritize` (a little less often), `avoid` (only when nothing else fits) or `completely-avoid` (never).
   - `--minimum-importance <level>`, and `--short-first` or `--no-short-first`.
 - `eva things session end` ends it. Add `--not-finished` when the person did not finish the active Thing.
 
@@ -69,11 +69,16 @@ A session is the time that the person has now. The command picks the active Thin
 Use your judgement. Ask nothing that you can know or estimate.
 
 1. **Needs.** Read `eva things needs --json`. Estimate which Needs the person meets now, from what you know: the place, the weather, the hour. Run `eva things session change --clear-unmet-needs`, with `--unmet-need <need>` for each Need that you think is not met.
-2. **Session.** Run `eva things session --json`. When no session runs, estimate the time that the person has, from the request, the calendar or the hour. Then run `eva things session start <duration> --json`. When a session runs, run `eva things next --json`.
+2. **Session.** Run `eva things session --json`. When no session runs, estimate the time that the person has, from the request, the calendar or the hour. Then run `eva things session start <duration> --json`. When a session runs, keep it. Its `active` Thing is the answer. When it has none, run `eva things next --json`.
 3. **Answer.** List only the Needs that you doubt, and your other assumptions, such as the session length. Keep it short. End with the Thing that the person could work on: its name, and its description when it helps.
 4. When the person corrects an assumption, change the session, then run `eva things next --json`.
 
-When `thing` is null, read `reason`. `noSessionTime`: the session has no time left; start a new one. `nothingToDo`: nothing fits now. When `heldBackByUnmetNeeds` is above 0, say that this many Things wait for a Need that is not met.
+When `thing` is null, read `reason`:
+
+- `noSessionTime`: the session has no time left. Start a new one.
+- `nothingToDo`: nothing fits now.
+
+When `heldBackByUnmetNeeds` is 1 or more, tell the person how many Things wait for a Need that is not met.
 
 ## Each request
 
@@ -81,7 +86,7 @@ When `thing` is null, read `reason`. `noSessionTime`: the session has no time le
 | -------------------------------- | ------------------------------------------------------------------------------------------- |
 | see their Things                 | `eva things list --json`, with `--folder <folder>` or `--state <state>`                     |
 | see one Thing in full            | `eva things show <thing> --json`                                                            |
-| see the order of the Things      | `eva things sorted --json`                                                                  |
+| see the order of the Things      | `eva things sorted --json`, with `--time <duration>` for another time                       |
 | add a Thing                      | `eva things add --name <name> [fields] --json`                                              |
 | change a Thing                   | `eva things edit <thing> [fields] --json`                                                   |
 | mark a Thing as done             | `eva things complete <thing> --json` (`--at <date>` for a past day; `uncomplete` undoes it) |
@@ -92,21 +97,29 @@ When `thing` is null, read `reason`. `noSessionTime`: the session has no time le
 | know what is due soon            | `eva things due-soon --json`                                                                |
 | one JSON of everything           | `eva things snapshot`                                                                       |
 
-- **Reject with a reason.** A reason changes the Thing before the rejection: `--need`, `--depends-on`, `--duration-min`, `--duration-max`, `--start`, `--schedule`, the frequency options, or `--importance`. "Too often" is a new frequency: the command then counts the Thing as done now. A rejected Thing does not come back for 15 minutes.
+- **Reject with a reason.** A reason changes the Thing before the rejection. The reasons are `--need`, `--depends-on`, `--depends-on-fully`, `--duration-min`, `--duration-max`, `--start`, `--schedule` and `--importance`. The frequency options are reasons too: `--repetitions`, `--repetitions-unit`, `--wait` and `--wait-unit`.
+- "Too often" is a new frequency. The command then counts the Thing as done now.
+- A rejected Thing does not come back for 15 minutes.
 - **Complete** and **reject** need no confirmation when the person asked for them. Confirm a **delete** first.
 - **A long matter with steps** is one Thing for each step. Add each step with `--depends-on` the step before it.
 - A completed Thing stays in its folder. Lists hide it. `--state fully-finished` shows it.
 
 ## Due soon
 
-`eva things due-soon` lists the Things with a finish that the person must hear about today. A Thing shows when its days left are 0, 1, 2, 3, 5, 8, 13, 21 and so on, and every day after its finish while it is not done. It shows only from its start day, and also on its start day. Tell the person about these Things in one short list, the closest first.
+`eva things due-soon` lists the Things with a finish that the person must hear about today.
+
+- A Thing shows when its days left are 0, 1, 2, 3, 5, 8, 13, 21 and so on.
+- It shows every day after its finish while it is not done.
+- It shows only from its start day, and also on its start day.
+
+Tell the person about these Things in one short list, the closest first.
 
 ## Errors
 
-| Code              | What to do                                         |
-| ----------------- | -------------------------------------------------- |
-| `thing_not_found` | Run `eva things list --json` to find the right id. |
-| `thing_invalid`   | Read the message. Fix the value and try once more. |
-| `usage`           | Fix the command. Read `eva things --help`.         |
-| `no_vault`        | Tell the person that Eva has no vault yet.         |
-| any other code    | Tell the person the message. Do not retry a write. |
+| Code              | What to do                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `thing_not_found` | Run `eva things list --json` to find the right id.                                               |
+| `thing_invalid`   | Read the message. Fix the value and try once more.                                               |
+| `usage`           | The command or a value is wrong, such as a date or a duration. Fix it. Read `eva things --help`. |
+| `no_vault`        | Tell the person that Eva has no vault yet.                                                       |
+| any other code    | Tell the person the message. Do not retry a write.                                               |

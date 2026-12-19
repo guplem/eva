@@ -3,11 +3,12 @@
  * Things. Each round asks the engine for the first Thing of Eva that is ready, runs it, completes it, and asks
  * again until none is ready. A round with nothing to do costs no tokens.
  *
- * A run sends the fixed text of the Thing, then its file, then runs the body as a prompt (#1417). The prompt runs as
- * a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model` picks the model,
- * and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and `[[done]]` completes
- * the Thing for good. The completion is written when a run starts. A Thing that fails loses that completion and waits
- * for the next round, and the person gets an alert.
+ * A run sends the fixed text of the Thing, then its file, then runs the body as a prompt (#1417). The header key
+ * `standard` names a prompt that ships with Eva, such as the morning briefing (#1418), and the body adds to it.
+ * The prompt runs as a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model`
+ * picks the model, and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and
+ * `[[done]]` completes the Thing for good. The completion is written when a run starts. A Thing that fails loses that
+ * completion and waits for the next round, and the person gets an alert.
  *
  * Each round also runs the calendar pass of the person's Things (#1414), on its own and before the work.
  */
@@ -17,6 +18,7 @@ import { modelAliases, type ModelAlias } from "../../shared/engine-port.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { runAnswerMarkers, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
 import { ZonedDate } from "./engine/zoned-date.ts";
+import { standardPromptOf } from "./standard-prompts.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import type { ThingsService } from "./things-service.ts";
 
@@ -77,6 +79,8 @@ export interface EvaWorkFields {
   readonly text: string | null;
   /** The vault file that a run sends, as a path from the vault root, or null. */
   readonly file: string | null;
+  /** The name of a prompt that ships with Eva (`standard-prompts.ts`), or null. The body adds to that prompt. */
+  readonly standard: string | null;
 }
 
 /** The keys of Eva's work in [header]. A key that holds no text, such as a number, counts as none. */
@@ -86,6 +90,7 @@ export function evaWorkFields(header: Readonly<Record<string, unknown>>): EvaWor
     enabled: !isOff(header["enabled"]),
     text: textOf(header["text"]),
     file: textOf(header["file"]),
+    standard: textOf(header["standard"]),
   };
 }
 
@@ -344,10 +349,12 @@ export class EvaWorkRunner {
     }
   }
 
-  /** The keys `text`, `file` and `model`, and the body. */
+  /** The keys `text`, `file`, `model` and `standard`, and the body. */
   private stepsOf(id: string, entry: ThingEntry): RunSteps {
-    const prompt = entry.thing.description?.trim() ?? "";
+    const body = entry.thing.description?.trim() ?? "";
     const fields = evaWorkFields(this.options.things.header(id));
+    const standard = fields.standard === null ? null : standardPromptOf(fields.standard);
+    const prompt = standard === null ? body : body === "" ? standard : `${standard}\n\nThe person adds:\n\n${body}`;
     return {
       text: fields.text,
       file: fields.file,

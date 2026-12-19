@@ -606,6 +606,10 @@ To move from the outside Things app or Google Tasks, ask the Assistant to move y
   - Tap the Thing or **Session** to open the session. There you can **Reject** the Thing, as in its view, and Eva then picks the next one. While a session runs, **Another one** picks another Thing and leaves out the active one. **Open** opens the Thing in Files. **Change the session** sets a new end and new Needs: tap **Save**. **End the session** asks whether to keep the active Thing for the next session. The session also shows the Thing that comes next and the other Things that are ready.
   - When nothing can be done, the card says so, and names the Things that only a Need that is not met holds back.
   - The session is `Life/Things/Session.md` in your vault. A session that you start in a chat shows on the card. A session that you start on the card shows in a chat. The card reads the session again every 30 seconds, and each time the page shows again.
+- **The morning briefing.** Every day at 06:30, Eva sends you one message in your language: your agenda, the weather, what to wear and carry, and what is coming up. It is **Morning briefing** in **Eva's work**.
+  - To change its time, ask Eva, such as "send my briefing at 7:30". To stop it, ask Eva to turn it off, or turn it off on its page.
+  - The Things whose finish is today or has passed show in the agenda. "Coming up" shows a Thing when the days left to its finish are 1, 2, 3, 5, 8, 13, 21 and so on, and once on the day that its start passes.
+  - Its prompt comes with Eva, and each update brings its newest text. A prompt that you write on its page adds to it.
 
 ## Pinned files
 

@@ -3,9 +3,10 @@
  * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
  * and checks each value: the form sends only the fields that changed, with the version of the Thing.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
 import { api, ApiError } from "./api.ts";
+import { onThingsChanged } from "./things-changes.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
@@ -79,6 +80,43 @@ export function ThingView({
       isCurrent = false;
     };
   }, [path, version, loads]);
+  // Whether the form holds a change that the person did not save yet.
+  const unsaved = useRef(false);
+  // Eva sends the event of a save before its answer: the view must not take its own save for a change elsewhere.
+  const saving = useRef(false);
+  // The version of the newest Thing that this view knows. A save knows its version before React shows it.
+  const newest = useRef<string | null>(null);
+  const guard = useCallback(
+    (ask: AskFirst | null) => {
+      unsaved.current = ask !== null;
+      onGuard(ask);
+    },
+    [onGuard],
+  );
+  // A change from a chat, `eva things` or another page (#1426). Files reads the newer file, as after Load again, so
+  // Raw and Edit show it too. A form that the person types in stays: the view says that the Thing changed instead.
+  const shownVersion = details !== null && details !== "failed" ? details.version : null;
+  useEffect(() => {
+    if (shownVersion === null) return undefined;
+    newest.current = shownVersion;
+    let isCurrent = true;
+    const stop = onThingsChanged(() => {
+      api.thing(path).then(
+        (found) => {
+          if (!isCurrent || saving.current || found.version === newest.current) return;
+          if (unsaved.current)
+            setProblem({ text: "This Thing changed. Load it again to see the change.", changed: true });
+          else onChanged(path);
+        },
+        // A Thing that moved or went away: Files shows its own state.
+        () => undefined,
+      );
+    });
+    return () => {
+      isCurrent = false;
+      stop();
+    };
+  }, [path, shownVersion, onChanged]);
 
   if (details === null) return <FactsSkeleton label="Loading the Thing…" rows={6} />;
   if (details === "failed")
@@ -92,8 +130,10 @@ export function ThingView({
   const run = async (name: string, change: ThingChangeBody): Promise<boolean> => {
     setBusy(name);
     setProblem(null);
+    saving.current = true;
     try {
       const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
+      newest.current = changed.version;
       setDetails(changed);
       onChanged(changed.thing.path);
       return true;
@@ -102,6 +142,7 @@ export function ThingView({
       setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed });
       return false;
     } finally {
+      saving.current = false;
       setBusy(null);
     }
   };
@@ -117,7 +158,7 @@ export function ThingView({
       busy={busy}
       problem={problem}
       onLoadAgain={loadAgain}
-      onGuard={onGuard}
+      onGuard={guard}
       run={run}
     />
   );

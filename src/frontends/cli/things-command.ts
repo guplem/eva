@@ -39,7 +39,10 @@ import { systemClock } from "../../shared/clock.ts";
 import { isEvaError } from "../../shared/errors.ts";
 import { readTextTolerant } from "../../shared/files.ts";
 import { exitCodes } from "../../shared/exit-codes.ts";
+import { thingsReportLimit } from "../../core/things/things-changed.ts";
+import { noticeThingsChanged } from "./client.ts";
 import { writeLine, type CliHost } from "./host.ts";
+import { runningClient } from "./local-commands.ts";
 import { thingsUsageText, type ThingsCommand } from "./things-arguments.ts";
 
 /** A value of an option that the command cannot read. The command changes nothing then. */
@@ -55,17 +58,24 @@ interface Output {
 }
 
 /** Runs one `eva things` command, and gives the exit code. */
-export function runThings(host: CliHost, paths: HomePaths, command: ThingsCommand): number {
+export async function runThings(host: CliHost, paths: HomePaths, command: ThingsCommand): Promise<number> {
   const config = loadSettings(paths).config;
   if (config.vaultPath === null)
     return fail(host, command, "no_vault", "No vault is configured. Run `eva setup` first.", exitCodes.badConfig);
   // The setting when it is a zone that the computer knows, else the computer's own zone.
   const zone = localFormats(undefined, config.timeZone ?? undefined).timeZone;
+  // What this command writes, so a running Eva can follow at once (#1426).
+  const written = new Set<string>();
+  const wrote = { session: false };
   const things = new ThingsService({
     vaultPath: config.vaultPath,
     owner: "person",
     clock: systemClock,
     timeZone: () => zone,
+    onChange: (entry) => written.add(entry.path),
+    onSessionChange: () => {
+      wrote.session = true;
+    },
   });
   try {
     const output = run(things, command);
@@ -77,7 +87,16 @@ export function runThings(host: CliHost, paths: HomePaths, command: ThingsComman
       return fail(host, command, "usage", `${error.message}\n\n${thingsUsageText}`, exitCodes.badConfig);
     if (isEvaError(error)) return fail(host, command, error.code, error.message, exitCodes.crash);
     throw error;
+  } finally {
+    // Also after a failure: a step before it may have written a file.
+    if (written.size > 0 || wrote.session) await tellRunningEva(host, paths, [...written]);
   }
+}
+
+/** With Eva stopped, nobody waits for the change: her next start reads every file. */
+async function tellRunningEva(host: CliHost, paths: HomePaths, written: readonly string[]): Promise<void> {
+  const client = runningClient(host, paths);
+  if (client !== null) await noticeThingsChanged(client, { paths: written.slice(0, thingsReportLimit) });
 }
 
 function fail(host: CliHost, command: ThingsCommand, code: string, message: string, exitCode: number): number {

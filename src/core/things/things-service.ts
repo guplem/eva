@@ -69,6 +69,8 @@ export interface ThingsServiceOptions {
    * data (`setHeaderData`) does not call it: the calendar sync writes so, and must not wake itself (#1414).
    */
   readonly onChange?: ((entry: ThingEntry) => void) | undefined;
+  /** Called after each write of the session file or of the list of Needs. */
+  readonly onSessionChange?: (() => void) | undefined;
 }
 
 export interface ThingList {
@@ -979,6 +981,7 @@ export class ThingsService {
   private writeSession(state: State, changes: StoredMap): void {
     const path = `${this.ownFolder}/${sessionFileName}`;
     this.write(path, writeSessionFields(this.readOwnFile(sessionFileName), changes, state.zone));
+    this.options.onSessionChange?.();
   }
 
   /** Adds each of [names] to the list of Needs, with no sentence yet. */
@@ -991,6 +994,7 @@ export class ThingsService {
 
   private writeNeedsText(text: string): void {
     this.write(`${this.ownFolder}/${needsFileName}`, text);
+    this.options.onSessionChange?.();
   }
 
   /**

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { call, eva, json, useLocalApiFixture } from "../../../support/local-api-fixture.ts";
+import { api, call, eva, headers, json, useLocalApiFixture } from "../../../support/local-api-fixture.ts";
 
 useLocalApiFixture();
 
@@ -115,5 +115,43 @@ describe("Things session routes (#1413)", () => {
     expect(wrong.status).toBe(400);
     expect(await json(wrong)).toMatchObject({ code: "thing_invalid" });
     expect((await session({ action: "fly" })).status).toBe(400);
+  });
+});
+
+describe("a change from eva things (#1426)", () => {
+  async function openPage(path: string): Promise<{ events: unknown[]; socket: WebSocket }> {
+    const events: unknown[] = [];
+    const socket = new WebSocket(`${api.url.replace("http", "ws")}${path}`, {
+      headers: headers(),
+    } as unknown as string[]);
+    socket.addEventListener("message", (message) => events.push(JSON.parse(String(message.data))));
+    await new Promise<void>((resolve) => socket.addEventListener("open", () => resolve()));
+    return { events, socket };
+  }
+
+  async function until(condition: () => boolean): Promise<void> {
+    for (let tries = 0; tries < 200 && !condition(); tries += 1) await Bun.sleep(10);
+  }
+
+  test("reaches each open page, and not the terminal chat", async () => {
+    const page = await openPage("/api/events?devices");
+    const chat = await openPage("/api/events");
+    try {
+      const answer = await call("/api/things/changed", {
+        method: "POST",
+        body: { paths: [`${folder}/Paint.thing.md`] },
+      });
+      expect(answer.status).toBe(202);
+      await until(() => page.events.length > 0);
+      expect(page.events).toEqual([{ kind: "things_changed" }]);
+      expect(chat.events).toEqual([]);
+    } finally {
+      page.socket.close();
+      chat.socket.close();
+    }
+  });
+
+  test("a wrong body answers 400", async () => {
+    expect((await call("/api/things/changed", { method: "POST", body: { paths: "all" } })).status).toBe(400);
   });
 });

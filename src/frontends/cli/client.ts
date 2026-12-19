@@ -1,6 +1,7 @@
 /** `eva status` and `eva projects`: short reads of the local API, as text for a terminal. */
 import type { EvaStatus, EvaVersions } from "../../core/eva.ts";
 import type { ProgressStep } from "../../core/setup/progress.ts";
+import type { ThingsReport } from "../../core/things/things-changed.ts";
 import type { ToolVersion } from "../../core/tool-versions.ts";
 import { setupSteps } from "../../core/remote-access/steps.ts";
 import type { EngineUpdateStatus } from "../../core/updates/engine-update.ts";
@@ -408,6 +409,23 @@ export async function isAnswering(options: ClientOptions): Promise<boolean> {
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Tells the running Eva what `eva things` changed (#1426), so the calendar and each open page follow at once. It
+ * never fails: a lost notice only waits for Eva's periodic pass.
+ */
+export async function noticeThingsChanged(options: ClientOptions, report: ThingsReport): Promise<void> {
+  try {
+    await fetch(`${options.baseUrl}/api/things/changed`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${options.token}`, "content-type": "application/json" },
+      body: JSON.stringify(report),
+      signal: AbortSignal.timeout(3_000),
+    });
+  } catch {
+    // Eva stopped, or is busy: her pass catches up.
   }
 }
 

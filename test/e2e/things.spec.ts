@@ -88,6 +88,8 @@ test("the Thing view adds a Thing, edits a field, completes, deletes and restore
   await save.click();
   // The form loads the saved Thing again, with nothing left to save.
   await expect(save).toBeDisabled();
+  // Eva tells each page of the save. This page must not take it for a change elsewhere (#1426).
+  await expect(page.getByText("This Thing changed.", { exact: false })).toHaveCount(0);
   await expect(
     form.getByRole("group", { name: "Importance" }).getByRole("button", { name: "Critical" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -197,5 +199,55 @@ test("the home page starts a Things session with no chat, asks for another Thing
   } finally {
     for (const path of made)
       await page.request.post("/api/things/change", { data: { action: "delete", reference: path } });
+  }
+});
+
+test("a change from outside the page shows in the open list, with no reload (#1426)", async ({ page }, testInfo) => {
+  const name = `Call the printer ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await expect(things.getByRole("link", { name: /^Write the release notes/ })).toBeVisible();
+  // As a chat or another page would. A change of `eva things` sends the same event: the unit tests prove its route.
+  const created = await page.request.post("/api/things/change", {
+    data: { action: "create", name, folder: "Projects/2025-03-02-1015-example-app", form: {} },
+  });
+  expect(created.ok()).toBe(true);
+  const { thing } = (await created.json()) as { thing: { path: string } };
+  try {
+    await expect(things.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  } finally {
+    await page.request.post("/api/things/change", { data: { action: "delete", reference: thing.path } });
+  }
+});
+
+test("a change from outside keeps an unsaved form, and Load again shows the change (#1426)", async ({
+  page,
+}, testInfo) => {
+  const name = `Fix the gate ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await things.getByLabel("Name of the new Thing").fill(name);
+  await things.getByRole("button", { name: "Add" }).click();
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  const reference = `Projects/2025-03-02-1015-example-app/${name}.thing.md`;
+  try {
+    await form.getByLabel("Description").fill("With a new lock");
+    const shown = (await (await page.request.get(`/api/things/thing?ref=${encodeURIComponent(reference)}`)).json()) as {
+      version: string;
+    };
+    const edited = await page.request.post("/api/things/change", {
+      data: { action: "edit", reference, version: shown.version, form: { durationMax: "2h" } },
+    });
+    expect(edited.ok()).toBe(true);
+    const problem = page.getByText("This Thing changed. Load it again to see the change.");
+    await expect(problem).toBeVisible();
+    await expect(form.getByLabel("Description")).toHaveValue("With a new lock");
+
+    await page.getByRole("button", { name: "Load again" }).click();
+    await expect(problem).toHaveCount(0);
+    await expect(form.getByLabel("Description")).toHaveValue("");
+    await expectRaw(page, ["2h"]);
+  } finally {
+    await page.request.post("/api/things/change", { data: { action: "delete", reference } });
   }
 });

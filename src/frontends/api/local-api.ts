@@ -186,6 +186,8 @@ const approvalAnswerSchema = z.object({
 const problemKeySchema = z.object({ key: z.string().min(1) });
 /** With `until`, a snooze until that time (#1315). Without it, a dismiss. */
 const problemHideSchema = problemKeySchema.extend({ until: z.iso.datetime().optional() });
+/** The answer to the question about a calendar event that someone edited (#1414). */
+const thingCalendarAnswerSchema = z.object({ thingId: z.string().min(1), answer: z.enum(["apply", "restore"]) });
 const notificationsReadSchema = z.union([
   z.object({ seqs: z.array(z.number().int()).max(1000) }),
   z.object({ all: z.literal(true) }),
@@ -1434,6 +1436,11 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     if (label === null)
       return json({ error: "No device waits with this code. Check it, or ask again on the page." }, 404);
     return json({ label });
+  }
+  if (method === "POST" && url.pathname === "/api/things/calendar-answer") {
+    const { thingId, answer } = thingCalendarAnswerSchema.parse(await request.json());
+    await eva.answerThingCalendar(thingId, answer);
+    return json(eva.status());
   }
   if (method === "POST" && url.pathname === "/api/problems/hide") {
     const { key, until } = problemHideSchema.parse(await request.json());

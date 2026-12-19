@@ -173,6 +173,9 @@ import { createProject, type NewProjectInput, type NewProjectResult } from "./pr
 import { projectCreatedAt } from "./projects/project-id.ts";
 import { createDriveFolder } from "./google/google-drive.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
+import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
+import { ThingsService } from "./things/things-service.ts";
+import { calendarPassMs, calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { TaskApp } from "./widgets/widget-task-app.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
@@ -558,6 +561,12 @@ const recentAlertCount = 30;
 /** A cold start of an engine and one short answer. */
 const modelCallTimeoutMs = 90_000;
 const backgroundTickMs = 60_000;
+/** The problem of a calendar pass of the Things that failed (#1414). */
+const thingCalendarProblemKey = "things_calendar";
+/** The one notice that Eva cannot write the events of the Things. */
+const thingCalendarOffKey = "things_calendar_off";
+const thingCalendarOffMessage =
+  'A Thing with less than a day between its start and its finish gets a Google Calendar event with an alert, but Eva cannot write to your calendar. Turn on Calendar with "Read and change" in Settings > Connections > Google. Until then, Eva sends her own alert at the start of each such Thing.';
 const housekeepingIntervalMs = 24 * 60 * 60_000;
 /** The front end that asked for a restart answers first, then Eva stops. */
 const restartDelayMs = 500;
@@ -665,6 +674,13 @@ export class Eva {
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private scheduleTimer: ReturnType<typeof setInterval> | null = null;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
+  private thingCalendarTimer: ReturnType<typeof setInterval> | null = null;
+  /** The person's Things, for the calendar events of #1414. Null with no vault. */
+  private readonly personThings: ThingsService | null;
+  /** The Google Calendar events of the narrow Things. Null with no vault. */
+  private readonly thingCalendar: ThingCalendar | null;
+  /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
+  private lastThingStartCheck: Date;
   private readonly updater: Updater | null;
   /** Null when no claude program was found. */
   private readonly engineUpdater: EngineUpdater | null;
@@ -1067,6 +1083,62 @@ export class Eva {
       }),
       now: options.now,
     };
+    this.lastThingStartCheck = options.now();
+    const timeZone = (): string => effectiveTimeZone(this.settings.config.timeZone);
+    this.personThings =
+      vaultPath === null
+        ? null
+        : new ThingsService({
+            vaultPath,
+            owner: "person",
+            clock: { now: options.now },
+            timeZone,
+            // Only the hub writes the events, so one machine writes the `calendar` key (#1414).
+            onChange: (entry) => {
+              const calendar = this.thingCalendar;
+              if (calendar !== null && this.role() === "hub")
+                this.inBackground("The calendar event of a Thing", () => calendar.changed(entry));
+            },
+          });
+    this.thingCalendar =
+      vaultPath === null || this.personThings === null
+        ? null
+        : new ThingCalendar({
+            vaultPath,
+            things: this.personThings,
+            port: new GoogleThingCalendar(googleFeed),
+            timeZone,
+            now: options.now,
+            write: (work) => this.writeThingCalendar(vaultPath, work),
+            alerts: {
+              ask: (key, message) => {
+                this.alerts.report(key, {
+                  level: "warn",
+                  message,
+                  resolvedMessage: "The Thing and its calendar event agree again.",
+                });
+              },
+              // An answer is no "resolved" problem: the person knows it already.
+              close: (key) => {
+                this.alerts.dismiss(key);
+              },
+              failure: (message) => {
+                this.alerts.report(
+                  thingCalendarProblemKey,
+                  message === null
+                    ? null
+                    : {
+                        level: "warn",
+                        message,
+                        resolvedMessage: "Eva updates the calendar events of the Things again.",
+                      },
+                );
+              },
+              calendarOff: () => {
+                this.alerts.notifyOnce(thingCalendarOffKey, "news", thingCalendarOffMessage);
+              },
+            },
+          });
     this.pages = vaultPath === null ? null : new ChatPages({ vaultPath, now: options.now });
     this.widgets =
       vaultPath === null
@@ -1346,6 +1418,13 @@ export class Eva {
     this.backgroundTimer ??= setInterval(() => {
       this.inBackground("The vault fetch and the update check", () => this.backgroundTick());
     }, backgroundTickMs);
+    if (this.thingCalendarTimer === null) {
+      this.thingCalendarTimer = setInterval(() => {
+        this.inBackground("The calendar pass of the Things", () => this.thingCalendarPass());
+      }, calendarPassMs);
+      // The first pass runs at the start, so a new event or a question does not wait 10 minutes.
+      this.inBackground("The calendar pass of the Things", () => this.thingCalendarPass());
+    }
   }
 
   /**
@@ -1355,6 +1434,8 @@ export class Eva {
   async backgroundTick(): Promise<void> {
     // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
     this.alerts.wakeSnoozed();
+    // Before the guard too: a slow fetch must not make an alert at a start come minutes late.
+    this.alertThingStarts();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;
     try {
@@ -1377,6 +1458,54 @@ export class Eva {
     } finally {
       this.backgroundTicking = false;
     }
+  }
+
+  /**
+   * The calendar pass of the Things, on the hub (#1414). Its own timer runs it at the default interval of Eva's work.
+   * The runner of #1415 can call it instead, but never inside `vault.exclusive`: each write of the pass waits for it.
+   */
+  async thingCalendarPass(): Promise<void> {
+    if (this.role() === "hub") await this.thingCalendar?.pass();
+  }
+
+  /** The person's answer to the question about a calendar event that someone edited (#1414). Only the hub asks. */
+  async answerThingCalendar(thingId: string, answer: CalendarAnswer): Promise<void> {
+    if (this.role() === "hub") await this.thingCalendar?.answer(thingId, answer);
+  }
+
+  /**
+   * Eva's own alert at the start of each narrow Thing, when she cannot write calendar events (#1414). It runs each
+   * minute on the hub.
+   */
+  private alertThingStarts(): void {
+    const calendar = this.thingCalendar;
+    // Before the first pass, Eva does not know yet whether the calendar alerts: the window waits for it.
+    if (calendar?.canWrite === null) return;
+    const from = this.lastThingStartCheck;
+    const to = this.options.now();
+    this.lastThingStartCheck = to;
+    if (calendar?.canWrite !== false || this.role() !== "hub") return;
+    try {
+      for (const { thing } of calendar.startsBetween(from, to))
+        this.alerts.notify(`thing_start:${thing.id ?? ""}`, "news", `"${thing.name ?? ""}" starts now.`);
+    } catch (error) {
+      // A Thing that Eva cannot read must not stop the rest of the tick.
+      this.options.logger?.log("warn", "Eva could not check the starts of the Things.", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
+   * Runs a write of the calendar sync between two sync steps. It waits, with null, during a turn or a vault upgrade:
+   * the next pass writes it. Only the hub writes.
+   */
+  private async writeThingCalendar<Result>(
+    vaultPath: string,
+    work: () => Result,
+  ): Promise<{ readonly done: Result } | null> {
+    if (this.role() !== "hub" || upgradeIsOpen(vaultPath)) return null;
+    return this.vault.exclusive(() => (this.vaultTurnRunning() || upgradeIsOpen(vaultPath) ? null : { done: work() }));
   }
 
   /** "hub" when this machine runs Telegram and the schedules. */
@@ -2140,6 +2269,8 @@ export class Eva {
     this.sweepTimer = null;
     this.scheduleTimer = null;
     this.backgroundTimer = null;
+    if (this.thingCalendarTimer !== null) clearInterval(this.thingCalendarTimer);
+    this.thingCalendarTimer = null;
   }
 
   /** Saves changes made outside a turn. It never runs during an Assistant turn (lessons 22, 30). */
@@ -3644,6 +3775,10 @@ export class Eva {
       // A satellite fires no schedule, so nothing would clear the firing problems of its time as hub.
       for (const alert of this.alerts.openAlerts())
         if (alert.key.startsWith("schedule:")) this.alerts.dismiss(alert.key);
+      // A satellite runs no calendar pass, so nothing would close its questions and its problem.
+      for (const alert of this.alerts.openAlerts())
+        if (alert.key.startsWith(calendarQuestionPrefix) || alert.key === thingCalendarProblemKey)
+          this.alerts.dismiss(alert.key);
     }
     const problems = this.alerts
       .openAlerts()

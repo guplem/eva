@@ -72,6 +72,8 @@ export type EvaErrorCode =
   | "repository_refused"
   /** Only a chat with Eva pins a page: a Project chat is a clean wrapper of its harness (#1130). */
   | "page_not_pinnable"
+  /** Eva cannot change a Thing now, such as during a chat turn (#1414). */
+  | "thing_busy"
   /** No Thing file of the owner has this id or path (#1410). */
   | "thing_not_found"
   /** A Thing that the engine refuses to save, or a folder or name that Eva cannot use for it (#1410). */

@@ -670,6 +670,9 @@ export const api = {
     request("POST", "/api/vault/conflicts", { path, choice }),
   computers: (): Promise<ComputerSummary[]> => request("GET", "/api/computers"),
   becomeHub: (): Promise<EvaStatus> => request("POST", "/api/hub", {}),
+  /** Answers the question about a calendar event that someone edited (#1414), with the new status. */
+  answerThingCalendar: (thingId: string, answer: "apply" | "restore"): Promise<EvaStatus> =>
+    request("POST", "/api/things/calendar-answer", { thingId, answer }),
   /** Dismisses an open problem, and answers with the new status. */
   hideProblem: (key: string): Promise<EvaStatus> =>
     request("POST", "/api/problems/hide", { key }, { limit: quickRead }),

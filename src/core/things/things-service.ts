@@ -14,7 +14,7 @@ import { FrequencyData, NeedDefinition, ThingGroup, type GroupAvoidanceType } fr
 import * as mutations from "./engine/mutations.ts";
 import { frequencyKeys } from "./engine/mutations.ts";
 import { heldBackByUnmetNeeds, pickActiveThing } from "./engine/prioritization.ts";
-import { thingToMap, type StoredMap } from "./engine/stored.ts";
+import { thingToMap, type StoredMap, type StoredValue } from "./engine/stored.ts";
 import { Dependency, type Thing, type ThingFields } from "./engine/thing.ts";
 import { ThingSet } from "./engine/thing-set.ts";
 import { ThingsUser } from "./engine/user.ts";
@@ -29,7 +29,7 @@ import {
   type Need,
 } from "./needs-file.ts";
 import { parseSession, sessionFileName, writeSessionFields, type Session } from "./session-file.ts";
-import { provisionalIdPrefix, readThingFile, thingFileSuffix, writeThingFields } from "./thing-file.ts";
+import { provisionalIdPrefix, readHeader, readThingFile, thingFileSuffix, writeThingFields } from "./thing-file.ts";
 import {
   groupOfPath,
   maxThingFileBytes,
@@ -56,6 +56,11 @@ export interface ThingsServiceOptions {
   /** The folders whose subfolders are cases. Default: the case place of the life places setting. */
   readonly caseFolders?: (() => readonly string[]) | undefined;
   readonly newId?: (() => string) | undefined;
+  /**
+   * Called after each write of a Thing by an operation, with the Thing as it is now on the disk. A write of outside
+   * data (`setHeaderData`) does not call it: the calendar sync writes so, and must not wake itself (#1414).
+   */
+  readonly onChange?: ((entry: ThingEntry) => void) | undefined;
 }
 
 export interface ThingList {
@@ -181,7 +186,7 @@ export class ThingsService {
     this.checkReadable(state, path, text);
     this.addNeeds(known.newNeeds);
     this.write(path, text);
-    return this.findPath(path);
+    return this.changed(path);
   }
 
   edit(reference: string, changes: ThingChanges): ThingEntry {
@@ -271,7 +276,7 @@ export class ThingsService {
     );
     this.moveFile(entry.path, path);
     this.write(path, text);
-    return this.findPath(path);
+    return this.changed(path);
   }
 
   /**
@@ -280,6 +285,38 @@ export class ThingsService {
    */
   cleanUp(): string[] {
     return this.eraseOld(this.read());
+  }
+
+  /** The value of one key of outside data in the header of the Thing, such as `calendar`, or undefined. */
+  headerData(reference: string, key: string): unknown {
+    const entry = this.find(this.read(), reference);
+    return readHeader(this.readThingText(entry))[key];
+  }
+
+  /**
+   * Writes one key of outside data into the header, or removes it with null. It changes no field of the engine
+   * and no `updateDate`: outside data is no change of the Thing. The file gets a real id first.
+   */
+  setHeaderData(reference: string, key: string, value: StoredValue): ThingEntry {
+    const state = this.read();
+    const entry = this.find(state, reference);
+    if (key === "name" || key in thingToMap(entry.thing))
+      throw new EvaError("thing_invalid", `"${key}" is a field of the Thing, not outside data.`);
+    const id = this.storeId(state, entry);
+    const stored = this.find(this.read(), id);
+    const text = writeThingFields(this.readThingText(stored), { [key]: value }, state.zone);
+    this.checkReadable(state, stored.path, text);
+    this.write(stored.path, text);
+    return this.findPath(stored.path);
+  }
+
+  /** The Thing with a real id: a file with only a provisional one gets its id written first. */
+  withStoredId(reference: string): ThingEntry {
+    const state = this.read();
+    const entry = this.find(state, reference);
+    if (entry.storedId) return entry;
+    const id = this.storeId(state, entry);
+    return this.find(this.read(), id);
   }
 
   needs(): readonly Need[] {
@@ -695,7 +732,15 @@ export class ThingsService {
     this.write(path, text);
     if (!entry.storedId) this.pointDependantsToNewId(state, entry, requireText(fields["id"] as string | null));
     // By path: a copy with the same id elsewhere must never take the place of this file.
-    return this.findPath(path);
+    // A new id alone changes nothing that a person sees.
+    return Object.keys(changes).length === 0 ? this.findPath(path) : this.changed(path);
+  }
+
+  /** The Thing file at [path], read again, after a change that `onChange` hears of. */
+  private changed(path: string): ThingEntry {
+    const written = this.findPath(path);
+    this.options.onChange?.(written);
+    return written;
   }
 
   /**

@@ -114,6 +114,12 @@ describe("the service worker", () => {
     });
   });
 
+  test("a question about an edited calendar event opens the notification center, with its answers", async () => {
+    const sw = worker(() => [alert(1, "thing_calendar:dentist", "warn")]);
+    await sw.push();
+    expect(sw.shown.at(-1)?.data.url).toBe("/#/notifications");
+  });
+
   test("shows a generic notice when it cannot read the alerts, as after a logout", async () => {
     const sw = worker(() => []);
     await sw.push();

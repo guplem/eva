@@ -663,6 +663,14 @@ describe("settings", () => {
     expect(() => eva.updateSettings({ widgets: { checkIntervalMinutes: 2 } })).toThrow("checkIntervalMinutes");
   });
 
+  test("the interval of Eva's work lives in the vault and applies with no restart (#1415)", () => {
+    expect(eva.publicSettings().config.evaWork.intervalMinutes).toBe(10);
+    expect(eva.updateSettings({ evaWork: { intervalMinutes: 30 } })).toEqual({ saved: true, restartNeeded: false });
+    const saved = JSON.parse(readFileSync(vaultSettingsPath(vault), "utf-8")) as { evaWork?: unknown };
+    expect(saved.evaWork).toEqual({ intervalMinutes: 30 });
+    expect(() => eva.updateSettings({ evaWork: { intervalMinutes: 0 } })).toThrow("intervalMinutes");
+  });
+
   test("the format settings live in the vault and apply with no restart (#770)", () => {
     const config = eva.publicSettings().config;
     expect([config.language, config.units, config.clock, config.weekStart]).toEqual([null, null, null, null]);

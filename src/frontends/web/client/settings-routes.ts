@@ -526,6 +526,7 @@ export const settingPlaces: readonly SettingPlace[] = [
     link: { section: "personalize", item: "widget-updates" },
   },
   { title: "The hub machine", home: "vault", keys: [], link: { section: "devices", item: "machine" } },
+  { title: "Eva's work interval", home: "vault", keys: ["evaWork.intervalMinutes"], link: null },
   { title: "Voice note language", home: "vault", keys: ["voice.language"], link: null },
   { title: "Read aloud", home: "vault", keys: ["readAloud"], link: { section: "personalize", item: "read-aloud" } },
   {

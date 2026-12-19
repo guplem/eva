@@ -109,3 +109,9 @@ A YAML header only. Every key is optional.
 A field that Eva cannot read takes its default, and the session reports it. Eva keeps the text below the header. When she cannot read the header, she writes a new header above the old text.
 
 As in the app, a new session keeps the active Thing. With none, Eva picks one. At the end of a session, Eva clears the active Thing only when the person says that it is not finished.
+
+## The command
+
+`eva things` does every operation on the person's Things, with the same service. `eva things --help` lists its commands. Eva's `things` skill teaches her to use it. With `--json`, each command prints JSON, and the skill reads it. So the names in the JSON are a sent format: change them only as a breaking change.
+
+`eva things due-soon` lists the Things that the person must hear about today. A Thing shows when the calendar days from today to its finish day are a Fibonacci number: 0, 1, 2, 3, 5, 8, 13 and so on, with no upper limit. It shows every day after its finish while it is not done. It shows only from its start day, and also on its start day. It never shows a fully finished Thing, a deleted Thing, or a Thing with no finish.

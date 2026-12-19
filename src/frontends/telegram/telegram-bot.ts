@@ -81,7 +81,7 @@ import { TelegramQuestions } from "./telegram-questions.ts";
 import { TelegramProjects } from "./telegram-projects.ts";
 import { TelegramRemoteAccess } from "./telegram-remote-access.ts";
 import { goneReplyText, TelegramReplies } from "./telegram-replies.ts";
-import { TelegramSchedules } from "./telegram-schedules.ts";
+import { TelegramEvaWork } from "./telegram-eva-work.ts";
 import { TelegramUpdates } from "./telegram-updates.ts";
 import { pageLine } from "./telegram-pages.ts";
 import { TelegramApprovals } from "./telegram-approvals.ts";
@@ -173,7 +173,7 @@ export const commands: readonly { command: string; description: string }[] = [
     command: "projects",
     description: "Search the projects, and open a chat in one: /projects [words] [status:current] [#tag]",
   },
-  { command: "schedules", description: "List the schedules" },
+  { command: "evawork", description: "List Eva's work" },
   { command: "link", description: "The address that opens Eva on any device" },
   { command: "sync", description: "Sync the vault now" },
   { command: "conflicts", description: "Pick a version of each vault note that conflicts" },
@@ -208,10 +208,10 @@ export class TelegramBot {
     { readonly chatId: number; readonly topicId: number | null; readonly typingOnly: boolean }
   >;
   private readonly unsubscribe: () => void;
-  private readonly unsubscribeSchedules: () => void;
+  private readonly unsubscribeEvaWork: () => void;
   private readonly unsubscribeAlerts: () => void;
   private readonly files: TelegramFiles;
-  private readonly schedules: TelegramSchedules;
+  private readonly evaWork: TelegramEvaWork;
   private readonly conflicts: TelegramConflicts;
   private readonly questions: TelegramQuestions;
   private readonly replies: TelegramReplies;
@@ -353,7 +353,7 @@ export class TelegramBot {
     });
     this.updates = new TelegramUpdates({ eva: options.eva, sender: this.sender });
     this.pairing = new TelegramPairing(options.clock ?? systemClock);
-    this.schedules = new TelegramSchedules({
+    this.evaWork = new TelegramEvaWork({
       api: options.api,
       sender: this.sender,
       files: this.files,
@@ -366,7 +366,7 @@ export class TelegramBot {
       stopTyping: (sessionId) => {
         this.stopTyping(sessionId);
       },
-      // A scheduled run can end quiet (#687), so it shows "typing", never a draft.
+      // A run of Eva's work can end quiet (#687), so it shows "typing", never a draft.
       startTyping: (chatId, topicId, sessionId) => {
         this.startTyping(chatId, topicId, sessionId, true);
       },
@@ -393,7 +393,7 @@ export class TelegramBot {
         this.answers.delete(sessionId);
         this.stoppedSessions.delete(sessionId);
         this.firstMessages.delete(sessionId);
-        this.schedules.forget(sessionId);
+        this.evaWork.forget(sessionId);
       },
       dispatch: (event, waitedAnswer) => this.dispatch(event, waitedAnswer),
     });
@@ -401,8 +401,7 @@ export class TelegramBot {
     this.unsubscribe = options.eva.sessions.subscribe((event) => {
       void this.onEvent(event);
     });
-    this.unsubscribeSchedules =
-      options.eva.schedules?.subscribe((event) => this.schedules.onEvent(event)) ?? ((): void => undefined);
+    this.unsubscribeEvaWork = options.eva.onEvaWork((event) => this.evaWork.onEvent(event));
     this.unsubscribeAlerts = options.eva.onAlert((alert) => this.sendAlert(alert));
     // The paired chat confirms each new browser of the web UI.
     this.detachDeviceApprover = options.eva.deviceLogins.attachApprover({
@@ -643,7 +642,7 @@ export class TelegramBot {
     this.running = false;
     this.stopping.abort();
     this.unsubscribe();
-    this.unsubscribeSchedules();
+    this.unsubscribeEvaWork();
     this.unsubscribeAlerts();
     // A bot that stops (another machine became the hub) has no poll problem any more.
     this.options.eva.reportProblem(pollProblemKey, null);
@@ -751,7 +750,11 @@ export class TelegramBot {
       if (album !== null) void this.inbox.add(key, async () => this.forwardFiles(chatId, topicId, await album), failed);
       return;
     }
-    const parsed = parseText(text, [...commands.map((command) => command.command), "start"], this.username);
+    const parsed = parseText(
+      text,
+      [...commands.map((command) => command.command), "start", "schedules"],
+      this.username,
+    );
     if (parsed.kind === "other_bot") return;
     if (parsed.kind === "unknown") {
       await this.send(chatId, topicId, unknownCommandText(parsed.word));
@@ -1026,8 +1029,9 @@ export class TelegramBot {
           await this.send(chatId, topicId, lines.join("\n"), waiting?.replyMarkup);
         });
         return;
+      case "evawork":
       case "schedules":
-        await this.schedules.list(chatId, topicId);
+        await this.evaWork.list(chatId, topicId);
         return;
       case "sync":
         this.runApart(chatId, topicId, "Syncing…", async () => describeSync(await this.options.eva.syncVault()));
@@ -1077,7 +1081,7 @@ export class TelegramBot {
    */
   private async stopWork(chatId: number, topicId: number | null): Promise<void> {
     const own = this.state.topics[keyOf(chatId, topicId)]?.sessionId ?? null;
-    for (const sessionId of [own, this.schedules.runningIn(chatId, topicId)]) {
+    for (const sessionId of [own, this.evaWork.runningIn(chatId, topicId)]) {
       if (sessionId !== null && (await this.stopSession(chatId, topicId, sessionId))) return;
     }
     await this.send(chatId, topicId, "Eva is not working in this chat.");
@@ -1367,7 +1371,7 @@ export class TelegramBot {
     } else if (kind === "f" && first !== undefined) {
       await this.files.sendOffered(chatId, topicOf(query.message), first);
     } else if (kind === "s" && first !== undefined) {
-      await this.schedules.press(chatId, topicOf(query.message), query.message?.message_id, first, second);
+      await this.evaWork.press(chatId, topicOf(query.message), query.message?.message_id, first, second);
     } else if (kind === "c" && first !== undefined && second !== undefined) {
       const topicId = topicOf(query.message);
       this.inBackground(chatId, topicId, () => this.conflicts.pick(chatId, topicId, first, second));
@@ -1548,7 +1552,7 @@ export class TelegramBot {
         this.takeUsageLines(event.sessionId);
         this.stoppedSessions.delete(event.sessionId);
         this.answers.delete(event.sessionId);
-        this.schedules.forget(event.sessionId);
+        this.evaWork.forget(event.sessionId);
       }
       // Every attached front end shows an approval, also for a chat that lives elsewhere.
       if (event.kind === "approval_needed" && this.allowedChatId !== null) {

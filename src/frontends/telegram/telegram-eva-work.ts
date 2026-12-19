@@ -1,10 +1,11 @@
 /**
- * The schedules in Telegram: the /schedules list, and each schedule's topic, which gets its
- * firings, their answers and the file problems (lessons 70, 126).
+ * Eva's work in Telegram (#1417): the /evawork list, and each Thing's topic, which gets its runs and
+ * their answers (lessons 70, 126).
  */
 import type { Eva } from "../../core/eva.ts";
 import { button } from "./telegram-buttons.ts";
-import type { ScheduleEvent } from "../../core/schedules/scheduler.ts";
+import type { EvaWorkEvent } from "../../core/things/eva-work-runner.ts";
+import type { ThingCard } from "../../core/things/thing-requests.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
 import { isMessageNotModified } from "./telegram-cards.ts";
 import { buttonsPerMessage, type TelegramFiles } from "./telegram-files.ts";
@@ -14,36 +15,36 @@ import type { BotState } from "./telegram-state.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
 import { pageLine } from "./telegram-pages.ts";
 
-export interface TelegramSchedulesOptions {
+export interface TelegramEvaWorkOptions {
   readonly api: TelegramApi;
   readonly sender: TelegramSender;
   readonly files: TelegramFiles;
   readonly eva: Eva;
-  /** The bot's state; the schedules keep their topics in it. */
+  /** The bot's state; Eva's work keeps its topics in it (stored as `scheduleTopics`). */
   readonly state: BotState;
   readonly saveState: () => void;
   /** The paired chat, or null before the pairing. */
   readonly pairedChat: () => number | null;
   /** Shows "typing" in the topic until the chat's turn ends. */
   readonly startTyping: (chatId: number, topicId: number | null, sessionId: string) => void;
-  /** Stops "typing": a scheduled run ends with its answer, not with a turn end in the topic. */
+  /** Stops "typing": a run of Eva's work ends with its answer, not with a turn end in the topic. */
   readonly stopTyping: (sessionId: string) => void;
 }
 
-export class TelegramSchedules {
-  private readonly options: TelegramSchedulesOptions;
+export class TelegramEvaWork {
+  private readonly options: TelegramEvaWorkOptions;
   /**
    * The chat of the run that works now, by place. The topic binds to a run only at its end (#687),
    * so /stop reads the run here.
    */
   private readonly running: Map<string, string>;
 
-  constructor(options: TelegramSchedulesOptions) {
+  constructor(options: TelegramEvaWorkOptions) {
     this.options = options;
     this.running = new Map();
   }
 
-  /** The chat of the scheduled run that works in this place now, or null. */
+  /** The chat of the run that works in this place now, or null. */
   runningIn(chatId: number, topicId: number | null): string | null {
     return this.running.get(keyOf(chatId, topicId)) ?? null;
   }
@@ -53,7 +54,7 @@ export class TelegramSchedules {
     for (const [place, running] of this.running) if (running === sessionId) this.running.delete(place);
   }
 
-  /** /schedules: every schedule with its next run, a remove button each, and the file's problems. */
+  /** /evawork: every Thing of Eva's work with its state, a remove button each, and the broken files. */
   async list(chatId: number, topicId: number | null): Promise<void> {
     const listing = this.listing();
     await this.options.sender.send(chatId, topicId, listing.text, listing.markup);
@@ -67,57 +68,64 @@ export class TelegramSchedules {
     chatId: number,
     topicId: number | null,
     messageId: number | undefined,
-    scheduleId: string,
+    thingId: string,
     step: string | undefined,
   ): Promise<void> {
-    const scheduler = this.options.eva.schedules;
-    const schedule = scheduler?.list().schedules.find((entry) => entry.schedule.id === scheduleId)?.schedule;
-    if (scheduler === null || schedule === undefined) {
-      await this.options.sender.send(chatId, topicId, `No schedule ${scheduleId} exists.`);
+    const thing = this.cards()?.things.find((card) => card.id === thingId);
+    if (thing === undefined) {
+      await this.options.sender.send(chatId, topicId, `No work ${thingId} exists.`);
       return;
     }
+    const name = nameOf(thing);
     if (step === "no") {
       const listing = this.listing();
       await this.replace(chatId, topicId, messageId, listing.text, listing.markup);
       return;
     }
     if (step !== "yes") {
-      await this.replace(chatId, topicId, messageId, `Remove ${schedule.name}? This cannot be undone.`, {
+      await this.replace(chatId, topicId, messageId, `Remove ${name}? This cannot be undone.`, {
         inline_keyboard: [
-          [button("Remove", `s:${scheduleId}:yes`, "danger"), { text: "Keep", callback_data: `s:${scheduleId}:no` }],
+          [button("Remove", `s:${thingId}:yes`, "danger"), { text: "Keep", callback_data: `s:${thingId}:no` }],
         ],
       });
       return;
     }
-    const removed = scheduler.remove(scheduleId);
-    await this.replace(
-      chatId,
-      topicId,
-      messageId,
-      removed ? `Removed the schedule ${schedule.name}.` : `No schedule ${scheduleId} exists.`,
-    );
+    try {
+      await this.options.eva.changeThing({ action: "delete", reference: thing.id, owner: "eva" });
+    } catch {
+      await this.replace(chatId, topicId, messageId, `No work ${thingId} exists.`);
+      return;
+    }
+    await this.replace(chatId, topicId, messageId, `Removed ${name}.`);
   }
 
-  /** The text and the buttons of the /schedules answer. */
+  /** Eva's Things that are not finished, or null without a vault. */
+  private cards(): ReturnType<Eva["thingList"]> | null {
+    try {
+      return this.options.eva.thingList(".eva/Things", false, "eva");
+    } catch {
+      return null;
+    }
+  }
+
+  /** The text and the buttons of the /evawork answer. */
   private listing(): { readonly text: string; readonly markup?: unknown } {
-    const scheduler = this.options.eva.schedules;
-    if (scheduler === null) return { text: "No vault is configured, so there are no schedules." };
-    const { schedules, problems } = scheduler.list();
-    const lines = schedules.map(
-      ({ schedule, nextRun, ended }) =>
-        `• ${schedule.name} (${schedule.id}), ${stateOf(schedule.enabled, nextRun, ended)}`,
-    );
-    if (problems.length > 0) lines.push("", "Schedules file problems:", ...problems.map((problem) => `• ${problem}`));
-    if (lines.length === 0) return { text: "No schedules. Ask Eva to create one." };
+    const answer = this.cards();
+    if (answer === null) return { text: "No vault is configured, so there is no work of Eva." };
+    const { things, broken } = answer;
+    const lines = things.map((card) => `• ${nameOf(card)}, ${stateOf(card)}`);
+    if (broken.length > 0)
+      lines.push("", "Files of Eva's work with problems:", ...broken.map((file) => `• ${file.path}: ${file.reason}`));
+    if (lines.length === 0) return { text: "No work of Eva. Ask Eva to add some." };
     return {
       text: lines.join("\n"),
-      ...(schedules.length === 0
+      ...(things.length === 0
         ? {}
         : {
             markup: {
-              inline_keyboard: schedules
+              inline_keyboard: things
                 .slice(0, buttonsPerMessage)
-                .map(({ schedule }) => [{ text: `Remove ${schedule.name}`, callback_data: `s:${schedule.id}` }]),
+                .map((card) => [{ text: `Remove ${nameOf(card)}`, callback_data: `s:${card.id}` }]),
             },
           }),
     };
@@ -149,18 +157,13 @@ export class TelegramSchedules {
     await this.options.sender.send(chatId, topicId, text, markup);
   }
 
-  /** Firings, answers and file problems of the schedules. Nothing goes out before the pairing. */
-  async onEvent(event: ScheduleEvent): Promise<void> {
+  /** Runs and answers of Eva's work. Nothing goes out before the pairing. */
+  async onEvent(event: EvaWorkEvent): Promise<void> {
     const chatId = this.options.pairedChat();
     if (chatId === null) return;
     const { sender } = this.options;
-    if (event.kind === "schedule_problems") {
-      const text = ["Schedules file problems:", ...event.problems.map((line) => `• ${line}`)].join("\n");
-      await sender.send(chatId, null, text);
-      return;
-    }
-    const topicId = await this.topic(chatId, event.scheduleId, event.name);
-    if (event.kind === "schedule_answered") {
+    const topicId = await this.topic(chatId, event.thingId, event.name);
+    if (event.kind === "eva_work_answered") {
       await this.sendAnswer(chatId, topicId, event);
       return;
     }
@@ -177,7 +180,7 @@ export class TelegramSchedules {
   private async sendAnswer(
     chatId: number,
     topicId: number | null,
-    event: Extract<ScheduleEvent, { kind: "schedule_answered" }>,
+    event: Extract<EvaWorkEvent, { kind: "eva_work_answered" }>,
   ): Promise<void> {
     const { sender, state, files } = this.options;
     this.options.stopTyping(event.sessionId);
@@ -186,7 +189,7 @@ export class TelegramSchedules {
     const busy = current !== undefined && this.options.eva.sessions.isBusy(current.sessionId);
     // Never take a chat from a turn that runs (lesson 49): then a reply goes to that chat, not to this run.
     if (!busy) {
-      // Each firing is a fresh chat in the schedule's topic (lesson 126).
+      // Each run is a fresh chat in the Thing's topic (lesson 126).
       state.topics[keyOf(chatId, topicId)] = { sessionId: event.sessionId, openedByEva: true, renamed: true };
       this.options.saveState();
     }
@@ -203,10 +206,10 @@ export class TelegramSchedules {
     if (event.failure !== null) await sender.send(chatId, topicId, `The turn failed: ${event.failure}`);
   }
 
-  /** The schedule's topic. A topic deleted in the app answers a typing action with 400, so a new one opens (lesson 70). */
-  private async topic(chatId: number, scheduleId: string, name: string): Promise<number | null> {
+  /** The Thing's topic. A topic deleted in the app answers a typing action with 400, so a new one opens (lesson 70). */
+  private async topic(chatId: number, thingId: string, name: string): Promise<number | null> {
     const { api, state } = this.options;
-    const existing = state.scheduleTopics[scheduleId];
+    const existing = state.scheduleTopics[thingId];
     if (existing !== undefined) {
       try {
         await api.call("sendChatAction", { chat_id: chatId, action: "typing", message_thread_id: existing });
@@ -217,7 +220,7 @@ export class TelegramSchedules {
     }
     try {
       const topic = await this.options.sender.createTopic(chatId, name, "schedule");
-      state.scheduleTopics[scheduleId] = topic.message_thread_id;
+      state.scheduleTopics[thingId] = topic.message_thread_id;
       this.options.saveState();
       return topic.message_thread_id;
     } catch {
@@ -226,9 +229,16 @@ export class TelegramSchedules {
   }
 }
 
-/** "Ended" comes first: a schedule that ended stays ended, also when it is off (#822, #687). */
-function stateOf(enabled: boolean, nextRun: string | null, ended: string | null): string {
-  if (ended !== null) return `ended: ${ended.replace("T", " ")}`;
-  if (!enabled) return "off";
-  return `next: ${nextRun?.replace("T", " ") ?? "never"}`;
+function nameOf(card: ThingCard): string {
+  return card.name ?? card.id;
+}
+
+/** A plain word for the state. The list hides finished Things, so no word for "finished" is needed. */
+function stateOf(card: ThingCard): string {
+  if (card.evaWork?.enabled === false) return "off";
+  return card.nextExecutionDate === null
+    ? card.state === "ready"
+      ? "ready"
+      : "waiting"
+    : `next: ${card.nextExecutionDate.replace("T", " ")}`;
 }

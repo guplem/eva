@@ -164,8 +164,8 @@ export interface DueSoonThing {
 
 /**
  * The Things that the person must hear about today (D15), the closest finish first. A Thing shows when its days left
- * are a Fibonacci number (0, 1, 2, 3, 5, 8, 13, ...), or below 0 while it is not done. Only when its start day has
- * come, or it has no start. Also on its start day. Never a fully finished or a deleted Thing, or one with no finish.
+ * are a Fibonacci number (0, 1, 2, 3, 5, 8, 13, ...), or below 0 while it is not done. It stays hidden until its start day,
+ * and always shows on that day. Never a fully finished or a deleted Thing, or one with no finish.
  * Plain code: the date alone decides.
  */
 export function dueSoon(entries: readonly ThingEntry[], now: ZonedDate): DueSoonThing[] {

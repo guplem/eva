@@ -259,4 +259,27 @@ describe("eva things (#1411)", () => {
     expect(result.code).toBe(exitCodes.badConfig);
     expect((JSON.parse(result.errors) as { error: { code: string } }).error.code).toBe("usage");
   });
+
+  test("a refused folder in session change writes nothing, also not the Needs before it", async () => {
+    const result = await things("session", "change", "--unmet-need", "Car", "--avoid-folder", "../out");
+    expect(result.code).toBe(exitCodes.crash);
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("--prefer-folder finds a folder written with a slash in front", async () => {
+    await json("session", "change", "--avoid-folder", "Work");
+    const preferred = (await json("session", "change", "--prefer-folder", "/Work")) as {
+      session: { avoidedFolders: string[] };
+    };
+    expect(preferred.session.avoidedFolders).toEqual([]);
+  });
+
+  test("the duration check runs only when a duration changes", async () => {
+    mkdirSync(join(vault, "Life", "Things"), { recursive: true });
+    writeFileSync(join(vault, "Life", "Things", "Odd.thing.md"), "---\ndurationMin: 2h\ndurationMax: 1m\n---\n");
+    expect((await things("edit", "Life/Things/Odd.thing.md", "--description", "Fixed later.")).code).toBe(
+      exitCodes.clean,
+    );
+    expect((await things("edit", "Life/Things/Odd.thing.md", "--duration-min", "3h")).code).toBe(exitCodes.badConfig);
+  });
 });

@@ -7,7 +7,7 @@ import { localFormats } from "../../core/settings/format-defaults.ts";
 import type { HomePaths } from "../../core/settings/home.ts";
 import { loadSettings } from "../../core/settings/settings.ts";
 import { timePeriodValues, type GroupAvoidanceType, type TimePeriod } from "../../core/things/engine/models.ts";
-import { Dependency, type Thing } from "../../core/things/engine/thing.ts";
+import { Dependency, Thing } from "../../core/things/engine/thing.ts";
 import { inMinutes, type ZonedDate } from "../../core/things/engine/zoned-date.ts";
 import { findNeed } from "../../core/things/needs-file.ts";
 import { parseScheduleWindows } from "../../core/things/schedule-text.ts";
@@ -270,8 +270,8 @@ function importance(text: string, what: string): number {
   }
 }
 
-/** The maximum duration of a new Thing, as in the original. */
-const defaultDurationMax = 5 * 60_000_000;
+/** A Thing with the defaults of the original, for the durations of a new Thing. */
+const newThing = new Thing({ groupId: "" });
 
 const clearable = ["description", "start", "finish", "schedule", "needs", "dependencies"] as const;
 
@@ -345,9 +345,11 @@ function thingChanges(
     changes["dependencies"] = [...kept, ...unique];
   }
   // The app's editor never lets the minimum pass the maximum, and the engine does not check it.
-  const minimum = (changes["durationMin"] as number | undefined) ?? current?.durationMin ?? 0;
-  const maximum = (changes["durationMax"] as number | undefined) ?? current?.durationMax ?? defaultDurationMax;
-  if (minimum > maximum) throw new UsageProblem("The minimum duration must not be longer than the maximum.");
+  const minimum = (changes["durationMin"] as number | undefined) ?? current?.durationMin ?? newThing.durationMin;
+  const maximum = (changes["durationMax"] as number | undefined) ?? current?.durationMax ?? newThing.durationMax;
+  const durationChanges = "durationMin" in changes || "durationMax" in changes;
+  if (durationChanges && minimum > maximum)
+    throw new UsageProblem("The minimum duration must not be longer than the maximum.");
   return changes;
 }
 
@@ -371,9 +373,10 @@ function changeSession(things: ThingsService, command: ThingsCommand): SessionVi
   const option = (name: string): string | undefined => command.options.get(name)?.at(-1);
   const many = (name: string): readonly string[] => command.options.get(name) ?? [];
   const before = things.session().session;
-  // The session keeps a folder clean, with forward slashes and no slash at its end.
-  const clean = (text: string): string => text.trim().replaceAll("\\", "/").replace(/\/+$/u, "").toLowerCase();
-  const same = (a: string, b: string): boolean => clean(a) === clean(b);
+  const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // Each folder as the session keeps it, read before the first write: a refused folder changes nothing.
+  const avoidFolders = many("avoid-folder").map((folder) => things.folderPath(folder));
+  const preferFolders = many("prefer-folder").map((folder) => things.folderPath(folder).toLowerCase());
   const avoidance = option("avoidance");
   if (avoidance !== undefined && !Object.hasOwn(avoidanceWords, avoidance))
     throw new UsageProblem("--avoidance takes one of: deprioritize, avoid, completely-avoid.");
@@ -395,8 +398,8 @@ function changeSession(things: ThingsService, command: ThingsCommand): SessionVi
     view = things.setUnmetNeeds(unmet);
   }
   if (changesFolders || avoidance !== undefined || minimum !== undefined || short || notShort) {
-    const avoided = [...before.avoidedGroups, ...many("avoid-folder")].filter(
-      (folder) => !many("prefer-folder").some((preferred) => same(preferred, folder)),
+    const avoided = [...before.avoidedGroups, ...avoidFolders].filter(
+      (folder) => !preferFolders.includes(folder.toLowerCase()),
     );
     view = things.setSessionSettings({
       ...(changesFolders ? { avoidedGroups: avoided } : {}),

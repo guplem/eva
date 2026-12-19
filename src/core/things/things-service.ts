@@ -581,6 +581,11 @@ export class ThingsService {
 
   // Checks.
 
+  /** [folder] as the files and the session keep it, or a `thing_invalid` error for a folder that Eva refuses. */
+  folderPath(folder: string): string {
+    return this.cleanFolder(folder);
+  }
+
   /**
    * A folder from the vault root, in the owner's area: the person's Things are outside `.eva/`, Eva's inside. The
    * scan must find a Thing there, so the folder is no link and no folder that the scan skips.

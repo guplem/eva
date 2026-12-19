@@ -50,6 +50,8 @@ export interface ThingFileContext {
   readonly provisionalId: string;
   /** The group of the Thing with [thingId], or null when no file has that id. */
   readonly groupOf: (thingId: string) => string | null;
+  /** True when another file holds the id of this header: this file then gets the provisional id. */
+  readonly idTakenElsewhere?: boolean;
 }
 
 export interface ThingFileParts {
@@ -136,8 +138,9 @@ function scheduleEntryToStored(item: unknown, index: number): StoredValue {
 export function readThingFile(text: string, context: ThingFileContext): Thing {
   const { body } = splitThingFile(text);
   const header = readHeader(text);
-  const ownId = headerId(header);
-  if (ownId?.startsWith(provisionalIdPrefix) === true)
+  const headerOwnId = headerId(header);
+  const ownId = context.idTakenElsewhere === true ? null : headerOwnId;
+  if (headerOwnId?.startsWith(provisionalIdPrefix) === true)
     throw new Error(`the id must not start with "${provisionalIdPrefix}": Eva keeps that form for files with no id`);
   const id = ownId ?? context.provisionalId;
   const stored: Record<string, unknown> = { ...header };

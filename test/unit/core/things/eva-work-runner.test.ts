@@ -704,6 +704,39 @@ describe("the completion of a run (#1417)", () => {
     expect(reports).toEqual([{ thingId: "broken", name: "Broken", failure: "The engine stopped." }]);
   });
 
+  test("a failed run takes its completion back also when the time zone changes during the run", async () => {
+    evaThing("Broken", "id: broken\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    let zone = "UTC";
+    const zoned = new ThingsService({
+      vaultPath: vault,
+      owner: "eva",
+      clock: { now: () => now },
+      timeZone: () => zone,
+    });
+    const options = runnerOptions();
+    await new EvaWorkRunner({
+      ...options,
+      things: zoned,
+      chats: {
+        ...options.chats,
+        send: () => {
+          // The person picks another zone in Settings while the run goes on.
+          zone = "Europe/Madrid";
+          return Promise.resolve("The engine stopped.");
+        },
+      },
+    }).tick();
+    expect(things().get("broken").thing.completionDates).toEqual([]);
+    expect(reports).toEqual([{ thingId: "broken", name: "Broken", failure: "The engine stopped." }]);
+  });
+
+  test("a [[done]] run counts once in the completions", async () => {
+    evaThing("Watch", "id: watch\nrepetitions: 1\nrepetitionsUnit: day");
+    answers.set("Watch", { text: "The answer came.\n[[done]]" });
+    await runner().tick();
+    expect(things().get("watch").thing.completionDates).toHaveLength(1);
+  });
+
   test("a failed run whose completion Eva cannot take back says so in its alert", async () => {
     evaThing("Broken", "id: broken");
     answers.set("Broken", { failure: "The engine stopped." });

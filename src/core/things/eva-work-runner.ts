@@ -249,13 +249,8 @@ export class EvaWorkRunner {
     if (steps.prompt === null && steps.text === null && steps.file === null)
       return "Its file has no prompt, no text and no file to send.";
     const startedAt = ZonedDate.fromMicroseconds(this.options.clock.now().getTime() * 1000, "UTC");
-    let completion: ZonedDate;
     try {
-      completion = await this.options.write(() => {
-        const written = this.options.things.complete(id, startedAt);
-        // The file holds the moment in the zone of the Thing: the take-back needs that same date.
-        return written.thing.completionDates.find((date) => date.isAtSameMomentAs(startedAt)) ?? startedAt;
-      });
+      await this.options.write(() => this.options.things.complete(id, startedAt));
     } catch (error) {
       return `Eva could not record its start: ${errorText(error)}`;
     }
@@ -265,10 +260,14 @@ export class EvaWorkRunner {
     } catch (error) {
       result = { failure: `Its run stopped: ${errorText(error)}`, done: false };
     }
-    if (result.failure !== null) return await this.takeBack(id, completion, result.failure);
+    if (result.failure !== null) return await this.takeBack(id, startedAt, result.failure);
     if (!result.done) return null;
     try {
-      await this.options.write(() => this.options.things.completeForGood(id));
+      // The end for good adds its own completion: the one of the start goes, so the run counts once.
+      await this.options.write(() => {
+        this.removeStart(id, startedAt);
+        this.options.things.completeForGood(id);
+      });
     } catch (error) {
       // A run can delete its own Thing, such as a job that is over. Nothing is left to complete.
       if (!isEvaError(error, "thing_not_found"))
@@ -278,15 +277,26 @@ export class EvaWorkRunner {
   }
 
   /** Removes the completion of a failed run. Gives the failure, with the problem of the take-back when it fails. */
-  private async takeBack(id: string, completion: ZonedDate, failure: string): Promise<string> {
+  private async takeBack(id: string, startedAt: ZonedDate, failure: string): Promise<string> {
     try {
-      await this.options.write(() => this.options.things.removeCompletion(id, completion));
+      await this.options.write(() => this.removeStart(id, startedAt));
       return failure;
     } catch (error) {
       // A run can delete its own Thing: nothing is left to take back.
       if (isEvaError(error, "thing_not_found")) return failure;
       return `${failure} Eva could not take back its completion, so it waits for its next time: ${errorText(error)}`;
     }
+  }
+
+  /**
+   * Removes the completion of the start. It is found by its moment: a change of the time zone during the run writes
+   * the same moment in another zone, and the engine matches a date with its zone.
+   */
+  private removeStart(id: string, startedAt: ZonedDate): void {
+    const completion = this.options.things
+      .get(id)
+      .thing.completionDates.find((date) => date.isAtSameMomentAs(startedAt));
+    if (completion !== undefined) this.options.things.removeCompletion(id, completion);
   }
 
   private async run(name: string, id: string, steps: RunSteps): Promise<RunResult> {

@@ -528,12 +528,12 @@ export interface StatusFormat extends DisplayFormat {
   readonly language: string | null;
 }
 
-/** The zone that a chat uses: the setting when it is a zone that `Intl` knows, else the computer's. */
 /** True for a vault path in the folder of Eva's own work (#1417). */
 function isEvaWorkPath(path: string): boolean {
   return path.replaceAll("\\", "/").toLowerCase().startsWith(`${ownerFolders.eva.toLowerCase()}/`);
 }
 
+/** The zone that a chat uses: the setting when it is a zone that `Intl` knows, else the computer's. */
 function effectiveTimeZone(setting: string | null): string {
   if (setting !== null) {
     try {

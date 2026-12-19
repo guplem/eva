@@ -8,6 +8,7 @@ import { button } from "./telegram-buttons.ts";
 import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
+import { calendarQuestionPrefix as thingCalendarPrefix } from "../../core/things/thing-calendar.ts";
 import { maxLogEntries, type Eva } from "../../core/eva.ts";
 import {
   describeLogEntries,
@@ -608,6 +609,19 @@ export class TelegramBot {
       // The phone fixes the vault with one tap: no terminal (#1183).
       await this.send(this.allowedChatId, null, `Problem: ${alert.message}`, {
         inline_keyboard: [[{ text: "Create them", callback_data: "v:places" }]],
+      });
+      return;
+    }
+    const thingId = alert.key.startsWith(thingCalendarPrefix) ? alert.key.slice(thingCalendarPrefix.length) : null;
+    // Telegram keeps at most 64 bytes of a button's data. A longer id gets its answers on the web page.
+    if (thingId !== null && alert.level !== "resolved" && Buffer.byteLength(`k:${thingId}:restore`) <= 64) {
+      await this.send(this.allowedChatId, null, alert.message, {
+        inline_keyboard: [
+          [
+            { text: "Apply to the Thing", callback_data: `k:${thingId}:apply` },
+            { text: "Restore the event", callback_data: `k:${thingId}:restore` },
+          ],
+        ],
       });
       return;
     }
@@ -1308,6 +1322,8 @@ export class TelegramBot {
       return;
     }
     const [kind, first, second, third] = (query.data ?? "").split(":");
+    // The answer to a calendar question: the id is all between the first and the last colon, and can hold a colon.
+    const calendarAnswer = /^k:(.+):(apply|restore)$/u.exec(query.data ?? "");
     if (kind === "p" && first !== undefined) {
       await this.pressReply(query, isAllowed, first);
       return;
@@ -1379,6 +1395,14 @@ export class TelegramBot {
       this.runApart(chatId, topicOf(query.message), "Creating the places…", async () =>
         describeVaultPlaces(await this.options.eva.createVaultPlaces()),
       );
+    } else if (kind === "k" && calendarAnswer !== null) {
+      const [, thingId = "", answer = "apply"] = calendarAnswer;
+      const topicId = topicOf(query.message);
+      await this.removeButtonsOf(query);
+      this.runApart(chatId, topicId, answer === "apply" ? "Applying the change…" : "Restoring the event…", async () => {
+        await this.options.eva.answerThingCalendar(thingId, answer === "apply" ? "apply" : "restore");
+        return "Done.";
+      });
     } else if (kind === "r" && first === "now") {
       const topicId = topicOf(query.message);
       await this.removeButtonsOf(query);

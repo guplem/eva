@@ -2519,6 +2519,26 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
+  test("the question about an edited calendar event has its two answers as buttons (#1414)", async () => {
+    const bot = createBot();
+    eva.reportProblem("thing_calendar:dentist", {
+      level: "warn",
+      message: "Someone changed the event.",
+      resolvedMessage: "Agree again.",
+    });
+    const question = (): Record<string, unknown> | undefined =>
+      telegram
+        .callsTo("sendMessage")
+        .find((call) => JSON.stringify(call.params["reply_markup"] ?? null).includes("k:dentist:apply"))?.params;
+    await settle(bot, () => question() !== undefined);
+    expect(JSON.stringify(question()?.["reply_markup"])).toContain("k:dentist:restore");
+    telegram.pressButton(owner, "k:dentist:restore");
+    // No Thing has this id, so the answer only closes the question.
+    await settle(bot, () => telegram.sentTexts().some((text) => text === "Done."));
+    expect(eva.status().problemDetails.map((detail) => detail.key)).not.toContain("thing_calendar:dentist");
+    await bot.stop();
+  });
+
   test("before pairing, an alert goes nowhere; after a stop, the bot sends no more alerts", async () => {
     const unpaired = createBot(null);
     eva.reportProblem("vault_sync", problem);

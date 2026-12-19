@@ -8,6 +8,7 @@ import {
   instanceHome,
   saveConfig,
   type HomePaths,
+  saveSecrets,
 } from "../../../../src/core/settings/home.ts";
 import { loadSettings } from "../../../../src/core/settings/settings.ts";
 import { runCli, type CliWiring } from "../../../../src/frontends/cli/commands.ts";
@@ -50,7 +51,10 @@ interface Result {
 }
 
 async function things(...argv: string[]): Promise<Result> {
-  const host: FakeHost = fakeHost();
+  return thingsOn(fakeHost(), ...argv);
+}
+
+async function thingsOn(host: FakeHost, ...argv: string[]): Promise<Result> {
   const inRoot = { ...host, environment: { ...host.environment, XDG_CONFIG_HOME: root, APPDATA: root } };
   const code = await runCli(["--instance", "test", "things", ...argv], inRoot, noWiring);
   return { code, output: host.output.join(""), errors: host.errors.join("") };
@@ -445,5 +449,65 @@ describe("eva things import (#1416)", () => {
     const output = JSON.parse(result.output) as { created: unknown[]; failed: { id: string }[] };
     expect(output.created).toHaveLength(1);
     expect(output.failed.map(({ id }) => id)).toEqual(["path:odd"]);
+  });
+});
+
+describe("with Eva running on this machine (#1426)", () => {
+  interface Notice {
+    readonly authorization: string | null;
+    readonly body: { readonly paths: readonly string[]; readonly session: boolean };
+  }
+  let notices: Notice[];
+  let eva: ReturnType<typeof Bun.serve>;
+  const running = (): FakeHost => fakeHost({ isProcessAlive: () => true });
+
+  beforeEach(() => {
+    notices = [];
+    eva = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: async (request) => {
+        if (new URL(request.url).pathname !== "/api/things/changed") return new Response(null, { status: 404 });
+        notices.push({
+          authorization: request.headers.get("authorization"),
+          body: (await request.json()) as Notice["body"],
+        });
+        return Response.json({}, { status: 202 });
+      },
+    });
+    saveConfig(paths, { ...loadSettings(paths).config, port: eva.port ?? 0 });
+    saveSecrets(paths, { localApiToken: "running-token" });
+    writeFileSync(paths.lock, `${String(process.pid)}\n\nheartbeat\n`);
+  });
+
+  afterEach(async () => {
+    await eva.stop(true);
+  });
+
+  test("a change tells Eva which Things it wrote, and the output stays the same", async () => {
+    const quiet = await things("add", "--name", "Paint", "--json");
+    const told = await thingsOn(running(), "add", "--name", "Call", "--json");
+    expect(told.code).toBe(exitCodes.clean);
+    expect(Object.keys(JSON.parse(told.output) as object)).toEqual(Object.keys(JSON.parse(quiet.output) as object));
+    expect(notices).toEqual([
+      { authorization: "Bearer running-token", body: { paths: ["Life/Things/Call.thing.md"], session: false } },
+    ]);
+  });
+
+  test("a change of the session tells Eva too", async () => {
+    await thingsOn(running(), "session", "start", "1h", "--json");
+    expect(notices.map((notice) => notice.body.session)).toEqual([true]);
+  });
+
+  test("a read tells Eva nothing", async () => {
+    await thingsOn(running(), "list", "--json");
+    expect(notices).toEqual([]);
+  });
+
+  test("an Eva that does not answer changes nothing in the output", async () => {
+    await eva.stop(true);
+    const told = await thingsOn(running(), "add", "--name", "Call");
+    expect(told.code).toBe(exitCodes.clean);
+    expect(told.errors).toBe("");
   });
 });

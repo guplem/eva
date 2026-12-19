@@ -144,7 +144,7 @@ describe("the events", () => {
     let caught: unknown = null;
     await calendar.createEvent(id, data).catch((error: unknown) => (caught = error));
     expect(isEvaError(caught, "google_failed")).toBe(true);
-    expect((caught as Error).message).toBe("Google refused to change Eva's calendar (HTTP 403).");
+    expect((caught as Error).message).toBe("Google refused a call to Eva's calendar (HTTP 403).");
   });
 
   test("no login throws google_failed", async () => {

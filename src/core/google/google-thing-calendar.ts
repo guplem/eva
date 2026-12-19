@@ -42,7 +42,7 @@ interface GoogleEvent {
 
 export class GoogleThingCalendar implements ThingCalendarPort {
   private readonly options: GoogleThingCalendarOptions;
-  private token: { readonly email: string; readonly value: string; readonly at: number } | null;
+  private token: { readonly login: string; readonly value: string; readonly at: number } | null;
 
   constructor(options: GoogleThingCalendarOptions) {
     this.options = options;
@@ -84,6 +84,10 @@ export class GoogleThingCalendar implements ThingCalendarPort {
       query: new URLSearchParams({ maxResults: "2500" }),
       maxPages,
       what: "Eva's calendar",
+    }).catch((error: unknown) => {
+      // The read gives no status: a token that lost its right must not live on for the rest of its cache time.
+      this.token = null;
+      throw error;
     });
     return items.flatMap((item) => {
       const copy = copyOf(item);
@@ -118,11 +122,12 @@ export class GoogleThingCalendar implements ThingCalendarPort {
 
   private async accessToken(): Promise<string | null> {
     const inputs = this.options.inputs();
-    const email = inputs.config.email ?? "";
+    // A change of the account, the login folder or the level needs a new token.
+    const login = JSON.stringify([inputs.config.email, inputs.credentialsFolder, inputs.config.access.calendar]);
     const now = this.options.now().getTime();
-    if (this.token?.email === email && now - this.token.at < tokenLifeMs) return this.token.value;
+    if (this.token?.login === login && now - this.token.at < tokenLifeMs) return this.token.value;
     const value = await googleAccessTokenOrNull(inputs);
-    this.token = value === null ? null : { email, value, at: now };
+    this.token = value === null ? null : { login, value, at: now };
     return value;
   }
 
@@ -162,7 +167,7 @@ export class GoogleThingCalendar implements ThingCalendarPort {
     // A new login can fix a token that lost its right, so the next call asks for a new one.
     if (response.status === 401) this.token = null;
     if (!response.ok)
-      throw new EvaError("google_failed", `Google refused to change Eva's calendar (HTTP ${String(response.status)}).`);
+      throw new EvaError("google_failed", `Google refused a call to Eva's calendar (HTTP ${String(response.status)}).`);
     return (await response.json().catch(() => null)) as unknown;
   }
 }

@@ -857,6 +857,6 @@ To add a service, such as Gmail, press **Log in again** on the Google card. In s
 
 - Eva changes the event at once when she changes the Thing, and checks every Thing every 10 minutes. So a Thing that you edit by hand gets its new event within 10 minutes.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
-- When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing.
+- When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing. An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva cannot apply the change: answer again when the turn ends.
 - When you delete the event or the calendar, Eva creates it again. You can rename the calendar: Eva finds it by its ID.
 - Only the hub writes the events. They need Calendar at **Read and change**. Without it, Eva tells you once, and sends her own alert at the start of each such Thing instead.

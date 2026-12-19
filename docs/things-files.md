@@ -76,7 +76,7 @@ Eva refuses a change that she could not read back, such as an importance of 5, o
 
 ## The calendar event: `calendar`
 
-A Thing of the person with less than 24 hours between its start and its finish gets an event in Eva's own Google Calendar (#1414). The header keeps the event under one key:
+A Thing of the person with less than 24 hours between its start and its finish gets an event in Eva's own Google Calendar. The header keeps the event under one key:
 
 ```yaml
 calendar:

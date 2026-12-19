@@ -1387,7 +1387,7 @@ export class Eva {
             isHub: () => this.role() === "hub",
             // Off until the schedules become Eva's work (#1417). A vault upgrade owns the vault until it ends.
             enabled: () => options.evaWork === true && !upgradeIsOpen(vaultPath),
-            write: (work) => this.vault.exclusive(work),
+            write: (work) => this.writeEvaWork(vaultPath, work),
             intervalMinutes: () => this.settings.config.evaWork.intervalMinutes,
             calendarPass: () => this.thingCalendarPass(),
             report: (thingId, name, failure) => {
@@ -1536,6 +1536,17 @@ export class Eva {
   ): Promise<{ readonly done: Result } | null> {
     if (this.role() !== "hub" || upgradeIsOpen(vaultPath)) return null;
     return this.vault.exclusive(() => (this.vaultTurnRunning() || upgradeIsOpen(vaultPath) ? null : { done: work() }));
+  }
+
+  /**
+   * Runs a write of Eva's work under the vault lock (#1415). A vault upgrade can open during a round: the write then
+   * throws, and the Thing waits for the next round.
+   */
+  private writeEvaWork<Result>(vaultPath: string, work: () => Result): Promise<Result> {
+    return this.vault.exclusive(() => {
+      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now.");
+      return work();
+    });
   }
 
   /** "hub" when this machine runs Telegram and the schedules. */

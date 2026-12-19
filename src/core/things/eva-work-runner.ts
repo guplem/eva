@@ -82,11 +82,12 @@ export class EvaWorkRunner {
       // The pass reports its own problems. One that escapes must not stop Eva's work.
       this.options.logger?.log("warn", "The calendar pass of the Things failed.", { reason: errorText(error) });
     }
-    if (!this.options.enabled() || !this.options.isHub()) return;
     // Each Thing runs at most once in a round: one that stays ready after its completion, such as one with no
     // wait, must not run without end. One that failed waits for the next round.
     const ran: string[] = [];
     for (;;) {
+      // The runner can be turned off, and the hub can move, while a round runs.
+      if (!this.options.enabled() || !this.options.isHub()) return;
       let next: ThingEntry | null;
       try {
         next = this.options.things.nextReady({ avoid: ran });
@@ -130,6 +131,9 @@ export class EvaWorkRunner {
       }
     }
     this.report(id, name, result.failure);
+    // A failure before the Thing had its real id raised the alert under its provisional id.
+    const earlier = next.thing.id ?? next.path;
+    if (result.failure === null && earlier !== id) this.report(earlier, name, null);
   }
 
   private async run(name: string, id: string, entry: ThingEntry): Promise<RunResult> {

@@ -410,3 +410,39 @@ describe("the writes of a round", () => {
     ]);
   });
 });
+
+describe("the checks of each Thing", () => {
+  test("a runner turned off during a round runs no more Things", async () => {
+    evaThing("First", "id: first\nimportance: critical");
+    evaThing("Second", "id: second");
+    const work = runner({
+      chats: {
+        ...runnerOptions().chats,
+        send: (sessionId, prompt) => {
+          enabled = false;
+          return runnerOptions().chats.send(sessionId, prompt);
+        },
+      },
+    });
+    await work.tick();
+    expect(ran()).toEqual(["First"]);
+  });
+
+  test("the alert of a Thing with no id yet clears when it runs later with its real id", async () => {
+    evaThing("Locked", "");
+    let locked = true;
+    const work = runner({
+      write: (work) =>
+        locked && lockedWrites++ === 0 ? Promise.reject(new Error("The vault is busy.")) : Promise.resolve(work()),
+    });
+    await work.tick();
+    locked = false;
+    later(10);
+    await work.tick();
+    const pathKey = "path:.eva/Things/Locked.thing.md";
+    expect(reports.filter(({ thingId }) => thingId === pathKey).map(({ failure }) => failure)).toEqual([
+      "Eva could not prepare its file: The vault is busy.",
+      null,
+    ]);
+  });
+});

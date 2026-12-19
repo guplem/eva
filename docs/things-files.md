@@ -74,6 +74,21 @@ Eva refuses a change that she could not read back, such as an importance of 5, o
 
 **A broken file** never stops the other Things. The list shows it with the reason, for the person to fix. A dependency on a broken file counts as done, as a missing Thing does.
 
+## The calendar event: `calendar`
+
+A Thing of the person with less than 24 hours between its start and its finish gets an event in Eva's own Google Calendar (#1414). The header keeps the event under one key:
+
+```yaml
+calendar:
+  eventId: 3k8v0f2m1q9c7r5t
+  etag: '"3462901823140000"'
+```
+
+- Only Eva writes this key. A write of it changes no `updateDate`: it is outside data, not a change of the Thing.
+- Google gives a new `etag` at each change of the event. A new `etag` tells Eva that a person edited the event.
+- Eva removes the key when the Thing loses its event: when it is completed or deleted, or its window becomes a day or longer.
+- `.eva/things-calendar.json` holds the ID of Eva's calendar and the Google account that owns it.
+
 ## The Needs: `Needs.md`
 
 A Need is a condition that the person meets or not at a moment, such as "At home". The list is personal: one for the person, one for Eva.

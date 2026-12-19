@@ -33,3 +33,5 @@ Each gap has a proposed answer. The sub-agents check them.
 - **Scope:** as proposed. Ids that the original makes at random (a new Need, a weekly window without id) come from an argument or `crypto.randomUUID`. A stored date without an offset reads as UTC: Eva never uses the zone of a machine. A caller that needs another rule passes its own reader.
 - **Ported tests:** as proposed. Also skip `device_zone_reading_test.dart`: it tests the plain local-date path.
 - **Checks:** the Dart program lives in `tools/things-golden/`, with `pubspec.lock` and an exact `timezone` version.
+- **Asserts:** the original checks that a lookup comes from the set that the caller passes, with a Dart `assert` (only in tests and debug builds). The copy always throws there: a wrong lookup is a mistake of the caller.
+- **Known small differences, accepted:** Dart's case tables are older than JavaScript's, so a few rare first letters (such as U+0261 or Greek letters with iota subscript) capitalize differently in a display name. A malformed stored value that Dart reads by `toString` (a list as a name, `1.0` as "1.0") reads differently or fails.

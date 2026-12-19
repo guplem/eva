@@ -75,11 +75,15 @@ export function inputGroup(map: unknown): ThingGroup {
 export const refOf = (thing: Thing): string => `${thing.groupId}/${String(thing.id)}`;
 
 /**
- * The value as JSON would write it, with a missing value left out. JSON writes -0 as 0, and Dart tells them apart,
- * so -0 becomes a text on both sides.
+ * The value as JSON would write it, with a missing value left out. JSON writes -0 as 0, and NaN and the infinities
+ * as null, so they become texts on both sides: Dart tells -0 from 0, and a null answer must not hide a NaN.
  */
 export const asJson = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value ?? null, (_key, item: unknown) => (Object.is(item, -0) ? "-0" : item))) as unknown;
+  JSON.parse(
+    JSON.stringify(value ?? null, (_key, item: unknown) =>
+      Object.is(item, -0) ? "-0" : typeof item === "number" && !Number.isFinite(item) ? String(item) : item,
+    ),
+  ) as unknown;
 
 /**
  * Runs every case and fails with the first mismatches, each with its index and the case. One test per file keeps

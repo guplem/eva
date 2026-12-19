@@ -931,7 +931,8 @@ String days(WeekSchedule entry) => <bool>[
 List<Map<String, Object?>> sortCases() => <Map<String, Object?>>[
   for (int i = 0; i < 200; i++)
     (() {
-      final List<int> keys = <int>[for (int k = 0; k < 2 + random.nextInt(400); k++) random.nextInt(1 + random.nextInt(6))];
+      final int length = 2 + random.nextInt(400);
+      final List<int> keys = <int>[for (int k = 0; k < length; k++) random.nextInt(1 + random.nextInt(6))];
       final List<int> order = <int>[for (int k = 0; k < keys.length; k++) k]..sort((int a, int b) => keys[a].compareTo(keys[b]));
       return <String, Object?>{"fn": "sort", "keys": keys, "expected": order};
     })(),

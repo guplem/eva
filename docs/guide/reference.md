@@ -580,6 +580,23 @@ Set each limit in **Settings > AI engines > Time to answer**. A change applies f
 
 A turn stops after 2 hours, so an engine that hangs never keeps a chat busy. The time that a chat waits for your answer does not count. A chat that waits pauses the vault sync and the updates. So a turn always ends after 12 hours, waits included. Press **Stop** to end a chat that waits sooner.
 
+## Things
+
+A Thing is one thing to do, kept as a file `<Name>.thing.md` in your vault ([Thing files](../things-files.md)). Eva manages them for you in a chat, and `eva things` manages them in a terminal. The web app shows them too.
+
+- **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. The card hides a deleted Thing. Its view shows **Deleted**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session.
+  - Tick **Show completed** to also list the Things that are done.
+  - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
+  - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.
+- **Tap a Thing** to open it in Files. A `.thing.md` file shows the Thing view. Choose **Raw** to read the text of the file, and **Edit** to change it by hand.
+  - At the top, the view shows the state, why the Thing waits, **Active now** when it is the active Thing of the session, and when a repeating Thing comes back.
+  - **Complete** marks it as done now. A Thing that repeats comes back after its wait. The **Completions** list at the end shows each completion. **Remove** beside one takes it away. A Thing that is **Done** has no **Complete** and no **Reject**.
+  - **Reject** says that you do not do it now. Eva records the rejection, and the Thing comes back later. Pick a reason in **Why not now?**, such as "There is an unmet Need" or "Not enough time", and change that part of the Thing. The session follows the change: a new Need is not met now, a shorter duration shortens the session, and a higher importance raises its minimum importance. "I did it a short time ago" also records a completion when the new frequency asks for it. When the Thing is the active one of the session, it stops being active. "It is no longer needed" offers **Complete** and **Delete**.
+  - **Delete** marks the Thing as deleted, and the lists no longer show it. Its view shows only **Restore**, which brings it back. Eva erases a deleted Thing after 30 days.
+  - The form changes every field: the name, the description, the duration, the importance, the Needs, the frequency, the start and the finish, the weekly schedule and **Done first**: the Things to finish before this one. Each of them needs **Done this time** or **Done for good**. Tap **Save**. A date is in your time zone.
+  - When Eva or `eva things` changed the Thing after you opened it, the save stops and says so. Tap **Load again**, then redo your change.
+  - A name or a description in which Eva hid a secret is read only on this page.
+
 ## Pinned files
 
 Eva knows some files in every Assistant chat with no search. At the start of each new Assistant chat, she builds a pinned block from the front matter of your files:
@@ -745,10 +762,10 @@ Each feature stays off until you set it up. `eva doctor` shows which tools are m
 - **Life pages.** The web app has five pages for the notes in the `Life/` folder of your vault: **Cases**, **People**, **Inventory**, **Pets** and **Periods**. Each entity is one folder, such as `Life/Cases/<folder>/`, with a main file: `Case.md`, `Person.md`, `Item.md`, `Pet.md` or `Period.md`. Until you upgrade the vault structure to version 9, **Inventory** shows `Life/Objects/`, with `Object.md`.
   - Each page lists its entities as cards. A card shows facts from the front matter (the keys between the two `---` lines) of the main file. The search box matches the name, the aliases, the summary and the tags.
   - **Cases** has the filters Open, Closed and All. A case is open until its `closed` key has a date. **Inventory** has Kept, Gone and All. Gone means the status `sold`, `gone` or `ended`. Every other status is Kept. A card shows what an item costs, from its `cost` key, such as "9.99 EUR a month". People, Pets and Periods have no filter.
-  - Tap an entity to open its page. It shows its facts, the steps of a case, the text of the main file and the files beside it. **Open in Files** opens its folder in the Files page.
+  - Tap an entity to open its page. It shows its facts, the steps of a case, the Things of a case, the text of the main file and the files beside it. **Open in Files** opens its folder in the Files page.
   - A path of the vault in the text or in a fact can be a link. A path to a Life entity, such as `Life/People/Alex Example`, opens the page of that entity, when the entity exists. Another path of the vault opens the Files page, when it has no space or ends with a file extension, and the file or folder exists. Any other path stays text.
   - A step that is late shows in amber, with the words "Overdue by". A deadline that passed shows in red.
-  - A Life page only reads. To change an entity, ask Eva in a chat, or edit its main file in **Files**. A main file with a bad header still shows, with a warning. A secret file, an encrypted file and a linked folder do not show.
+  - A Life page only reads, except the Things card of a case. To change an entity, ask Eva in a chat, or edit its main file in **Files**. A main file with a bad header still shows, with a warning. A secret file, an encrypted file and a linked folder do not show.
   - **Choose the entries of the navigation** in **Settings > Personalize > Navigation**. It has one list for a computer and one for a phone, and a switch for each page. Eva's face always shows. A computer always shows Settings. A phone shows at most four other entries, and Settings can be one of them.
   - **Change the order** with the up and down arrows of an entry that is on. A page that you turn on goes to the end of the list, above Settings on a computer. Eva's face stays at the top of the rail and at the right of the tab bar. On a computer, Settings stays at the foot of the rail.
   - Until you choose, a computer shows every page: Chats, Files, Projects and Cases first, and Settings last. A phone shows Chats, Files, Projects and Cases. Each browser keeps its own choice. A narrow window of a computer uses the phone list.

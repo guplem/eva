@@ -188,6 +188,43 @@ const problemKeySchema = z.object({ key: z.string().min(1) });
 const problemHideSchema = problemKeySchema.extend({ until: z.iso.datetime().optional() });
 /** The answer to the question about a calendar event that someone edited (#1414). */
 const thingCalendarAnswerSchema = z.object({ thingId: z.string().min(1), answer: z.enum(["apply", "restore"]) });
+/** The form of a Thing in the web app (#1412). The core reads each value, so a wrong one answers its reason. */
+const thingFormSchema = z.strictObject({
+  name: z.string().max(500).optional(),
+  description: z.string().max(100_000).nullable().optional(),
+  importance: z.union([z.string(), z.number()]).optional(),
+  durationMin: z.string().max(100).optional(),
+  durationMax: z.string().max(100).optional(),
+  startDate: z.string().max(100).nullable().optional(),
+  finishDate: z.string().max(100).nullable().optional(),
+  repetitions: z.number().optional(),
+  repetitionsUnit: z.string().max(50).optional(),
+  wait: z.number().optional(),
+  waitUnit: z.string().max(50).optional(),
+  weeklySchedule: z.array(z.string().max(200)).max(100).optional(),
+  needs: z.array(z.string().max(200)).max(100).optional(),
+  dependencies: z
+    .array(
+      z.strictObject({
+        thingId: z.string().min(1),
+        completionCriteria: z.enum(["fullyFinished", "temporallyFinished"]),
+      }),
+    )
+    .max(500)
+    .optional(),
+});
+const thingTarget = { reference: z.string().min(1), version: z.string().optional() };
+const thingChangeSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("create"),
+    name: z.string().min(1).max(500),
+    folder: z.string().min(1),
+    form: thingFormSchema,
+  }),
+  z.strictObject({ action: z.enum(["edit", "reject"]), ...thingTarget, form: thingFormSchema }),
+  z.strictObject({ action: z.enum(["complete", "delete", "restore"]), ...thingTarget }),
+  z.strictObject({ action: z.literal("uncomplete"), ...thingTarget, at: z.string().min(1) }),
+]);
 const notificationsReadSchema = z.union([
   z.object({ seqs: z.array(z.number().int()).max(1000) }),
   z.object({ all: z.literal(true) }),
@@ -1437,6 +1474,18 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
       return json({ error: "No device waits with this code. Check it, or ask again on the page." }, 404);
     return json({ label });
   }
+  if (method === "GET" && url.pathname === "/api/things") {
+    const folder = url.searchParams.get("folder");
+    if (folder === null || folder === "") return json({ error: "Name the folder." }, 400);
+    return json(eva.thingList(folder, url.searchParams.get("finished") === "true"));
+  }
+  if (method === "GET" && url.pathname === "/api/things/thing") {
+    const reference = url.searchParams.get("ref");
+    if (reference === null || reference === "") return json({ error: "Name the Thing." }, 400);
+    return json(eva.thingDetails(reference));
+  }
+  if (method === "POST" && url.pathname === "/api/things/change")
+    return json(await eva.changeThing(thingChangeSchema.parse(await request.json())));
   if (method === "POST" && url.pathname === "/api/things/calendar-answer") {
     const { thingId, answer } = thingCalendarAnswerSchema.parse(await request.json());
     await eva.answerThingCalendar(thingId, answer);
@@ -1810,7 +1859,8 @@ function errorResponse(error: unknown, request: Request, options: LocalApiOption
     isEvaError(error, "session_not_found") ||
     isEvaError(error, "project_not_found") ||
     isEvaError(error, "file_not_found") ||
-    isEvaError(error, "widget_not_found")
+    isEvaError(error, "widget_not_found") ||
+    isEvaError(error, "thing_not_found")
   )
     return json(body, 404);
   if (
@@ -1820,7 +1870,8 @@ function errorResponse(error: unknown, request: Request, options: LocalApiOption
     isEvaError(error, "title_invalid") ||
     isEvaError(error, "menu_item_invalid") ||
     isEvaError(error, "approval_invalid") ||
-    isEvaError(error, "widget_invalid")
+    isEvaError(error, "widget_invalid") ||
+    isEvaError(error, "thing_invalid")
   )
     return json(body, 400);
   if (isEvaError(error, "vault_password_invalid") || isEvaError(error, "vault_password_wrong")) return json(body, 400);

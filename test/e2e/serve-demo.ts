@@ -302,6 +302,27 @@ sandbox.write(
   `${widgetProject}/AGENTS.md`,
   `---\ncreated: 2026-01-01T09:00\nstatus: active\nin-use: true\nrepos:\n  - https://github.com/example-owner/habits-widget\nrepo_types:\n  https://github.com/example-owner/habits-widget: widget\n---\n# Habits widget\n\nThe habits of the home page.\n`,
 );
+// The Things of a project and of a case (#1412). A finish of 2099 stays in the future on any day of a run.
+sandbox.write(
+  vault,
+  "Projects/2025-03-02-1015-example-app/Write the release notes.thing.md",
+  "---\nid: demo-release-notes\nimportance: critical\ndurationMin: 30m\ndurationMax: 1h 30m\nfinishDate: 2099-06-30\n---\n\nList the new features of the client portal.\n",
+);
+sandbox.write(
+  vault,
+  "Projects/2025-03-02-1015-example-app/Publish the release.thing.md",
+  "---\nid: demo-publish\nimportance: mandatory\ndurationMin: 5m\ndurationMax: 30m\ndependencies:\n  - thingId: demo-release-notes\n    completionCriteria: temporallyFinished\n---\n",
+);
+sandbox.write(
+  vault,
+  "Projects/2025-03-02-1015-example-app/Set up the project.thing.md",
+  "---\nid: demo-setup\nimportance: mandatory\ndurationMin: 5m\ndurationMax: 30m\nrepetitions: 1\nrepetitionsUnit: total\ncompletionDates:\n  - 2025-03-03T10:00:00Z\n---\n",
+);
+sandbox.write(
+  vault,
+  "Life/Cases/2026-05-15-phone-repair/Take the phone to the shop.thing.md",
+  "---\nid: demo-phone-shop\nimportance: mandatory\ndurationMin: 30m\ndurationMax: 1h 30m\nneeds: [Shop is open]\n---\n",
+);
 // The entities of the Life pages (#911). A date of 2099 stays in the future, and a date of 2025
 // has passed, so the open, waiting and overdue cases keep their state on any day of a run.
 const lifeSamples: Readonly<Record<string, string>> = {

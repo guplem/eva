@@ -178,6 +178,16 @@ import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
 import { EvaWorkRunner } from "./things/eva-work-runner.ts";
 import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
+import {
+  applyThingChange,
+  redactThingCard,
+  redactThingDetails,
+  thingDetails,
+  thingList,
+  type ThingChange,
+  type ThingDetails,
+  type ThingListAnswer,
+} from "./things/thing-requests.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { TaskApp } from "./widgets/widget-task-app.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
@@ -2878,6 +2888,42 @@ export class Eva {
   /** A vault folder's entries, or a text file, for the file explorer of the web page. */
   browseFiles(path: string): BrowsedPath {
     return browseVault(this.browsedVault(), path, (text) => this.redactor.redact(text));
+  }
+
+  /** The Things below a project or a case folder, for its page of the web app (#1412). */
+  thingList(folder: string, includeFinished: boolean): ThingListAnswer {
+    const answer = thingList(this.things(), { folder, includeFinished });
+    const redact = (text: string): string => this.redactor.redact(text);
+    return {
+      things: answer.things.map((thing) => redactThingCard(thing, redact)),
+      // A reason can quote a value of the file, such as a wrong date.
+      broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
+    };
+  }
+
+  /** The view of one Thing, by id or vault path, with what its form offers (#1412). */
+  thingDetails(reference: string): ThingDetails {
+    return redactThingDetails(thingDetails(this.things(), reference), (text) => this.redactor.redact(text));
+  }
+
+  /**
+   * Runs one change of a Thing from the web app, under the vault lock, and answers the new view (#1412). The
+   * `onChange` of `personThings` then syncs its calendar event.
+   */
+  async changeThing(change: ThingChange): Promise<ThingDetails> {
+    const things = this.things();
+    const vaultPath = this.browsedVault();
+    const entry = await this.vault.exclusive(() => {
+      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
+      return applyThingChange(things, change, (text) => this.redactor.redact(text));
+    });
+    return this.thingDetails(entry.path);
+  }
+
+  private things(): ThingsService {
+    this.browsedVault();
+    if (this.personThings === null) throw new EvaError("vault_not_found", "Eva needs your vault.");
+    return this.personThings;
   }
 
   /** The paths that the Files page opens, so a chat links only these (#932). */

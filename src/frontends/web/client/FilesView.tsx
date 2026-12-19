@@ -54,6 +54,8 @@ import { MarkdownBody } from "./MarkdownBody.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { RawEditor } from "./RawEditor.tsx";
 import { RawText } from "./RawText.tsx";
+import { isThingFile } from "./thing-form.ts";
+import { ThingView, type AskFirst } from "./ThingView.tsx";
 import { Segmented, type SegmentedChoice } from "./Segmented.tsx";
 import { parseTable, type Table } from "./table-view.ts";
 import { TableView } from "./TableView.tsx";
@@ -1453,9 +1455,15 @@ function FilePreview({
   const tree = useMemo(() => (view === "tree" ? parseTree(file.text, file.path) : null), [view, file]);
   // The frame reads the file from the vault, with no unlock, so an encrypted page has only its code.
   const page = view === "page" && source === undefined;
+  // The Thing view reads the file through the Things routes, with no unlock, so an encrypted Thing has only its text.
+  const thing = isThingFile(file.path) && source === undefined;
+  // Raw and Edit leave the Thing view, so they ask first about its unsaved form.
+  const [thingAsk, setThingAskState] = useState<AskFirst | null>(null);
+  const setThingAsk = useCallback((ask: AskFirst | null) => setThingAskState(() => ask), []);
+  const askThing = (move: () => void): void => (thingAsk === null ? move() : thingAsk(move));
   // The editor shows only the source, so it offers no other view.
   const twoViews =
-    draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page);
+    draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page || thing);
   // A text area wraps by itself, so the editor needs no wrap item.
   if (draft === null) {
     viewItems.push({
@@ -1496,6 +1504,15 @@ function FilePreview({
     return true;
   };
 
+  /** The text after a change from the Thing view, which holds no draft. */
+  const loadAgainQuietly = async (): Promise<void> => {
+    try {
+      onSaved(await files.load());
+    } catch (caught) {
+      setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed: false });
+    }
+  };
+
   const loadAgain = async (): Promise<void> => {
     setProblem(null);
     try {
@@ -1524,7 +1541,7 @@ function FilePreview({
                   label="File view"
                   value={raw ? "raw" : "formatted"}
                   choices={fileViews}
-                  onChange={(chosen) => setRaw(chosen === "raw")}
+                  onChange={(chosen) => askThing(() => setRaw(chosen === "raw"))}
                   compact={compact}
                 />
               )
@@ -1542,10 +1559,12 @@ function FilePreview({
             )}
             {file.editable ? (
               <button
-                onClick={() => {
-                  setSaved(false);
-                  setDraft({ text: file.text, version: file.version });
-                }}
+                onClick={() =>
+                  askThing(() => {
+                    setSaved(false);
+                    setDraft({ text: file.text, version: file.version });
+                  })
+                }
               >
                 <Icon name="pen" />
                 Edit
@@ -1605,8 +1624,20 @@ function FilePreview({
           table={table}
           tree={tree}
           page={page}
+          thing={thing}
           raw={raw}
           wrap={wrap}
+          onThingChanged={(changed) => {
+            // After the next render, so the view of the saved Thing holds no unsaved form that would ask first. A save
+            // from the leave question moves the person elsewhere: the new path then waits for no one.
+            const before = fileAddressOf(file.path);
+            if (changed !== file.path)
+              setTimeout(() => {
+                if (window.location.hash === before) goTo(fileAddressOf(changed));
+              }, 0);
+            else void loadAgainQuietly();
+          }}
+          onThingGuard={setThingAsk}
         />
       )}
     </section>
@@ -1625,8 +1656,11 @@ function FileText({
   table,
   tree,
   page,
+  thing,
   raw,
   wrap,
+  onThingChanged,
+  onThingGuard,
 }: {
   readonly path: string;
   readonly text: string;
@@ -1638,6 +1672,10 @@ function FileText({
   readonly tree: readonly TreeNode[] | null;
   /** True for an HTML file that shows as a page. */
   readonly page: boolean;
+  /** True for the file of a Thing, which shows in the Thing view (#1412). */
+  readonly thing: boolean;
+  readonly onThingChanged: (path: string) => void;
+  readonly onThingGuard: (ask: AskFirst | null) => void;
   /** True for the source with the colours of its syntax, in place of the formatted view. */
   readonly raw: boolean;
   readonly wrap: boolean;
@@ -1646,6 +1684,7 @@ function FileText({
   // The source of every file shows in the pretty raw view (#1393). A file with no grammar shows plain text.
   const source = <RawText path={path} text={text} className="files-text" wrap={wrap} foldLinks={true} />;
   if (raw) return source;
+  if (thing) return <ThingView path={path} version={version} onChanged={onThingChanged} onGuard={onThingGuard} />;
   // A new text is a new table: a filter of the old one could name a column that is gone.
   if (table !== null) return <TableView key={text} table={table} wrap={wrap} />;
   if (view === "image") return <SvgImage key={text} path={path} text={text} />;

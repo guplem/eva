@@ -41,6 +41,7 @@ import { toWebHtml } from "./web-format.ts";
 import { isLifeKind, type LifeKind } from "../../../shared/life-kinds.ts";
 import { lifeKindsNamed, type KnownLifeIds } from "./vault-text-links.ts";
 import { tabLinkProps } from "./new-tab.ts";
+import { ThingList } from "./ThingList.tsx";
 
 /** The search filters as the person types, after a short pause, so a long list does not stutter. */
 const searchPauseMs = 150;
@@ -551,6 +552,7 @@ function EntityDetails({ entity, card }: { readonly entity: LifeEntityDetail; re
           )}
         </section>
       )}
+      {entity.kind === "cases" && <ThingList folder={entity.path.split("/").slice(0, -1).join("/")} />}
       {body !== "" && (
         <section className="card life-text" aria-label="Notes">
           <h2>Notes</h2>

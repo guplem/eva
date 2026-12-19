@@ -40,6 +40,7 @@ import type { GitHubRepository } from "../../../core/vault/github-repositories.t
 import type { NewVaultAnswers, VaultSetupResult } from "../../../core/vault/vault-setup.ts";
 import type { Project } from "../../../core/projects/project-catalog.ts";
 import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catalog.ts";
+import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/things/thing-requests.ts";
 import type { LifeKind } from "../../../shared/life-kinds.ts";
 import type {
   BranchResult,
@@ -670,6 +671,12 @@ export const api = {
     request("POST", "/api/vault/conflicts", { path, choice }),
   computers: (): Promise<ComputerSummary[]> => request("GET", "/api/computers"),
   becomeHub: (): Promise<EvaStatus> => request("POST", "/api/hub", {}),
+  /** The Things below a project or a case folder (#1412). A finished Thing shows only with `finished`. */
+  things: (folder: string, finished: boolean): Promise<ThingListAnswer> =>
+    request("GET", `/api/things?folder=${encodeURIComponent(folder)}${finished ? "&finished=true" : ""}`),
+  thing: (reference: string): Promise<ThingDetails> =>
+    request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}`),
+  changeThing: (change: ThingChange): Promise<ThingDetails> => request("POST", "/api/things/change", change),
   /** Answers the question about a calendar event that someone edited (#1414), with the new status. */
   answerThingCalendar: (thingId: string, answer: "apply" | "restore"): Promise<EvaStatus> =>
     request("POST", "/api/things/calendar-answer", { thingId, answer }),

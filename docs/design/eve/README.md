@@ -348,6 +348,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - Each clone is a card with its branch, its state and its chats.
 - A project card shows the "Unread" pill while one of its chats has an answer that the person did not see.
 - A project page has a "Projects" back button beside its title, on both sizes.
+- A project page has a Things card below its facts. Each row has the name, why it waits in muted text, and a state pill with a word. "Show completed" is a check box. A name field and an Add button make a new Thing.
 
 ### Projects home
 
@@ -383,6 +384,15 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - Edit opens the edit page of the schedule, as Details does for a project. One card holds when it runs. The other holds what it does, with a large box for the prompt.
 - The confirmation card says that nothing runs without a yes.
 
+### A Thing
+
+![Computer](screenshots/thing-computer-light.webp) ![Phone](screenshots/thing-phone-light.webp)
+
+- Files shows a `.thing.md` file in the Thing view, as the formatted view of the file. The Raw choice and Edit stay.
+- At the top: the state pill, why the Thing waits in a `warning` callout, and the actions. Complete is `primary`. Delete is `danger`.
+- One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance (`ChoiceChips` with one value), and chips for the Needs and the days. Save is at the end, as in the edit page of a schedule.
+- Reject opens a dialog with the reasons of the original app. A reason opens the field that it changes.
+
 ### Life pages
 
 Cases, People, Inventory, Pets and Periods share one page layout (`client/LifeView.tsx`). Their icons are `case`, `people`, `box`, `paw` and `timeline`.
@@ -402,10 +412,10 @@ Cases, a case page, People, Inventory, Pets and Periods, on a computer and on a 
 ![Computer](screenshots/periods-computer-light.webp) ![Phone](screenshots/periods-phone-light.webp)
 
 - The list is a column of cards, with a count, a search box and a segmented control (Open, Closed and All) where the kind has them. A card has the mark with initials and pills for the status, as Projects has.
-- The page of an entity has the layout of the project page: a facts card, the steps of a case, the text, the files beside it and an "Open in Files" link.
+- The page of an entity has the layout of the project page: a facts card, the steps of a case, the Things of a case, the text, the files beside it and an "Open in Files" link.
 - A step that is late takes `--warn`: it waits for the person. Only a deadline that passed takes `--bad`. Both show a word and an icon too.
 - A path of the vault in a text or a fact is a link, to the page of a Life entity that exists or to Files.
-- The pages only read. An empty page says how to ask Eva for a first entity.
+- The pages only read, except the Things card of a case, as on a project page. An empty page says how to ask Eva for a first entity.
 
 ### Setup and appearance
 

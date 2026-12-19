@@ -584,6 +584,8 @@ A turn stops after 2 hours, so an engine that hangs never keeps a chat busy. The
 
 A Thing is one thing to do, kept as a file `<Name>.thing.md` in your vault ([Thing files](../things-files.md)). Eva manages them for you in a chat, and `eva things` manages them in a terminal. The web app shows them too.
 
+To move from the outside Things app or Google Tasks, ask the Assistant to move your tasks into Eva. She reads every Thing, asks you once where each group goes, copies them, and checks the copy. She asks before she moves Google Tasks or removes one of your rules. The outside app keeps every Thing as a backup.
+
 - **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. The card hides a deleted Thing. Its view shows **Deleted**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session, as described below.
   - Tick **Show completed** to also list the Things that are done.
   - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
@@ -784,7 +786,7 @@ Each feature stays off until you set it up. `eva doctor` shows which tools are m
   - They apply to each chat with Eva, in Telegram, on the web page and from a schedule, from the next new chat. A project chat never uses them. It uses the harness's own prompt and the instruction files of the project and its repositories, such as `AGENTS.md`. It never loads the vault's instruction files.
   - Eva's built-in rules come first and say how Eva works, such as how she answers from your notes, how she learns, and how she gives work to a project. The page shows them, but only an update of Eva changes them. Where the two disagree, your rules win.
   - **Restore the default** replaces your rules with Eva's short default rules: a Style section and a Behaviour section. It first offers to save your old rules in a backup file in `.eva/`.
-  - Eva's own skills ship with Eva, so each update brings their newest version: `eva-rules`, `about-me`, `schedule`, `show-page`, `maps-link`, `things`, `eva-help`, `eva-issue`, `clarify` and `vault-upgrade`. Your own skills live in `.eva/skills/` in the vault. A skill there with the name of one of Eva's skills replaces it.
+  - Eva's own skills ship with Eva, so each update brings their newest version: `eva-rules`, `about-me`, `schedule`, `show-page`, `maps-link`, `things`, `things-migration`, `eva-help`, `eva-issue`, `clarify` and `vault-upgrade`. Your own skills live in `.eva/skills/` in the vault. A skill there with the name of one of Eva's skills replaces it.
 - **Explain a step.** Tap a command or a tool step in an answer to open its dialog. The **Details** tab shows the input and the output. The **Explanation** tab tells you in plain words what the step does, as a numbered list. Eva asks the fast model with your engine login only when you open that tab, and keeps the answer while the dialog stays open. A new dialog asks again.
 - **Chat names.** A chat takes the first line of its first message as its name, as soon as you send it. Then a small AI call with your engine login gives it a better name:
   - **When:** after the first answer, and again after every 10 turns. A turn is your message and Eva's answer. A turn that failed or that you stopped does not count. The model can keep the name when it still fits.

@@ -194,6 +194,14 @@ describe("the vault template", () => {
     expect(map).toContain("Follow each method that fits");
   });
 
+  test("a case step that waits for someone gets a watch of Eva, named in the step (#1419)", () => {
+    const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
+    expect(cases).toContain("watch: 3f6c1a2e-5b7d-4e8f-9a10-2b3c4d5e6f70 }");
+    expect(cases).toContain("**A step with `waiting-for` gets a watch:**");
+    expect(cases).toContain("_Watch a case step_ of the `eva-work` skill");
+    expect(cases).toContain("eva things --eva delete");
+  });
+
   test("each folder of Life/ has its own rules, and Eva's folder has its guide (#772)", () => {
     const files = vaultTemplateFiles(answers);
     expect(files["Life/Cases/AGENTS.md"]).toContain("Case.md");
@@ -442,7 +450,7 @@ describe("the vault template", () => {
   test("each step of an open case has a mirror task when the task app chooses (#1147)", () => {
     const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
     expect(cases).toContain(
-      "**When the task app chooses what to do,** each step without `done-on` has a mirror task in it.",
+      "**When the task app chooses what to do,** each step without `done-on` and without `waiting-for` has a mirror task in it.",
     );
     // A title can change, and two steps can have similar titles, so the step keeps the task's reference (#1147).
     expect(cases).toContain("  - `task` is the reference of the step's mirror task in the task app");

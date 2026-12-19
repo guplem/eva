@@ -91,19 +91,45 @@ eva things --eva add --name "Bank reply" --model sonnet --start 2026-11-04T09:00
 
 For a promised call, use `--text` that asks the person, such as "Did the workshop call?". Use a watch that repeats only when the reply is urgent.
 
-## 5. Change, turn off or remove one
+## 5. Watch a case step
+
+A step of a case that waits for someone gets a quiet watch (the rules of `Life/Cases/`). The watch only watches. It never sends a message while nothing happens. On the chase day (the step's `due-by`) with no answer, it adds a Thing for the person in the case folder, and ends. From then on, the step is in the person's Things and in the due-soon notice.
+
+- **Add the watch** when you write a step with `waiting-for` that is the current step. Write its `id`, from the JSON answer, in the step's `watch` key in the same change.
+- **When Eva can read the answer,** such as an email while Gmail is on, add a watch with the recipe of section 4 and these options:
+  - `--start` the next morning, and `--finish` the day after the chase day.
+  - Once a day: `--wait 22 --wait-unit hour --schedule "daily 08:59-10:00"`.
+  - When the chase day is more than 30 days away, such as for a blocked step, once a week: `--wait 166 --wait-unit hour --schedule "<weekday of the chase day> 08:59-10:00"`. Put `--start` on that weekday, in the next 7 days, so a run comes on the chase day.
+- **Write the prompt for three results.** Name the case file, the step, the party, the chase day and each fact of the check:
+  - The answer came: record it in the case file, as the rules of its folder say. Set `done-on` on the step, remove its `watch` key, and write the next step. Say in two sentences what changed, propose the next step, and add a line `[[done]]`.
+  - No answer, before the chase day: answer only [[quiet]].
+  - No answer, on the chase day or later: add a Thing for the person with `eva things add`, in the case folder, with a finish on the chase day. Name it after the step, such as "Chase the bank about the claim". Remove the step's `watch` key. Then answer only [[quiet]] and a line [[done]]. When the command fails, say why, and add no marker.
+- **Never send an email** to the party from a watch. Draft it, and propose it as the next step: a send needs the person's yes.
+- **When Eva cannot read the answer,** such as a promised call, or an email while Gmail is off, add no watch. Add the Thing for the person at once, with `--start` and `--finish` on the chase day. It costs no model turn. When the cause is Gmail, tell the person that a watch needs Gmail on.
+- **When the chase day moves,** change `--finish` of the watch and the day in its prompt.
+- **When the step ends** (it gets `done-on`, loses `waiting-for`, or the case closes), delete its watch with `eva things --eva delete <id>`.
+
+Example, for a chase day of 2026-11-17:
+
+```
+eva things --eva add --name "Bank claim answer" --model sonnet --start 2026-11-04T09:00 --finish 2026-11-18 \
+  --repetitions 1 --repetitions-unit any-time --wait 22 --wait-unit hour --schedule "daily 08:59-10:00" \
+  --description "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing but Life/Cases/2026-11-03-bank-claim/Case.md. If the answer came, record it there as the rules of its folder say: set done-on on the step 'Get the bank answer', remove its watch key, and write the next step. Say in two sentences what changed, propose the next step, and add a line [[done]]. Never send an email. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, run: eva things add --folder Life/Cases/2026-11-03-bank-claim --name 'Chase the bank about the claim' --finish 2026-11-17T20:00 --json. Remove the watch key of the step. Then answer only [[quiet]] and a line [[done]]. If the command fails, say why, and add no marker." --json
+```
+
+## 6. Change, turn off or remove one
 
 - To change a Thing, run `eva things --eva edit <thing> [options]`. Keep its name and id.
 - To turn one off, run `eva things --eva edit <thing> --enabled false`. To turn it on, use `--enabled true`.
 - To remove one, run `eva things --eva delete <thing>`. Confirm first. `restore` brings it back within 30 days. The topic stays in Telegram, and the person can delete it with `/delete`.
 - A watch that a `[[done]]` ended is complete. To watch again, make a new Thing.
 
-## 6. Permission and failure
+## 7. Permission and failure
 
 Eva follows the level that the person set for "Change Eva's work": Allow, Ask or Deny. If a command is refused or denied, tell the person that nothing changed, and stop.
 
 If a command fails for another reason, do not try a second way, such as editing a file in `.eva/Things/` by hand. Tell the person the reason. Then tell them to add or edit the Thing on the **Eva's work** page of the web app, and give each field that you would have set.
 
-## 7. Reply
+## 8. Reply
 
 Say in one sentence what Eva sends, when, and in which topic. When you followed the vault's rules and added no Thing of Eva, say where the reminder went. A run can start up to one interval after its time. `/evawork` in Telegram lists Eva's work, with a button to remove each one.

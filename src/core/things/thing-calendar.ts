@@ -8,6 +8,7 @@
  * that a person edited the event: Eva then asks whether to apply the change to the Thing or to restore the event.
  */
 import { join } from "node:path";
+import { isEvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { Thing } from "./engine/thing.ts";
 import { ZonedDate } from "./engine/zoned-date.ts";
@@ -233,7 +234,12 @@ export class ThingCalendar {
   private async runAnswer(thingId: string, answer: CalendarAnswer): Promise<void> {
     const key = calendarQuestionPrefix + thingId;
     const state = this.stateOf();
-    const entry = this.options.things.get(thingId);
+    const entry = this.thingOrNull(thingId);
+    // A Thing that is gone has nothing left to ask.
+    if (entry === null) {
+      this.options.alerts.close(key);
+      return;
+    }
     const link = this.linkOf(entry);
     const event =
       state === null || link === null ? null : await this.options.port.event(state.calendarId, link.eventId);
@@ -369,6 +375,15 @@ export class ThingCalendar {
     await this.options.write(() => {
       writeFileAtomic(path, `${JSON.stringify(state, null, 2)}\n`);
     });
+  }
+
+  private thingOrNull(reference: string): ThingEntry | null {
+    try {
+      return this.options.things.get(reference);
+    } catch (error) {
+      if (isEvaError(error, "thing_not_found")) return null;
+      throw error;
+    }
   }
 
   private linkOf(entry: ThingEntry): EventLink | null {

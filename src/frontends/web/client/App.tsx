@@ -69,6 +69,7 @@ import { isLongHide } from "./event-stream.ts";
 import {
   problemSettingsRoute,
   shownProblems,
+  thingCalendarPrefix,
   withPendingMarks,
   type PendingMark,
   type ProblemAction,
@@ -683,6 +684,14 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
           if (result.failed.length > 0 || result.missing.length > 0) showError(new Error(describeVaultPlaces(result)));
           return refreshProblems();
         }, showError)
+        .finally(() => setBusyProblem(null));
+    } else if (action === "apply_event" || action === "restore_event") {
+      // Each answer reads the event from Google and writes the Thing: one answer at a time.
+      if (busyProblem !== null) return;
+      setBusyProblem(key);
+      api
+        .answerThingCalendar(key.slice(thingCalendarPrefix.length), action === "apply_event" ? "apply" : "restore")
+        .then(() => refreshProblems(), showError)
         .finally(() => setBusyProblem(null));
     }
     // Settings opens on the card that fixes the problem, as a search result does (#799).

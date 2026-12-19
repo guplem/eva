@@ -410,3 +410,10 @@ test("a pass with a failure deletes no event", async () => {
   expect(google.allEvents()).toHaveLength(1);
   expect(failures.at(-1)).toContain("HTTP 503");
 });
+
+test("an answer about a Thing that is gone closes the question", async () => {
+  const { calendar, asked } = setup();
+  asked.set("thing_calendar:gone", "question");
+  await calendar.answer("gone", "apply");
+  expect(asked.size).toBe(0);
+});

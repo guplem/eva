@@ -170,7 +170,9 @@ describe("the activation form", () => {
     };
     expect(formInputs(tasks)).toEqual([]);
     expect(missingInputs(tasks, {})).toEqual([]);
-    expect(permissionLines(tasks, {})).toEqual([{ icon: "check", text: "Reads your task app", why: "Shows tasks." }]);
+    expect(permissionLines(tasks, {})).toEqual([
+      { icon: "check", text: "Reads your old task app, which Eva no longer has", why: "Shows tasks." },
+    ]);
   });
 
   test("shows each ask of contract 3 as a permission with its reason", () => {

@@ -41,7 +41,7 @@ Each widget has its own public GitHub repository. The repository holds no data o
 | `example/google-calendar/` | Mock `calendars.json` and `events.json`, only when the widget uses the calendar.              |
 | `example/google-tasks/`    | Mock `lists.json` and `tasks.json`, only when the widget uses the tasks.                      |
 | `example/cases.json`       | Mock cases, only when the widget uses the cases.                                              |
-| `example/task-app.json`    | A mock of the task app data, only when the widget uses the task app.                          |
+| `example/task-app.json`    | Contract 6 only: a mock of the old task app data.                                             |
 | `tests/`                   | The tests, with a helper that fakes the writes.                                               |
 
 ## The manifest: `eva-widget.json`
@@ -506,7 +506,7 @@ Permissions decide an update, not a version. Eva reads no version of a widget. R
 
 - Eva checks the newest commit of the default branch with `git ls-remote`, which downloads no code. Each computer checks its own copies.
 - The person's own widgets, the widget projects of the vault, are checked at the interval of `widgets.checkIntervalMinutes`: 30 minutes by default. Every other widget is checked once a day. **Check for updates** checks every widget at once.
-- A permission is each folder or file with its type, its access and its `files` pattern, the location, the calendar and the tasks with their access, the cases, the task app, each ask, each host, the prompt line and the text of each schema.
+- A permission is each folder or file with its type, its access and its `files` pattern, the location, the calendar and the tasks with their access, the cases, the task app of contract 6, each ask, each host, the prompt line and the text of each schema.
 - An update with no new permission installs by itself. The home page shows it soon after.
 - Any other update waits, and the old version keeps running. An update also waits when its manifest fails, it follows a newer contract, it adds a required input, or a schema conflicts with another widget of the same folder. Eva says why.
 - Eva sends one notice for each waiting commit, with the new permissions and the release notes since the installed commit. With no release notes, it shows the commit subjects. A computer that is not the hub sends the notice through the hub, with its own name.
@@ -531,7 +531,7 @@ A browser blocks `fetch` on `file://`, so a double-click on `index.html` does no
   1. `eva/location.json`. Inside Eva, this path always answers, so a mock location never shows in Eva.
   2. When that path does not exist, the browser's `navigator.geolocation`.
   3. When the visitor does not allow it, the mock `example/location.json`.
-- The calendar, the tasks, the cases and the task app come from `eva/google-calendar/`, `eva/google-tasks/`, `eva/cases.json` and `eva/task-app.json`. When a path answers `404`, read its mock under `example/`: `example/google-calendar/calendars.json`, `example/google-calendar/events.json`, `example/google-tasks/lists.json`, `example/google-tasks/tasks.json`, `example/cases.json` or `example/task-app.json`. Inside Eva, these paths always answer for a widget with the input, so a mock never shows in Eva. The **Example data** preview answers `404` too, so it shows the mocks.
+- The calendar, the tasks, the cases and the task app of contract 6 come from `eva/google-calendar/`, `eva/google-tasks/`, `eva/cases.json` and `eva/task-app.json`. When a path answers `404`, read its mock under `example/`: `example/google-calendar/calendars.json`, `example/google-calendar/events.json`, `example/google-tasks/lists.json`, `example/google-tasks/tasks.json`, `example/cases.json` or `example/task-app.json`. Inside Eva, these paths always answer for a widget with the input, so a mock never shows in Eva. The **Example data** preview answers `404` too, so it shows the mocks.
 - `eva/state.json` answers `404`, and a `PUT` fails. Keep the state in memory.
 - No answer comes to an ask. Hide each entry that needs Eva, such as "Open in Eva".
 

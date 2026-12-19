@@ -333,7 +333,7 @@ describe("the preview of a clone", () => {
     expect((await get(example, "eva/task-app.json")).status).toBe(404);
     expect((await get(example, "example/task-app.json")).body).toBe('{"example":true}');
     const asked = await widgets.preview(place, "mine", theme, ownHosts);
-    expect(asked.ask?.added).toEqual(["Read your task app."]);
+    expect(asked.ask?.added).toEqual(["Read your old task app, which Eva no longer has."]);
     const mine =
       (await widgets.approvePreview(place, asked.ask?.digest ?? "", { habits: "Life/Habits" }, theme, ownHosts))
         .token ?? "";

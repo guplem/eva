@@ -449,6 +449,7 @@ describe("Assistant mode", () => {
       "eva-rules",
       "maps-link",
       "show-page",
+      "things",
       "vault-upgrade",
     ]);
     // A chat whose vault skill is gone again gets Eva's whole plugin; the copy stays for a running turn.

@@ -133,7 +133,7 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
     return (
       <section className="card session-card" aria-label="Things session">
         <div className="session-head">
-          <h2>Things</h2>
+          <h3>Things</h3>
         </div>
         {card === "failed" && !retrying ? (
           <div className="callout danger" role="alert">
@@ -216,7 +216,7 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
   return (
     <section className="card session-card" aria-label="Things session">
       <div className="session-head">
-        <h2>Things</h2>
+        <h3>Things</h3>
         <span className={`pill dot ${running ? "ok" : "idle"}`}>
           {running ? `${minutesWords(left)} left` : "No session"}
         </span>

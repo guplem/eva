@@ -49,7 +49,7 @@ The description, in Markdown.
 - **The name** is the file name without `.thing.md`. When a file name cannot hold the name, such as `Pay A/B`, the header also holds `name`, and it wins. When the name is taken in the folder, Eva adds ` (2)`, ` (3)` and so on. A name that Windows keeps for a device, such as `CON`, gets a `_` in front.
 - **The description** is the body.
 - **The group** of the original is the folder: the project folder or the case folder above the file, else the folder of the file. The person avoids a group by its folder path, such as `Projects/2026-01-01-0000-garden`.
-- **The id** is a UUID. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A header id must not start with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
+- **The id** is a UUID. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A dependency on the provisional id then follows the file to its real id. A header id must not start with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
 - **Every key is optional.** A missing key takes the default of the original. Eva writes the core keys (`id`, `importance`, the durations, the repetitions and the wait) and each key that is set. She keeps each key that she does not know, its order and its comments. Outside data, such as a calendar event, goes under one key of its own.
 
 | Key                                                                                                | Value                                                                                                                               |
@@ -68,7 +68,7 @@ The description, in Markdown.
 
 Eva also reads the stored form of the original: an integer for an enum, a UTC date, and a date as a number of milliseconds since 1970.
 
-Eva refuses a change that she could not read back, such as an importance of 5. The file then stays as it was.
+Eva refuses a change that she could not read back, such as an importance of 5, or a file larger than 64 KiB. The file then stays as it was.
 
 **A completed Thing stays where it is.** Lists hide a fully finished Thing and a deleted Thing by default. Eva erases a Thing 30 days after its delete, as the original does, and removes the dependencies on it first. Git keeps the file. Unlike the original, Eva never deletes a finished Thing by herself.
 

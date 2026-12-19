@@ -95,10 +95,11 @@ function thingPaths(
  * Eva's folder or git; for both, installed packages and the clones of a project.
  */
 export function skipsFolder(path: string, owner: ThingsOwner): boolean {
-  const name = path.split("/").at(-1) ?? "";
+  // Without case: Windows opens "Repos" as "repos".
+  const name = (path.split("/").at(-1) ?? "").toLowerCase();
   if (owner === "person" && name.startsWith(".")) return true;
   if (name === "node_modules") return true;
-  return /^Projects\/[^/]+\/repos$/u.test(path);
+  return /^projects\/[^/]+\/repos$/iu.test(path);
 }
 
 /** The group of the Thing at [path]: its project folder or case folder, else the folder that holds it (#1410). */

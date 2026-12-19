@@ -4,7 +4,7 @@
  * engine, and each pick through its prioritization. Every operation is synchronous, so two front ends of one
  * instance never write at once.
  */
-import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
@@ -32,6 +32,7 @@ import { parseSession, sessionFileName, writeSessionFields, type Session } from 
 import { provisionalIdPrefix, readThingFile, thingFileSuffix, writeThingFields } from "./thing-file.ts";
 import {
   groupOfPath,
+  maxThingFileBytes,
   nameOfPath,
   ownerFolders,
   scanThings,
@@ -157,7 +158,7 @@ export class ThingsService {
       ({ thing, path }) =>
         (options.includeDeleted === true || thing.deletionDate === null) &&
         (options.includeFinished === true || !thing.fullyFinished(state.now)) &&
-        (folder === null || path.startsWith(`${folder}/`)),
+        (folder === null || path.normalize("NFC").toLowerCase().startsWith(`${folder.toLowerCase()}/`)),
     );
     return { things, broken: state.broken };
   }
@@ -520,11 +521,13 @@ export class ThingsService {
    * scan must find a Thing there, so the folder is no link and no folder that the scan skips.
    */
   private cleanFolder(folder: string): string {
-    const clean = folder
-      .trim()
-      .replaceAll("\\", "/")
-      .normalize("NFC")
-      .replace(/^\/+|\/+$/gu, "");
+    const clean = this.diskCase(
+      folder
+        .trim()
+        .replaceAll("\\", "/")
+        .normalize("NFC")
+        .replace(/^\/+|\/+$/gu, ""),
+    );
     const parts = clean.split("/");
     const inEva = clean === ownerFolders.eva || clean.startsWith(`${ownerFolders.eva}/`);
     const prefixes = parts.map((_, index) => parts.slice(0, index + 1).join("/"));
@@ -535,6 +538,27 @@ export class ThingsService {
     if (refused)
       throw new EvaError("thing_invalid", `Eva cannot keep a Thing of this owner in the folder "${folder}".`);
     return clean;
+  }
+
+  /**
+   * [folder] with each part that exists on the disk in the case that the disk gives it. On Windows, "life/things"
+   * opens "Life/Things", and the scan reports the case of the disk.
+   */
+  private diskCase(folder: string): string {
+    const parts: string[] = [];
+    for (const part of folder.split("/")) {
+      let names: string[] = [];
+      try {
+        names = readdirSync(join(this.options.vaultPath, ...parts));
+      } catch {
+        // A folder that does not exist yet keeps the case that the person gave.
+      }
+      const found =
+        names.find((name) => name === part) ??
+        names.find((name) => name.normalize("NFC").toLowerCase() === part.toLowerCase());
+      parts.push(found ?? part);
+    }
+    return parts.join("/");
   }
 
   /** True when [path] exists and is not a real folder, such as a link that leads out of the vault. */
@@ -556,6 +580,8 @@ export class ThingsService {
 
   /** Refuses [text] when the scan could not read it back, such as an importance of 5. Nothing is written then. */
   private checkReadable(state: State, path: string, text: string): void {
+    if (Buffer.byteLength(text, "utf-8") > maxThingFileBytes)
+      throw new EvaError("thing_invalid", "The Thing is not valid: its file would be larger than 64 KiB.");
     const groupById = new Map(state.entries.map(({ thing }) => [thing.id, thing.groupId]));
     try {
       readThingFile(text, {
@@ -667,8 +693,24 @@ export class ThingsService {
     this.addNeeds(newNeeds);
     if (path !== entry.path) this.moveFile(entry.path, path);
     this.write(path, text);
+    if (!entry.storedId) this.pointDependantsToNewId(state, entry, requireText(fields["id"] as string | null));
     // By path: a copy with the same id elsewhere must never take the place of this file.
     return this.findPath(path);
+  }
+
+  /**
+   * The dependants of a file that just got its real id, pointed to it. A hand-written dependency can name the
+   * provisional id that a list shows, and it must not point to nothing now.
+   */
+  private pointDependantsToNewId(before: State, entry: ThingEntry, id: string): void {
+    const fresh = this.read();
+    const oldReference = { thingId: requireText(entry.thing.id), groupId: entry.thing.groupId };
+    const newReference = { thingId: id, groupId: this.find(fresh, id).thing.groupId };
+    // The state before the write: the dependencies on the provisional id still find its group there.
+    for (const dependant of mutations.dependantsPointedTo(oldReference, newReference, before.things, fresh.now)) {
+      const dependantEntry = this.find(fresh, requireText(dependant.id));
+      this.writeThing(fresh, dependantEntry, mutations.dependenciesChange(dependant.dependencies, fresh.now));
+    }
   }
 
   /** The id of [entry], written into its file first when it has only a provisional one. */

@@ -467,3 +467,39 @@ describe("review cases", () => {
     expect(code(() => things.saveNeed("A: b", ""))).toBe("thing_invalid");
   });
 });
+
+describe("second review cases", () => {
+  test("a rename to the name of another file that differs only in case keeps both Things", () => {
+    put("Life/Things/call mum.thing.md", "---\nid: a\n---\n");
+    put("Life/Things/Call mum.thing.md", "---\nid: b\n---\n");
+    const things = service();
+    expect(things.edit("a", { name: "Call mum" }).path).toBe("Life/Things/Call mum (2).thing.md");
+    expect(things.get("b").path).toBe("Life/Things/Call mum.thing.md");
+  });
+
+  test("a description that would make the file larger than 64 KiB is refused before any write", () => {
+    const things = service();
+    things.create({ name: "A" });
+    expect(code(() => things.edit("id-1", { description: "x".repeat(70_000) }))).toBe("thing_invalid");
+    expect(things.edit("id-1", { description: "short" }).thing.description).toBe("short");
+  });
+
+  test("a dependency on the provisional id of a file follows the file when it gets its real id", () => {
+    put("Life/Things/A.thing.md", "By hand.\n");
+    put("Life/Things/B.thing.md", '---\nid: b\ndependencies: ["path:Life/Things/A.thing.md"]\n---\n');
+    const things = service();
+    things.complete("Life/Things/A.thing.md");
+    expect(things.get("b").thing.dependencies.map(({ thingId, groupId }) => [thingId, groupId])).toEqual([
+      ["id-1", "Life/Things"],
+    ]);
+  });
+
+  test("a folder in another case uses the case of the disk, and a skipped folder in any case is refused", () => {
+    const things = service();
+    put("Life/Things/Keep.md");
+    expect(things.create({ name: "X", folder: "life/things" }).path).toBe("Life/Things/X.thing.md");
+    expect(things.list({ folder: "LIFE/things" }).things).toHaveLength(1);
+    expect(code(() => things.create({ name: "Y", folder: "projects/p/Repos/clone-1" }))).toBe("thing_invalid");
+    expect(code(() => things.create({ name: "Y", folder: "Life/Node_Modules" }))).toBe("thing_invalid");
+  });
+});

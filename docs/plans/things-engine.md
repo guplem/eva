@@ -26,4 +26,10 @@ Each gap has a proposed answer. The sub-agents check them.
 
 ## Decisions
 
-_Filled after the sub-agents answer._
+- **Folder and shape:** `src/core/things/engine/`. Classes that mirror the Dart classes (`Thing`, `ThingsUser`, `WeekSchedule`, ...), with the method and field names of the original, so each line maps to the original. The "FS" suffix goes. Functions for `Prioritization`, `ThingMutations` and `UserMutations`.
+- **Dates:** `ZonedDate`, with microseconds and offsets from `Intl`. Only the `TZDateTime` path of the original: Eva always works in a named zone.
+- **Sets:** `ThingSet` keys each Thing by its value (sets inside it without order, the zone of each date with it) and keeps insertion order. `getSchedule` and `getSorted` change the set that they get, as in the original. `dartSort` copies Dart's sort.
+- **Golden cases:** nine zones, also Lord Howe (30-minute change), Santiago and Havana (change at midnight) and Chatham (+12:45). Dates stay before 2037: the Dart zone data has no changes after it. One case per line; the folder is in `.prettierignore`. `zones.json` checks that both zone data sets agree.
+- **Scope:** as proposed. Ids that the original makes at random (a new Need, a weekly window without id) come from an argument or `crypto.randomUUID`. A stored date without an offset reads as UTC, as the `things` CLI reads it.
+- **Ported tests:** as proposed. Also skip `device_zone_reading_test.dart`: it tests the plain local-date path.
+- **Checks:** the Dart program lives in `tools/things-golden/`, with `pubspec.lock` and an exact `timezone` version.

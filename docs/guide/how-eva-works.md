@@ -216,6 +216,7 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | The local API and its guards                                | `src/frontends/api/local-api.ts`                                  |
 | The updates                                                 | `src/core/updates/`                                               |
 | The widgets                                                 | `src/core/widgets/`, [docs/widgets.md](../widgets.md)             |
+| The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`        |
 | Voice notes, read aloud on Eva's computer, and their models | `src/core/voice/`, `src/frontends/web/client/read-aloud-local.ts` |
 | What the previous version learned                           | [docs/lessons-from-v1.md](../lessons-from-v1.md)                  |
 

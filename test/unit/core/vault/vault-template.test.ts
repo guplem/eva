@@ -78,6 +78,7 @@ describe("the vault template", () => {
       "Life/Periods/AGENTS.md",
       "Life/Pets/AGENTS.md",
       "Life/Providers/AGENTS.md",
+      "Life/Things/AGENTS.md",
       "Methods/.gitkeep",
       "Principles/.gitkeep",
       "Projects/AGENTS.md",
@@ -387,99 +388,49 @@ describe("the vault template", () => {
     expect(inventory).not.toContain("`Wi-Fi.secrets`");
   });
 
-  test("a project links its list in the task app, and the task app picks what to do now (#1093)", () => {
+  test("every thing to do is a Thing, by Eva's standard, with no outside task or reminder app (#1420)", () => {
     const files = vaultTemplateFiles(answers);
     const map = files["AGENTS.md"] ?? "";
-    const projects = files["Projects/AGENTS.md"] ?? "";
-    // The key names the role, not the kind of item: a list can hold habits or ideas too.
-    // The key names the list, not the app: `task-app` alone read as "which app" (#1143).
-    expect(projects).toContain("task-app-list: https://example.com/lists/example-app # optional");
-    expect(projects).toContain("- **`task-app-list`** is the web link to the project's own list in the task app");
-    expect(projects).toContain("go to its list in the task app when `task-app-list` names one.");
-    for (const text of [map, projects]) expect(text).not.toMatch(/task-app(?!-list)/);
-    expect(projects).toContain("**Things still to do for a project,**");
-    // A repository keeps its own place for code work, such as its GitHub issues.
-    expect(projects).toContain("The work on a repository's code goes where that repository's own `AGENTS.md` says");
-    expect(map).toContain("**When the person asks what to do now,**");
+    // D17: the tools and places are the same for every person, so no apps table row asks for them.
+    for (const row of ["| The task app |", "| The reminder app |", "| What chooses the next thing to do |"])
+      expect(map).not.toContain(row);
+    for (const text of Object.values(files)) {
+      expect(text).not.toContain("task app");
+      expect(text).not.toContain("reminder app");
+      expect(text).not.toContain("task-app-list");
+    }
+    expect(map).toContain("## Things to do");
+    expect(map).toContain("These rules are Eva's standard.");
+    // D1: a Thing is a file in the folder of its case or project, else in Life/Things/.
+    expect(map).toContain("**Every thing to do is a Thing:**");
+    expect(map).toContain("Any other Thing lives in `Life/Things/`.");
+    expect(map).toContain("A thing to do is always a Thing, as _Things to do_ says.");
+    expect(files["Life/Things/AGENTS.md"]).toContain("`<Name>.thing.md`");
+    // D10: a fixed moment is a narrow Thing with a calendar event; D13 and D16: Eva's work and watches.
+    expect(map).toContain("start and finish are less than 24 hours apart");
+    expect(map).toContain("run `eva things next`, and give its answer as it is.");
+    expect(map).toContain("is a Thing of Eva in `.eva/Things/`.");
+    expect(map).toContain("**A case step that waits for someone gets a watch,**");
+    // D17: a contradicting personal rule wins, with one warning.
+    expect(map).toContain("**A personal rule that contradicts these rules wins.** Follow it.");
+    expect(map).toContain("warn the person once");
+    expect(map).toContain('add "(Eva warned)" to the end of that rule\'s line');
+    expect(files["Projects/AGENTS.md"]).toContain("are Things in the project folder.");
+    expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment to remember → a Thing in `Life/Things/`.");
   });
 
-  test("the person says who chooses what to do, and the task app's choice is never ranked again (#1147)", () => {
-    const map = vaultTemplateFiles(answers)["AGENTS.md"] ?? "";
-    // The person knows their app: a picking app, a plain list, or none.
-    expect(map).toContain("| What chooses the next thing to do | not set |");
-    // One goal for every app: the thing that fits best now, with the tools at hand.
-    expect(map).toContain("find the one thing that fits best right now, with the tools at hand");
-    // Few apps can pick a thing for a stretch of time, so Eva uses that only when the app has it.
-    expect(map).toContain("When _Personal rules_ says that the task app chooses, and the app has its own way to pick");
-    expect(map).toContain("Never rank its answer, and never replace it, by your own judgement.");
-    // Without a picking app, the steps of a case live only in the case file, so Eva reads them there.
-    expect(map).toContain("read the things of those lists and the current step of each open case");
-    expect(map).toContain("then the things of `active` projects before the things of `paused` ones.");
-    // The context of the moment decides which lists count, such as a project's list when the chat is about it.
-    expect(map).toContain("Look only in the lists of the task app that fit the moment");
-    expect(map).toContain("fits when the chat or the calendar is about that project");
-  });
-
-  test("a due day gets a deadline in the task app and a dated reminder in the reminder app (#1147)", () => {
-    const files = vaultTemplateFiles(answers);
-    const map = files["AGENTS.md"] ?? "";
-    expect(map).toContain("| A reminder on a given day | The reminder app |");
-    // Each word names one kind of thing, so the agent never puts a dated reminder in the task app.
-    expect(map).toContain("**A task** is something to do when there is time, at no set moment.");
-    expect(map).toContain("**A reminder** is something to remember or to do on a given day or at a given time.");
-    expect(map).toContain("| The reminder app | not set |");
-    // A task app that chooses answers only when asked, so it never reminds of a day.
-    expect(map).toContain("**A thing to do with a due day**");
-    expect(map).toContain("that has free time in the calendar");
-    expect(map).toContain(
-      "One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day.",
-    );
-    // With a plain list app, a step lives only in the case file, so the rule must not send it to the task app.
-    expect(map).toContain("When the thing is also a task in the task app, the due day is the deadline of that task.");
-    expect(files["Projects/AGENTS.md"]).toContain(
-      'It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.',
-    );
-    // A project's list in the task app holds its things to do, but not a reminder on a day.
-    expect(map).toContain("A reminder on a given day always goes to the reminder app.");
-    expect(files["Projects/AGENTS.md"]).toContain("A reminder on a given day always goes to the reminder app.");
-    // No rule still sends a dated reminder to the task app.
-    expect(map).toContain("One reminder with a date and nothing else to keep → the reminder app.");
-    expect(files["Life/Inventory/AGENTS.md"]).toContain("- A single payment reminder → the reminder app.");
-  });
-
-  test("each step of an open case has a mirror task when the task app chooses (#1147)", () => {
+  test("each step of an open case for the person to do has a Thing in the case folder (#1420)", () => {
     const cases = vaultTemplateFiles(answers)["Life/Cases/AGENTS.md"] ?? "";
-    expect(cases).toContain(
-      "**When the task app chooses what to do,** each step without `done-on` and without `waiting-for` has a mirror task in it.",
-    );
-    // A title can change, and two steps can have similar titles, so the step keeps the task's reference (#1147).
-    expect(cases).toContain("  - `task` is the reference of the step's mirror task in the task app");
-    expect(cases).toContain("Write `task` in the same change that creates the task.");
-    expect(cases).toContain("Find the task by its `task` reference");
-    expect(cases).not.toContain("holds no link to a task");
-    // A step written before the person answers would never get its task.
-    expect(cases).toContain('When it says "not set", ask the person before you write a step.');
-    expect(cases).toContain("When the person changes the answer to the task app, create the tasks of each open case.");
-    // With a plain list app or none, nothing changes for the steps.
-    expect(cases).toContain("Otherwise, the steps live only in the case file.");
-    expect(cases).toContain("The title names the case and the step");
-    expect(cases).toContain(
-      "The description holds only the step, plus at most one line about the case and the path of the case.",
-    );
-    // The app proposes a step only when it is ready.
-    expect(cases).toContain("The task depends on the task of each earlier step that it needs");
-    expect(cases).toContain("`due-by` is the deadline of the task.");
+    expect(cases).toContain("**Each step for the person to do has a Thing in this folder:**");
+    // A name can change, and two steps can have similar names, so the step keeps the Thing's id (#1147).
+    expect(cases).toContain("  - `thing` is the id of the step's Thing in this folder.");
+    expect(cases).toContain("Write `thing` in the same change that creates the Thing.");
+    expect(cases).toContain("`due-by` is the finish of the Thing.");
+    expect(cases).toContain("The Thing depends on the Thing of each earlier step that it needs.");
     expect(cases).toContain("The case file is the source of truth.");
-    expect(cases).toContain("Complete the task when the step gets `done-on`.");
-    expect(cases).toContain("When the case closes, complete or delete each task that is still open.");
-    // The owner chose which days remind: a day that Eva estimated for a chase is only noise.
-    expect(cases).toContain(
-      "**A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do.",
-    );
-    expect(cases).toContain("A step with `waiting-for` gets none.");
-    // The old rules forbade a task for a step (#1093 kept them).
-    expect(cases).not.toContain("A step never does.");
-    expect(cases).not.toContain("or the task app.");
+    expect(cases).toContain("When the case closes, complete or delete each Thing that is still open.");
+    expect(cases).toContain("**The `deadline` gets a Thing too,**");
+    expect(cases).not.toMatch(/\btask:/);
     expect(cases).toContain("Never copy a step into the calendar as an event.");
   });
 

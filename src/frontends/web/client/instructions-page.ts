@@ -11,6 +11,7 @@ import evaFolderRules from "../../../../templates/vault/.eva/AGENTS.md" with { t
 import projectsRules from "../../../../templates/vault/Projects/AGENTS.md" with { type: "text" };
 import casesRules from "../../../../templates/vault/Life/Cases/AGENTS.md" with { type: "text" };
 import diaryRules from "../../../../templates/vault/Life/Diary/AGENTS.md" with { type: "text" };
+import thingsRules from "../../../../templates/vault/Life/Things/AGENTS.md" with { type: "text" };
 import healthRules from "../../../../templates/vault/Life/Health/AGENTS.md" with { type: "text" };
 import inventoryRules from "../../../../templates/vault/Life/Inventory/AGENTS.md" with { type: "text" };
 import peopleRules from "../../../../templates/vault/Life/People/AGENTS.md" with { type: "text" };
@@ -130,6 +131,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
   folderText("Life/Periods", "The Periods folder", periodsRules),
   folderText("Life/Pets", "The Pets folder", petsRules),
   folderText("Life/Providers", "The Providers folder", providersRules),
+  folderText("Life/Things", "The Things folder", thingsRules),
   skillText("about-me", aboutMeSkill),
   skillText("clarify", clarifySkill),
   skillText("eva-help", evaHelpSkill),

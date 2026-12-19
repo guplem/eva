@@ -191,27 +191,11 @@ You can also set up Tailscale later, from your phone: send `/link` to your bot, 
 
 Some features need one more program on Eva's computer. For example, voice notes need ffmpeg and whisper.cpp, and PDFs need typst. **Settings > Updates** installs everything that voice notes need with one button. Run `eva doctor`: it lists each missing tool, the feature that needs it, and how to install it. [Optional features](reference.md#optional-features) tells how to turn on each feature. For Google, you can do most of [Set up Google](reference.md#set-up-google) before you install Eva.
 
-## Recommended task app: Things
+## Things to do
 
-Eva keeps your Things as files in the vault: [Things](reference.md#things). If you used the outside Things app, ask the Assistant to move your tasks into Eva. The steps below are for the outside app only.
+Eva keeps each thing to do as a file in the vault, a Thing: see [Things](reference.md#things). You install nothing more. Eva picks the next Thing for you. A Thing at a fixed moment gets a calendar event with an alert. The morning briefing tells you when a finish day comes near.
 
-Eva works with any task app, but we recommend [Things](https://github.com/guplem/Things). Things is a web app for the things that you want to do: a task, a habit, a reminder, an idea, or something to enjoy. It picks the next one from the time that you have. Eva does not pick: she asks Things.
-
-Each person needs their own Things instance. The author's instance is personal and gives no guarantees. To deploy your own, follow [Deploy your own instance](https://github.com/guplem/Things#deploy-your-own-instance) in the Things README.
-
-To connect one Eva to Things, do these steps. The [README of the Things CLI](https://github.com/guplem/Things/blob/main/packages/things_cli/README.md) gives the details.
-
-1. Install the `things` command-line program with the install script of the Things repository.
-2. Log in once for each Eva. Type your own password: Eva never sees it.
-   `things login --config-dir <Eva's home folder>/things --instance <the address of your Things site>`
-3. Write the Things skill into the vault of that Eva. Do this again after each update of the program.
-   `things agent-skill --out <vault>/.eva/skills/things`
-4. In _Personal rules_ of the vault's `AGENTS.md`, say that Things is the task app. Say which group each kind of thing goes to. Each project links its own group with `task-app-list` ([Projects](reference.md#projects)).
-5. Each call that reads a time needs `--tz <zone>`, such as `--tz America/Chicago`. The skill tells Eva to pass your time zone.
-6. Optional: show your tasks on the dashboard. Add the widget repository [`guplem/eva-widget-things`](https://github.com/guplem/eva-widget-things). Then set [the task app command](reference.md#the-task-app-command) in `config.json`:
-   `["<path to things>", "snapshot", "--out", "-", "--tz", "<zone>", "--config-dir", "<Eva's home folder>/things"]`
-
-Another task app works too, through the same parts: the vault's rules, `task-app-list` and the task app command.
+Did you use the outside Things app or Google Tasks? Ask the Assistant: "Move my tasks into Eva." She copies them, checks the copy, and deletes nothing in the old app. The vault upgrade offers this too.
 
 ## More than one Eva on a computer
 

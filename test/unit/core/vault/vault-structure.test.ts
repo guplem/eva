@@ -151,7 +151,6 @@ describe("the CHANGELOG", () => {
     expect(entry).toContain("The upgrade creates no task and no reminder.");
     expect(entry).toContain('The default is "create none"');
     // A reworded line would make the upgrade miss a vault that already has v18.
-    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
     // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks, so the
     // template may word "When the task app chooses" in another way.
     expect(entry).toContain("- **When the task app chooses,**");
@@ -163,14 +162,11 @@ describe("the CHANGELOG", () => {
       "| What chooses the next thing to do | not set |",
     ]) {
       expect(entry).toContain(line);
-      expect(files["AGENTS.md"]).toContain(line);
     }
     for (const line of ["**When the task app chooses what to do,**", "**A due day gets a dated reminder:**"]) {
       expect(entry).toContain(line);
-      expect(files["Life/Cases/AGENTS.md"]).toContain(line);
     }
     expect(entry).toContain("A single payment reminder → the reminder app.");
-    expect(files["Life/Inventory/AGENTS.md"]).toContain("A single payment reminder → the reminder app.");
   });
 
   test("v19 keeps the task reference on each step and leaves project lists out of a general question (#1147)", () => {
@@ -184,7 +180,6 @@ describe("the CHANGELOG", () => {
     );
     const entry = changelog.slice(changelog.indexOf("\n## v19\n"));
     // A reworded line would make the upgrade miss a vault that already has v19.
-    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
     // Since v20, the upgrade replaces the root AGENTS.md whole and skips its older checks.
     expect(entry).toContain("Leave out each list that a project's `task-app-list` links.");
     expect(changelog.slice(changelog.indexOf("\n## v20\n"))).toContain(
@@ -192,7 +187,29 @@ describe("the CHANGELOG", () => {
     );
     const cases = "`task` is the reference of the step's mirror task in the task app";
     expect(entry).toContain(cases);
-    expect(files["Life/Cases/AGENTS.md"]).toContain(cases);
+  });
+
+  test("v22 makes Things the standard, offers the migration and keeps Personal rules (#1420)", () => {
+    const v22 = structureChanges.find((change) => change.version === 22);
+    expect(v22?.summary).toStartWith("Every thing to do is now a Thing in your vault");
+    expect(v22?.migrations).toEqual([]);
+    expect(newestStructureVersion).toBe(22);
+    const changelog = readFileSync(
+      join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
+      "utf-8",
+    );
+    const entry = changelog.slice(changelog.indexOf("\n## v22\n"));
+    // An upgrade never changes the person's own rules: only the migration proposes it, with a yes (D17, D18).
+    expect(entry).toContain("**_Personal rules_ keeps its text byte for byte.**");
+    expect(entry).toContain("Offer the `things-migration` skill");
+    expect(entry).toContain("Run it only after the person says yes");
+    // The migration keeps each id, so a case step finds its Thing by the old reference.
+    expect(entry).toContain("the part of `task` after its last `/`");
+    // A reworded line would make the upgrade miss a vault that already has v22.
+    const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
+    expect(entry).toContain("`## Things to do`");
+    expect(files["AGENTS.md"]).toContain("\n## Things to do\n");
+    expect(files["Life/Things/AGENTS.md"]).toBeDefined();
   });
 
   test("v21 names each new secret file with the .eva-secret end, and renames no file (#1358)", () => {

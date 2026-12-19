@@ -140,8 +140,9 @@ export function formOf(thing: ThingCard, draft: ThingDraft): ThingForm {
   if (!sameList(draft.needs, before.needs)) form["needs"] = draft.needs;
   if (!sameList(draft.dependencies, before.dependencies)) form["dependencies"] = draft.dependencies;
   // Only a Thing of Eva has these fields: an empty one removes its key.
+  // Both sides are trimmed: a stored text with a trailing newline is no change.
   for (const key of ["model", "text", "file"] as const)
-    if (draft[key].trim() !== before[key]) form[key] = draft[key].trim() === "" ? null : draft[key].trim();
+    if (draft[key].trim() !== before[key].trim()) form[key] = draft[key].trim() === "" ? null : draft[key].trim();
   return form;
 }
 

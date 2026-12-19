@@ -83,6 +83,12 @@ describe("the fields of Eva's work (#1417)", () => {
     evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null },
   };
 
+  test("a stored text with a trailing newline is no change", () => {
+    const stored = { ...evaThing, evaWork: { model: "haiku", enabled: true, text: "Drink water.\n", file: null } };
+    expect(formOf(stored, draftOf(stored))).toEqual({});
+    expect(formOf(stored, { ...draftOf(stored), text: "Drink water.\n" })).toEqual({});
+  });
+
   test("a Thing of the person has empty fields, and asks for no change of them", () => {
     expect(draftOf(card)).toMatchObject({ model: "", text: "", file: "" });
     expect(formOf(card, draftOf(card))).toEqual({});

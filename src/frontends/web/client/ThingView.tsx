@@ -136,7 +136,10 @@ export function ThingView({
   if (details === "failed")
     return (
       <div role="alert" className="callout danger callout-action files-problem">
-        <span>{problem?.text ?? "Eva could not read this Thing."} Choose Raw to read its text.</span>
+        <span>
+          {problem?.text ?? "Eva could not read this Thing."}{" "}
+          {owner === "eva" ? "Fix its file in the vault, or ask Eva to." : "Choose Raw to read its text."}
+        </span>
         <button onClick={() => setLoads((value) => value + 1)}>Try again</button>
       </div>
     );

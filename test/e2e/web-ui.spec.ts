@@ -4857,7 +4857,7 @@ test("Eva's work page: open it from the main navigation, and list Eva's Things w
   if (test.info().project.name !== "phone") {
     await expect(page.getByRole("button", { name: "Eva's work", exact: true })).toHaveAttribute("aria-current", "page");
   }
-  const things = page.getByRole("region", { name: "Things" });
+  const things = page.getByRole("region", { name: "Eva's work" });
   // The demo Thing that is off says so in words, and the one that starts in 2099 waits.
   await expect(things.getByRole("link", { name: /^Water the plants/ })).toContainText("Off");
   await expect(things.getByRole("link", { name: /^Daily summary/ })).toContainText("Waiting");
@@ -4877,7 +4877,7 @@ test("Eva's work page: add a Thing, edit its steps, turn it off and on, and dele
   const name = `Walk ${testInfo.project.name}`;
   await logIn(page);
   await openEvaWork(page);
-  const things = page.getByRole("region", { name: "Things" });
+  const things = page.getByRole("region", { name: "Eva's work" });
   await things.getByLabel("Name of the new Thing").fill(name);
   await things.getByRole("button", { name: "Add" }).click();
   // The new Thing opens on the page of Eva's work, by its id.
@@ -4887,6 +4887,8 @@ test("Eva's work page: add a Thing, edit its steps, turn it off and on, and dele
   const form = page.getByRole("form", { name: "Fields of the Thing" });
   // A Thing of Eva has no rejection: nobody rejects her work.
   await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  // A new Thing of Eva starts off, so it cannot run before the person writes its prompt and its time rule.
+  await expect(page.getByText("It is off")).toBeVisible();
   await form.getByLabel("Prompt").fill("Plan my walk.");
   await form.getByRole("group", { name: "Model" }).getByRole("button", { name: "Fast" }).click();
   await form.getByLabel("Fixed message").fill("Time for a walk.");
@@ -4900,11 +4902,14 @@ test("Eva's work page: add a Thing, edit its steps, turn it off and on, and dele
     };
   expect((await read()).thing).toMatchObject({
     description: "Plan my walk.",
-    evaWork: { model: "haiku", enabled: true, text: "Time for a walk.", file: "Notes/Route.md" },
+    evaWork: { model: "haiku", enabled: false, text: "Time for a walk.", file: "Notes/Route.md" },
   });
-  // The switch turns the Thing off at once, and the list says so.
+  // The switch turns the Thing on at once, and off again, and the list says so.
   const toggle = page.getByRole("switch", { name: `Run ${name}` });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect((await read()).thing.evaWork).toMatchObject({ enabled: true });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("It is off")).toBeVisible();

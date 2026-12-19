@@ -44,6 +44,7 @@ import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/t
 import type { SessionCard, SessionChange } from "../../../core/things/session-requests.ts";
 import type { ThingsChangedEvent } from "../../../core/things/things-changed.ts";
 import type { ThingsOwner } from "../../../core/things/thing-scan.ts";
+import type { ThingPlace } from "./thing-place.ts";
 import type { LifeKind } from "../../../shared/life-kinds.ts";
 import type {
   BranchResult,
@@ -680,7 +681,7 @@ export const api = {
    * The Things below a project or a case folder (#1412), or Eva's work with no folder (#1417). A finished Thing shows
    * only with `finished`.
    */
-  things: (place: { folder: string } | { owner: "eva" }, finished: boolean): Promise<ThingListAnswer> =>
+  things: (place: ThingPlace, finished: boolean): Promise<ThingListAnswer> =>
     request(
       "GET",
       `/api/things?${"folder" in place ? `folder=${encodeURIComponent(place.folder)}` : "owner=eva"}${finished ? "&finished=true" : ""}`,

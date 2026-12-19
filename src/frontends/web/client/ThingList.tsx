@@ -13,10 +13,8 @@ import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton } from "./Loading.tsx";
 import { evaWorkAddressOf } from "./navigation.ts";
+import type { ThingPlace } from "./thing-place.ts";
 import { blockText, shownDate, stateOf } from "./thing-form.ts";
-
-/** The Things of a folder of the person, or Eva's work, which has its own folder. */
-export type ThingPlace = { readonly folder: string } | { readonly owner: "eva" };
 
 const isEvaWork = (place: ThingPlace): boolean => "owner" in place;
 
@@ -50,9 +48,10 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
   useEffect(() => onThingsChanged(() => setVersion((value) => value + 1)), []);
   const shown = typeof list === "object" && list !== null ? list : null;
   return (
-    <section className="card things-card" aria-label="Things">
+    <section className="card things-card" aria-label={isEvaWork(place) ? "Eva's work" : "Things"}>
       <div className="life-section-head">
-        <h2>Things</h2>
+        {/* The page of Eva's work already has this title, so it gets no second heading. */}
+        {!isEvaWork(place) && <h2>Things</h2>}
         <label className="check-row things-finished">
           <input type="checkbox" checked={finished} onChange={(event) => setFinished(event.target.checked)} />
           <span>Show completed</span>
@@ -84,19 +83,32 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
         <ul className="things-list things-broken" aria-label="Thing files that Eva cannot read">
           {shown.broken.map((broken) => (
             <li key={broken.path}>
-              <a className="things-row" href={fileAddressOf(broken.path)}>
-                <Icon name="alert" />
-                <span className="things-text">
-                  <span className="things-name">{broken.path.split("/").pop()}</span>
-                  <span className="things-why">{broken.reason}</span>
-                </span>
-              </a>
+              {/* Files opens a file with the person's owner, so a broken file of Eva's work has no link. */}
+              {isEvaWork(place) ? (
+                <div className="things-row">{brokenRow(broken)}</div>
+              ) : (
+                <a className="things-row" href={fileAddressOf(broken.path)}>
+                  {brokenRow(broken)}
+                </a>
+              )}
             </li>
           ))}
         </ul>
       )}
       <NewThingForm place={place} />
     </section>
+  );
+}
+
+function brokenRow(broken: { readonly path: string; readonly reason: string }): ReactElement {
+  return (
+    <>
+      <Icon name="alert" />
+      <span className="things-text">
+        <span className="things-name">{broken.path.split("/").pop()}</span>
+        <span className="things-why">{broken.reason}</span>
+      </span>
+    </>
   );
 }
 
@@ -146,7 +158,8 @@ function NewThingForm({ place }: { readonly place: ThingPlace }): ReactElement {
       const created =
         "folder" in place
           ? await api.changeThing({ action: "create", name: name.trim(), folder: place.folder, form: {} })
-          : await api.changeThing({ action: "create", name: name.trim(), form: {} }, "eva");
+          : // A new Thing of Eva starts off: the person writes its prompt and its time rule, then turns it on.
+            await api.changeThing({ action: "create", name: name.trim(), form: { enabled: false } }, "eva");
       goTo(thingAddressOf(place, created.thing));
     } catch (caught) {
       showError(caught);

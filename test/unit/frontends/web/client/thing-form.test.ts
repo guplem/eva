@@ -80,11 +80,14 @@ describe("the fields of Eva's work (#1417)", () => {
   const evaThing: ThingCard = {
     ...card,
     path: ".eva/Things/Morning.thing.md",
-    evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null },
+    evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null, standard: null },
   };
 
   test("a stored text with a trailing newline is no change", () => {
-    const stored = { ...evaThing, evaWork: { model: "haiku", enabled: true, text: "Drink water.\n", file: null } };
+    const stored = {
+      ...evaThing,
+      evaWork: { model: "haiku", enabled: true, text: "Drink water.\n", file: null, standard: null },
+    };
     expect(formOf(stored, draftOf(stored))).toEqual({});
     expect(formOf(stored, { ...draftOf(stored), text: "Drink water.\n" })).toEqual({});
   });

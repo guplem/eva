@@ -13,3 +13,6 @@ dist/
 
 # Claude Code's copy of .agents/skills/ (scripts/sync-skills.ts makes it)
 .claude/skills/
+
+# The Dart packages of the golden-case generator of the Things engine
+tools/things-golden/.dart_tool/

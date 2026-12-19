@@ -55,6 +55,7 @@ Times are in the time zone that the `[Local time: ...]` line at the start of eac
 
 - A window that crosses midnight is two windows: the end of one day and the start of the next.
 - The wait is a little shorter than the period, so a run that comes late never shifts the next one. The window holds the time of day.
+- An hour count that makes whole days, such as 48, uses the days recipe instead of "Every N hours".
 - When in doubt, run `eva things --eva show <thing> --json` and check the state of the Thing.
 - A one-off that ran is finished. It stays in the list, and the person can delete it. To run it again, give it a new `--start` in the future and complete nothing.
 

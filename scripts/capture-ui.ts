@@ -37,6 +37,37 @@ const views = [
 /** The screens that need steps before their capture. A pull request adds the scene of the screen that it changes. */
 const scenes: readonly Scene<undefined>[] = [
   {
+    name: "home-session-start",
+    // The start of a Things session from the home page, with no chat (#1413).
+    show: async (page) => {
+      await openHomeWithoutSession(page);
+      await page.getByRole("button", { name: "Start doing Things" }).click();
+      await page.getByRole("dialog", { name: "Start doing Things" }).waitFor();
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    name: "home-session",
+    // The active Thing and the time left on the home page (#1413).
+    show: async (page) => {
+      await openHomeWithSession(page);
+    },
+  },
+  {
+    name: "home-session-sheet",
+    // The session: the actions of the active Thing, the session, the next Thing and the ready ones (#1413).
+    show: async (page) => {
+      await openHomeWithSession(page);
+      await page.locator(".session-thing").click();
+      await page.getByRole("dialog", { name: "Things session" }).waitFor();
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
     name: "chat-image-full",
     // An image of a chat answer, shown whole over the page (#1302, #1323).
     show: async (page) => {
@@ -294,4 +325,28 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+/** The home page with no Things session: a session that an earlier scene started ends first. */
+async function openHomeWithoutSession(page: Page): Promise<void> {
+  await page.goto(`${demoUrl}#/home`);
+  const card = page.getByRole("region", { name: "Things session" });
+  await card.getByRole("heading", { name: "Things" }).waitFor();
+  await page.request.post(`${demoUrl}api/things/session`, { data: { action: "end", clearActive: true } });
+  await page.reload();
+  await card.getByRole("button", { name: "Start doing Things" }).waitFor();
+}
+
+/** The home page with a Things session and an active Thing, started from the card as a person does. */
+async function openHomeWithSession(page: Page): Promise<void> {
+  await page.goto(`${demoUrl}#/home`);
+  const card = page.getByRole("region", { name: "Things session" });
+  await card.getByRole("heading", { name: "Things" }).waitFor();
+  if (await card.locator(".session-thing").isVisible()) return;
+  const shown = (await (await page.request.get(`${demoUrl}api/things/session`)).json()) as { suggestedUntil: string };
+  await page.request.post(`${demoUrl}api/things/session`, {
+    data: { action: "start", until: shown.suggestedUntil, unmetNeeds: [] },
+  });
+  await page.reload();
+  await card.locator(".session-thing").waitFor();
 }

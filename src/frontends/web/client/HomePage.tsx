@@ -1,5 +1,6 @@
 /**
- * The home page that Eva's face opens (#761): the greeting, the widgets, and a message box that starts a new chat.
+ * The home page that Eva's face opens (#761): the greeting, the Things session (#1413), the widgets, and a message box
+ * that starts a new chat.
  * It is a page of its own, apart from the New chat page of Chats (#1037).
  */
 import { useSyncExternalStore, type ReactElement, type ReactNode } from "react";
@@ -10,6 +11,7 @@ import { menuDestinations, navChoice, onNavChoiceChange } from "./nav-choice.ts"
 import type { NavVisorState } from "./nav-visor.ts";
 import type { Destination } from "./navigation.ts";
 import { NewChatDraft } from "./NewChatDraft.tsx";
+import { ThingsSessionCard } from "./ThingsSessionCard.tsx";
 import { useWidgetFrames } from "./WidgetGrid.tsx";
 
 interface HomePageProps {
@@ -46,6 +48,8 @@ export function HomePage({
           menu: isPhone ? <PagesMenu onOpen={onOpen} /> : null,
           buttons,
           status,
+          // The session is a file of the vault, so it shows with every blocker but the missing vault (#1413).
+          session: blocker === "vault" ? null : <ThingsSessionCard />,
         }}
         blocker={blocker}
         voiceNotes={voiceNotes}

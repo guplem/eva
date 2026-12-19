@@ -64,6 +64,8 @@ export type DraftPage =
       readonly buttons: ReactNode;
       /** The state of the nav visor, which the greeting shows and says (#1178). */
       readonly status: NavVisorState;
+      /** The Things session beside the greeting (#1413), or nothing when it cannot show, such as with no vault. */
+      readonly session: ReactNode;
     }
   | {
       /** The blank New chat page of Chats (#1037). */
@@ -274,13 +276,14 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
         <section className="branch" aria-label={page.kind === "home" ? "Home" : "New chat"}>
           {page.kind === "home" ? (
             blocker !== null ? (
-              <NewChatSetup blocker={blocker} widgets={page.widgets} />
+              <NewChatSetup blocker={blocker} widgets={page.widgets} session={page.session} />
             ) : (
               !sending && (
                 <NewChatGreeting
                   onPick={(text) => void send(text)}
                   draftKey={newChatTextKey}
                   widgets={page.widgets}
+                  session={page.session}
                   status={page.status}
                 />
               )

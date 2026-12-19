@@ -43,6 +43,7 @@ export function NewChatGreeting({
   summary = null,
   widgets,
   status,
+  session = null,
 }: {
   /** Sends a message, such as the answer to a fact question. */
   readonly onPick: (text: string) => void;
@@ -54,6 +55,8 @@ export function NewChatGreeting({
   readonly widgets?: WidgetFrames;
   /** The state of the nav visor. Only the home page gives it, so its big face matches the visor (#1178). */
   readonly status?: NavVisorState;
+  /** The Things session of the home page (#1413), beside the greeting. */
+  readonly session?: ReactNode;
 }): ReactElement {
   // On a special day, EVE shows that day's eyes and greeting instead.
   const day = useSpecialDay();
@@ -70,6 +73,7 @@ export function NewChatGreeting({
         festive={view.festive}
         title={view.title}
         line={<GreetingLine line={view.line} link={view.link} />}
+        session={session}
         widgets={widgets}
       />
     );
@@ -81,6 +85,7 @@ export function NewChatGreeting({
         <h2>{view.title}</h2>
         <GreetingLine line={view.line} link={view.link} />
       </div>
+      {session}
       {question !== null && <FactQuestionCard question={question} onPick={onPick} />}
       <ChatSuggestions draftKey={draftKey} summary={summary} />
     </div>
@@ -148,10 +153,13 @@ export function ChatSuggestions({
 export function NewChatSetup({
   blocker,
   widgets,
+  session = null,
 }: {
   readonly blocker: ChatBlocker;
   /** The home page's widgets. An empty chat that is not the home page shows none. */
   readonly widgets?: WidgetFrames;
+  /** The Things session of the home page (#1413). It needs no engine, so it shows below the missing step. */
+  readonly session?: ReactNode;
 }): ReactElement {
   const block = setupBlock(blocker);
   const button = (
@@ -167,7 +175,14 @@ export function NewChatSetup({
   // The widgets need no engine, so the day panel keeps them below the missing step.
   if (widgets !== undefined && widgets.frames.length > 0)
     return (
-      <DayPanel face={stateFaces.notSetUp} festive={null} title="Not ready yet" line={block.sentence} widgets={widgets}>
+      <DayPanel
+        face={stateFaces.notSetUp}
+        festive={null}
+        title="Not ready yet"
+        line={block.sentence}
+        widgets={widgets}
+        session={session}
+      >
         {button}
       </DayPanel>
     );
@@ -179,6 +194,7 @@ export function NewChatSetup({
         <p>{block.sentence}</p>
       </div>
       {button}
+      {session}
     </div>
   );
 }
@@ -194,6 +210,7 @@ function DayPanel({
   title,
   line,
   widgets,
+  session = null,
   children,
 }: {
   readonly face: Face;
@@ -202,6 +219,8 @@ function DayPanel({
   /** A plain line, or a `GreetingLine` with its link. */
   readonly line: ReactNode;
   readonly widgets: WidgetFrames;
+  /** The Things session (#1413): beside the greeting when the row has room, else below it. */
+  readonly session?: ReactNode;
   /** An action of the row, such as the button to a missing setup step. */
   readonly children?: ReactNode;
 }): ReactElement {
@@ -218,6 +237,7 @@ function DayPanel({
               {typeof line === "string" ? <p>{line}</p> : line}
             </div>
             {children}
+            {session}
           </>
         }
       />

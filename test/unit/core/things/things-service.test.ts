@@ -507,3 +507,53 @@ describe("second review cases", () => {
     expect(code(() => things.create({ name: "Y", folder: "Life/Node_Modules" }))).toBe("thing_invalid");
   });
 });
+
+describe("the active Thing, the sorted list and the overview (#1411)", () => {
+  test("setActive makes a chosen Thing active, and null clears it", () => {
+    const things = service();
+    const chosen = things.create({ name: "Chosen" });
+    expect(things.setActive(chosen.thing.id ?? "").active?.thing.name).toBe("Chosen");
+    expect(read("Life/Things/Session.md")).toContain("activeThing: id-1");
+    expect(things.setActive(null).active).toBeNull();
+  });
+
+  test("setActive refuses a deleted Thing", () => {
+    const things = service();
+    const gone = things.create({ name: "Gone" });
+    things.delete(gone.thing.id ?? "");
+    expect(code(() => things.setActive("id-1"))).toBe("thing_invalid");
+  });
+
+  test("setActive gives a file with no id its real id first", () => {
+    put("Life/Things/Plain.thing.md", "Some words.\n");
+    const things = service();
+    expect(things.setActive("Life/Things/Plain.thing.md").active?.thing.id).toBe("id-1");
+    expect(read("Life/Things/Plain.thing.md")).toContain("id: id-1");
+  });
+
+  test("sorted lists the doable Things from best to worst, in the time given", () => {
+    const things = service();
+    things.create({ name: "Low", fields: { importance: 0 } });
+    things.create({ name: "High", fields: { importance: 1 } });
+    things.create({
+      name: "Long",
+      fields: { importance: 1, durationMin: duration({ hours: 2 }), durationMax: duration({ hours: 3 }) },
+    });
+    expect(things.sorted().map(({ thing }) => thing.name)).toEqual(["Long", "High", "Low"]);
+    expect(things.sorted(duration({ hours: 1 })).map(({ thing }) => thing.name)).toEqual(["High", "Low"]);
+    things.startSession(duration({ hours: 1 }));
+    expect(things.sorted().map(({ thing }) => thing.name)).toEqual(["High", "Low"]);
+  });
+
+  test("the overview holds every Thing, also a finished and a deleted one", () => {
+    const things = service();
+    const done = things.create({ name: "Done" });
+    const gone = things.create({ name: "Gone" });
+    things.complete(done.thing.id ?? "");
+    things.delete(gone.thing.id ?? "");
+    const overview = things.overview();
+    expect(overview.entries.map(({ thing }) => thing.name).sort()).toEqual(["Done", "Gone"]);
+    expect(overview.zone).toBe(zone);
+    expect(overview.remaining).toBe(0);
+  });
+});

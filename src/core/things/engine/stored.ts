@@ -14,6 +14,7 @@ import {
 import { DayTime, DayTimeFrame, WeekSchedule, WeeklySchedule } from "./schedule.ts";
 import { Dependency, Thing, type ThingFields } from "./thing.ts";
 import { ThingsUser } from "./user.ts";
+import { dartRound, dartTrim } from "./dart.ts";
 import { parseStoredDate, type Duration, type ZonedDate } from "./zoned-date.ts";
 
 export type StoredValue = string | number | boolean | null | StoredValue[] | { [key: string]: StoredValue };
@@ -93,25 +94,38 @@ export function userFieldsToMap(user: ThingsUser): StoredMap {
   };
 }
 
-// ---------------------------------------------------------------- Reading
-
 type Reader = (value: unknown, name: string) => never;
 
 const fail: Reader = (value, name) => {
   throw new Error(`Unexpected value ${JSON.stringify(value)} for ${name}.`);
 };
 
+// The original's mapper reads plain values loosely: a number as text, "4" as a number, 1 as true. Eva reads
+// files that people write by hand, so the copy reads them the same way.
+
 function text(value: unknown, name: string): string {
-  return typeof value === "string" ? value : fail(value, name);
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return fail(value, name);
 }
 
 function optionalText(value: unknown, name: string): string | null {
   return value === null || value === undefined ? null : text(value, name);
 }
 
+/** Dart's `num.parse(value.toString())`. */
 function number(value: unknown, name: string): number {
-  return typeof value === "number" ? value : fail(value, name);
+  if (typeof value === "number") return value;
+  const trimmed = typeof value === "string" ? dartTrim(value) : "";
+  const parsed = trimmed.length === 0 ? Number.NaN : Number(trimmed);
+  return Number.isNaN(parsed) && trimmed !== "NaN" ? fail(value, name) : parsed;
 }
+
+/** Dart's mapper for an `int`: the number, rounded half away from zero. */
+const integer = (value: unknown, name: string): number => dartRound(number(value, name));
+
+/** Dart's mapper for a `bool`: a number is true when it is not 0, a text when it is "true". */
+const boolean = (value: unknown): boolean => (typeof value === "number" ? value !== 0 : String(value) === "true");
 
 function list(value: unknown, name: string): unknown[] {
   return Array.isArray(value) ? (value as unknown[]) : fail(value, name);
@@ -126,22 +140,21 @@ function object(value: unknown, name: string): Record<string, unknown> {
 /** A stored date: a text, as Dart's `DateTime.parse` reads it, or milliseconds since the epoch. In UTC. */
 function date(value: unknown, name: string, parseDate: (text: string) => ZonedDate): ZonedDate | null {
   if (value === null || value === undefined) return null;
-  if (typeof value === "number") return parseStoredDate("1970-01-01T00:00:00Z").add(Math.round(value) * 1000);
+  if (typeof value === "number") return parseStoredDate("1970-01-01T00:00:00Z").add(dartRound(value) * 1000);
   return parseDate(text(value, name));
 }
 
-/** A stored duration: whole microseconds, cut toward zero. A missing value is zero, as the original reads it. */
+/** A stored duration: whole microseconds, cut toward zero. A missing or null value takes the default of the field. */
 function storedDuration(value: unknown, name: string, fallback: Duration): Duration {
-  if (value === undefined) return fallback;
-  if (value === null) return 0;
-  return Math.trunc(number(value, name));
+  if (value === undefined || value === null) return fallback;
+  return typeof value === "number" ? Math.trunc(value) : fail(value, name);
 }
 
 export function weekScheduleFromMap(map: unknown): WeekSchedule {
   const fields = object(map, "WeekSchedule");
   const frame = object(fields["timeFrame"], "timeFrame");
   const day = (key: string): boolean =>
-    fields[key] === undefined || fields[key] === null ? false : fields[key] === true;
+    fields[key] === undefined || fields[key] === null ? false : boolean(fields[key]);
   const id = optionalText(fields["id"], "id");
   return new WeekSchedule(
     new DayTimeFrame(DayTime.parse(text(frame["start"], "start")), DayTime.parse(text(frame["end"], "end"))),
@@ -186,8 +199,8 @@ export function thingFromMap(map: unknown, parseDate: (text: string) => ZonedDat
     fields[key] === undefined || fields[key] === null
       ? fallback
       : enumOf<TimePeriod>(timePeriodValues, fields[key], key);
-  const integer = (key: string, fallback: number): number =>
-    fields[key] === undefined || fields[key] === null ? fallback : Math.trunc(number(fields[key], key));
+  const integerField = (key: string, fallback: number): number =>
+    fields[key] === undefined || fields[key] === null ? fallback : integer(fields[key], key);
   const completionDates = fields["completionDates"];
   const needs = fields["needs"];
   const dependencies = fields["dependencies"];
@@ -214,9 +227,9 @@ export function thingFromMap(map: unknown, parseDate: (text: string) => ZonedDat
     lastRejection: optionalDate("lastRejection"),
     durationMin: storedDuration(fields["durationMin"], "durationMin", 0),
     durationMax: storedDuration(fields["durationMax"], "durationMax", 300_000_000),
-    repetitions: integer("repetitions", 1),
+    repetitions: integerField("repetitions", 1),
     repetitionsUnit: period("repetitionsUnit", "total"),
-    wait: integer("wait", 0),
+    wait: integerField("wait", 0),
     waitUnit: period("waitUnit", "day"),
     dependencies:
       dependencies === undefined || dependencies === null
@@ -238,7 +251,8 @@ export function thingFromStored(
   groupId: string,
   parseDate: (text: string) => ZonedDate = parseStoredDate,
 ): Thing {
-  let thing = thingFromMap({ ...stored, id, groupId }, parseDate);
+  // The mapper reads every date field with `DateTime.parse`. Only the legacy field takes [parseDate].
+  let thing = thingFromMap({ ...stored, id, groupId });
   const priority = stored["priority"];
   if (priority !== null && priority !== undefined) thing = thing.copyWith({ importance: number(priority, "priority") });
   const completionDate = stored["completionDate"];
@@ -263,14 +277,14 @@ export function thingsUserFromMap(map: unknown, parseDate: (text: string) => Zon
     sessionStart: date(fields["sessionStart"], "sessionStart", parseDate),
     activeThingSetDate: date(fields["activeThingSetDate"], "activeThingSetDate", parseDate),
     sessionDuration: present("sessionDuration")
-      ? Math.trunc(number(fields["sessionDuration"], "sessionDuration"))
+      ? storedDuration(fields["sessionDuration"], "sessionDuration", 0)
       : null,
     avoidedGroups: present("avoidedGroups")
       ? list(fields["avoidedGroups"], "avoidedGroups").map((item) => text(item, "avoidedGroups"))
       : [],
     ...(present("daysUntilAutomaticDeletionOfFinalizedThings")
       ? {
-          daysUntilAutomaticDeletionOfFinalizedThings: number(
+          daysUntilAutomaticDeletionOfFinalizedThings: integer(
             fields["daysUntilAutomaticDeletionOfFinalizedThings"],
             "days",
           ),
@@ -278,7 +292,7 @@ export function thingsUserFromMap(map: unknown, parseDate: (text: string) => Zon
       : {}),
     ...(present("daysUntilPermanentDeletionOfDeletedThings")
       ? {
-          daysUntilPermanentDeletionOfDeletedThings: number(
+          daysUntilPermanentDeletionOfDeletedThings: integer(
             fields["daysUntilPermanentDeletionOfDeletedThings"],
             "days",
           ),
@@ -297,7 +311,7 @@ export function thingsUserFromMap(map: unknown, parseDate: (text: string) => Zon
       ? number(fields["minimumImportanceRequired"], "minimumImportanceRequired")
       : 0,
     startSessionWithShortTask: present("startSessionWithShortTask")
-      ? fields["startSessionWithShortTask"] === true
+      ? boolean(fields["startSessionWithShortTask"])
       : true,
   });
 }

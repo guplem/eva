@@ -311,8 +311,6 @@ export function needsChange(needs: readonly string[], now: ZonedDate): StoredMap
   return thingFields(new Thing({ groupId: "", needs, updateDate: now }), ["needs", "updateDate"]);
 }
 
-// ---------------------------------------------------------------- The session
-
 const userFields = (user: ThingsUser, keys: readonly string[]): StoredMap => pick(userFieldsToMap(user), keys);
 
 /**

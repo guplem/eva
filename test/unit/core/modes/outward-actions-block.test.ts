@@ -37,15 +37,15 @@ describe("outwardActionsBlock", () => {
   test("names both lists when the levels differ, and leaves a category on Allow out", () => {
     const block = outwardActionsBlock({ ...allOn("allow"), github: "ask", changeSchedules: "deny" }) ?? "";
     expect(block).toContain("- GitHub: issues and pull requests");
-    expect(block).toContain("- Change the schedules");
+    expect(block).toContain("- Change Eva's work");
     expect(block).not.toContain("Push code");
-    expect(block.indexOf("GitHub")).toBeLessThan(block.indexOf("Change the schedules"));
+    expect(block.indexOf("GitHub")).toBeLessThan(block.indexOf("Change Eva's work"));
   });
 
   test("is empty when every category is on Allow, and lists all of them by default", () => {
     expect(outwardActionsBlock(allOn("allow"))).toBeNull();
     const block = outwardActionsBlock(defaultOutwardActionLevels) ?? "";
-    for (const line of ["Push code", "Send an email", "Calendar invitations", "Change the schedules"])
+    for (const line of ["Push code", "Send an email", "Calendar invitations", "Change Eva's work"])
       expect(block).toContain(line);
   });
 });

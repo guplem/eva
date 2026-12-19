@@ -62,7 +62,6 @@ describe("the vault template", () => {
       ".eva/AGENTS.md",
       ".eva/assistant.md",
       ".eva/migrations.json",
-      ".eva/schedules.json",
       ".eva/settings/saved-prompts/Summary.md",
       ".eva/settings/text-actions/Polish.md",
       ".eva/vault-structure.json",
@@ -102,7 +101,6 @@ describe("the vault template", () => {
       "## Main topics\n\nNone yet.\n",
     );
     expect(Object.values(files).join("\n")).not.toContain("{{");
-    expect(JSON.parse(files[".eva/schedules.json"] ?? "")).toEqual({ version: 1, schedules: [] });
     expect(files[".gitignore"]).toContain("Projects/*/repos/");
     expect(Object.keys(files).some((path) => path.endsWith("CLAUDE.md"))).toBe(false);
   });
@@ -207,7 +205,7 @@ describe("the vault template", () => {
     expect(files["Life/About me.md"]).toContain("\nwork: # a list of the open jobs and studies. Each has period (");
     expect(files["Life/Periods/AGENTS.md"]).toContain("in its `period` key");
     expect(files[".eva/AGENTS.md"]).toStartWith("# .eva\n");
-    expect(files[".eva/AGENTS.md"]).toContain("`schedules.json`");
+    expect(files[".eva/AGENTS.md"]).toContain("`Things/`");
     expect(files["README.md"]).not.toContain("Life/");
     // The repository is public: the template keeps neutral examples only.
     expect(files["Life/Inventory/AGENTS.md"]).toContain("Example Bank");

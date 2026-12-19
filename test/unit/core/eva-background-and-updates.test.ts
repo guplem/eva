@@ -663,17 +663,11 @@ describe("Eva", () => {
     expect(restarts).toEqual(["restart"]);
   });
 
-  test("an update waits while a schedule fires, before its chat gets the prompt (lesson 92)", async () => {
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({
-        version: 1,
-        schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }, { id: "Bad" }],
-      }),
-    );
+  test("an update waits while a Thing of Eva runs, before its chat gets the prompt (lesson 92)", async () => {
+    sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\n---\n\nLunch ideas?\n");
+    const engine = new FakeEngine();
     const instance = start(
-      new FakeEngine(),
+      engine,
       {},
       {
         updateChannel: {
@@ -684,19 +678,22 @@ describe("Eva", () => {
       },
     );
     const releaseGate: { open: (() => void) | null } = { open: null };
-    // The first check says the file problem; a slow front end keeps the check running.
-    const unsubscribe = instance.schedules?.subscribe(
-      () =>
-        new Promise<boolean>((resolve) => {
-          releaseGate.open = () => resolve(true);
+    // A slow front end holds the run between its new chat and its prompt.
+    const unsubscribe = instance.onEvaWork(
+      (event) =>
+        event.kind === "eva_work_fired" &&
+        new Promise<void>((resolve) => {
+          releaseGate.open = resolve;
         }),
     );
-    const check = instance.schedules?.tick();
+    instance.startBackgroundWork();
     await waitFor(() => releaseGate.open !== null);
+    expect(engine.requests).toEqual([]);
     expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
-    unsubscribe?.();
+    unsubscribe();
     releaseGate.open?.();
-    await check;
+    await waitFor(() => engine.requests.length === 1);
+    await instance.idle();
   });
 
   test("an Eva with no claude program has no engine update", () => {

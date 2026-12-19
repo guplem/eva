@@ -376,3 +376,97 @@ describe("the version of a Thing", () => {
     ).toContain("secret");
   });
 });
+
+describe("the Things of Eva (#1417)", () => {
+  const keep = (text: string): string => text;
+
+  function evaService(): ThingsService {
+    return new ThingsService({
+      vaultPath: vault,
+      owner: "eva",
+      clock: { now: () => now },
+      timeZone: () => zone,
+      newId: () => `id-${String(++ids)}`,
+    });
+  }
+
+  test("a create with no folder goes to .eva/Things, and writes the fields of Eva's work", () => {
+    const things = evaService();
+    const created = applyThingChange(
+      things,
+      {
+        action: "create",
+        name: "Mail",
+        form: { description: "Check the mail.", model: "haiku", text: "Hello.", file: "Notes/plan.md", enabled: false },
+      },
+      keep,
+    );
+    expect(created.path).toBe(".eva/Things/Mail.thing.md");
+    const details = thingDetails(things, created.path);
+    expect(details.thing.evaWork).toEqual({ model: "haiku", enabled: false, text: "Hello.", file: "Notes/plan.md" });
+    expect(thingList(things, { folder: ".eva/Things", includeFinished: false }).things[0]?.evaWork).toEqual(
+      details.thing.evaWork,
+    );
+  });
+
+  test("an edit changes only the fields that it names, and null removes one", () => {
+    const things = evaService();
+    const { path } = applyThingChange(
+      things,
+      { action: "create", name: "Mail", form: { description: "Go.", model: "opus", text: "Hi." } },
+      keep,
+    );
+    applyThingChange(things, { action: "edit", reference: path, form: { model: null, enabled: true } }, keep);
+    expect(thingDetails(things, path).thing.evaWork).toEqual({ model: null, enabled: true, text: "Hi.", file: null });
+    expect(readFileSync(join(vault, path), "utf8")).not.toContain("enabled");
+    applyThingChange(things, { action: "edit", reference: path, form: { enabled: false, text: "" } }, keep);
+    expect(thingDetails(things, path).thing.evaWork).toEqual({ model: null, enabled: false, text: null, file: null });
+  });
+
+  test("a change of a field of Eva's work changes the version", () => {
+    const things = evaService();
+    const { path } = applyThingChange(things, { action: "create", name: "Mail", form: { description: "Go." } }, keep);
+    const { version } = thingDetails(things, path);
+    applyThingChange(things, { action: "edit", reference: path, form: { text: "Hi." } }, keep);
+    expect(thingDetails(things, path).version).not.toBe(version);
+  });
+
+  test("refuses an unknown model and a file in a scratch folder", () => {
+    const things = evaService();
+    expect(
+      invalid(() => applyThingChange(things, { action: "create", name: "A", form: { model: "bigger" } }, keep)),
+    ).toContain("model");
+    expect(
+      invalid(() =>
+        applyThingChange(things, { action: "create", name: "A", form: { file: ".eva/scratch/a.md" } }, keep),
+      ),
+    ).toContain("scratch");
+    expect(things.list().things).toEqual([]);
+  });
+
+  test("redacts the text and the file, and refuses a new secret in them", () => {
+    const redact = (text: string): string => text.replace(/ghp_\w+/gu, "****");
+    const things = evaService();
+    const { path } = things.create({ name: "Mail" });
+    things.setHeaderData(path, "text", "key ghp_abc");
+    expect(redactThingDetails(thingDetails(things, path), redact).thing.evaWork?.text).toBe("key ****");
+    expect(
+      invalid(() => applyThingChange(things, { action: "edit", reference: path, form: { text: "x" } }, redact)),
+    ).toContain("secret");
+    expect(
+      invalid(() => applyThingChange(things, { action: "create", name: "B", form: { text: "ghp_new" } }, redact)),
+    ).toContain("secret");
+  });
+});
+
+describe("the fields of Eva's work on a Thing of the person (#1417)", () => {
+  test("show as none, and a form that names them is refused", () => {
+    const things = service();
+    const { path } = things.create({ name: "Paint", folder: project });
+    expect(thingDetails(things, path).thing.evaWork).toBeNull();
+    for (const form of [{ model: "haiku" }, { enabled: false }, { text: "Hi." }, { file: "Notes/a.md" }])
+      expect(
+        invalid(() => applyThingChange(things, { action: "edit", reference: path, form }, (text) => text)),
+      ).toContain("Eva's work");
+  });
+});

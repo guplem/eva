@@ -10,7 +10,7 @@ import {
   turnLine,
   type ProjectReport,
 } from "../../../src/shared/project-report.ts";
-import { lateRunNote, scheduledRunNote } from "../../../src/shared/scheduled-prompt.ts";
+import { scheduledRunNote } from "../../../src/shared/scheduled-prompt.ts";
 
 const report: ProjectReport = {
   projectId: "2025-03-02-1015-example-app",
@@ -124,7 +124,9 @@ describe("reportResultText", () => {
 });
 
 describe("a scheduled prompt", () => {
-  const text = `${lateRunNote("2026-12-06 09:00")}\n\nCheck the mail.\n\n${scheduledRunNote}`;
+  const late =
+    "[This scheduled run comes late: it was due at 2026-12-06 09:00. Say so in one short sentence at the start of your answer.]";
+  const text = `${late}\n\nCheck the mail.\n\n${scheduledRunNote}`;
 
   test("its words and its line drop Eva's notes", () => {
     expect(personWords({ userText: text })).toBe("Check the mail.");

@@ -197,52 +197,9 @@ describe("web routes", () => {
     expect(engineCheck.ok).toBe(true);
   });
 
-  test("schedules: add, list, refuse an invalid one, and remove", async () => {
-    const entry = { id: "morning", name: "Morning", at: "07:30", text: "Drink water." };
-    expect((await call("/api/schedules", { method: "POST", body: entry })).status).toBe(201);
-    const listed = await json<{
-      schedules: { schedule: { id: string }; nextRun: string; lastRun: unknown }[];
-      timeZone: string;
-    }>(await call("/api/schedules"));
-    expect(listed.schedules.map((view) => [view.schedule.id, view.nextRun, view.lastRun])).toEqual([
-      ["morning", "2026-10-15T07:30", null],
-    ]);
-    expect(listed.timeZone).toBe("UTC");
-    const invalid = await call("/api/schedules", { method: "POST", body: { id: "x" } });
-    expect(invalid.status).toBe(400);
-    expect((await call("/api/schedules/morning", { method: "DELETE" })).status).toBe(204);
-    expect((await call("/api/schedules/morning", { method: "DELETE" })).status).toBe(404);
-    expect((await call("/api/schedules/morning", { method: "PUT", body: {} })).status).toBe(404);
-  });
-
-  test("schedules: turn one off and on, and refuse a bad body or an unknown id (#188)", async () => {
-    const entry = { id: "morning", name: "Morning", at: "07:30", text: "Drink water." };
-    await call("/api/schedules", { method: "POST", body: entry });
-    const off = await call("/api/schedules/morning", { method: "PATCH", body: { enabled: false } });
-    expect(off.status).toBe(204);
-    const listed = await json<{ schedules: { schedule: { enabled: boolean }; nextRun: string | null }[] }>(
-      await call("/api/schedules"),
-    );
-    expect(listed.schedules.map((view) => [view.schedule.enabled, view.nextRun])).toEqual([[false, null]]);
-    expect((await call("/api/schedules/morning", { method: "PATCH", body: { enabled: true } })).status).toBe(204);
-    expect((await call("/api/schedules/morning", { method: "PATCH", body: { enabled: "no" } })).status).toBe(400);
-    expect((await call("/api/schedules/nobody", { method: "PATCH", body: { enabled: true } })).status).toBe(404);
-  });
-
-  test("schedules: edit the form's fields of one, keep its other keys, and refuse a bad edit (#467)", async () => {
-    const entry = { id: "morning", name: "Morning", at: "07:30", text: "Drink water.", model: "sonnet" };
-    await call("/api/schedules", { method: "POST", body: entry });
-    const fields = { name: "Early", at: "06:00", text: "Drink water." };
-    const edited = await call("/api/schedules/morning", { method: "PATCH", body: { fields } });
-    expect(edited.status).toBe(200);
-    expect(await json(edited)).toMatchObject({ id: "morning", name: "Early", at: "06:00", model: "sonnet" });
-    const bad = await call("/api/schedules/morning", { method: "PATCH", body: { fields: { name: "Early" } } });
-    expect(bad.status).toBe(400);
-    const nobody = await call("/api/schedules/nobody", { method: "PATCH", body: { fields } });
-    expect(nobody.status).toBe(404);
-    // One change per call, so a body with both never drops the edit and answers 204.
-    const both = await call("/api/schedules/morning", { method: "PATCH", body: { enabled: false, fields } });
-    expect(both.status).toBe(400);
+  test("the schedules routes are gone: Eva's work is in the routes of the Things (#1417)", async () => {
+    expect((await call("/api/schedules")).status).toBe(404);
+    expect((await call("/api/schedules", { method: "POST", body: { id: "morning" } })).status).toBe(404);
   });
 
   test("chat names: the rules read back as saved, with the default rules and the state that the setting chooses, and a long or bad body is refused (issue 50, #1288)", async () => {

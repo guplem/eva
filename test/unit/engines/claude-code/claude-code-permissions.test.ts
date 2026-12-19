@@ -38,8 +38,8 @@ describe("describeClaudePermissions", () => {
     expect(chat(permissions, "assistant").runs.join(" ")).toContain(".eva/");
     // Issue #451: curl sends data without -X too, so the words name the data flags.
     expect(chat(permissions, "assistant").asks.join(" ")).toContain("curl or gh api with data");
-    // Issue #440: a schedule runs a turn later on its own, so a change to one asks first.
-    expect(chat(permissions, "assistant").asks.join(" ")).toContain("schedules.json");
+    // Issue #440: Eva's work runs a turn later on its own, so a change to it asks first (#1417).
+    expect(chat(permissions, "assistant").asks.join(" ")).toContain(".eva/Things/");
   });
 
   test("the levels move each category between runs, asks and blocks (#914)", () => {

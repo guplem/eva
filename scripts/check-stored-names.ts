@@ -16,11 +16,6 @@ import { favoritesFormatVersion, type StoredFavorites } from "../src/core/files/
 import { migrations } from "../src/core/migrations/migrations.ts";
 import type { StoredDevice } from "../src/core/remote-access/device-logins.ts";
 import { pushStoreSchema } from "../src/core/alerts/web-push.ts";
-import {
-  dayNames,
-  formatVersion as scheduleFormatVersion,
-  scheduleFieldOrder,
-} from "../src/core/schedules/schedule-definitions.ts";
 import { sessionSchema, storeSchema } from "../src/core/sessions/session-store.ts";
 import { stepDetailsFileSchema } from "../src/core/sessions/step-details-store.ts";
 import { configSchema, secretsSchema } from "../src/core/settings/home.ts";
@@ -172,15 +167,6 @@ export function currentNames(): string[] {
     ...config
       .filter((name) => isSharedSettingKey(settingKeyOf(name)))
       .map((name) => `vault .eva/settings/settings.json ${name}`),
-    ...[
-      "version",
-      `version=${String(scheduleFormatVersion)}`,
-      "schedules",
-      ...scheduleFieldOrder.map((field) => `schedules[].${field}`),
-      // A pause is no change, so it is not in `scheduleFieldOrder` (#188).
-      "schedules[].enabled",
-      ...dayNames.map((day) => `schedules[].days=${day}`),
-    ].map((name) => `vault .eva/schedules.json ${name}`),
     ...hubFields.map((field) => `vault .eva/hub.json ${field}`),
     ...[...favoritesFields, `version=${String(favoritesFormatVersion)}`].map(
       (name) => `vault .eva/favorites.json ${name}`,

@@ -1,30 +1,27 @@
 /**
- * The notes that Eva adds to a schedule's prompt for the agent. The web chat finds a scheduled
- * prompt by its note and shows it folded, without the notes (#1274).
+ * The notes that Eva adds to the prompt of a run of her own work for the agent. The web chat finds such a prompt by
+ * its note and shows it folded, without the notes (#1274).
  */
 import { extractFileMarkers } from "./file-markers.ts";
 
 /**
- * Each scheduled prompt ends with this note, so the agent learns the markers. A normal chat gets
- * no note and pays no tokens for it (#687). A run waits long for a yes, and a refusal reaches the
- * engine as for a "no", so the note says what a refused run still tells the person (#1405).
+ * Each prompt of Eva's work ends with this note, so the agent learns the markers. A normal chat gets no note and pays
+ * no tokens for it (#687). A run waits long for a yes, and a refusal reaches the engine as for a "no", so the note
+ * says what a refused run still tells the person (#1405).
  */
 export const scheduledRunNote =
-  "[A scheduled run. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this schedule is over for good, add a line [[done]]: Eva turns the schedule off. When an action that needs the person's yes is refused, never end quiet: say what you did not do, and show the draft, such as the email, so the person can have it done with one reply.]";
+  "[A run of Eva's own work. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this work is over for good, add a line [[done]]: Eva ends this work. When an action that needs the person's yes is refused, never end quiet: say what you did not do, and show the draft, such as the email, so the person can have it done with one reply.]";
 
 /** The notes of older Evas. Stored runs still end with them, and must still fold. */
 const olderRunNotes = [
   "[A scheduled run. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this schedule is over for good, add a line [[done]]: Eva turns the schedule off.]",
+  "[A scheduled run. When nothing is worth telling the person, end your answer with a line [[quiet]]: nobody gets a message. When the job of this schedule is over for good, add a line [[done]]: Eva turns the schedule off. When an action that needs the person's yes is refused, never end quiet: say what you did not do, and show the draft, such as the email, so the person can have it done with one reply.]",
 ];
 
+/** The start of the note before a late one-off of the old schedules (#822). Stored runs still start with it. */
 const lateStart = "[This scheduled run comes late: ";
 
-/** The note before the prompt of a one-off that fires long after its slot (#822). */
-export function lateRunNote(due: string): string {
-  return `${lateStart}it was due at ${due}. Say so in one short sentence at the start of your answer.]`;
-}
-
-/** The schedule's own prompt in the text of a scheduled run, or null when a person wrote the text. */
+/** The own prompt of a run of Eva's work, or null when a person wrote the text. */
 export function scheduledPrompt(text: string): string | null {
   const note = [scheduledRunNote, ...olderRunNotes].find((known) => text.endsWith(`\n\n${known}`));
   if (note === undefined) return null;

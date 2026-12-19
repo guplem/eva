@@ -465,6 +465,7 @@ migration vault 2026-11-03-format-settings
 migration vault 2026-11-04-project-in-use
 migration vault 2026-11-06-project-created-offset
 migration vault 2026-11-22-delete-old-settings-files
+migration vault 2026-12-19-schedules-to-eva-work
 typed cli --check
 typed cli --clone
 typed cli --engine
@@ -502,12 +503,16 @@ typed cli things --description
 typed cli things --dry-run
 typed cli things --duration-max
 typed cli things --duration-min
+typed cli things --enabled
+typed cli things --eva
+typed cli things --file
 typed cli things --finish
 typed cli things --folder
 typed cli things --importance
 typed cli things --json
 typed cli things --met-need
 typed cli things --minimum-importance
+typed cli things --model
 typed cli things --name
 typed cli things --need
 typed cli things --no-short-first
@@ -524,6 +529,7 @@ typed cli things --settings
 typed cli things --short-first
 typed cli things --start
 typed cli things --state
+typed cli things --text
 typed cli things --time
 typed cli things --to
 typed cli things --unmet-need
@@ -565,6 +571,7 @@ typed cli work
 typed telegram /chats
 typed telegram /conflicts
 typed telegram /delete
+typed telegram /evawork
 typed telegram /help
 typed telegram /link
 typed telegram /logs
@@ -572,7 +579,6 @@ typed telegram /new
 typed telegram /projects
 typed telegram /rename
 typed telegram /restart
-typed telegram /schedules
 typed telegram /status
 typed telegram /stop
 typed telegram /sync
@@ -587,28 +593,6 @@ vault .eva/favorites.json version
 vault .eva/favorites.json version=1
 vault .eva/hub.json machine
 vault .eva/hub.json since
-vault .eva/schedules.json schedules
-vault .eva/schedules.json schedules[].at
-vault .eva/schedules.json schedules[].days
-vault .eva/schedules.json schedules[].days=fri
-vault .eva/schedules.json schedules[].days=mon
-vault .eva/schedules.json schedules[].days=sat
-vault .eva/schedules.json schedules[].days=sun
-vault .eva/schedules.json schedules[].days=thu
-vault .eva/schedules.json schedules[].days=tue
-vault .eva/schedules.json schedules[].days=wed
-vault .eva/schedules.json schedules[].enabled
-vault .eva/schedules.json schedules[].every
-vault .eva/schedules.json schedules[].file
-vault .eva/schedules.json schedules[].from
-vault .eva/schedules.json schedules[].id
-vault .eva/schedules.json schedules[].model
-vault .eva/schedules.json schedules[].name
-vault .eva/schedules.json schedules[].prompt
-vault .eva/schedules.json schedules[].text
-vault .eva/schedules.json schedules[].until
-vault .eva/schedules.json version
-vault .eva/schedules.json version=1
 vault .eva/settings/settings.json answerTimeouts
 vault .eva/settings/settings.json answerTimeouts.permissionMinutes
 vault .eva/settings/settings.json answerTimeouts.questionMinutes

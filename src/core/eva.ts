@@ -48,7 +48,6 @@ import {
   heldBackNews,
   machineAheadMessage,
   migrationFailedMessage,
-  scheduleFiringProblem,
   evaWorkProblem,
   uncleanExitMessage,
   updateProblem,
@@ -129,7 +128,6 @@ import {
   type RepositoryFixResult,
   type RetryChoice,
 } from "./projects/project-work.ts";
-import { Scheduler, type ScheduledChatStarter } from "./schedules/scheduler.ts";
 import { dropFavorites, moveFavorites, readFavorites, setFavorite, type Favorite } from "./files/vault-favorites.ts";
 import {
   browseVault,
@@ -176,8 +174,9 @@ import { createDriveFolder } from "./google/google-drive.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
+import { ownerFolders, type ThingsOwner } from "./things/thing-scan.ts";
 import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things/things-changed.ts";
-import { EvaWorkRunner } from "./things/eva-work-runner.ts";
+import { EvaWorkRunner, type EvaWorkListener, type ScheduledChatStarter } from "./things/eva-work-runner.ts";
 import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import {
   applyThingChange,
@@ -402,8 +401,6 @@ export interface EvaOptions {
   readonly updateChannel?: UpdateChannel | null;
   /** Stops Eva so that she starts again: after an update, and for a restart on request. */
   readonly restartForUpdate?: () => void;
-  /** Runs Eva's own Things (#1415). Off until the schedules become Eva's work (#1417). */
-  readonly evaWork?: boolean;
   /** Phone access through Tailscale, such as the RemoteAccessWatcher. Null: `tailscaleServe` is off. */
   readonly remoteAccess?: RemoteAccessControl | null;
   /** One GET of the GitHub API, for the setup report. Default: `gh api`. */
@@ -532,6 +529,11 @@ export interface StatusFormat extends DisplayFormat {
 }
 
 /** The zone that a chat uses: the setting when it is a zone that `Intl` knows, else the computer's. */
+/** True for a vault path in the folder of Eva's own work (#1417). */
+function isEvaWorkPath(path: string): boolean {
+  return path.replaceAll("\\", "/").toLowerCase().startsWith(`${ownerFolders.eva.toLowerCase()}/`);
+}
+
 function effectiveTimeZone(setting: string | null): string {
   if (setting !== null) {
     try {
@@ -574,7 +576,6 @@ export interface TrustOverview {
 const turnTimeoutMs = 2 * 60 * 60_000;
 /** A running chat pauses the vault sync and the updates, so even a wait for the person ends (#938). */
 const turnCapMs = 12 * 60 * 60_000;
-const scheduleTickMs = 30_000;
 /** The runner of Eva's work checks each minute whether its interval passed. */
 const evaWorkTickMs = 60_000;
 /**
@@ -605,8 +606,6 @@ const changelogLength = 30;
 
 export class Eva {
   readonly sessions: SessionManager;
-  /** Null when no vault is configured. */
-  readonly schedules: Scheduler | null;
   /** The person's rules for chat names. Null when no vault is configured. */
   readonly chatNames: ChatNamer | null;
   /** The text actions and saved prompts of the message box, or null without a vault. */
@@ -696,12 +695,13 @@ export class Eva {
   private readonly vaultSetup: VaultSetup;
   private readonly trustStore: TrustStore;
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
-  private scheduleTimer: ReturnType<typeof setInterval> | null = null;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   /** Ticks the runner of Eva's work, which also runs the calendar pass of the Things. */
   private evaWorkTimer: ReturnType<typeof setInterval> | null = null;
   /** The runner of Eva's own Things (#1415). Null with no vault. */
   private readonly evaWork: EvaWorkRunner | null;
+  /** Eva's own Things, in `.eva/Things/` (#1417). Null with no vault. */
+  private readonly evaThings: ThingsService | null;
   /** The person's Things, for the calendar events of #1414. Null with no vault. */
   private readonly personThings: ThingsService | null;
   /** The Google Calendar events of the narrow Things. Null with no vault. */
@@ -763,7 +763,7 @@ export class Eva {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
       hidden: readHiddenProblems(options.paths.hiddenProblems),
       onHiddenChange: (hidden) => {
-        // A report runs in sync and scheduler code, so a full disk must never reach it.
+        // A report runs in sync and runner code, so a full disk must never reach it.
         try {
           writeHiddenProblems(options.paths.hiddenProblems, hidden);
         } catch (error) {
@@ -1345,7 +1345,7 @@ export class Eva {
       chatNotifications.idle(sessionId, state);
     });
 
-    // The Scheduler and the runner of Eva's work run a prompt in the same way (#1415).
+    // Each run of Eva's work with a prompt gets a fresh chat (#1415).
     const scheduledChats: ScheduledChatStarter = {
       createChat: (name, model) =>
         this.createAssistantSession({
@@ -1384,34 +1384,29 @@ export class Eva {
         }
       },
     };
-    this.schedules =
+    this.evaThings =
       vaultPath === null
         ? null
-        : new Scheduler({
+        : new ThingsService({
             vaultPath,
-            statePath: options.paths.schedulesState,
-            timeZone: options.config.timeZone ?? "UTC",
-            isHub: () => this.role() === "hub",
-            now: options.now,
-            chats: scheduledChats,
-            reportFiring: (schedule, failure) => {
-              this.alerts.report(
-                `schedule:${schedule.id}`,
-                failure === null ? null : scheduleFiringProblem(schedule.name, failure),
-              );
+            owner: "eva",
+            clock: { now: options.now },
+            timeZone,
+            onChange: () => {
+              this.noticeThings();
             },
-            ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
+    const evaThings = this.evaThings;
     this.evaWork =
-      vaultPath === null
+      vaultPath === null || evaThings === null
         ? null
         : new EvaWorkRunner({
-            things: new ThingsService({ vaultPath, owner: "eva", clock: { now: options.now }, timeZone }),
+            things: evaThings,
             chats: scheduledChats,
             clock: { now: options.now },
             isHub: () => this.role() === "hub",
-            // Off until the schedules become Eva's work (#1417). A vault upgrade owns the vault until it ends.
-            enabled: () => options.evaWork === true && !upgradeIsOpen(vaultPath),
+            // A vault upgrade owns the vault until it ends.
+            enabled: () => !upgradeIsOpen(vaultPath),
             write: (work) => this.writeEvaWork(vaultPath, work),
             intervalMinutes: () => this.settings.config.evaWork.intervalMinutes,
             calendarPass: () => this.thingCalendarPass(),
@@ -1456,18 +1451,12 @@ export class Eva {
           });
   }
 
-  /** Starts the idle sweep and the schedule checks. */
+  /** Starts the idle sweep, the background tick and the rounds of Eva's work. */
   startBackgroundWork(): void {
     if (this.sweepTimer === null && this.options.config.sync.enabled) {
       this.sweepTimer = setInterval(() => {
         this.inBackground("The idle sweep", () => this.sweep());
       }, this.options.config.sync.sweepSeconds * 1_000);
-    }
-    const schedules = this.schedules;
-    if (this.scheduleTimer === null && schedules !== null) {
-      this.scheduleTimer = setInterval(() => {
-        this.inBackground("The schedule check", () => schedules.tick());
-      }, scheduleTickMs);
     }
     this.backgroundTimer ??= setInterval(() => {
       this.inBackground("The vault fetch and the update check", () => this.backgroundTick());
@@ -1546,6 +1535,8 @@ export class Eva {
     report: ThingsReport,
   ): Promise<void> {
     for (const path of report.paths) {
+      // A Thing of Eva has no calendar event: the pages already heard of it.
+      if (isEvaWorkPath(path)) continue;
       try {
         await calendar.changed(things.get(path));
       } catch (error) {
@@ -1637,7 +1628,7 @@ export class Eva {
     });
   }
 
-  /** "hub" when this machine runs Telegram and the schedules. */
+  /** "hub" when this machine runs Telegram and Eva's work. */
   role(): MachineRole {
     return machineRole(this.options.config.vaultPath, this.machine, this.lastRole);
   }
@@ -1817,7 +1808,7 @@ export class Eva {
   /**
    * Keeps a location from the phone, with the time when the phone took it. True when Eva kept it:
    * she drops an older point, and keeps a live stream at most once a minute. Only the hub keeps it,
-   * because only the hub runs the schedules and Telegram. The write to the vault follows when it
+   * because only the hub runs Eva's work and Telegram. The write to the vault follows when it
    * is due.
    */
   saveLocation(input: LocationInput, source: LocationSource, takenAt: Date, shared: boolean): boolean {
@@ -2376,14 +2367,14 @@ export class Eva {
   }
 
   /**
-   * True while a chat runs a turn or holds a gathered message, a schedule fires, or `claude
-   * update` runs. A firing schedule has a moment between its new chat and its first message
+   * True while a chat runs a turn or holds a gathered message, a Thing of Eva runs, or `claude
+   * update` runs. A run has a moment between its new chat and its first message
    * (lesson 92). Eva's own update must not restart her during `claude update`.
    */
   private workRuns(): boolean {
     return (
       this.engineUpdater?.status().phase === "updating" ||
-      this.schedules?.isFiring() === true ||
+      this.evaWork?.isRunningThing() === true ||
       this.sessions.list().some((session) => this.sessions.isActive(session.id))
     );
   }
@@ -2393,10 +2384,8 @@ export class Eva {
     this.options.piLogin?.stop();
     this.githubLogin.stop();
     if (this.sweepTimer !== null) clearInterval(this.sweepTimer);
-    if (this.scheduleTimer !== null) clearInterval(this.scheduleTimer);
     if (this.backgroundTimer !== null) clearInterval(this.backgroundTimer);
     this.sweepTimer = null;
-    this.scheduleTimer = null;
     this.backgroundTimer = null;
     if (this.evaWorkTimer !== null) clearInterval(this.evaWorkTimer);
     this.evaWorkTimer = null;
@@ -2716,7 +2705,7 @@ export class Eva {
   }
 
   /**
-   * A scheduled run ended. The schedule's model fits its cheap check, but the person's reply is a
+   * A run of Eva's work ended. The model of the Thing fits its cheap check, but the person's reply is a
    * real conversation, so it gets the model and effort of a new chat (#1260).
    */
   private useChatDefaults(sessionId: string): void {
@@ -2968,9 +2957,12 @@ export class Eva {
     return browseVault(this.browsedVault(), path, (text) => this.redactor.redact(text));
   }
 
-  /** The Things below a project or a case folder, for its page of the web app (#1412). */
-  thingList(folder: string, includeFinished: boolean): ThingListAnswer {
-    const answer = thingList(this.things(), { folder, includeFinished });
+  /**
+   * The Things below a folder, for a page of the web app (#1412). The owner `eva` lists Eva's own work, in
+   * `.eva/Things/` (#1417).
+   */
+  thingList(folder: string, includeFinished: boolean, owner: ThingsOwner = "person"): ThingListAnswer {
+    const answer = thingList(this.things(owner), { folder, includeFinished });
     const redact = (text: string): string => this.redactor.redact(text);
     return {
       things: answer.things.map((thing) => redactThingCard(thing, redact)),
@@ -2980,22 +2972,33 @@ export class Eva {
   }
 
   /** The view of one Thing, by id or vault path, with what its form offers (#1412). */
-  thingDetails(reference: string): ThingDetails {
-    return redactThingDetails(thingDetails(this.things(), reference), (text) => this.redactor.redact(text));
+  thingDetails(reference: string, owner: ThingsOwner = "person"): ThingDetails {
+    return redactThingDetails(thingDetails(this.things(owner), reference), (text) => this.redactor.redact(text));
   }
 
   /**
    * Runs one change of a Thing from the web app, under the vault lock, and answers the new view (#1412). The
-   * `onChange` of `personThings` then syncs its calendar event.
+   * `onChange` of `personThings` then syncs its calendar event. The owner `eva` changes Eva's own work (#1417).
    */
-  async changeThing(change: ThingChange): Promise<ThingDetails> {
-    const things = this.things();
+  async changeThing(change: ThingChange & { readonly owner?: ThingsOwner | undefined }): Promise<ThingDetails> {
+    const owner = change.owner ?? "person";
+    const things = this.things(owner);
     const vaultPath = this.browsedVault();
     const entry = await this.vault.exclusive(() => {
       if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
       return applyThingChange(things, change, (text) => this.redactor.redact(text));
     });
-    return this.thingDetails(entry.path);
+    // A change of only the fields of Eva's work writes outside data, which tells no page by itself.
+    if (owner === "eva") this.noticeThings();
+    return this.thingDetails(entry.path, owner);
+  }
+
+  /**
+   * Hears each run of Eva's work (#1417): a front end opens the place of a Thing when it starts, and shows the answer
+   * when it ends with something to tell. Returns the function that stops it.
+   */
+  onEvaWork(listener: EvaWorkListener): () => void {
+    return this.evaWork?.subscribe(listener) ?? ((): void => undefined);
   }
 
   /** The Things session for the home page: the active Thing, the time left and what comes next (#1413). */
@@ -3017,10 +3020,11 @@ export class Eva {
     return this.thingSession();
   }
 
-  private things(): ThingsService {
+  private things(owner: ThingsOwner = "person"): ThingsService {
     this.browsedVault();
-    if (this.personThings === null) throw new EvaError("vault_not_found", "Eva needs your vault.");
-    return this.personThings;
+    const things = owner === "eva" ? this.evaThings : this.personThings;
+    if (things === null) throw new EvaError("vault_not_found", "Eva needs your vault.");
+    return things;
   }
 
   /** The paths that the Files page opens, so a chat links only these (#932). */
@@ -3404,7 +3408,7 @@ export class Eva {
     const { secrets: saved, config: savedConfig } = this.settings.saved();
     // The engines, git and Telegram read the tokens at start, so a token saved since then waits for a restart.
     // The engines read the Claude Code provider at start too.
-    // The vault folder too: sync, the schedules and the Assistant read it at start.
+    // The vault folder too: sync, Eva's work and the Assistant read it at start.
     // An engine program that the page installed starts with the next Eva.
     const restartNeeded =
       pageSecretNames.some((name) => saved[name] !== this.options.secrets[name]) ||
@@ -3956,9 +3960,9 @@ export class Eva {
       // The new hub sends these problems, so a "resolved" line from here would be false.
       for (const keys of this.relayed.values()) for (const key of keys) this.alerts.dismiss(key);
       this.relayed = new Map();
-      // A satellite fires no schedule and runs no Thing of Eva, so nothing would clear their problems of its time as hub.
+      // A satellite runs no Thing of Eva, so nothing would clear their problems of its time as hub.
       for (const alert of this.alerts.openAlerts())
-        if (alert.key.startsWith("schedule:") || alert.key.startsWith("eva_work:")) this.alerts.dismiss(alert.key);
+        if (alert.key.startsWith("eva_work:")) this.alerts.dismiss(alert.key);
       // A satellite runs no calendar pass, so nothing would close its questions and its problem.
       for (const alert of this.alerts.openAlerts())
         if (alert.key.startsWith(calendarQuestionPrefix) || alert.key === thingCalendarProblemKey)

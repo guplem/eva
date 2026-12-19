@@ -12,6 +12,8 @@ export interface ThingsCommand {
   readonly options: ReadonlyMap<string, readonly string[]>;
   readonly switches: ReadonlySet<string>;
   readonly json: boolean;
+  /** True with `--eva`: the command works on Eva's own work, in `.eva/Things/` (#1417). */
+  readonly eva: boolean;
 }
 
 /** The fields of a Thing that `add` and `edit` set. */
@@ -31,6 +33,11 @@ const fieldOptions = [
   "need",
   "depends-on",
   "depends-on-fully",
+  // The fields of Eva's work (#1417): only `--eva` takes them.
+  "model",
+  "enabled",
+  "text",
+  "file",
 ];
 
 /** The reasons of a rejection, as the app's rejection page has them. */
@@ -118,13 +125,15 @@ export const thingsValueOptions: readonly string[] = [
 /** The options of every subcommand that take no value. */
 export const thingsSwitches: readonly string[] = [
   "--json",
+  "--eva",
   ...new Set(Object.values(thingsActions).flatMap((spec: ActionSpec) => spec.switches ?? [])),
 ].map((name) => (name.startsWith("--") ? name : `--${name}`));
 
-export const thingsUsageText = `Usage: eva things <command> [--json]
+export const thingsUsageText = `Usage: eva things <command> [--json] [--eva]
 
 Manage the Things: the things to do, as files in the vault. A <thing> is its id or its vault path.
 --json prints JSON. Each date without an offset is in the timeZone setting.
+--eva works on Eva's own work, in .eva/Things/, instead of your Things. The body of such a Thing is the prompt of its run.
 
 ${Object.values(thingsActions)
   .map((spec: ActionSpec) => `  ${spec.usage}`)
@@ -135,7 +144,10 @@ Fields of add and edit: --name, --description, --importance <negligible|desirabl
   --repetitions <n> --repetitions-unit <total|any-time|minute|hour|day|week|month|year>,
   --wait <n> --wait-unit <unit>, --schedule "<days> <HH:MM>-<HH:MM>" (repeat it; days: mon to sun, weekdays,
   weekends, daily), --need <need> (repeat it), --depends-on <thing> and --depends-on-fully <thing> (repeat them).
---clear takes: description, start, finish, schedule, needs, dependencies (comma-separated).
+Fields of add and edit with --eva only: --model <haiku|sonnet|opus>, --enabled <true|false>,
+  --text <text that each run sends first>, --file <vault file that each run sends>.
+--clear takes: description, start, finish, schedule, needs, dependencies, and with --eva model, text, file
+  (comma-separated).
 States of list: ready, blocked, not-started, ongoing, temporarily-finished, fully-finished, deleted, all.
 import copies the JSON of the outside things program: list --state all, settings and active.
   import-check compares its next with the pick of Eva, for the same time. Neither runs the outside program: both read its JSON files.
@@ -156,15 +168,16 @@ const isAction = (text: string): text is ThingsAction => Object.hasOwn(thingsAct
 
 /**
  * Reads the words after `things`. [instance] is the `--instance` that came before it. The subcommand comes first,
- * after any `--instance <name>` and `--json`, so each one reads its own options: `active --clear` takes no value,
+ * after any `--instance <name>`, `--json` and `--eva`, so each one reads its own options: `active --clear` takes no value,
  * and `edit --clear` takes one.
  */
 export function parseThingsArguments(instance: string | undefined, argv: readonly string[]): ThingsParse | "help" {
   let chosenInstance = instance;
   let json = argv.includes("--json");
+  const eva = argv.includes("--eva");
   let start = 0;
   for (;;) {
-    if (argv[start] === "--json") start += 1;
+    if (argv[start] === "--json" || argv[start] === "--eva") start += 1;
     else if (argv[start] === "--instance" && argv[start + 1] !== undefined) {
       chosenInstance = argv[start + 1];
       start += 2;
@@ -195,6 +208,8 @@ export function parseThingsArguments(instance: string | undefined, argv: readonl
       continue;
     }
     const name = word.slice(2);
+    // Read before the loop: it is no switch of the subcommand.
+    if (name === "eva") continue;
     if (name === "json" || (spec.switches ?? []).includes(name)) {
       switches.add(name);
       continue;
@@ -209,7 +224,7 @@ export function parseThingsArguments(instance: string | undefined, argv: readonl
   }
   json = switches.has("json");
   if (spec.moreWords === true ? words.length < spec.words : words.length !== spec.words) return usageError(use, json);
-  return { command: "things", instance: chosenInstance, action, words, options, switches, json };
+  return { command: "things", instance: chosenInstance, action, words, options, switches, json, eva };
 }
 
 function usageError(message: string, json: boolean): ThingsUsageError {

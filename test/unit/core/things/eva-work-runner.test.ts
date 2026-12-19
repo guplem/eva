@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ModelAlias } from "../../../../src/shared/engine-port.ts";
 import { scheduledRunNote } from "../../../../src/shared/scheduled-prompt.ts";
-import { EvaWorkRunner, type EvaWorkRunnerOptions } from "../../../../src/core/things/eva-work-runner.ts";
+import {
+  EvaWorkRunner,
+  type EvaWorkEvent,
+  type EvaWorkRunnerOptions,
+} from "../../../../src/core/things/eva-work-runner.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 
 let vault: string;
@@ -13,6 +17,7 @@ let chats: { name: string; model: ModelAlias | undefined; prompt: string; delive
 /** The answer and the failure of each run, by the name of its Thing. */
 let answers: Map<string, { text?: string; failure?: string | null; personWrote?: boolean }>;
 let reports: { thingId: string; name: string; failure: string | null }[];
+let events: EvaWorkEvent[];
 let calendarPasses: number;
 /** How many writes went through the lock seam. */
 let lockedWrites: number;
@@ -26,6 +31,7 @@ beforeEach(() => {
   chats = [];
   answers = new Map();
   reports = [];
+  events = [];
   calendarPasses = 0;
   lockedWrites = 0;
   enabled = true;
@@ -310,7 +316,11 @@ describe("when the runner does not work", () => {
 });
 
 function runner(changes: Partial<EvaWorkRunnerOptions> = {}): EvaWorkRunner {
-  return new EvaWorkRunner({ ...runnerOptions(), ...changes });
+  const work = new EvaWorkRunner({ ...runnerOptions(), ...changes });
+  work.subscribe((event) => {
+    events.push(event);
+  });
+  return work;
 }
 
 describe("errors in a round", () => {
@@ -452,5 +462,173 @@ describe("the checks of each Thing", () => {
       "Eva could not prepare its file: The vault is busy.",
       null,
     ]);
+  });
+});
+
+describe("a Thing that is turned off (#1417)", () => {
+  test("it never runs, and the next ready Thing still runs", async () => {
+    evaThing("Off", "id: off\nimportance: critical\nenabled: false");
+    evaThing("On", "id: on");
+    evaThing("Said on", "id: said-on\nenabled: true");
+    await runner().tick();
+    expect(ran()).toEqual(["On", "Said on"]);
+    expect(reports.map(({ thingId }) => thingId)).toEqual(["on", "said-on"]);
+    expect(things().get("off").thing.completionDates).toEqual([]);
+  });
+});
+
+describe("the fixed steps of a Thing (#1417)", () => {
+  test("a Thing with a text and a file but no body sends them with no chat, and is completed", async () => {
+    evaThing("Reminder", "id: reminder\ntext: Drink water.\nfile: Notes/plan.md", "");
+    await runner().tick();
+    expect(ran()).toEqual([]);
+    expect(events).toEqual([
+      {
+        kind: "eva_work_fired",
+        thingId: "reminder",
+        name: "Reminder",
+        text: "Drink water.",
+        file: "Notes/plan.md",
+        sessionId: null,
+      },
+    ]);
+    expect(reports).toEqual([{ thingId: "reminder", name: "Reminder", failure: null }]);
+    expect(things().get("reminder").thing.completionDates.length).toBe(1);
+  });
+
+  test("a Thing with a text and a body sends the text, then runs the body in its chat", async () => {
+    evaThing("Mail", "id: mail\ntext: The mail check starts.");
+    answers.set("Mail", { text: "Two new mails." });
+    await runner().tick();
+    expect(ran()).toEqual(["Mail"]);
+    expect(events).toEqual([
+      {
+        kind: "eva_work_fired",
+        thingId: "mail",
+        name: "Mail",
+        text: "The mail check starts.",
+        file: null,
+        sessionId: "session-1",
+      },
+      {
+        kind: "eva_work_answered",
+        thingId: "mail",
+        name: "Mail",
+        sessionId: "session-1",
+        text: "Two new mails.",
+        failure: null,
+      },
+    ]);
+  });
+
+  test("a text or a file that is no text counts as none", async () => {
+    evaThing("Odd", "id: odd\ntext: 5\nfile: [a, b]", "");
+    await runner().tick();
+    expect(reports).toEqual([{ thingId: "odd", name: "Odd", failure: "Its file has no prompt below the header." }]);
+  });
+});
+
+describe("the events of a run (#1417)", () => {
+  test("the fired event comes before the prompt, and a front end can wait for it", async () => {
+    evaThing("Mail", "id: mail");
+    const order: string[] = [];
+    const base = runnerOptions().chats;
+    const withOrder = runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          order.push("send");
+          return base.send(sessionId, prompt);
+        },
+      },
+    });
+    withOrder.subscribe(async (event) => {
+      await Promise.resolve();
+      order.push(event.kind);
+    });
+    await withOrder.tick();
+    expect(order).toEqual(["eva_work_fired", "send", "eva_work_answered"]);
+  });
+
+  test("a quiet run tells nobody, and a failed run always tells", async () => {
+    evaThing("Quiet", "id: quiet\nimportance: critical");
+    evaThing("Broken", "id: broken");
+    answers.set("Quiet", { text: "Nothing new.\n[[quiet]]" });
+    answers.set("Broken", { text: "Half an answer.", failure: "The engine stopped." });
+    await runner().tick();
+    expect(events.map((event) => [event.kind, event.thingId])).toEqual([
+      ["eva_work_fired", "quiet"],
+      ["eva_work_fired", "broken"],
+      ["eva_work_answered", "broken"],
+    ]);
+    expect(events.at(-1)).toMatchObject({ text: "Half an answer.", failure: "The engine stopped." });
+  });
+
+  test("a listener that throws stops no other, and no run", async () => {
+    evaThing("Mail", "id: mail");
+    const work = runner();
+    work.subscribe(() => {
+      throw new Error("Telegram is down.");
+    });
+    const heard: string[] = [];
+    work.subscribe((event) => {
+      heard.push(event.kind);
+    });
+    await work.tick();
+    expect(heard).toEqual(["eva_work_fired", "eva_work_answered"]);
+    expect(reports).toEqual([{ thingId: "mail", name: "Mail", failure: null }]);
+  });
+
+  test("a listener that unsubscribes hears no more", async () => {
+    evaThing("Mail", "id: mail");
+    const work = runner();
+    const heard: string[] = [];
+    const stop = work.subscribe((event) => {
+      heard.push(event.kind);
+    });
+    stop();
+    await work.tick();
+    expect(heard).toEqual([]);
+  });
+});
+
+describe("the completion of a run (#1417)", () => {
+  test("it is the moment the run started, so a long run does not move the next one", async () => {
+    evaThing("Hourly", "id: hourly\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 55\nwaitUnit: minute");
+    const started = now;
+    const base = runnerOptions().chats;
+    await runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          later(20);
+          return base.send(sessionId, prompt);
+        },
+      },
+    }).tick();
+    expect(
+      things()
+        .get("hourly")
+        .thing.completionDates.map((date) => date.microsecondsSinceEpoch / 1000),
+    ).toEqual([started.getTime()]);
+  });
+
+  test("while a Thing runs, the runner says so", async () => {
+    evaThing("Mail", "id: mail");
+    const seen: boolean[] = [];
+    const base = runnerOptions().chats;
+    const work: EvaWorkRunner = runner({
+      chats: {
+        ...base,
+        createChat: (name, model) => {
+          seen.push(work.isRunningThing());
+          return base.createChat(name, model);
+        },
+      },
+    });
+    seen.push(work.isRunningThing());
+    await work.tick();
+    seen.push(work.isRunningThing());
+    expect(seen).toEqual([false, true, false]);
   });
 });

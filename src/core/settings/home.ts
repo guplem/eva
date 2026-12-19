@@ -113,7 +113,6 @@ export interface HomePaths {
   readonly stepDetails: string;
   readonly trust: string;
   readonly cloneOrigins: string;
-  readonly schedulesState: string;
   readonly telegramState: string;
   /** The problems whose notice the person closed, with their level. */
   readonly hiddenProblems: string;
@@ -164,7 +163,6 @@ export function homePaths(root: string): HomePaths {
     stepDetails: join(stateFolder, "step-details"),
     trust: join(stateFolder, "trust.json"),
     cloneOrigins: join(stateFolder, "clone-origins.json"),
-    schedulesState: join(stateFolder, "schedules-state.json"),
     telegramState: join(stateFolder, "telegram.json"),
     hiddenProblems: join(stateFolder, "hidden-problems.json"),
     notificationHistory: join(stateFolder, "notification-history.json"),

@@ -53,11 +53,11 @@ afterEach(() => {
 });
 
 describe("without a vault", () => {
-  test("the schedules answer that no vault is configured", async () => {
+  test("Eva's work, the chat names and the menus answer that no vault is configured", async () => {
     const { bare, bareApi } = startBare();
     try {
-      const response = await fetch(`${bareApi.url}/api/schedules`, { headers: headers() });
-      expect(response.status).toBe(409);
+      const work = await fetch(`${bareApi.url}/api/things?owner=eva`, { headers: headers() });
+      expect(work.status).toBe(409);
       const chatNames = await fetch(`${bareApi.url}/api/chat-names`, { headers: headers() });
       expect(chatNames.status).toBe(409);
       const menu = await fetch(`${bareApi.url}/api/composer-menu`, { headers: headers() });

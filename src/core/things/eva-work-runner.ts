@@ -3,20 +3,93 @@
  * Things. Each round asks the engine for the first Thing of Eva that is ready, runs it, completes it, and asks
  * again until none is ready. A round with nothing to do costs no tokens.
  *
- * A Thing runs as a scheduled prompt does: a fresh chat, named after the Thing, answers the body of its file. The
- * header key `model` picks the model. `[[quiet]]` and `[[done]]` keep their meaning, and `[[done]]` completes the
- * Thing for good. A Thing that fails is not completed and waits for the next round, and the person gets an alert.
+ * A run sends the fixed text of the Thing, then its file, then runs the body as a prompt (#1417). The prompt runs as
+ * a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model` picks the model,
+ * and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and `[[done]]` completes
+ * the Thing for good. A Thing that fails is not completed and waits for the next round, and the person gets an alert.
  *
  * Each round also runs the calendar pass of the person's Things (#1414), on its own and before the work.
  */
 import type { Clock } from "../../shared/clock.ts";
 import { isEvaError } from "../../shared/errors.ts";
-import { modelAliases } from "../../shared/engine-port.ts";
+import { modelAliases, type ModelAlias } from "../../shared/engine-port.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { runAnswerMarkers, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
-import type { ScheduledChatStarter } from "../schedules/scheduler.ts";
+import { ZonedDate } from "./engine/zoned-date.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import type { ThingsService } from "./things-service.ts";
+
+/** The chats of the runs of Eva's work. Each run with a prompt gets a fresh chat. */
+export interface ScheduledChatStarter {
+  /** Without a model, the settings' model for new chats. */
+  createChat(name: string, model: ModelAlias | undefined): string;
+  /**
+   * Resolves when the chat is free again, to the failure reason of its last turn, or null.
+   * A failed turn is no rejection: the session manager turns it into an event.
+   */
+  send(sessionId: string, prompt: string): Promise<string | null>;
+  /**
+   * The whole answer of the chat's run, and whether the person wrote in the chat during it. A
+   * run has a fresh chat, so every turn of the chat belongs to the run.
+   */
+  answerOf(sessionId: string): { readonly text: string; readonly personWrote: boolean };
+  /** The run is over. `deliver` false: a quiet run, so its push goes nowhere and its chat goes. */
+  endRun(sessionId: string, deliver: boolean): void;
+}
+
+/** What the front ends hear of each run of a Thing of Eva (#1417). */
+export type EvaWorkEvent =
+  | {
+      /** A run starts: the Thing has its stored id, and its chat, when it has a prompt. The prompt comes after. */
+      readonly kind: "eva_work_fired";
+      readonly thingId: string;
+      readonly name: string;
+      /** The fixed text to send, or null. */
+      readonly text: string | null;
+      /** The vault file to send, as a path from the vault root, or null. */
+      readonly file: string | null;
+      /** The fresh chat that answers the prompt, or null when the Thing has no prompt. */
+      readonly sessionId: string | null;
+    }
+  | {
+      /**
+       * A run ended with something to tell, or failed (#687). A front end shows the answer now: it held the run's
+       * text back, so a quiet run reaches nobody.
+       */
+      readonly kind: "eva_work_answered";
+      readonly thingId: string;
+      readonly name: string;
+      readonly sessionId: string;
+      /** The answer of the run, with its marker lines: a front end reads them as in any answer. */
+      readonly text: string;
+      /** The reason of a failed run, or null. */
+      readonly failure: string | null;
+    };
+
+/** The header keys that only a Thing of Eva reads (#1417). The engine keeps them as outside data. */
+export interface EvaWorkFields {
+  /** The model of the run, as the file holds it, or null for the default model of new chats. */
+  readonly model: string | null;
+  /** False when the person turned the Thing off. */
+  readonly enabled: boolean;
+  /** The fixed text that a run sends first, or null. */
+  readonly text: string | null;
+  /** The vault file that a run sends, as a path from the vault root, or null. */
+  readonly file: string | null;
+}
+
+/** The keys of Eva's work in [header]. A key that holds no text, such as a number, counts as none. */
+export function evaWorkFields(header: Readonly<Record<string, unknown>>): EvaWorkFields {
+  return {
+    model: textOf(header["model"]),
+    enabled: !isOff(header["enabled"]),
+    text: textOf(header["text"]),
+    file: textOf(header["file"]),
+  };
+}
+
+/** A listener may return a promise: the runner waits for it, so a front end can open a topic first. */
+export type EvaWorkListener = (event: EvaWorkEvent) => unknown;
 
 export interface EvaWorkRunnerOptions {
   /** Eva's own Things: a service with the owner `eva`. */
@@ -25,7 +98,7 @@ export interface EvaWorkRunnerOptions {
   readonly clock: Clock;
   /** Only the hub runs Eva's work; the hub can move while Eva runs. */
   readonly isHub: () => boolean;
-  /** False until #1417: the rounds then run only the calendar pass. */
+  /** False while Eva must not run her work, such as during a vault upgrade: the rounds then run only the calendar pass. */
   readonly enabled: () => boolean;
   /** Read at each tick, so a change of the setting applies at once. */
   readonly intervalMinutes: () => number;
@@ -49,15 +122,43 @@ interface RunResult {
   readonly done: boolean;
 }
 
+/** The steps of one run: the header keys that only a Thing of Eva reads, and the body. */
+interface RunSteps {
+  readonly text: string | null;
+  readonly file: string | null;
+  readonly prompt: string | null;
+  readonly model: ModelAlias | undefined;
+}
+
 export class EvaWorkRunner {
   private readonly options: EvaWorkRunnerOptions;
+  private readonly listeners: Set<EvaWorkListener>;
   private lastRound: number | null;
   private running: boolean;
+  private runningThing: boolean;
 
   constructor(options: EvaWorkRunnerOptions) {
     this.options = options;
+    this.listeners = new Set();
     this.lastRound = null;
     this.running = false;
+    this.runningThing = false;
+  }
+
+  /** Hears each run. Returns the function that stops it. */
+  subscribe(listener: EvaWorkListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * True while a Thing runs. A run has a moment between its new chat and its first message, in which no chat is
+   * busy yet, so an update must ask here too (lesson 92).
+   */
+  isRunningThing(): boolean {
+    return this.runningThing;
   }
 
   /** The core calls it each minute. A round runs at the first tick and then once in each interval. */
@@ -90,22 +191,33 @@ export class EvaWorkRunner {
       // The runner can be turned off, and the hub can move, while a round runs.
       if (!this.options.enabled() || !this.options.isHub()) return;
       let next: ThingEntry | null;
+      let off: boolean;
       try {
         next = this.options.things.nextReady({ avoid: ran });
+        off = next !== null && !evaWorkFields(this.options.things.header(next.path)).enabled;
       } catch (error) {
-        // A vault that Eva cannot read now ends the round. The next round tries again.
+        // A vault that Eva cannot read ends the round. The next round tries again.
         this.options.logger?.log("error", "Eva could not find her next work.", { reason: errorText(error) });
         return;
       }
       if (next === null) return;
       // The path first: a Thing that fails before it gets a real id must still leave the round.
       ran.push(next.path);
-      await this.runAndComplete(next, ran);
+      // A Thing that is off leaves the round too, so the next ready Thing still runs.
+      if (off) continue;
+      this.runningThing = true;
+      try {
+        await this.runAndComplete(next, ran);
+      } finally {
+        this.runningThing = false;
+      }
     }
   }
 
   private async runAndComplete(next: ThingEntry, ran: string[]): Promise<void> {
     const name = next.thing.name ?? next.path;
+    // The moment of the completion: a long run must not move the next one (#1417).
+    const startedAt = ZonedDate.fromMicroseconds(this.options.clock.now().getTime() * 1000, "UTC");
     let entry: ThingEntry;
     try {
       // A real id, so the alert and the round know the Thing also after a rename.
@@ -121,7 +233,7 @@ export class EvaWorkRunner {
       try {
         await this.options.write(() => {
           if (result.done) this.options.things.completeForGood(id);
-          else this.options.things.complete(id);
+          else this.options.things.complete(id, startedAt);
         });
       } catch (error) {
         // A run can delete its own Thing, such as a job that is over. Nothing is left to complete.
@@ -138,36 +250,74 @@ export class EvaWorkRunner {
   }
 
   private async run(name: string, id: string, entry: ThingEntry): Promise<RunResult> {
-    const prompt = entry.thing.description?.trim() ?? "";
-    if (prompt === "") return { failure: "Its file has no prompt below the header.", done: false };
-    let sessionId: string;
+    let steps: RunSteps;
     try {
-      sessionId = this.options.chats.createChat(name, this.modelOf(id));
+      steps = this.stepsOf(id, entry);
     } catch (error) {
       return { failure: errorText(error), done: false };
     }
+    if (steps.prompt === null && steps.text === null && steps.file === null)
+      return { failure: "Its file has no prompt below the header.", done: false };
+    let sessionId: string | null = null;
+    if (steps.prompt !== null) {
+      try {
+        sessionId = this.options.chats.createChat(name, steps.model);
+      } catch (error) {
+        return { failure: errorText(error), done: false };
+      }
+    }
+    // Before the prompt: a front end opens the topic of the Thing first, so the answer has a place to go.
+    await this.emit({ kind: "eva_work_fired", thingId: id, name, text: steps.text, file: steps.file, sessionId });
+    if (sessionId === null || steps.prompt === null) return { failure: null, done: false };
     const failure = await this.options.chats
-      .send(sessionId, `${prompt}\n\n${scheduledRunNote}`)
+      .send(sessionId, `${steps.prompt}\n\n${scheduledRunNote}`)
       .catch((error: unknown) => errorText(error));
+    return await this.endRun(name, id, sessionId, failure);
+  }
+
+  /** The chat of a run is free. A quiet run reaches nobody. A failed run is never quiet and never ends the Thing. */
+  private async endRun(name: string, id: string, sessionId: string, failure: string | null): Promise<RunResult> {
     // The run always ends, also when its chat is gone: a held push and "typing" must not wait for good.
     let deliver = true;
     try {
-      // A failed run is never quiet and never ends the Thing: the person must learn of it.
-      if (failure !== null) return { failure, done: false };
       const answer = this.options.chats.answerOf(sessionId);
+      const answered = { kind: "eva_work_answered", thingId: id, name, sessionId, text: answer.text } as const;
+      if (failure !== null) {
+        await this.emit({ ...answered, failure });
+        return { failure, done: false };
+      }
       const markers = runAnswerMarkers(answer.text);
       // Someone who wrote during the run waits for its answer.
       deliver = answer.personWrote || !markers.silent;
+      if (deliver) await this.emit({ ...answered, failure: null });
       return { failure: null, done: markers.done };
     } finally {
       this.options.chats.endRun(sessionId, deliver);
     }
   }
 
-  /** The model of the header key `model`. Any other value gives the default model of new chats. */
-  private modelOf(id: string): (typeof modelAliases)[number] | undefined {
-    const model = this.options.things.headerData(id, "model");
-    return modelAliases.find((alias) => alias === model);
+  /** The keys `text`, `file` and `model`, and the body. */
+  private stepsOf(id: string, entry: ThingEntry): RunSteps {
+    const prompt = entry.thing.description?.trim() ?? "";
+    const fields = evaWorkFields(this.options.things.header(id));
+    return {
+      text: fields.text,
+      file: fields.file,
+      prompt: prompt === "" ? null : prompt,
+      // Any other value gives the default model of new chats.
+      model: modelAliases.find((alias) => alias === fields.model),
+    };
+  }
+
+  /** Tells every listener, and waits for each one. A listener that throws stops no other. */
+  private async emit(event: EvaWorkEvent): Promise<void> {
+    const results = await Promise.allSettled([...this.listeners].map(async (listener) => await listener(event)));
+    for (const result of results)
+      if (result.status === "rejected")
+        this.options.logger?.log("warn", "A front end did not get a run of Eva's work.", {
+          thingId: event.thingId,
+          reason: errorText(result.reason),
+        });
   }
 
   private report(id: string, name: string, failure: string | null): void {
@@ -181,6 +331,18 @@ export class EvaWorkRunner {
       });
     }
   }
+}
+
+/**
+ * True for a Thing that the person turned off. Only `false` turns it off: in quotes too, so a typing slip never runs
+ * a Thing that the person paused.
+ */
+function isOff(value: unknown): boolean {
+  return value === false || (typeof value === "string" && value.trim().toLowerCase() === "false");
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
 function errorText(error: unknown): string {

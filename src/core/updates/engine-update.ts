@@ -27,7 +27,7 @@ export interface EngineUpdaterOptions {
   readonly executable: string;
   readonly runner: ProcessRunner;
   readonly environment: Readonly<Record<string, string>>;
-  /** True when no chat runs a turn and no schedule fires. */
+  /** True when no chat runs a turn and no Thing of Eva runs. */
   readonly isIdle: () => boolean;
   readonly now: () => Date;
   readonly logger?: Logger;

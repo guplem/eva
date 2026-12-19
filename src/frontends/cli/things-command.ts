@@ -1,7 +1,7 @@
 /**
- * `eva things`: every operation on the person's Things, on the vault of this machine (#1411). It needs no running
- * Eva: `ThingsService` reads the files again on each operation and writes each one atomically, and Eva's vault sync
- * commits the files as it commits any note.
+ * `eva things`: every operation on the person's Things, or with `--eva` on Eva's own work (#1417), on the vault of
+ * this machine (#1411). It needs no running Eva: `ThingsService` reads the files again on each operation and writes
+ * each one atomically, and Eva's vault sync commits the files as it commits any note.
  */
 import { localFormats } from "../../core/settings/format-defaults.ts";
 import type { HomePaths } from "../../core/settings/home.ts";
@@ -35,6 +35,14 @@ import {
   type ThingChanges,
   type ThingsOverview,
 } from "../../core/things/things-service.ts";
+import type { EvaWorkFields } from "../../core/things/eva-work-runner.ts";
+import {
+  evaWorkChanges,
+  evaWorkOf,
+  writeEvaWork,
+  type EvaWorkHeader,
+  type ThingForm,
+} from "../../core/things/thing-requests.ts";
 import { systemClock } from "../../shared/clock.ts";
 import { isEvaError } from "../../shared/errors.ts";
 import { readTextTolerant } from "../../shared/files.ts";
@@ -69,7 +77,8 @@ export async function runThings(host: CliHost, paths: HomePaths, command: Things
   const wrote = { session: false };
   const things = new ThingsService({
     vaultPath: config.vaultPath,
-    owner: "person",
+    // `--eva` works on Eva's own work, in `.eva/Things/` (#1417).
+    owner: command.eva ? "eva" : "person",
     clock: systemClock,
     timeZone: () => zone,
     onChange: (entry) => written.add(entry.path),
@@ -78,7 +87,7 @@ export async function runThings(host: CliHost, paths: HomePaths, command: Things
     },
   });
   try {
-    const output = run(things, command);
+    const output = run(things, command, (path) => written.add(path));
     if (command.json) writeLine(host, JSON.stringify(output.json, null, 2));
     else writeLine(host, output.text.join("\n"));
     return output.exitCode ?? exitCodes.clean;
@@ -104,7 +113,8 @@ function fail(host: CliHost, command: ThingsCommand, code: string, message: stri
   return exitCode;
 }
 
-function run(things: ThingsService, command: ThingsCommand): Output {
+/** [wrote] hears each path of a write that the service does not report, such as a field of Eva's work. */
+function run(things: ThingsService, command: ThingsCommand, wrote: (path: string) => void): Output {
   const option = (name: string): string | undefined => command.options.get(name)?.at(-1);
   const many = (name: string): readonly string[] => command.options.get(name) ?? [];
   const word = command.words[0] ?? "";
@@ -126,8 +136,9 @@ function run(things: ThingsService, command: ThingsCommand): Output {
         .filter((view) => matchesState(view, (state as ThingStateFilter | undefined) ?? null))
         // Lists hide a finished Thing by default (#1410), as `ThingsService.list` does.
         .filter((view) => state !== undefined || view.completion !== "fullyFinished");
+      const evaWork = (view: ThingView): Json => ({ ...view, evaWork: evaWorkOf(things, view.path) });
       return {
-        json: { things: views, broken: list.broken },
+        json: { things: things.owner === "eva" ? views.map(evaWork) : views, broken: list.broken },
         text: [
           ...(views.length === 0 ? ["No Thing matches."] : views.map(thingLine)),
           ...list.broken.map((broken) => `⚠ ${broken.path}: ${broken.reason}`),
@@ -169,14 +180,18 @@ function run(things: ThingsService, command: ThingsCommand): Output {
       if (name === undefined) throw new UsageProblem("A new Thing needs --name.");
       const folder = option("folder");
       const fields = thingChanges(things, command, null, zone());
+      const header = evaWorkOptions(things, command);
       const created = things.create({ name, fields, ...(folder === undefined ? {} : { folder }) });
-      return thingOutput(things, created);
+      return thingOutput(things, withEvaWork(things, created.path, header, wrote));
     }
     case "edit": {
+      const header = evaWorkOptions(things, command);
       const entry = things.get(word);
       const changes = thingChanges(things, command, entry.thing, zone());
-      if (Object.keys(changes).length === 0) throw new UsageProblem("Name at least one field to change.");
-      return thingOutput(things, things.edit(word, changes));
+      if (Object.keys(changes).length === 0 && Object.keys(header).length === 0)
+        throw new UsageProblem("Name at least one field to change.");
+      const edited = Object.keys(changes).length === 0 ? entry : things.edit(word, changes);
+      return thingOutput(things, withEvaWork(things, edited.path, header, wrote));
     }
     case "move": {
       const to = option("to");
@@ -354,6 +369,55 @@ function importance(text: string, what: string): number {
 const newThing = new Thing({ groupId: "" });
 
 const clearable = ["description", "start", "finish", "schedule", "needs", "dependencies"] as const;
+/** The fields of Eva's work that `--clear` takes, with `--eva` only (#1417). */
+const evaWorkClearable = ["model", "text", "file"] as const;
+const evaWorkOptionNames = ["model", "enabled", "text", "file"] as const;
+
+/** The header keys of Eva's work that the options set, checked before any write. */
+function evaWorkOptions(things: ThingsService, command: ThingsCommand): EvaWorkHeader {
+  const option = (name: string): string | undefined => command.options.get(name)?.at(-1);
+  const cleared = clearedFields(command).filter((field) => (evaWorkClearable as readonly string[]).includes(field));
+  const named = [...evaWorkOptionNames.filter((name) => option(name) !== undefined), ...cleared];
+  if (named.length === 0) return {};
+  if (!command.eva)
+    throw new UsageProblem(
+      `${named.map((name) => `--${name}`).join(", ")}: these work only on Eva's work, with --eva.`,
+    );
+  const enabled = option("enabled");
+  if (enabled !== undefined && enabled !== "true" && enabled !== "false")
+    throw new UsageProblem("--enabled takes true or false.");
+  const form: ThingForm = {
+    ...(option("model") === undefined ? {} : { model: option("model") }),
+    ...(enabled === undefined ? {} : { enabled: enabled === "true" }),
+    ...(option("text") === undefined ? {} : { text: option("text") }),
+    ...(option("file") === undefined ? {} : { file: option("file") }),
+    ...Object.fromEntries(cleared.map((field) => [field, null])),
+  };
+  try {
+    return evaWorkChanges(things, form);
+  } catch (error) {
+    if (isEvaError(error, "thing_invalid")) throw new UsageProblem(error.message);
+    throw error;
+  }
+}
+
+/** Writes the header keys of Eva's work, and answers the Thing as it is now. */
+function withEvaWork(
+  things: ThingsService,
+  path: string,
+  header: EvaWorkHeader,
+  wrote: (path: string) => void,
+): ThingEntry {
+  if (Object.keys(header).length === 0) return things.get(path);
+  const entry = writeEvaWork(things, path, header);
+  wrote(entry.path);
+  return entry;
+}
+
+/** Each field that `--clear` names. */
+function clearedFields(command: ThingsCommand): string[] {
+  return (command.options.get("clear") ?? []).flatMap((value) => value.split(",").map((part) => part.trim()));
+}
 
 /** The changes that the options of [command] ask for. [current] is the Thing before them, or null for a new one. */
 function thingChanges(
@@ -394,10 +458,11 @@ function thingChanges(
       throw new UsageProblem((error as Error).message);
     }
   }
-  const cleared = many("clear").flatMap((value) => value.split(",").map((part) => part.trim()));
+  const cleared = clearedFields(command);
+  const known: readonly string[] = [...clearable, ...(command.eva ? evaWorkClearable : [])];
   for (const field of cleared)
-    if (!(clearable as readonly string[]).includes(field))
-      throw new UsageProblem(`--clear takes: ${clearable.join(", ")}.`);
+    if (!known.includes(field) && !(evaWorkClearable as readonly string[]).includes(field))
+      throw new UsageProblem(`--clear takes: ${known.join(", ")}.`);
   if (cleared.includes("description")) changes["description"] = null;
   if (cleared.includes("start")) changes["startDate"] = null;
   if (cleared.includes("finish")) changes["finishDate"] = null;
@@ -540,7 +605,19 @@ function thingOutput(things: ThingsService, entry: ThingEntry): Output {
   const overview = things.overview();
   const fresh = overview.entries.find((other) => other.path === entry.path) ?? entry;
   const view = viewThing(overview, fresh);
-  return { json: { thing: view }, text: thingText(view) };
+  const evaWork = evaWorkOf(things, fresh.path);
+  if (evaWork === null) return { json: { thing: view }, text: thingText(view) };
+  return { json: { thing: { ...view, evaWork } }, text: [...thingText(view), ...evaWorkText(evaWork)] };
+}
+
+/** The fields of Eva's work, as lines after the other fields. */
+function evaWorkText(evaWork: EvaWorkFields): string[] {
+  return [
+    `enabled: ${evaWork.enabled ? "yes" : "no"}`,
+    ...(evaWork.model === null ? [] : [`model: ${evaWork.model}`]),
+    ...(evaWork.text === null ? [] : [`text: ${evaWork.text}`]),
+    ...(evaWork.file === null ? [] : [`sends file: ${evaWork.file}`]),
+  ];
 }
 
 function activeOutput(things: ThingsService, active: ThingEntry | null): Output {

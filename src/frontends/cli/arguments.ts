@@ -95,7 +95,7 @@ Commands:
   update [version]  Install what the update policy allows, or a newer version, then restart Eva
       --check                            only look for a newer version
   sync              Bring the vault's remote changes in, then save and push this machine's changes
-  hub               Make this machine the hub, which runs Telegram and the schedules
+  hub               Make this machine the hub, which runs Telegram and Eva's work
   link              Show the address that opens Eva on your phone and other computers
   open              Open Eva in this computer's browser, logged in, with no token or code
   vault-upgrade start   Back up the vault, pause the sync and open the branch of a vault structure upgrade

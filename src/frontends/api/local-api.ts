@@ -14,6 +14,7 @@ import { menuTextLength } from "../../core/composer-menu/composer-menu.ts";
 import { defaultChatNameRules } from "../../core/sessions/chat-namer.ts";
 import { installableTools, type Eva } from "../../core/eva.ts";
 import { thingsReportLimit } from "../../core/things/things-changed.ts";
+import { ownerFolders } from "../../core/things/thing-scan.ts";
 import type { VaultDownload } from "../../core/files/file-download.ts";
 import { textOf } from "../../core/files/file-browser.ts";
 import { pageSecretNames } from "../../core/settings/live-settings.ts";
@@ -215,18 +216,28 @@ const thingFormSchema = z.strictObject({
     )
     .max(500)
     .optional(),
+  // The fields of Eva's work (#1417): only a Thing of Eva takes them.
+  model: z.string().max(50).nullable().optional(),
+  enabled: z.boolean().optional(),
+  text: z.string().max(100_000).nullable().optional(),
+  file: z.string().max(2_000).nullable().optional(),
 });
 const thingTarget = { reference: z.string().min(1), version: z.string().optional() };
+/** Whose Things: the person's, or Eva's own work in `.eva/Things/` (#1417). */
+const thingsOwnerSchema = z.enum(["person", "eva"]);
+const thingOwner = { owner: thingsOwnerSchema.optional() };
 const thingChangeSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create"),
+    ...thingOwner,
     name: z.string().min(1).max(500),
-    folder: z.string().min(1),
+    // Default: the folder of the owner. Eva's work always has one.
+    folder: z.string().min(1).optional(),
     form: thingFormSchema,
   }),
-  z.strictObject({ action: z.enum(["edit", "reject"]), ...thingTarget, form: thingFormSchema }),
-  z.strictObject({ action: z.enum(["complete", "delete", "restore"]), ...thingTarget }),
-  z.strictObject({ action: z.literal("uncomplete"), ...thingTarget, at: z.string().min(1) }),
+  z.strictObject({ action: z.enum(["edit", "reject"]), ...thingOwner, ...thingTarget, form: thingFormSchema }),
+  z.strictObject({ action: z.enum(["complete", "delete", "restore"]), ...thingOwner, ...thingTarget }),
+  z.strictObject({ action: z.literal("uncomplete"), ...thingOwner, ...thingTarget, at: z.string().min(1) }),
 ]);
 const sessionSettingsSchema = z.strictObject({
   avoidedFolders: z.array(z.string().max(1_000)).max(500).optional(),
@@ -396,8 +407,6 @@ const piLoginStartSchema = z.object({ provider: z.string().min(1).max(100), meth
 // An empty answer is valid: pi asks, for example, for an optional enterprise address.
 const piLoginAnswerSchema = z.object({ text: z.string().max(10_000) });
 const conflictPickSchema = z.object({ path: z.string().min(1), choice: z.enum(["mine", "theirs", "both"]) });
-/** The schedule rules live in the core; the API only needs an object. */
-const scheduleEntrySchema = z.record(z.string(), z.unknown());
 /** The rules go to a model with each first turn, so they stay short. */
 const chatNameRulesSchema = z.object({ rules: z.string().max(4_000) });
 /** Eva sends the rules with every Assistant turn, so a huge text would make each turn slow and costly. */
@@ -471,11 +480,6 @@ const pushInViewSchema = z.object({
     .optional()
     .transform((chats) => chats ?? null),
 });
-/** A PATCH turns a schedule off or on, or edits the fields that the schedule form shows. */
-const scheduleChangeSchema = z.union([
-  z.strictObject({ enabled: z.boolean() }),
-  z.strictObject({ fields: scheduleEntrySchema }),
-]);
 const logsQuerySchema = z.object({
   level: z.enum(["warn", "error"]).default("warn"),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -1514,14 +1518,17 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     return json({ label });
   }
   if (method === "GET" && url.pathname === "/api/things") {
-    const folder = url.searchParams.get("folder");
+    const owner = thingsOwnerSchema.parse(url.searchParams.get("owner") ?? "person");
+    // Eva's work lives in one folder, so a list of it names none.
+    const folder = url.searchParams.get("folder") ?? (owner === "eva" ? ownerFolders.eva : null);
     if (folder === null || folder === "") return json({ error: "Name the folder." }, 400);
-    return json(eva.thingList(folder, url.searchParams.get("finished") === "true"));
+    return json(eva.thingList(folder, url.searchParams.get("finished") === "true", owner));
   }
   if (method === "GET" && url.pathname === "/api/things/thing") {
+    const owner = thingsOwnerSchema.parse(url.searchParams.get("owner") ?? "person");
     const reference = url.searchParams.get("ref");
     if (reference === null || reference === "") return json({ error: "Name the Thing." }, 400);
-    return json(eva.thingDetails(reference));
+    return json(eva.thingDetails(reference, owner));
   }
   if (method === "POST" && url.pathname === "/api/things/change")
     return json(await eva.changeThing(thingChangeSchema.parse(await request.json())));
@@ -1695,7 +1702,6 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     return facts === null ? json({ error: "No vault is configured." }, 409) : json(facts);
   }
   if (url.pathname === "/api/template-parts") return templatePartsRoute(request, method, eva);
-  if (parts[0] === "api" && parts[1] === "schedules") return schedulesRoute(request, method, parts[2], eva);
   if (
     method === "POST" &&
     parts[0] === "api" &&
@@ -1845,37 +1851,6 @@ async function templatePartsRoute(request: Request, method: string, eva: Eva): P
   return json({ parts: eva.chooseTemplateVersion(path, choice), canChoose: true });
 }
 
-/** The schedules of `.eva/schedules.json`: list, add or replace, edit, turn off or on, remove. */
-async function schedulesRoute(
-  request: Request,
-  method: string,
-  scheduleId: string | undefined,
-  eva: Eva,
-): Promise<Response> {
-  const schedules = eva.schedules;
-  if (schedules === null) return json({ error: "No vault is configured." }, 409);
-  if (method === "GET" && scheduleId === undefined) return json(schedules.list());
-  if (method === "POST" && scheduleId === undefined) {
-    return json(schedules.save(scheduleEntrySchema.parse(await request.json())), 201);
-  }
-  if (method === "PATCH" && scheduleId !== undefined) {
-    const change = scheduleChangeSchema.parse(await request.json());
-    if ("fields" in change) {
-      const edited = schedules.edit(decodeURIComponent(scheduleId), change.fields);
-      return edited === null ? json({ error: "No such schedule." }, 404) : json(edited);
-    }
-    return schedules.setEnabled(decodeURIComponent(scheduleId), change.enabled)
-      ? new Response(null, { status: 204 })
-      : json({ error: "No such schedule." }, 404);
-  }
-  if (method === "DELETE" && scheduleId !== undefined) {
-    return schedules.remove(decodeURIComponent(scheduleId))
-      ? new Response(null, { status: 204 })
-      : json({ error: "No such schedule." }, 404);
-  }
-  return json({ error: "Not found." }, 404);
-}
-
 /** The routes that carry the id of a pending device login, which lets a browser in. */
 const deviceLoginIdPrefixes = ["/api/login/device/", "/api/devices/requests/"] as const;
 
@@ -1912,7 +1887,6 @@ function errorResponse(error: unknown, request: Request, options: LocalApiOption
     return json(body, 404);
   if (
     isEvaError(error, "config_invalid") ||
-    isEvaError(error, "schedule_invalid") ||
     isEvaError(error, "project_invalid") ||
     isEvaError(error, "title_invalid") ||
     isEvaError(error, "menu_item_invalid") ||

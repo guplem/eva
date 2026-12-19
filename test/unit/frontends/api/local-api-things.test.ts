@@ -78,6 +78,58 @@ describe("Things routes (#1412)", () => {
   });
 });
 
+describe("the routes of Eva's work (#1417)", () => {
+  interface EvaDetails {
+    thing: { name: string; path: string; evaWork: unknown };
+    version: string;
+  }
+
+  test("owner=eva creates, lists, shows and edits a Thing of Eva in .eva/Things", async () => {
+    const created = await json<EvaDetails>(
+      await change({
+        action: "create",
+        owner: "eva",
+        name: "Mail",
+        form: { description: "Check the mail.", model: "haiku", text: "Hello." },
+      }),
+    );
+    expect(created.thing).toMatchObject({
+      name: "Mail",
+      path: ".eva/Things/Mail.thing.md",
+      evaWork: { model: "haiku", enabled: true, text: "Hello.", file: null },
+    });
+
+    const list = await json<{ things: { name: string; evaWork: unknown }[] }>(await call("/api/things?owner=eva"));
+    expect(list.things.map((thing) => [thing.name, thing.evaWork])).toEqual([["Mail", created.thing.evaWork]]);
+    // The person's list never shows Eva's work.
+    expect((await call("/api/things?folder=.eva/Things")).status).toBe(400);
+
+    const shown = await json<EvaDetails>(
+      await call(`/api/things/thing?owner=eva&ref=${encodeURIComponent(created.thing.path)}`),
+    );
+    expect(shown.version).toBe(created.version);
+    const off = await json<EvaDetails>(
+      await change({
+        action: "edit",
+        owner: "eva",
+        reference: created.thing.path,
+        version: shown.version,
+        form: { enabled: false },
+      }),
+    );
+    expect(off.thing.evaWork).toMatchObject({ enabled: false });
+  });
+
+  test("the person's Things take no field of Eva's work, and an unknown owner is refused", async () => {
+    await change({ action: "create", name: "Paint", folder, form: {} });
+    const wrong = await change({ action: "edit", reference: `${folder}/Paint.thing.md`, form: { model: "haiku" } });
+    expect(wrong.status).toBe(400);
+    expect(await json(wrong)).toMatchObject({ code: "thing_invalid" });
+    expect((await call("/api/things?owner=robot")).status).toBe(400);
+    expect((await change({ action: "delete", owner: "robot", reference: "x" })).status).toBe(400);
+  });
+});
+
 interface Card {
   running: boolean;
   active: { name: string; path: string } | null;

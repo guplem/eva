@@ -713,13 +713,13 @@ describe("PiEngine", () => {
     expect(outward.runs[0]?.sent[1]).toMatchObject({ type: "extension_ui_response", confirmed: false });
   });
 
-  test("Assistant mode asks the person before a command that changes the schedules (issue #440)", async () => {
+  test("Assistant mode asks the person before a command that changes Eva's work (issue #440, #1417)", async () => {
     const asked: ApprovalRequest[] = [];
     const ask = (approval: ApprovalRequest): Promise<ApprovalAnswer> => {
       asked.push(approval);
       return Promise.resolve("deny");
     };
-    const command = "echo '{}' > .eva/schedules.json";
+    const command = "eva things edit mail --eva --enabled false";
     const fake = new FakePi([
       { records: withCommand(loadPiFixture("approval-denied"), "rm -rf ./scratch-dir", command) },
     ]);

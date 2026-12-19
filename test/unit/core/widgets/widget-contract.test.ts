@@ -56,11 +56,11 @@ describe("checkManifest", () => {
   });
 
   test("refuses a contract that Eva does not know, and asks for an update", () => {
-    const result = checkManifest(JSON.stringify({ ...manifest, contract: 7 }));
+    const result = checkManifest(JSON.stringify({ ...manifest, contract: 8 }));
     expect(result.manifest).toBeNull();
-    expect(result.problems).toEqual(["This widget follows contract 7. Update Eva to use this widget."]);
+    expect(result.problems).toEqual(["This widget follows contract 8. Update Eva to use this widget."]);
     expect(result.newerContract).toBe(true);
-    expect(checkWidget(() => JSON.stringify({ ...manifest, contract: 7 })).newerContract).toBe(true);
+    expect(checkWidget(() => JSON.stringify({ ...manifest, contract: 8 })).newerContract).toBe(true);
   });
 
   test("accepts contract 2, with its sizes and its inputs of Eva's data", () => {
@@ -222,6 +222,28 @@ describe("checkManifest", () => {
     expect(fails({ ...taskApp, default: "x" })).toBe(true);
     expect(fails({ ...taskApp, schema: "schemas/tasks.json" })).toBe(true);
     expect(fails(taskApp, 5)).toBe(true);
+  });
+
+  test("contract 7 drops the task app input and keeps the rules of contract 5 (#1420)", async () => {
+    const taskApp = {
+      id: "taskApp",
+      type: "eva-task-app",
+      label: "Task app",
+      description: "The tasks of your task app.",
+      why: "The widget shows your tasks.",
+      required: false,
+    };
+    expect(checkManifest(JSON.stringify({ ...manifest, contract: 7 })).problems).toEqual([]);
+    expect(checkManifest(JSON.stringify({ ...manifest, contract: 7, inputs: [taskApp] })).problems).not.toEqual([]);
+    const rules = async (contract: number): Promise<unknown> => {
+      const text = await Bun.file(
+        join(import.meta.dir, `../../../../docs/widgets/manifest-v${String(contract)}.json`),
+      ).text();
+      const { $id: _id, title: _title, properties, ...rest } = JSON.parse(text) as Record<string, unknown>;
+      const { contract: _contract, ...others } = properties as Record<string, unknown>;
+      return { ...rest, properties: others };
+    };
+    expect(await rules(7)).toEqual(await rules(5));
   });
 
   test("keeps the rules of the Google Tasks input, and keeps it out of contract 3", () => {
@@ -435,5 +457,6 @@ describe("the meta-schemas", () => {
     expect(await rules(4)).toEqual(await rules(1));
     expect(await rules(5)).toEqual(await rules(1));
     expect(await rules(6)).toEqual(await rules(1));
+    expect(await rules(7)).toEqual(await rules(1));
   });
 });

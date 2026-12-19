@@ -7,6 +7,7 @@ import { EvaError, isEvaError } from "../../shared/errors.ts";
 import { modelAliases } from "../../shared/engine-port.ts";
 import { scratchFolderOf } from "../files/scratch-folders.ts";
 import { evaWorkFields, type EvaWorkFields } from "./eva-work-runner.ts";
+import { standardPromptOf } from "./standard-prompts.ts";
 import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
 import { Dependency, Thing } from "./engine/thing.ts";
 import type { Need } from "./needs-file.ts";
@@ -184,7 +185,7 @@ export function cardOf(overview: ThingsOverview, path: string, evaWork: EvaWorkF
   return {
     ...view,
     unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
-    evaWork,
+    evaWork: shownEvaWork(evaWork),
   };
 }
 
@@ -439,4 +440,14 @@ export function writeEvaWork(things: ThingsService, path: string, header: Readon
   let entry = things.get(path);
   for (const [key, value] of Object.entries(header)) entry = things.setHeaderData(entry.path, key, value);
   return entry;
+}
+
+/**
+ * The fields of Eva's work as a page shows them. The runner runs only the body for a `standard` name that it does not
+ * know, so the page names a standard prompt only when this Eva has it.
+ */
+function shownEvaWork(evaWork: EvaWorkFields | null): EvaWorkFields | null {
+  const standard = evaWork?.standard ?? null;
+  if (evaWork === null || standard === null || standardPromptOf(standard) !== null) return evaWork;
+  return { ...evaWork, standard: null };
 }

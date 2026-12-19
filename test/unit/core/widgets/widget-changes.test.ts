@@ -175,7 +175,7 @@ describe("grantChange", () => {
     };
     const reading = manifest({ contract: 6, inputs: [habits, taskApp] });
     const change = grantChange(approved, reading, values, none, none);
-    expect(change.added).toEqual(["Read your task app."]);
+    expect(change.added).toEqual(["Read your old task app, which Eva no longer has."]);
     expect(change.grant).toMatchObject({ taskApp: true });
     expect(grantChange(change.grant, reading, values, none, none).added).toEqual([]);
     expect(grantChange(approved, manifest(), values, none, none).grant.taskApp).toBe(false);

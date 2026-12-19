@@ -17,7 +17,6 @@ summary: A web app that plans the meals of the week. # one line
 repos:
   - https://github.com/example/example-app
 result: https://example.com/meal-planner # optional: where to use the result
-task-app-list: https://example.com/lists/example-app # optional: the project's list in the task app
 ---
 ```
 
@@ -26,10 +25,9 @@ task-app-list: https://example.com/lists/example-app # optional: the project's l
 - **`in-use: true`** says that the person uses the project now, whatever its status: a tool that they still build and use every day, or a finished one. Leave the key out when the person does not use the project.
 - **`closed`** is the day the work ended. Set it in the same change that sets `status: closed`. Ask the person whether the work ended today or on another day. Remove it when the work starts again.
 - **`objective`** says in one line when the project is done. Leave it out for a project that never ends. When the objective is reached, propose to close the project, and ask whether the person keeps using it.
-- **`deadline`** has the shape and meaning of the `deadline` of `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. Leave it out when nothing is lost by waiting. It gets a dated reminder, as the rule "A thing to do with a due day" of the root `AGENTS.md` says.
+- **`deadline`** has the shape and meaning of the `deadline` of `Life/Cases/AGENTS.md`: a date that someone else set, where missing it costs something. Leave it out when nothing is lost by waiting. It gets a Thing with the deadline date as its finish, as _Things to do_ of the root `AGENTS.md` says.
 - **`repos`** lists the address of each repository that `git clone` accepts, such as `https://github.com/example/example-app`. Never list a link to a folder or a branch, such as `.../tree/main/web`: Eva cannot clone it. When the code is one folder of a shared repository, list the repository, and name the folder in the text.
 - **`result`** is the one address where the person uses the result: a website, a download or a page in an app store. Leave it out when the result has no address. Put other addresses in the _Links_ section.
-- **`task-app-list`** is the web link to the project's own list in the task app. Leave it out when the project has none.
 
 **The text under the front matter** starts with a paragraph that describes the project. Two sections can follow it, each only when it has content:
 
@@ -44,6 +42,6 @@ task-app-list: https://example.com/lists/example-app # optional: the project's l
 
 **Beside `AGENTS.md`:** the project's notes, loose. Create a subfolder, such as `Meetings/`, only when many notes of one kind exist. `repos/` holds the clones of its repositories. Git ignores them. Never edit a clone as part of note work.
 
-**Things still to do for a project,** such as a task, a habit, a reminder or an idea, go to its list in the task app when `task-app-list` names one. Otherwise, they go where the root `AGENTS.md` sends them. A reminder on a given day always goes to the reminder app. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
+**Things still to do for a project,** such as a task, a habit, a reminder or an idea, are Things in the project folder. The work on a repository's code goes where that repository's own `AGENTS.md` says, such as its GitHub issues.
 
 **Closing:** set `status: closed` and `closed`. Never move or rename the folder.

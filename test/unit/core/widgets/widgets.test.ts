@@ -14,7 +14,6 @@ import { Widgets, type WidgetsOptions } from "../../../../src/core/widgets/widge
 import { EvaError, isEvaError } from "../../../../src/shared/errors.ts";
 import { noCalendar, type CalendarSource } from "../../../../src/core/google/google-calendar.ts";
 import type { TasksSource } from "../../../../src/core/google/google-tasks.ts";
-import type { TaskAppSource } from "../../../../src/core/widgets/widget-task-app.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { createGitSandbox, gitEnvironment, gitHookTimeoutMs, type GitSandbox } from "../../../support/git-sandbox.ts";
 
@@ -892,12 +891,7 @@ describe("the widget routes", () => {
     expect(text((await widgets.serve(token, "eva/google-tasks/tasks.json", "GET", null, query))?.body)).toBe("null");
   });
 
-  test("a widget with the task app input reads what the owner's command printed (#1144)", async () => {
-    let read: Awaited<ReturnType<TaskAppSource["read"]>> = {
-      kind: "data",
-      value: { tasks: [{ title: "Call the plumber" }] },
-    };
-    widgets = new Widgets({ ...options, taskApp: { read: () => Promise.resolve(read) } });
+  test("a widget with the task app input gets null, and no write, since Things inside Eva replaced the task app (#1420)", async () => {
     const taskApp = {
       id: "taskApp",
       type: "eva-task-app",
@@ -908,28 +902,8 @@ describe("the widget routes", () => {
     };
     commit({ "eva-widget.json": JSON.stringify({ ...manifest, contract: 6, inputs: [...manifest.inputs, taskApp] }) });
     const token = await approveHabits();
-    expect(text((await widgets.serve(token, "eva/task-app.json", "GET", null))?.body)).toBe(
-      '{"tasks":[{"title":"Call the plumber"}]}',
-    );
-    read = { kind: "failed" };
-    expect((await widgets.serve(token, "eva/task-app.json", "GET", null))?.status).toBe(502);
-    read = { kind: "none" };
     expect(text((await widgets.serve(token, "eva/task-app.json", "GET", null))?.body)).toBe("null");
     expect((await widgets.serve(token, "eva/task-app.json", "PUT", new Uint8Array()))?.status).toBe(405);
-  });
-
-  test("a widget with the task app input gets null when this Eva has no task app", async () => {
-    const taskApp = {
-      id: "taskApp",
-      type: "eva-task-app",
-      label: "Task app",
-      description: "The tasks of your task app.",
-      why: "The widget shows your tasks.",
-      required: false,
-    };
-    commit({ "eva-widget.json": JSON.stringify({ ...manifest, contract: 6, inputs: [...manifest.inputs, taskApp] }) });
-    const token = await approveHabits();
-    expect(text((await widgets.serve(token, "eva/task-app.json", "GET", null))?.body)).toBe("null");
   });
 
   test("a widget with no calendar, tasks or cases input gets nothing at their paths", async () => {
@@ -1136,7 +1110,7 @@ describe("the updates", () => {
     commit({ "eva-widget.json": JSON.stringify({ ...manifest, inputs: [...manifest.inputs, extra] }) });
     await widgets.checkUpdates(true);
     expect(widgets.list()[0]?.update).toMatchObject({ permissions: [], reasons: ["Daily goal needs a value."] });
-    commit({ "eva-widget.json": JSON.stringify({ ...manifest, contract: 7 }) });
+    commit({ "eva-widget.json": JSON.stringify({ ...manifest, contract: 8 }) });
     await widgets.checkUpdates(true);
     expect(widgets.list()[0]?.update?.reasons.join(" ")).toContain("Update Eva");
   });

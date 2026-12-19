@@ -104,7 +104,7 @@ export function grantChange(
   else if (grant.googleTasks !== null && oldTasks === null)
     added.push(grant.googleTasks === "write" ? "Read and change your Google Tasks." : "Read your Google Tasks.");
   if (grant.cases && approved?.cases !== true) added.push("Read your open cases.");
-  if (grant.taskApp && approved?.taskApp !== true) added.push("Read your task app.");
+  if (grant.taskApp && approved?.taskApp !== true) added.push("Read your old task app, which Eva no longer has.");
   for (const ask of grant.asks) if (!(approved?.asks ?? []).includes(ask)) added.push(askLines[ask]);
   for (const host of grant.hosts) if (!(approved?.hosts ?? []).includes(host)) added.push(`Send requests to ${host}.`);
   if (grant.prompt !== null && grant.prompt !== (approved?.prompt ?? null))

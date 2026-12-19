@@ -137,9 +137,9 @@ export const outwardActionWords: Readonly<Record<OutwardActionCategory, { title:
 export const outwardLevelChangeWords =
   "A change to these levels in the vault settings file, by a shell command or a file tool";
 
-/** The other fixed question: a change to the file that sets the task app command (#1144). */
+/** The other fixed question: a change to the file that holds the machine and security settings (#1144). */
 export const instanceConfigChangeWords =
-  "A change to the config.json of this Eva, which sets the task app command, by a shell command or a file tool";
+  "A change to the config.json of this Eva, which holds its machine and security settings, by a shell command or a file tool";
 
 /**
  * The categories of one tool call, in the order of `outwardActionCategories`. A schedule with a
@@ -178,9 +178,9 @@ export function changesActionLevels(toolName: string, input: Readonly<Record<str
 
 /**
  * True when a call changes the `config.json` of the instance (#1144): a file tool that writes it, or
- * a shell command that names it with the folder of the instance. That file sets the task app
- * command, which runs with Eva's rights on its own, every minute. So a hidden instruction must not
- * set it without the person. `homeFolder` is the instance's `EVA_HOME`. Null: no such check.
+ * a shell command that names it with the folder of the instance. That file holds the
+ * security settings, such as who reaches Eva remotely. So a hidden instruction must not change it
+ * without the person. `homeFolder` is the instance's `EVA_HOME`. Null: no such check.
  */
 export function changesInstanceConfig(
   toolName: string,

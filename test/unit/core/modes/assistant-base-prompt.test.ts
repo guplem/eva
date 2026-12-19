@@ -124,7 +124,8 @@ describe("assistantBasePrompt", () => {
 
   test("names a vault folder only when Eva's code reads it there, and leaves each other folder to AGENTS.md (#851)", () => {
     // The places that Eva's code reads at a fixed path. A new one shows up here by itself.
-    const fixed = new Set<string>(["Projects", ".eva"]);
+    // Life/Things is the default folder of the Things (#1410).
+    const fixed = new Set<string>(["Projects", ".eva", "Life/Things"]);
     // The person can move these (#1182): Eva's prompt names them in a block that she builds from the setting.
     const movable = new Set<string>([aboutMeFile, ...Object.values(lifeKindPlaces).map((place) => place.folder)]);
     // Every other folder of a new vault belongs to the vault's map, which the person can change.

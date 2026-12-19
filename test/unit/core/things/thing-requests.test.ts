@@ -441,6 +441,16 @@ describe("the Things of Eva (#1417)", () => {
     });
   });
 
+  test("a card names a standard prompt only when this Eva knows it, as the runner does (#1420)", () => {
+    const things = evaService();
+    const { path } = applyThingChange(things, { action: "create", name: "Briefing", form: {} }, keep);
+    things.setHeaderData(path, "standard", "morning-briefing");
+    expect(thingDetails(things, path).thing.evaWork?.standard).toBe("morning-briefing");
+    // A typo or a name of a newer Eva runs only the body, so the page must not say that a standard prompt runs.
+    things.setHeaderData(path, "standard", "no-such-prompt");
+    expect(thingDetails(things, path).thing.evaWork?.standard).toBeNull();
+  });
+
   test("a change of a field of Eva's work changes the version", () => {
     const things = evaService();
     const { path } = applyThingChange(things, { action: "create", name: "Mail", form: { description: "Go." } }, keep);

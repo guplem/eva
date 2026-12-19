@@ -11,7 +11,8 @@ The vault has three parts: the person's life, what they build, and what they kno
 | Folder | What goes here | Not here |
 | --- | --- | --- |
 | `Life/About me.md` | The basics only: name, birthday, their own phone and email, region, home address, current jobs and studies, languages. | Anything else about them → the folders below. |
-| `Life/Cases/` | Matters the person deals with. A case has a goal and steps, and it closes when the goal is reached or dropped. A claim, a refund, a fine, this year's tax return, a trip, a party, a move, a surgery, a job application, buying a home or a car, a short paid job, a gift. | One reminder with a date and nothing else to keep → the reminder app. Something that already happened and needs no follow-up → one dated line in the note of what it was about. |
+| `Life/Cases/` | Matters the person deals with. A case has a goal and steps, and it closes when the goal is reached or dropped. A claim, a refund, a fine, this year's tax return, a trip, a party, a move, a surgery, a job application, buying a home or a car, a short paid job, a gift. | One thing to do with nothing else to keep → a Thing in `Life/Things/`. Something that already happened and needs no follow-up → one dated line in the note of what it was about. |
+| `Life/Things/` | The things to do that belong to no case and no project: a task, a habit, a reminder, an idea, or something to watch, read or try some day. Each is a Thing (_Things to do_). | A thing to do for a case or a project → a Thing in its folder. |
 | `Life/Inventory/` | Everything the person has or uses, even when someone else owns it: a car, a home, a phone, a passport, a licence, a subscription, a membership, the phone line, an account, a card, an investment, a loan, an insurance. Each thing's contracts go in its folder, such as the car insurance or the rent. | A thing of someone else that the person does not use → a line in its owner's `Person.md`. |
 | `Life/People/` | One folder for each person who matters: who they are to the person, tastes, allergies, gift ideas, history, agreements. | Their phone, email and birthday → the contacts app. A day spent together → `Life/Diary/`. |
 | `Life/Providers/` | The businesses and self-employed people that serve the person: the car workshop, the plumber, the dentist's clinic, the hair salon, the tax adviser. How to book, who to ask for, prices paid, how it went. | A place to visit some day → the maps app. A company that the person deals with only through a contract, such as the bank or a streaming service → the `provider` key of its item. An employer → `Life/Periods/`. |
@@ -52,8 +53,6 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | What it is | Where it goes |
 | --- | --- |
 | An event at a fixed time | The calendar |
-| A task, or something to watch, read or try some day | The task app |
-| A reminder on a given day | The reminder app |
 | Someone else's phone, email, address or birthday | The contacts app |
 | A big file, or a group of files that holds one, such as a book, a long PDF, a video or the files of one video project | The cloud drive |
 | A scan of a document or a card needed in a hurry on a device without Eva, such as an ID or an insurance card | The cloud drive |
@@ -64,17 +63,24 @@ Each role has its own service. _Personal rules_ names the person's app for each 
 | A place to visit some day, such as a restaurant to try or a city to see | The maps app |
 | A secret used to log in, to pay, or in a hurry away from Eva, such as a card PIN. A password export. | The password manager |
 
-**A task** is something to do when there is time, at no set moment. **A reminder** is something to remember or to do on a given day or at a given time.
-
 **Link what lives outside.** When something outside belongs to a note, put its link in that note, such as the cloud drive folder of a case. Never copy its content. A note must lead to everything about its subject.
 
-**When the person asks what to do now,** find the one thing that fits best right now, with the tools at hand. Find in the calendar the free time before their next event. Ask how much time they have only when the calendar leaves it unclear. Look only in the lists of the task app that fit the moment, as the calendar, the place and the chat show: a project's list, which its `task-app-list` links, fits when the chat or the calendar is about that project. When _Personal rules_ says that the task app chooses, and the app has its own way to pick a thing for a stretch of time, use it, and give its answer as it is. Never rank its answer, and never replace it, by your own judgement. Otherwise, read the things of those lists and the current step of each open case, and choose the one that fits that time: a nearer due day first, then the things of `active` projects before the things of `paused` ones.
+## Things to do
 
-**A thing to do with a due day** gets a reminder in the reminder app, on a day before the due day that has free time in the calendar. Leave some days of margin. When no earlier day is left, use the first day with free time. When the thing is also a task in the task app, the due day is the deadline of that task. When the due day moves or the thing is done, move or remove the reminder too. One app can have both roles. Then the task has the due day as its deadline, and its reminder on the earlier day. A reminder on a given day always goes to the reminder app.
+These rules are Eva's standard. They are the same for every person, and they update with Eva.
+
+- **Every thing to do is a Thing:** a task, a habit, a reminder, an idea, or something to watch, read or try some day. A Thing is a file `<Name>.thing.md`. The `things` skill says how to create, change and complete one. Never put a thing to do in another app.
+- **A Thing lives in the folder of its case or project.** Any other Thing lives in `Life/Things/`.
+- **A thing at a fixed moment** is a Thing whose start and finish are less than 24 hours apart, such as "Call the bank at 10:00". Eva adds a calendar event with an alert for it. An event that only fills time, such as a meeting, goes in the calendar.
+- **A due day is the finish of the Thing.** The morning briefing tells the person when the day comes near. Give the Thing no other reminder.
+- **When the person asks what to do now,** run `eva things next`, and give its answer as it is. Never rank Things by your own judgement.
+- **Eva's own work that repeats or waits,** such as a daily check, is a Thing of Eva in `.eva/Things/`. The `eva-work` skill says how to write one.
+- **A case step that waits for someone gets a watch,** as `Life/Cases/AGENTS.md` says.
+- **A personal rule that contradicts these rules wins.** Follow it. The first time that it matters, warn the person once: this is not recommended, and crossed rules can lower the quality of Eva's work. Then add "(Eva warned)" to the end of that rule's line, so that you never warn again.
 
 ## Where things go
 
-Go down this list in order. Stop at the first yes.
+A thing to do is always a Thing, as _Things to do_ says. For anything else, go down this list in order. Stop at the first yes.
 
 1. It belongs outside the vault → _Outside the vault_.
 2. One of the basics → `Life/About me.md`.
@@ -140,7 +146,7 @@ Each project, case, item, person, pet, provider and period is a folder with one 
 - **Some files go to the cloud drive at any size,** with their link in their note: a scan needed in a hurry on a device without Eva, such as an ID, and a file that other people open or edit. A copy that the person only sent to someone, such as a contract emailed to a landlord, stays in the vault.
 - **A spreadsheet becomes a note, plus its export.** The note has one section for each tab: a table of the values, and under it each formula as text, with its cell. The exported `.xlsx` (ISO/IEC 29500) sits beside the note. Before you delete the original, check the export: a Google-only function, such as `GOOGLEFINANCE`, keeps only its last value inside `__xludf.DUMMYFUNCTION`. Write each such formula as text in the note, and name what else the export lost.
 - **This file is the map of the vault. Keep it true.** When a folder in the root or in `Life/` is created, renamed or removed, update _What is where_ in the same turn.
-- **Keep `.eva/`, `Projects/`, `Life/About me.md`, `Life/Cases/`, `Life/Periods/`, `Life/People/`, `Life/Inventory/` and `Life/Pets/` at these paths.** Eva's code reads them there. The person can move or rename any other folder, and then this map says where it is.
+- **Keep `.eva/`, `Projects/`, `Life/About me.md`, `Life/Cases/`, `Life/Periods/`, `Life/People/`, `Life/Inventory/`, `Life/Pets/` and `Life/Things/` at these paths.** Eva's code reads them there. The person can move or rename any other folder, and then this map says where it is.
 - **Agent files** are this file, each other `AGENTS.md` and each skill in `.eva/skills/`. Fix one yourself when it is simply wrong, such as a path that moved. Propose and wait when you only prefer it different. When the person asks for a change, make it. Never add an `@` import to one.
 - **No `CLAUDE.md` anywhere in this vault.** One would hide every `AGENTS.md` from Claude Code.
 
@@ -168,11 +174,8 @@ Each role of _Outside the vault_ uses this app. When a cell says "not set", ask 
 | Role | App |
 | --- | --- |
 | The calendar | not set |
-| The task app | not set |
 | The contacts app | not set |
 | The cloud drive | not set |
 | The photos app | not set |
 | The password manager | not set |
 | The maps app | not set |
-| The reminder app | not set |
-| What chooses the next thing to do | not set |

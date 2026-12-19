@@ -195,7 +195,7 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - Then, on the hub only, the round asks the engine for the first ready Thing (`ThingsService.nextReady`). Eva's work has no session: no end, every Need met, no avoided folder and no minimum importance.
 - A Thing with the header key `enabled: false` never runs. Else the run sends the header key `text` as a message, then the vault file of the key `file`, with no model turn. Then, when the body is not empty, a fresh chat named after the Thing answers the body of its file. The key `model` picks the model. `[[quiet]]` hides the answer.
 - The runner tells the front ends when a run starts and when it ends with something to tell. Telegram keeps one topic for each Thing of Eva, found by its id. `/stop` in the topic stops the run.
-- A run that succeeds completes the Thing. `[[done]]` completes it for good (`ThingsService.completeForGood`), also when it repeats.
+- A run that succeeds completes the Thing, with the time when the run started. `[[done]]` completes it for good (`ThingsService.completeForGood`), also when it repeats.
 - The real id of a Thing and its completion go through the vault lock, so a sync step never loses them. The round skips its Things during a vault upgrade.
 - A run that fails leaves the Thing as it is, and sends the alert `eva_work:<id>`. The next round tries again, and a success clears the alert.
 - Each Thing runs at most once in a round. A Thing that stays ready, such as one with no wait, runs once in each round. The round ends when no Thing is ready.

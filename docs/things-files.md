@@ -105,7 +105,7 @@ file: Projects/2025-03-02-1015-example-app/checklist.md
 - `text` is a fixed message that Eva sends with no model turn.
 - `file` is a vault path that Eva sends as a file. It is never a path in `.eva/scratch/`.
 - A run sends the text, then the file, then runs the body as the prompt. A Thing with no body only sends.
-- A run that succeeds adds a completion. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
+- A run that succeeds adds a completion at the time when the run started. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
 - A run that fails is not completed. It waits for the next round, and the person gets an alert.
 - A schedule of an older Eva became a Thing of Eva with the same id. The Thing keeps its time as these keys.
 

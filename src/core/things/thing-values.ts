@@ -39,7 +39,7 @@ export function dateToFileText(date: ZonedDate): string {
 }
 
 const fileDatePattern =
-  /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d)(?:[.,](\d+))?)?)?(\s?(?:[zZ]|[+-]\d\d(?::?\d\d)?))?$/u;
+  /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d)(?:[.,](\d+))?)?(\s?(?:[zZ]|[+-]\d\d(?::?\d\d)?))?)?$/u;
 
 /**
  * A date of the header in [zone]. A text with an offset or `Z` names one moment. A text with no offset is a time

@@ -1,5 +1,5 @@
 /**
- * The personal list of Needs (D5): `Needs.md`, one list item for each Need, `- **Name**: sentence.`. A Need is a
+ * The personal list of Needs (#1410): `Needs.md`, one list item for each Need, `- **Name**: sentence.`. A Need is a
  * condition that the person meets or not at a moment, such as "At home". Its name is its id for the engine.
  */
 import { NeedDefinition } from "./engine/models.ts";
@@ -43,7 +43,7 @@ const newNeedsText = (): string =>
  * Every other line stays, so the notes of the person are never lost.
  */
 export function withNeed(text: string | null, need: Need): string {
-  const lines = (text ?? newNeedsText()).split("\n");
+  const lines = (text ?? newNeedsText()).replace(/\r\n/gu, "\n").split("\n");
   const index = lines.findIndex((line) => {
     const name = nameOfLine(line);
     return name !== null && findNeed([{ name, sentence: "" }], need.name) !== undefined;
@@ -54,7 +54,8 @@ export function withNeed(text: string | null, need: Need): string {
     const at = last >= 0 ? last + 1 : lines.at(-1) === "" ? lines.length - 1 : lines.length;
     lines.splice(at, 0, itemLine(need));
   }
-  return lines.join("\n");
+  // A file with Windows line ends keeps them in every line.
+  return lines.join(text?.includes("\r\n") === true ? "\r\n" : "\n");
 }
 
 /** [text] without the line of the Need with [name]. Every other line stays. */

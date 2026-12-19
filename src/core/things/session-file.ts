@@ -1,5 +1,5 @@
 /**
- * The session of an owner (D8): `Session.md`, a YAML header only. It holds the active Thing, the start and length
+ * The session of an owner (#1410): `Session.md`, a YAML header only. It holds the active Thing, the start and length
  * of the session, the Needs that are not met now, and the other session settings of the original.
  */
 import { isMap, parseDocument, type Document } from "yaml";

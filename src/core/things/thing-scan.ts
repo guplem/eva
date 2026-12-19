@@ -8,7 +8,7 @@ import { readBounded } from "../files/bounded-reading.ts";
 import type { Thing } from "./engine/thing.ts";
 import { headerId, provisionalIdPrefix, readHeader, readThingFile, thingFileSuffix } from "./thing-file.ts";
 
-/** Whose Things: the person's, in the whole vault, or Eva's own, in `.eva/Things/` (D13). */
+/** Whose Things: the person's, in the whole vault, or Eva's own, in `.eva/Things/` (#1410). */
 export type ThingsOwner = "person" | "eva";
 
 /** The folder of the Things with no project or case, and of the Needs and the session, of each owner. */
@@ -101,7 +101,7 @@ export function skipsFolder(path: string, owner: ThingsOwner): boolean {
   return /^Projects\/[^/]+\/repos$/u.test(path);
 }
 
-/** The group of the Thing at [path]: its project folder or case folder, else the folder that holds it (D4). */
+/** The group of the Thing at [path]: its project folder or case folder, else the folder that holds it (#1410). */
 export function groupOfPath(path: string, caseFolders: readonly string[]): string {
   const parts = path.split("/");
   if (parts[0] === "Projects" && parts.length >= 3) return `Projects/${parts[1] ?? ""}`;

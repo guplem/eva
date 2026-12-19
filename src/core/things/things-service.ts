@@ -4,8 +4,8 @@
  * engine, and each pick through its prioritization. Every operation is synchronous, so two front ends of one
  * instance never write at once.
  */
-import { existsSync, lstatSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { Clock } from "../../shared/clock.ts";
@@ -63,7 +63,7 @@ export interface ThingList {
 }
 
 export interface ListOptions {
-  /** Also list the Things that are fully finished. Lists hide them by default (D9). */
+  /** Also list the Things that are fully finished. Lists hide them by default (#1410). */
   readonly includeFinished?: boolean;
   readonly includeDeleted?: boolean;
   /** Only the Things in this folder or below it, from the vault root. */
@@ -268,14 +268,14 @@ export class ThingsService {
       { name: this.headerName(path, entry.thing.name) },
       state.zone,
     );
+    this.moveFile(entry.path, path);
     this.write(path, text);
-    rmSync(join(this.options.vaultPath, entry.path), { force: true });
     return this.findPath(path);
   }
 
   /**
    * Erases each Thing 30 days after its deletion, as the original does, and removes the dependencies on it first.
-   * It never deletes a finished Thing (D9). It runs before each operation that writes. Returns the erased paths.
+   * It never deletes a finished Thing (#1410). It runs before each operation that writes. Returns the erased paths.
    */
   cleanUp(): string[] {
     return this.eraseOld(this.read());
@@ -572,7 +572,7 @@ export class ThingsService {
 
   /**
    * [changes] ready to write: each Need in the spelling of the list, and each dependency on a file with no id
-   * pointed to its new real id (decision 5). [newNeeds] join the list once the change is valid (D5). [state] is
+   * pointed to its new real id (#1410). [newNeeds] join the list once the change is valid (#1410). [state] is
    * read again when a file got an id.
    */
   private known(
@@ -630,7 +630,7 @@ export class ThingsService {
   private eraseOld(state: State): string[] {
     const erased: string[] = [];
     for (const entry of state.entries) {
-      // The original also deletes a finished Thing after 7 days. Eva keeps it where it is (D9).
+      // The original also deletes a finished Thing after 7 days. Eva keeps it where it is (#1410).
       if (mutations.deletionStage(entry.thing, 0, daysUntilErase, state.now) !== "hardDelete") continue;
       const fresh = this.read();
       const reference = { thingId: requireText(entry.thing.id), groupId: entry.thing.groupId };
@@ -665,8 +665,8 @@ export class ThingsService {
     const text = writeThingFields(this.readThingText(entry), fields, state.zone);
     this.checkReadable(state, path, text);
     this.addNeeds(newNeeds);
+    if (path !== entry.path) this.moveFile(entry.path, path);
     this.write(path, text);
-    if (path !== entry.path) rmSync(join(this.options.vaultPath, entry.path), { force: true });
     // By path: a copy with the same id elsewhere must never take the place of this file.
     return this.findPath(path);
   }
@@ -704,6 +704,25 @@ export class ThingsService {
     this.write(`${this.ownFolder}/${needsFileName}`, text);
   }
 
+  /**
+   * Moves a Thing file before Eva writes its new text. A move first, then a write, keeps one file also when only the
+   * case of the name changes on a file system that ignores case.
+   */
+  private moveFile(from: string, to: string): void {
+    mkdirSync(dirname(join(this.options.vaultPath, to)), { recursive: true });
+    renameSync(join(this.options.vaultPath, from), join(this.options.vaultPath, to));
+  }
+
+  private sameFile(a: string, b: string): boolean {
+    try {
+      const first = statSync(join(this.options.vaultPath, a));
+      const second = statSync(join(this.options.vaultPath, b));
+      return first.ino === second.ino && first.dev === second.dev;
+    } catch {
+      return false;
+    }
+  }
+
   private write(path: string, text: string): void {
     writeFileAtomic(join(this.options.vaultPath, path), text);
   }
@@ -715,12 +734,12 @@ export class ThingsService {
   private freePath(folder: string, name: string, current: string | null): string {
     if (name.trim() === "") throw new EvaError("thing_invalid", "A Thing needs a name: it is the name of its file.");
     const base = fileNameOf(name);
-    const same = (path: string): boolean =>
-      current !== null && path.normalize("NFC").toLowerCase() === current.normalize("NFC").toLowerCase();
+    // A file system that ignores case sees [current] under another case of its name: that path is free too.
+    const same = (path: string): boolean => current !== null && this.sameFile(path, current);
     for (let count = 1; ; count++) {
       const fileName = count === 1 ? base : `${base} (${String(count)})`;
       const path = `${folder === "" ? "" : `${folder}/`}${fileName}${thingFileSuffix}`;
-      if (same(path) || !existsSync(join(this.options.vaultPath, path))) return path;
+      if (path === current || !existsSync(join(this.options.vaultPath, path)) || same(path)) return path;
     }
   }
 

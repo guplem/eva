@@ -130,3 +130,8 @@ describe("values out of range", () => {
     expect(() => enumValue(timePeriods, "toString", "waitUnit")).toThrow("waitUnit must be one of");
   });
 });
+
+test("a day with an offset but no time is refused with a clear reason", () => {
+  expect(() => parseFileDate("2026-12-31Z", zone)).toThrow("is not a date such as");
+  expect(parseFileDate("2026-12-31T00:00Z", zone).day).toBe(31);
+});

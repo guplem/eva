@@ -13,7 +13,7 @@ describe("ScheduledPrompt", () => {
     const markup = markupOf("Check the mail.\n\nSay what is new.");
     expect(markup).toContain('class="message scheduled-prompt"');
     expect(markup).not.toContain("<details open");
-    expect(markup).toContain("Scheduled prompt");
+    expect(markup).toContain("Prompt of Eva&#x27;s work");
     expect(markup).toContain('data-turn="t0"');
     expect(markup).toContain('<div class="scheduled-prompt-text">Check the mail.\n\nSay what is new.</div>');
   });

@@ -3,8 +3,7 @@
  * Each browser keeps its own choice in `localStorage`, as it keeps its appearance: a phone and a
  * computer need different lists. Each list keeps the person's order (#1034).
  */
-import { currentLifeKindName } from "../../../shared/life-kinds.ts";
-import { destinations, type NavEntry, type NavEntryId } from "./navigation.ts";
+import { currentPageName, destinations, type NavEntry, type NavEntryId } from "./navigation.ts";
 
 /** A narrow window of a computer is a phone here: the tab bar shows, with its short list. */
 export type NavForm = "computer" | "phone";
@@ -53,8 +52,8 @@ function isEntryId(id: unknown): id is NavEntryId {
 
 /** Keeps the known ids in their order, once each, with the rules of the form. A computer shows Settings last. */
 function cleaned(form: NavForm, ids: readonly unknown[]): NavEntryId[] {
-  // A choice stored before a page was renamed keeps the page (#940).
-  const current = ids.map((id) => (typeof id === "string" ? currentLifeKindName(id) : id));
+  // A choice stored before a page was renamed keeps the page (#940, #1417).
+  const current = ids.map((id) => (typeof id === "string" ? currentPageName(id) : id));
   const kept = [...new Set(current.filter(isEntryId))];
   if (form === "phone") return kept.slice(0, maxPhoneEntries);
   return [...kept.filter((id) => !isFixedEntry(form, id)), ...everyEntry.filter((id) => isFixedEntry(form, id))];

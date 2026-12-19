@@ -406,7 +406,7 @@
   bottom: var(--timeline-label);
   width: 2px;
   margin-left: -1px;
-  /* "Now" in the accent, as the day timeline of Schedules shows it. */
+  /* "Now" in the accent, as a line of the time now. */
   background: var(--accent);
   box-shadow: 0 0 8px var(--glow);
 }

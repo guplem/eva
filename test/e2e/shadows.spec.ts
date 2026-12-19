@@ -125,7 +125,9 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
       "#/files/Projects/2025-03-02-1015-example-app/Write the release notes.thing.md",
       [page.getByRole("form", { name: "Fields of the Thing" })],
     ],
-    ["#/schedules", [page.locator(".schedule-panel:visible").first()]],
+    // Eva's work (#1417): the card of her Things, and the Thing view in a card.
+    ["#/eva-work", [page.locator(".things-list")]],
+    ["#/eva-work/demo-daily-summary", [page.getByRole("form", { name: "Fields of the Thing" })]],
     ["#/settings", [page.locator(".section-card").first()]],
     ["#/settings/engines", [page.getByRole("region", { name: "Actions that reach other people" })]],
     ["#/settings/devices", [page.getByRole("region", { name: "Computers" })]],
@@ -157,22 +159,6 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     for (const card of cards) await expect(card).toBeVisible();
     expect(await cutShadows(page), address).toEqual([]);
   }
-
-  // An open schedule: its card in the list has a shadow (#892), and its edit page has cards too (#891).
-  // Its schedule would add a day line to the list above.
-  const scheduleId = `shadow-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  await page.request.post("/api/schedules", { data: { id: scheduleId, name: "Shadow", at: "07:30", text: "Hi." } });
-  const openCard = page.locator('button.schedule-card[aria-current="true"]');
-  await page.goto(`/#/schedules/${scheduleId}`);
-  // A phone shows the page of the schedule alone, with no list.
-  if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-  expect(await cutShadows(page), "schedule").toEqual([]);
-  await page.goto(`/#/schedules/${scheduleId}/edit`);
-  if (testInfo.project.name !== "phone") await expect(openCard).toBeVisible();
-  await expect(page.getByRole("region", { name: "What it does" })).toBeVisible();
-  expect(await cutShadows(page), "schedule edit").toEqual([]);
-  await page.request.delete(`/api/schedules/${scheduleId}`);
 
   await page.goto("/#/files");
   await page.getByRole("searchbox", { name: "Search the vault" }).fill("list");

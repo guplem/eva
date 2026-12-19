@@ -5,8 +5,11 @@ import {
   assistantChatIdOf,
   chatsTapAgain,
   currentNavButton,
+  currentPageName,
   destinations,
   destinationOf,
+  evaWorkAddressOf,
+  evaWorkThingOf,
   homeAddress,
   homePage,
   linkedChatIdOf,
@@ -16,8 +19,6 @@ import {
   projectAddressOf,
   chatAddressOf,
   projectRouteOf,
-  scheduleAddressOf,
-  scheduleRouteOf,
   type ProjectRoute,
 } from "../../../../../src/frontends/web/client/navigation.ts";
 
@@ -29,6 +30,12 @@ describe("destinationOf", () => {
   test("the old address of the Objects page opens Inventory (#940)", () => {
     expect(destinationOf("#/objects")).toBe("inventory");
     expect(destinationOf("#/objects/Car%20-%20Example")).toBe("inventory");
+  });
+
+  test("the old address of the Schedules page opens Eva's work (#1417)", () => {
+    expect(destinationOf("#/schedules")).toBe("eva-work");
+    expect(destinationOf("#/schedules/morning")).toBe("eva-work");
+    expect(destinationOf("#/schedules/morning/edit")).toBe("eva-work");
   });
 
   test("an empty or unknown address opens Chats", () => {
@@ -66,7 +73,7 @@ describe("addressOf", () => {
       "#/chats",
       "#/projects",
       "#/files",
-      "#/schedules",
+      "#/eva-work",
       "#/cases",
       "#/people",
       "#/inventory",
@@ -219,25 +226,38 @@ describe("homeAddress and currentNavButton (#761, #1037)", () => {
   });
 });
 
-describe("scheduleRouteOf and scheduleAddressOf", () => {
-  test("a schedule has its own address under Schedules, so Back goes to the list", () => {
-    expect(scheduleAddressOf("morning walk")).toBe("#/schedules/morning%20walk");
-    expect(scheduleRouteOf("#/schedules/morning%20walk")).toEqual({ scheduleId: "morning walk", edit: false });
-    expect(scheduleAddressOf(null)).toBe("#/schedules");
-    expect(destinationOf(scheduleAddressOf("morning"))).toBe("schedules");
+describe("evaWorkThingOf and evaWorkAddressOf (#1417)", () => {
+  test("a Thing of Eva's work has its own address, so Back goes to the list", () => {
+    expect(evaWorkAddressOf("morning walk")).toBe("#/eva-work/morning%20walk");
+    expect(evaWorkThingOf("#/eva-work/morning%20walk")).toBe("morning walk");
+    expect(evaWorkAddressOf(null)).toBe("#/eva-work");
+    expect(evaWorkThingOf("#/eva-work")).toBeNull();
+    expect(destinationOf(evaWorkAddressOf("morning"))).toBe("eva-work");
   });
 
-  test("the edit page of a schedule has its own address, so Back goes to the schedule (#891)", () => {
-    expect(scheduleAddressOf("morning walk", true)).toBe("#/schedules/morning%20walk/edit");
-    expect(scheduleRouteOf("#/schedules/morning%20walk/edit")).toEqual({ scheduleId: "morning walk", edit: true });
-    expect(destinationOf(scheduleAddressOf("morning", true))).toBe("schedules");
+  test("a path of a Thing goes in one part of the address", () => {
+    const path = ".eva/Things/Morning walk.thing.md";
+    expect(evaWorkThingOf(evaWorkAddressOf(path))).toBe(path);
   });
 
-  test("any other address names no schedule", () => {
-    const none = { scheduleId: null, edit: false };
-    expect(scheduleRouteOf("#/schedules")).toEqual(none);
-    expect(scheduleRouteOf("#/projects/morning")).toEqual(none);
-    expect(scheduleRouteOf("#/schedules/morning/more")).toEqual(none);
+  test("a converted schedule keeps its id, so its old page and edit page open the Thing", () => {
+    expect(evaWorkThingOf("#/schedules/morning%20walk")).toBe("morning walk");
+    expect(evaWorkThingOf("#/schedules/morning%20walk/edit")).toBe("morning walk");
+    expect(evaWorkThingOf("#/schedules")).toBeNull();
+  });
+
+  test("any other address names no Thing", () => {
+    expect(evaWorkThingOf("#/projects/morning")).toBeNull();
+    expect(evaWorkThingOf("#/eva-work/morning/more")).toBeNull();
+    expect(evaWorkThingOf("#/schedules/morning/more")).toBeNull();
+  });
+});
+
+describe("currentPageName", () => {
+  test("gives the current name of a renamed page or Life kind, and any other name as it is", () => {
+    expect(currentPageName("schedules")).toBe("eva-work");
+    expect(currentPageName("objects")).toBe("inventory");
+    expect(currentPageName("files")).toBe("files");
   });
 });
 

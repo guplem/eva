@@ -23,10 +23,10 @@ async function logIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
-/** Opens the Schedules page. A phone has no Schedules tab by default (#1034), so it opens the address there. */
-async function openSchedules(page: Page): Promise<void> {
-  if (test.info().project.name === "phone") await page.goto("/#/schedules");
-  else await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Schedules" }).click();
+/** Opens the page of Eva's work. A phone has no tab for it by default (#1034), so it opens the address there. */
+async function openEvaWork(page: Page): Promise<void> {
+  if (test.info().project.name === "phone") await page.goto("/#/eva-work");
+  else await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Eva's work" }).click();
 }
 
 /** Opens the list where a button hides it, such as on a phone. */
@@ -1353,10 +1353,10 @@ test("a closed menu and a closed dialog fade out as copies that take no input, a
 
 test("a new page fades in, and reduced motion shows it at once (#1317)", async ({ page }) => {
   await logIn(page);
-  await openSchedules(page);
+  await openEvaWork(page);
   // The page can replace its element, such as its loading shape, so each read finds the element again.
-  const schedules = page.locator(".app-body > :last-child");
-  await expect.poll(() => schedules.evaluate((element) => getComputedStyle(element).animationName)).toBe("page-in");
+  const work = page.locator(".app-body > :last-child");
+  await expect.poll(() => work.evaluate((element) => getComputedStyle(element).animationName)).toBe("page-in");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openSettings(page);
   const settings = page.locator(".app-body > :last-child");
@@ -3136,43 +3136,6 @@ test("the effort slider saves one level at a time, and a failed save shows the c
   await expect(slider).toHaveAttribute("aria-valuetext", "High");
 });
 
-test("a new schedule opens no setup card: it shows on the Schedules page at once (#855)", async ({ page }, info) => {
-  await logIn(page);
-  const id = `card-${info.project.name}`;
-  const created = await page.request.post("/api/schedules", {
-    data: { id, name: `Card ${info.project.name}`, at: "07:30", text: "Drink water." },
-  });
-  expect(created.status()).toBe(201);
-  await page.goto("/#/schedules");
-  await expect(page.getByRole("listitem", { name: `Card ${info.project.name}` })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.request.delete(`/api/schedules/${id}`);
-});
-
-test("the day line shows the time of a run and of now on hover", async ({ page }, info) => {
-  // The day line places "now" by the server's time. Near midnight the mark sits at an edge of a
-  // phone screen, so the hover misses it. Noon keeps it in the middle of the line.
-  await page.route("**/api/schedules", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    const body = (await response.json()) as { now: string };
-    return route.fulfill({ response, json: { ...body, now: `${body.now.slice(0, 11)}12:00${body.now.slice(16)}` } });
-  });
-  await logIn(page);
-  const id = `hover-${info.project.name}`;
-  await page.request.post("/api/schedules", {
-    data: { id, name: `Hover ${info.project.name}`, at: "00:00", text: "Hi." },
-  });
-  await page.goto("/#/schedules");
-  const line = page.locator(".day-line");
-  await expect(line.locator(".day-line-mark")).toHaveCount(0);
-  await line.locator(".day-line-run").first().hover();
-  await expect(line.locator(".day-line-mark").first()).toBeAttached();
-  await line.locator(".day-line-now-hit").hover();
-  await expect(page.getByRole("tooltip")).toHaveText(/^Now \(\d\d:\d\d\)$/);
-  await page.request.delete(`/api/schedules/${id}`);
-});
-
 test("Project mode: search, a new clone with each repository and its branch, and a chat in a clone", async ({
   page,
 }) => {
@@ -4885,234 +4848,94 @@ test("Settings: a token saved on a step's page shows at once in that step", asyn
   await page.request.delete("/api/secrets/githubToken");
 });
 
-test("Schedules page: open it from the main navigation, add a schedule, see its next run, and remove it", async ({
+test("Eva's work page: open it from the main navigation, and list Eva's Things with the one that is off (#1417)", async ({
+  page,
+}) => {
+  await logIn(page);
+  await openEvaWork(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eva's work");
+  if (test.info().project.name !== "phone") {
+    await expect(page.getByRole("button", { name: "Eva's work", exact: true })).toHaveAttribute("aria-current", "page");
+  }
+  const things = page.getByRole("region", { name: "Things" });
+  // The demo Thing that is off says so in words, and the one that starts in 2099 waits.
+  await expect(things.getByRole("link", { name: /^Water the plants/ })).toContainText("Off");
+  await expect(things.getByRole("link", { name: /^Daily summary/ })).toContainText("Waiting");
+  await things.getByRole("link", { name: /^Water the plants/ }).click();
+  await expect(page).toHaveURL(/#\/eva-work\/demo-water-plants$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Water the plants");
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  await expect(form.getByLabel("Fixed message")).toHaveValue("Water the plants.");
+  await expect(page.getByRole("switch", { name: "Run Water the plants" })).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Back to Eva's work" }).click();
+  await expect(page).toHaveURL(/#\/eva-work$/);
+});
+
+test("Eva's work page: add a Thing, edit its steps, turn it off and on, and delete it (#1417)", async ({
   page,
 }, testInfo) => {
-  const id = `walk-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
+  const name = `Walk ${testInfo.project.name}`;
   await logIn(page);
-  await openSchedules(page);
-  await expect(page.getByRole("navigation", { name: "Schedules" }).getByRole("heading")).toHaveText("Schedules");
-  if (test.info().project.name !== "phone") {
-    await expect(page.getByRole("button", { name: "Schedules", exact: true })).toHaveAttribute("aria-current", "page");
-  }
-  // No sidebar shows here, so the list button would do nothing.
-  await expect(page.getByRole("button", { name: "Show the list" })).toBeHidden();
-  // The form opens in a dialog, so it does not fill the page.
-  await expect(page.getByLabel("Time (HH:MM)")).toHaveCount(0);
-  await page.getByRole("button", { name: "Add schedule" }).click();
-  const form = page.getByRole("dialog", { name: "Add schedule" });
-  await form.getByLabel(/^Id/).fill(id);
-  await form.getByLabel("Name").fill(`Walk ${id}`);
-  await form.getByLabel("Time (HH:MM)").fill("7:30");
-  await form.getByRole("button", { name: "Fri" }).click();
-  await form.getByLabel("Fixed text").fill("Go for a walk.");
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  await expect(form.getByRole("status")).toContainText("no valid time");
-  await form.getByLabel("Time (HH:MM)").fill("07:30");
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  await expect(form).toHaveCount(0);
-  // The new schedule opens its own page, as a new project does.
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Walk ${id}`);
-  const facts = page.getByRole("region", { name: "When it runs" });
-  await expect(facts).toContainText("Fridays at 07:30");
-  await expect(page.getByRole("region", { name: "Past runs" })).toContainText("No run yet.");
-  const header = page.locator(".main-header");
-  await expect(header.locator(".status-pill")).toHaveText("Not run yet");
-  // The switch in the header turns the schedule off and on.
-  const toggle = header.getByRole("switch", { name: `Run Walk ${id}` });
+  await openEvaWork(page);
+  const things = page.getByRole("region", { name: "Things" });
+  await things.getByLabel("Name of the new Thing").fill(name);
+  await things.getByRole("button", { name: "Add" }).click();
+  // The new Thing opens on the page of Eva's work, by its id.
+  await expect(page).toHaveURL(/#\/eva-work\/[^/]+$/);
+  const reference = decodeURIComponent(new URL(page.url()).hash.slice("#/eva-work/".length));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  // A Thing of Eva has no rejection: nobody rejects her work.
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  await form.getByLabel("Prompt").fill("Plan my walk.");
+  await form.getByRole("group", { name: "Model" }).getByRole("button", { name: "Fast" }).click();
+  await form.getByLabel("Fixed message").fill("Time for a walk.");
+  await form.getByLabel("File to send").fill("Notes/Route.md");
+  const save = form.getByRole("button", { name: "Save" });
+  await save.click();
+  await expect(save).toBeDisabled();
+  const read = async (): Promise<{ thing: { description: string | null; evaWork: unknown } }> =>
+    (await (await page.request.get(`/api/things/thing?owner=eva&ref=${encodeURIComponent(reference)}`)).json()) as {
+      thing: { description: string | null; evaWork: unknown };
+    };
+  expect((await read()).thing).toMatchObject({
+    description: "Plan my walk.",
+    evaWork: { model: "haiku", enabled: true, text: "Time for a walk.", file: "Notes/Route.md" },
+  });
+  // The switch turns the Thing off at once, and the list says so.
+  const toggle = page.getByRole("switch", { name: `Run ${name}` });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(header.locator(".status-pill")).toHaveText("Off");
-  await expect(facts).toContainText("None while it is off");
+  await expect(page.getByText("It is off")).toBeVisible();
+  expect((await read()).thing.evaWork).toMatchObject({ enabled: false });
+  await page.getByRole("button", { name: "Back to Eva's work" }).click();
+  await expect(things.getByRole("link", { name: new RegExp(`^${name}`) })).toContainText("Off");
+  await things.getByRole("link", { name: new RegExp(`^${name}`) }).click();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  // Back shows the list. Each card says when its schedule repeats, its next run and its last result.
-  await page.getByRole("button", { name: "Back to the schedules" }).click();
-  await expect(page).toHaveURL(/#\/schedules$/);
-  const row = page.getByRole("listitem", { name: `Walk ${id}` });
-  await expect(row).toContainText("Fridays at 07:30 · next");
-  await expect(row).toContainText("Not run yet");
-  await row.getByRole("button").click();
-  // Remove asks in the page first.
-  await page.getByRole("button", { name: `Remove Walk ${id}` }).click();
-  await page.getByRole("button", { name: "Keep" }).click();
-  await page.getByRole("button", { name: `Remove Walk ${id}` }).click();
-  await page
-    .getByRole("group", { name: `Remove Walk ${id}?` })
-    .getByRole("button", { name: "Remove" })
-    .click();
-  await expect(page).toHaveURL(/#\/schedules$/);
-  await expect(row).toHaveCount(0);
+  // A delete keeps the file for 30 days, and a deleted Thing never runs.
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".thing-state .pill").first()).toHaveText("Deleted");
 });
 
-test("Schedules page: a past run opens its chat", async ({ page }, testInfo) => {
-  // A one-off runs at its minute, so the test waits up to a minute for the run.
-  test.setTimeout(120_000);
-  const id = `plan-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  await logIn(page);
-  // A one-off a minute ahead runs at the next check of the demo, with a prompt, so it has a chat.
-  const listed = (await (await page.request.get("/api/schedules")).json()) as { now: string };
-  const soon = new Date(Date.parse(`${listed.now}:00Z`) + 60_000).toISOString().slice(0, 16);
-  const created = await page.request.post("/api/schedules", {
-    data: { id, name: `Plan ${id}`, from: soon, prompt: "Plan my day." },
-  });
-  expect(created.status()).toBe(201);
-  await page.goto(`/#/schedules/${id}`);
-  const runs = page.getByRole("region", { name: "Past runs" });
-  await expect(runs.getByRole("button", { name: /^Open the chat of/ })).toBeVisible({ timeout: 90_000 });
-  await runs.getByRole("button", { name: /^Open the chat of/ }).click();
-  await expect(page).toHaveURL(/#\/chats\//);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Plan ${id}`);
-  await page.request.delete(`/api/schedules/${id}`);
-});
-
-test("Schedules page: add a schedule that repeats every few days, one with a last day (#687), and one that runs once (#822)", async ({
+test("an old address of the Schedules page opens Eva's work, and a schedule's id opens its Thing (#1417)", async ({
   page,
-}, testInfo) => {
-  const id = `water-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
+}) => {
   await logIn(page);
-  await openSchedules(page);
-  await page.getByRole("button", { name: "Add schedule" }).click();
-  const form = page.getByRole("dialog", { name: "Add schedule" });
-  await form.getByLabel(/^Id/).fill(id);
-  await form.getByLabel("Name").fill(`Water ${id}`);
-  await form.getByRole("button", { name: "At an interval" }).click();
-  await expect(form.getByLabel("Time (HH:MM)")).toHaveCount(0);
-  await form.getByLabel("Every").fill("3");
-  await form.getByLabel("Unit").selectOption("d");
-  await form.getByLabel("First run").fill("2030-01-02T07:30");
-  await form.getByLabel("Fixed text").fill("Water the plants.");
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  await expect(form).toHaveCount(0);
-  // The new schedule opens its page. A phone hides the list there.
-  const facts = page.getByRole("region", { name: "When it runs" });
-  await expect(facts).toContainText("Every 3 days at 07:30");
-  await expect(facts).toContainText("2 Jan 07:30");
-  await page.request.delete(`/api/schedules/${id}`);
-
-  // A last day (#687).
-  const watchId = `watch-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  await openSchedules(page);
-  await page.getByRole("button", { name: "Add schedule" }).click();
-  await form.getByLabel(/^Id/).fill(watchId);
-  await form.getByLabel("Name").fill(`Watch ${watchId}`);
-  await form.getByLabel("Time (HH:MM)").fill("08:00");
-  await form.getByLabel(/^Last day/).fill("2030-01-31");
-  await form.getByLabel("Fixed text").fill("Look at the inbox.");
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  await expect(form).toHaveCount(0);
-  const listed = (await (await page.request.get("/api/schedules")).json()) as {
-    schedules: { schedule: { id: string; until: string | null } }[];
-  };
-  expect(listed.schedules.find((view) => view.schedule.id === watchId)?.schedule.until).toBe("2030-01-31");
-  await page.request.delete(`/api/schedules/${watchId}`);
-
-  // A schedule that runs once (#822).
-  const bankId = `bank-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  await openSchedules(page);
-  await page.getByRole("button", { name: "Add schedule" }).click();
-  await form.getByLabel(/^Id/).fill(bankId);
-  await form.getByLabel("Name").fill(`Bank ${bankId}`);
-  await form.getByRole("button", { name: "Once" }).click();
-  await expect(form.getByLabel("Every")).toHaveCount(0);
-  await form.getByLabel("Date and time").fill("2030-01-02T07:30");
-  await form.getByLabel("Fixed text").fill("Phone the bank.");
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  await expect(form).toHaveCount(0);
-  await expect(facts).toContainText("Once on 2 Jan at 07:30");
-  await expect(facts).toContainText("2 Jan 07:30");
-  await page.request.delete(`/api/schedules/${bankId}`);
-});
-
-test("Schedules page: edit a schedule on its own page, and keep the keys that the form does not show (#467)", async ({
-  page,
-}, testInfo) => {
-  const id = `read-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  const name = `Read ${id}`;
-  await logIn(page);
-  await page.request.post("/api/schedules", {
-    data: {
-      id,
-      name,
-      at: "21:00",
-      days: ["mon"],
-      text: "Read a chapter.\nThen sleep.",
-      model: "sonnet",
-      enabled: false,
-    },
-  });
-  await openSchedules(page);
-  const row = page.getByRole("listitem", { name });
-  await row.getByRole("button").click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  // The edit has its own page, with room for a long prompt (#891).
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}/edit$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${name} · Edit`);
-  const form = page.locator("form.schedule-edit");
-  await expect(form.getByLabel(/^Id/)).toHaveValue(id);
-  await expect(form.getByLabel(/^Id/)).not.toBeEditable();
-  await expect(form.getByLabel("Time (HH:MM)")).toHaveValue("21:00");
-  await expect(form.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
-  await expect(form.getByLabel("Fixed text")).toHaveValue("Read a chapter.\nThen sleep.");
-  const prompt = await form.getByLabel("Prompt for Eva").boundingBox();
-  expect(prompt?.height ?? 0).toBeGreaterThan(200);
-  // Back with a change asks first.
-  await form.getByLabel("Time (HH:MM)").fill("22:15");
-  await page.getByRole("button", { name: `Back to ${name}` }).click();
-  const question = page.getByRole("dialog", { name: "Unsaved changes" });
-  await question.getByRole("button", { name: "Stay" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}/edit$`));
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  // A save goes back to the page of the schedule.
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}$`));
-  await expect(form).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(`${name} stays off`);
-  const facts = page.getByRole("region", { name: "When it runs" });
-  await expect(facts).toContainText("Mondays at 22:15");
-  await expect(facts).toContainText("None while it is off");
-  const listed = (await (await page.request.get("/api/schedules")).json()) as {
-    schedules: { schedule: { id: string; text: string | null; model: string | null; enabled: boolean } }[];
-  };
-  const saved = listed.schedules.find((view) => view.schedule.id === id)?.schedule;
-  expect(saved).toMatchObject({ text: "Read a chapter.\nThen sleep.", model: "sonnet", enabled: false });
-  await page.request.delete(`/api/schedules/${id}`);
-});
-
-test("Schedules page: Save and leave on the edit page makes only the move that the person chose (#891)", async ({
-  page,
-}, testInfo) => {
-  const id = `stretch-${testInfo.project.name.replace(/\W+/g, "-").toLowerCase()}`;
-  const name = `Stretch ${id}`;
-  await logIn(page);
-  await page.request.post("/api/schedules", { data: { id, name, at: "08:00", text: "Stretch." } });
-  await page.goto(`/#/schedules/${id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const form = page.locator("form.schedule-edit");
-  await form.getByLabel("Time (HH:MM)").fill("08:30");
-  // The main navigation leaves for Projects. The save must not bring the person back.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Projects" }).click();
-  await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save and leave" }).click();
-  await expect(page).toHaveURL(/#\/projects$/);
-  await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/#\/projects$/);
-  const listed = (await (await page.request.get("/api/schedules")).json()) as {
-    schedules: { schedule: { id: string; at: string | null } }[];
-  };
-  expect(listed.schedules.find((view) => view.schedule.id === id)?.schedule.at).toBe("08:30");
-  // The Back of the browser steps back once: to the page of the schedule, not past it.
-  await page.goto(`/#/schedules/${id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}/edit$`));
-  await form.getByLabel("Time (HH:MM)").fill("08:45");
-  await page.goBack();
-  await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save and leave" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}$`));
-  await page.waitForTimeout(500);
-  await expect(page).toHaveURL(new RegExp(`#/schedules/${id}$`));
-  await expect(page.getByRole("region", { name: "When it runs" })).toContainText("08:45");
-  await page.request.delete(`/api/schedules/${id}`);
+  await page.goto("/#/schedules");
+  await expect(page).toHaveURL(/#\/eva-work$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eva's work");
+  // A converted schedule keeps its id, so the link of its edit page still finds it.
+  await page.goto("/#/schedules/demo-daily-summary/edit");
+  await expect(page).toHaveURL(/#\/eva-work\/demo-daily-summary$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Daily summary");
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  await expect(form.getByLabel("Prompt")).toHaveValue("Summarise my calendar for today.");
+  await expect(form.getByRole("group", { name: "Model" }).getByRole("button", { name: "Fast" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("the main navigation opens each destination at its own address, and the back button returns", async ({ page }) => {
@@ -5199,7 +5022,7 @@ test("the rail shows the nine destinations, with Settings at its foot (#911)", a
     "Files",
     "Projects",
     "Cases",
-    "Schedules",
+    "Eva's work",
     "People",
     "Inventory",
     "Pets",
@@ -5263,8 +5086,8 @@ test("Settings turns a rail entry off at once, and this browser keeps the choice
   await expect(fixed).toHaveAttribute("aria-checked", "true");
   await expect(nav.getByRole("button", { name: /^Settings/ })).toBeVisible();
   // The link of an entry opens its page.
-  await computer.getByRole("link", { name: "Open Schedules" }).click();
-  await expect(nav.getByRole("button", { name: "Schedules" })).toHaveAttribute("aria-current", "page");
+  await computer.getByRole("link", { name: "Open Eva's work" }).click();
+  await expect(nav.getByRole("button", { name: "Eva's work" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the nav visor names the approval that waits, and a tap opens the home page with a face that ends", async ({
@@ -5397,7 +5220,7 @@ test("on a phone, the ☰ of the home page lists every page, and a tap opens one
     "Chats",
     "Projects",
     "Files",
-    "Schedules",
+    "Eva's work",
     "Cases",
     "People",
     "Inventory",
@@ -5406,9 +5229,9 @@ test("on a phone, the ☰ of the home page lists every page, and a tap opens one
     "Settings",
   ])
     await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
-  // Schedules has no tab on a phone by default, so the menu is its way in.
-  await menu.getByRole("menuitem", { name: "Schedules", exact: true }).click();
-  await expect(page).toHaveURL(/#\/schedules$/);
+  // Eva's work has no tab on a phone by default, so the menu is its way in.
+  await menu.getByRole("menuitem", { name: "Eva's work", exact: true }).click();
+  await expect(page).toHaveURL(/#\/eva-work$/);
   // In Chats, the ☰ still shows the chat list.
   await page
     .getByRole("navigation", { name: "Main" })
@@ -6364,7 +6187,7 @@ test("the visor counts the open problems, and its center lists each with the but
 }) => {
   await routeProblems(page, [
     { key: "update", level: "error", message: "The update install failed." },
-    { key: "schedule:lunch", level: "warn", message: "The schedule Lunch failed." },
+    { key: "eva_work:demo-water-plants", level: "warn", message: "Water the plants failed." },
   ]);
   await logIn(page);
   const visor = page.getByRole("navigation", { name: "Main" }).locator(".main-nav-visor");
@@ -6385,8 +6208,10 @@ test("the visor counts the open problems, and its center lists each with the but
   await expect(visor.locator(".mk")).not.toHaveClass(/alarm/);
   const needs = page.getByRole("region", { name: "Needs you" });
   await expect(needs).toContainText("The update install failed.");
-  await needs.getByRole("button", { name: "Open schedules" }).click();
-  await expect(page.getByRole("heading", { name: "Schedules" })).toBeVisible();
+  // A failed run of Eva's work opens its Thing (#1417).
+  await needs.getByRole("button", { name: "Open Eva's work" }).click();
+  await expect(page).toHaveURL(/#\/eva-work\/demo-water-plants$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Water the plants");
   await openCenter(page);
   await page.getByRole("region", { name: "Needs you" }).getByRole("button", { name: "Open Settings" }).click();
   // Settings opens on the card that fixes the problem, as a search result does (#799).
@@ -6635,9 +6460,9 @@ test("a tap on an update explains it; an open problem keeps its entries on the P
   const entries = [
     { seq: 1, key: "template_alignment", level: "warn", message: "A vault file has a new version.", at, read: true },
     { seq: 2, key: "template_alignment", level: "resolved", message: "The vault files match again.", at, read: false },
-    { seq: 3, key: "schedule:lunch", level: "error", message: "The schedule Lunch failed.", at, read: true },
+    { seq: 3, key: "eva_work:lunch", level: "error", message: "Lunch failed.", at, read: true },
   ];
-  await routeProblems(page, [{ key: "schedule:lunch", level: "error", message: "The schedule Lunch failed." }]);
+  await routeProblems(page, [{ key: "eva_work:lunch", level: "error", message: "Lunch failed." }]);
   await page.route("**/api/notifications", (route) => route.fulfill({ json: { entries } }));
   const reads: unknown[] = [];
   await page.route("**/api/notifications/read", async (route) => {
@@ -6664,7 +6489,7 @@ test("a tap on an update explains it; an open problem keeps its entries on the P
   await solved.click();
   await expect(details).toHaveCount(0);
   // The entries of an open problem stay with the problem, on the Problems tab (#1315).
-  await expect(earlier).not.toContainText("The schedule Lunch failed.");
+  await expect(earlier).not.toContainText("Lunch failed.");
   // A status read can still be in the route when the page closes.
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
@@ -7990,14 +7815,14 @@ test.describe("on a phone", () => {
       .getByRole("region", { name: "Navigation", exact: true })
       .getByRole("group", { name: "On a phone" });
     // The four default tabs fill the bar: a fifth is refused, with the reason.
-    const schedules = phone.getByRole("switch", { name: "Schedules" });
-    await expect(schedules).toHaveAttribute("aria-disabled", "true");
+    const work = phone.getByRole("switch", { name: "Eva's work" });
+    await expect(work).toHaveAttribute("aria-disabled", "true");
     // Playwright waits for a control with aria-disabled to turn on, so the press must force it.
-    await schedules.scrollIntoViewIfNeeded();
-    await schedules.click({ force: true });
+    await work.scrollIntoViewIfNeeded();
+    await work.click({ force: true });
     await expect(phone.getByRole("status")).toContainText("at most 4 entries");
-    await expect(schedules).toHaveAttribute("aria-checked", "false");
-    await expect(tabs.getByRole("button", { name: "Schedules" })).toHaveCount(0);
+    await expect(work).toHaveAttribute("aria-checked", "false");
+    await expect(tabs.getByRole("button", { name: "Eva's work" })).toHaveCount(0);
     for (const name of ["Files", "Cases"]) await phone.getByRole("switch", { name }).click();
     await expect(tabs.locator(".nav-button")).toHaveCount(2);
     // Chats, Projects and the visor share the whole width.
@@ -8035,7 +7860,7 @@ test.describe("on a phone", () => {
     await phone.getByRole("button", { name: "Move Cases up" }).click();
     await expect(labels).toHaveText(["Chats", "Files", "Cases", "Projects"]);
     // An entry that is off has no arrows.
-    await expect(phone.getByRole("button", { name: "Move Schedules up" })).toHaveCount(0);
+    await expect(phone.getByRole("button", { name: "Move Eva's work up" })).toHaveCount(0);
     await page.reload();
     await expect(labels).toHaveText(["Chats", "Files", "Cases", "Projects"]);
   });
@@ -8730,11 +8555,8 @@ test("each page shows line icons, never an emoji or a symbol mark", async ({ pag
   await openList(page);
   await expect(page.getByRole("button", { name: "Cases" }).locator("svg.icon")).toBeVisible();
   await expectNoSymbolMarks(page);
-  await openSchedules(page);
-  // Like Projects, the Schedules page names its list, not the page.
-  await expect(
-    page.getByRole("navigation", { name: "Schedules" }).getByRole("heading", { name: "Schedules" }),
-  ).toBeVisible();
+  await openEvaWork(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Eva's work" })).toBeVisible();
   await expectNoSymbolMarks(page);
   await page.getByRole("button", { name: projectsButton }).click();
   await expect(page.getByRole("button", { name: projectsButton })).toHaveAttribute("aria-current", "page");
@@ -8793,7 +8615,7 @@ test("Settings: the Devices page lists each computer, marks the hub, and links t
   await openSettings(page, "Devices");
   const rows = page.getByRole("list", { name: "Computers" }).getByRole("listitem");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("Runs Telegram and the schedules · Eva 1.3.0");
+  await expect(rows.nth(0)).toContainText("Runs Telegram and Eva's work · Eva 1.3.0");
   await expect(rows.nth(0).locator(".pill", { hasText: "Hub" })).toBeVisible();
   await expect(rows.nth(1)).toContainText("This one");
   await page.getByRole("link", { name: "Help on Computers: Several computers" }).click();

@@ -1,14 +1,23 @@
 /** The button that fixes each open problem, picked from the problem's key, never from its text. */
 import type { EngineName } from "../../../shared/engine-port.ts";
 import type { VaultSyncState } from "./api.ts";
+import { evaWorkAddressOf } from "./navigation.ts";
 import { settingsHome, type SettingsRoute } from "./settings-routes.ts";
 
 /** The key of the question about an edited calendar event, before the Thing's id (#1414). */
 export const thingCalendarPrefix = "thing_calendar:";
 
+/** The key of a failed run of Eva's work, before the Thing's id (#1417). */
+const evaWorkPrefix = "eva_work:";
+
+/** The page of the Thing of Eva's work that a problem names. */
+export function evaWorkAddressOfProblem(key: string): string {
+  return evaWorkAddressOf(key.startsWith(evaWorkPrefix) ? key.slice(evaWorkPrefix.length) : null);
+}
+
 export type ProblemAction =
   | "pick_version"
-  | "open_schedules"
+  | "open_eva_work"
   | "open_settings"
   | "choose_template_version"
   | "review_widget_update"
@@ -19,7 +28,7 @@ export type ProblemAction =
 
 export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   pick_version: "Pick a version",
-  open_schedules: "Open schedules",
+  open_eva_work: "Open Eva's work",
   open_settings: "Open Settings",
   choose_template_version: "Choose a version",
   review_widget_update: "Review the update",
@@ -41,7 +50,7 @@ export function isOtherMachineProblem(key: string): boolean {
 
 /** Null: no button can fix it from here. Settings also holds the conflict list. */
 export function problemAction(key: string, syncStatus: VaultSyncState["status"]): ProblemAction | null {
-  if (key.startsWith("schedule:")) return "open_schedules";
+  if (key.startsWith(evaWorkPrefix)) return "open_eva_work";
   if (isOtherMachineProblem(key)) return null;
   // Only a step outside Eva closes it, such as an install on Linux. Its help link says which (#825).
   // A Windows Search that hangs needs a restart of the computer (#942).

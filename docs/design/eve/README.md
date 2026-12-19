@@ -147,14 +147,14 @@ Spacing uses steps of 4 px. Common gaps are 8, 10, 12, 14 and 18 px. Eva has one
 - **Card shadow (dark):** a 1 px ring in `--line`, plus `0 12px 30px oklch(0 0 0 / 0.4)`. Dark surfaces need the ring, because a shadow does not show on a dark ground.
 - **Menu shadow:** a menu floats over cards of the same fill, so `--menu-shadow` draws its edge. In the light theme, it is a faint ring at 8 % and a closer, darker shadow than the card shadow. In the dark theme, the ring is a step lighter than `--line`.
 - **Main area background:** `radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%)`. The top is light, and the bottom is a little darker and more tinted.
-- **Main button:** `--accent` fill. Some main buttons also glow, with `0 6px 18px -6px var(--glow)` (`--button-glow`). They are on the login page, the new-device notice, the Schedules page and its sheet, and the update dialog.
+- **Main button:** `--accent` fill. Some main buttons also glow, with `0 6px 18px -6px var(--glow)` (`--button-glow`). They are on the login page, the new-device notice, the sheets of short forms, and the update dialog.
 - **Send button:** EVE's pearl shell, 40 px (the touch target on a phone: 36 px). It uses `--send-fill`, a soft radial gradient, and `--send-shadow`, a thin inner edge and a small drop shadow. The arrow points up, in `--accent-ink`, with a 2.3 px line. In the dark theme, the pearl is dark and the arrow glows a little (`--send-icon-glow`). The button is not a visor: a black disc reads as a hole in the box. The button changes with the state:
   - When the box is empty, the button is a flat `--chip` disc with a `--muted` arrow.
   - When the browser can record and the box is empty, a microphone button on the same pearl takes its place. If voice notes are not set up, it opens their setup.
   - While a turn runs and the box is empty, the pearl shows a Stop square in `--ink`, at the same place. The microphone sits beside it with no fill, in `--muted`.
 - **Visor:** `radial-gradient(ellipse at 50% 22%, var(--visor), var(--visor2) 72%)`.
 - **Eyes:** `filter: drop-shadow(0 0 0.05em var(--eye)) drop-shadow(0 0 0.14em var(--glow))` on the wrapper of the two eyes, so that every eye shape glows the same way.
-- **Scrim behind a dialog:** `oklch(0.25 0.03 h / 0.32)`. Dark: `oklch(0.05 0.01 h / 0.55)`. On a phone, the scrim of a bottom sheet adds a 3 px backdrop blur. On a computer, the new-device, schedule and update dialogs add it too.
+- **Scrim behind a dialog:** `oklch(0.25 0.03 h / 0.32)`. Dark: `oklch(0.05 0.01 h / 0.55)`. On a phone, the scrim of a bottom sheet adds a 3 px backdrop blur. On a computer, the new-device and update dialogs and the sheets of short forms add it too.
 
 ## Motion
 
@@ -179,7 +179,7 @@ The visor and the looping waits keep their own timing, which [EVE's expressions]
 
 A grid of four columns: nav rail (76 px), list (300 px), main area (flexible) and inspector (300 px). A page without a list or an inspector drops that column.
 
-- **Nav rail:** EVE's visor at the top, then the entries that the person chose in Settings > Personalize > Navigation (`client/nav-choice.ts`). By default, all of them show: Chats, Files, Projects, Cases, Schedules, People, Inventory, Pets and Periods. The person can change their order. A computer always shows Settings. It stays at the bottom, outside the part that scrolls. A low window still shows it. A count badge in `--warn` shows on Chats when an approval waits, and on Settings when setup steps are left. With no approval, a count badge in `--accent` shows the unread chats on Chats, and the unread Project chats on Projects. The visor's face shows the one main state, in this order: offline, an approval, a problem, a chat that waits for setup, or chats at work (`client/nav-visor.ts`). A tap on the visor opens the home page and plays a short playful face. A count in `--warn` on the visor shows the problems that need the person: a snoozed or dismissed problem does not count, and changes no face. The count is `--bad` when one of them is an error. Then the crossed face glows red and pulses, except while the center is open. With no count, a small accent dot shows an unread update, a setup step that is left, an unread chat whose entry is hidden, or that Eva does not answer. Offline, a crossed wifi in the warn hue takes the place of the eyes, and a tap plays no playful face.
+- **Nav rail:** EVE's visor at the top, then the entries that the person chose in Settings > Personalize > Navigation (`client/nav-choice.ts`). By default, all of them show: Chats, Files, Projects, Cases, Eva's work, People, Inventory, Pets and Periods. The person can change their order. A computer always shows Settings. It stays at the bottom, outside the part that scrolls. A low window still shows it. A count badge in `--warn` shows on Chats when an approval waits, and on Settings when setup steps are left. With no approval, a count badge in `--accent` shows the unread chats on Chats, and the unread Project chats on Projects. The visor's face shows the one main state, in this order: offline, an approval, a problem, a chat that waits for setup, or chats at work (`client/nav-visor.ts`). A tap on the visor opens the home page and plays a short playful face. A count in `--warn` on the visor shows the problems that need the person: a snoozed or dismissed problem does not count, and changes no face. The count is `--bad` when one of them is an error. Then the crossed face glows red and pulses, except while the center is open. With no count, a small accent dot shows an unread update, a setup step that is left, an unread chat whose entry is hidden, or that Eva does not answer. Offline, a crossed wifi in the warn hue takes the place of the eyes, and a tap plays no playful face.
 - **List:** a title with a "New" button, a search field, and items grouped by day ("Today", "This week").
 - **Main area:** a header (title, subtitle, status pill, actions), the content in a column that fills the free width, and the composer. In a chat, an answer takes at most 86 % of the column, and a message of the person at most 72 %.
 - **Inspector:** the details of the selected item, such as the chat details.
@@ -220,7 +220,7 @@ All of them are in `reference.html`. The class names there are short; pick clear
 | Tooltip           | (none)                                               | A short hint over an element. Inverted, as the toast is. It shows above the element, or below when the top has no room. An element can ask for the right side with `data-tooltip-side="right"`, as the nav rail does. On a phone, a long press shows it, unless the element has a context menu. A hint of several lines shows its first line in bold, as a title. `data-tooltip-target` on a part of the element points the hint at that part. The code calls it `.tooltip`; an element asks for one with `data-tooltip`. |
 | Banner            | `.banner`                                            | `--warn-bg`, for page-wide states.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Setup step        | `.check`                                             | A round mark, a title, a detail and a button.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Day timeline      | `.tl`                                                | The schedules of today on a 24-hour bar, with a glowing "now" line.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Day timeline      | `.tl`                                                | The work of today on a 24-hour bar, with a glowing "now" line.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Toggle            | `.tog`                                               | A `<button role="switch">` with `aria-checked`. The knob moves, so the state does not show by colour alone. The code calls it `.toggle`.                                                                                                                                                                                                                                                                                                                                                                                  |
 | Diff              | `.diff`                                              | Added lines on `--ok-bg`, removed lines on `--bad-bg`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
@@ -244,25 +244,25 @@ Only the eyes change. The visor stays round and still. Most faces blink. Happy, 
 
 ![All expressions](screenshots/expressions-light.webp)
 
-| Class        | Name      | Eyes                                                  | Motion                                                            | Use                                                                                       |
-| ------------ | --------- | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| (none)       | Neutral   | Ovals, tilted 14°                                     | Blink every 7 s                                                   | At rest. The icon and each answer.                                                        |
-| `e-joy`      | Happy     | Filled crescents (an oval with the lower part masked) | Small bounce                                                      | A new chat, a greeting, a finished task, a complete setup.                                |
-| `e-wink`     | Wink      | Two ovals                                             | One eye closes every 2.6 s and holds; the other squeezes a little | Done and saved.                                                                           |
-| `e-love`     | Delighted | Hearts                                                | Heartbeat                                                         | Thanks, a device allowed.                                                                 |
-| `e-surprise` | Surprised | Large circles                                         | A pop every 3 s                                                   | A new version, a new message.                                                             |
-| `e-think`    | Thinking  | Small, looking up                                     | Drift between the upper corners                                   | The engine thinks, with no text yet.                                                      |
-| `e-scan`     | Searching | Ovals                                                 | Look left, right, up and down, with pauses                        | Pairing a device, a search in the vault.                                                  |
-| `e-listen`   | Listening | Circles                                               | Grow and shrink                                                   | Waiting for a message or an answer.                                                       |
-| `e-focus`    | Focused   | Thin lines                                            | None                                                              | Project mode, tests.                                                                      |
-| `e-firm`     | Firm      | Flat top, tilted inward                               | None                                                              | Asks permission for something important.                                                  |
-| `e-skeptic`  | Skeptical | One line, one raised oval                             | None                                                              | A note conflict.                                                                          |
-| `e-worry`    | Worried   | Inner ends raised                                     | Small tremble                                                     | No connection to the hub (the one computer that runs the Telegram bot and the schedules). |
-| `e-sad`      | Sad       | Flat top, outer ends down                             | None                                                              | A schedule failed, a denied permission.                                                   |
-| `e-error`    | Error     | Two crosses                                           | None                                                              | Something broke and needs the person.                                                     |
-| `e-sleep`    | Asleep    | Thin lines and a floating "z"                         | The lines breathe                                                 | The hub rests, nothing is scheduled. A chat waits for setup.                              |
+| Class        | Name      | Eyes                                                  | Motion                                                            | Use                                                                                    |
+| ------------ | --------- | ----------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| (none)       | Neutral   | Ovals, tilted 14°                                     | Blink every 7 s                                                   | At rest. The icon and each answer.                                                     |
+| `e-joy`      | Happy     | Filled crescents (an oval with the lower part masked) | Small bounce                                                      | A new chat, a greeting, a finished task, a complete setup.                             |
+| `e-wink`     | Wink      | Two ovals                                             | One eye closes every 2.6 s and holds; the other squeezes a little | Done and saved.                                                                        |
+| `e-love`     | Delighted | Hearts                                                | Heartbeat                                                         | Thanks, a device allowed.                                                              |
+| `e-surprise` | Surprised | Large circles                                         | A pop every 3 s                                                   | A new version, a new message.                                                          |
+| `e-think`    | Thinking  | Small, looking up                                     | Drift between the upper corners                                   | The engine thinks, with no text yet.                                                   |
+| `e-scan`     | Searching | Ovals                                                 | Look left, right, up and down, with pauses                        | Pairing a device, a search in the vault.                                               |
+| `e-listen`   | Listening | Circles                                               | Grow and shrink                                                   | Waiting for a message or an answer.                                                    |
+| `e-focus`    | Focused   | Thin lines                                            | None                                                              | Project mode, tests.                                                                   |
+| `e-firm`     | Firm      | Flat top, tilted inward                               | None                                                              | Asks permission for something important.                                               |
+| `e-skeptic`  | Skeptical | One line, one raised oval                             | None                                                              | A note conflict.                                                                       |
+| `e-worry`    | Worried   | Inner ends raised                                     | Small tremble                                                     | No connection to the hub (the one computer that runs the Telegram bot and Eva's work). |
+| `e-sad`      | Sad       | Flat top, outer ends down                             | None                                                              | A run of Eva's work failed, a denied permission.                                       |
+| `e-error`    | Error     | Two crosses                                           | None                                                              | Something broke and needs the person.                                                  |
+| `e-sleep`    | Asleep    | Thin lines and a floating "z"                         | The lines breathe                                                 | The hub rests, no work waits. A chat waits for setup.                                  |
 
-`stateFaces` in `client/visor-faces.ts` maps each state to its face, as the "Use" column says. Pages pick a state face there. Only the playful faces, such as a tap on the nav visor and the festive eyes, name a face by hand. Some uses have no page yet, such as the wink for a saved note and the sad face for a failed schedule.
+`stateFaces` in `client/visor-faces.ts` maps each state to its face, as the "Use" column says. Pages pick a state face there. Only the playful faces, such as a tap on the nav visor and the festive eyes, name a face by hand. Some uses have no page yet, such as the wink for a saved note and the sad face for a failed run of Eva's work.
 
 The login page rotates faces while it waits: searching (5 s), thinking (3 s), happy, wink, surprised, listening and delighted.
 
@@ -373,17 +373,18 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - A "Project mode" chip shows that it is not an assistant chat.
 - Each edit and each test run is a line in the step list.
 
-### Schedules
+### Eva's work
 
-![Computer](screenshots/schedules-computer-light.webp) ![Phone](screenshots/schedules-phone-light.webp)
+![Computer](screenshots/eva-work-computer-light.webp) ![Phone](screenshots/eva-work-phone-light.webp)
 
-- The page has the layout of Projects: the list at the left, and the page of the open schedule at the right. A phone shows the list as the page.
-- With no schedule open, a day line shows what runs today and the current time. A computer shows it beside the list. A phone shows it above the list.
-- Each schedule says when it repeats in words.
-- The last result has a colour and a word.
-- The page of a schedule has the switch, Edit and Remove in its header. Its cards show when it runs, what it does and its past runs. A run with a chat opens it.
-- Edit opens the edit page of the schedule, as Details does for a project. One card holds when it runs. The other holds what it does, with a large box for the prompt.
-- The confirmation card says that nothing runs without a yes.
+![Computer](screenshots/eva-work-thing-computer-light.webp) ![Phone](screenshots/eva-work-thing-phone-light.webp)
+
+- The page has the layout of a Life page: the title, then one column (`client/EvaWorkView.tsx`).
+- The list is the card of the Things of a project (`client/ThingList.tsx`), with "Show completed" and a field to add a Thing.
+- A Thing that is off shows an "Off" pill in place of its state.
+- A Thing opens on its own page, with a back button to the list. The Thing view sits in a card.
+- A Thing of Eva adds a switch beside its state pill, with "On" or "Off" in words. The switch acts at once.
+- Its form calls the description the prompt, and adds the model, a fixed message and a file to send. It has no Reject.
 
 ### A Thing
 
@@ -391,7 +392,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 - Files shows a `.thing.md` file in the Thing view, as the formatted view of the file. The Raw choice and Edit stay.
 - At the top: the state pill, why the Thing waits in a `warning` callout, and the actions. Complete is `primary`. Delete is `danger`.
-- One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance (`ChoiceChips` with one value), and chips for the Needs and the days. Save is at the end, as in the edit page of a schedule.
+- One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance (`ChoiceChips` with one value), and chips for the Needs and the days. Save is at the end of the form.
 - Reject opens a dialog with the reasons of the original app. A reason opens the field that it changes.
 
 ### Life pages

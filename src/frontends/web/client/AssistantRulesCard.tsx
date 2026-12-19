@@ -20,7 +20,7 @@ import { nestedWebHtml } from "./web-format.ts";
 const cardHeadingLevel = 2;
 
 const scope =
-  "Eva sends these rules at the start of each chat with Eva: in Telegram, in this web app and from a schedule. " +
+  "Eva sends these rules at the start of each chat with Eva: in Telegram, in this web app and from a run of her work. " +
   "A project chat never uses them: it uses the harness's own prompt and the project's AGENTS.md or CLAUDE.md. " +
   "A change applies from the next new chat.";
 

@@ -1,5 +1,5 @@
 /**
- * The "Push" form of one repository of a clone card, in the sheet of the "Add schedule" form. Eva commits every
+ * The "Push" form of one repository of a clone card, in a sheet. Eva commits every
  * change with the note as its message, then pushes the branch. An empty note lets a model write
  * the message from the changes.
  */
@@ -54,8 +54,8 @@ export function PushCloneDialog({ cloneName, repository, onClose, onPush }: Push
 
   return (
     // A tap beside the sheet does not close it, so a slip never loses a half-written note.
-    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
-      <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={`Push ${name}`}>
+    <div ref={exitFade} className={dialogBackdropClass("sheet-backdrop")}>
+      <div className="sheet-box" role="dialog" aria-modal="true" aria-label={`Push ${name}`}>
         <h2>Push {name}</h2>
         <p className="muted">
           {changes > 0
@@ -63,7 +63,7 @@ export function PushCloneDialog({ cloneName, repository, onClose, onPush }: Push
             : `Eva pushes the commits of ${repository.branch ?? "the branch"}. There is no change to commit.`}
         </p>
         <form
-          className="schedule-form"
+          className="sheet-form"
           onSubmit={(event) => {
             event.preventDefault();
             void push();
@@ -87,11 +87,11 @@ export function PushCloneDialog({ cloneName, repository, onClose, onPush }: Push
             />
           )}
           {error !== null && (
-            <div role="status" className="schedule-form-error">
+            <div role="status" className="sheet-form-error">
               {error}
             </div>
           )}
-          <div className="schedule-sheet-actions">
+          <div className="sheet-actions">
             <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
               {busy && <ButtonSpinner />}
               {busy ? "Pushing…" : changes > 0 ? "Commit and push" : "Push"}

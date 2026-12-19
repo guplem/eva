@@ -552,7 +552,7 @@ function EntityDetails({ entity, card }: { readonly entity: LifeEntityDetail; re
           )}
         </section>
       )}
-      {entity.kind === "cases" && <ThingList folder={entity.path.split("/").slice(0, -1).join("/")} />}
+      {entity.kind === "cases" && <ThingList place={{ folder: entity.path.split("/").slice(0, -1).join("/") }} />}
       {body !== "" && (
         <section className="card life-text" aria-label="Notes">
           <h2>Notes</h2>

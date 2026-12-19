@@ -193,7 +193,8 @@ export const searchEntries: readonly SearchEntry[] = [
     item: "outward-actions",
     section: "engines",
     title: "Actions that reach other people",
-    words: "outward allow ask deny push git github email drive share calendar invitation curl data schedules approval",
+    words:
+      "outward allow ask deny push git github email drive share calendar invitation curl data work things approval",
   },
   {
     item: "answer-timeouts",
@@ -283,14 +284,14 @@ export const searchEntries: readonly SearchEntry[] = [
     item: "machine",
     section: "devices",
     title: "Computers",
-    words: "hub satellite machine this machine telegram schedules version",
+    words: "hub satellite machine this machine telegram work version",
   },
   { item: "devices", section: "devices", title: "Browsers", words: "log out this browser remove lost phone" },
   {
     item: "notifications",
     section: "devices",
     title: "Notifications on this device",
-    words: "push alerts notify phone closed telegram answers replies schedules approvals background",
+    words: "push alerts notify phone closed telegram answers replies work approvals background",
   },
   { item: "accounts", section: "access", title: "Allowed Tailscale accounts", words: "identities device login" },
   {
@@ -346,7 +347,7 @@ export const searchEntries: readonly SearchEntry[] = [
       "sound audio volume mute quiet loud effects chirp style palette coin orbit fluent kalimba halo aurora crystal pulse blocks eve haptic haptics vibrate vibration buzz phone",
   },
   { item: "location", section: "personalize", title: "Your location", words: "weather place gps telegram live home" },
-  { item: "time-zone", section: "personalize", title: "Time zone", words: "clock schedules" },
+  { item: "time-zone", section: "personalize", title: "Time zone", words: "clock work things" },
   {
     item: "formats",
     section: "personalize",

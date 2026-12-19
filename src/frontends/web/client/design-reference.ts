@@ -287,7 +287,7 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   chat: "A chat, assistant mode",
   folder: "The vault, a folder",
   briefcase: "A project, Project mode",
-  clock: "A time, a schedule",
+  clock: "A time, Eva's work",
   gear: "Settings",
   plus: "Add, new chat",
   search: "Search",
@@ -391,7 +391,7 @@ export const architectureLayers: readonly ArchitectureLayer[] = [
   {
     title: "Core",
     path: "src/core",
-    role: "Sessions, modes, projects, vault sync, schedules, settings and updates.",
+    role: "Sessions, modes, projects, vault sync, Eva's work, settings and updates.",
   },
   {
     title: "Engines",

@@ -222,6 +222,6 @@ export function nameLockText(root: NameLock, shown: NameLock | null): string | n
   // A fork has its own lock: Eva names a fork even when its chat keeps its name.
   if (shown !== null && shown.parentId !== null)
     return shown.forkNameByHand ? `You named this fork by hand, ${tail}` : null;
-  // A schedule run, a continued chat and an old chat are locked too, so the line does not say "by hand".
+  // A run of Eva's work, a continued chat and an old chat are locked too, so the line does not say "by hand".
   return root.titleByHand ? "Eva keeps the name of this chat. Rename automatically lets her name it again." : null;
 }

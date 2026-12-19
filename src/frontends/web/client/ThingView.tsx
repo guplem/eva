@@ -1,10 +1,12 @@
 /**
  * The view of a `.thing.md` file (#1412): its state, why it is blocked, its actions, and a form of every field.
  * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
- * and checks each value: the form sends only the fields that changed, with the version of the Thing.
+ * and checks each value: the form sends only the fields that changed, with the version of the Thing. The page of
+ * Eva's work shows the same view for a Thing of Eva, with the fields that only her Things have (#1417).
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import type { ThingDetails } from "../../../core/things/thing-requests.ts";
+import type { ThingCard, ThingDetails } from "../../../core/things/thing-requests.ts";
+import type { ThingsOwner } from "../../../core/things/thing-scan.ts";
 import { api, ApiError } from "./api.ts";
 import { onThingsChanged } from "./things-changes.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -19,6 +21,7 @@ import {
   draftOf,
   durationChoiceOf,
   durationChoices,
+  evaWorkModelChoices,
   formOf,
   importanceChoices,
   rejectionReasons,
@@ -46,17 +49,24 @@ export type ThingChangeBody =
 
 export function ThingView({
   path,
+  owner = "person",
   version,
   onChanged,
   onGuard,
+  onShown,
 }: {
+  /** The path of the file, or the id of the Thing. */
   readonly path: string;
+  /** Whose Thing: the person's, or one of Eva's work. */
+  readonly owner?: ThingsOwner;
   /** The version of the file that the file explorer holds. A new one loads the Thing again. */
   readonly version: string;
   /** After each change: the file explorer reads the file again, at its new path after a rename. */
   readonly onChanged: (path: string) => void;
   /** Gets the question about the unsaved form, or null with none, so Raw and Edit of Files ask first. */
   readonly onGuard: (ask: AskFirst | null) => void;
+  /** Gets each Thing that the view shows, such as for the title of its page. */
+  readonly onShown?: (thing: ThingCard) => void;
 }): ReactElement {
   const [details, setDetails] = useState<ThingDetails | "failed" | null>(null);
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
@@ -66,7 +76,7 @@ export function ThingView({
   // its calendar event, so a form that the person types in stays.
   useEffect(() => {
     let isCurrent = true;
-    api.thing(path).then(
+    api.thing(path, owner).then(
       (found) => {
         if (isCurrent) setDetails(found);
       },
@@ -79,7 +89,7 @@ export function ThingView({
     return () => {
       isCurrent = false;
     };
-  }, [path, version, loads]);
+  }, [path, owner, version, loads]);
   // Whether the form holds a change that the person did not save yet.
   const unsaved = useRef(false);
   // Eva sends the event of a save before its answer: the view must not take its own save for a change elsewhere.
@@ -101,7 +111,7 @@ export function ThingView({
     newest.current = shownVersion;
     let isCurrent = true;
     const stop = onThingsChanged(() => {
-      api.thing(path).then(
+      api.thing(path, owner).then(
         (found) => {
           if (!isCurrent || saving.current || found.version === newest.current) return;
           if (unsaved.current)
@@ -116,7 +126,11 @@ export function ThingView({
       isCurrent = false;
       stop();
     };
-  }, [path, shownVersion, onChanged]);
+  }, [path, owner, shownVersion, onChanged]);
+  const shownThing = details !== null && details !== "failed" ? details.thing : null;
+  useEffect(() => {
+    if (shownThing !== null) onShown?.(shownThing);
+  }, [shownThing, onShown]);
 
   if (details === null) return <FactsSkeleton label="Loading the Thing…" rows={6} />;
   if (details === "failed")
@@ -132,7 +146,10 @@ export function ThingView({
     setProblem(null);
     saving.current = true;
     try {
-      const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
+      const changed = await api.changeThing(
+        { ...change, reference: details.thing.path, version: details.version },
+        owner,
+      );
       newest.current = changed.version;
       setDetails(changed);
       onChanged(changed.thing.path);
@@ -203,13 +220,32 @@ function ThingPage({
   const state = stateOf(thing);
   const why = blockText(thing);
   const done = thing.completion === "fullyFinished";
+  const { evaWork } = thing;
   return (
     <div className="thing-view">
       <section className="thing-state" aria-label="State">
         <div className="thing-state-head">
           <span className={`pill dot ${state.tone}`}>{state.label}</span>
           {thing.active && <span className="pill live">Active now</span>}
+          {evaWork !== null && !thing.deleted && (
+            <span className="thing-switch">
+              <button
+                type="button"
+                className="toggle"
+                role="switch"
+                aria-checked={evaWork.enabled}
+                aria-busy={busy === "enabled"}
+                disabled={busy !== null}
+                aria-label={`Run ${thing.name ?? "this Thing"}`}
+                onClick={() => void act("enabled", { action: "edit", form: { enabled: !evaWork.enabled } })}
+              />
+              <span aria-hidden="true">{evaWork.enabled ? "On" : "Off"}</span>
+            </span>
+          )}
         </div>
+        {evaWork?.enabled === false && !thing.deleted && (
+          <p className="things-why">It is off: Eva does not run it until you turn it on.</p>
+        )}
         {why !== null && (
           <div className="callout warning" role="status">
             {why}
@@ -251,7 +287,8 @@ function ThingPage({
                 Complete
               </ActionButton>
             )}
-            {!done && (
+            {/* A rejection is for the person's own Things: Eva's work has no one who rejects it. */}
+            {!done && evaWork === null && (
               <button
                 aria-disabled={unsaved}
                 disabled={busy !== null}
@@ -292,15 +329,21 @@ function ThingPage({
             {!details.editable.name && <ReadOnlyHint />}
           </label>
           <label className="field">
-            <span className="field-label">Description</span>
+            <span className="field-label">{evaWork === null ? "Description" : "Prompt"}</span>
+            {evaWork !== null && (
+              <span className="field-hint">
+                At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.
+              </span>
+            )}
             <textarea
-              rows={3}
+              rows={evaWork === null ? 3 : 6}
               value={draft.description}
               readOnly={!details.editable.description}
               onChange={(event) => setDraft({ ...draft, description: event.target.value })}
             />
             {!details.editable.description && <ReadOnlyHint />}
           </label>
+          {evaWork !== null && <EvaWorkFields draft={draft} onChange={setDraft} />}
           <DurationField draft={draft} onChange={setDraft} />
           <ImportanceField draft={draft} onChange={setDraft} />
           <NeedsField draft={draft} details={details} onChange={setDraft} />
@@ -376,6 +419,36 @@ export function ActionButton({
 interface FieldProps {
   readonly draft: ThingDraft;
   readonly onChange: (draft: ThingDraft) => void;
+}
+
+/** The steps of a run that only a Thing of Eva has (#1417): the model of its chat, a fixed message and a file. */
+function EvaWorkFields({ draft, onChange }: FieldProps): ReactElement {
+  return (
+    <>
+      <ChoiceChips
+        label="Model"
+        hint="The model of the chat of each run. Default is the model of new chats."
+        choices={evaWorkModelChoices}
+        value={draft.model}
+        onChange={(model) => onChange({ ...draft, model })}
+      />
+      <label className="field">
+        <span className="field-label">Fixed message</span>
+        <span className="field-hint">Eva sends it first, as it is, with no model.</span>
+        <textarea
+          rows={2}
+          value={draft.text}
+          placeholder="Drink water."
+          onChange={(event) => onChange({ ...draft, text: event.target.value })}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">File to send</span>
+        <span className="field-hint">A file of your vault, from its root, such as Notes/Plan.md.</span>
+        <input value={draft.file} onChange={(event) => onChange({ ...draft, file: event.target.value })} />
+      </label>
+    </>
+  );
 }
 
 function DurationField({ draft, onChange }: FieldProps): ReactElement {

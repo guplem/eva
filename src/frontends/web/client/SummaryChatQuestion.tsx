@@ -50,16 +50,16 @@ export function SummaryChatQuestion({
   return (
     <div
       ref={exitFade}
-      className={dialogBackdropClass("schedule-backdrop")}
+      className={dialogBackdropClass("sheet-backdrop")}
       onClick={(event) => event.target === event.currentTarget && !working && onKeep()}
     >
-      <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={`${compactLabel}?`}>
+      <div className="sheet-box" role="dialog" aria-modal="true" aria-label={`${compactLabel}?`}>
         <h2>{compactLabel}?</h2>
         <p>
           Eva writes a short summary of this chat and opens a new chat with it. You can read and change the summary
           before you send it.
         </p>
-        <div className="schedule-sheet-actions">
+        <div className="sheet-actions">
           {/* Not disabled: a disabled button drops the focus, and a failed start must leave it here. */}
           <button className="primary" aria-disabled={working} aria-busy={working} onClick={() => void start()}>
             {working && <ButtonSpinner />}

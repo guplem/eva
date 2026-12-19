@@ -350,11 +350,11 @@ export function RenameDialog({
 
   return (
     // A tap beside the dialog does not close it, so a slip never loses a half-written title.
-    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
-      <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={heading}>
+    <div ref={exitFade} className={dialogBackdropClass("sheet-backdrop")}>
+      <div className="sheet-box" role="dialog" aria-modal="true" aria-label={heading}>
         <h2>{heading}</h2>
         <form
-          className="schedule-form"
+          className="sheet-form"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -370,7 +370,7 @@ export function RenameDialog({
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <div className="schedule-sheet-actions">
+          <div className="sheet-actions">
             <button type="submit" className="primary" disabled={saving || draft.trim() === ""}>
               Save
             </button>
@@ -419,12 +419,12 @@ export function DeleteQuestion({
   return (
     <div
       ref={exitFade}
-      className={dialogBackdropClass("schedule-backdrop")}
+      className={dialogBackdropClass("sheet-backdrop")}
       // A click inside the dialog also reaches the scrim, so only a click on the scrim itself keeps the chat.
       onClick={(event) => event.target === event.currentTarget && !deleting && onKeep()}
     >
       <div
-        className="schedule-sheet"
+        className="sheet-box"
         role="dialog"
         aria-modal="true"
         aria-label={fork === false ? `Delete “${chat.title}”?` : `Delete ${fork}?`}
@@ -435,7 +435,7 @@ export function DeleteQuestion({
             ? "Eva deletes the chat and its forks everywhere."
             : "Eva deletes this branch everywhere. Its forks stay."}
         </p>
-        <div className="schedule-sheet-actions">
+        <div className="sheet-actions">
           {/* Not disabled: a disabled button drops the focus, and a failed delete must leave it here. */}
           <button className="danger" aria-disabled={deleting} onClick={() => void remove()}>
             Delete

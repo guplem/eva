@@ -63,8 +63,8 @@ export function allowedWords(createdAt: string, now: Date): string {
   return `allowed ${chatTime(at, now)}`;
 }
 
-/** "Runs Telegram and the schedules · Eva 1.3.0": a "Hub" pill names the hub. A computer that did not report yet has no version. */
+/** "Runs Telegram and Eva's work · Eva 1.3.0": a "Hub" pill names the hub. A computer that did not report yet has no version. */
 export function computerDetail(computer: ComputerSummary): string {
-  const role = computer.role === "hub" ? "Runs Telegram and the schedules" : "Satellite: syncs the vault";
+  const role = computer.role === "hub" ? "Runs Telegram and Eva's work" : "Satellite: syncs the vault";
   return computer.version === null ? role : `${role} · Eva ${computer.version}`;
 }

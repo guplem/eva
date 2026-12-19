@@ -4,7 +4,7 @@
  * The demo server holds example data only, so a capture never shows a person's real data.
  *
  * Start a new demo first, in the checkout to capture: `bun run test/e2e/serve-demo.ts`.
- * The script adds chats, schedules and a clone to the demo, so start a new demo for each run.
+ * The script adds chats and a clone to the demo, so start a new demo for each run.
  *
  * Usage: bun run scripts/capture-design.ts [out-dir] [page ...]
  *   The default out-dir is docs/design/eve/screenshots. With no page, the script captures each page.
@@ -74,22 +74,6 @@ async function openProjects(page: Page): Promise<void> {
   await page.getByRole("navigation", { name: "Projects" }).waitFor();
 }
 
-async function addSchedule(
-  page: Page,
-  schedule: { id: string; name: string; time: string; days: string[] },
-): Promise<void> {
-  await page.getByRole("button", { name: "Add schedule" }).click();
-  const form = page.getByRole("dialog", { name: "Add schedule" });
-  await form.getByLabel(/^Id/).fill(schedule.id);
-  await form.getByLabel("Name").fill(schedule.name);
-  await form.getByLabel("Time (HH:MM)").fill(schedule.time);
-  for (const day of schedule.days) await form.getByRole("button", { name: day }).click();
-  await form.getByLabel("Fixed text").fill(`${schedule.name}.`);
-  await form.getByRole("button", { name: "Save schedule" }).click();
-  // A new schedule opens its own page.
-  await page.getByRole("heading", { level: 1, name: schedule.name }).waitFor();
-}
-
 /** Starts a chat with one message, waits for its answer, and gives the chat a title and gives its id. */
 async function answeredChat(page: Page, text: string, title: string): Promise<string> {
   const id = await newChat(page);
@@ -102,7 +86,7 @@ async function answeredChat(page: Page, text: string, title: string): Promise<st
   return id;
 }
 
-/** Fills the demo with the chats, schedules and clone that the pages show. */
+/** Fills the demo with the chats and the clone that the pages show. The demo vault holds Eva's work. */
 async function setUp(browser: Browser): Promise<Demo> {
   const page = await browser.newPage({ ...sizes.computer });
   await logIn(page);
@@ -110,13 +94,6 @@ async function setUp(browser: Browser): Promise<Demo> {
   await answeredChat(page, "Add coffee, oats and lemons to my shopping list.", "Shopping list");
   await answeredChat(page, "Give me three ideas for the home page of example-app.", "Ideas for example-app");
   const weekChat = await answeredChat(page, "What is on for Saturday? Make a weekend plan.", "Plan for the weekend");
-
-  await page.evaluate(() => {
-    window.location.hash = "#/schedules";
-  });
-  await page.getByRole("navigation", { name: "Schedules" }).waitFor();
-  await addSchedule(page, { id: "daily-summary", name: "Daily summary", time: "08:00", days: [] });
-  await addSchedule(page, { id: "water-plants", name: "Water the plants", time: "18:30", days: ["Fri"] });
 
   await openProjects(page);
   await page
@@ -236,11 +213,13 @@ const scenes: readonly Scene<Demo>[] = [
     },
   },
   { name: "project-chat", show: (page, _view, demo) => openChat(page, demo.projectChat) },
+  // The list of Eva's work (#1417), and one Thing of hers with the fields that only her Things have.
+  { name: "eva-work", show: (page) => openAddress(page, "#/eva-work", "Eva's work") },
   {
-    name: "schedules",
+    name: "eva-work-thing",
     show: async (page) => {
-      // The page of one schedule, beside the list on a computer.
-      await openAddress(page, "#/schedules/daily-summary", "Daily summary");
+      await openAddress(page, "#/eva-work/demo-daily-summary", "Daily summary");
+      await page.getByRole("form", { name: "Fields of the Thing" }).waitFor();
     },
   },
   // The Life pages of the demo vault (#911).
@@ -286,7 +265,7 @@ const scenes: readonly Scene<Demo>[] = [
         const status = (await response.json()) as Record<string, unknown> & { vaultSync: Record<string, unknown> };
         const problems = [
           { key: "vault_sync", level: "error", message: "Notes/plan.md has a conflict." },
-          { key: "schedule:daily-summary", level: "warn", message: "The schedule Daily summary failed." },
+          { key: "eva_work:demo-daily-summary", level: "warn", message: "Daily summary failed." },
         ];
         await route.fulfill({
           response,

@@ -362,13 +362,13 @@ function RemoveQuestion({
   return createPortal(
     <div
       ref={exitFade}
-      className={dialogBackdropClass("schedule-backdrop page-remove-backdrop")}
+      className={dialogBackdropClass("sheet-backdrop page-remove-backdrop")}
       onClick={(event) => event.target === event.currentTarget && !removing && onKeep()}
     >
-      <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label={`Remove ${name}?`}>
+      <div className="sheet-box" role="dialog" aria-modal="true" aria-label={`Remove ${name}?`}>
         <h2>Remove {name}?</h2>
         <p>Eva deletes the saved page, and each chat that shows it says that it is gone. A pin of it goes too.</p>
-        <div className="schedule-sheet-actions">
+        <div className="sheet-actions">
           {/* Not disabled: a disabled button drops the focus, and a failed removal must leave it here. */}
           <button className="danger" aria-disabled={removing} onClick={() => void remove()}>
             Remove

@@ -53,7 +53,7 @@ function ComputersCard({ context }: { readonly context: SettingsContext }): Reac
     <Card
       item="machine"
       title="Computers"
-      description="Each computer that runs Eva with this vault. The hub is the one that runs Telegram and the schedules."
+      description="Each computer that runs Eva with this vault. The hub is the one that runs Telegram and Eva's work."
     >
       {computers === null ? (
         <ProgressBar label="Reading the computers…" />

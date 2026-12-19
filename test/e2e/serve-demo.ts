@@ -323,6 +323,17 @@ sandbox.write(
   "Life/Cases/2026-05-15-phone-repair/Take the phone to the shop.thing.md",
   "---\nid: demo-phone-shop\nimportance: mandatory\ndurationMin: 30m\ndurationMax: 1h 30m\nneeds: [Shop is open]\n---\n",
 );
+// Eva's work (#1417). Neither Thing runs in a demo: one starts in 2099, and the other is off.
+sandbox.write(
+  vault,
+  ".eva/Things/Daily summary.thing.md",
+  "---\nid: demo-daily-summary\nimportance: mandatory\ndurationMin: 0m\ndurationMax: 5m\nstartDate: 2099-01-01\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour\nmodel: haiku\n---\n\nSummarise my calendar for today.\n",
+);
+sandbox.write(
+  vault,
+  ".eva/Things/Water the plants.thing.md",
+  "---\nid: demo-water-plants\nimportance: mandatory\ndurationMin: 0m\ndurationMax: 5m\nenabled: false\ntext: Water the plants.\n---\n",
+);
 // The entities of the Life pages (#911). A date of 2099 stays in the future, and a date of 2025
 // has passed, so the open, waiting and overdue cases keep their state on any day of a run.
 const lifeSamples: Readonly<Record<string, string>> = {
@@ -821,9 +832,6 @@ await approveWidget(habitsWidgetId, { habits: "Life/Habits" });
 await approveWidget("example-owner/cases-widget", {});
 // A stand-in Summary of the size header: it takes the free header slot beside the greeting (#1007).
 await approveWidget("example-owner/summary-widget", {});
-// No front end confirms a card here, so each new schedule's card waits for the web UI. A short
-// check keeps the browser tests fast; Eva itself checks every 30 seconds.
-setInterval(() => void eva.schedules?.tick(), 300);
 // A real start reports its checks here, the missing places among them (#1183). The demo does it only for their capture.
 if (process.env["EVA_DEMO_MISSING_PLACES"] === "1")
   eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });

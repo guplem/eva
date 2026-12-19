@@ -128,7 +128,7 @@ describe("allowedWords", () => {
 describe("the words of a computer", () => {
   test("the hub says what it runs, and each computer gives its Eva version", () => {
     expect(computerDetail({ name: "server", role: "hub", version: "1.3.0", current: false })).toBe(
-      "Runs Telegram and the schedules · Eva 1.3.0",
+      "Runs Telegram and Eva's work · Eva 1.3.0",
     );
     expect(computerDetail({ name: "laptop", role: "satellite", version: "1.4.0", current: true })).toBe(
       "Satellite: syncs the vault · Eva 1.4.0",
@@ -137,7 +137,7 @@ describe("the words of a computer", () => {
 
   test("a computer that did not report yet has no version", () => {
     expect(computerDetail({ name: "server", role: "hub", version: null, current: false })).toBe(
-      "Runs Telegram and the schedules",
+      "Runs Telegram and Eva's work",
     );
   });
 });

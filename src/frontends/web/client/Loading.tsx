@@ -6,7 +6,7 @@
 import { Fragment, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Icon } from "./icons.tsx";
 import { navChoice, navParts } from "./nav-choice.ts";
-import { homePage, notificationCenter, type Destination, type NavEntry } from "./navigation.ts";
+import { evaWorkTitle, homePage, notificationCenter, type Destination, type NavEntry } from "./navigation.ts";
 import { settingsSections } from "./settings-routes.ts";
 import { inUseRow, statusRow } from "./project-format.ts";
 import { lifePages } from "./life-pages.ts";
@@ -670,21 +670,22 @@ function FilesSkeleton(): ReactElement {
   );
 }
 
-/** The Schedules page, laid out as Projects: the list with its title and the add button, beside the page. */
-function SchedulesSkeleton(): ReactElement {
+/** The page of Eva's work, laid out as a Life page: its title, then the card of her Things. */
+function EvaWorkSkeleton(): ReactElement {
   return (
-    <div className="layout list-home">
-      <div className="sidebar">
-        <div className="list-title-row" {...copies(".list-title-row", "left top right")}>
-          <h2 className="list-title">Schedules</h2>
-          <button className="primary skeleton-ghost" disabled {...copies(".list-title-row .primary")}>
-            <Icon name="plus" /> Add schedule
-          </button>
+    <div className="main life-view">
+      <div className="main-header" {...copies(".life-view .main-header", "left top right")}>
+        <div className="header-text">
+          <h1>{evaWorkTitle}</h1>
+          <div className="sub">
+            <Text width="240px" />
+          </div>
         </div>
-        {/* A vault can have no schedule, so the skeleton promises no card. */}
+      </div>
+      <div className="life-page life-entity">
+        {/* Eva can have no work, so the skeleton promises no row. */}
         <ListSkeleton rows={3} />
       </div>
-      <div className="main" />
     </div>
   );
 }
@@ -817,7 +818,7 @@ export function AppSkeleton({
           ))}
         {isLifeKind(page) && <LifePageSkeleton kind={page} entity={lifeEntity} />}
         {page === "files" && <FilesSkeleton />}
-        {page === "schedules" && <SchedulesSkeleton />}
+        {page === "eva-work" && <EvaWorkSkeleton />}
         {page === "settings" && <SettingsSkeleton />}
         {page === homePage && (
           // The home page is a page of its own, with no chat list (#1037): the widgets, then the message box.

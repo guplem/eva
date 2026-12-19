@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   engineLoginExpired,
   closedEntryAction,
+  evaWorkAddressOfProblem,
   isOtherMachineProblem,
   problemAction,
   problemSettingsRoute,
@@ -52,8 +53,9 @@ describe("problemAction", () => {
     expect(problemAction("template_alignment", "ok")).toBe("choose_template_version");
   });
 
-  test("a schedule problem opens the schedules", () => {
-    expect(problemAction("schedule:lunch", "ok")).toBe("open_schedules");
+  test("a failed run of Eva's work opens its Thing (#1417)", () => {
+    expect(problemAction("eva_work:lunch", "ok")).toBe("open_eva_work");
+    expect(evaWorkAddressOfProblem("eva_work:lunch walk")).toBe("#/eva-work/lunch%20walk");
   });
 
   test("a problem of another machine has no button here: that machine fixes it", () => {
@@ -151,7 +153,7 @@ describe("withPendingMarks", () => {
       { key: "update", hidden: false },
       { key: "vault_sync", hidden: false },
       { key: "telegram_poll", hidden: true, snoozedUntil: until },
-      { key: "schedule:a", hidden: false },
+      { key: "eva_work:a", hidden: false },
     ];
     const pending = new Map([
       ["update", { hidden: true }],
@@ -162,7 +164,7 @@ describe("withPendingMarks", () => {
       { key: "update", hidden: true },
       { key: "vault_sync", hidden: true, snoozedUntil: until },
       { key: "telegram_poll", hidden: false },
-      { key: "schedule:a", hidden: false },
+      { key: "eva_work:a", hidden: false },
     ]);
   });
 });

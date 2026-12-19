@@ -134,7 +134,7 @@ for (const [name, address] of [
   ["Projects", "#/projects"],
   ["a project", "#/projects/2025-03-02-1015-example-app"],
   ["Files", "#/files"],
-  ["Schedules", "#/schedules"],
+  ["Eva's work", "#/eva-work"],
   ["Settings", "#/settings"],
   ["Cases", "#/cases"],
   ["Inventory", "#/inventory"],

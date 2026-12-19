@@ -69,6 +69,7 @@ import { noticeReconnect } from "./widget-frames.ts";
 import { noticeThingsChanged } from "./things-changes.ts";
 import { isLongHide } from "./event-stream.ts";
 import {
+  evaWorkAddressOfProblem,
   problemSettingsRoute,
   shownProblems,
   thingCalendarPrefix,
@@ -78,7 +79,7 @@ import {
 } from "./problem-actions.ts";
 import { describeVaultPlaces } from "../../../shared/vault-places.ts";
 import { ProjectView } from "./ProjectView.tsx";
-import { SchedulesView } from "./SchedulesView.tsx";
+import { EvaWorkView } from "./EvaWorkView.tsx";
 import { SettingsView } from "./SettingsView.tsx";
 import { TooltipLayer } from "./Tooltip.tsx";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog.tsx";
@@ -513,8 +514,6 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
 
   // On a phone, the open list covers the chat: the person reads no answer, as useMarkSeen knows.
   const readChats = useMemo(() => (sidebarOpen ? [] : shownSessionIds), [sidebarOpen, shownSessionIds]);
-  // The page of a schedule opens the chat of a past run only while that chat exists.
-  const chatIds = useMemo(() => new Set(sessions.map((session) => session.id)), [sessions]);
   // The claims read the chat on screen at each send, so they start once and hear each change.
   const shownChats = useRef(readChats);
   useEffect(() => {
@@ -683,7 +682,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
 
   const runProblemAction = (action: ProblemAction, key: string): void => {
     if (action === "pick_version") setConflictsOpen(true);
-    else if (action === "open_schedules") openDestination("schedules");
+    else if (action === "open_eva_work") goTo(evaWorkAddressOfProblem(key), () => setScreen("eva-work"));
     else if (action === "create_vault_places") {
       // The pull, the write and the save take seconds: one create at a time, and the button shows it.
       if (busyProblem !== null) return;
@@ -916,7 +915,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
             onOpenSettings={() => openDestination("settings")}
           />
         )}
-        {screen === "schedules" && <SchedulesView chatIds={chatIds} />}
+        {screen === "eva-work" && <EvaWorkView />}
         {screen === "files" && <FilesView />}
         {/* The key resets the search and the filter when the person opens another kind. */}
         {lifeRoute !== null && screen === lifeRoute.kind && (

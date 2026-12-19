@@ -188,6 +188,13 @@ import {
   type ThingDetails,
   type ThingListAnswer,
 } from "./things/thing-requests.ts";
+import {
+  applySessionChange,
+  redactSessionCard,
+  sessionCard,
+  type SessionCard,
+  type SessionChange,
+} from "./things/session-requests.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { TaskApp } from "./widgets/widget-task-app.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
@@ -2918,6 +2925,25 @@ export class Eva {
       return applyThingChange(things, change, (text) => this.redactor.redact(text));
     });
     return this.thingDetails(entry.path);
+  }
+
+  /** The Things session for the home page: the active Thing, the time left and what comes next (#1413). */
+  thingSession(): SessionCard {
+    return redactSessionCard(sessionCard(this.things()), (text) => this.redactor.redact(text));
+  }
+
+  /**
+   * Runs one change of the session from the home page, under the vault lock, as `changeThing` does (#1413). A chat
+   * that runs `eva things` writes the same file, so both see the same session.
+   */
+  async changeThingSession(change: SessionChange): Promise<SessionCard> {
+    const things = this.things();
+    const vaultPath = this.browsedVault();
+    await this.vault.exclusive(() => {
+      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
+      applySessionChange(things, change, (text) => this.redactor.redact(text));
+    });
+    return this.thingSession();
   }
 
   private things(): ThingsService {

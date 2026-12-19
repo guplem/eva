@@ -77,3 +77,43 @@ describe("Things routes (#1412)", () => {
     expect((await call("/api/things")).status).toBe(400);
   });
 });
+
+interface Card {
+  running: boolean;
+  active: { name: string; path: string } | null;
+  next: { reason: string };
+  unmetNeeds: string[];
+}
+
+const session = (body: unknown): Promise<Response> => call("/api/things/session", { method: "POST", body });
+
+describe("Things session routes (#1413)", () => {
+  test("start a session, complete the active Thing, and end the session, with the file in the vault", async () => {
+    await change({ action: "create", name: "Paint", folder, form: { importance: "critical" } });
+    await change({ action: "create", name: "Sweep", folder, form: {} });
+    const before = await json<Card>(await call("/api/things/session"));
+    expect(before).toMatchObject({ running: false, active: null, next: { reason: "noSessionTime" } });
+
+    const started = await json<Card>(await session({ action: "start", until: "23:59", unmetNeeds: ["No rain"] }));
+    expect(started.running).toBe(true);
+    expect(started.active?.name).toBe("Paint");
+    expect(started.unmetNeeds).toEqual(["No rain"]);
+    const file = join(eva.status().vaultPath ?? "", "Life/Things/Session.md");
+    expect(readFileSync(file, "utf8")).toContain("unmetNeeds");
+
+    const next = await json<Card>(
+      await session({ action: "thing", change: { action: "complete", reference: started.active?.path } }),
+    );
+    expect(next.active?.name).toBe("Sweep");
+
+    const ended = await json<Card>(await session({ action: "end", clearActive: true }));
+    expect(ended).toMatchObject({ running: false, active: null });
+  });
+
+  test("a wrong end answers 400, and an unknown action too", async () => {
+    const wrong = await session({ action: "start", until: "soon", unmetNeeds: [] });
+    expect(wrong.status).toBe(400);
+    expect(await json(wrong)).toMatchObject({ code: "thing_invalid" });
+    expect((await session({ action: "fly" })).status).toBe(400);
+  });
+});

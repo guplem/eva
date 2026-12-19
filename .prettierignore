@@ -9,3 +9,5 @@ templates/widget/.agents/
 templates/vault/AGENTS.md
 templates/vault/.eva/AGENTS.md
 templates/vault/Life/*/AGENTS.md
+# The golden cases of the Things engine: the Dart original writes them, one case per line.
+test/fixtures/things-golden/

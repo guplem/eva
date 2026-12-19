@@ -1,0 +1,17 @@
+name: things_golden
+description: Builds the golden cases of Eva's Things engine from the Dart original (things_core).
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+dependencies:
+  # The original engine, pinned to one commit, so the cases change only when this line changes.
+  things_core:
+    git:
+      url: https://github.com/guplem/Things
+      ref: 37dbb6f5d846911a7897aa298ea5c7320f068588
+      path: packages/things_core
+  # Dates in a named zone, as the `things` CLI passes them.
+  timezone: 0.11.2

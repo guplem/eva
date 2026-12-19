@@ -193,6 +193,8 @@ Some features need one more program on Eva's computer. For example, voice notes 
 
 ## Recommended task app: Things
 
+Eva keeps your Things as files in the vault: [Things](reference.md#things). If you used the outside Things app, ask the Assistant to move your tasks into Eva. The steps below are for the outside app only.
+
 Eva works with any task app, but we recommend [Things](https://github.com/guplem/Things). Things is a web app for the things that you want to do: a task, a habit, a reminder, an idea, or something to enjoy. It picks the next one from the time that you have. Eva does not pick: she asks Things.
 
 Each person needs their own Things instance. The author's instance is personal and gives no guarantees. To deploy your own, follow [Deploy your own instance](https://github.com/guplem/Things#deploy-your-own-instance) in the Things README.

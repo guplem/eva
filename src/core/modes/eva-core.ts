@@ -21,6 +21,7 @@ import mapsLinkSkill from "../../../templates/eva-core/skills/maps-link/SKILL.md
 import scheduleSkill from "../../../templates/eva-core/skills/schedule/SKILL.md" with { type: "text" };
 import showPageSkill from "../../../templates/eva-core/skills/show-page/SKILL.md" with { type: "text" };
 import thingsSkill from "../../../templates/eva-core/skills/things/SKILL.md" with { type: "text" };
+import thingsMigrationSkill from "../../../templates/eva-core/skills/things-migration/SKILL.md" with { type: "text" };
 import vaultUpgradeSkill from "../../../templates/eva-core/skills/vault-upgrade/SKILL.md" with { type: "text" };
 import vaultUpgradeChangelog from "../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md" with { type: "text" };
 import shippedTexts from "../../../templates/eva-core/skills/vault-upgrade/shipped-texts.json";
@@ -38,6 +39,7 @@ const evaCoreSkills: Readonly<Record<string, string>> = {
   schedule: scheduleSkill,
   "show-page": showPageSkill,
   things: thingsSkill,
+  "things-migration": thingsMigrationSkill,
   "vault-upgrade": vaultUpgradeSkill,
 };
 

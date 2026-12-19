@@ -347,3 +347,103 @@ describe("eva things (#1411)", () => {
     expect(JSON.parse(result.errors)).toMatchObject({ error: { code: "no_vault" } });
   });
 });
+
+describe("eva things import (#1416)", () => {
+  const outside = (id: string, groupId: string, groupName: string, name: string): Record<string, unknown> => ({
+    id,
+    groupId,
+    groupName,
+    name,
+    description: null,
+    importance: 2 / 3,
+    durationMinimumMinutes: 0,
+    durationMaximumMinutes: 5,
+    deleted: false,
+    dependencies: [],
+    needs: [],
+    startDate: null,
+    finishDate: null,
+    weeklySchedule: [],
+    frequency: { repetitions: 1, repetitionsUnit: "total", wait: 0, waitUnit: "day" },
+    completionDates: [],
+    lastRejection: null,
+  });
+
+  function file(name: string, value: unknown): string {
+    const path = join(root, name);
+    writeFileSync(path, JSON.stringify(value));
+    return path;
+  }
+
+  test("a dry run, a run and a second run, then the check", async () => {
+    const list = file("list.json", {
+      things: [outside("t1", "g1", "Home", "Water the plants"), outside("t2", "g2", "Work", "Send the report")],
+    });
+    const dry = await json("import", list, "--folder", "Work=Work", "--dry-run");
+    expect(dry["groups"]).toEqual([
+      { id: "g1", name: "Home", folder: "Life/Things", create: 1, skip: 0 },
+      { id: "g2", name: "Work", folder: "Work", create: 1, skip: 0 },
+    ]);
+    expect(readdirSync(vault)).toEqual([]);
+    const settings = file("settings.json", {
+      settings: {
+        session: { start: new Date().toISOString(), durationMinutes: 60, remainingMinutes: 60 },
+        avoidedGroups: [],
+        groupAvoidance: "deprioritize",
+        unmetNeeds: [],
+        minimumImportance: "negligible",
+        startSessionWithShortTask: true,
+      },
+    });
+    const active = file("active.json", { thing: null, activeSince: null });
+    const first = await json("import", list, "--folder", "g2=Work", "--settings", settings, "--active", active);
+    expect((first["created"] as unknown[]).length).toBe(2);
+    expect(first["session"]).toBe(true);
+    expect(readdirSync(join(vault, "Work"))).toEqual(["Send the report.thing.md"]);
+    const second = await json("import", list, "--folder", "g2=Work");
+    expect(second["created"]).toEqual([]);
+
+    const eva = (await json("next")) as { thing: { id: string } };
+    const same = file("next.json", {
+      thing: outside(eva.thing.id, "g1", "Home", "x"),
+      reason: null,
+      availableMinutes: 60,
+    });
+    expect((await json("import-check", same))["same"]).toBe(true);
+    const other = eva.thing.id === "t1" ? "t2" : "t1";
+    const different = file("next2.json", {
+      thing: outside(other, "g1", "Home", "x"),
+      reason: null,
+      availableMinutes: 60,
+    });
+    const check = await json("import-check", different);
+    expect(check["same"]).toBe(false);
+    expect((check["outside"] as { id: string }).id).toBe(other);
+  });
+
+  test("a folder option without = and a file that is not JSON are usage errors", async () => {
+    const list = file("list.json", { things: [] });
+    expect((await things("import", list, "--folder", "Work")).code).toBe(exitCodes.badConfig);
+    const bad = join(root, "bad.json");
+    writeFileSync(bad, "not json");
+    const result = await things("import", bad, "--json");
+    expect(result.code).toBe(exitCodes.badConfig);
+    expect(JSON.parse(result.errors)).toMatchObject({ error: { code: "usage" } });
+    expect((await things("import", join(root, "missing.json"))).code).toBe(exitCodes.badConfig);
+  });
+
+  test("a list that is not the outside JSON is thing_invalid", async () => {
+    const result = await things("import", file("odd.json", { groups: [] }), "--json");
+    expect(JSON.parse(result.errors)).toMatchObject({ error: { code: "thing_invalid" } });
+  });
+  test("an import with a Thing that failed exits with an error, and lists it", async () => {
+    const list = file("list.json", {
+      things: [outside("path:odd", "g1", "Home", "Odd id"), outside("ok", "g1", "Home", "Fine")],
+    });
+    const result = await things("import", list, "--json");
+    expect(result.code).toBe(exitCodes.crash);
+    const output = JSON.parse(result.output) as { created: unknown[]; failed: { id: string }[] };
+    expect(output.created).toHaveLength(1);
+    expect(output.failed.map(({ id }) => id)).toEqual(["path:odd"]);
+  });
+});

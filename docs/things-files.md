@@ -49,7 +49,7 @@ The description, in Markdown.
 - **The name** is the file name without `.thing.md`. When a file name cannot hold the name, such as `Pay A/B`, the header also holds `name`, and it wins. When the name is taken in the folder, Eva adds ` (2)`, ` (3)` and so on. A name that Windows keeps for a device, such as `CON`, gets a `_` in front.
 - **The description** is the body.
 - **The group** of the original is the folder: the project folder or the case folder above the file, else the folder of the file. The person avoids a group by its folder path, such as `Projects/2026-01-01-0000-garden`.
-- **The id** is a UUID. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A dependency on the provisional id then follows the file to its real id. A header id must not start with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
+- **The id** is a UUID. A Thing copied from the outside Things app keeps the id that it had there. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A dependency on the provisional id then follows the file to its real id. A header id must not start with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
 - **Every key is optional.** A missing key takes the default of the original. Eva writes the core keys (`id`, `importance`, the durations, the repetitions and the wait) and each key that is set. She keeps each key that she does not know, its order and its comments. Outside data, such as a calendar event, goes under one key of its own.
 
 | Key                                                                                                | Value                                                                                                                               |
@@ -143,3 +143,20 @@ As in the app, a new session keeps the active Thing. With none, Eva picks one. A
 `eva things` does every operation on the person's Things, with the same service. `eva things --help` lists its commands. Eva's `things` skill teaches her to use it. With `--json`, each command prints JSON, and the skill reads it. So the names in the JSON are a sent format: change them only as a breaking change.
 
 `eva things due-soon` lists the Things that the person must hear about today. A Thing shows when the calendar days from today to its finish day are a Fibonacci number: 0, 1, 2, 3, 5, 8, 13 and so on, with no upper limit. It shows every day after its finish while it is not done. It stays hidden until its start day. On its start day, it always shows. It never shows a fully finished Thing, a deleted Thing, or a Thing with no finish. For a repeating Thing, the finish is the end of its repetitions: once it passes, the Thing is fully finished and no longer shows.
+
+## The move from the outside Things app
+
+Eva's `things-migration` skill moves a person from the outside Things app (the `things` program) and Google Tasks to Thing files. It asks before each change, and never changes the outside app: it stays as the backup. The skill saves the JSON of the outside program in `.eva/scratch/things-migration/`, and two commands read it. The code is in `src/core/things/outside-import.ts`.
+
+`eva things import <list-file>` reads `things list --state all --json`, and writes one Thing file for each Thing:
+
+- `--folder <group>=<folder>` puts the Things of a group in a folder. The group is its id or its name. Any other group goes to `Life/Things/`.
+- Each file keeps the id of its source Thing. So a dependency and the active Thing need no change, and a second run skips each Thing that the vault has.
+- It skips a deleted Thing. A dependency on it counts as done, as in the original.
+- Each Need joins the personal list by its name. The unmet Needs of every group become one list.
+- `--settings <file>` (`things settings --json`) and `--active <file>` (`things active --json`) replace the session: its start and length, the unmet Needs, the avoided groups as their folders, the other settings, and the active Thing.
+- A folder that the scan skips, such as `.eva/` or a clone, stops the run before any write, also a dry run.
+- A Thing that Eva cannot write is in `failed`, and the command exits with an error. A next run tries it again.
+- `--dry-run` writes nothing, and lists each group with its folder and its number of Things. `warnings` names each avoided group that shares its folder with another group: Eva then avoids both.
+
+`eva things import-check <next-file>` reads `things next --json`. It asks Eva's engine for the next Thing with the same available time, and writes nothing. `same` says whether both engines picked the same Thing, or both picked none. Add `--session-start` when the outside call had it.

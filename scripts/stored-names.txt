@@ -489,6 +489,7 @@ typed cli status
 typed cli supervise
 typed cli sync
 typed cli things
+typed cli things --active
 typed cli things --at
 typed cli things --avoid
 typed cli things --avoid-folder
@@ -498,6 +499,7 @@ typed cli things --clear-unmet-needs
 typed cli things --depends-on
 typed cli things --depends-on-fully
 typed cli things --description
+typed cli things --dry-run
 typed cli things --duration-max
 typed cli things --duration-min
 typed cli things --finish
@@ -518,6 +520,7 @@ typed cli things --repetitions-unit
 typed cli things --schedule
 typed cli things --session-start
 typed cli things --set
+typed cli things --settings
 typed cli things --short-first
 typed cli things --start
 typed cli things --state
@@ -532,6 +535,8 @@ typed cli things complete
 typed cli things delete
 typed cli things due-soon
 typed cli things edit
+typed cli things import
+typed cli things import-check
 typed cli things list
 typed cli things move
 typed cli things needs

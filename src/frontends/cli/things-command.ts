@@ -10,6 +10,7 @@ import { timePeriodValues, type GroupAvoidanceType, type TimePeriod } from "../.
 import { Dependency, Thing } from "../../core/things/engine/thing.ts";
 import { inMinutes, type ZonedDate } from "../../core/things/engine/zoned-date.ts";
 import { findNeed } from "../../core/things/needs-file.ts";
+import { checkOutsideNext, importOutsideThings, type PickSide } from "../../core/things/outside-import.ts";
 import { parseScheduleWindows } from "../../core/things/schedule-text.ts";
 import type { ThingEntry } from "../../core/things/thing-scan.ts";
 import {
@@ -36,6 +37,7 @@ import {
 } from "../../core/things/things-service.ts";
 import { systemClock } from "../../shared/clock.ts";
 import { isEvaError } from "../../shared/errors.ts";
+import { readTextTolerant } from "../../shared/files.ts";
 import { exitCodes } from "../../shared/exit-codes.ts";
 import { writeLine, type CliHost } from "./host.ts";
 import { thingsUsageText, type ThingsCommand } from "./things-arguments.ts";
@@ -48,6 +50,8 @@ type Json = Record<string, unknown>;
 interface Output {
   readonly json: Json;
   readonly text: readonly string[];
+  /** Default: clean. An import with a Thing that failed exits with crash, so a script sees it. */
+  readonly exitCode?: number;
 }
 
 /** Runs one `eva things` command, and gives the exit code. */
@@ -67,7 +71,7 @@ export function runThings(host: CliHost, paths: HomePaths, command: ThingsComman
     const output = run(things, command);
     if (command.json) writeLine(host, JSON.stringify(output.json, null, 2));
     else writeLine(host, output.text.join("\n"));
-    return exitCodes.clean;
+    return output.exitCode ?? exitCodes.clean;
   } catch (error) {
     if (error instanceof UsageProblem)
       return fail(host, command, "usage", `${error.message}\n\n${thingsUsageText}`, exitCodes.badConfig);
@@ -221,10 +225,67 @@ function run(things: ThingsService, command: ThingsCommand): Output {
             : due.map((item) => `${daysLeftText(item.daysLeft)}  ${thingLine(item.thing)}`),
       };
     }
+    case "import": {
+      const folders: Record<string, string> = {};
+      for (const pair of many("folder")) {
+        const split = pair.lastIndexOf("=");
+        if (split <= 0 || split === pair.length - 1)
+          throw new UsageProblem(
+            `--folder takes <group>=<folder>, such as Work=Projects/2026-01-01-0000-work: "${pair}".`,
+          );
+        folders[pair.slice(0, split).trim()] = pair.slice(split + 1).trim();
+      }
+      const settings = option("settings");
+      const active = option("active");
+      const result = importOutsideThings(things, {
+        list: jsonFile(word),
+        folders,
+        ...(settings === undefined ? {} : { settings: jsonFile(settings) }),
+        ...(active === undefined ? {} : { active: jsonFile(active) }),
+        dryRun: command.switches.has("dry-run"),
+      });
+      const verb = command.switches.has("dry-run") ? "Would create" : "Created";
+      return {
+        ...(result.failed.length > 0 ? { exitCode: exitCodes.crash } : {}),
+        json: { ...result },
+        text: [
+          ...result.groups.map(
+            (group) =>
+              `${group.name ?? group.id} -> ${group.folder}: ${verb.toLowerCase()} ${String(group.create)}, skip ${String(group.skip)}`,
+          ),
+          `${verb} ${String(result.created.length)}, skipped ${String(result.skipped.length)}, failed ${String(result.failed.length)}.`,
+          ...result.failed.map((failure) => `⚠ ${failure.name}: ${failure.message}`),
+          ...result.warnings.map((warning) => `⚠ ${warning}`),
+        ],
+      };
+    }
+    case "import-check": {
+      const check = checkOutsideNext(things, jsonFile(word), command.switches.has("session-start"));
+      const side = (pick: PickSide): string => pick.name ?? pick.id ?? `nothing (${pick.reason ?? "no reason"})`;
+      return {
+        json: { ...check },
+        text: [
+          `${check.same ? "Same" : "Different"} for ${String(check.availableMinutes)} minutes.`,
+          `Outside: ${side(check.outside)}`,
+          `Eva: ${side(check.eva)}`,
+        ],
+      };
+    }
   }
 }
 
 // Reading the options.
+
+/** The JSON in the file at [path]. A missing file or bad JSON changes nothing. */
+function jsonFile(path: string): unknown {
+  const text = readTextTolerant(path);
+  if (text === null) throw new UsageProblem(`Eva cannot read the file "${path}".`);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new UsageProblem(`The file "${path}" is not JSON.`);
+  }
+}
 
 /** Refuses a name that the list of Needs does not have, so a typing error never adds a new Need. */
 function requireNeed(things: ThingsService, name: string): void {

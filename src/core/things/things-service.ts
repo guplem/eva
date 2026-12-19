@@ -20,7 +20,7 @@ import {
   pickActiveThing,
   validNeedIdsByGroup,
 } from "./engine/prioritization.ts";
-import { thingToMap, type StoredMap, type StoredValue } from "./engine/stored.ts";
+import { thingToMap, userFieldsToMap, type StoredMap, type StoredValue } from "./engine/stored.ts";
 import { Dependency, type Thing, type ThingFields } from "./engine/thing.ts";
 import { ThingSet } from "./engine/thing-set.ts";
 import { ThingsUser } from "./engine/user.ts";
@@ -92,6 +92,8 @@ export interface NewThing {
   /** The folder from the vault root. Default: `Life/Things` for the person, `.eva/Things` for Eva. */
   readonly folder?: string;
   readonly fields?: ThingChanges;
+  /** The id of the new Thing. Default: a new UUID. An import keeps the id of its source (#1416). */
+  readonly id?: string;
 }
 
 export interface SessionView {
@@ -129,6 +131,8 @@ export interface PickOptions {
   readonly firstOfSession?: boolean;
   /** The ids or paths of the Things that the person does not want now. */
   readonly avoid?: readonly string[];
+  /** The time to pick for, in place of the time left in the session. */
+  readonly availableTime?: Duration;
 }
 
 /** What a pick would give now, as `previewPick` says, with the Things themselves. */
@@ -144,6 +148,19 @@ export interface SessionSettings {
   readonly groupAvoidanceType?: GroupAvoidanceType;
   readonly minimumImportanceRequired?: number;
   readonly startSessionWithShortTask?: boolean;
+}
+
+/** A whole session, as the outside app had it (#1416). */
+export interface SessionImport {
+  readonly sessionStart: ZonedDate | null;
+  readonly sessionDuration: Duration | null;
+  readonly activeThing: string | null;
+  readonly activeSince: ZonedDate | null;
+  readonly unmetNeeds: readonly string[];
+  readonly avoidedFolders: readonly string[];
+  readonly groupAvoidanceType: GroupAvoidanceType;
+  readonly minimumImportanceRequired: number;
+  readonly startSessionWithShortTask: boolean;
 }
 
 interface State {
@@ -217,7 +234,7 @@ export class ThingsService {
     const path = this.freePath(folder, name, null);
     const created = mutations.create(groupOfPath(path, this.caseFolders()), name, state.now);
     const known = this.known(state, input.fields ?? {});
-    const thing = created.copyWith({ ...known.changes, id: this.newId() });
+    const thing = created.copyWith({ ...known.changes, id: this.givenId(state, input.id) ?? this.newId() });
     this.check(thing, known.state);
     const text = writeThingFields(null, { ...thingToMap(thing), name: this.headerName(path, thing.name) }, state.zone);
     this.checkReadable(state, path, text);
@@ -502,6 +519,36 @@ export class ThingsService {
   }
 
   /**
+   * Replaces the whole session with one that the outside app had (#1416), with its own start and active date, so
+   * both engines see the same session. An active Thing that the vault does not have is not kept.
+   */
+  importSession(input: SessionImport): SessionView {
+    const state = this.prepareWrite();
+    if (!(input.minimumImportanceRequired >= 0 && input.minimumImportanceRequired <= 1))
+      throw new EvaError("thing_invalid", "The minimum importance must be a number from 0 to 1.");
+    const avoided = input.avoidedFolders.map((folder) => this.cleanFolder(folder));
+    const spelled = this.spelledNeeds(input.unmetNeeds);
+    const active =
+      input.activeThing === null ? undefined : state.entries.find(({ thing }) => thing.id === input.activeThing);
+    const user = new ThingsUser({
+      id: this.options.owner,
+      activeThing: active === undefined ? null : input.activeThing,
+      activeThingGroup: active?.thing.groupId ?? null,
+      activeThingSetDate: active === undefined ? null : input.activeSince,
+      sessionStart: input.sessionStart,
+      sessionDuration: input.sessionDuration,
+      avoidedGroups: avoided,
+      unmetNeeds: new Map([[this.ownFolder, spelled.names]]),
+      groupAvoidanceType: input.groupAvoidanceType,
+      minimumImportanceRequired: input.minimumImportanceRequired,
+      startSessionWithShortTask: input.startSessionWithShortTask,
+    });
+    this.addNeeds(spelled.newNeeds);
+    this.writeSession(state, userFieldsToMap(user));
+    return this.session();
+  }
+
+  /**
    * Picks the active Thing as the original does: the best Thing for the time left in the session, with every
    * setting of the session. [avoid] holds the ids or paths that the person does not want now. When nothing can be
    * done, the active Thing stays as it is.
@@ -526,7 +573,7 @@ export class ThingsService {
   }
 
   private choose(state: State, options: PickOptions): PickPreview {
-    const availableTime = state.user.getRemainingSessionTime(state.now);
+    const availableTime = options.availableTime ?? state.user.getRemainingSessionTime(state.now);
     if (availableTime <= 0) return { thing: null, reason: "noSessionTime", heldBack: [] };
     const avoidSelecting = new ThingSet((options.avoid ?? []).map((reference) => this.find(state, reference).thing));
     const preferShortDuration = state.user.startSessionWithShortTask && options.firstOfSession === true;
@@ -988,6 +1035,17 @@ export class ThingsService {
   /** The name for the header: none when the file name holds it as it is. */
   private headerName(path: string, name: string | null): string | null {
     return name === null || nameOfPath(path) === name ? null : name;
+  }
+
+  /** [id] when it is free and not provisional. Undefined gives undefined: the caller then makes a new id. */
+  private givenId(state: State, id: string | undefined): string | undefined {
+    if (id === undefined) return undefined;
+    const clean = id.trim();
+    if (clean === "" || clean.startsWith(provisionalIdPrefix))
+      throw new EvaError("thing_invalid", `"${id}" cannot be the id of a Thing.`);
+    if (state.entries.some(({ thing }) => thing.id === clean))
+      throw new EvaError("thing_invalid", `A Thing with the id "${clean}" exists already.`);
+    return clean;
   }
 
   private newId(): string {

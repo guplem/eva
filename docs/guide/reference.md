@@ -580,6 +580,22 @@ Set each limit in **Settings > AI engines > Time to answer**. A change applies f
 
 A turn stops after 2 hours, so an engine that hangs never keeps a chat busy. The time that a chat waits for your answer does not count. A chat that waits pauses the vault sync and the updates. So a turn always ends after 12 hours, waits included. Press **Stop** to end a chat that waits sooner.
 
+## Things
+
+A Thing is one thing to do, kept as a file `<Name>.thing.md` in your vault ([Thing files](../things-files.md)). Eva manages them for you in a chat, and `eva things` manages them in a terminal. The web app shows them too.
+
+- **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session.
+  - Tick **Show completed** to also list the Things that are done.
+  - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
+  - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.
+- **Tap a Thing** to open it in Files. A `.thing.md` file shows the Thing view. Choose **Raw** to read the text of the file, and **Edit** to change it by hand.
+  - **Complete** marks it as done now. A Thing that repeats comes back after its wait. **Remove** beside a completion takes it away.
+  - **Reject** says that you do not do it now. Pick a reason, such as "There is an unmet Need" or "Not enough time", and change that part of the Thing. When the Thing is the active one of a session, Eva picks another one. "It is no longer needed" offers **Complete** and **Delete**.
+  - **Delete** hides the Thing. **Restore** brings it back. Eva erases a deleted Thing after 30 days.
+  - The form changes every field: the name, the description, the duration, the importance, the Needs, the frequency, the start and the finish, the weekly schedule and the Things to do first. Tap **Save**. A date is in your time zone.
+  - When Eva or `eva things` changed the Thing after you opened it, the save stops and says so. Tap **Load again**, then redo your change.
+  - A name or a description in which Eva hid a secret is read only on this page.
+
 ## Pinned files
 
 Eva knows some files in every Assistant chat with no search. At the start of each new Assistant chat, she builds a pinned block from the front matter of your files:

@@ -246,6 +246,16 @@ const scenes: readonly Scene<Demo>[] = [
   // The Life pages of the demo vault (#911).
   { name: "cases", show: (page) => openAddress(page, "#/cases", "Cases") },
   { name: "case", show: (page) => openAddress(page, "#/cases/2026-09-01-bumper-claim", "Bumper claim") },
+  {
+    // The Thing view of a `.thing.md` file (#1412), with a dependency that blocks it.
+    name: "thing",
+    show: async (page) => {
+      await page.evaluate(() => {
+        window.location.hash = "#/files/Projects/2025-03-02-1015-example-app/Publish%20the%20release.thing.md";
+      });
+      await page.getByRole("form", { name: "Fields of the Thing" }).waitFor();
+    },
+  },
   { name: "people", show: (page) => openAddress(page, "#/people", "People") },
   { name: "inventory", show: (page) => openAddress(page, "#/inventory", "Inventory") },
   { name: "pets", show: (page) => openAddress(page, "#/pets", "Pets") },

@@ -123,7 +123,8 @@ export class WeekSchedule implements WeekDays {
     this.sunday = days.sunday ?? false;
   }
 
-  static only(timeFrame: DayTimeFrame, day: number, id?: string): WeekSchedule {
+  // `only` in the original: ESLint refuses a call named `.only` in a test, because it skips the other tests.
+  static onlyDay(timeFrame: DayTimeFrame, day: number, id?: string): WeekSchedule {
     return new WeekSchedule(
       timeFrame,
       Object.fromEntries(dayNames.map((name, index) => [name, day === index + 1])),

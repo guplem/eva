@@ -352,7 +352,7 @@ export class Thing implements ThingFields {
       const foundKeys = new Set(found.map(([dependency]) => dependency.key));
       const missing = this.dependencies.filter((dependency) => !foundKeys.has(dependency.key));
       warning(
-        `Some dependencies were not found in the ThingRepository. Maybe the user has lost access or have been deleted.\nMissing dependencies (${String(missing.length)}): ${missing.map((dependency) => `${dependency.groupId}/${dependency.thingId}`).join(", ")}`,
+        `Some dependencies were not found in the ThingRepository. Maybe the user has lost access or have been deleted.\nMissing dependencies (${String(missing.length)}): [${missing.map((dependency) => `${dependency.groupId}/${dependency.thingId}`).join(", ")}]`,
       );
     }
     return found;

@@ -124,6 +124,21 @@ export interface Pick {
   readonly heldBack: number;
 }
 
+export interface PickOptions {
+  /** The first pick of a session: a short Thing when the person wants that. */
+  readonly firstOfSession?: boolean;
+  /** The ids or paths of the Things that the person does not want now. */
+  readonly avoid?: readonly string[];
+}
+
+/** What a pick would give now, as `previewPick` says, with the Things themselves. */
+export interface PickPreview {
+  readonly thing: ThingEntry | null;
+  readonly reason: Pick["reason"];
+  /** The Things that only an unmet Need holds back, when nothing can be done. */
+  readonly heldBack: readonly ThingEntry[];
+}
+
 export interface SessionSettings {
   readonly avoidedGroups?: readonly string[];
   readonly groupAvoidanceType?: GroupAvoidanceType;
@@ -491,10 +506,28 @@ export class ThingsService {
    * setting of the session. [avoid] holds the ids or paths that the person does not want now. When nothing can be
    * done, the active Thing stays as it is.
    */
-  pickActive(options: { readonly firstOfSession?: boolean; readonly avoid?: readonly string[] } = {}): Pick {
+  pickActive(options: PickOptions = {}): Pick {
     const state = this.prepareWrite();
+    const choice = this.choose(state, options);
+    if (choice.thing === null) return { active: null, reason: choice.reason, heldBack: choice.heldBack.length };
+    const id = this.storeId(state, choice.thing);
+    const fresh = this.read();
+    const stored = this.find(fresh, id);
+    this.writeSession(fresh, mutations.setActiveThing(fresh.user, stored.thing, false, fresh.now));
+    return { active: stored, reason: "picked", heldBack: 0 };
+  }
+
+  /**
+   * The Thing that `pickActive` would pick now, with the same options, and the Things that only an unmet Need holds
+   * back when it would pick none (#1413). It never writes, so the home page can say what comes next.
+   */
+  previewPick(options: PickOptions = {}): PickPreview {
+    return this.choose(this.read(), options);
+  }
+
+  private choose(state: State, options: PickOptions): PickPreview {
     const availableTime = state.user.getRemainingSessionTime(state.now);
-    if (availableTime <= 0) return { active: null, reason: "noSessionTime", heldBack: 0 };
+    if (availableTime <= 0) return { thing: null, reason: "noSessionTime", heldBack: [] };
     const avoidSelecting = new ThingSet((options.avoid ?? []).map((reference) => this.find(state, reference).thing));
     const preferShortDuration = state.user.startSessionWithShortTask && options.firstOfSession === true;
     const picked = pickActiveThing({
@@ -506,23 +539,20 @@ export class ThingsService {
       avoidSelecting,
       preferShortDuration,
     });
-    if (picked === null) {
-      const heldBack = heldBackByUnmetNeeds({
-        user: state.user,
-        allThings: state.things,
-        groups: state.groups,
-        date: state.now,
-        availableTime,
-        avoidSelecting,
-      }).size;
-      return { active: null, reason: "nothingToDo", heldBack };
-    }
-    const entry = this.find(state, requireText(picked.id));
-    const id = this.storeId(state, entry);
-    const fresh = this.read();
-    const stored = this.find(fresh, id);
-    this.writeSession(fresh, mutations.setActiveThing(fresh.user, stored.thing, false, fresh.now));
-    return { active: stored, reason: "picked", heldBack: 0 };
+    if (picked !== null) return { thing: this.find(state, requireText(picked.id)), reason: "picked", heldBack: [] };
+    const heldBack = heldBackByUnmetNeeds({
+      user: state.user,
+      allThings: state.things,
+      groups: state.groups,
+      date: state.now,
+      availableTime,
+      avoidSelecting,
+    });
+    return {
+      thing: null,
+      reason: "nothingToDo",
+      heldBack: [...heldBack].map((thing) => this.find(state, requireText(thing.id))),
+    };
   }
 
   /** Every Thing, also a finished and a deleted one, with what a view of them needs. It never writes. */

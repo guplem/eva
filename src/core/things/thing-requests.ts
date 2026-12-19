@@ -146,7 +146,8 @@ const redactText = (text: string | null, redact: (text: string) => string): stri
  */
 const anyLength = duration({ days: 365 });
 
-function cardOf(overview: ThingsOverview, path: string): ThingCard {
+/** The card of the Thing at [path], one of the entries of [overview], with the state of a page. */
+export function cardOf(overview: ThingsOverview, path: string): ThingCard {
   const entry = overview.entries.find((each) => each.path === path);
   if (entry === undefined) throw new EvaError("thing_not_found", `No Thing is at ${path}.`);
   const view = viewThing(overview, entry, anyLength);

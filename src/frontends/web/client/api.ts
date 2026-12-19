@@ -41,6 +41,7 @@ import type { NewVaultAnswers, VaultSetupResult } from "../../../core/vault/vaul
 import type { Project } from "../../../core/projects/project-catalog.ts";
 import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catalog.ts";
 import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/things/thing-requests.ts";
+import type { SessionCard, SessionChange } from "../../../core/things/session-requests.ts";
 import type { LifeKind } from "../../../shared/life-kinds.ts";
 import type {
   BranchResult,
@@ -677,6 +678,8 @@ export const api = {
   thing: (reference: string): Promise<ThingDetails> =>
     request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}`),
   changeThing: (change: ThingChange): Promise<ThingDetails> => request("POST", "/api/things/change", change),
+  thingSession: (): Promise<SessionCard> => request("GET", "/api/things/session"),
+  changeThingSession: (change: SessionChange): Promise<SessionCard> => request("POST", "/api/things/session", change),
   /** Answers the question about a calendar event that someone edited (#1414), with the new status. */
   answerThingCalendar: (thingId: string, answer: "apply" | "restore"): Promise<EvaStatus> =>
     request("POST", "/api/things/calendar-answer", { thingId, answer }),

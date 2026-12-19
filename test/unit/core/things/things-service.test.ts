@@ -224,6 +224,31 @@ describe("the session", () => {
     expect(things.pickActive({ avoid: ["id-1"] }).reason).toBe("nothingToDo");
   });
 
+  test("a first write of the session that only clears a field makes a valid file", () => {
+    const things = service();
+    things.setUnmetNeeds([]);
+    expect(things.session().session.unmetNeeds).toEqual([]);
+    expect(read("Life/Things/Session.md")).toBe("---\n---\n");
+  });
+
+  test("the preview of a pick names the Things that an unmet Need holds back, and writes nothing (#1413)", () => {
+    const things = service();
+    things.create({ name: "Water the plants", fields: { needs: ["At home"] } });
+    expect(things.previewPick()).toEqual({ thing: null, reason: "noSessionTime", heldBack: [] });
+    things.setUnmetNeeds(["At home"]);
+    things.startSession(duration({ hours: 1 }));
+    const before = read("Life/Things/Session.md");
+    const preview = things.previewPick();
+    expect(preview.reason).toBe("nothingToDo");
+    expect(preview.heldBack.map((entry) => entry.thing.name)).toEqual(["Water the plants"]);
+    things.setUnmetNeeds([]);
+    expect(things.previewPick().thing?.thing.name).toBe("Water the plants");
+    expect(things.previewPick({ avoid: ["id-1"] }).thing).toBeNull();
+    expect(things.session().active).toBeNull();
+    expect(read("Life/Things/Session.md")).not.toContain("activeThing:");
+    expect(before).not.toContain("activeThing:");
+  });
+
   test("a broken session file reads its good fields and reports the others", () => {
     put(
       "Life/Things/Session.md",

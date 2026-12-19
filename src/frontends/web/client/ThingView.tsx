@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
 import { api, ApiError } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
-import { Icon } from "./icons.tsx";
+import { Icon, type IconName } from "./icons.tsx";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { Segmented } from "./Segmented.tsx";
@@ -36,9 +36,9 @@ import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 /** Runs [move] at once, or asks first about the unsaved form of the Thing. */
 export type AskFirst = (move: () => void) => void;
 
-type Problem = { readonly text: string; readonly changed: boolean } | null;
+export type Problem = { readonly text: string; readonly changed: boolean } | null;
 
-type ThingChangeBody =
+export type ThingChangeBody =
   | { readonly action: "edit" | "reject"; readonly form: ReturnType<typeof formOf> }
   | { readonly action: "complete" | "delete" | "restore" }
   | { readonly action: "uncomplete"; readonly at: string };
@@ -303,7 +303,8 @@ function ReadOnlyHint(): ReactElement {
   );
 }
 
-function ActionButton({
+/** A button of one action of a Thing: a spinner while it runs, and every action off meanwhile. */
+export function ActionButton({
   name,
   busy,
   icon,
@@ -313,7 +314,7 @@ function ActionButton({
 }: {
   readonly name: string;
   readonly busy: string | null;
-  readonly icon: "check" | "trash" | "restart" | "x";
+  readonly icon: IconName;
   readonly className?: string;
   readonly onClick: () => Promise<boolean>;
   readonly children: string;
@@ -695,7 +696,7 @@ function Completions({
 }
 
 /** The reasons of the original rejection page. A reason changes one part of the Thing, and the Thing is rejected. */
-function RejectDialog({
+export function RejectDialog({
   details,
   busy,
   problem,

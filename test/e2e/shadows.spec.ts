@@ -109,8 +109,11 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     ["#/chats", [page.locator(".composer-box")]],
     // The message suggestions of the New chat page (#1231).
     ["#/chats/new", [page.getByRole("group", { name: "Suggestions" }).getByRole("button").first()]],
-    // The home page with the widget grid (#691).
-    ["#/home", [page.locator(".widget-grid .widget-card").first()]],
+    // The home page with the widget grid (#691) and the Things session (#1413).
+    [
+      "#/home",
+      [page.locator(".widget-grid .widget-card").first(), page.getByRole("region", { name: "Things session" })],
+    ],
     ["#/files/Notes", [page.getByRole("list", { name: "Contents of Notes" })]],
     [`#/files/${file}`, [page.getByRole("region", { name: "File text" })]],
     ["#/projects", [page.locator("button.project-card").first()]],

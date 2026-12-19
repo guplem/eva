@@ -225,6 +225,38 @@ const thingChangeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.enum(["complete", "delete", "restore"]), ...thingTarget }),
   z.strictObject({ action: z.literal("uncomplete"), ...thingTarget, at: z.string().min(1) }),
 ]);
+const sessionSettingsSchema = z.strictObject({
+  avoidedFolders: z.array(z.string().max(1_000)).max(500).optional(),
+  avoidance: z.enum(["deprioritize", "avoid", "completelyAvoid"]).optional(),
+  minimumImportance: z.number().min(0).max(1).optional(),
+  shortFirst: z.boolean().optional(),
+});
+const unmetNeedsSchema = z.array(z.string().max(200)).max(100);
+const untilSchema = z.string().max(20);
+/** One change of the Things session from the home page (#1413). */
+const thingSessionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("start"),
+    until: untilSchema,
+    unmetNeeds: unmetNeedsSchema,
+    settings: sessionSettingsSchema.optional(),
+  }),
+  z.strictObject({
+    action: z.literal("change"),
+    until: untilSchema.optional(),
+    unmetNeeds: unmetNeedsSchema.optional(),
+    settings: sessionSettingsSchema.optional(),
+  }),
+  z.strictObject({ action: z.literal("next") }),
+  z.strictObject({
+    action: z.literal("thing"),
+    change: z.discriminatedUnion("action", [
+      z.strictObject({ action: z.literal("reject"), ...thingTarget, form: thingFormSchema }),
+      z.strictObject({ action: z.enum(["complete", "delete"]), ...thingTarget }),
+    ]),
+  }),
+  z.strictObject({ action: z.literal("end"), clearActive: z.boolean() }),
+]);
 const notificationsReadSchema = z.union([
   z.object({ seqs: z.array(z.number().int()).max(1000) }),
   z.object({ all: z.literal(true) }),
@@ -1486,6 +1518,9 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
   }
   if (method === "POST" && url.pathname === "/api/things/change")
     return json(await eva.changeThing(thingChangeSchema.parse(await request.json())));
+  if (method === "GET" && url.pathname === "/api/things/session") return json(eva.thingSession());
+  if (method === "POST" && url.pathname === "/api/things/session")
+    return json(await eva.changeThingSession(thingSessionSchema.parse(await request.json())));
   if (method === "POST" && url.pathname === "/api/things/calendar-answer") {
     const { thingId, answer } = thingCalendarAnswerSchema.parse(await request.json());
     await eva.answerThingCalendar(thingId, answer);

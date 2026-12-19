@@ -143,10 +143,13 @@ export function useWidgetFrames(): WidgetFrames {
 export function WidgetGrid({
   widgets,
   greeting,
+  afterGreeting = null,
 }: {
   readonly widgets: WidgetFrames;
   /** The content of the greeting row: EVE, the greeting, and an action such as a setup button. */
   readonly greeting: ReactNode;
+  /** A row of its own between the greeting and the grid, such as the Things session (#1413). */
+  readonly afterGreeting?: ReactNode;
 }): ReactElement {
   const { frames, scheme } = widgets;
   // By id, so the full-screen frame takes the new token after each ask, as the grid does.
@@ -207,6 +210,7 @@ export function WidgetGrid({
         {greeting}
         {form === "computer" && header !== undefined && card(header, "header", {}, " widget-header")}
       </div>
+      {afterGreeting}
       <div
         ref={gridRef}
         className={form === "computer" ? "widget-grid is-computer" : "widget-grid"}

@@ -32,7 +32,7 @@ import { calendarAnswer, calendarWriteAnswer } from "./widget-google-calendar.ts
 import type { CalendarSource } from "../google/google-calendar.ts";
 import type { TasksSource } from "../google/google-tasks.ts";
 import { tasksAnswer } from "./widget-google-tasks.ts";
-import { taskAppAnswer, type TaskAppSource } from "./widget-task-app.ts";
+import { taskAppAnswer } from "./widget-task-app.ts";
 import { checkHost } from "./widget-hosts.ts";
 import { readWidgetList, widgetInputValueSchema, type WidgetInputValue } from "./widget-list.ts";
 import { themeCss, type WidgetTheme } from "./widget-policy.ts";
@@ -147,7 +147,6 @@ export interface WidgetPreviewsOptions {
   readonly location: () => LastLocation | null;
   readonly calendar: CalendarSource;
   readonly tasks: TasksSource;
-  readonly taskApp: TaskAppSource;
   readonly exclusive: <Result>(work: () => Result) => Promise<Result>;
   readonly redact: (text: string) => string;
   readonly now: () => Date;
@@ -364,7 +363,7 @@ export class WidgetPreviews {
       if (calendar !== null) return calendar;
       const tasks = await tasksAnswer(path, query, grant.googleTasks, this.options.tasks);
       if (tasks !== null) return tasks;
-      const taskApp = await taskAppAnswer(path, grant.taskApp, this.options.taskApp);
+      const taskApp = taskAppAnswer(path, grant.taskApp);
       if (taskApp !== null) return taskApp;
     }
     const evaData = grant === null ? null : evaDataAnswer(path, grant, { vaultPath: this.options.vaultPath });

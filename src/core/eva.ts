@@ -78,7 +78,6 @@ import {
 import {
   engineEnvironment,
   engineToolEnvironment,
-  taskAppEnvironment,
   gitEnvironment,
   projectWallRoots,
   toolCacheRoot,
@@ -196,7 +195,6 @@ import {
   type SessionChange,
 } from "./things/session-requests.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
-import { TaskApp } from "./widgets/widget-task-app.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
 import type { GithubWrite } from "./projects/repository-fixes.ts";
 import type { SetupReport } from "./projects/repository-setup.ts";
@@ -1191,15 +1189,6 @@ export class Eva {
             location: () => this.locations.newest(),
             calendar: new GoogleCalendar(googleFeed),
             tasks: new GoogleTasks(googleFeed),
-            taskApp: new TaskApp({
-              // From the file at each run, so the owner's edit of config.json applies with no restart.
-              command: () => this.settings.savedTaskApp().command,
-              runner: options.runner,
-              environment: () => taskAppEnvironment(this.facts),
-              folder: options.paths.root,
-              now: options.now,
-              log: (reason) => options.logger?.log("warn", "The task app command failed.", { reason }),
-            }),
             exclusive: (work) => this.vault.exclusive(work),
             redact: (text) => redactor.redact(text),
             now: options.now,

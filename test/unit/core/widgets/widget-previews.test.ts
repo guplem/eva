@@ -318,8 +318,7 @@ describe("the preview of a clone", () => {
     });
   });
 
-  test("the task app answers 404 with example data, and the owner's command with My data", async () => {
-    widgets = new Widgets({ ...options, taskApp: { read: () => Promise.resolve({ kind: "data", value: [] }) } });
+  test("the task app answers 404 with example data, and null with My data (#1420)", async () => {
     const taskApp = {
       id: "taskApp",
       type: "eva-task-app",
@@ -338,7 +337,7 @@ describe("the preview of a clone", () => {
     const mine =
       (await widgets.approvePreview(place, asked.ask?.digest ?? "", { habits: "Life/Habits" }, theme, ownHosts))
         .token ?? "";
-    expect(await get(mine, "eva/task-app.json")).toEqual({ status: 200, body: "[]" });
+    expect(await get(mine, "eva/task-app.json")).toEqual({ status: 200, body: "null" });
   });
 
   test("My data keeps the widget's own state in the vault, and Example data answers 404", async () => {

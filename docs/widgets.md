@@ -1,6 +1,6 @@
 # Widgets
 
-A widget is a small web page that Eva shows on her home page. This document is the widget contract: the rules that each widget follows, so that Eva can show it, give it data, and keep the person's data safe. It is contract `6`. Eva still reads widgets of contracts `1` to `5`: see [Contract versions](#contract-versions).
+A widget is a small web page that Eva shows on her home page. This document is the widget contract: the rules that each widget follows, so that Eva can show it, give it data, and keep the person's data safe. It is contract `7`. Eva still reads widgets of contracts `1` to `6`: see [Contract versions](#contract-versions).
 
 A widget is plain, standard web code: HTML, JavaScript and CSS, with no framework of Eva and no build step. The same files work inside Eva and on any static web server, such as GitHub Pages.
 
@@ -46,11 +46,11 @@ Each widget has its own public GitHub repository. The repository holds no data o
 
 ## The manifest: `eva-widget.json`
 
-The manifest says what the widget is and what it needs. [`widgets/manifest-v6.json`](widgets/manifest-v6.json) is its JSON Schema. A key that the schema does not name is an error.
+The manifest says what the widget is and what it needs. [`widgets/manifest-v7.json`](widgets/manifest-v7.json) is its JSON Schema. A key that the schema does not name is an error.
 
 | Key        | Required | What it is                                                                                       |
 | ---------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `contract` | yes      | The version of this contract: `6`.                                                               |
+| `contract` | yes      | The version of this contract: `7`.                                                               |
 | `name`     | yes      | The name that Eva shows, 60 characters at most.                                                  |
 | `entry`    | no       | The page that Eva opens, by its path from the repository root. `index.html` when not given.      |
 | `size`     | yes      | The default size of the widget: `small`, `medium`, `large`, `tall`, `xlarge` or `header`.        |
@@ -88,7 +88,7 @@ Each input has these keys:
 | `eva-google-calendar` | Access to the person's Google Calendar.            | `access`. No `default` and no `schema`.      |
 | `eva-google-tasks`    | Access to the person's Google Tasks.               | `access`. No `default` and no `schema`.      |
 | `eva-cases`           | The permission to read the person's open cases.    | No `default` and no `access`.                |
-| `eva-task-app`        | The permission to read the person's task app.      | No `default`, no `access` and no `schema`.   |
+| `eva-task-app`        | Contract 6 only: the task app, now always `null`.  | No `default`, no `access` and no `schema`.   |
 
 - `access` is `read` or `write`. A write also allows a read.
 - With `write`, the calendar input lets the widget add, change and delete events. It can also send invitations to other people. See [Calendar writes](#calendar-writes). Ask for `write` only when the widget writes.
@@ -127,7 +127,7 @@ A widget reads and writes data only through `fetch` to relative paths. It asks E
 | `eva/google-tasks/lists.json`                                   | `GET`                  | The person's task lists, or `null`. See [The tasks](#the-tasks).                      |
 | `eva/google-tasks/tasks.json?from=YYYY-MM-DD&to=YYYY-MM-DD`     | `GET`                  | The tasks of each list with a due day in the window, or `null`.                       |
 | `eva/cases.json`                                                | `GET`                  | The person's open cases, or `null`. See [The cases](#the-cases).                      |
-| `eva/task-app.json`                                             | `GET`                  | The data of the person's task app, or `null`. See [The task app](#the-task-app).      |
+| `eva/task-app.json`                                             | `GET`                  | Contract 6 only: always `null`. See [The task app](#the-task-app).                    |
 | `eva/state.json`                                                | `GET`, `PUT`           | The widget's own small state. See [The widget's own state](#the-widgets-own-state).   |
 | `eva/theme.css`                                                 | `GET`                  | The EVE colour variables. See [Theme](#theme).                                        |
 
@@ -270,13 +270,10 @@ An `eva-cases` input gives the widget the person's open cases. Eva reads them fr
 
 ### The task app
 
-An `eva-task-app` input gives the widget the data of the person's task app. Eva does not know the task app. The owner of each Eva sets a command that prints its data ([The task app command](guide/reference.md#the-task-app-command)). Eva runs it when a widget asks.
+Contract 6 had an `eva-task-app` input for the data of an outside task app. Contract 7 removes it: Eva keeps the person's Things as files in the vault, and her home page shows them. No contract path gives the Things to a widget.
 
-- `eva/task-app.json` answers `null` when this Eva has no task app command. Otherwise it answers the one JSON document that the command printed, as it is.
-- The contract fixes no shape: the owner's command decides it. So check the shape that you need, and show a note when the data does not fit. Describe the shape that the widget reads in its README, so an owner can write a command for it.
-- Eva keeps each answer for 1 minute, so a change in the task app can take a minute to show.
-- Eva answers `502` when the command fails, takes too long, or prints no valid JSON. Show that the tasks are not available now, and try again later.
-- The task app is read only: each other method answers `405`.
+- A widget of contract 6 with the input still works. `eva/task-app.json` always answers `null`, as with no task app.
+- The path is read only: each other method answers `405`.
 
 ### The widget's own state
 
@@ -476,7 +473,7 @@ The field names of a data schema follow strict rules, so that people, agents and
 
 A machine checks two of these rules: camelCase, and a list of refused abbreviations, such as `loc`, `temp`, `qty` and `desc`. "Full words" and "the unit in the name" stay rules for people and agents.
 
-The machine check is a meta-schema: [`widgets/meta-schema-v6.json`](widgets/meta-schema-v6.json), a JSON Schema that checks the schemas of a widget. It also refuses a closed object. A standard validator, such as `ajv`, runs it:
+The machine check is a meta-schema: [`widgets/meta-schema-v7.json`](widgets/meta-schema-v7.json), a JSON Schema that checks the schemas of a widget. It also refuses a closed object. A standard validator, such as `ajv`, runs it:
 
 - in the CI of each widget, with `npm run check:widget`;
 - in Eva's setup report of a widget repository;
@@ -556,8 +553,9 @@ A browser blocks `fetch` on `file://`, so a double-click on `index.html` does no
 | `4`      | The input `eva-google-tasks` and its paths under `eva/google-tasks/`. The data rules stay the same.                                                         |
 | `5`      | The calendar writes, with `writable` in `calendars.json`. The manifest keys and the data rules stay the same.                                               |
 | `6`      | The input `eva-task-app` and its path `eva/task-app.json`. The data rules stay the same.                                                                    |
+| `7`      | No input `eva-task-app`: Things inside Eva replace the task app. The other manifest keys and the data rules stay the same.                                  |
 
-A widget of contract 1 to 5 works with no change. To use a new size, input, key or path, set `contract` to the contract that adds it.
+A widget of contract 1 to 6 works with no change. To use a new size, input, key or path, set `contract` to the contract that adds it.
 
 Eva serves a path by the approval of the widget, not by its contract number. So a widget of contract 2 to 4 can write the calendar too. Its calendar input needs `write` access. The person approved "Read and change" for it.
 

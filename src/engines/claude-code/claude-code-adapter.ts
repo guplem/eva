@@ -212,7 +212,7 @@ export function buildQueryOptions(
     // Eva's own tools reaches canUseTool, which lets local actions through at once (issue #51).
     // Auto mode's classifier can skip a write in `.eva/`, Eva's own files, and auto mode then fails
     // it with no question. So such a write also reaches canUseTool (issue #428). An Edit rule also covers Write.
-    // The instance's config.json sets the task app command, which runs on its own (#1144).
+    // The instance's config.json holds the security settings, such as who reaches Eva remotely (#1144).
     const home = request.environment["EVA_HOME"];
     const ask = [
       "Bash",

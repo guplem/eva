@@ -136,6 +136,8 @@ A field that Eva cannot read takes its default, and the session reports it. Eva 
 
 As in the app, a new session keeps the active Thing. With none, Eva picks one. At the end of a session, Eva clears the active Thing only when the person says that it is not finished.
 
+`eva things` and the home page of the web app change the session with the same service, so both see one session.
+
 ## The command
 
 `eva things` does every operation on the person's Things, with the same service. `eva things --help` lists its commands. Eva's `things` skill teaches her to use it. With `--json`, each command prints JSON, and the skill reads it. So the names in the JSON are a sent format: change them only as a breaking change.

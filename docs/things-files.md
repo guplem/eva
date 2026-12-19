@@ -155,6 +155,8 @@ Eva's `things-migration` skill moves a person from the outside Things app (the `
 - It skips a deleted Thing. A dependency on it counts as done, as in the original.
 - Each Need joins the personal list by its name. The unmet Needs of every group become one list.
 - `--settings <file>` (`things settings --json`) and `--active <file>` (`things active --json`) replace the session: its start and length, the unmet Needs, the avoided groups as their folders, the other settings, and the active Thing.
+- A folder that the scan skips, such as `.eva/` or a clone, stops the run before any write, also a dry run.
+- A Thing that Eva cannot write is in `failed`, and the command exits with an error. A next run tries it again.
 - `--dry-run` writes nothing, and lists each group with its folder and its number of Things.
 
 `eva things import-check <next-file>` reads `things next --json`. It asks Eva's engine for the next Thing with the same available time, and writes nothing. `same` says whether both engines picked the same Thing, or both picked none. Add `--session-start` when the outside call had it.

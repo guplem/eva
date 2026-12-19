@@ -1,6 +1,6 @@
 ---
 name: things-migration
-description: Move the person from the outside Things app and Google Tasks to Things inside Eva, and ask before each change. Use when the person asks to move, migrate or import their tasks, Things or Google Tasks into Eva, or when the vault upgrade offers the move.
+description: Move the person from the outside Things app and Google Tasks to Things inside Eva, and ask before each change. Use when the person asks to move, migrate or import their tasks, Things or Google Tasks into Eva.
 ---
 
 # Move to Things inside Eva
@@ -17,7 +17,9 @@ The person used the outside Things app (the `things` program), and maybe Google 
 
 ## 1. Read the outside app
 
-1. Run `things whoami --config-dir "$EVA_HOME/things" --json`. When the program is missing or not logged in, the person has nothing in the outside app. Go to step 5.
+1. Run `things whoami --config-dir "$EVA_HOME/things" --json`. When the program is missing or not logged in:
+   - When the folder `.eva/skills/things` does not exist, the person has nothing in the outside app. Go to step 5.
+   - When it exists, the person used the outside app, but Eva cannot reach it now. Tell the person, and ask whether the outside app has Things to move. When it has, stop: the person must log in again first. When it has not, remove the folder `.eva/skills/things`, and go to step 5.
 2. Save the Things, the settings and the active Thing:
    - `things list --state all ... > .eva/scratch/things-migration/list.json`
    - `things settings ... > .eva/scratch/things-migration/settings.json`
@@ -35,6 +37,8 @@ The person used the outside Things app (the `things` program), and maybe Google 
 ## 3. Copy the Things
 
 Run the import with a `--folder <group id>=<folder>` for each group that does not go to `Life/Things`:
+
+- Pass `--settings` and `--active` only on the first run: when the dry run shows no Thing that the vault has already. They replace Eva's session. On a later run, the person may use Eva's session already.
 
 ```
 eva things import .eva/scratch/things-migration/list.json --folder <group id>=<folder> --settings .eva/scratch/things-migration/settings.json --active .eva/scratch/things-migration/active.json --json
@@ -72,7 +76,7 @@ eva things import .eva/scratch/things-migration/list.json --folder <group id>=<f
 
 Do this step only when the check of step 4 passed.
 
-1. Remove the folder `.eva/skills/things`. It holds the skill of the outside program, and it replaces Eva's own `things` skill.
+1. Remove the folder `.eva/skills/things`. It holds the skill of the outside program. While it exists, Eva uses it in place of her own `things` skill.
 2. Run `things logout --config-dir "$EVA_HOME/things" --json`.
 
 ## 8. Tell the person

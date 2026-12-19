@@ -34,8 +34,8 @@ describe("eva-core", () => {
       "eva-help",
       "eva-issue",
       "eva-rules",
+      "eva-work",
       "maps-link",
-      "schedule",
       "show-page",
       "things",
       "things-migration",
@@ -119,8 +119,8 @@ describe("eva-core", () => {
 
   test("a turn gets a copy without each skill that the vault replaces, written once", () => {
     const core = new EvaCore(engines);
-    const folder = core.folderFor(["schedule", "about-me", "mine"]);
-    expect(folder).toStartWith(join(engines, "eva-core-without-about-me-schedule-"));
+    const folder = core.folderFor(["eva-work", "about-me", "mine"]);
+    expect(folder).toStartWith(join(engines, "eva-core-without-about-me-eva-work-"));
     expect(skillsIn(folder)).toEqual([
       "clarify",
       "eva-help",
@@ -134,7 +134,7 @@ describe("eva-core", () => {
     ]);
     // Another chat may read it: a later turn never rewrites it.
     writeFileSync(join(folder, "skills", "eva-rules", "SKILL.md"), "read by a running turn");
-    expect(core.folderFor(["about-me", "schedule"])).toBe(folder);
+    expect(core.folderFor(["about-me", "eva-work"])).toBe(folder);
     expect(readFileSync(join(folder, "skills", "eva-rules", "SKILL.md"), "utf-8")).toBe("read by a running turn");
     // The full plugin stays whole for a vault that replaces nothing.
     expect(skillsIn(core.folderFor([]))).toEqual([...evaCoreSkillNames]);
@@ -142,31 +142,31 @@ describe("eva-core", () => {
 
   test("a new Eva process rewrites a changed eva-core, and removes the copies of the earlier one", () => {
     const first = new EvaCore(engines);
-    const copy = first.folderFor(["schedule"]);
+    const copy = first.folderFor(["eva-work"]);
     const main = join(engines, "eva-core");
-    writeFileSync(join(main, "skills", "schedule", "SKILL.md"), "an older Eva's text");
+    writeFileSync(join(main, "skills", "eva-work", "SKILL.md"), "an older Eva's text");
     mkdirSync(join(main, "skills", "retired-skill"));
     new EvaCore(engines).folderFor([]);
     expect(existsSync(copy)).toBe(false);
     expect(skillsIn(main)).toEqual([...evaCoreSkillNames]);
-    expect(readFileSync(join(main, "skills", "schedule", "SKILL.md"), "utf-8")).toBe(
-      evaCoreFiles()["skills/schedule/SKILL.md"] ?? "",
+    expect(readFileSync(join(main, "skills", "eva-work", "SKILL.md"), "utf-8")).toBe(
+      evaCoreFiles()["skills/eva-work/SKILL.md"] ?? "",
     );
   });
 
   test("leaves an eva-core with the same text as it is", () => {
     const main = new EvaCore(engines).folderFor([]);
-    const before = statSync(join(main, "skills", "schedule", "SKILL.md")).ino;
+    const before = statSync(join(main, "skills", "eva-work", "SKILL.md")).ino;
     new EvaCore(engines).folderFor([]);
-    expect(statSync(join(main, "skills", "schedule", "SKILL.md")).ino).toBe(before);
+    expect(statSync(join(main, "skills", "eva-work", "SKILL.md")).ino).toBe(before);
   });
 });
 
 describe("eva-core, when the folder is not as Eva left it", () => {
   test("a copy of an older Eva, left behind, never serves a turn", () => {
-    const stale = join(engines, "eva-core-without-schedule");
+    const stale = join(engines, "eva-core-without-eva-work");
     mkdirSync(join(stale, "skills", "eva-rules"), { recursive: true });
-    const folder = new EvaCore(engines).folderFor(["schedule"]);
+    const folder = new EvaCore(engines).folderFor(["eva-work"]);
     expect(folder).not.toBe(stale);
     expect(skillsIn(folder)).toEqual([
       "about-me",
@@ -193,7 +193,7 @@ describe("eva-core, when the folder is not as Eva left it", () => {
   test("the swap leaves no new or old folder behind", () => {
     const main = join(engines, "eva-core");
     new EvaCore(engines).folderFor([]);
-    writeFileSync(join(main, "skills", "schedule", "SKILL.md"), "an older Eva's text");
+    writeFileSync(join(main, "skills", "eva-work", "SKILL.md"), "an older Eva's text");
     new EvaCore(engines).folderFor([]);
     expect(readdirSync(engines)).toEqual(["eva-core"]);
   });
@@ -204,7 +204,7 @@ describe("eva-core, when the system refuses a step", () => {
 
   test("a rebuilt eva-core keeps the copies that other chats read", () => {
     const core = new EvaCore(engines);
-    const copy = core.folderFor(["schedule"]);
+    const copy = core.folderFor(["eva-work"]);
     rmSync(join(engines, "eva-core"), { recursive: true });
     core.folderFor([]);
     expect(skillsIn(copy)).toContain("eva-rules");
@@ -213,7 +213,7 @@ describe("eva-core, when the system refuses a step", () => {
   test("a failed swap keeps the older skills in use, and the next turn tries again", () => {
     new EvaCore(engines).folderFor([]);
     const main = join(engines, "eva-core");
-    writeFileSync(join(main, "skills", "schedule", "SKILL.md"), "an older Eva's text");
+    writeFileSync(join(main, "skills", "eva-work", "SKILL.md"), "an older Eva's text");
     let refuse = true;
     let refused = 0;
     const logged: string[] = [];
@@ -225,13 +225,13 @@ describe("eva-core, when the system refuses a step", () => {
       renameSync(from, to);
     });
     expect(core.folderFor([])).toBe(main);
-    expect(readFileSync(join(main, "skills", "schedule", "SKILL.md"), "utf-8")).toBe("an older Eva's text");
+    expect(readFileSync(join(main, "skills", "eva-work", "SKILL.md"), "utf-8")).toBe("an older Eva's text");
     expect(refused).toBeGreaterThan(1);
     expect(logged).toContain("Eva could not update her own skills, so the chats use the older ones.");
     refuse = false;
     core.folderFor([]);
-    expect(readFileSync(join(main, "skills", "schedule", "SKILL.md"), "utf-8")).toBe(
-      evaCoreFiles()["skills/schedule/SKILL.md"] ?? "",
+    expect(readFileSync(join(main, "skills", "eva-work", "SKILL.md"), "utf-8")).toBe(
+      evaCoreFiles()["skills/eva-work/SKILL.md"] ?? "",
     );
   });
 
@@ -241,7 +241,7 @@ describe("eva-core, when the system refuses a step", () => {
       if (to.includes("-without-")) throw busy();
       renameSync(from, to);
     });
-    expect(core.folderFor(["schedule"])).toBe(join(engines, "eva-core"));
+    expect(core.folderFor(["eva-work"])).toBe(join(engines, "eva-core"));
     expect(logged).toContain("Eva could not leave out the skills that the vault replaces.");
   });
 });

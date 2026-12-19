@@ -161,7 +161,7 @@ A bot is a Telegram account that a program controls. Eva talks to you through yo
 
 A topic is a thread inside a Telegram chat. With topics on, each Eva chat gets its own topic, and `/new` opens a new one. Without topics, `/new` starts a new Eva chat in the same Telegram chat, and sets the old one aside.
 
-Eva turns on topics in your private chat with the bot by herself, once, when she starts with a new bot. She also shows the topics in a sidebar, and lets you open a topic yourself: a topic that you open is a new Eva chat. If you turn topics off later, Eva leaves them off. The color of a topic tells its kind: blue for an Assistant chat, yellow for a Project chat, violet for a schedule.
+Eva turns on topics in your private chat with the bot by herself, once, when she starts with a new bot. She also shows the topics in a sidebar, and lets you open a topic yourself: a topic that you open is a new Eva chat. If you turn topics off later, Eva leaves them off. The color of a topic tells its kind: blue for an Assistant chat, yellow for a Project chat, violet for Eva's work.
 
 If Telegram refused the change, Eva writes it in her log and tries again at her next start. To turn on topics by hand:
 

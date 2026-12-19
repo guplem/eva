@@ -57,7 +57,7 @@ You can also send voice notes, photos and files.
 
 ### On the web page
 
-Eva's web page shows your chats, your projects, your files, your schedules (reminders), the cases, people, inventory, pets and periods of your life notes, and the settings. Its address looks like `https://your-computer.your-tailnet.ts.net`: send `/link` in Telegram to get it. See [Open Eva on your phone](docs/guide/setup.md#open-eva-on-your-phone).
+Eva's web page shows your chats, your projects, your files, Eva's work (reminders and watches), the cases, people, inventory, pets and periods of your life notes, and the settings. Its address looks like `https://your-computer.your-tailnet.ts.net`: send `/link` in Telegram to get it. See [Open Eva on your phone](docs/guide/setup.md#open-eva-on-your-phone).
 
 On Eva's own computer, run `eva open` to open her page. On Windows, her icon next to the clock opens it too: see [Open Eva on her own computer](docs/guide/setup.md#open-eva-on-her-own-computer).
 
@@ -74,7 +74,7 @@ A device without Tailscale cannot open Eva. That is on purpose: Eva can act on y
 | Word          | Meaning                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Vault**     | Your private folder of notes, which Eva reads and writes, saved on GitHub.                                                                   |
-| **Hub**       | The computer that runs your Telegram bot and your schedules. Only one computer is the hub.                                                   |
+| **Hub**       | The computer that runs your Telegram bot and Eva's work. Only one computer is the hub.                                                       |
 | **Satellite** | Any other computer with Eva and the same vault. It keeps the vault up to date, but stays quiet in Telegram.                                  |
 | **Token**     | A long secret code that works like a password for one service. Never share it. Eva keeps each token on her own computer, never in the vault. |
 | **Tailscale** | A free app that links your own devices privately, so your phone can open Eva's page from anywhere.                                           |

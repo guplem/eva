@@ -117,6 +117,10 @@ When `heldBackByUnmetNeeds` is 1 or more, tell the person how many Things wait f
 
 Tell the person about these Things in one short list, the closest first.
 
+## Eva's own Things
+
+These Things are for the person. Eva's own work, such as a message at a set time or a watch, is a Thing of Eva. Add `--eva` to the command, as `eva things --eva add ...`, and follow the `eva-work` skill.
+
 ## Errors
 
 | Code              | What to do                                                                                       |

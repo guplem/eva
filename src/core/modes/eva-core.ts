@@ -17,8 +17,8 @@ import clarifySkill from "../../../templates/eva-core/skills/clarify/SKILL.md" w
 import evaIssueSkill from "../../../templates/eva-core/skills/eva-issue/SKILL.md" with { type: "text" };
 import evaHelpSkill from "../../../templates/eva-core/skills/eva-help/SKILL.md" with { type: "text" };
 import evaRulesSkill from "../../../templates/eva-core/skills/eva-rules/SKILL.md" with { type: "text" };
+import evaWorkSkill from "../../../templates/eva-core/skills/eva-work/SKILL.md" with { type: "text" };
 import mapsLinkSkill from "../../../templates/eva-core/skills/maps-link/SKILL.md" with { type: "text" };
-import scheduleSkill from "../../../templates/eva-core/skills/schedule/SKILL.md" with { type: "text" };
 import showPageSkill from "../../../templates/eva-core/skills/show-page/SKILL.md" with { type: "text" };
 import thingsSkill from "../../../templates/eva-core/skills/things/SKILL.md" with { type: "text" };
 import thingsMigrationSkill from "../../../templates/eva-core/skills/things-migration/SKILL.md" with { type: "text" };
@@ -35,8 +35,8 @@ const evaCoreSkills: Readonly<Record<string, string>> = {
   "eva-help": evaHelpSkill.replaceAll("{{evaRepository}}", evaRepository),
   "eva-issue": evaIssueSkill.replaceAll("{{evaRepository}}", evaRepository),
   "eva-rules": evaRulesSkill,
+  "eva-work": evaWorkSkill,
   "maps-link": mapsLinkSkill,
-  schedule: scheduleSkill,
   "show-page": showPageSkill,
   things: thingsSkill,
   "things-migration": thingsMigrationSkill,

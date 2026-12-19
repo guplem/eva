@@ -49,7 +49,7 @@ The description, in Markdown.
 - **The name** is the file name without `.thing.md`. When a file name cannot hold the name, such as `Pay A/B`, the header also holds `name`, and it wins. When the name is taken in the folder, Eva adds ` (2)`, ` (3)` and so on. A name that Windows keeps for a device, such as `CON`, gets a `_` in front.
 - **The description** is the body.
 - **The group** of the original is the folder: the project folder or the case folder above the file, else the folder of the file. The person avoids a group by its folder path, such as `Projects/2026-01-01-0000-garden`.
-- **The id** is a UUID. A Thing copied from the outside Things app keeps the id that it had there. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A dependency on the provisional id then follows the file to its real id. A header id must not start with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
+- **The id** is a UUID, or the id of a converted schedule, such as `morning`. A Thing copied from the outside Things app keeps the id that it had there. A dependency and the session name a Thing by its id, so a move or a rename breaks nothing. A file with no id reads with a provisional id, `path:` and its vault path. Eva writes a real id before she changes the file or refers to it. A dependency on the provisional id then follows the file to its real id. Any header id text is valid, except text that starts with `path:`. When two files hold one id, one keeps it and the other gets a new id on its next write. The copy is the file with a copy name, such as ` (2)` or ` copy` at its end, else the file with the longer path.
 - **Every key is optional.** A missing key takes the default of the original. Eva writes the core keys (`id`, `importance`, the durations, the repetitions and the wait) and each key that is set. She keeps each key that she does not know, its order and its comments. Outside data, such as a calendar event, goes under one key of its own.
 
 | Key                                                                                                | Value                                                                                                                               |
@@ -91,14 +91,23 @@ calendar:
 
 ## A Thing of Eva
 
-A Thing in `.eva/Things/` is work that Eva does by herself. The body is the prompt of its run. The time rule is the engine's own keys, such as `repetitions`, `wait` and `weeklySchedule`. One more key is optional:
+A Thing in `.eva/Things/` is work that Eva does by herself. The body is the prompt of its run. The time rule is the engine's own keys, such as `repetitions`, `wait`, `weeklySchedule`, `startDate` and `finishDate`. Four more keys are optional, and only a Thing of Eva reads them:
 
 ```yaml
 model: haiku
+enabled: false
+text: Drink water.
+file: Projects/2025-03-02-1015-example-app/checklist.md
 ```
 
 - `model` picks the model of the run: `haiku`, `sonnet` or `opus`. Any other value gives the default model of new chats.
-- A run that succeeds adds a completion. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions.
+- `enabled: false` turns the Thing off. The runner skips it. Without the key, or with `true`, the Thing is on.
+- `text` is a fixed message that Eva sends with no model turn.
+- `file` is a vault path that Eva sends as a file. It is never a path in `.eva/scratch/`.
+- A run sends the text, then the file, then runs the body as the prompt. A Thing with no body only sends.
+- A run that succeeds adds a completion. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
+- A run that fails is not completed. It waits for the next round, and the person gets an alert.
+- A schedule of an older Eva became a Thing of Eva with the same id. The Thing keeps its time as these keys.
 
 ## The Needs: `Needs.md`
 

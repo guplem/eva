@@ -434,11 +434,11 @@ describe("Assistant mode", () => {
 
   test("a vault skill with the name of one of Eva's replaces it, in the turn and in the details (#771)", async () => {
     const preparer = assistant(silentRunner);
-    mkdirSync(join(vault, ".eva", "skills", "schedule"));
-    writeFileSync(join(vault, ".eva", "skills", "schedule", "SKILL.md"), "---\nname: schedule\n---\nMine.\n");
+    mkdirSync(join(vault, ".eva", "skills", "eva-work"));
+    writeFileSync(join(vault, ".eva", "skills", "eva-work", "SKILL.md"), "---\nname: eva-work\n---\nMine.\n");
     const prepared = await preparer.prepare(session());
     const copy = prepared.pluginFolders[0] ?? "";
-    expect(copy).toStartWith(join(engines(), "eva-core-without-schedule-"));
+    expect(copy).toStartWith(join(engines(), "eva-core-without-eva-work-"));
     expect(prepared.pluginFolders).toEqual([copy, join(vault, ".eva")]);
     expect((await preparer.describe(session())).engine.pluginFolders).toEqual([copy, join(vault, ".eva")]);
     expect(readdirSync(join(copy, "skills")).sort()).toEqual([
@@ -454,7 +454,7 @@ describe("Assistant mode", () => {
       "vault-upgrade",
     ]);
     // A chat whose vault skill is gone again gets Eva's whole plugin; the copy stays for a running turn.
-    rmSync(join(vault, ".eva", "skills", "schedule"), { recursive: true });
+    rmSync(join(vault, ".eva", "skills", "eva-work"), { recursive: true });
     expect((await preparer.prepare(session({ id: "s2" }))).pluginFolders[0]).toBe(join(engines(), "eva-core"));
     expect(readdirSync(join(copy, "skills"))).toContain("about-me");
   });
@@ -466,16 +466,16 @@ describe("Assistant mode", () => {
     // A junction needs no administrator rights on Windows; Linux ignores the type.
     symlinkSync(elsewhere, join(vault, ".eva", "skills", "about-me"), "junction");
     mkdirSync(join(vault, ".eva", "skills", "my-reminders"));
-    writeFileSync(join(vault, ".eva", "skills", "my-reminders", "SKILL.md"), '---\nname: "schedule"\n---\nMine.\n');
+    writeFileSync(join(vault, ".eva", "skills", "my-reminders", "SKILL.md"), '---\nname: "eva-work"\n---\nMine.\n');
     const folders = (await assistant(silentRunner).prepare(session())).pluginFolders;
-    expect(folders[0]).toStartWith(join(engines(), "eva-core-without-about-me-schedule-"));
+    expect(folders[0]).toStartWith(join(engines(), "eva-core-without-about-me-eva-work-"));
   });
 
   test("the details of each chat list the skills of its own last turn, while the vault changes (#771)", async () => {
     const preparer = assistant(silentRunner);
     const first = (await preparer.prepare(session())).pluginFolders;
-    mkdirSync(join(vault, ".eva", "skills", "schedule"));
-    writeFileSync(join(vault, ".eva", "skills", "schedule", "SKILL.md"), "---\nname: schedule\n---\nMine.\n");
+    mkdirSync(join(vault, ".eva", "skills", "eva-work"));
+    writeFileSync(join(vault, ".eva", "skills", "eva-work", "SKILL.md"), "---\nname: eva-work\n---\nMine.\n");
     const second = (await preparer.prepare(session({ id: "s2" }))).pluginFolders;
     expect(second).not.toEqual(first);
     expect((await preparer.describe(session())).engine.pluginFolders).toEqual(first);

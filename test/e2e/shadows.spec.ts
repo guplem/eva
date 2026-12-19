@@ -116,7 +116,12 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     ["#/projects", [page.locator("button.project-card").first()]],
     ["#/projects/stats", [page.getByRole("region", { name: "By month" })]],
     // An open project: its card in the list has a shadow (#892).
-    ["#/projects/2025-03-02-1015-example-app", [page.locator(".project-page")]],
+    ["#/projects/2025-03-02-1015-example-app", [page.locator(".project-page"), page.locator(".things-list")]],
+    // The Thing view of a `.thing.md` file (#1412).
+    [
+      "#/files/Projects/2025-03-02-1015-example-app/Write the release notes.thing.md",
+      [page.getByRole("form", { name: "Fields of the Thing" })],
+    ],
     ["#/schedules", [page.locator(".schedule-panel:visible").first()]],
     ["#/settings", [page.locator(".section-card").first()]],
     ["#/settings/engines", [page.getByRole("region", { name: "Actions that reach other people" })]],
@@ -128,7 +133,10 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     ["#/inventory", [page.locator(".life-card").first()]],
     ["#/pets", [page.locator(".life-card").first()]],
     ["#/periods", [page.locator(".life-card").first()]],
-    ["#/cases/2026-05-15-phone-repair", [page.locator(".life-steps"), page.locator(".life-files")]],
+    [
+      "#/cases/2026-05-15-phone-repair",
+      [page.locator(".life-steps"), page.locator(".life-files"), page.locator(".things-list")],
+    ],
   ];
   for (const [address, cards] of pages) {
     await page.goto(`/${address}`);

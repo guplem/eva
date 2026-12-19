@@ -34,6 +34,7 @@ import { FactLinkChip, FactList } from "./FactList.tsx";
 import { worksInClones } from "../../../shared/project-types.ts";
 import { chatAddressOf } from "./navigation.ts";
 import { tabLinkProps } from "./new-tab.ts";
+import { ThingList } from "./ThingList.tsx";
 
 interface ProjectPageProps {
   readonly project: Project;
@@ -162,6 +163,8 @@ export function ProjectPage({
           />
         )}
         <ProjectFacts project={project} />
+        {/* A project outside the vault has no Things: they are files of the vault (D1). */}
+        {project.vaultFolder !== null && <ThingList folder={project.vaultFolder} />}
         {error !== null && (
           <div className="warning-banner" role="alert">
             <Icon name="alert" />

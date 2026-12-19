@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * The Things of the web app (#1412): the card of a project and of a case, and the Thing view in Files. The demo
+ * vault (`serve-demo.ts`) holds the Things. Each test runs on a computer and on a phone, so a test that writes
+ * makes a Thing with the name of its project.
+ */
+
+const project = "#/projects/2025-03-02-1015-example-app";
+
+async function logIn(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel(/Token/).fill("e2e-demo-token");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+/** The text of the open file in the Raw view, then back to the Thing view. */
+async function rawText(page: Page): Promise<string> {
+  const views = page.getByRole("group", { name: "File view" });
+  await views.getByRole("button", { name: "Raw" }).click();
+  const text = (await page.locator(".files-text").first().textContent()) ?? "";
+  await views.getByRole("button", { name: "Formatted" }).click();
+  return text;
+}
+
+test.beforeEach(async ({ page }) => {
+  await logIn(page);
+});
+
+test("a project lists its open Things, says why one is blocked, and shows the completed ones on request", async ({
+  page,
+}) => {
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  const blocked = things.getByRole("link", { name: /^Publish the release/ });
+  await expect(blocked).toContainText("Blocked");
+  await expect(blocked).toContainText("It waits for “Write the release notes” to be done.");
+  await expect(things.getByRole("link", { name: /^Write the release notes/ })).toContainText("Ready");
+  await expect(things.getByRole("link", { name: /Set up the project/ })).toHaveCount(0);
+
+  await things.getByText("Show completed").click();
+  await expect(things.getByRole("link", { name: /Set up the project/ })).toContainText("Done");
+
+  await blocked.click();
+  await expect(page).toHaveURL(/#\/files\/Projects\/2025-03-02-1015-example-app\/Publish%20the%20release\.thing\.md$/);
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
+});
+
+test("a case lists its Things", async ({ page }) => {
+  await page.goto("/#/cases/2026-05-15-phone-repair");
+  const things = page.getByRole("region", { name: "Things" });
+  await expect(things.getByRole("link", { name: /Take the phone to the shop/ })).toBeVisible();
+});
+
+test("the Thing view adds a Thing, edits a field, completes, deletes and restores it, and the file changes each time", async ({
+  page,
+}, testInfo) => {
+  const name = `Order stickers ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await things.getByLabel("Name of the new Thing").fill(name);
+  await things.getByRole("button", { name: "Add" }).click();
+  await expect(page).toHaveURL(new RegExp(`Order%20stickers%20${testInfo.project.name}\\.thing\\.md$`));
+
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  await form.getByRole("group", { name: "Importance" }).getByRole("button", { name: "Critical" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => rawText(page)).toContain("importance: critical");
+
+  await page.getByRole("button", { name: "Complete" }).click();
+  await expect(page.locator(".thing-state .pill").first()).toHaveText("Done");
+  expect(await rawText(page)).toContain("completionDates");
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".thing-state .pill").first()).toHaveText("Deleted");
+  expect(await rawText(page)).toContain("deletionDate");
+
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(page.locator(".thing-state .pill").first()).toHaveText("Done");
+  expect(await rawText(page)).not.toContain("deletionDate");
+});
+
+test("a rejection with an unmet Need adds the Need, and the Thing says that it waits for it", async ({
+  page,
+}, testInfo) => {
+  const name = `Paint the fence ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await things.getByLabel("Name of the new Thing").fill(name);
+  await things.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Reject" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /There is an unmet Need/ }).click();
+  const need = `No rain ${testInfo.project.name}`;
+  await dialog.getByLabel("A new Need").fill(need);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Reject" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: `It needs “${need}”, which is not met now.` })).toBeVisible();
+  expect(await rawText(page)).toContain("lastRejection");
+});

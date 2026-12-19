@@ -1,0 +1,201 @@
+/*
+ * The Things of the web app (#1412): the card of a project or a case page, and the Thing view in Files.
+ * The card reuses the list of the case files. The view reuses the fields of the settings forms.
+ */
+
+.things-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.things-card .life-section-head h2 {
+  flex: 1 1 auto;
+}
+
+.things-finished {
+  font-size: var(--text-sm);
+}
+
+.things-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.things-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.things-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  min-height: var(--touch-target);
+  border-radius: var(--radius-input);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.things-row > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.things-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.things-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.things-name {
+  overflow-wrap: anywhere;
+}
+
+.things-why {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.things-broken .icon {
+  color: var(--warn);
+}
+
+.things-row > .pill {
+  flex: none;
+}
+
+.thing-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  max-width: 44rem;
+}
+
+.thing-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.thing-state-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thing-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.thing-form textarea {
+  resize: vertical;
+}
+
+/* Two small fields side by side, such as the times and their unit. A phone puts them on two lines. */
+.thing-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.thing-pair > .field {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.thing-needs,
+.thing-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.thing-window {
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.thing-dependency-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.thing-completions h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.thing-completions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.thing-completions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.thing-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.thing-reason {
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.thing-reason-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+}
+
+.thing-reason-head span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.thing-reason-head[aria-checked="true"] {
+  color: var(--soft-ink);
+}
+
+.thing-reason-body {
+  padding: 0 var(--space-3) var(--space-3);
+}

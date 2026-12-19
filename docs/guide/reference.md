@@ -595,7 +595,7 @@ To move from the outside Things app or Google Tasks, ask the Assistant to move y
 - **The morning briefing.** Every day at 06:30, Eva sends you one message in your language: your agenda, the weather, what to wear and carry, and what is coming up. It is **Morning briefing** in **Eva's work**.
   - To change its time, ask Eva, such as "send my briefing at 7:30". To stop it, ask Eva to turn it off, or turn it off on its page.
   - The Things whose finish is today or has passed show in the agenda. "Coming up" shows a Thing when the days left to its finish are 1, 2, 3, 5, 8, 13, 21 and so on, and once on the day that its start passes.
-  - Its prompt comes with Eva, and each update brings its newest text. A prompt that you write on its page adds to it.
+  - Its prompt comes with Eva, and each update brings its newest text. Its page says so under **Prompt**. A prompt that you write there adds to it.
 
 ## Pinned files
 

@@ -474,3 +474,19 @@ test("a fraction of a second in the Thing rewrites no event", async () => {
   await calendar.pass();
   expect(google.calls).toHaveLength(calls);
 });
+
+test("a waiting link gives way to a file that another hub changed", async () => {
+  const setupResult = setup();
+  const { things, calendar, google } = setupResult;
+  narrow(things);
+  await calendar.pass();
+  setupResult.blockWrites = true;
+  things.edit("id-1", { finishDate: at(15) });
+  await calendar.pass();
+  // Another hub writes its own event into the file meanwhile.
+  const other = google.allEvents()[0];
+  things.setHeaderData("id-1", "calendar", { eventId: other?.id ?? "", etag: other?.etag ?? "" });
+  setupResult.blockWrites = false;
+  await calendar.changed(things.get("id-1"));
+  expect(google.allEvents()).toHaveLength(1);
+});

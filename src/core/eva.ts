@@ -1478,10 +1478,12 @@ export class Eva {
    * minute on the hub.
    */
   private alertThingStarts(): void {
+    const calendar = this.thingCalendar;
+    // Before the first pass, Eva does not know yet whether the calendar alerts: the window waits for it.
+    if (calendar?.canWrite === null) return;
     const from = this.lastThingStartCheck;
     const to = this.options.now();
     this.lastThingStartCheck = to;
-    const calendar = this.thingCalendar;
     if (calendar?.canWrite !== false || this.role() !== "hub") return;
     try {
       for (const { thing } of calendar.startsBetween(from, to))

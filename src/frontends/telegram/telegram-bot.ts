@@ -1398,9 +1398,10 @@ export class TelegramBot {
     } else if (kind === "k" && calendarAnswer !== null) {
       const [, thingId = "", answer = "apply"] = calendarAnswer;
       const topicId = topicOf(query.message);
-      await this.removeButtonsOf(query);
       this.runApart(chatId, topicId, answer === "apply" ? "Applying the change…" : "Restoring the event…", async () => {
         await this.options.eva.answerThingCalendar(thingId, answer === "apply" ? "apply" : "restore");
+        // Only after the answer: an answer that must wait for a turn keeps its buttons for a second tap.
+        await this.removeButtonsOf(query);
         return "Done.";
       });
     } else if (kind === "r" && first === "now") {

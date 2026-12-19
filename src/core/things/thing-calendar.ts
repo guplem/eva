@@ -1,7 +1,7 @@
 /**
  * The Google Calendar events of the person's Things (#1414). A Thing with less than 24 hours between its start and
- * its finish gets an event in Eva's own calendar, with an alert at its start (D10). The Thing is the truth, and the
- * event is a copy (D11). The header of the Thing keeps the event ID and the event's `etag` under the `calendar` key.
+ * its finish gets an event in Eva's own calendar, with an alert at its start. The Thing is the truth, and the
+ * event is a copy, so the sync goes one way. The header of the Thing keeps the event ID and the event's `etag` under the `calendar` key.
  *
  * Plain code, no AI turn. Eva syncs one Thing at once when she changes it, and every Thing in a periodic pass, which
  * also covers a file edited by hand and an event edited in the calendar. A new `etag` with a new title or time means
@@ -22,7 +22,7 @@ export const calendarKey = "calendar";
 export const calendarStateFile = ".eva/things-calendar.json";
 /** The name of the calendar that Eva creates. The person can rename it: Eva finds it by its ID. */
 export const calendarName = "Eva";
-/** The default interval of Eva's work (D13). The runner of #1415 can call `pass` instead of its own timer. */
+/** The default interval of Eva's work, a setting of the person in #1415. The runner of #1415 can call `pass` instead of its own timer. */
 export const calendarPassMs = 10 * 60_000;
 /** The key of the question about an edited event. The id follows it. */
 export const calendarQuestionPrefix = "thing_calendar:";
@@ -112,7 +112,7 @@ interface CalendarState {
   readonly account: string | null;
 }
 
-/** True when the Thing gets an event now: less than 24 hours between start and finish, and not finished (D10). */
+/** True when the Thing gets an event now: less than 24 hours between start and finish, and not finished. */
 export function wantsEvent(thing: Thing, now: ZonedDate): boolean {
   if (thing.deletionDate !== null || thing.startDate === null || thing.finishDate === null) return false;
   const span = thing.finishDate.difference(thing.startDate);
@@ -134,9 +134,10 @@ export class ThingCalendar {
   private lastAccess: CalendarAccess | null;
   /**
    * The link that Eva wrote to Google and could not write into the Thing yet, by Thing id. Null: the event is gone.
-   * During a turn the write waits, and without this an own change would look like a person's edit.
+   * During a turn the write waits, and without this an own change would look like a person's edit. [base] is the
+   * link of the file at that time: a file that another hub or a person changed since then wins.
    */
-  private readonly pending: Map<string, EventLink | null>;
+  private readonly pending: Map<string, { readonly link: EventLink | null; readonly base: EventLink | null }>;
 
   constructor(options: ThingCalendarOptions) {
     this.options = options;
@@ -206,6 +207,13 @@ export class ThingCalendar {
           failure ??= failureMessage(error);
         }
       }
+      // A Thing file that is gone has no link to wait for, and no question left.
+      const listed = new Set(list.things.map(({ thing }) => thing.id));
+      for (const id of this.pending.keys())
+        if (!listed.has(id)) {
+          this.pending.delete(id);
+          this.options.alerts.close(calendarQuestionPrefix + id);
+        }
       // An event of a Thing that is gone, or a second event of one Thing. A broken file may still name its event.
       if (list.broken.length === 0 && failure === null)
         for (const event of events)
@@ -325,7 +333,7 @@ export class ThingCalendar {
   private async storeLink(entry: ThingEntry, fileLink: EventLink | null, link: EventLink | null): Promise<void> {
     const id = entry.thing.id;
     if (id === null) return;
-    if (fileLink?.eventId === link?.eventId && fileLink?.etag === link?.etag) {
+    if (sameLink(fileLink, link)) {
       this.pending.delete(id);
       return;
     }
@@ -336,7 +344,7 @@ export class ThingCalendar {
         link === null ? null : { eventId: link.eventId, etag: link.etag },
       ),
     );
-    if (written === null) this.pending.set(id, link);
+    if (written === null) this.pending.set(id, { link, base: fileLink });
     else this.pending.delete(id);
   }
 
@@ -357,7 +365,7 @@ export class ThingCalendar {
     return access;
   }
 
-  /** The ID of Eva's calendar. Eva creates it when it is missing, and finds it by its ID (D11). */
+  /** The ID of Eva's calendar. Eva creates it when it is missing, and finds it by its ID: the person can rename it. */
   private async calendar(): Promise<string> {
     const port = this.options.port;
     const state = this.stateOf();
@@ -409,8 +417,13 @@ export class ThingCalendar {
 
   /** The link that Eva wrote last: the one that waits in memory, else the one of the file. */
   private currentLink(entry: ThingEntry): EventLink | null {
-    const known = entry.thing.id === null ? undefined : this.pending.get(entry.thing.id);
-    return known !== undefined ? known : this.linkOf(entry);
+    const id = entry.thing.id;
+    const fileLink = this.linkOf(entry);
+    const known = id === null ? undefined : this.pending.get(id);
+    if (known === undefined || id === null) return fileLink;
+    if (sameLink(known.base, fileLink)) return known.link;
+    this.pending.delete(id);
+    return fileLink;
   }
 
   private linkOf(entry: ThingEntry): EventLink | null {
@@ -482,4 +495,8 @@ function finishOf(end: EventMoment, zone: string): ZonedDate {
 /** Google keeps whole seconds, so a fraction of a second in the Thing must not count as a change. */
 function sameSecond(date: ZonedDate, text: string): boolean {
   return Math.floor(date.microsecondsSinceEpoch / 1_000_000) === Math.floor(Date.parse(text) / 1000);
+}
+
+function sameLink(first: EventLink | null, second: EventLink | null): boolean {
+  return first?.eventId === second?.eventId && first?.etag === second?.etag;
 }

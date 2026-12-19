@@ -294,7 +294,7 @@ export class ThingsService {
   }
 
   /**
-   * Writes one key of outside data into the header, or removes it with null (D12). It changes no field of the engine
+   * Writes one key of outside data into the header, or removes it with null. It changes no field of the engine
    * and no `updateDate`: outside data is no change of the Thing. The file gets a real id first.
    */
   setHeaderData(reference: string, key: string, value: StoredValue): ThingEntry {

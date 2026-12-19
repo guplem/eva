@@ -354,7 +354,13 @@ describe("eva things (#1411)", () => {
 
 describe("eva things --eva (#1417)", () => {
   interface EvaThingJson extends ThingJson {
-    readonly evaWork: { model: string | null; enabled: boolean; text: string | null; file: string | null } | null;
+    readonly evaWork: {
+      model: string | null;
+      enabled: boolean;
+      text: string | null;
+      file: string | null;
+      standard: string | null;
+    } | null;
   }
 
   test("adds, lists, edits and clears a Thing of Eva in .eva/Things, with the fields of Eva's work", async () => {

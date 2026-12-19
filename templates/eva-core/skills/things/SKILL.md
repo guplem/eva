@@ -69,9 +69,12 @@ A session is the time that the person has now. The command picks the active Thin
 Use your judgement. Ask nothing that you can know or estimate.
 
 1. **Needs.** Read `eva things needs --json`. Estimate which Needs the person meets now, from what you know: the place, the weather, the hour. Run `eva things session change --clear-unmet-needs`, with `--unmet-need <need>` for each Need that you think is not met.
-2. **Session.** Run `eva things session --json`. When no session runs, estimate the time that the person has, from the request, the calendar or the hour. Then run `eva things session start <duration> --json`. When a session runs, keep it. Its `active` Thing is the answer. When it has none, run `eva things next --json`.
+2. **Session.** Run `eva things session --json`.
+   - When `remainingMinutes` is 0, no session runs. Estimate the time that the person has, from the request, the calendar or the hour. Then run `eva things session start <duration> --json`.
+   - When a session runs, keep it. Its `active` Thing is the answer, unless it needs a Need that is not met now.
+   - When the session has no active Thing, or the active Thing needs a Need that is not met, run `eva things next --json`.
 3. **Answer.** List only the Needs that you doubt, and your other assumptions, such as the session length. Keep it short. End with the Thing that the person could work on: its name, and its description when it helps.
-4. When the person corrects an assumption, change the session, then run `eva things next --json`.
+4. When the person corrects an assumption, change the session, then run `eva things next --json`. To change the length of the session, run `eva things session start <duration>` again.
 
 When `thing` is null, read `reason`:
 
@@ -110,7 +113,7 @@ When `heldBackByUnmetNeeds` is 1 or more, tell the person how many Things wait f
 
 - A Thing shows when its days left are 0, 1, 2, 3, 5, 8, 13, 21 and so on.
 - It shows every day after its finish while it is not done.
-- It shows only from its start day, and also on its start day.
+- It stays hidden until its start day. On its start day, it always shows.
 
 Tell the person about these Things in one short list, the closest first.
 

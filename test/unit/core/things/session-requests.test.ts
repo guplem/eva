@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Dependency } from "../../../../src/core/things/engine/thing.ts";
 import { duration } from "../../../../src/core/things/engine/zoned-date.ts";
 import {
   applySessionChange,
@@ -98,9 +99,31 @@ describe("sessionCard", () => {
     expect(card.next.reason).toBe("picked");
     expect(card.next.thing).not.toBeNull();
     expect(card.next.thing?.name).not.toBe("Water the plants");
-    expect(card.ready.map((thing) => thing.name).sort()).toEqual(["Call the bank", "Read a book"]);
-    expect(card.readyTotal).toBe(2);
+    expect([card.next.thing?.name, ...card.ready.map((thing) => thing.name)].sort()).toEqual([
+      "Call the bank",
+      "Read a book",
+    ]);
+    expect(card.readyTotal).toBe(1);
     expect(card.suggestedUntil).toBe("11:40");
+  });
+
+  test("the ready list leaves out the next Thing and a Thing that waits for another one", () => {
+    const things = service();
+    const first = things.create({ name: "Write the notes", folder: project, fields: { importance: 1 } });
+    things.create({ name: "Call the bank", folder: project });
+    things.create({ name: "Read a book", folder: project, fields: { importance: 0 } });
+    const notes = things.withStoredId(first.path).thing.id ?? "";
+    things.create({
+      name: "Publish",
+      folder: project,
+      fields: { dependencies: [Dependency.ofThing(things.get(notes).thing, "temporallyFinished", null)] },
+    });
+    things.startSession(duration({ hours: 2 }));
+    const card = sessionCard(things);
+    expect(card.active?.name).toBe("Write the notes");
+    expect(card.next.thing?.name).toBe("Call the bank");
+    expect(card.ready.map((thing) => thing.name)).toEqual(["Read a book"]);
+    expect(card.readyTotal).toBe(1);
   });
 
   test("names the Things that only an unmet Need holds back", () => {
@@ -212,7 +235,7 @@ describe("applySessionChange", () => {
     applySessionChange(things, { action: "start", until: "12:00", unmetNeeds: [] }, keep);
     const card = applySessionChange(
       things,
-      { action: "thing", change: { action: "delete", reference: sessionCard(things).ready[0]?.path ?? "" } },
+      { action: "thing", change: { action: "delete", reference: sessionCard(things).next.thing?.path ?? "" } },
       keep,
     );
     expect(card.active?.name).toBe("Walk");

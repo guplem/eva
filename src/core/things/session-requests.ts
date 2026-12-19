@@ -110,7 +110,14 @@ export function sessionCard(things: ThingsService): SessionCard {
   const running = view.remaining > 0;
   const active = view.active === null ? null : cardOf(overview, view.active.path);
   const preview = things.previewPick({ avoid: view.active === null ? [] : [view.active.path] });
-  const sorted = things.sorted(anyLength).filter((entry) => entry.path !== view.active?.path);
+  // The sorted list removes each Thing that it takes, so a Thing that waited for it reads as free: each card says
+  // whether the Thing itself is ready. The active and the next Thing show apart.
+  const shownApart = [view.active?.path, preview.thing?.path];
+  const ready = things
+    .sorted(anyLength)
+    .filter((entry) => !shownApart.includes(entry.path))
+    .map((entry) => cardOf(overview, entry.path))
+    .filter((card) => card.state === "ready" && card.unmetNeeds.length === 0);
   const open = things.list().things.map((entry) => entry.thing.groupId);
   const length =
     session.sessionDuration !== null && session.sessionDuration > 0 ? session.sessionDuration : firstLength;
@@ -130,8 +137,8 @@ export function sessionCard(things: ThingsService): SessionCard {
       thing: preview.thing === null ? null : cardOf(overview, preview.thing.path),
       heldBack: preview.heldBack.map((entry) => ({ name: entry.thing.name, path: entry.path })),
     },
-    ready: sorted.slice(0, readyLimit).map((entry) => cardOf(overview, entry.path)),
-    readyTotal: sorted.length,
+    ready: ready.slice(0, readyLimit),
+    readyTotal: ready.length,
     needs: overview.needs,
     unmetNeeds: session.unmetNeeds,
     settings: {

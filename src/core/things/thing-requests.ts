@@ -1,0 +1,312 @@
+/**
+ * The Things as the web app asks for them (#1412): a list of a folder, the details of one Thing, and the changes of
+ * its form. Plain functions over `ThingsService`, so the web client parses no file and no value. The readers are the
+ * same as the ones of `eva things` (D6).
+ */
+import { EvaError, isEvaError } from "../../shared/errors.ts";
+import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
+import { Dependency, Thing } from "./engine/thing.ts";
+import type { Need } from "./needs-file.ts";
+import { duration } from "./engine/zoned-date.ts";
+import { fileVersion } from "../projects/project-file.ts";
+import { parseScheduleWindows } from "./schedule-text.ts";
+import { parseFileDate, parseFileDuration, parseImportance } from "./thing-values.ts";
+import { viewThing, type ThingView } from "./thing-view.ts";
+import type { BrokenThingFile, ThingEntry } from "./thing-scan.ts";
+import type { ThingChanges, ThingsOverview, ThingsService } from "./things-service.ts";
+
+/** A Thing in a list or a view: its view, and the Needs of it that the session marks as not met now. */
+export interface ThingCard extends ThingView {
+  readonly unmetNeeds: readonly string[];
+}
+
+export interface ThingListAnswer {
+  readonly things: readonly ThingCard[];
+  readonly broken: readonly BrokenThingFile[];
+}
+
+/** Another Thing that a dependency can name. */
+export interface ThingOption {
+  readonly id: string;
+  readonly name: string | null;
+  readonly path: string;
+  readonly folder: string;
+}
+
+export interface ThingDetails {
+  readonly thing: ThingCard;
+  /** The person's list of Needs, which the form offers. */
+  readonly needs: readonly Need[];
+  /** The Things that are not deleted, but this one. */
+  readonly others: readonly ThingOption[];
+  /** The person's time zone: each date of the form is a wall-clock time in it. */
+  readonly zone: string;
+  /** The version of the file, as the file explorer gives it. A change names it, so a newer change is never lost. */
+  readonly version: string;
+  /** False for a text in which Eva hid a secret: a save from the page would write the hidden form. */
+  readonly editable: { readonly name: boolean; readonly description: boolean };
+}
+
+/**
+ * The form of the web app. Each field that it names changes; a missing field stays. A date is a wall-clock time in
+ * the person's zone, such as `2026-12-20T09:00`, or a text with an offset. A duration is a text such as `1h 30m`.
+ */
+export interface ThingForm {
+  readonly name?: string | undefined;
+  readonly description?: string | null | undefined;
+  /** A level name, such as `critical`, or a number from 0 to 1. */
+  readonly importance?: string | number | undefined;
+  readonly durationMin?: string | undefined;
+  readonly durationMax?: string | undefined;
+  readonly startDate?: string | null | undefined;
+  readonly finishDate?: string | null | undefined;
+  readonly repetitions?: number | undefined;
+  readonly repetitionsUnit?: string | undefined;
+  readonly wait?: number | undefined;
+  readonly waitUnit?: string | undefined;
+  /** One text per window, such as `mon-fri 09:00-17:00`. */
+  readonly weeklySchedule?: readonly string[] | undefined;
+  readonly needs?: readonly string[] | undefined;
+  readonly dependencies?:
+    | readonly {
+        readonly thingId: string;
+        readonly completionCriteria: FinishedStatus;
+      }[]
+    | undefined;
+}
+
+/** The Things below [folder], from the vault root. A finished Thing shows only with [includeFinished] (D9). */
+export function thingList(
+  things: ThingsService,
+  options: { readonly folder: string; readonly includeFinished: boolean },
+): ThingListAnswer {
+  const list = things.list({ folder: options.folder, includeFinished: options.includeFinished });
+  const overview = things.overview();
+  return { things: list.things.map((entry) => cardOf(overview, entry.path)), broken: list.broken };
+}
+
+/** Everything that the view of the Thing of [reference] shows. */
+export function thingDetails(things: ThingsService, reference: string): ThingDetails {
+  const { path } = things.get(reference);
+  const overview = things.overview();
+  const thing = cardOf(overview, path);
+  const others = overview.entries
+    .filter((entry) => entry.path !== path && entry.thing.deletionDate === null && entry.thing.id !== null)
+    .map((entry) => ({
+      id: entry.thing.id ?? "",
+      name: entry.thing.name,
+      path: entry.path,
+      folder: entry.thing.groupId,
+    }))
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  return {
+    thing,
+    needs: overview.needs,
+    others,
+    zone: overview.zone,
+    version: fileVersion(things.fileText(path)),
+    editable: { name: true, description: true },
+  };
+}
+
+/** [details] with each text that leaves the core redacted. A text that the redactor changes is read only. */
+export function redactThingDetails(details: ThingDetails, redact: (text: string) => string): ThingDetails {
+  const { thing } = details;
+  const changes = (text: string | null): boolean => text !== null && redact(text) !== text;
+  return {
+    ...details,
+    thing: redactThingCard(thing, redact),
+    others: details.others.map((other) => ({ ...other, name: redactText(other.name, redact) })),
+    editable: { name: !changes(thing.name), description: !changes(thing.description) },
+  };
+}
+
+export function redactThingCard(thing: ThingCard, redact: (text: string) => string): ThingCard {
+  return {
+    ...thing,
+    name: redactText(thing.name, redact),
+    description: redactText(thing.description, redact),
+    dependencies: thing.dependencies.map((dependency) => ({
+      ...dependency,
+      name: redactText(dependency.name, redact),
+    })),
+  };
+}
+
+const redactText = (text: string | null, redact: (text: string) => string): string | null =>
+  text === null ? null : redact(text);
+
+/**
+ * The state of a page leaves out the time left in the session: a project or a case page is no session, and with no
+ * session each Thing would read as "no time". The home page shows the session (#1413).
+ */
+const anyLength = duration({ days: 365 });
+
+function cardOf(overview: ThingsOverview, path: string): ThingCard {
+  const entry = overview.entries.find((each) => each.path === path);
+  if (entry === undefined) throw new EvaError("thing_not_found", `No Thing is at ${path}.`);
+  const view = viewThing(overview, entry, anyLength);
+  const unmet = overview.session.unmetNeeds.map((need) => need.trim().toLowerCase());
+  return { ...view, unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())) };
+}
+
+/** A Thing with the defaults of the original, for the durations of a new Thing. */
+const newThing = new Thing({ groupId: "" });
+
+/**
+ * The changes that [form] asks for, on the Thing of [reference], or on a new Thing for null. A value that it cannot
+ * read throws `thing_invalid` with a reason for the person, and nothing changes.
+ */
+export function thingFormChanges(things: ThingsService, reference: string | null, form: ThingForm): ThingChanges {
+  const current = reference === null ? null : things.get(reference).thing;
+  const zone = things.overview().zone;
+  const changes: Record<string, unknown> = {};
+  if (form.name !== undefined) {
+    if (form.name.trim() === "") throw invalid("A Thing needs a name.");
+    changes["name"] = form.name.trim();
+  }
+  if (form.description !== undefined)
+    changes["description"] = form.description === null || form.description.trim() === "" ? null : form.description;
+  if (form.importance !== undefined) changes["importance"] = read(() => parseImportance(form.importance));
+  if (form.durationMin !== undefined) changes["durationMin"] = read(() => parseFileDuration(form.durationMin));
+  if (form.durationMax !== undefined) changes["durationMax"] = read(() => parseFileDuration(form.durationMax));
+  for (const key of ["startDate", "finishDate"] as const) {
+    const value = form[key];
+    if (value !== undefined) changes[key] = value === null ? null : read(() => parseFileDate(value, zone));
+  }
+  if (form.repetitions !== undefined) changes["repetitions"] = wholeNumber(form.repetitions, "The repetitions", 1);
+  if (form.wait !== undefined) changes["wait"] = wholeNumber(form.wait, "The wait", 0);
+  if (form.repetitionsUnit !== undefined) changes["repetitionsUnit"] = timePeriod(form.repetitionsUnit);
+  if (form.waitUnit !== undefined) changes["waitUnit"] = timePeriod(form.waitUnit);
+  if (form.weeklySchedule !== undefined) {
+    const windows = form.weeklySchedule.filter((window) => window.trim() !== "");
+    changes["weeklySchedule"] = read(() => parseScheduleWindows(windows, current?.weeklySchedule ?? null));
+  }
+  if (form.needs !== undefined) changes["needs"] = form.needs.map((need) => need.trim()).filter((need) => need !== "");
+  if (form.dependencies !== undefined) changes["dependencies"] = dependencies(things, current, form.dependencies);
+  // The app's editor never lets the minimum pass the maximum, and the engine does not check it.
+  const minimum = (changes["durationMin"] as number | undefined) ?? current?.durationMin ?? newThing.durationMin;
+  const maximum = (changes["durationMax"] as number | undefined) ?? current?.durationMax ?? newThing.durationMax;
+  if (("durationMin" in changes || "durationMax" in changes) && minimum > maximum)
+    throw invalid("The minimum duration must not be longer than the maximum.");
+  return changes;
+}
+
+function dependencies(
+  things: ThingsService,
+  current: Thing | null,
+  wanted: NonNullable<ThingForm["dependencies"]>,
+): Dependency[] {
+  const result: Dependency[] = [];
+  for (const { thingId, completionCriteria } of wanted) {
+    if (current !== null && thingId === current.id) throw invalid("A Thing cannot depend on itself.");
+    if (result.some((dependency) => dependency.thingId === thingId)) continue;
+    const kept = current?.dependencies.find((dependency) => dependency.thingId === thingId);
+    // A dependency can outlive its Thing: it then counts as done, and stays until the person removes it.
+    const required = findThing(things, thingId);
+    if (required !== null) result.push(Dependency.ofThing(required, completionCriteria, current?.id ?? null));
+    else if (kept !== undefined) result.push(kept);
+    else throw invalid(`No Thing has the id ${thingId}.`);
+  }
+  return result;
+}
+
+function findThing(things: ThingsService, id: string): Thing | null {
+  try {
+    return things.get(id).thing;
+  } catch (error) {
+    if (isEvaError(error, "thing_not_found")) return null;
+    throw error;
+  }
+}
+
+const invalid = (message: string): EvaError => new EvaError("thing_invalid", message);
+
+/** The value of [readValue], or `thing_invalid` with the reason of the reader. */
+function read<Value>(readValue: () => Value): Value {
+  try {
+    return readValue();
+  } catch (error) {
+    if (isEvaError(error)) throw error;
+    throw invalid(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function wholeNumber(value: number, what: string, minimum: number): number {
+  if (!Number.isInteger(value) || value < minimum)
+    throw invalid(`${what} must be a whole number, ${String(minimum)} or more.`);
+  return value;
+}
+
+function timePeriod(value: string): TimePeriod {
+  if (!Object.hasOwn(timePeriodValues, value))
+    throw invalid(`The unit must be one of: ${Object.keys(timePeriodValues).join(", ")}.`);
+  return value as TimePeriod;
+}
+
+/** One change of a Thing from a front end. A reference is an id or a vault path. */
+export type ThingChange =
+  | {
+      readonly action: "create";
+      readonly name: string;
+      /** The folder from the vault root, such as the folder of a project or a case. */
+      readonly folder: string;
+      readonly form: ThingForm;
+    }
+  | (ThingTarget & { readonly action: "edit" | "reject"; readonly form: ThingForm })
+  | (ThingTarget & { readonly action: "complete" | "delete" | "restore" })
+  /** [at] is the completion to remove, as the view gives it. */
+  | (ThingTarget & { readonly action: "uncomplete"; readonly at: string });
+
+export interface ThingTarget {
+  readonly reference: string;
+  /** The version of the file that the person saw. A change to a newer file throws `file_changed`. */
+  readonly version?: string | undefined;
+}
+
+/**
+ * Runs [change], and answers the Thing as it is now on the disk. [redact] is Eva's redactor: a change of a text in
+ * which it hides a secret is refused, because the form holds only the hidden form of that text.
+ */
+export function applyThingChange(
+  things: ThingsService,
+  change: ThingChange,
+  redact: (text: string) => string,
+): ThingEntry {
+  if (change.action === "create")
+    return things.create({
+      name: change.name,
+      folder: change.folder,
+      fields: thingFormChanges(things, null, change.form),
+    });
+  const { reference } = change;
+  if (change.version !== undefined && fileVersion(things.fileText(reference)) !== change.version)
+    throw new EvaError("file_changed", "The Thing changed since you opened it. Load it again, then redo your change.");
+  switch (change.action) {
+    case "edit":
+      refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+      return things.edit(reference, thingFormChanges(things, reference, change.form));
+    case "reject":
+      refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+      return things.reject(reference, thingFormChanges(things, reference, change.form));
+    case "complete":
+      return things.complete(reference);
+    case "uncomplete": {
+      const entry = things.get(reference);
+      const at = read(() => parseFileDate(change.at, things.overview().zone));
+      if (!entry.thing.completionDates.some((done) => done.isAtSameMomentAs(at)))
+        throw invalid("This Thing has no completion at that date.");
+      return things.removeCompletion(reference, at);
+    }
+    case "delete":
+      return things.delete(reference);
+    case "restore":
+      return things.restore(reference);
+  }
+}
+
+function refuseHiddenSecret(thing: Thing, form: ThingForm, redact: (text: string) => string): void {
+  const hides = (text: string | null): boolean => text !== null && redact(text) !== text;
+  if ((form.name !== undefined && hides(thing.name)) || (form.description !== undefined && hides(thing.description)))
+    throw invalid("Eva hid a secret in this text, so she does not change it from the page.");
+}

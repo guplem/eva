@@ -455,7 +455,7 @@ describe("eva things import (#1416)", () => {
 describe("with Eva running on this machine (#1426)", () => {
   interface Notice {
     readonly authorization: string | null;
-    readonly body: { readonly paths: readonly string[]; readonly session: boolean };
+    readonly body: { readonly paths: readonly string[] };
   }
   let notices: Notice[];
   let eva: ReturnType<typeof Bun.serve>;
@@ -490,13 +490,14 @@ describe("with Eva running on this machine (#1426)", () => {
     expect(told.code).toBe(exitCodes.clean);
     expect(Object.keys(JSON.parse(told.output) as object)).toEqual(Object.keys(JSON.parse(quiet.output) as object));
     expect(notices).toEqual([
-      { authorization: "Bearer running-token", body: { paths: ["Life/Things/Call.thing.md"], session: false } },
+      { authorization: "Bearer running-token", body: { paths: ["Life/Things/Call.thing.md"] } },
     ]);
   });
 
   test("a change of the session tells Eva too", async () => {
     await thingsOn(running(), "session", "start", "1h", "--json");
-    expect(notices.map((notice) => notice.body.session)).toEqual([true]);
+    // The session is no Thing file, but the pages show it.
+    expect(notices.map((notice) => notice.body)).toEqual([{ paths: [] }]);
   });
 
   test("a read tells Eva nothing", async () => {

@@ -3,11 +3,16 @@
  * what it changed. Eva then syncs the calendar events and tells each open page.
  */
 
-/** What `eva things` changed: the vault paths of the Thing files it wrote, and whether it wrote the session or Needs. */
+/** What `eva things` changed: the vault paths of the Thing files that it wrote. A change of the session has none. */
 export interface ThingsReport {
   readonly paths: readonly string[];
-  readonly session: boolean;
 }
+
+/**
+ * The most paths in one report. A larger import sends the first ones: the pages read every Thing again anyway, and
+ * the periodic pass syncs the other events.
+ */
+export const thingsReportLimit = 1_000;
 
 /** The page event: the Things changed, so each view of them reads again. */
 export interface ThingsChangedEvent {

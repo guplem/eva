@@ -82,6 +82,8 @@ export function ThingView({
   }, [path, version, loads]);
   // Whether the form holds a change that the person did not save yet.
   const unsaved = useRef(false);
+  // Eva sends the event of a save before its answer: the view must not take its own save for a change elsewhere.
+  const saving = useRef(false);
   const guard = useCallback(
     (ask: AskFirst | null) => {
       unsaved.current = ask !== null;
@@ -89,8 +91,8 @@ export function ThingView({
     },
     [onGuard],
   );
-  // A change from a chat, `eva things` or another page (#1426). A newer Thing replaces the view, but never a form
-  // that the person types in: then the view says that the Thing changed, as a save to an old version does.
+  // A change from a chat, `eva things` or another page (#1426). Files reads the newer file, as after Load again, so
+  // Raw and Edit show it too. A form that the person types in stays: the view says that the Thing changed instead.
   const shownVersion = details !== null && details !== "failed" ? details.version : null;
   useEffect(() => {
     if (shownVersion === null) return undefined;
@@ -98,10 +100,10 @@ export function ThingView({
     const stop = onThingsChanged(() => {
       api.thing(path).then(
         (found) => {
-          if (!isCurrent || found.version === shownVersion) return;
+          if (!isCurrent || saving.current || found.version === shownVersion) return;
           if (unsaved.current)
             setProblem({ text: "This Thing changed. Load it again to see the change.", changed: true });
-          else setDetails(found);
+          else onChanged(path);
         },
         // A Thing that moved or went away: Files shows its own state.
         () => undefined,
@@ -111,7 +113,7 @@ export function ThingView({
       isCurrent = false;
       stop();
     };
-  }, [path, shownVersion]);
+  }, [path, shownVersion, onChanged]);
 
   if (details === null) return <FactsSkeleton label="Loading the Thing…" rows={6} />;
   if (details === "failed")
@@ -125,6 +127,7 @@ export function ThingView({
   const run = async (name: string, change: ThingChangeBody): Promise<boolean> => {
     setBusy(name);
     setProblem(null);
+    saving.current = true;
     try {
       const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
       setDetails(changed);
@@ -135,6 +138,7 @@ export function ThingView({
       setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed });
       return false;
     } finally {
+      saving.current = false;
       setBusy(null);
     }
   };

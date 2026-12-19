@@ -13,6 +13,7 @@ import { checkNames } from "../../core/checks.ts";
 import { menuTextLength } from "../../core/composer-menu/composer-menu.ts";
 import { defaultChatNameRules } from "../../core/sessions/chat-namer.ts";
 import { installableTools, type Eva } from "../../core/eva.ts";
+import { thingsReportLimit } from "../../core/things/things-changed.ts";
 import type { VaultDownload } from "../../core/files/file-download.ts";
 import { textOf } from "../../core/files/file-browser.ts";
 import { pageSecretNames } from "../../core/settings/live-settings.ts";
@@ -186,9 +187,9 @@ const approvalAnswerSchema = z.object({
 const problemKeySchema = z.object({ key: z.string().min(1) });
 /** With `until`, a snooze until that time (#1315). Without it, a dismiss. */
 const problemHideSchema = problemKeySchema.extend({ until: z.iso.datetime().optional() });
-/** The answer to the question about a calendar event that someone edited (#1414). */
 /** What `eva things` changed (#1426). Eva trusts no path: she syncs only the Things that she finds in the vault. */
-const thingsReportSchema = z.object({ paths: z.array(z.string().min(1).max(2_000)).max(1_000), session: z.boolean() });
+const thingsReportSchema = z.object({ paths: z.array(z.string().min(1).max(2_000)).max(thingsReportLimit) });
+/** The answer to the question about a calendar event that someone edited (#1414). */
 const thingCalendarAnswerSchema = z.object({ thingId: z.string().min(1), answer: z.enum(["apply", "restore"]) });
 /** The form of a Thing in the web app (#1412). The core reads each value, so a wrong one answers its reason. */
 const thingFormSchema = z.strictObject({
@@ -1529,7 +1530,7 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     return json(await eva.changeThingSession(thingSessionSchema.parse(await request.json())));
   if (method === "POST" && url.pathname === "/api/things/changed") {
     // The command must not wait for Google: the calendar sync goes on after the answer.
-    void eva.thingsChanged(thingsReportSchema.parse(await request.json()));
+    eva.thingsChanged(thingsReportSchema.parse(await request.json()));
     return json({}, 202);
   }
   if (method === "POST" && url.pathname === "/api/things/calendar-answer") {

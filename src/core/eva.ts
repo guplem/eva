@@ -708,6 +708,7 @@ export class Eva {
   private readonly thingCalendar: ThingCalendar | null;
   /** The open pages that read the Things again after a change (#1426). */
   private readonly thingsListeners = new Set<(event: ThingsChangedEvent) => void>();
+  private thingsNoticePending = false;
   /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
   private lastThingStartCheck: Date;
   private readonly updater: Updater | null;
@@ -1527,12 +1528,23 @@ export class Eva {
    * at once, as for a change of her own, and tells each open page. A path that is no Thing changes nothing: the
    * periodic pass still sees every file.
    */
-  async thingsChanged(report: ThingsReport): Promise<void> {
+  thingsChanged(report: ThingsReport): void {
     this.noticeThings();
     const calendar = this.thingCalendar;
     const things = this.personThings;
     if (calendar === null || things === null || this.role() !== "hub") return;
-    // The route does not wait for this, so it never fails: one bad file must not stop the others.
+    // The command must not wait for Google, so the sync goes on after the answer.
+    this.inBackground("The calendar events of the Things that eva things changed", () =>
+      this.syncReportedThings(calendar, things, report),
+    );
+  }
+
+  /** One file that Eva cannot read or sync must not stop the others. */
+  private async syncReportedThings(
+    calendar: ThingCalendar,
+    things: ThingsService,
+    report: ThingsReport,
+  ): Promise<void> {
     for (const path of report.paths) {
       try {
         await calendar.changed(things.get(path));
@@ -1553,8 +1565,25 @@ export class Eva {
     };
   }
 
+  /**
+   * One operation can write a Thing, the Needs and the session: the pages get one event for them all. A listener runs
+   * after the write, so it never breaks it.
+   */
   private noticeThings(): void {
-    for (const listener of this.thingsListeners) listener(thingsChangedEvent);
+    if (this.thingsNoticePending) return;
+    this.thingsNoticePending = true;
+    queueMicrotask(() => {
+      this.thingsNoticePending = false;
+      for (const listener of this.thingsListeners) {
+        try {
+          listener(thingsChangedEvent);
+        } catch (error) {
+          this.options.logger?.log("warn", "A page did not get the change of the Things.", {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    });
   }
 
   /** The person's answer to the question about a calendar event that someone edited (#1414). Only the hub asks. */

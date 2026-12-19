@@ -114,6 +114,10 @@ test("with a calendar that Eva may only read, she tells once and alerts at the s
   expect(events()).toEqual([]);
 });
 
+async function until(condition: () => boolean): Promise<void> {
+  for (let tries = 0; tries < 200 && !condition(); tries += 1) await Bun.sleep(10);
+}
+
 describe("a change that another process reports (#1426)", () => {
   const call = "---\nid: call\nstartDate: 2026-10-16T10:00:00+02:00\nfinishDate: 2026-10-16T11:00:00+02:00\n---\n";
 
@@ -124,7 +128,9 @@ describe("a change that another process reports (#1426)", () => {
     instance.onThingsChanged((event) => heard.push(event));
     // `eva things` writes the file in its own process, then tells Eva.
     sandbox.write(vault, "Life/Things/Call.thing.md", call);
-    await instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"], session: false });
+    instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"] });
+    await until(() => heard.length > 0);
+    await until(() => events().length === 2);
     expect(events().map((event) => event["summary"])).toEqual(["Dentist", "Call"]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
@@ -133,7 +139,8 @@ describe("a change that another process reports (#1426)", () => {
     const instance = startWithGoogle();
     const heard: unknown[] = [];
     instance.onThingsChanged((event) => heard.push(event));
-    await instance.thingsChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"], session: true });
+    instance.thingsChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"] });
+    await until(() => heard.length > 0);
     expect(events()).toEqual([]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
@@ -144,7 +151,8 @@ describe("a change that another process reports (#1426)", () => {
     const heard: unknown[] = [];
     instance.onThingsChanged((event) => heard.push(event));
     sandbox.write(vault, "Life/Things/Call.thing.md", call);
-    await instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"], session: false });
+    instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"] });
+    await until(() => heard.length > 0);
     expect(events()).toEqual([]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
@@ -154,9 +162,12 @@ describe("a change that another process reports (#1426)", () => {
     const heard: unknown[] = [];
     instance.onThingsChanged((event) => heard.push(event));
     await instance.changeThing({ action: "create", name: "Paint", folder: "Life/Things", form: {} });
-    expect(heard.length).toBeGreaterThan(0);
+    await until(() => heard.length > 0);
+    // One change sends one event, also when it writes more than one file.
+    expect(heard).toEqual([{ kind: "things_changed" }]);
     heard.length = 0;
     await instance.changeThingSession({ action: "start", until: "23:59", unmetNeeds: [] });
-    expect(heard.length).toBeGreaterThan(0);
+    await until(() => heard.length > 0);
+    expect(heard).toEqual([{ kind: "things_changed" }]);
   });
 });

@@ -139,7 +139,7 @@ describe("a change from eva things (#1426)", () => {
     try {
       const answer = await call("/api/things/changed", {
         method: "POST",
-        body: { paths: [`${folder}/Paint.thing.md`], session: false },
+        body: { paths: [`${folder}/Paint.thing.md`] },
       });
       expect(answer.status).toBe(202);
       await until(() => page.events.length > 0);

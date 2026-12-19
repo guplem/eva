@@ -2,6 +2,7 @@
  * The notes that Eva adds to a schedule's prompt for the agent. The web chat finds a scheduled
  * prompt by its note and shows it folded, without the notes (#1274).
  */
+import { extractFileMarkers } from "./file-markers.ts";
 
 /**
  * Each scheduled prompt ends with this note, so the agent learns the markers. A normal chat gets
@@ -31,4 +32,16 @@ export function scheduledPrompt(text: string): string | null {
   if (!prompt.startsWith(lateStart)) return prompt;
   const split = prompt.indexOf("]\n\n");
   return split === -1 ? prompt : prompt.slice(split + 3);
+}
+
+/**
+ * What the answer of a scheduled run asks for (#687). A [[quiet]] line silences the run, also after text that it
+ * wrote while it worked, such as "I check Gmail now". So does a [[done]] with no words. A file still goes out. An
+ * answer with no words and no marker, such as a stopped run, is no word from the agent, so it stays. A page of the
+ * answer (#1129) counts as a file. `done`: the job is over for good.
+ */
+export function runAnswerMarkers(answer: string): { readonly silent: boolean; readonly done: boolean } {
+  const markers = extractFileMarkers(answer);
+  const files = markers.attach.length + markers.offer.length + markers.show.length;
+  return { silent: files === 0 && (markers.quiet || (markers.done && markers.text === "")), done: markers.done };
 }

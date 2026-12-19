@@ -34,6 +34,7 @@ export const sharedSettingKeys: readonly string[] = [
   "sync.pullIntervalMinutes",
   "updates",
   "widgets.checkIntervalMinutes",
+  "evaWork.intervalMinutes",
   "engines.default",
   "engines.defaultModel",
   "engines.defaultEffort",

@@ -13,12 +13,18 @@ import { readLifePlaces } from "../settings/life-places.ts";
 import { FrequencyData, NeedDefinition, ThingGroup, type GroupAvoidanceType } from "./engine/models.ts";
 import * as mutations from "./engine/mutations.ts";
 import { frequencyKeys } from "./engine/mutations.ts";
-import { getSorted, heldBackByUnmetNeeds, pickActiveThing, validNeedIdsByGroup } from "./engine/prioritization.ts";
+import {
+  getBest,
+  getSorted,
+  heldBackByUnmetNeeds,
+  pickActiveThing,
+  validNeedIdsByGroup,
+} from "./engine/prioritization.ts";
 import { thingToMap, type StoredMap, type StoredValue } from "./engine/stored.ts";
 import { Dependency, type Thing, type ThingFields } from "./engine/thing.ts";
 import { ThingSet } from "./engine/thing-set.ts";
 import { ThingsUser } from "./engine/user.ts";
-import { ZonedDate, type Duration } from "./engine/zoned-date.ts";
+import { duration, ZonedDate, type Duration } from "./engine/zoned-date.ts";
 import {
   canonicalNeedName,
   findNeed,
@@ -46,6 +52,8 @@ import {
 const daysUntilErase = 30;
 /** A file name keeps at most this many characters of the name, so the path fits on Windows. */
 const maxFileNameLength = 120;
+/** Eva's own work has no session end. A long span lets the duration of a Thing never hold it back. */
+const readyWindow = duration({ days: 365 });
 
 export interface ThingsServiceOptions {
   readonly vaultPath: string;
@@ -218,6 +226,53 @@ export class ThingsService {
     const written = this.writeThing(state, entry, mutations.complete(entry.thing, at ?? state.now, state.now));
     this.leaveActive(state, entry);
     return written;
+  }
+
+  /**
+   * Completes the Thing for good (#1415): a Thing that repeats ends too. A Thing with a total of repetitions ends at
+   * this completion. Any other ends with a finish date now. The Thing stays, finished, as the original keeps it.
+   */
+  completeForGood(reference: string): ThingEntry {
+    const state = this.prepareWrite();
+    const entry = this.find(state, reference);
+    const completion = mutations.complete(entry.thing, state.now, state.now);
+    const completed = entry.thing.copyWith({ completionDates: [...entry.thing.completionDates, state.now] });
+    const ended =
+      completed.repetitionsUnit === "total"
+        ? completed.copyWith({ repetitions: Math.min(completed.repetitions, completed.completionDates.length) })
+        : completed.copyWith({ finishDate: state.now });
+    const written = this.writeThing(state, entry, { ...completion, ...mutations.edit(completed, ended, state.now) });
+    this.leaveActive(state, entry);
+    return written;
+  }
+
+  /**
+   * The first Thing that is ready now, in the order of the engine, or null (#1415). It is for Eva's own work, so
+   * the session plays no part: no end, every Need met, no avoided folder and no minimum importance. [avoid] holds
+   * the ids or paths to leave out. It writes nothing.
+   */
+  nextReady(options: { readonly avoid?: readonly string[] } = {}): ThingEntry | null {
+    const state = this.read();
+    // A Thing to avoid can be gone, such as one that its run deleted: it is no error.
+    const avoid = (options.avoid ?? []).flatMap((reference) => {
+      try {
+        return [this.find(state, reference).thing];
+      } catch {
+        return [];
+      }
+    });
+    const best = getBest({
+      allThings: state.things,
+      avoidSelecting: new ThingSet(avoid),
+      date: state.now,
+      availableTime: readyWindow,
+      avoidedGroups: [],
+      groupAvoidanceType: "deprioritize",
+      unmetNeeds: null,
+      minimumImportance: 0,
+      validNeedIdsByGroup: new Map(),
+    });
+    return best === null ? null : this.find(state, requireText(best.id));
   }
 
   removeCompletion(reference: string, completionDate: ZonedDate): ThingEntry {

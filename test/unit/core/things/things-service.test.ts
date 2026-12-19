@@ -620,3 +620,53 @@ describe("outside data and changes (#1414)", () => {
     expect(read("Life/Things/Pay.thing.md")).toContain("id: id-1\n");
   });
 });
+
+describe("the next ready Thing of Eva (#1415)", () => {
+  const evaThing = (name: string, header: string): void => put(`.eva/Things/${name}.thing.md`, `---\n${header}\n---\n`);
+
+  test("it is the engine's best Thing, with no session, every Need met and nothing written", () => {
+    evaThing("Low", "id: low\nimportance: desirable");
+    evaThing("High", "id: high\nimportance: critical\nneeds: [Rain]");
+    evaThing("Later", "id: later\nimportance: critical\nstartDate: 2026-12-21T09:00:00+01:00");
+    put("Life/Things/Person.thing.md", "---\nid: person\nimportance: critical\n---\n");
+    put(".eva/Things/Session.md", "---\nsessionDuration: 0m\nunmetNeeds: [Rain]\nminimumImportanceRequired: 1\n---\n");
+    const before = read(".eva/Things/Session.md");
+
+    const things = service("eva");
+    expect(things.nextReady()?.thing.id).toBe("high");
+    expect(things.nextReady({ avoid: ["high"] })?.thing.id).toBe("low");
+    expect(things.nextReady({ avoid: ["high", "low"] })).toBeNull();
+    expect(read(".eva/Things/Session.md")).toBe(before);
+    expect(existsSync(join(vault, ".eva/Things/Needs.md"))).toBe(false);
+  });
+
+  test("a Thing to avoid that is gone is no error", () => {
+    evaThing("Here", "id: here");
+    expect(service("eva").nextReady({ avoid: ["gone", ".eva/Things/Gone.thing.md"] })?.thing.id).toBe("here");
+  });
+
+  test("a Thing with a wait of 2 hours is ready again only after 2 hours", () => {
+    evaThing("Check", "id: check\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 2\nwaitUnit: hour");
+    const things = service("eva");
+    things.complete("check");
+    now = new Date("2026-12-20T10:59:00Z");
+    expect(things.nextReady()).toBeNull();
+    now = new Date("2026-12-20T11:00:00Z");
+    expect(things.nextReady()?.thing.id).toBe("check");
+  });
+
+  test("a Thing completed for good is never ready again, whatever its repetitions", () => {
+    evaThing("Daily", "id: daily\nrepetitions: 1\nrepetitionsUnit: day");
+    evaThing("Three", "id: three\nrepetitions: 3\nrepetitionsUnit: total");
+    const things = service("eva");
+    things.completeForGood("daily");
+    things.completeForGood("three");
+    expect(read(".eva/Things/Three.thing.md")).toContain("repetitions: 1\n");
+    now = new Date("2027-01-20T09:00:00Z");
+    expect(things.nextReady()).toBeNull();
+    expect(things.list().things).toEqual([]);
+    expect(things.list({ includeFinished: true }).things.map(({ thing }) => thing.completionDates.length)).toEqual([
+      1, 1,
+    ]);
+  });
+});

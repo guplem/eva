@@ -282,4 +282,68 @@ describe("eva things (#1411)", () => {
     );
     expect((await things("edit", "Life/Things/Odd.thing.md", "--duration-min", "3h")).code).toBe(exitCodes.badConfig);
   });
+
+  test("active, next, move, uncomplete and snapshot, in text and in JSON", async () => {
+    const first = thingOf(await json("add", "--name", "First"));
+    const second = thingOf(await json("add", "--name", "Second", "--depends-on", first.id));
+    expect((await things("active")).output).toContain("No Thing is active.");
+    expect(thingOf(await json("active", "--set", second.id)).active).toBe(true);
+    expect((await json("active", "--clear"))["thing"]).toBeNull();
+    expect(((await json("next")) as { reason: string }).reason).toBe("noSessionTime");
+    expect((await things("next")).output).toContain("No session time is left.");
+    await json("session", "start", "1h");
+    expect(thingOf(await json("next", "--avoid", second.id)).name).toBe("First");
+    mkdirSync(join(vault, "Life", "Cases", "Example"), { recursive: true });
+    expect(thingOf(await json("move", first.id, "--to", "Life/Cases/Example")).path).toBe(
+      "Life/Cases/Example/First.thing.md",
+    );
+    await json("complete", first.id, "--at", "2026-01-02");
+    await json("complete", first.id);
+    expect((await things("uncomplete", first.id, "--at", "2025-01-01")).code).toBe(exitCodes.badConfig);
+    await json("uncomplete", first.id);
+    await json("uncomplete", first.id, "--at", "2026-01-02T00:00:00Z");
+    expect((await things("uncomplete", first.id)).errors).toContain("no completion to remove");
+    await json("edit", second.id, "--remove-dependency", first.id, "--remove-dependency", "gone-id");
+    const snapshot = (await json("snapshot")) as { zone: string; things: unknown[]; session: unknown };
+    expect(snapshot.zone).toBe("UTC");
+    expect(snapshot.things).toHaveLength(2);
+    const text = await things("snapshot");
+    expect(JSON.parse(text.output)).toMatchObject({ zone: "UTC" });
+    for (const argv of [["list"], ["show", second.id], ["sorted"], ["session"], ["needs"], ["due-soon"]])
+      expect((await things(...argv)).code).toBe(exitCodes.clean);
+    expect((await things("show", second.id)).output).toContain("Second");
+    expect((await things("needs")).output).toContain("No Need yet.");
+    expect((await things("due-soon")).output).toContain("No Thing is due soon.");
+  });
+
+  test("each bad value is a usage error that changes nothing", async () => {
+    const created = thingOf(await json("add", "--name", "Plain"));
+    const before = read(created.path);
+    for (const argv of [
+      ["list", "--state", "odd"],
+      ["edit", created.id, "--start", "tomorrow"],
+      ["edit", created.id, "--wait", "x"],
+      ["edit", created.id, "--wait-unit", "fortnight"],
+      ["edit", created.id, "--schedule", "funday 09:00-10:00"],
+      ["edit", created.id, "--clear", "colour"],
+      ["edit", created.id, "--importance", "huge"],
+      ["edit", created.id],
+      ["move", created.id],
+      ["active", "--set", created.id, "--clear"],
+      ["complete", created.id, "--at", "2999-01-01"],
+      ["session", "change"],
+      ["session", "change", "--avoidance", "never"],
+      ["session", "change", "--short-first", "--no-short-first"],
+      ["add", "--folder", "Life"],
+    ])
+      expect([argv, (await things(...argv)).code]).toEqual([argv, exitCodes.badConfig]);
+    expect(read(created.path)).toBe(before);
+  });
+
+  test("says so when no vault is set up", async () => {
+    saveConfig(paths, { ...loadSettings(paths).config, vaultPath: null });
+    const result = await things("list", "--json");
+    expect(result.code).toBe(exitCodes.badConfig);
+    expect(JSON.parse(result.errors)).toMatchObject({ error: { code: "no_vault" } });
+  });
 });

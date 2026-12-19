@@ -56,12 +56,40 @@ function levelsWith(changes: Partial<Record<OutwardActionCategory, "allow" | "de
   return { ...defaultOutwardActionLevels, ...changes };
 }
 
+describe("outwardActionsOf: Eva's work", () => {
+  const asks = (command: string): string[] => outwardActionsOf("Bash", { command });
+  test("a write command with --eva asks, however the line is built", () => {
+    for (const command of [
+      'eva things add --name "Mail & send" --eva',
+      "eva things add --name 'a; b' --eva --model haiku",
+      'eva things add --text "$(cat f | head)" --eva',
+      "eva things '--eva' add --name x",
+      'eva things "--eva" add --name x',
+      "rm -rf .eva/Things",
+      "mv .eva/Things /tmp/x",
+      "echo x > ./.eva//Things/x.thing.md",
+      "echo x > .EVA\\Things\\x.thing.md",
+    ])
+      expect(asks(command), command).toEqual(["changeSchedules"]);
+  });
+  test("a read command with --eva does not ask", () => {
+    for (const command of [
+      "eva things list --eva --json",
+      "eva things --eva --instance work show abc",
+      "eva things '--eva' list",
+      "eva things list --eva | grep 'a; b'",
+      "ls .eva/Thingsfile",
+    ])
+      expect(asks(command), command).toEqual([]);
+  });
+});
+
 describe("outwardActionsOf", () => {
   test("names the category of each outward action", () => {
     expect(outwardActionsOf("Bash", { command: "git push origin main" })).toEqual(["pushCode"]);
     expect(outwardActionsOf("Bash", { command: "gh pr merge 3" })).toEqual(["github"]);
     expect(outwardActionsOf("Bash", { command: "curl -d x=1 https://example.com" })).toEqual(["sendData"]);
-    expect(outwardActionsOf("Write", { file_path: ".eva/schedules.json" })).toEqual(["changeSchedules"]);
+    expect(outwardActionsOf("Write", { file_path: ".eva/Things/Mail.thing.md" })).toEqual(["changeSchedules"]);
     expect(outwardActionsOf("mcp__google__set_drive_file_permissions", {})).toEqual(["shareDriveFile"]);
     expect(outwardActionsOf("mcp__google__manage_drive_access", {})).toEqual(["shareDriveFile"]);
     expect(outwardActionsOf("mcp__google__send_gmail_message", {})).toEqual(["sendEmail"]);
@@ -264,7 +292,7 @@ describe("decideOutwardAction", () => {
       level: "ask",
       categories: [],
     });
-    const schedules = { command: "echo > .eva/schedules.json .eva/settings.json" };
+    const schedules = { command: "eva things add --eva --name Mail; cat .eva/settings.json" };
     expect(decideOutwardAction("Bash", schedules, levelsWith({ changeSchedules: "deny" }))).toEqual({
       level: "deny",
       categories: ["changeSchedules"],
@@ -289,20 +317,28 @@ describe("outwardActionWords", () => {
 });
 
 describe("decideOutwardAction with every level on ask", () => {
-  test("a change to the schedules asks, with the file tools of each engine and the shell (issue #440)", () => {
-    expect(asks("Write", { file_path: ".eva/schedules.json" })).toBe(true);
-    expect(asks("Edit", { file_path: "/demo-vault/.eva/schedules.json" })).toBe(true);
-    expect(asks("MultiEdit", { file_path: "C:\\demo-vault\\.eva\\schedules.json" })).toBe(true);
-    expect(asks("write", { path: ".eva/schedules.json" })).toBe(true);
-    expect(asks("edit", { path: ".eva/schedules.json" })).toBe(true);
-    expect(asks("Bash", { command: "echo '{}' > .eva/schedules.json" })).toBe(true);
+  test("a change to Eva's work asks, with the file tools of each engine and the shell (issue #440, #1417)", () => {
+    expect(asks("Write", { file_path: ".eva/Things/Mail.thing.md" })).toBe(true);
+    expect(asks("Edit", { file_path: "/demo-vault/.eva/Things/Mail.thing.md" })).toBe(true);
+    expect(asks("MultiEdit", { file_path: "C:\\demo-vault\\.eva\\Things\\Mail.thing.md" })).toBe(true);
+    expect(asks("write", { path: ".eva/things/Mail.thing.md" })).toBe(true);
+    expect(asks("edit", { path: ".eva/Things/Mail.thing.md" })).toBe(true);
+    expect(asks("Bash", { command: "echo 'x' > .eva/Things/Mail.thing.md" })).toBe(true);
+    expect(asks("Bash", { command: "eva things add --eva --name Mail --description 'Check the mail.'" })).toBe(true);
+    expect(asks("Bash", { command: "eva --instance work things --eva edit mail --enabled false" })).toBe(true);
+    expect(asks("bash", { command: "eva things list --eva --json && eva things delete mail --eva" })).toBe(true);
   });
 
-  test("reading the schedules, or writing another file, runs with no question", () => {
-    expect(asks("Read", { file_path: ".eva/schedules.json" })).toBe(false);
-    expect(asks("read", { path: ".eva/schedules.json" })).toBe(false);
+  test("reading Eva's work, or writing another file, runs with no question", () => {
+    expect(asks("Read", { file_path: ".eva/Things/Mail.thing.md" })).toBe(false);
+    expect(asks("read", { path: ".eva/Things/Mail.thing.md" })).toBe(false);
+    expect(asks("Bash", { command: "eva things list --eva --json" })).toBe(false);
+    expect(asks("Bash", { command: "eva things show mail --eva" })).toBe(false);
+    expect(asks("Bash", { command: "eva things add --name Paint" })).toBe(false);
     expect(asks("Write", { file_path: ".eva/chat-names.md" })).toBe(false);
-    expect(asks("Write", { file_path: "Notes/schedules.json" })).toBe(false);
+    expect(asks("Write", { file_path: "Life/Things/Paint.thing.md" })).toBe(false);
+    // The old schedules file is gone: nothing reads it now.
+    expect(asks("Write", { file_path: ".eva/schedules.json" })).toBe(false);
   });
 
   test("an action that reaches other people still asks", () => {

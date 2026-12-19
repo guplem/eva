@@ -60,7 +60,7 @@ export function HomePage({
   );
 }
 
-/** The ☰ menu of a phone's home page: every page, also the pages that the tab bar hides, such as Schedules. */
+/** The ☰ menu of a phone's home page: every page, also the pages that the tab bar hides, such as Eva's work. */
 function PagesMenu({ onOpen }: { readonly onOpen: (destination: Destination) => void }): ReactElement {
   const choice = useSyncExternalStore(onNavChoiceChange, navChoice);
   const items = menuDestinations(choice).map((destination) => ({

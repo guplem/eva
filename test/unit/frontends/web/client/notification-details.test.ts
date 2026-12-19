@@ -18,7 +18,7 @@ describe("notificationTopic", () => {
 
   test("picks the topic by the key's kind, never by the id after it", () => {
     expect(notificationTopic("engine_login:pi").title).toBe(notificationTopic("engine_login:claude-code").title);
-    expect(notificationTopic("schedule:a").title).toBe("Schedule run");
+    expect(notificationTopic("eva_work:a").title).toBe("Eva's work");
     expect(notificationTopic("migration_failed:vault").title).toBe("File upgrade failed");
   });
 
@@ -38,7 +38,7 @@ describe("notificationTopic", () => {
       "engine_login:claude-code",
       "default_engine",
       "default_engine_restart",
-      "schedule:lunch",
+      "eva_work:lunch",
       "template_alignment",
       "vault_ahead",
       "vault_places",

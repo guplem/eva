@@ -59,11 +59,17 @@ describe("last pages", () => {
     expect(lastAddressOf("files", store)).toBe("#/files/Notes");
   });
 
+  test("an old address of Schedules is no page of Eva's work: the entry opens its top (#1417)", () => {
+    const store = memoryStore();
+    rememberPage("#/schedules/daily-review", store);
+    expect(lastAddressOf("eva-work", store)).toBe("#/eva-work");
+  });
+
   test("the browser tab's own storage keeps the pages", () => {
     Object.defineProperty(globalThis, "sessionStorage", { value: memoryStore(), configurable: true });
     try {
-      rememberPage("#/schedules/daily-review");
-      expect(lastAddressOf("schedules")).toBe("#/schedules/daily-review");
+      rememberPage("#/eva-work/daily-review");
+      expect(lastAddressOf("eva-work")).toBe("#/eva-work/daily-review");
     } finally {
       Reflect.deleteProperty(globalThis, "sessionStorage");
     }

@@ -164,7 +164,7 @@ export function ProjectPage({
         )}
         <ProjectFacts project={project} />
         {/* A project outside the vault has no Things: they are files of the vault. */}
-        {project.vaultFolder !== null && <ThingList folder={project.vaultFolder} />}
+        {project.vaultFolder !== null && <ThingList place={{ folder: project.vaultFolder }} />}
         {error !== null && (
           <div className="warning-banner" role="alert">
             <Icon name="alert" />

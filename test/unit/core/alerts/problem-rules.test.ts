@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   bwrapProfileProblem,
-  scheduleFiringProblem,
   evaWorkProblem,
   engineLoginProblem,
   engineMissingProblem,
@@ -137,21 +136,6 @@ describe("updateProblem", () => {
         "Eva could not install the update: bun install failed. She still runs the old version. To try again, open Settings, Updates.",
       resolvedMessage: "Updates work again.",
     });
-  });
-});
-
-describe("scheduleFiringProblem", () => {
-  test("names the schedule and the reason", () => {
-    const problem = scheduleFiringProblem("Lunch", "no engine");
-    expect(problem.message).toContain("Lunch");
-    expect(problem.message).toContain("no engine");
-    expect(problem.resolvedMessage).toContain("Lunch");
-  });
-
-  test("a reason that ends with a period gets no second one", () => {
-    expect(scheduleFiringProblem("Lunch", "No engine.").message).toStartWith(
-      "The schedule Lunch failed to fire: No engine. Check",
-    );
   });
 });
 

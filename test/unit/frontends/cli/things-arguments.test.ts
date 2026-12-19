@@ -29,6 +29,7 @@ describe("eva things (#1411)", () => {
       ]),
       switches: new Set(["json"]),
       json: true,
+      eva: false,
     });
   });
 
@@ -93,5 +94,37 @@ describe("eva things (#1411)", () => {
   test("a usage error keeps --json and the help of things", () => {
     const parsed = parseArguments(["things", "list", "--bogus", "--json"]);
     expect(parsed).toMatchObject({ command: "usage-error", json: true, help: thingsUsageText });
+  });
+});
+
+describe("eva things --eva (#1417)", () => {
+  test("reads --eva before or after the subcommand, and the fields of Eva's work", () => {
+    const before = parseArguments(["things", "--eva", "list"]);
+    expect(before.command === "things" && [before.action, before.eva]).toEqual(["list", true]);
+    const after = parseArguments([
+      "things",
+      "add",
+      "--name",
+      "Mail",
+      "--model",
+      "haiku",
+      "--enabled",
+      "false",
+      "--text",
+      "Hi.",
+      "--file",
+      "Notes/a.md",
+      "--eva",
+    ]);
+    expect(after.command === "things" && [after.eva, [...after.options.keys()]]).toEqual([
+      true,
+      ["name", "model", "enabled", "text", "file"],
+    ]);
+    const person = parseArguments(["things", "list"]);
+    expect(person.command === "things" && person.eva).toBe(false);
+  });
+
+  test("the help names --eva and the fields of Eva's work", () => {
+    for (const word of ["--eva", "--model", "--enabled", "--text", "--file"]) expect(thingsUsageText).toContain(word);
   });
 });

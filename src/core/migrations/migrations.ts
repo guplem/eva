@@ -33,6 +33,7 @@ import { moveFormatSettings } from "./format-settings.ts";
 import { splitProjectInUse } from "./project-in-use.ts";
 import { addCreatedOffsets } from "./project-created-offset.ts";
 import { deleteOldSettingsFiles, dropOldSharedKeysFromConfig } from "./old-settings-files.ts";
+import { schedulesToEvaWork } from "./schedules-to-eva-work.ts";
 import { upgradeIsOpen } from "../vault/vault-structure.ts";
 
 /** Add each new migration here. The runner sorts them by id. */
@@ -58,6 +59,7 @@ export const migrations: readonly Migration[] = [
   addCreatedOffsets,
   deleteOldSettingsFiles,
   dropOldSharedKeysFromConfig,
+  schedulesToEvaWork,
 ];
 
 export interface VaultAhead {

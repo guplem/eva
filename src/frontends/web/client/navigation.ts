@@ -5,11 +5,14 @@
 import { currentLifeKindName } from "../../../shared/life-kinds.ts";
 import type { IconName } from "./icons.tsx";
 
+/** The name of the page of Eva's work, which also names it in the navigation (#1417). */
+export const evaWorkTitle = "Eva's work";
+
 export const destinations = [
   { id: "chats", label: "Chats", icon: "chat" },
   { id: "projects", label: "Projects", icon: "briefcase" },
   { id: "files", label: "Files", icon: "folder" },
-  { id: "schedules", label: "Schedules", icon: "clock" },
+  { id: "eva-work", label: evaWorkTitle, icon: "clock" },
   // The Life pages: one for each kind of entity in the vault's `Life/` folder (#911).
   { id: "cases", label: "Cases", icon: "case" },
   { id: "people", label: "People", icon: "people" },
@@ -23,6 +26,17 @@ export const destinations = [
 export type NavEntry = (typeof destinations)[number];
 
 export type NavEntryId = NavEntry["id"];
+
+/**
+ * The old names of renamed pages, as an old address, a link in an old alert or a stored menu choice holds them. The
+ * schedules became Eva's work (#1417). The Life kinds keep their own list (#940).
+ */
+const renamedPages: ReadonlyMap<string, string> = new Map([["schedules", "eva-work"]]);
+
+/** The current name of a page for a name that may be old, or the name as it is. */
+export function currentPageName(name: string): string {
+  return renamedPages.get(name) ?? currentLifeKindName(name);
+}
 
 /**
  * The notification center has an address but no button in the main navigation. The bell of the
@@ -89,7 +103,7 @@ export function linkedChatIdOf(hash: string): string | null {
 export function destinationOf(hash: string): Destination | null {
   if (linkedChatIdOf(hash) !== null) return null;
   const found = /^#\/([^/]+)(\/|$)/.exec(hash)?.[1];
-  const name = found === undefined ? undefined : currentLifeKindName(found);
+  const name = found === undefined ? undefined : currentPageName(found);
   if (name === notificationCenter) return notificationCenter;
   if (name === homePage) return homePage;
   return destinations.find((destination) => destination.id === name)?.id ?? "chats";
@@ -164,23 +178,18 @@ export function projectAddressOf(route: ProjectRoute): string {
 }
 
 /**
- * The open schedule of Schedules, as `#/schedules/<id>`, and its edit page, as `#/schedules/<id>/edit`.
- * A null id, as for `#/schedules`, shows the list and today.
+ * The open Thing of Eva's work, as `#/eva-work/<id>`, or null for the list. A Thing that came from a schedule keeps
+ * its id, so an old `#/schedules/<id>` and its edit page `#/schedules/<id>/edit` open the same Thing (#1417).
  */
-export interface ScheduleRoute {
-  readonly scheduleId: string | null;
-  readonly edit: boolean;
+export function evaWorkThingOf(hash: string): string | null {
+  const match = /^#\/(?:eva-work\/([^/]+)|schedules\/([^/]+)(?:\/edit)?)$/.exec(hash);
+  const reference = match?.[1] ?? match?.[2];
+  return reference === undefined ? null : decodeURIComponent(reference);
 }
 
-export function scheduleRouteOf(hash: string): ScheduleRoute {
-  const match = /^#\/schedules\/([^/]+)(\/edit)?$/.exec(hash);
-  if (match?.[1] === undefined) return { scheduleId: null, edit: false };
-  return { scheduleId: decodeURIComponent(match[1]), edit: match[2] !== undefined };
-}
-
-export function scheduleAddressOf(scheduleId: string | null, edit = false): string {
-  if (scheduleId === null) return addressOf("schedules");
-  return `${addressOf("schedules")}/${encodeURIComponent(scheduleId)}${edit ? "/edit" : ""}`;
+/** The address of a Thing of Eva's work by its id or its path, or of the list for null. */
+export function evaWorkAddressOf(reference: string | null): string {
+  return reference === null ? addressOf("eva-work") : `${addressOf("eva-work")}/${encodeURIComponent(reference)}`;
 }
 
 /** The page of a chat: in Chats for an Assistant chat, or in its project for a Project chat. */

@@ -90,7 +90,7 @@ describe("skeletons", () => {
       chats: "composer-box",
       projects: "list-title-row",
       files: "files-search",
-      schedules: "Add schedule",
+      "eva-work": "<h1>Eva&#x27;s work</h1>",
       settings: "settings-nav",
       notifications: "cards-skeleton",
     } as const;
@@ -127,7 +127,7 @@ describe("skeletons", () => {
     expect(computer).toContain("nav-button nav-pets");
     expect(computer).toMatch(/<\/div><button class="nav-button nav-settings"/);
     expect(phone).toMatch(/nav-chats.*nav-files.*nav-projects.*nav-cases/);
-    expect(phone).not.toContain("nav-button nav-schedules");
+    expect(phone).not.toContain("nav-button nav-eva-work");
     expect(phone).not.toContain("nav-button nav-settings");
   });
 

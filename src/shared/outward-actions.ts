@@ -1,6 +1,6 @@
 /**
- * Which outward actions a tool call does: those that reach other people, and changes to the
- * schedules. The person sets a level for each category: allow, ask or deny. Assistant mode runs
+ * Which outward actions a tool call does: those that reach other people, and changes to Eva's
+ * own work. The person sets a level for each category: allow, ask or deny. Assistant mode runs
  * every other call at once. Each engine adapter uses this one rule, so Claude Code and pi treat
  * the same actions alike. Tool names differ in case between the two engines (`Bash` and `bash`),
  * so they are matched without case.
@@ -76,7 +76,14 @@ function programSends(command: string, program: { start: RegExp; flag: RegExp })
 }
 /** Claude Code's file tools take `file_path`; pi's `write` and `edit` take `path`. */
 const fileChangeToolPattern = /^(write|edit|multiedit)$/i;
-const schedulesFilePattern = /\.eva[\\/]schedules\.json/i;
+/** The folder of Eva's own work (#1417). Windows ignores case, so `.eva/things/` is the same folder. */
+const evaWorkFolderPattern = /\.eva[\\/]+things(?![A-Za-z0-9_])/i;
+/** Each `eva things` in a shell line. The words after it run to the end of the line, as a quoted `;` or `&` cannot split them reliably. */
+const evaThingsCommandPattern = /\beva(?:\.exe)?\b[^\n]*?\bthings\b/gi;
+/** The option `--eva`, bare or quoted. */
+const evaOptionPattern = /(?:^|[\s'"])--eva(?=$|[\s'"=])/i;
+/** The subcommands of `eva things` that only read. */
+const readOnlyThingsCommands = new Set(["list", "show", "sorted", "snapshot", "due-soon"]);
 /** The vault settings file, and the path before the migration that moved it. */
 const settingsFilePattern = /\.eva[\\/]settings(?:[\\/]settings)?\.json/i;
 const settingsSetPattern = /\bsettings\s+set\s+["']?outwardActions\b/i;
@@ -121,8 +128,8 @@ export const outwardActionWords: Readonly<Record<OutwardActionCategory, { title:
     covers: "curl or gh api with data, with a file upload or with a request method other than GET or HEAD",
   },
   changeSchedules: {
-    title: "Change the schedules",
-    covers: "A change to .eva/schedules.json, also a shell command that names that file",
+    title: "Change Eva's work",
+    covers: "A change to a file in .eva/Things/, or an eva things command with --eva that changes a Thing",
   },
 };
 
@@ -262,11 +269,33 @@ export const defaultOutwardActionLevels: OutwardActionLevels = Object.fromEntrie
   outwardActionCategories.map((category) => [category, "ask"]),
 ) as OutwardActionLevels;
 
+/**
+ * True when a call changes Eva's own work (#1417): a file tool that writes in `.eva/Things/`, a shell command that
+ * names that folder, or an `eva things ... --eva` command that writes.
+ */
 function changesSchedules(toolName: string, input: Readonly<Record<string, unknown>>): boolean {
-  // A shell command that only reads the file also counts: telling a read from a write is guesswork.
-  if (isShellTool(toolName)) return schedulesFilePattern.test(stringField(input, "command"));
+  if (isShellTool(toolName)) {
+    const command = stringField(input, "command");
+    // A shell command that only reads a file also counts: telling a read from a write is guesswork.
+    if (evaWorkFolderPattern.test(command)) return true;
+    return [...command.matchAll(evaThingsCommandPattern)].some((match) =>
+      evaThingsWrites(command.slice(match.index + match[0].length)),
+    );
+  }
   if (!fileChangeToolPattern.test(toolName)) return false;
-  return schedulesFilePattern.test(stringField(input, "file_path") || stringField(input, "path"));
+  return evaWorkFolderPattern.test(stringField(input, "file_path") || stringField(input, "path"));
+}
+
+/**
+ * True for the rest of a line after `eva things` that works on Eva's own Things with a subcommand that
+ * writes. When in doubt it says true: a needless question is safe, a missed write is not.
+ */
+function evaThingsWrites(words: string): boolean {
+  if (!evaOptionPattern.test(words)) return false;
+  const parts = words.replace(/['"]/g, "").trim().split(/\s+/);
+  // The subcommand is the first word that is no option, as `eva things` reads it.
+  const subcommand = parts.find((part, index) => !part.startsWith("-") && parts[index - 1] !== "--instance");
+  return subcommand === undefined || !readOnlyThingsCommands.has(subcommand.toLowerCase());
 }
 
 function stringField(input: Readonly<Record<string, unknown>>, key: string): string {

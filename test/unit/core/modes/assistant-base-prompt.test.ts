@@ -206,8 +206,8 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("Never create the watch without a yes.");
     expect(assistantBasePrompt).toContain("When the person says no, never offer it again for that matter");
     expect(assistantBasePrompt).toContain("draft it and show it before you send it");
-    expect(skill("schedule")).toContain("When the person agreed to a watch that Eva offered");
-    expect(skill("schedule")).not.toContain("Tell the prompt to only read, and to change nothing.");
+    expect(skill("eva-work")).toContain("When the person agreed to a watch that Eva offered");
+    expect(skill("eva-work")).not.toContain("Tell the prompt to only read, and to change nothing.");
   });
 
   test("names no person: the person's rules come from their vault", () => {

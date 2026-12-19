@@ -63,7 +63,7 @@ export function Dialog({
       // One Escape closes only the top dialog, such as the unsaved changes question over a form.
       const dialogs = document.querySelectorAll(openDialogSelector);
       if (dialogs[dialogs.length - 1] !== box.current) return;
-      // The schedule forms listen on the window, after the document: they must not close too.
+      // The sheet forms, such as Push, listen on the window, after the document: they must not close too.
       event.stopPropagation();
       if (!disabled.current) closing.current();
     };

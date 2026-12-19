@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ModelAlias } from "../../../../src/shared/engine-port.ts";
 import { scheduledRunNote } from "../../../../src/shared/scheduled-prompt.ts";
-import { EvaWorkRunner, type EvaWorkRunnerOptions } from "../../../../src/core/things/eva-work-runner.ts";
+import {
+  EvaWorkRunner,
+  type EvaWorkEvent,
+  type EvaWorkRunnerOptions,
+} from "../../../../src/core/things/eva-work-runner.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 
 let vault: string;
@@ -13,6 +17,7 @@ let chats: { name: string; model: ModelAlias | undefined; prompt: string; delive
 /** The answer and the failure of each run, by the name of its Thing. */
 let answers: Map<string, { text?: string; failure?: string | null; personWrote?: boolean }>;
 let reports: { thingId: string; name: string; failure: string | null }[];
+let events: EvaWorkEvent[];
 let calendarPasses: number;
 /** How many writes went through the lock seam. */
 let lockedWrites: number;
@@ -26,6 +31,7 @@ beforeEach(() => {
   chats = [];
   answers = new Map();
   reports = [];
+  events = [];
   calendarPasses = 0;
   lockedWrites = 0;
   enabled = true;
@@ -223,7 +229,10 @@ describe("a failed Thing", () => {
     evaThing("Empty", "id: empty", "");
     await runner().tick();
     expect(ran()).toEqual([]);
-    expect(reports).toEqual([{ thingId: "empty", name: "Empty", failure: "Its file has no prompt below the header." }]);
+    expect(reports).toEqual([
+      { thingId: "empty", name: "Empty", failure: "Its file has no prompt, no text and no file to send." },
+    ]);
+    expect(things().get("empty").thing.completionDates).toEqual([]);
   });
 
   test("a chat that cannot start is a failure", async () => {
@@ -310,7 +319,11 @@ describe("when the runner does not work", () => {
 });
 
 function runner(changes: Partial<EvaWorkRunnerOptions> = {}): EvaWorkRunner {
-  return new EvaWorkRunner({ ...runnerOptions(), ...changes });
+  const work = new EvaWorkRunner({ ...runnerOptions(), ...changes });
+  work.subscribe((event) => {
+    events.push(event);
+  });
+  return work;
 }
 
 describe("errors in a round", () => {
@@ -334,23 +347,67 @@ describe("errors in a round", () => {
     expect(ran()).toEqual(["Thing"]);
   });
 
-  test("a Thing that ran but cannot be completed sends an alert, and the round goes on", async () => {
+  test("a Thing whose start Eva cannot record does not run, sends an alert, and the round goes on", async () => {
     evaThing("First", "id: first\nimportance: critical");
     evaThing("Second", "id: second");
     const service = things();
     const work = runner({
       things: Object.assign(Object.create(service) as ThingsService, {
-        complete: (reference: string) => {
+        complete: (reference: string, at?: Parameters<ThingsService["complete"]>[1]) => {
           if (reference === "first") throw new Error("The file is locked.");
-          return service.complete(reference);
+          return service.complete(reference, at);
         },
       }),
     });
     await work.tick();
-    expect(ran()).toEqual(["First", "Second"]);
+    expect(ran()).toEqual(["Second"]);
     expect(reports).toEqual([
-      { thingId: "first", name: "First", failure: "It ran, but Eva could not mark it as done: The file is locked." },
+      { thingId: "first", name: "First", failure: "Eva could not record its start: The file is locked." },
       { thingId: "second", name: "Second", failure: null },
+    ]);
+  });
+
+  test("a chat that is gone after its run is a failure, and the round goes on", async () => {
+    evaThing("First", "id: first\nimportance: critical");
+    evaThing("Second", "id: second");
+    const base = runnerOptions().chats;
+    const work = runner({
+      chats: {
+        ...base,
+        answerOf: (sessionId) => {
+          if (chatOf(sessionId).name === "First") throw new Error("No session first.");
+          return base.answerOf(sessionId);
+        },
+      },
+    });
+    await work.tick();
+    expect(ran()).toEqual(["First", "Second"]);
+    expect(chats.map(({ deliver }) => deliver)).toEqual([true, true]);
+    expect(reports).toEqual([
+      { thingId: "first", name: "First", failure: "Eva could not read the answer of its chat: No session first." },
+      { thingId: "second", name: "Second", failure: null },
+    ]);
+    expect(things().get("first").thing.completionDates).toEqual([]);
+  });
+
+  test("an end of the run that throws is a failure, and the round goes on", async () => {
+    evaThing("First", "id: first\nimportance: critical");
+    evaThing("Second", "id: second");
+    const base = runnerOptions().chats;
+    const work = runner({
+      chats: {
+        ...base,
+        endRun: (sessionId, deliver) => {
+          if (chatOf(sessionId).name === "First") throw new Error("No session first.");
+          base.endRun(sessionId, deliver);
+        },
+      },
+    });
+    await work.tick();
+    expect(ran()).toEqual(["First", "Second"]);
+    expect(reports.map(({ thingId, failure }) => [thingId, failure])).toEqual([
+      ["first", "Its run stopped: No session first."],
+      ["second", null],
     ]);
   });
 
@@ -452,5 +509,287 @@ describe("the checks of each Thing", () => {
       "Eva could not prepare its file: The vault is busy.",
       null,
     ]);
+  });
+});
+
+describe("a Thing that is turned off (#1417)", () => {
+  test("it never runs, and the next ready Thing still runs", async () => {
+    evaThing("Off", "id: off\nimportance: critical\nenabled: false");
+    evaThing("On", "id: on");
+    evaThing("Said on", "id: said-on\nenabled: true");
+    await runner().tick();
+    expect(ran()).toEqual(["On", "Said on"]);
+    expect(reports.map(({ thingId }) => thingId)).toEqual(["on", "said-on"]);
+    expect(things().get("off").thing.completionDates).toEqual([]);
+  });
+});
+
+describe("the fixed steps of a Thing (#1417)", () => {
+  test("a Thing with a text and a file but no body sends them with no chat, and is completed", async () => {
+    evaThing("Reminder", "id: reminder\ntext: Drink water.\nfile: Notes/plan.md", "");
+    await runner().tick();
+    expect(ran()).toEqual([]);
+    expect(events).toEqual([
+      {
+        kind: "eva_work_fired",
+        thingId: "reminder",
+        name: "Reminder",
+        text: "Drink water.",
+        file: "Notes/plan.md",
+        sessionId: null,
+      },
+    ]);
+    expect(reports).toEqual([{ thingId: "reminder", name: "Reminder", failure: null }]);
+    expect(things().get("reminder").thing.completionDates.length).toBe(1);
+  });
+
+  test("a Thing with a text and a body sends the text, then runs the body in its chat", async () => {
+    evaThing("Mail", "id: mail\ntext: The mail check starts.");
+    answers.set("Mail", { text: "Two new mails." });
+    await runner().tick();
+    expect(ran()).toEqual(["Mail"]);
+    expect(events).toEqual([
+      {
+        kind: "eva_work_fired",
+        thingId: "mail",
+        name: "Mail",
+        text: "The mail check starts.",
+        file: null,
+        sessionId: "session-1",
+      },
+      {
+        kind: "eva_work_answered",
+        thingId: "mail",
+        name: "Mail",
+        sessionId: "session-1",
+        text: "Two new mails.",
+        failure: null,
+      },
+    ]);
+  });
+
+  test("a text or a file that is no text counts as none", async () => {
+    evaThing("Odd", "id: odd\ntext: 5\nfile: [a, b]", "");
+    await runner().tick();
+    expect(reports).toEqual([
+      { thingId: "odd", name: "Odd", failure: "Its file has no prompt, no text and no file to send." },
+    ]);
+  });
+});
+
+describe("the events of a run (#1417)", () => {
+  test("the fired event comes before the prompt, and a front end can wait for it", async () => {
+    evaThing("Mail", "id: mail");
+    const order: string[] = [];
+    const base = runnerOptions().chats;
+    const withOrder = runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          order.push("send");
+          return base.send(sessionId, prompt);
+        },
+      },
+    });
+    withOrder.subscribe(async (event) => {
+      await Promise.resolve();
+      order.push(event.kind);
+    });
+    await withOrder.tick();
+    expect(order).toEqual(["eva_work_fired", "send", "eva_work_answered"]);
+  });
+
+  test("a quiet run tells nobody, and a failed run always tells", async () => {
+    evaThing("Quiet", "id: quiet\nimportance: critical");
+    evaThing("Broken", "id: broken");
+    answers.set("Quiet", { text: "Nothing new.\n[[quiet]]" });
+    answers.set("Broken", { text: "Half an answer.", failure: "The engine stopped." });
+    await runner().tick();
+    expect(events.map((event) => [event.kind, event.thingId])).toEqual([
+      ["eva_work_fired", "quiet"],
+      ["eva_work_fired", "broken"],
+      ["eva_work_answered", "broken"],
+    ]);
+    expect(events.at(-1)).toMatchObject({ text: "Half an answer.", failure: "The engine stopped." });
+  });
+
+  test("a listener that throws stops no other, and no run", async () => {
+    evaThing("Mail", "id: mail");
+    const work = runner();
+    work.subscribe(() => {
+      throw new Error("Telegram is down.");
+    });
+    const heard: string[] = [];
+    work.subscribe((event) => {
+      heard.push(event.kind);
+    });
+    await work.tick();
+    expect(heard).toEqual(["eva_work_fired", "eva_work_answered"]);
+    expect(reports).toEqual([{ thingId: "mail", name: "Mail", failure: null }]);
+  });
+
+  test("a listener that unsubscribes hears no more", async () => {
+    evaThing("Mail", "id: mail");
+    const work = runner();
+    const heard: string[] = [];
+    const stop = work.subscribe((event) => {
+      heard.push(event.kind);
+    });
+    stop();
+    await work.tick();
+    expect(heard).toEqual([]);
+  });
+});
+
+describe("the completion of a run (#1417)", () => {
+  test("it is the moment the run started, so a long run does not move the next one", async () => {
+    evaThing("Hourly", "id: hourly\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 55\nwaitUnit: minute");
+    const started = now;
+    const base = runnerOptions().chats;
+    await runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          later(20);
+          return base.send(sessionId, prompt);
+        },
+      },
+    }).tick();
+    expect(
+      things()
+        .get("hourly")
+        .thing.completionDates.map((date) => date.microsecondsSinceEpoch / 1000),
+    ).toEqual([started.getTime()]);
+  });
+
+  test("it is written before the run, so Eva that stops during a run does not run it twice", async () => {
+    evaThing("Daily", "id: daily\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    const started = now;
+    const base = runnerOptions().chats;
+    const seen = await new Promise<number[]>((resolve) => {
+      void runner({
+        chats: {
+          ...base,
+          send: () => {
+            resolve(
+              things()
+                .get("daily")
+                .thing.completionDates.map((date) => date.microsecondsSinceEpoch / 1000),
+            );
+            // Eva stops here: the run never ends.
+            return new Promise<string | null>(() => undefined);
+          },
+        },
+      }).tick();
+    });
+    expect(seen).toEqual([started.getTime()]);
+    // Eva starts again: a fresh runner finds nothing to do.
+    later(10);
+    await runner().tick();
+    expect(ran()).toEqual(["Daily"]);
+  });
+
+  test("a failed run takes its completion back", async () => {
+    evaThing("Broken", "id: broken\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    answers.set("Broken", { failure: "The engine stopped." });
+    // A zone other than UTC: the file holds the completion in it.
+    const zoned = new ThingsService({
+      vaultPath: vault,
+      owner: "eva",
+      clock: { now: () => now },
+      timeZone: () => "Europe/Madrid",
+    });
+    await runner({ things: zoned }).tick();
+    expect(things().get("broken").thing.completionDates).toEqual([]);
+    expect(reports).toEqual([{ thingId: "broken", name: "Broken", failure: "The engine stopped." }]);
+  });
+
+  test("a failed run takes its completion back also when the time zone changes during the run", async () => {
+    evaThing("Broken", "id: broken\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    let zone = "UTC";
+    const zoned = new ThingsService({
+      vaultPath: vault,
+      owner: "eva",
+      clock: { now: () => now },
+      timeZone: () => zone,
+    });
+    const options = runnerOptions();
+    await new EvaWorkRunner({
+      ...options,
+      things: zoned,
+      chats: {
+        ...options.chats,
+        send: () => {
+          // The person picks another zone in Settings while the run goes on.
+          zone = "Europe/Madrid";
+          return Promise.resolve("The engine stopped.");
+        },
+      },
+    }).tick();
+    expect(things().get("broken").thing.completionDates).toEqual([]);
+    expect(reports).toEqual([{ thingId: "broken", name: "Broken", failure: "The engine stopped." }]);
+  });
+
+  test("a [[done]] run counts once in the completions", async () => {
+    evaThing("Watch", "id: watch\nrepetitions: 1\nrepetitionsUnit: day");
+    answers.set("Watch", { text: "The answer came.\n[[done]]" });
+    await runner().tick();
+    expect(things().get("watch").thing.completionDates).toHaveLength(1);
+  });
+
+  test("a failed run whose completion Eva cannot take back says so in its alert", async () => {
+    evaThing("Broken", "id: broken");
+    answers.set("Broken", { failure: "The engine stopped." });
+    const service = things();
+    await runner({
+      things: Object.assign(Object.create(service) as ThingsService, {
+        removeCompletion: () => {
+          throw new Error("The file is locked.");
+        },
+      }),
+    }).tick();
+    expect(reports).toEqual([
+      {
+        thingId: "broken",
+        name: "Broken",
+        failure:
+          "The engine stopped. Eva could not take back its completion, so it waits for its next time: The file is locked.",
+      },
+    ]);
+  });
+
+  test("a failed run that deleted its own Thing says only its failure", async () => {
+    evaThing("Gone", "id: gone");
+    answers.set("Gone", { failure: "The engine stopped." });
+    const base = runnerOptions().chats;
+    await runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          rmSync(join(vault, ".eva/Things/Gone.thing.md"), { force: true });
+          return base.send(sessionId, prompt);
+        },
+      },
+    }).tick();
+    expect(reports).toEqual([{ thingId: "gone", name: "Gone", failure: "The engine stopped." }]);
+  });
+
+  test("while a Thing runs, the runner says so", async () => {
+    evaThing("Mail", "id: mail");
+    const seen: boolean[] = [];
+    const base = runnerOptions().chats;
+    const work: EvaWorkRunner = runner({
+      chats: {
+        ...base,
+        createChat: (name, model) => {
+          seen.push(work.isRunningThing());
+          return base.createChat(name, model);
+        },
+      },
+    });
+    seen.push(work.isRunningThing());
+    await work.tick();
+    seen.push(work.isRunningThing());
+    expect(seen).toEqual([false, true, false]);
   });
 });

@@ -207,6 +207,11 @@ export class ThingsService {
     this.options = options;
   }
 
+  /** Whose Things these are: the person's, or Eva's own work. */
+  get owner(): ThingsOwner {
+    return this.options.owner;
+  }
+
   /** The folder of the owner's own files: the Needs, the session, and the Things with no project or case. */
   get ownFolder(): string {
     return ownerFolders[this.options.owner];
@@ -392,8 +397,13 @@ export class ThingsService {
 
   /** The value of one key of outside data in the header of the Thing, such as `calendar`, or undefined. */
   headerData(reference: string, key: string): unknown {
+    return this.header(reference)[key];
+  }
+
+  /** Every key of the header of the Thing, with one read of its file. */
+  header(reference: string): Readonly<Record<string, unknown>> {
     const entry = this.find(this.read(), reference);
-    return readHeader(this.readThingText(entry))[key];
+    return readHeader(this.readThingText(entry));
   }
 
   /**

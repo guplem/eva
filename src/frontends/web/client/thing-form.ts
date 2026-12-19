@@ -4,6 +4,7 @@
  */
 import type { ThingBlockReason, TimePeriod } from "../../../core/things/engine/models.ts";
 import type { ThingCard, ThingForm } from "../../../core/things/thing-requests.ts";
+import { modelAliases, modelTierName } from "../../../shared/engine-port.ts";
 
 export type ImportanceLevel = "negligible" | "desirable" | "mandatory" | "critical";
 
@@ -74,7 +75,17 @@ export interface ThingDraft {
   readonly weeklySchedule: readonly string[];
   readonly needs: readonly string[];
   readonly dependencies: readonly Dependency[];
+  /** The fields of Eva's work (#1417). Empty for the default model, or for no text or file. */
+  readonly model: string;
+  readonly text: string;
+  readonly file: string;
 }
+
+/** The model of a run of Eva's work: the default model of new chats, or one tier. */
+export const evaWorkModelChoices: readonly { readonly value: string; readonly label: string }[] = [
+  { value: "", label: "Default" },
+  ...modelAliases.map((model) => ({ value: model, label: modelTierName(model) })),
+];
 
 /** The wall-clock time of a date of the core, which comes in the person's zone with its offset. */
 const wallClock = (date: string | null): string => (date === null ? "" : date.slice(0, 16));
@@ -98,6 +109,9 @@ export function draftOf(thing: ThingCard): ThingDraft {
       thingId,
       completionCriteria: completionCriteria === "fullyFinished" ? "fullyFinished" : "temporallyFinished",
     })),
+    model: thing.evaWork?.model ?? "",
+    text: thing.evaWork?.text ?? "",
+    file: thing.evaWork?.file ?? "",
   };
 }
 
@@ -125,6 +139,10 @@ export function formOf(thing: ThingCard, draft: ThingDraft): ThingForm {
   if (!sameList(draft.weeklySchedule, before.weeklySchedule)) form["weeklySchedule"] = draft.weeklySchedule;
   if (!sameList(draft.needs, before.needs)) form["needs"] = draft.needs;
   if (!sameList(draft.dependencies, before.dependencies)) form["dependencies"] = draft.dependencies;
+  // Only a Thing of Eva has these fields: an empty one removes its key.
+  // Both sides are trimmed: a stored text with a trailing newline is no change.
+  for (const key of ["model", "text", "file"] as const)
+    if (draft[key].trim() !== before[key].trim()) form[key] = draft[key].trim() === "" ? null : draft[key].trim();
   return form;
 }
 

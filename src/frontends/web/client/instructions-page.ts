@@ -22,8 +22,8 @@ import clarifySkill from "../../../../templates/eva-core/skills/clarify/SKILL.md
 import evaHelpSkill from "../../../../templates/eva-core/skills/eva-help/SKILL.md" with { type: "text" };
 import evaIssueSkill from "../../../../templates/eva-core/skills/eva-issue/SKILL.md" with { type: "text" };
 import evaRulesSkill from "../../../../templates/eva-core/skills/eva-rules/SKILL.md" with { type: "text" };
+import evaWorkSkill from "../../../../templates/eva-core/skills/eva-work/SKILL.md" with { type: "text" };
 import mapsLinkSkill from "../../../../templates/eva-core/skills/maps-link/SKILL.md" with { type: "text" };
-import scheduleSkill from "../../../../templates/eva-core/skills/schedule/SKILL.md" with { type: "text" };
 import showPageSkill from "../../../../templates/eva-core/skills/show-page/SKILL.md" with { type: "text" };
 import thingsSkill from "../../../../templates/eva-core/skills/things/SKILL.md" with { type: "text" };
 import thingsMigrationSkill from "../../../../templates/eva-core/skills/things-migration/SKILL.md" with { type: "text" };
@@ -135,8 +135,8 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
   skillText("eva-help", evaHelpSkill),
   skillText("eva-issue", evaIssueSkill),
   skillText("eva-rules", evaRulesSkill),
+  skillText("eva-work", evaWorkSkill),
   skillText("maps-link", mapsLinkSkill),
-  skillText("schedule", scheduleSkill),
   skillText("show-page", showPageSkill),
   skillText("things", thingsSkill),
   skillText("things-migration", thingsMigrationSkill),

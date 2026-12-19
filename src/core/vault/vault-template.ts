@@ -127,7 +127,6 @@ export function vaultTemplateFiles(answers: VaultTemplateAnswers, now: Date = ne
     ...folderRules,
     // The newest version of the vault-upgrade CHANGELOG, so a new vault shows no upgrade (#773).
     ".eva/vault-structure.json": newVaultStructureFile(),
-    ".eva/schedules.json": JSON.stringify({ version: 1, schedules: [] }, null, 2) + "\n",
     ".eva/migrations.json":
       JSON.stringify({ applied: [{ id: appliedAtStart, at: now.toISOString(), version: evaVersion }] }, null, 2) + "\n",
     ".eva/.claude-plugin/plugin.json":

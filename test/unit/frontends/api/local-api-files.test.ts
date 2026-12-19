@@ -623,12 +623,7 @@ describe("web routes", () => {
     expect(await json(late)).toMatchObject({ code: "session_closed" });
   });
 
-  test("a saved schedule needs no setup card: the card route is gone (#855)", async () => {
-    await call("/api/schedules", {
-      method: "POST",
-      body: { id: "morning", name: "Morning", at: "07:30", text: "Hi." },
-    });
-    await eva.schedules?.tick();
+  test("the setup card route of the old schedules is gone (#855)", async () => {
     expect((await call("/api/schedule-cards")).status).toBe(404);
   });
 });

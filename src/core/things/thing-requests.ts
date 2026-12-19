@@ -4,6 +4,9 @@
  * same as the ones of `eva things`, so the web app and Eva share one set of rules.
  */
 import { EvaError, isEvaError } from "../../shared/errors.ts";
+import { modelAliases } from "../../shared/engine-port.ts";
+import { scratchFolderOf } from "../files/scratch-folders.ts";
+import { evaWorkFields, type EvaWorkFields } from "./eva-work-runner.ts";
 import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
 import { Dependency, Thing } from "./engine/thing.ts";
 import type { Need } from "./needs-file.ts";
@@ -19,6 +22,8 @@ import type { ThingChanges, ThingsOverview, ThingsService } from "./things-servi
 /** A Thing in a list or a view: its view, and the Needs of it that the session marks as not met now. */
 export interface ThingCard extends ThingView {
   readonly unmetNeeds: readonly string[];
+  /** The fields that only a Thing of Eva has (#1417), or null for a Thing of the person. */
+  readonly evaWork: EvaWorkFields | null;
 }
 
 export interface ThingListAnswer {
@@ -74,6 +79,11 @@ export interface ThingForm {
         readonly completionCriteria: FinishedStatus;
       }[]
     | undefined;
+  /** The fields of Eva's work (#1417): only a Thing of Eva takes them. Null, or an empty text, removes one. */
+  readonly model?: string | null | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly text?: string | null | undefined;
+  readonly file?: string | null | undefined;
 }
 
 /** The Things below [folder], from the vault root. A finished Thing shows only with [includeFinished]: it stays where it is, hidden by default. */
@@ -83,14 +93,17 @@ export function thingList(
 ): ThingListAnswer {
   const list = things.list({ folder: options.folder, includeFinished: options.includeFinished });
   const overview = things.overview();
-  return { things: list.things.map((entry) => cardOf(overview, entry.path)), broken: list.broken };
+  return {
+    things: list.things.map((entry) => cardOf(overview, entry.path, evaWorkOf(things, entry.path))),
+    broken: list.broken,
+  };
 }
 
 /** Everything that the view of the Thing of [reference] shows. */
 export function thingDetails(things: ThingsService, reference: string): ThingDetails {
   const { path } = things.get(reference);
   const overview = things.overview();
-  const thing = cardOf(overview, path);
+  const thing = cardOf(overview, path, evaWorkOf(things, path));
   const others = overview.entries
     .filter((entry) => entry.path !== path && entry.thing.deletionDate === null && entry.thing.id !== null)
     .map((entry) => ({
@@ -134,6 +147,14 @@ export function redactThingCard(thing: ThingCard, redact: (text: string) => stri
       ...dependency,
       name: redactText(dependency.name, redact),
     })),
+    evaWork:
+      thing.evaWork === null
+        ? null
+        : {
+            ...thing.evaWork,
+            text: redactText(thing.evaWork.text, redact),
+            file: redactText(thing.evaWork.file, redact),
+          },
   };
 }
 
@@ -146,13 +167,25 @@ const redactText = (text: string | null, redact: (text: string) => string): stri
  */
 const anyLength = duration({ days: 365 });
 
-/** The card of the Thing at [path], one of the entries of [overview], with the state of a page. */
-export function cardOf(overview: ThingsOverview, path: string): ThingCard {
+/** The fields of Eva's work of the Thing at [path], or null for a Thing of the person. */
+export function evaWorkOf(things: ThingsService, path: string): EvaWorkFields | null {
+  return things.owner === "eva" ? evaWorkFields(things.header(path)) : null;
+}
+
+/**
+ * The card of the Thing at [path], one of the entries of [overview], with the state of a page. [evaWork] holds the
+ * fields of a Thing of Eva.
+ */
+export function cardOf(overview: ThingsOverview, path: string, evaWork: EvaWorkFields | null = null): ThingCard {
   const entry = overview.entries.find((each) => each.path === path);
   if (entry === undefined) throw new EvaError("thing_not_found", `No Thing is at ${path}.`);
   const view = viewThing(overview, entry, anyLength);
   const unmet = overview.session.unmetNeeds.map((need) => need.trim().toLowerCase());
-  return { ...view, unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())) };
+  return {
+    ...view,
+    unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
+    evaWork,
+  };
 }
 
 /** A Thing with the defaults of the original, for the durations of a new Thing. */
@@ -254,8 +287,8 @@ export type ThingChange =
   | {
       readonly action: "create";
       readonly name: string;
-      /** The folder from the vault root, such as the folder of a project or a case. */
-      readonly folder: string;
+      /** The folder from the vault root, such as the folder of a project or a case. Default: the owner's folder. */
+      readonly folder?: string | undefined;
       readonly form: ThingForm;
     }
   | (ThingTarget & { readonly action: "edit" | "reject"; readonly form: ThingForm })
@@ -280,22 +313,29 @@ export function applyThingChange(
 ): ThingEntry {
   if (change.action === "create") {
     refuseNewSecret([change.name], change.form, redact);
-    return things.create({
+    const header = evaWorkChanges(things, change.form);
+    const created = things.create({
       name: change.name,
-      folder: change.folder,
+      ...(change.folder === undefined ? {} : { folder: change.folder }),
       fields: thingFormChanges(things, null, change.form),
     });
+    return writeEvaWork(things, created.path, header);
   }
   const { reference } = change;
   if (change.version !== undefined && thingVersion(things, reference) !== change.version)
     throw new EvaError("file_changed", "The Thing changed since you opened it. Load it again, then redo your change.");
   switch (change.action) {
-    case "edit":
-      refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+    case "edit": {
+      refuseHiddenSecret(things, reference, change.form, redact);
       refuseNewSecret([], change.form, redact);
-      return things.edit(reference, thingFormChanges(things, reference, change.form));
+      const header = evaWorkChanges(things, change.form);
+      const changes = thingFormChanges(things, reference, change.form);
+      // A change of only the fields of Eva's work is no change for the engine.
+      const edited = Object.keys(changes).length === 0 ? things.get(reference) : things.edit(reference, changes);
+      return writeEvaWork(things, edited.path, header);
+    }
     case "reject":
-      refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+      refuseHiddenSecret(things, reference, change.form, redact);
       refuseNewSecret([], change.form, redact);
       return things.reject(reference, thingFormChanges(things, reference, change.form));
     case "complete":
@@ -314,19 +354,35 @@ export function applyThingChange(
   }
 }
 
-function refuseHiddenSecret(thing: Thing, form: ThingForm, redact: (text: string) => string): void {
+function refuseHiddenSecret(
+  things: ThingsService,
+  reference: string,
+  form: ThingForm,
+  redact: (text: string) => string,
+): void {
+  const { thing, path } = things.get(reference);
+  const evaWork = evaWorkOf(things, path);
   const hides = (text: string | null): boolean => text !== null && redact(text) !== text;
   if (
     (form.name !== undefined && hides(thing.name)) ||
     (form.description !== undefined && hides(thing.description)) ||
-    (form.needs !== undefined && thing.needs.some(hides))
+    (form.needs !== undefined && thing.needs.some(hides)) ||
+    (form.text !== undefined && hides(evaWork?.text ?? null)) ||
+    (form.file !== undefined && hides(evaWork?.file ?? null))
   )
     throw invalid("Eva hid a secret in this text, so she does not change it from the page.");
 }
 
 /** The vault sync never commits a file with a secret, so the Thing would stop syncing with no word to the person. */
 function refuseNewSecret(texts: readonly string[], form: ThingForm, redact: (text: string) => string): void {
-  const all = [...texts, form.name ?? "", form.description ?? "", ...(form.needs ?? [])];
+  const all = [
+    ...texts,
+    form.name ?? "",
+    form.description ?? "",
+    ...(form.needs ?? []),
+    form.text ?? "",
+    form.file ?? "",
+  ];
   if (all.some((text) => redact(text) !== text))
     throw invalid("The text holds a secret, such as a token, so Eva does not save it.");
 }
@@ -336,6 +392,51 @@ function refuseNewSecret(texts: readonly string[], form: ThingForm, redact: (tex
  * calendar event that Eva writes after a save is no change of the person's Thing (#1414).
  */
 function thingVersion(things: ThingsService, reference: string): string {
-  const { thing } = things.get(reference);
-  return fileVersion(JSON.stringify({ ...thingToMap(thing), name: thing.name, description: thing.description }));
+  const { thing, path } = things.get(reference);
+  const evaWork = evaWorkOf(things, path);
+  return fileVersion(
+    JSON.stringify({
+      ...thingToMap(thing),
+      name: thing.name,
+      description: thing.description,
+      // The fields of Eva's work are part of a Thing of Eva.
+      ...(evaWork === null ? {} : { evaWork }),
+    }),
+  );
+}
+
+export type EvaWorkHeader = Record<string, string | boolean | null>;
+
+/** The header keys of Eva's work that [form] sets, with null to remove one. It checks them all before any write. */
+export function evaWorkChanges(things: ThingsService, form: ThingForm): EvaWorkHeader {
+  const named = (["model", "enabled", "text", "file"] as const).filter((key) => form[key] !== undefined);
+  if (named.length === 0) return {};
+  if (things.owner !== "eva") throw invalid(`Only a Thing of Eva's work has ${named.join(", ")}.`);
+  const header: EvaWorkHeader = {};
+  const text = (value: string | null | undefined): string | null =>
+    value === null || value === undefined || value.trim() === "" ? null : value.trim();
+  if (form.model !== undefined) {
+    const model = text(form.model);
+    if (model !== null && !modelAliases.some((alias) => alias === model))
+      throw invalid(`The model must be one of: ${modelAliases.join(", ")}.`);
+    header["model"] = model;
+  }
+  // On is the default, so the key leaves the file.
+  if (form.enabled !== undefined) header["enabled"] = form.enabled ? null : false;
+  if (form.text !== undefined) header["text"] = text(form.text);
+  if (form.file !== undefined) {
+    const file = text(form.file);
+    // A scratch folder empties each week, so the file would be gone by a later run.
+    const scratch = file === null ? null : scratchFolderOf(file);
+    if (scratch !== null) throw invalid(`The file is in ${scratch}/, which empties each week: pick a file outside it.`);
+    header["file"] = file;
+  }
+  return header;
+}
+
+/** Writes the header keys of Eva's work, and answers the Thing as it is now on the disk. */
+export function writeEvaWork(things: ThingsService, path: string, header: Readonly<EvaWorkHeader>): ThingEntry {
+  let entry = things.get(path);
+  for (const [key, value] of Object.entries(header)) entry = things.setHeaderData(entry.path, key, value);
+  return entry;
 }

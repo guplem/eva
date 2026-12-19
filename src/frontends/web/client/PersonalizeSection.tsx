@@ -453,7 +453,7 @@ function PreferencesForm({ context }: { readonly context: SettingsContext }): Re
 
   return (
     <>
-      <Card item="time-zone" title="Time zone" description="Schedules and dates use it.">
+      <Card item="time-zone" title="Time zone" description="Eva's work and dates use it.">
         <SelectField
           label="Time zone"
           value={timeZone}

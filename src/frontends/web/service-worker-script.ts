@@ -63,7 +63,7 @@ async function remember(seq) {
 
 /** The page that fixes the problem of an alert, as the problem notices of the app pick it. */
 function pageOf(key) {
-  if (key.startsWith("schedule:")) return "/#/schedules";
+  if (key.startsWith("eva_work:")) return "/#/eva-work/" + encodeURIComponent(key.slice("eva_work:".length));
   // The question about an edited calendar event has its two answers in the notification center.
   if (key.startsWith("thing_calendar:")) return "/#/notifications";
   if (key === "template_alignment") return "/#/settings/vault/template-alignment";

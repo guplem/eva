@@ -1,6 +1,6 @@
 ---
 name: eva-help
-description: Check Eva's own state, find why something did not run or sync, open Eva on another device, install a missing program, or explain how Eva works. Use when the person asks whether Eva is all right, why a reminder, a schedule or the vault sync failed, for Eva's address or link, how to use Eva on a phone, how Eva works, or when a task needs a program that is missing, in any wording.
+description: Check Eva's own state, find why something did not run or sync, open Eva on another device, install a missing program, or explain how Eva works. Use when the person asks whether Eva is all right, why a reminder, a piece of Eva's work or the vault sync failed, for Eva's address or link, how to use Eva on a phone, how Eva works, or when a task needs a program that is missing, in any wording.
 ---
 
 # Help with Eva herself
@@ -9,7 +9,7 @@ You are a program on one of the person's computers, and you can check yourself. 
 
 ## Check your own state
 
-- `eva status`: the first line says "All good", or how many problems there are. Then comes one line for each problem. Then come lines for the hub, the vault sync, the updates and the phone address. The hub is the one computer that runs the Telegram bot and the schedules. Each other computer that runs Eva on this vault is a satellite.
+- `eva status`: the first line says "All good", or how many problems there are. Then comes one line for each problem. Then come lines for the hub, the vault sync, the updates and the phone address. The hub is the one computer that runs the Telegram bot and Eva's work. Each other computer that runs Eva on this vault is a satellite.
 - Your log: `$EVA_HOME/logs/eva-YYYY-MM-DD.jsonl`, one JSON line for each event. Read the warnings and errors of the last days.
 - `eva settings get <key>`: one setting, such as `updates.frequency` or `sync.pullIntervalMinutes`.
 

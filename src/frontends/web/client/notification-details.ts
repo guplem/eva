@@ -10,10 +10,7 @@ export interface NotificationTopic {
   readonly meaning: string;
 }
 
-const scheduleWords =
-  "A schedule is a task that Eva runs by herself at set times, from .eva/schedules.json in your vault.";
-
-/** By the part of the key before the first colon: the part after it names one schedule, engine or store. */
+/** By the part of the key before the first colon: the part after it names one Thing, engine or store. */
 const topics: Readonly<Record<string, NotificationTopic>> = {
   vault_sync: {
     title: "Vault sync",
@@ -47,9 +44,10 @@ const topics: Readonly<Record<string, NotificationTopic>> = {
     title: "Restart needed",
     meaning: "Eva found a newly installed AI engine program. Chats use it only after Eva restarts.",
   },
-  schedule: {
-    title: "Schedule run",
-    meaning: `${scheduleWords} This entry says that a run failed, or that the runs work again.`,
+  eva_work: {
+    title: "Eva's work",
+    meaning:
+      "Eva's work is the Things that Eva does by herself at set times, from .eva/Things/ in your vault. This entry says that a run failed, or that the runs work again.",
   },
   template_alignment: {
     title: "Vault template",
@@ -74,7 +72,7 @@ const topics: Readonly<Record<string, NotificationTopic>> = {
   vault_ahead: {
     title: "Vault from a newer Eva",
     meaning:
-      "A newer Eva changed the format of your vault, or Eva cannot read the vault's record of these changes, .eva/migrations.json. Until you update Eva or repair the file, Eva does not change the vault's settings, schedules or hub. Chats and the vault sync go on.",
+      "A newer Eva changed the format of your vault, or Eva cannot read the vault's record of these changes, .eva/migrations.json. Until you update Eva or repair the file, Eva does not change the vault's settings, Eva's work or hub. Chats and the vault sync go on.",
   },
   last_location: {
     title: "Your location",

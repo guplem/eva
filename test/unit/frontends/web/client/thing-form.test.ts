@@ -5,6 +5,7 @@ import {
   draftOf,
   durationChoiceOf,
   durationChoices,
+  evaWorkModelChoices,
   formOf,
   isThingFile,
   stateOf,
@@ -41,6 +42,7 @@ const card: ThingCard = {
   lastRejection: null,
   nextExecutionDate: null,
   unmetNeeds: [],
+  evaWork: null,
 };
 
 describe("the form of a Thing", () => {
@@ -71,6 +73,45 @@ describe("the form of a Thing", () => {
 
   test("a text that is no whole number goes to the core, which gives the reason", () => {
     expect(formOf(card, { ...draftOf(card), wait: "soon" })).toEqual({ wait: Number.NaN });
+  });
+});
+
+describe("the fields of Eva's work (#1417)", () => {
+  const evaThing: ThingCard = {
+    ...card,
+    path: ".eva/Things/Morning.thing.md",
+    evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null },
+  };
+
+  test("a stored text with a trailing newline is no change", () => {
+    const stored = { ...evaThing, evaWork: { model: "haiku", enabled: true, text: "Drink water.\n", file: null } };
+    expect(formOf(stored, draftOf(stored))).toEqual({});
+    expect(formOf(stored, { ...draftOf(stored), text: "Drink water.\n" })).toEqual({});
+  });
+
+  test("a Thing of the person has empty fields, and asks for no change of them", () => {
+    expect(draftOf(card)).toMatchObject({ model: "", text: "", file: "" });
+    expect(formOf(card, draftOf(card))).toEqual({});
+  });
+
+  test("shows the model, the fixed message and the file of a Thing of Eva", () => {
+    expect(draftOf(evaThing)).toMatchObject({ model: "haiku", text: "Drink water.", file: "" });
+    expect(formOf(evaThing, draftOf(evaThing))).toEqual({});
+  });
+
+  test("asks for each field that changed, and an empty field removes its key", () => {
+    const draft = { ...draftOf(evaThing), model: "", text: "  ", file: " Notes/Plan.md " };
+    expect(formOf(evaThing, draft)).toEqual({ model: null, text: null, file: "Notes/Plan.md" });
+    expect(formOf(evaThing, { ...draftOf(evaThing), model: "opus" })).toEqual({ model: "opus" });
+  });
+
+  test("offers the default model first, then each tier by its name", () => {
+    expect(evaWorkModelChoices).toEqual([
+      { value: "", label: "Default" },
+      { value: "opus", label: "Smart" },
+      { value: "sonnet", label: "Balanced" },
+      { value: "haiku", label: "Fast" },
+    ]);
   });
 });
 

@@ -43,6 +43,8 @@ import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catal
 import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/things/thing-requests.ts";
 import type { SessionCard, SessionChange } from "../../../core/things/session-requests.ts";
 import type { ThingsChangedEvent } from "../../../core/things/things-changed.ts";
+import type { ThingsOwner } from "../../../core/things/thing-scan.ts";
+import type { ThingPlace } from "./thing-place.ts";
 import type { LifeKind } from "../../../shared/life-kinds.ts";
 import type {
   BranchResult,
@@ -57,7 +59,6 @@ import type { AssistantRulesFile, AssistantRulesView, RestoredRules } from "../.
 import type { TemplatePart } from "../../../core/vault/template-alignment.ts";
 import type { ComposerMenuItems, SavedPrompt, TextAction } from "../../../core/composer-menu/composer-menu.ts";
 import type { SetupItem, SetupReport, SetupSection } from "../../../core/projects/repository-setup.ts";
-import type { ScheduleList, ScheduleView } from "../../../core/schedules/scheduler.ts";
 import type { PendingApproval, TaskSnapshot, TurnSnapshot } from "../../../core/sessions/session-manager.ts";
 import type { SessionRecord } from "../../../core/sessions/session-store.ts";
 import type { UnsentTextAnswer, UnsentTextEvent, UnsentTexts } from "../../../core/sessions/unsent-texts.ts";
@@ -160,8 +161,6 @@ export type {
   ProjectFile,
   PublicSettings,
   RemoteAccess,
-  ScheduleList,
-  ScheduleView,
   EvaSetupState,
   GitHubRepository,
   ProgressStep,
@@ -234,6 +233,11 @@ async function openEncryptedFile(path: string): Promise<OpenedEncryptedFile> {
     return { kind: "text", text, version };
   }
   return { kind: "binary", name: path.split("/").pop() ?? "file", blob: await response.blob() };
+}
+
+/** The owner part of the address of a Thing. The person's Things send none, so an older Eva still reads it. */
+function ownerQuery(owner: ThingsOwner): string {
+  return owner === "eva" ? "&owner=eva" : "";
 }
 
 /** The address of one repository of a clone: each one has its own pull and push. */
@@ -673,12 +677,19 @@ export const api = {
     request("POST", "/api/vault/conflicts", { path, choice }),
   computers: (): Promise<ComputerSummary[]> => request("GET", "/api/computers"),
   becomeHub: (): Promise<EvaStatus> => request("POST", "/api/hub", {}),
-  /** The Things below a project or a case folder (#1412). A finished Thing shows only with `finished`. */
-  things: (folder: string, finished: boolean): Promise<ThingListAnswer> =>
-    request("GET", `/api/things?folder=${encodeURIComponent(folder)}${finished ? "&finished=true" : ""}`),
-  thing: (reference: string): Promise<ThingDetails> =>
-    request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}`),
-  changeThing: (change: ThingChange): Promise<ThingDetails> => request("POST", "/api/things/change", change),
+  /**
+   * The Things below a project or a case folder (#1412), or Eva's work with no folder (#1417). A finished Thing shows
+   * only with `finished`.
+   */
+  things: (place: ThingPlace, finished: boolean): Promise<ThingListAnswer> =>
+    request(
+      "GET",
+      `/api/things?${"folder" in place ? `folder=${encodeURIComponent(place.folder)}` : "owner=eva"}${finished ? "&finished=true" : ""}`,
+    ),
+  thing: (reference: string, owner: ThingsOwner = "person"): Promise<ThingDetails> =>
+    request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}${ownerQuery(owner)}`),
+  changeThing: (change: ThingChange, owner: ThingsOwner = "person"): Promise<ThingDetails> =>
+    request("POST", "/api/things/change", owner === "eva" ? { ...change, owner } : change),
   thingSession: (): Promise<SessionCard> => request("GET", "/api/things/session"),
   changeThingSession: (change: SessionChange): Promise<SessionCard> => request("POST", "/api/things/session", change),
   /** Answers the question about a calendar event that someone edited (#1414), with the new status. */
@@ -726,15 +737,6 @@ export const api = {
   /** Waits until the person allows the access on GitHub, and Eva saves the token. */
   finishGitHubLogin: (): Promise<{ restartNeeded: boolean }> => request("POST", "/api/github/login/finish", {}),
   check: (name: string): Promise<CheckResult> => request("POST", `/api/checks/${name}`, {}),
-  schedules: (): Promise<ScheduleList> => request("GET", "/api/schedules"),
-  saveSchedule: (entry: Record<string, unknown>): Promise<ScheduleView["schedule"]> =>
-    request("POST", "/api/schedules", entry),
-  editSchedule: (scheduleId: string, fields: Record<string, unknown>): Promise<ScheduleView["schedule"]> =>
-    request("PATCH", `/api/schedules/${encodeURIComponent(scheduleId)}`, { fields }),
-  setScheduleEnabled: (scheduleId: string, enabled: boolean): Promise<void> =>
-    request("PATCH", `/api/schedules/${encodeURIComponent(scheduleId)}`, { enabled }),
-  removeSchedule: (scheduleId: string): Promise<void> =>
-    request("DELETE", `/api/schedules/${encodeURIComponent(scheduleId)}`),
   /** The widgets of the settings list (#691). Fast: it reads no network. */
   widgets: (): Promise<WidgetItem[]> => request("GET", "/api/widgets", undefined, { limit: quickRead }),
   /** Reads each manifest again, so the list shows each problem. Slow: it reads GitHub. */

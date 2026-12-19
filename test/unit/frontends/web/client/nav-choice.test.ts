@@ -45,7 +45,7 @@ describe("the default choice", () => {
       "files",
       "projects",
       "cases",
-      "schedules",
+      "eva-work",
       "people",
       "inventory",
       "pets",
@@ -104,6 +104,15 @@ describe("readNavChoice", () => {
     expect(readNavChoice()).toEqual({ computer: ["inventory", "settings"], phone: ["chats", "inventory"] });
   });
 
+  test("reads the old Schedules entry as Eva's work (#1417)", () => {
+    useStorage(
+      new FakeStorage({
+        [navChoiceKey]: JSON.stringify({ computer: ["schedules", "eva-work"], phone: ["schedules", "chats"] }),
+      }),
+    );
+    expect(readNavChoice()).toEqual({ computer: ["eva-work", "settings"], phone: ["eva-work", "chats"] });
+  });
+
   test("keeps the default of one form when only the other is bad", () => {
     useStorage(new FakeStorage({ [navChoiceKey]: JSON.stringify({ computer: ["chats"], phone: "files" }) }));
     expect(readNavChoice()).toEqual({ computer: ["chats", "settings"], phone: defaultNavChoice.phone });
@@ -127,7 +136,7 @@ describe("toggled", () => {
       "chats",
       "files",
       "projects",
-      "schedules",
+      "eva-work",
       "people",
       "inventory",
       "pets",
@@ -206,7 +215,7 @@ describe("rowOrder", () => {
       "chats",
       "files",
       "projects",
-      "schedules",
+      "eva-work",
       "people",
       "inventory",
       "pets",
@@ -353,13 +362,13 @@ describe("menuDestinations (#1037)", () => {
   test("the menu of the home page lists every page, also the pages that the tab bar hides", () => {
     const ids = menuDestinations(defaultNavChoice).map((destination) => destination.id);
     expect([...ids].sort()).toEqual(destinations.map((destination) => destination.id).sort());
-    expect(ids).toContain("schedules");
+    expect(ids).toContain("eva-work");
   });
 
   test("the tabs come first, in the person's order, then the other pages", () => {
-    const choice = { ...defaultNavChoice, phone: ["schedules", "chats"] as const };
+    const choice = { ...defaultNavChoice, phone: ["eva-work", "chats"] as const };
     const ids = menuDestinations(choice).map((destination) => destination.id);
-    expect(ids.slice(0, 2)).toEqual(["schedules", "chats"]);
+    expect(ids.slice(0, 2)).toEqual(["eva-work", "chats"]);
     expect(ids).toHaveLength(destinations.length);
   });
 });

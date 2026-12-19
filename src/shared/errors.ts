@@ -14,7 +14,6 @@ export type EvaErrorCode =
   | "session_closed"
   /** Eva has no snapshot of the files that a fork or a retry asked for. */
   | "snapshot_missing"
-  | "schedule_invalid"
   | "update_failed"
   | "device_login_unavailable"
   | "rate_limited"

@@ -1,5 +1,5 @@
 /**
- * Eva's notifications on this device (#369, #360): her answers, the schedules, the approvals that
+ * Eva's notifications on this device (#369, #360): her answers, her own work, the approvals that
  * wait and her alerts, also with the app closed. Each device turns them on for itself, and picks
  * its own kinds.
  */
@@ -189,7 +189,7 @@ const supportWords: Readonly<Record<Exclude<PushSupport, "ready">, string>> = {
 /** The kinds in the order that the card lists them. Only the hub sends the alerts. */
 const kindWords: readonly { readonly kind: NotificationKind; readonly label: string; readonly hubOnly: boolean }[] = [
   { kind: "replies", label: "Eva answers, also at the end of a long task", hubOnly: false },
-  { kind: "schedules", label: "A schedule finishes", hubOnly: false },
+  { kind: "schedules", label: "Eva's work finishes", hubOnly: false },
   { kind: "approvals", label: "Eva waits for your approval", hubOnly: false },
   { kind: "alerts", label: "Problems and their fixes", hubOnly: true },
 ];
@@ -274,7 +274,7 @@ export function PushCard({ context }: { readonly context: SettingsContext }): Re
     <Card
       item="notifications"
       title="Notifications on this device"
-      description={`Eva tells this device when she answers, when a schedule finishes${isHub ? ", when she waits for your approval and when something breaks" : " and when she waits for your approval"}. This works also when the app is closed. While this page is in view, she sends none.`}
+      description={`Eva tells this device when she answers, when a run of her work finishes${isHub ? ", when she waits for your approval and when something breaks" : " and when she waits for your approval"}. This works also when the app is closed. While this page is in view, she sends none.`}
     >
       {support !== "ready" ? (
         <div className="field-hint">{supportWords[support]}</div>

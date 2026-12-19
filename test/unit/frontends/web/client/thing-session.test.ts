@@ -45,6 +45,7 @@ const thing: ThingCard = {
   lastRejection: null,
   nextExecutionDate: null,
   unmetNeeds: [],
+  evaWork: null,
 };
 
 const card: SessionCard = {

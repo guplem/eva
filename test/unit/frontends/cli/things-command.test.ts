@@ -352,6 +352,62 @@ describe("eva things (#1411)", () => {
   });
 });
 
+describe("eva things --eva (#1417)", () => {
+  interface EvaThingJson extends ThingJson {
+    readonly evaWork: { model: string | null; enabled: boolean; text: string | null; file: string | null } | null;
+  }
+
+  test("adds, lists, edits and clears a Thing of Eva in .eva/Things, with the fields of Eva's work", async () => {
+    const added = (await json(
+      "add",
+      "--eva",
+      "--name",
+      "Mail",
+      "--description",
+      "Check the mail.",
+      "--model",
+      "haiku",
+      "--text",
+      "Hi.",
+      "--file",
+      "Notes/a.md",
+      "--enabled",
+      "false",
+    )) as { thing: EvaThingJson };
+    expect(added.thing.path).toBe(".eva/Things/Mail.thing.md");
+    expect(added.thing.evaWork).toEqual({ model: "haiku", enabled: false, text: "Hi.", file: "Notes/a.md" });
+    expect(read(".eva/Things/Mail.thing.md")).toContain("enabled: false");
+
+    const listed = (await json("list", "--eva")) as { things: EvaThingJson[] };
+    expect(listed.things.map((thing) => thing.name)).toEqual(["Mail"]);
+    // The person's list never shows Eva's work.
+    expect(((await json("list")) as { things: unknown[] }).things).toEqual([]);
+
+    const edited = (await json("edit", added.thing.id, "--eva", "--enabled", "true", "--clear", "model,text")) as {
+      thing: EvaThingJson;
+    };
+    expect(edited.thing.evaWork).toEqual({ model: null, enabled: true, text: null, file: "Notes/a.md" });
+    const shown = (await json("--eva", "show", ".eva/Things/Mail.thing.md")) as { thing: EvaThingJson };
+    expect(shown.thing.evaWork?.file).toBe("Notes/a.md");
+  });
+
+  test("the fields of Eva's work need --eva, and a bad value changes nothing", async () => {
+    const person = await things("add", "--name", "Paint", "--model", "haiku");
+    expect(person.code).toBe(exitCodes.badConfig);
+    expect(person.errors).toContain("--eva");
+    expect(readdirSync(vault)).toEqual([]);
+    expect((await things("add", "--eva", "--name", "Mail", "--enabled", "maybe")).errors).toContain("--enabled");
+    expect((await things("add", "--eva", "--name", "Mail", "--model", "bigger")).errors).toContain("model");
+    expect((await things("edit", "x", "--clear", "model")).errors).toContain("--eva");
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("a Thing of the person is not one of Eva's", async () => {
+    await things("add", "--name", "Paint");
+    expect((await things("show", "Life/Things/Paint.thing.md", "--eva")).code).toBe(exitCodes.crash);
+  });
+});
+
 describe("eva things import (#1416)", () => {
   const outside = (id: string, groupId: string, groupName: string, name: string): Record<string, unknown> => ({
     id,

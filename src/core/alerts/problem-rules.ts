@@ -261,14 +261,6 @@ export function engineRestartProblem(engine: EngineName, state: EngineProgramSta
   };
 }
 
-export function scheduleFiringProblem(name: string, reason: string): AlertProblem {
-  return {
-    level: "error",
-    message: `The schedule ${name} failed to fire: ${withoutFinalPeriod(reason)}. Check .eva/schedules.json, or send /logs to see more.`,
-    resolvedMessage: `The schedule ${name} fires again.`,
-  };
-}
-
 /** A Thing of Eva failed to run (#1415). It is not completed, and the next round runs it again. */
 export function evaWorkProblem(name: string, reason: string): AlertProblem {
   return {
@@ -289,7 +281,7 @@ export function vaultAheadProblem(ahead: VaultAhead | null, machine: string, ver
     : `Eva on ${machine} cannot read .eva/migrations.json in the vault. Ask the Assistant to repair it, or update Eva on ${machine}.`;
   return {
     level: "warn",
-    message: `${problem} Until then, Eva on ${machine} does not change the vault's settings, schedules or hub. Chats and the vault sync go on.`,
+    message: `${problem} Until then, Eva on ${machine} does not change the vault's settings, Eva's work or hub. Chats and the vault sync go on.`,
     resolvedMessage: `${machine} runs an Eva that knows the vault's format again.`,
   };
 }

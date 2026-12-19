@@ -1,5 +1,5 @@
 /**
- * The "New project" form, in the sheet of the "Add schedule" form. Eva creates the folder and
+ * The "New project" form, in a sheet. Eva creates the folder and
  * its `AGENTS.md`, and a GitHub repository of a type and a Drive folder when the person asks.
  */
 import { useEffect, useState, type ReactElement } from "react";
@@ -133,18 +133,18 @@ export function NewProjectDialog({ onClose, onCreated }: NewProjectDialogProps):
 
   return (
     // A tap beside the sheet does not close it, so a slip never loses a half-written form.
-    <div ref={exitFade} className={dialogBackdropClass("schedule-backdrop")}>
-      <div className="schedule-sheet" role="dialog" aria-modal="true" aria-label="New project">
+    <div ref={exitFade} className={dialogBackdropClass("sheet-backdrop")}>
+      <div className="sheet-box" role="dialog" aria-modal="true" aria-label="New project">
         <h2>New project</h2>
         {created !== null ? (
           <>
             <p>The project exists, but one step failed. You can do that step by hand later.</p>
             {stepProblems(created).map((problem) => (
-              <div key={problem} role="status" className="schedule-form-error">
+              <div key={problem} role="status" className="sheet-form-error">
                 {problem}
               </div>
             ))}
-            <div className="schedule-sheet-actions">
+            <div className="sheet-actions">
               <button
                 type="button"
                 className="primary"
@@ -156,7 +156,7 @@ export function NewProjectDialog({ onClose, onCreated }: NewProjectDialogProps):
           </>
         ) : (
           <form
-            className="schedule-form"
+            className="sheet-form"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
@@ -271,11 +271,11 @@ export function NewProjectDialog({ onClose, onCreated }: NewProjectDialogProps):
               </>
             )}
             {error !== null && (
-              <div role="status" className="schedule-form-error">
+              <div role="status" className="sheet-form-error">
                 {error}
               </div>
             )}
-            <div className="schedule-sheet-actions">
+            <div className="sheet-actions">
               <button type="submit" className="primary" disabled={busy || name.trim() === ""} aria-busy={busy}>
                 {busy && <ButtonSpinner />}
                 {busy ? "Creating…" : "Create project"}

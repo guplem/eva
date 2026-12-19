@@ -15,15 +15,12 @@ useTelegramTestbed();
 test("a double tap on Remove edits the list once and sends no second question", async () => {
   sandbox.write(
     vaultPath(),
-    ".eva/schedules.json",
-    JSON.stringify({
-      version: 1,
-      schedules: [{ id: "morning", name: "Morning", at: "10:45", prompt: "Plan my day." }],
-    }),
+    ".eva/Things/morning.thing.md",
+    "---\nid: morning\nname: Morning\nmodel: haiku\n---\n\nPlan my day.\n",
   );
   const bot = createBot();
-  telegram.sendText(owner, "/schedules");
-  await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Morning (morning)")));
+  telegram.sendText(owner, "/evawork");
+  await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Morning,")));
   telegram.pressButton(owner, "s:morning");
   telegram.pressButton(owner, "s:morning");
   await settle(bot, () => telegram.callsTo("editMessageText").length === 2);

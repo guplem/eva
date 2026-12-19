@@ -95,11 +95,11 @@ const alert = (seq: number, key: string, level = "warn"): Record<string, unknown
 
 describe("the service worker", () => {
   test("shows each new alert once, also when two come close together", async () => {
-    let list = [alert(2, "vault_sync"), alert(1, "schedule:lunch", "error")];
+    let list = [alert(2, "vault_sync"), alert(1, "eva_work:lunch walk", "error")];
     const sw = worker(() => list);
     await sw.push();
     expect(sw.shown.map((each) => [each.title, each.body, each.data.url])).toEqual([
-      ["Eva: problem", "Alert 1", "/#/schedules"],
+      ["Eva: problem", "Alert 1", "/#/eva-work/lunch%20walk"],
       ["Eva: problem", "Alert 2", "/#/settings"],
     ]);
     // The second push of the pair finds nothing new, so it only shows the newest again, silent.
@@ -157,8 +157,8 @@ describe("the service worker", () => {
 
   test("a tap opens the page that fixes the problem", async () => {
     const sw = worker(() => []);
-    await sw.click("/#/schedules");
-    expect(sw.opened).toEqual(["/#/schedules"]);
+    await sw.click("/#/eva-work/lunch");
+    expect(sw.opened).toEqual(["/#/eva-work/lunch"]);
   });
 });
 

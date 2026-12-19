@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { Icon } from "./icons.tsx";
 
 /**
- * The prompt of a scheduled run. The person wrote it once, in the schedule, and rarely needs it
+ * The prompt of a run of Eva's work. The person wrote it once, in the Thing, and rarely needs it
  * again, so it starts folded, apart from the person's messages (#1274).
  */
 export function ScheduledPrompt({
@@ -17,7 +17,7 @@ export function ScheduledPrompt({
       <details className="message scheduled-prompt">
         <summary>
           <Icon name="clock" />
-          <span className="scheduled-prompt-label">Scheduled prompt</span>
+          <span className="scheduled-prompt-label">Prompt of Eva's work</span>
           {/* A screen reader reads the name only, and the whole prompt once it opens. */}
           <span className="scheduled-prompt-preview" aria-hidden="true">
             {prompt}

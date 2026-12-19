@@ -19,12 +19,12 @@ Eva is one program that runs on a computer of yours. She does not think by herse
                                  └──────────────────────────────────────────┘
 ```
 
-| Part          | What it does                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------- |
-| **Core**      | Holds the chats, the projects, the settings, the vault sync, the schedules, the alerts and the updates. |
-| **Engine**    | Runs one harness. Eva has two engines: Claude Code and pi. The core never knows which harness answers.  |
-| **Front end** | Shows the chats to you: Telegram, the web page and the terminal. Each front end shows the same chats.   |
-| **Vault**     | Your notes, in a git repository. Eva pulls it before a turn, and saves and pushes it after the turn.    |
+| Part          | What it does                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| **Core**      | Holds the chats, the projects, the settings, the vault sync, Eva's work, the alerts and the updates.   |
+| **Engine**    | Runs one harness. Eva has two engines: Claude Code and pi. The core never knows which harness answers. |
+| **Front end** | Shows the chats to you: Telegram, the web page and the terminal. Each front end shows the same chats.  |
+| **Vault**     | Your notes, in a git repository. Eva pulls it before a turn, and saves and pushes it after the turn.   |
 
 ## One Eva on a computer
 
@@ -32,14 +32,14 @@ Eva is one program that runs on a computer of yours. She does not think by herse
 
 **The instance folder.** Each instance keeps her files in her own folder: `eva-<name>` in `~/.config` (or in `XDG_CONFIG_HOME`) on Linux, or in `%APPDATA%` on Windows. The folder holds, among other files:
 
-| File or folder | What it holds                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `config.json`  | The settings of this computer, and every security setting. See [Settings](reference.md#settings).               |
-| `secrets.json` | The tokens. They never go in the vault.                                                                         |
-| `state/`       | The list of chats, the steps of each turn, the schedules state, the notification history and other state files. |
-| `engines/`     | The config folder of each harness, so each instance has her own logins.                                         |
-| `widgets/`     | A read-only copy of each widget.                                                                                |
-| `logs/`        | The log files.                                                                                                  |
+| File or folder | What it holds                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `config.json`  | The settings of this computer, and every security setting. See [Settings](reference.md#settings). |
+| `secrets.json` | The tokens. They never go in the vault.                                                           |
+| `state/`       | The list of chats, the steps of each turn, the notification history and other state files.        |
+| `engines/`     | The config folder of each harness, so each instance has her own logins.                           |
+| `widgets/`     | A read-only copy of each widget.                                                                  |
+| `logs/`        | The log files.                                                                                    |
 
 Eva writes each state file atomically: she writes a new file, then renames it. She reads each file tolerantly: a broken file gives an empty value, never a crash.
 
@@ -54,7 +54,7 @@ Eva is written in TypeScript and runs on Bun. A release is one executable file. 
 | Folder           | What it holds                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- |
 | `src/shared/`    | Types, the events, the errors, and the seams. A seam is an interface that a test replaces.      |
-| `src/core/`      | Eva's decisions: chats, modes, projects, vault, settings, alerts, schedules, widgets, updates.  |
+| `src/core/`      | Eva's decisions: chats, modes, projects, vault, settings, alerts, widgets, updates.             |
 | `src/engines/`   | One adapter for each harness: `claude-code/` and `pi/`.                                         |
 | `src/frontends/` | The terminal (`cli/`), Telegram (`telegram/`), the local API (`api/`) and the web app (`web/`). |
 
@@ -142,12 +142,12 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 
 **A classic Telegram answer** goes as HTML, in parts. Telegram counts its limit of 4,096 characters after it reads the HTML, so Eva splits the answer after she converts it. A long table or code block goes in parts too, and each part of a table repeats its header. Only the last part of an answer makes a sound. When Telegram refuses a part, Eva sends it again as plain text. She sends a message again after a short outage of Telegram (a 5xx answer), and a file again when Telegram asks her to wait (a 429 answer). When Telegram says that a topic is gone, Eva moves its chat to the main chat and sends the message there.
 
-**The other Telegram texts** of the bot, such as command replies and the page line, go as classic messages with no link preview. A tailnet address has no preview, and Telegram's servers must not fetch it. The usage limit line holds its reset time in a `<tg-time>` tag, so the app shows it in the phone's time zone. An older app shows the text inside the tag. The `/schedules` list keeps plain times in the vault's time zone: that list is plain text, and its edits too.
+**The other Telegram texts** of the bot, such as command replies and the page line, go as classic messages with no link preview. A tailnet address has no preview, and Telegram's servers must not fetch it. The usage limit line holds its reset time in a `<tg-time>` tag, so the app shows it in the phone's time zone. An older app shows the text inside the tag. The `/evawork` list keeps plain times in the vault's time zone: that list is plain text, and its edits too.
 
 **The live preview in Telegram** uses `sendMessageDraft` (`src/frontends/telegram/telegram-drafts.ts`). Telegram shows a draft for about 30 seconds, and removes it when the bot sends a message. So the draft is only a preview: the finished blocks still go as messages, rich or classic as the sender picks, in the chat's order.
 
 - The bot reads the `text_delta` pieces of a turn. Each chat gets one draft call per second at most. Its topics take turns. A draft with no change goes again at the typing interval, so it never expires. An empty draft shows "Thinking…" at the start of a turn and during a tool call. After a sent block, no draft comes until the next piece or tool call. No API call removes a draft, so a "Thinking…" at a quiet end of the turn would stay for up to 30 seconds.
-- The draft is the HTML of the existing converter. It escapes all text and adds only tags that it closes, so a half-written code fence or table is still valid. A text longer than 4,096 characters shows its end. A marker line that is still being written stays out. A scheduled run shows "typing" and no draft, because it can end quiet, with no message that removes the draft.
+- The draft is the HTML of the existing converter. It escapes all text and adds only tags that it closes, so a half-written code fence or table is still valid. A text longer than 4,096 characters shows its end. A marker line that is still being written stays out. A run of Eva's work shows "typing" and no draft, because it can end quiet, with no message that removes the draft.
 - A draft call never waits in the order of the messages, and nothing waits for it. Only the answer at the turn end, and a request card, wait for a draft call that still runs, for 1.5 seconds at most. So a late draft never shows over them.
 - The draft has `can_stop` true and `keep_on_stop` false: a tap on **Stop** removes the preview. Telegram then sends a `stopped_message_generation` update. The bot reads only the paired chat and only a draft id of a running turn. The draft id names the turn, so the tap stops exactly that turn, as `/stop` does, whatever thread id the update holds.
 - The preview needs a private chat (a positive chat id). In a group, with `telegram.classicMessages`, or after Telegram refuses a draft, the chat shows "typing". A refusal that says the chat cannot have drafts turns the preview off for that chat until the bot starts again: a 403, 404 or 405, or a description that names the method or a chat that is not private. Any other refusal, such as a gone topic, ends only that draft. A refusal for a draft that already ended changes nothing. Each chat logs each kind of failure once. A refused HTML draft goes again as plain text. A 429 skips the draft and waits for its `retry_after`. A network error skips only that draft.
@@ -167,7 +167,7 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - Never loses a change. On a conflict, Eva stops the pushes and asks you to pick a version. See [Vault conflicts](reference.md#vault-conflicts).
 - Leaves out a file that looks like a secret, and tells you. See [Encrypted files](reference.md#encrypted-files).
 
-**The vault layout is a contract.** A project is `Projects/YYYY-MM-DD-HHmm-name/`. Its clones are in `repos/clone-<n>/<repo>/`. Eva's own files are in `.eva/`, such as the hub claim, the schedules and the vault settings. The person can move the About me note and the Life kind folders with the `lifePlaces` setting. Every reader calls `readLifePlaces` (`src/core/settings/life-places.ts`), and the web app gets the places with the status. The defaults are `lifeKindPlaces` (`src/shared/life-kinds.ts`). Every other folder belongs to the vault's map, `AGENTS.md`. The rules of projects live in `Projects/AGENTS.md`, which an Assistant chat reads when it works in `Projects/`. A Project chat never sees it, because Eva hides each instruction file above the project folder. So Eva's prompt and skills name only the fixed places, and a test checks it. Each chat gets a block that names the places, built once at its first turn.
+**The vault layout is a contract.** A project is `Projects/YYYY-MM-DD-HHmm-name/`. Its clones are in `repos/clone-<n>/<repo>/`. Eva's own files are in `.eva/`, such as the hub claim, Eva's work and the vault settings. The person can move the About me note and the Life kind folders with the `lifePlaces` setting. Every reader calls `readLifePlaces` (`src/core/settings/life-places.ts`), and the web app gets the places with the status. The defaults are `lifeKindPlaces` (`src/shared/life-kinds.ts`). Every other folder belongs to the vault's map, `AGENTS.md`. The rules of projects live in `Projects/AGENTS.md`, which an Assistant chat reads when it works in `Projects/`. A Project chat never sees it, because Eva hides each instruction file above the project folder. So Eva's prompt and skills name only the fixed places, and a test checks it. Each chat gets a block that names the places, built once at its first turn.
 
 **The places that Eva needs.** `missingVaultPlaces` (`src/core/vault/vault-places.ts`) checks `.eva/assistant.md`, `Projects/` and the About me note. It also checks each Life kind folder, at the places of the setting. An older folder of a kind, such as `Life/Objects`, counts. Each place has the structure version that brought it. It counts only from that version, so an Eva update never warns an old vault. Give a new fixed place the version of its upgrade. Every computer checks at start and after each sync step. It also checks after a change of the places and after an upgrade step. It reports the `vault_places` alert. The machine report leaves the alert out, as it leaves out `vault_structure`, so the phone hears it once from the hub. While a place is missing, each new Assistant chat gets a `[Vault places missing: …]` line, built once per chat. `createVaultPlaces` pulls, then writes what a new vault has for each place inside the sync queue, then saves. It never overwrites a file. It writes no structure record: a vault without one reads as version 2, so its upgrade stays on offer. A running turn saves the files at its end. The web page, Telegram and `eva vault-places create` all call it.
 
@@ -188,15 +188,16 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - Only the hub syncs. Each write waits for the vault lock, which keeps it out of a sync step, and for the end of a turn or a vault upgrade. Meanwhile, the sync keeps its own link in memory. So Eva never mistakes her change for a person's edit.
 - With no right to write, Eva sends `thing_start:<id>` at each start, from a check that runs each minute.
 
-**Eva's work.** `EvaWorkRunner` (`src/core/things/eva-work-runner.ts`) runs Eva's own Things, in `.eva/Things/`, with no AI turn to choose them. It is built, but turned off: the core option `evaWork` is off until the schedules become Eva's work (#1417).
+**Eva's work.** `EvaWorkRunner` (`src/core/things/eva-work-runner.ts`) runs Eva's own Things, in `.eva/Things/`, with no AI turn to choose them. It is always on, on the hub. The schedules of older Eva versions live here too: a vault migration turned each entry of `.eva/schedules.json` into a Thing of Eva that keeps the schedule id as its id, and deleted the old file (git keeps it).
 
 - A round runs at the start, then once in each interval of the setting `evaWork.intervalMinutes`. A check each minute reads the setting, so a change applies within one minute.
 - Each round first runs the calendar pass of the person's Things, outside the vault lock.
 - Then, on the hub only, the round asks the engine for the first ready Thing (`ThingsService.nextReady`). Eva's work has no session: no end, every Need met, no avoided folder and no minimum importance.
-- The Thing runs as a scheduled prompt runs: a fresh chat named after the Thing answers the body of its file. The header key `model` picks the model. `[[quiet]]` hides the answer.
-- A run that succeeds completes the Thing. `[[done]]` completes it for good (`ThingsService.completeForGood`), also when it repeats.
+- A Thing with the header key `enabled: false` never runs. Else the run sends the header key `text` as a message, then the vault file of the key `file`, with no model turn. Then, when the body is not empty, a fresh chat named after the Thing answers the body of its file. The key `model` picks the model. `[[quiet]]` hides the answer.
+- The runner tells the front ends when a run starts and when it ends with something to tell. Telegram keeps one topic for each Thing of Eva, found by its id. `/stop` in the topic stops the run.
+- A run completes the Thing when it starts, with the time of the start, so a run that stops halfway, such as in a restart of Eva, does not run again. `[[done]]` completes it for good (`ThingsService.completeForGood`), also when it repeats.
 - The real id of a Thing and its completion go through the vault lock, so a sync step never loses them. The round skips its Things during a vault upgrade.
-- A run that fails leaves the Thing as it is, and sends the alert `eva_work:<id>`. The next round tries again, and a success clears the alert.
+- A run that fails removes its completion (`ThingsService.removeCompletion`), and sends the alert `eva_work:<id>`. The next round tries again, and a success clears the alert.
 - Each Thing runs at most once in a round. A Thing that stays ready, such as one with no wait, runs once in each round. The round ends when no Thing is ready.
 
 **The Start menu on Windows.** Windows Search reads no `.gitignore`, so Eva gives it one exclude rule for each entry that git ignores, each `.git` folder and each secret file. A PowerShell script, `src/core/files/windows-search.ps1`, changes the rules with no administrator rights. Its save can hang for hours, so it runs in a child process with a one-minute timeout, and saves only after a change. When git cannot list the ignored files, Eva keeps the old rules, so a secret file never enters the index.
@@ -207,7 +208,7 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 
 ## Several computers
 
-Two or more computers can run Eva with the same vault. The vault names the hub in `.eva/hub.json`. The hub runs the Telegram bot, the schedules and the vault migrations. Each other computer is a satellite: it syncs the vault, but stays quiet in Telegram. Each computer reports its open problems in `.eva/machines/<computer>.json`, and the hub shows them. See [Several computers](reference.md#several-computers).
+Two or more computers can run Eva with the same vault. The vault names the hub in `.eva/hub.json`. The hub runs the Telegram bot, Eva's work and the vault migrations. Each other computer is a satellite: it syncs the vault, but stays quiet in Telegram. Each computer reports its open problems in `.eva/machines/<computer>.json`, and the hub shows them. See [Several computers](reference.md#several-computers).
 
 ## Safety
 

@@ -7,7 +7,11 @@ import { Eva, type EvaOptions } from "../../../../src/core/eva.ts";
 import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
 import type { RemoteAccess, RemoteAccessControl } from "../../../../src/core/remote-access/remote-access.ts";
 import { HttpTelegramApi, TelegramError, type TelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
-import { TelegramBot, type TelegramBotOptions } from "../../../../src/frontends/telegram/telegram-bot.ts";
+import {
+  TelegramBot,
+  commands as botCommands,
+  type TelegramBotOptions,
+} from "../../../../src/frontends/telegram/telegram-bot.ts";
 import type { LogLevel } from "../../../../src/shared/logger.ts";
 import { type ProcessRunner, systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { EvaError } from "../../../../src/shared/errors.ts";
@@ -348,7 +352,7 @@ describe("a group chat (security review)", () => {
     telegram.sendText(group, "/status", undefined, owner);
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Vault sync")));
     expect(engine.requests).toEqual([]);
-    expect(telegram.sentTexts().filter((text) => text.includes("No schedule"))).toEqual([]);
+    expect(telegram.sentTexts().filter((text) => text.includes("No work"))).toEqual([]);
   });
 });
 
@@ -3354,60 +3358,59 @@ describe("voice notes (lesson 123)", () => {
   });
 });
 
-describe("schedules (lessons 70, 126)", () => {
+describe("Eva's work (lessons 70, 126)", () => {
   const vault = (): string => join(sandbox.root, "vault");
-  const morning = { id: "morning", name: "Morning", at: "10:45", text: "Drink water.", prompt: "Plan my day." };
 
-  function writeSchedules(schedules: unknown[]): void {
-    sandbox.write(vault(), ".eva/schedules.json", JSON.stringify({ version: 1, schedules }));
+  /** Writes a Thing of Eva. A Thing with no dates is due at the first round. */
+  function writeWork(id: string, header = "", body = ""): void {
+    sandbox.write(
+      vault(),
+      `.eva/Things/${id}.thing.md`,
+      `---\nid: ${id}\nname: ${id}\nmodel: haiku\n${header}---\n\n${body}\n`,
+    );
   }
+  const morning = (): void => {
+    writeWork("Morning", "text: Drink water.\n", "Plan my day.");
+  };
 
-  test("a new schedule sends no setup card, then opens its topic and fires there in a fresh chat (#855)", async () => {
-    writeSchedules([morning]);
+  test("a run opens its topic and fires there in a fresh chat (#855)", async () => {
+    morning();
     createEva((request) => FakeEngine.answer(request, "Your day: rest."));
     const bot = createBot();
-    await eva.schedules?.tick();
     expect(telegram.callsTo("createForumTopic")).toEqual([]);
-    expect(telegram.sentTexts()).toEqual([]);
-
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
-    expect(telegram.callsTo("createForumTopic")[0]?.params).toMatchObject({ name: "Morning" });
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Your day")));
+    expect(telegram.callsTo("createForumTopic")[0]?.params).toMatchObject({ name: "Morning" });
     const answer = telegram.callsTo("sendMessage").find((call) => String(call.params["text"]).includes("Your day"));
     expect(answer?.params["message_thread_id"]).toBe(500);
     expect(telegram.sentTexts()).toContain("Drink water.");
-    // The topic shows the answer of a scheduled prompt, not the prompt.
+    // The topic shows the answer of a prompt, not the prompt.
     expect(telegram.sentTexts()).not.toContain("Message: Plan my day.");
     expect(telegram.callsTo("createForumTopic")).toHaveLength(1);
     expect(eva.sessions.list()[0]).toMatchObject({ title: "Morning", source: "schedule" });
 
-    // The topic holds every run of the schedule, so a rename of one run keeps the topic's name.
+    // The topic holds every run of the Thing, so a rename of one run keeps the topic's name.
     eva.sessions.rename(eva.sessions.list()[0]!.id, "Tuesday plan");
     await bot.pollOnce();
     expect(telegram.callsTo("editForumTopic")).toEqual([]);
   });
 
-  test("a scheduled run shows typing, never a live preview: a quiet run sends no message that removes one", async () => {
-    writeSchedules([morning]);
+  test("a run shows typing, never a live preview: a quiet run sends no message that removes one", async () => {
+    morning();
     createEva((request) => FakeEngine.answer(request, "[[quiet]]"));
     const bot = createBot(owner, { classicMessages: () => false });
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.callsTo("sendChatAction").length > 0);
     await eva.idle();
     await bot.pollOnce();
     expect(telegram.drafts()).toEqual([]);
   });
 
-  test("a scheduled run shows no suggested replies (#1128)", async () => {
-    writeSchedules([morning]);
+  test("a run shows no suggested replies (#1128)", async () => {
+    morning();
     createEva((request) => FakeEngine.answer(request, "Your day: rest. Go out?\n[[reply: Yes]]"));
     const bot = createBot();
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Your day")));
     await eva.idle();
     expect(telegram.sentTexts()).not.toContain("Suggested replies:");
@@ -3415,39 +3418,37 @@ describe("schedules (lessons 70, 126)", () => {
   });
 
   test("a quiet run sends nothing to its topic, and a [[done]] run sends its answer without the marker (#687)", async () => {
-    const watch = { id: "reply", name: "Reply", at: "10:45", prompt: "Any reply?" };
-    writeSchedules([watch, { ...watch, id: "done", name: "Done" }]);
-    let turn = 0;
-    createEva((request) => FakeEngine.answer(request, (turn += 1) === 1 ? "[[quiet]]" : "She replied.\n[[done]]"));
+    writeWork("Done", "", "Any reply?");
+    createEva((request) => FakeEngine.answer(request, "She replied.\n[[done]]"));
     const bot = createBot();
-    await eva.schedules?.tick();
-    const before = telegram.sentTexts().length;
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("She replied")));
     await eva.idle();
-    expect(telegram.sentTexts().slice(before)).toEqual(["She replied."]);
+    expect(telegram.sentTexts()).toEqual(["She replied."]);
+  });
+
+  test("a quiet run sends nothing", async () => {
+    writeWork("Reply", "", "Any reply?");
+    createEva((request) => FakeEngine.answer(request, "[[quiet]]"));
+    createBot();
+    eva.startBackgroundWork();
+    await eva.idle();
+    expect(telegram.sentTexts()).toEqual([]);
   });
 
   test("a run with a page sends the page line, and no file (#1129)", async () => {
-    writeSchedules([{ id: "chart", name: "Chart", at: "10:45", prompt: "Draw the week." }]);
+    writeWork("Chart", "", "Draw the week.");
     createEva((request) => FakeEngine.answer(request, "The week.\n[[show: .eva/scratch/week.html]]"));
     const bot = createBot();
-    await eva.schedules?.tick();
-    const before = telegram.sentTexts().length;
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("This answer has a page.")));
     await eva.idle();
-    expect(telegram.sentTexts().slice(before)).toEqual([
-      "The week.",
-      "This answer has a page. Open it in Eva's web app.",
-    ]);
+    expect(telegram.sentTexts()).toEqual(["The week.", "This answer has a page. Open it in Eva's web app."]);
     expect(telegram.callsTo("sendDocument")).toEqual([]);
   });
 
   test("text before a tool call in a quiet run never reaches the topic (#687)", async () => {
-    writeSchedules([{ id: "reply", name: "Reply", at: "10:45", prompt: "Any reply?" }]);
+    writeWork("Reply", "", "Any reply?");
     createEva((request): EngineEventPayload[] => {
       const [, finished] = FakeEngine.answer(request, "[[quiet]]");
       return [
@@ -3459,23 +3460,18 @@ describe("schedules (lessons 70, 126)", () => {
       ];
     });
     const bot = createBot();
-    await eva.schedules?.tick();
-    const before = telegram.sentTexts().length;
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await eva.idle();
     await settle(bot, () => eva.sessions.list().length === 0);
     await bot.pollOnce();
-    expect(telegram.sentTexts().slice(before)).toEqual([]);
+    expect(telegram.sentTexts()).toEqual([]);
   });
 
-  test("a deleted firing chat leaves the schedule's topic, with the earlier firings in it", async () => {
-    writeSchedules([morning]);
+  test("a deleted run chat leaves the Thing's topic, with the earlier runs in it", async () => {
+    morning();
     createEva((request) => FakeEngine.answer(request, "Your day: rest."));
     const bot = createBot();
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Your day")));
     await eva.idle();
     eva.sessions.delete(eva.sessions.list()[0]!.id);
@@ -3483,13 +3479,11 @@ describe("schedules (lessons 70, 126)", () => {
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
   });
 
-  test("/delete in a schedule's topic deletes the firing's chat and keeps the topic", async () => {
-    writeSchedules([morning]);
+  test("/delete in the topic of a Thing deletes the run's chat and keeps the topic", async () => {
+    morning();
     createEva((request) => FakeEngine.answer(request, "Your day: rest."));
     const bot = createBot();
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("Your day")));
     await eva.idle();
     telegram.sendText(owner, "/delete", 500);
@@ -3500,97 +3494,78 @@ describe("schedules (lessons 70, 126)", () => {
     expect(telegram.callsTo("deleteForumTopic")).toEqual([]);
   });
 
-  test("a schedule file sends its file at its new time after a change", async () => {
+  test("a Thing with a file and no prompt sends its file", async () => {
     sandbox.write(vault(), "Methods/List.md", "- milk\n");
-    writeSchedules([{ id: "list", name: "List", at: "10:45", file: "Methods/List.md" }]);
-    createBot();
-    await eva.schedules?.tick();
-    writeSchedules([{ id: "list", name: "List", at: "10:50", file: "Methods/List.md" }]);
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:50:00Z");
-    await eva.schedules?.tick();
-    expect(telegram.callsTo("sendDocument")).toHaveLength(1);
+    writeWork("List", "file: Methods/List.md\n");
+    const bot = createBot();
+    eva.startBackgroundWork();
+    await settle(bot, () => telegram.callsTo("sendDocument").length === 1);
   });
 
-  test("a topic deleted in the app is opened again (lesson 70)", async () => {
-    const water = { id: "water", name: "Water", at: "10:45", text: "Drink water." };
-    writeSchedules([water]);
-    createBot();
-    // Eva first sees it at 10:30, so 10:45 is a later slot.
-    await eva.schedules?.tick();
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
-    expect(telegram.callsTo("createForumTopic")).toHaveLength(1);
-    telegram.failNext("sendChatAction", 400, "Bad Request: message thread not found");
-    clock = new Date("2026-10-15T10:45:00Z");
-    await eva.schedules?.tick();
-    expect(telegram.callsTo("createForumTopic")).toHaveLength(2);
-  });
-
-  test("when Telegram refuses a topic, the firing goes to the main chat", async () => {
-    writeSchedules([{ id: "water", name: "Water", at: "10:45", text: "Drink water." }]);
-    createBot();
-    // Eva first sees it at 10:30, so 10:45 is a later slot.
-    await eva.schedules?.tick();
+  test("when Telegram refuses a topic, the run goes to the main chat", async () => {
+    writeWork("Water", "text: Drink water.\n");
+    const bot = createBot();
     telegram.failNext("createForumTopic", 400, "Bad Request: the chat is not a forum");
-    clock = new Date("2026-10-14T10:45:00Z");
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
+    await settle(bot, () => telegram.sentTexts().includes("Drink water."));
     expect(telegram.callsTo("sendMessage").at(-1)?.params).toMatchObject({ text: "Drink water." });
     expect(telegram.callsTo("sendMessage").at(-1)?.params["message_thread_id"]).toBeUndefined();
   });
 
-  test("file problems go to the main chat; nothing goes out before pairing", async () => {
-    writeSchedules([{ id: "Bad" }]);
+  test("nothing goes out before pairing", async () => {
+    writeWork("Water", "text: Drink water.\n");
     createBot(null);
-    await eva.schedules?.tick();
+    eva.startBackgroundWork();
+    await eva.idle();
     expect(telegram.sentTexts()).toEqual([]);
-    createEva();
-    writeSchedules([{ id: "Bad" }]);
-    createBot();
-    await eva.schedules?.tick();
-    expect(telegram.sentTexts().at(-1)).toStartWith("Schedules file problems:");
   });
 
-  test("/schedules lists them with a remove button, and the button removes one after a confirm", async () => {
-    writeSchedules([
-      morning,
-      { ...morning, id: "evening", name: "Evening", enabled: false },
-      { id: "call", name: "Call", from: "2026-10-01T08:00", text: "Call the bank." },
-      { id: "Bad" },
-    ]);
+  test("/evawork lists them with a remove button, and /schedules still answers", async () => {
+    writeWork("Morning", "", "Plan my day.");
+    writeWork("Evening", "enabled: false\n", "Plan the night.");
+    sandbox.write(vault(), ".eva/Things/Bad.thing.md", "---\nid: bad\nstartDate: not a date\n---\n\nBad.\n");
     const bot = createBot();
+    telegram.sendText(owner, "/evawork");
     telegram.sendText(owner, "/schedules");
-    await settle(bot, () => telegram.sentTexts().length >= 1);
-    const listing = telegram.callsTo("sendMessage").at(-1)?.params;
-    expect(String(listing?.["text"])).toContain("• Morning (morning), next: 2026-10-14 10:45");
-    expect(String(listing?.["text"])).toContain("• Evening (evening), off");
-    expect(String(listing?.["text"])).toContain("• Call (call), ended: 2026-10-01 08:00");
-    expect(String(listing?.["text"])).toContain("Schedules file problems:");
-    expect(JSON.stringify(listing?.["reply_markup"])).toContain("s:morning");
-    // A remove cannot be undone, so the first tap only asks.
-    telegram.pressButton(owner, "s:morning");
-    telegram.pressButton(owner, "s:morning:yes");
-    telegram.pressButton(owner, "s:morning:yes");
     await settle(bot, () => telegram.sentTexts().length >= 2);
+    const listing = telegram.callsTo("sendMessage")[0]?.params;
+    const text = String(listing?.["text"]);
+    expect(text).toContain("• Morning, ");
+    expect(text).toContain("• Evening, off");
+    expect(text).toContain("Files of Eva's work with problems:");
+    expect(text).toContain("Bad.thing.md");
+    expect(text.toLowerCase()).not.toContain("schedule");
+    expect(JSON.stringify(listing?.["reply_markup"])).toContain("s:Morning");
+    expect(telegram.sentTexts()[1]).toBe(text);
+    expect(botCommands.map((entry) => entry.command)).toContain("evawork");
+    expect(botCommands.map((entry) => entry.command)).not.toContain("schedules");
+  });
+
+  test("a remove asks first, and the confirm removes the Thing", async () => {
+    morning();
+    const bot = createBot();
+    telegram.pressButton(owner, "s:Morning");
+    telegram.pressButton(owner, "s:Morning:yes");
+    telegram.pressButton(owner, "s:Morning:yes");
+    await settle(bot, () => telegram.sentTexts().length >= 1);
     expect(telegram.callsTo("editMessageText").map((call) => call.params["text"])).toEqual([
-      "Remove Morning? This cannot be undone.",
-      "Removed the schedule Morning.",
+      "Remove Morning?",
+      "Removed Morning. Eva erases it in 30 days.",
     ]);
     expect(JSON.stringify(telegram.callsTo("editMessageText")[0]?.params["reply_markup"])).toContain(
-      '"s:morning:yes","style":"danger"',
+      '"s:Morning:yes","style":"danger"',
     );
-    expect(telegram.sentTexts().slice(1)).toEqual(["No schedule morning exists."]);
-    writeSchedules([]);
-    telegram.sendText(owner, "/schedules");
-    await settle(bot, () => telegram.sentTexts().length >= 3);
-    expect(telegram.sentTexts().at(-1)).toBe("No schedules. Ask Eva to create one.");
+    expect(telegram.sentTexts()).toEqual(["No work Morning exists."]);
+    telegram.sendText(owner, "/evawork");
+    await settle(bot, () => telegram.sentTexts().length >= 2);
+    expect(telegram.sentTexts().at(-1)).toBe("No work of Eva. Ask Eva to add some.");
   });
 
   test("the remove button answers in the topic of its message (#1073)", async () => {
-    writeSchedules([morning]);
+    morning();
     const bot = createBot();
     telegram.pressButton(owner, "s:evening", 42);
-    await settle(bot, () => telegram.sentTexts().includes("No schedule evening exists."));
+    await settle(bot, () => telegram.sentTexts().includes("No work evening exists."));
     expect(telegram.callsTo("sendMessage").at(-1)?.params["message_thread_id"]).toBe(42);
   });
 });

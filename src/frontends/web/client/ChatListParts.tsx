@@ -39,7 +39,7 @@ export function ChatItemText({
   return (
     <>
       <span className="chat-item-title">
-        {chat.source === "schedule" && <Icon name="clock" label="Schedule" />}
+        {chat.source === "schedule" && <Icon name="clock" label="Eva's work" />}
         {chat.title}
       </span>
       <span className="chat-item-time">{time}</span>

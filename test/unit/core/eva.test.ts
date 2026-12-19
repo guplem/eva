@@ -1,8 +1,9 @@
-/** Tests of Eva: chats, schedules, projects and the engine environment. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
+/** Tests of Eva: chats, Eva's work, projects and the engine environment. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Eva } from "../../../src/core/eva.ts";
+import type { EvaWorkEvent } from "../../../src/core/things/eva-work-runner.ts";
 import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
 import type { SessionEvent } from "../../../src/shared/events.ts";
 import { prepareToolCaches } from "../../../src/shared/shell-wall-settings.ts";
@@ -32,42 +33,34 @@ import {
 useEvaTestbed();
 
 describe("Eva", () => {
-  test("a schedule fires in a fresh Assistant chat named after it, and starts with the background work", async () => {
+  test("a Thing of Eva runs in a fresh Assistant chat named after it, and starts with the background work", async () => {
     const engine = new FakeEngine();
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }] }),
-    );
+    sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\n---\n\nLunch ideas?\n");
     const instance = start(engine);
+    const events: EvaWorkEvent[] = [];
+    instance.onEvaWork((event) => {
+      events.push(event);
+    });
     instance.startBackgroundWork();
     instance.startBackgroundWork();
-    instance.schedules?.subscribe(() => true);
-    await instance.schedules?.tick();
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
-    await waitFor(() => engine.requests.length === 1);
+    await waitFor(() => events.some((event) => event.kind === "eva_work_answered"));
     await instance.idle();
     const [session] = instance.sessions.list();
+    if (session === undefined) throw new Error("The run made no chat.");
     expect(session).toMatchObject({ title: "Lunch", source: "schedule", mode: "assistant" });
-    expect(engine.requests[0]?.prompt).toContain("\n\nLunch ideas?\n\n[A scheduled run.");
+    expect(engine.requests.length).toBe(1);
+    expect(engine.requests[0]?.prompt).toContain("\n\nLunch ideas?\n\n[A run of Eva's own work.");
+    expect(events.map((event) => [event.kind, event.thingId, event.sessionId])).toEqual([
+      ["eva_work_fired", "lunch", session.id],
+      ["eva_work_answered", "lunch", session.id],
+    ]);
   });
 
-  test("a scheduled run uses the schedule's model, and the person's reply the default chat model (#1260)", async () => {
+  test("a run uses the model of its Thing, and the person's reply the default chat model (#1260)", async () => {
     const engine = new FakeEngine();
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({
-        version: 1,
-        schedules: [{ id: "mail", name: "Mail", at: "12:45", prompt: "Any mail?", model: "haiku" }],
-      }),
-    );
+    sandbox.write(vault, ".eva/Things/Mail.thing.md", "---\nid: mail\nmodel: haiku\n---\n\nAny mail?\n");
     const instance = start(engine);
-    instance.schedules?.subscribe(() => true);
-    await instance.schedules?.tick();
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
+    instance.startBackgroundWork();
     await waitFor(() => engine.requests.length === 1);
     await instance.idle();
     const [session] = instance.sessions.list();
@@ -78,31 +71,26 @@ describe("Eva", () => {
     expect(engine.requests.map((request) => request.model)).toEqual(["haiku", "opus"]);
   });
 
-  test("a quiet scheduled run deletes its chat and sends nothing (#687)", async () => {
+  test("a quiet run deletes its chat and tells no front end (#687)", async () => {
     const engine = new FakeEngine((request) => FakeEngine.answer(request, "[[quiet]]"));
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "reply", name: "Reply", at: "12:45", prompt: "Any reply?" }] }),
-    );
+    sandbox.write(vault, ".eva/Things/Reply.thing.md", "---\nid: reply\n---\n\nAny reply?\n");
     const instance = start(engine);
-    const answered: string[] = [];
-    instance.schedules?.subscribe((event) => {
-      if (event.kind === "schedule_answered") answered.push(event.sessionId);
-      return true;
+    const kinds: string[] = [];
+    instance.onEvaWork((event) => {
+      kinds.push(event.kind);
     });
-    await instance.schedules?.tick();
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
-    await waitFor(() => engine.requests.length === 1);
+    instance.startBackgroundWork();
+    await waitFor(() => readFileSync(join(vault, ".eva/Things/Reply.thing.md"), "utf-8").includes("completionDates"));
     await instance.idle();
     await waitFor(() => instance.sessions.list().length === 0);
-    expect(answered).toEqual([]);
-    expect(instance.schedules?.list().schedules[0]?.lastRun).toMatchObject({ quiet: true });
+    expect(kinds).toEqual(["eva_work_fired"]);
   });
 
-  test("with no vault there is no scheduler", () => {
-    expect(start(new FakeEngine(), { vaultPath: null }).schedules).toBeNull();
+  test("with no vault, Eva's work hears nothing", () => {
+    const instance = start(new FakeEngine(), { vaultPath: null });
+    const stop = instance.onEvaWork(() => undefined);
+    stop();
+    expect(() => instance.thingList(".eva/Things", false, "eva")).toThrow();
   });
 
   test("an Assistant chat runs at the vault root and saves what the turn wrote", async () => {

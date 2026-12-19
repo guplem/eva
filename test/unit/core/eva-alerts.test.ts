@@ -1,6 +1,6 @@
 /** Tests of Eva's alerts. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Alert } from "../../../src/core/alerts/alert-center.ts";
 import { Eva, type EvaOptions } from "../../../src/core/eva.ts";
@@ -245,47 +245,20 @@ describe("Eva alerts", () => {
     expect(alerts[1]?.level).toBe("resolved");
   });
 
-  test("a schedule that fails to fire raises an alert named after the schedule", async () => {
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }] }),
-    );
+  test("a Thing of Eva whose chat cannot start raises the alert of Eva's work, named after it", async () => {
+    sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\n---\n\nLunch ideas?\n");
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
-    instance.schedules?.subscribe(() => true);
-    await instance.schedules?.tick();
-    // The chat list cannot be saved, so the firing's chat cannot start.
+    // The chat list cannot be saved, so the run's chat cannot start.
     mkdirSync(join(home, "state", "sessions.json"), { recursive: true });
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
-    expect(alerts.map((alert) => alert.key)).toEqual(["schedule:lunch"]);
-    expect(alerts[0]?.message).toContain("Lunch");
+    instance.startBackgroundWork();
+    await waitFor(() => alerts.some((alert) => alert.key === "eva_work:lunch"));
+    expect(alerts.find((alert) => alert.key === "eva_work:lunch")?.message).toContain("Lunch");
+    expect(readFileSync(join(vault, ".eva/Things/Lunch.thing.md"), "utf-8")).not.toContain("completionDates");
   });
 
-  test("a scheduled prompt whose turn fails raises the schedule's alert", async () => {
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }] }),
-    );
-    const instance = start(new FakeEngine(() => [{ kind: "turn_failed", reason: "You hit the usage limit." }]));
-    const alerts = collectAlerts(instance);
-    instance.schedules?.subscribe(() => true);
-    await instance.schedules?.tick();
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
-    await waitFor(() => alerts.some((alert) => alert.key === "schedule:lunch"));
-    expect(alerts.find((alert) => alert.key === "schedule:lunch")?.message).toContain("You hit the usage limit.");
-    expect(instance.schedules?.list().schedules[0]?.lastRun).toMatchObject({ failed: true });
-  });
-
-  test("a scheduled turn that the person stops raises no alert, and the run counts as good", async () => {
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }] }),
-    );
+  test("a run that the person stops raises no alert, and counts as done", async () => {
+    sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\n---\n\nLunch ideas?\n");
     const engine = new FakeEngine(async function* (request) {
       await new Promise<void>((resolve) => {
         request.signal.addEventListener("abort", () => {
@@ -296,28 +269,21 @@ describe("Eva alerts", () => {
     });
     const instance = start(engine);
     const alerts = collectAlerts(instance);
-    instance.schedules?.subscribe(() => true);
-    await instance.schedules?.tick();
-    setClock(new Date("2026-10-14T10:45:00Z"));
-    await instance.schedules?.tick();
+    instance.startBackgroundWork();
     await waitFor(() => engine.requests.length === 1);
     const [session] = instance.sessions.list();
     instance.sessions.stop(session?.id ?? "");
+    await waitFor(() => readFileSync(join(vault, ".eva/Things/Lunch.thing.md"), "utf-8").includes("completionDates"));
     await instance.idle();
-    await Bun.sleep(0);
-    expect(alerts.filter((alert) => alert.key === "schedule:lunch")).toEqual([]);
-    expect(instance.schedules?.list().schedules[0]?.lastRun).toMatchObject({ failed: false });
+    expect(alerts.filter((alert) => alert.key === "eva_work:lunch")).toEqual([]);
   });
 
-  test("a new schedule makes no problem in the status: it needs no setup card (#855)", async () => {
-    sandbox.write(
-      vault,
-      ".eva/schedules.json",
-      JSON.stringify({ version: 1, schedules: [{ id: "lunch", name: "Lunch", at: "12:45", prompt: "Lunch ideas?" }] }),
-    );
+  test("a new Thing of Eva makes no problem in the status: it needs no setup card (#855)", async () => {
+    sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\nstartDate: 2099-01-01\n---\n\nLunch ideas?\n");
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
-    await instance.schedules?.tick();
+    instance.startBackgroundWork();
+    await Bun.sleep(100);
     expect(instance.status().problems).toEqual([]);
     expect(alerts).toEqual([]);
   });

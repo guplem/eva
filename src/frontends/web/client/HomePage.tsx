@@ -11,7 +11,7 @@ import { menuDestinations, navChoice, onNavChoiceChange } from "./nav-choice.ts"
 import type { NavVisorState } from "./nav-visor.ts";
 import type { Destination } from "./navigation.ts";
 import { NewChatDraft } from "./NewChatDraft.tsx";
-import { ThingsSessionCard } from "./ThingsSessionCard.tsx";
+import { ThingsSessionCard, useThingsSession } from "./ThingsSessionCard.tsx";
 import { useWidgetFrames } from "./WidgetGrid.tsx";
 
 interface HomePageProps {
@@ -38,6 +38,7 @@ export function HomePage({
 }: HomePageProps): ReactElement {
   // The setup step and the greeting both show the widgets, so the page asks for them once.
   const widgets = useWidgetFrames();
+  const session = useThingsSession();
   return (
     <main className="main">
       <NewChatDraft
@@ -49,7 +50,7 @@ export function HomePage({
           buttons,
           status,
           // The session is a file of the vault, so it shows with every blocker but the missing vault (#1413).
-          session: blocker === "vault" ? null : <ThingsSessionCard />,
+          session: blocker === "vault" ? null : <ThingsSessionCard session={session} />,
         }}
         blocker={blocker}
         voiceNotes={voiceNotes}

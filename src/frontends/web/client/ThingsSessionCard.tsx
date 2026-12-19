@@ -13,7 +13,7 @@ import { Dialog } from "./Dialog.tsx";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
-import { ButtonSpinner, ListSkeleton, ProgressBar } from "./Loading.tsx";
+import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
 import { blockText } from "./thing-form.ts";
@@ -34,23 +34,37 @@ import {
   unmetOf,
   type MinimumChoice,
 } from "./thing-session.ts";
-import { ActionButton, RejectDialog, type ThingChangeBody } from "./ThingView.tsx";
+import { ActionButton, RejectDialog, type Problem, type ThingChangeBody } from "./ThingView.tsx";
 import { onReconnect } from "./widget-frames.ts";
 
 type Run = (name: string, change: SessionChange) => Promise<boolean>;
 
-export function ThingsSessionCard(): ReactElement {
+/** The session that the card shows: the last card that Eva gave, when she gave it, and the clock of the countdown. */
+export interface ThingsSession {
+  readonly card: SessionCard | "failed" | null;
+  readonly readAt: number;
+  readonly now: number;
+  /** Reads the session again. */
+  readonly load: () => void;
+  /** Shows the card that a change answered: it is newer than any read that is still on its way. */
+  readonly shown: (card: SessionCard) => void;
+}
+
+/** How often the countdown of the time left moves between two reads. */
+const tickMs = 15_000;
+
+/**
+ * Reads the session for the card, and again while the page shows. The home page owns it: the card moves between the
+ * plain greeting and the day panel when the widgets arrive, and a move must not read the session again.
+ */
+export function useThingsSession(): ThingsSession {
   const [card, setCard] = useState<SessionCard | "failed" | null>(null);
   const [readAt, setReadAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<string | null>(null);
-  const [open, setOpen] = useState<"session" | "start" | "change" | "end" | null>(null);
-  const [rejecting, setRejecting] = useState<ThingDetails | null>(null);
-  const showError = useShowError();
   // A slow answer must not replace a newer one, such as the answer of a tap.
   const asked = useRef(0);
-
   const shown = useCallback((next: SessionCard) => {
+    asked.current++;
     setCard(next);
     setReadAt(Date.now());
     setNow(Date.now());
@@ -63,29 +77,48 @@ export function ThingsSessionCard(): ReactElement {
       },
       () => {
         // A failed read keeps the last card: the next read tries again.
-        if (ask === asked.current) setCard((current) => current ?? "failed");
+        if (ask === asked.current)
+          setCard((current) => (current === null || current === "failed" ? "failed" : current));
       },
     );
   }, [shown]);
-
   useEffect(() => {
     load();
     const onVisible = (): void => {
       if (document.visibilityState === "visible") load();
     };
     const timer = setInterval(onVisible, sessionRefreshMs);
+    const tick = setInterval(() => setNow(Date.now()), tickMs);
     document.addEventListener("visibilitychange", onVisible);
     const stopReconnect = onReconnect(load);
     return () => {
       clearInterval(timer);
+      clearInterval(tick);
       document.removeEventListener("visibilitychange", onVisible);
       stopReconnect();
     };
   }, [load]);
+  return { card, readAt, now, load, shown };
+}
+
+type Opened = "session" | "start" | "change" | "end" | null;
+
+export function ThingsSessionCard({ session }: { readonly session: ThingsSession }): ReactElement {
+  const { card, readAt, now, load, shown } = session;
+  const [busy, setBusy] = useState<string | null>(null);
+  const [open, setOpen] = useState<Opened>(null);
+  // The dialog to go back to when a dialog that the session sheet opened closes.
+  const [back, setBack] = useState<Opened>(null);
+  const [rejecting, setRejecting] = useState<ThingDetails | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [retrying, setRetrying] = useState(false);
+  const showError = useShowError();
+
+  // A new card ends the wait of a Try again.
+  useEffect(() => setRetrying(false), [card]);
 
   const run: Run = async (name, change) => {
     setBusy(name);
-    asked.current++;
     try {
       shown(await api.changeThingSession(change));
       return true;
@@ -97,28 +130,46 @@ export function ThingsSessionCard(): ReactElement {
     }
   };
 
-  if (card === null)
+  if (card === null || card === "failed")
     return (
       <section className="card session-card" aria-label="Things session">
-        <ListSkeleton label="Loading the session…" rows={1} />
-      </section>
-    );
-  if (card === "failed")
-    return (
-      <section className="card session-card" aria-label="Things session">
-        <div className="callout danger" role="alert">
-          Eva could not read your Things session. <button onClick={load}>Try again</button>
+        <div className="session-head">
+          <h2>Things</h2>
         </div>
+        {card === "failed" && !retrying ? (
+          <div className="callout danger" role="alert">
+            Eva could not read your Things session.{" "}
+            <button
+              onClick={() => {
+                setRetrying(true);
+                load();
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <ProgressBar label="Eva reads the session." />
+        )}
       </section>
     );
 
   const left = minutesLeft(card, readAt, now);
   const running = card.running && left > 0;
   const { active } = card;
+  const openFromSheet = (dialog: Opened): void => {
+    setBack("session");
+    setOpen(dialog);
+  };
+  const close = (): void => {
+    setOpen(back);
+    setBack(null);
+  };
   const openReject = async (): Promise<boolean> => {
     if (active === null) return false;
     setBusy("reject-open");
     try {
+      setProblem(null);
       setRejecting(await api.thing(active.path));
       return true;
     } catch (caught) {
@@ -143,8 +194,17 @@ export function ThingsSessionCard(): ReactElement {
     if (ok) {
       setRejecting(null);
       setOpen(null);
+      setBack(null);
+      return true;
     }
-    return ok;
+    // A chat can change the Thing while the dialog is open: the dialog takes the new version, so a retry can work.
+    try {
+      setRejecting(await api.thing(target.reference));
+      setProblem({ text: "Eva read the Thing again. Check it, then choose again.", changed: true });
+    } catch {
+      setProblem({ text: "Eva could not change the Thing.", changed: false });
+    }
+    return false;
   };
   const complete = (): Promise<boolean> =>
     active === null
@@ -196,7 +256,7 @@ export function ThingsSessionCard(): ReactElement {
           </button>
         )}
       </div>
-      {busy !== null && <ProgressBar label="Eva changes the session." />}
+      {busy !== null && <ProgressBar label={busyWords(busy)} />}
 
       {open === "session" && (
         <SessionDialog
@@ -208,9 +268,9 @@ export function ThingsSessionCard(): ReactElement {
           onComplete={complete}
           onReject={openReject}
           onNext={() => run("next", { action: "next" })}
-          onChange={() => setOpen("change")}
-          onStart={() => setOpen("start")}
-          onEnd={() => setOpen("end")}
+          onChange={() => openFromSheet("change")}
+          onStart={() => openFromSheet("start")}
+          onEnd={() => openFromSheet("end")}
         />
       )}
       {(open === "start" || open === "change") && (
@@ -218,10 +278,13 @@ export function ThingsSessionCard(): ReactElement {
           card={card}
           mode={open}
           busy={busy}
-          onClose={() => setOpen(null)}
+          onClose={close}
           run={async (change) => {
             const ok = await run(open, change);
-            if (ok) setOpen(null);
+            if (ok) {
+              setOpen(null);
+              setBack(null);
+            }
           }}
         />
       )}
@@ -229,10 +292,13 @@ export function ThingsSessionCard(): ReactElement {
         <EndDialog
           card={card}
           busy={busy}
-          onClose={() => setOpen(null)}
+          onClose={close}
           onEnd={async (clearActive) => {
             const ok = await run(clearActive ? "end-clear" : "end", { action: "end", clearActive });
-            if (ok) setOpen(null);
+            if (ok) {
+              setOpen(null);
+              setBack(null);
+            }
             return ok;
           }}
         />
@@ -241,7 +307,7 @@ export function ThingsSessionCard(): ReactElement {
         <RejectDialog
           details={rejecting}
           busy={busy}
-          problem={null}
+          problem={problem}
           onClose={() => setRejecting(null)}
           run={runThing}
         />
@@ -249,6 +315,10 @@ export function ThingsSessionCard(): ReactElement {
     </section>
   );
 }
+
+/** The words of the bar under a wait: a read of the Thing for the reject dialog changes nothing. */
+const busyWords = (busy: string): string =>
+  busy === "reject-open" ? "Eva reads the Thing." : "Eva changes the session.";
 
 /** The session: the active Thing and its actions, the time left, the next Thing and the ready ones. */
 function SessionDialog({

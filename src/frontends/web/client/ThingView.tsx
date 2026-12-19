@@ -84,6 +84,8 @@ export function ThingView({
   const unsaved = useRef(false);
   // Eva sends the event of a save before its answer: the view must not take its own save for a change elsewhere.
   const saving = useRef(false);
+  // The version of the newest Thing that this view knows. A save knows its version before React shows it.
+  const newest = useRef<string | null>(null);
   const guard = useCallback(
     (ask: AskFirst | null) => {
       unsaved.current = ask !== null;
@@ -96,11 +98,12 @@ export function ThingView({
   const shownVersion = details !== null && details !== "failed" ? details.version : null;
   useEffect(() => {
     if (shownVersion === null) return undefined;
+    newest.current = shownVersion;
     let isCurrent = true;
     const stop = onThingsChanged(() => {
       api.thing(path).then(
         (found) => {
-          if (!isCurrent || saving.current || found.version === shownVersion) return;
+          if (!isCurrent || saving.current || found.version === newest.current) return;
           if (unsaved.current)
             setProblem({ text: "This Thing changed. Load it again to see the change.", changed: true });
           else onChanged(path);
@@ -130,6 +133,7 @@ export function ThingView({
     saving.current = true;
     try {
       const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
+      newest.current = changed.version;
       setDetails(changed);
       onChanged(changed.thing.path);
       return true;

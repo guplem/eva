@@ -255,6 +255,7 @@ function run(things: ThingsService, command: ThingsCommand): Output {
           ),
           `${verb} ${String(result.created.length)}, skipped ${String(result.skipped.length)}, failed ${String(result.failed.length)}.`,
           ...result.failed.map((failure) => `⚠ ${failure.name}: ${failure.message}`),
+          ...result.warnings.map((warning) => `⚠ ${warning}`),
         ],
       };
     }

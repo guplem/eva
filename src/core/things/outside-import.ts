@@ -43,8 +43,10 @@ export interface OutsideImportResult {
   readonly skipped: readonly { readonly id: string; readonly name: string; readonly reason: "deleted" | "exists" }[];
   /** The Things that Eva could not write. A next run tries them again. */
   readonly failed: readonly { readonly id: string; readonly name: string; readonly message: string }[];
-  /** True when the run copied the session. */
+  /** True when the run copied the session. A dry run copies none. */
   readonly session: boolean;
+  /** What can make the pick of Eva differ from the outside app, such as an avoided group in a shared folder. */
+  readonly warnings: readonly string[];
 }
 
 /** One side of the check: the picked Thing, or why none. */
@@ -106,7 +108,14 @@ export function importOutsideThings(things: ThingsService, input: OutsideImportI
     }
   }
   if (session !== null && input.dryRun !== true) things.importSession(session);
-  return { groups: groupsOf(outside, folderOf, created, failed), created, skipped, failed, session: session !== null };
+  return {
+    groups: groupsOf(outside, folderOf, created, failed),
+    created,
+    skipped,
+    failed,
+    session: session !== null && input.dryRun !== true,
+    warnings: input.settings === undefined ? [] : avoidanceWarnings(outside, input.settings, folderOf),
+  };
 }
 
 /**
@@ -371,4 +380,33 @@ function readSettings(
     minimumImportanceRequired: minimum,
     startSessionWithShortTask: settings["startSessionWithShortTask"] !== false,
   };
+}
+
+/**
+ * A warning for each avoided group whose folder holds another group too. A folder takes the place of a group, so
+ * Eva then avoids the other group as well, and her pick can differ from the outside app.
+ */
+function avoidanceWarnings(
+  things: readonly OutsideThing[],
+  value: unknown,
+  folderOf: (groupId: string, groupName: string | null) => string,
+): string[] {
+  const settings = object(object(value, "the settings")["settings"], "settings");
+  const avoided = list(settings["avoidedGroups"], "avoidedGroups").map((item) => {
+    const group = object(item, "an avoided group");
+    return { id: text(group["id"], "id"), name: optionalText(group["name"], "name") };
+  });
+  const avoidedIds = new Set(avoided.map(({ id }) => id));
+  const others = new Map(
+    things.filter((thing) => !avoidedIds.has(thing.groupId)).map((thing) => [thing.groupId, thing.groupName]),
+  );
+  return avoided.flatMap((group) => {
+    const folder = folderOf(group.id, group.name);
+    const sharing = [...others].filter(([id, name]) => folderOf(id, name) === folder).map(([id, name]) => name ?? id);
+    if (sharing.length === 0) return [];
+    const names = sharing.map((name) => `"${name}"`).join(", ");
+    return [
+      `The avoided group "${group.name ?? group.id}" shares the folder "${folder}" with ${names}. Give it a folder of its own.`,
+    ];
+  });
 }

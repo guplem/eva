@@ -302,6 +302,16 @@ describe("importOutsideThings, the edge cases", () => {
     ).toBe("thing_invalid");
   });
 
+  test("an avoided group that shares its folder with another group gives a warning, also in a dry run", () => {
+    const settings = { settings: { avoidedGroups: [{ id: "g2", name: "Work" }], minimumImportance: "negligible" } };
+    const shared = run({ folders: {}, settings, dryRun: true });
+    expect(shared.warnings).toEqual([
+      'The avoided group "Work" shares the folder "Life/Things" with "Home". Give it a folder of its own.',
+    ]);
+    expect(shared.session).toBe(false);
+    expect(run({ settings, dryRun: true }).warnings).toEqual([]);
+  });
+
   test("an empty list creates nothing", () => {
     expect(importOutsideThings(service(), { list: { things: [] }, folders: {} }).created).toEqual([]);
   });

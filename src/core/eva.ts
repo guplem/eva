@@ -1434,6 +1434,8 @@ export class Eva {
   async backgroundTick(): Promise<void> {
     // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
     this.alerts.wakeSnoozed();
+    // Before the guard too: a slow fetch must not make an alert at a start come minutes late.
+    this.alertThingStarts();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;
     try {
@@ -1447,7 +1449,6 @@ export class Eva {
       const widgets = this.widgets;
       if (widgets !== null) this.inBackground("The widget update check", () => widgets.checkUpdates());
       this.noticeDefaultEngine();
-      this.alertThingStarts();
       // The engine update starts first, so Eva's own update sees it and waits. It runs apart:
       // its download can take minutes, and the next ticks must still fetch the vault.
       const engineUpdater = this.engineUpdater;
@@ -1461,7 +1462,7 @@ export class Eva {
 
   /**
    * The calendar pass of the Things, on the hub (#1414). Its own timer runs it at the default interval of Eva's work.
-   * The runner of #1415 can call it instead.
+   * The runner of #1415 can call it instead, but never inside `vault.exclusive`: each write of the pass waits for it.
    */
   async thingCalendarPass(): Promise<void> {
     if (this.role() === "hub") await this.thingCalendar?.pass();
@@ -1482,8 +1483,15 @@ export class Eva {
     this.lastThingStartCheck = to;
     const calendar = this.thingCalendar;
     if (calendar?.canWrite !== false || this.role() !== "hub") return;
-    for (const { thing } of calendar.startsBetween(from, to))
-      this.alerts.notify(`thing_start:${thing.id ?? ""}`, "news", `"${thing.name ?? ""}" starts now.`);
+    try {
+      for (const { thing } of calendar.startsBetween(from, to))
+        this.alerts.notify(`thing_start:${thing.id ?? ""}`, "news", `"${thing.name ?? ""}" starts now.`);
+    } catch (error) {
+      // A Thing that Eva cannot read must not stop the rest of the tick.
+      this.options.logger?.log("warn", "Eva could not check the starts of the Things.", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

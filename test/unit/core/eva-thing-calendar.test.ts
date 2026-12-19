@@ -113,3 +113,50 @@ test("with a calendar that Eva may only read, she tells once and alerts at the s
   expect(alerts.at(-1)).toMatchObject({ key: "thing_start:dentist", level: "news", message: '"Dentist" starts now.' });
   expect(events()).toEqual([]);
 });
+
+describe("a change that another process reports (#1426)", () => {
+  const call = "---\nid: call\nstartDate: 2026-10-16T10:00:00+02:00\nfinishDate: 2026-10-16T11:00:00+02:00\n---\n";
+
+  test("gets its calendar event at once, and each page hears of it", async () => {
+    const instance = startWithGoogle();
+    await instance.thingCalendarPass();
+    const heard: unknown[] = [];
+    instance.onThingsChanged((event) => heard.push(event));
+    // `eva things` writes the file in its own process, then tells Eva.
+    sandbox.write(vault, "Life/Things/Call.thing.md", call);
+    await instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"], session: false });
+    expect(events().map((event) => event["summary"])).toEqual(["Dentist", "Call"]);
+    expect(heard).toEqual([{ kind: "things_changed" }]);
+  });
+
+  test("an unknown path changes nothing and fails nothing, and a session change still reaches the pages", async () => {
+    const instance = startWithGoogle();
+    const heard: unknown[] = [];
+    instance.onThingsChanged((event) => heard.push(event));
+    await instance.thingsChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"], session: true });
+    expect(events()).toEqual([]);
+    expect(heard).toEqual([{ kind: "things_changed" }]);
+  });
+
+  test("a satellite writes no event, and its pages still hear of the change", async () => {
+    sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+    const instance = startWithGoogle();
+    const heard: unknown[] = [];
+    instance.onThingsChanged((event) => heard.push(event));
+    sandbox.write(vault, "Life/Things/Call.thing.md", call);
+    await instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"], session: false });
+    expect(events()).toEqual([]);
+    expect(heard).toEqual([{ kind: "things_changed" }]);
+  });
+
+  test("a change through Eva herself reaches the pages too", async () => {
+    const instance = startWithGoogle();
+    const heard: unknown[] = [];
+    instance.onThingsChanged((event) => heard.push(event));
+    await instance.changeThing({ action: "create", name: "Paint", folder: "Life/Things", form: {} });
+    expect(heard.length).toBeGreaterThan(0);
+    heard.length = 0;
+    await instance.changeThingSession({ action: "start", until: "23:59", unmetNeeds: [] });
+    expect(heard.length).toBeGreaterThan(0);
+  });
+});

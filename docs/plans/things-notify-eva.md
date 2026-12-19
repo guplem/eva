@@ -22,4 +22,12 @@
 
 ## Decisions
 
-Filled in after the sub-agents look.
+Three sub-agents (2 mid-tier, 1 top-tier) looked at every gap together. They agree on each answer.
+
+- G1. Keep the work in the command, then post a notice. The command "needs no running Eva" (`things-command.ts` header). The API would make it wait on `vault.exclusive`, behind each git step, and need a second path for a stopped Eva (D6). The command collects the paths through the `onChange` of its own `ThingsService`.
+- G2. The Eva of the same machine gets the notice (`runningClient`). Only the hub writes calendar events (#1414). A satellite only tells its pages. The hub sees the change after the vault sync, at its next pass. This is a known limit, as for a change in the web app of a satellite.
+- G3. `{ kind: "things_changed" }` in `src/core/things/things-changed.ts`. Eva keeps a listener set, `onThingsChanged`. Each page socket subscribes, as for `unsentTexts`. The terminal chat socket does not. The web client fans it out with a listener set, as `onReconnect` does.
+- G4. Yes. `onChange` of `personThings` sends it, and a new `onSessionChange` option of `ThingsService` sends it for the session file and the Needs list.
+- G5. The view reads again. While the form is unsaved, it keeps the form and shows the existing "changed, load again" problem.
+- G6. A best-effort post, as `isAnswering` does: a short timeout, every error swallowed, nothing printed. `runThings` becomes async. `runCli` already awaits it.
+- G7. The usual login check (token or device cookie). A zod schema caps the list. Eva trusts no path: `ThingsService.get` finds only Things that it read in the vault, so an unknown or outside path changes nothing.

@@ -176,6 +176,7 @@ import { createDriveFolder } from "./google/google-drive.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
+import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things/things-changed.ts";
 import { EvaWorkRunner } from "./things/eva-work-runner.ts";
 import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import {
@@ -705,6 +706,8 @@ export class Eva {
   private readonly personThings: ThingsService | null;
   /** The Google Calendar events of the narrow Things. Null with no vault. */
   private readonly thingCalendar: ThingCalendar | null;
+  /** The open pages that read the Things again after a change (#1426). */
+  private readonly thingsListeners = new Set<(event: ThingsChangedEvent) => void>();
   /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
   private lastThingStartCheck: Date;
   private readonly updater: Updater | null;
@@ -1124,6 +1127,10 @@ export class Eva {
               const calendar = this.thingCalendar;
               if (calendar !== null && this.role() === "hub")
                 this.inBackground("The calendar event of a Thing", () => calendar.changed(entry));
+              this.noticeThings();
+            },
+            onSessionChange: () => {
+              this.noticeThings();
             },
           });
     this.thingCalendar =
@@ -1513,6 +1520,41 @@ export class Eva {
    */
   async thingCalendarPass(): Promise<void> {
     if (this.role() === "hub") await this.thingCalendar?.pass();
+  }
+
+  /**
+   * A change that `eva things` made in its own process (#1426). Eva syncs each changed Thing with its calendar event
+   * at once, as for a change of her own, and tells each open page. A path that is no Thing changes nothing: the
+   * periodic pass still sees every file.
+   */
+  async thingsChanged(report: ThingsReport): Promise<void> {
+    this.noticeThings();
+    const calendar = this.thingCalendar;
+    const things = this.personThings;
+    if (calendar === null || things === null || this.role() !== "hub") return;
+    // The route does not wait for this, so it never fails: one bad file must not stop the others.
+    for (const path of report.paths) {
+      try {
+        await calendar.changed(things.get(path));
+      } catch (error) {
+        if (isEvaError(error) && error.code === "thing_not_found") continue;
+        this.options.logger?.log("error", "The calendar event of a Thing failed.", {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /** Each open page hears of every change of the Things, from any front end or from `eva things` (#1426). */
+  onThingsChanged(listener: (event: ThingsChangedEvent) => void): () => void {
+    this.thingsListeners.add(listener);
+    return () => {
+      this.thingsListeners.delete(listener);
+    };
+  }
+
+  private noticeThings(): void {
+    for (const listener of this.thingsListeners) listener(thingsChangedEvent);
   }
 
   /** The person's answer to the question about a calendar event that someone edited (#1414). Only the hub asks. */

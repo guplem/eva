@@ -95,26 +95,27 @@ For a promised call, use `--text` that asks the person, such as "Did the worksho
 
 A step of a case that waits for someone gets a quiet watch (the rules of `Life/Cases/`). The watch only watches. It never sends a message while nothing happens. On the chase day (the step's `due-by`) with no answer, it adds a Thing for the person in the case folder, and ends. From then on, the step is in the person's Things and in the due-soon notice.
 
-- **Add the watch** when you write a step with `waiting-for` that is the current step. Write its `id`, from the JSON answer, in the step's `watch` key in the same change.
+- **Add the watch** when a step with `waiting-for` becomes the current step: you write it, or the step before it gets `done-on`. Write its `id`, from the JSON answer, in the step's `watch` key in the same change.
 - **When Eva can read the answer,** such as an email while Gmail is on, add a watch with the recipe of section 4 and these options:
-  - `--start` the next morning, and `--finish` the day after the chase day.
+  - `--start` the next morning.
+  - `--finish` 8 days after the chase day. So a missed run on the chase day gets another chance. The `[[done]]` run ends the watch before that.
   - Once a day: `--wait 22 --wait-unit hour --schedule "daily 08:59-10:00"`.
-  - When the chase day is more than 30 days away, such as for a blocked step, once a week: `--wait 166 --wait-unit hour --schedule "<weekday of the chase day> 08:59-10:00"`. Put `--start` on that weekday, in the next 7 days, so a run comes on the chase day.
-- **Write the prompt for three results.** Name the case file, the step, the party, the chase day and each fact of the check:
-  - The answer came: record it in the case file, as the rules of its folder say. Set `done-on` on the step, remove its `watch` key, and write the next step. Say in two sentences what changed, propose the next step, and add a line `[[done]]`.
+  - When the chase day is more than 30 days away, such as for a blocked step, once a week: `--wait 166 --wait-unit hour --schedule "<day> 08:59-10:00"`. `<day>` is the weekday of the chase day, such as `tue`. Put `--start` on the first such weekday from tomorrow on, so a run comes on the chase day.
+- **Write the prompt for three results.** Name the case file, the step, the party, the chase day and each fact of the check. Tell the run to change nothing but the case file and the one Thing below:
+  - The answer came: record it in the case file, as a dated line. Set `done-on` on the step, and remove its `watch` key. Do not write the next step: its task, reminder or watch needs a chat with the person. Say in two sentences what changed, propose the next step, and add a line `[[done]]`.
   - No answer, before the chase day: answer only [[quiet]].
-  - No answer, on the chase day or later: add a Thing for the person with `eva things add`, in the case folder, with a finish on the chase day. Name it after the step, such as "Chase the bank about the claim". Remove the step's `watch` key. Then answer only [[quiet]] and a line [[done]]. When the command fails, say why, and add no marker.
+  - No answer, on the chase day or later: run `eva things list --folder <case folder> --json`. When no open Thing has the name of the chase Thing, add it with `eva things add`, in the case folder, with a finish on the chase day. Name it after the step, such as "Chase the bank about the claim". Remove the step's `watch` key. Then answer only [[quiet]] and a line [[done]]. When a command fails, say why, and add no marker.
 - **Never send an email** to the party from a watch. Draft it, and propose it as the next step: a send needs the person's yes.
-- **When Eva cannot read the answer,** such as a promised call, or an email while Gmail is off, add no watch. Add the Thing for the person at once, with `--start` and `--finish` on the chase day. It costs no model turn. When the cause is Gmail, tell the person that a watch needs Gmail on.
+- **When Eva cannot read the answer,** such as a promised call, or an email while Gmail is off, add no watch. Add the chase Thing for the person at once, with `--start` and `--finish` on the chase day. It costs no model turn. When the cause is Gmail, tell the person that a watch needs Gmail on.
 - **When the chase day moves,** change `--finish` of the watch and the day in its prompt.
-- **When the step ends** (it gets `done-on`, loses `waiting-for`, or the case closes), delete its watch with `eva things --eva delete <id>`.
+- **When the step ends** (it gets `done-on`, loses `waiting-for`, or the case closes), delete its watch with `eva things --eva delete <id>`. Find the chase Thing, if any, with `eva things list --folder <case folder> --json`, and complete it.
 
 Example, for a chase day of 2026-11-17:
 
 ```
-eva things --eva add --name "Bank claim answer" --model sonnet --start 2026-11-04T09:00 --finish 2026-11-18 \
+eva things --eva add --name "Bank claim answer" --model sonnet --start 2026-11-04T09:00 --finish 2026-11-25 \
   --repetitions 1 --repetitions-unit any-time --wait 22 --wait-unit hour --schedule "daily 08:59-10:00" \
-  --description "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing but Life/Cases/2026-11-03-bank-claim/Case.md. If the answer came, record it there as the rules of its folder say: set done-on on the step 'Get the bank answer', remove its watch key, and write the next step. Say in two sentences what changed, propose the next step, and add a line [[done]]. Never send an email. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, run: eva things add --folder Life/Cases/2026-11-03-bank-claim --name 'Chase the bank about the claim' --finish 2026-11-17T20:00 --json. Remove the watch key of the step. Then answer only [[quiet]] and a line [[done]]. If the command fails, say why, and add no marker." --json
+  --description "Look in Gmail for an email from the bank, sent after 2026-11-03, that answers my claim. Change nothing but Life/Cases/2026-11-03-bank-claim/Case.md and the Thing below. If the answer came, add a dated line about it to that file, set done-on on the step 'Get the bank answer', and remove its watch key. Do not write the next step. Say in two sentences what changed, propose the next step, and add a line [[done]]. Never send an email. If none came and today is before 2026-11-17, answer only [[quiet]]. If none came and today is 2026-11-17 or later, run: eva things list --folder Life/Cases/2026-11-03-bank-claim --json. If no open Thing is named 'Chase the bank about the claim', run: eva things add --folder Life/Cases/2026-11-03-bank-claim --name 'Chase the bank about the claim' --finish 2026-11-17T20:00 --json. Remove the watch key of the step. Then answer only [[quiet]] and a line [[done]]. If a command fails, say why, and add no marker." --json
 ```
 
 ## 6. Change, turn off or remove one

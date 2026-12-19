@@ -40,10 +40,10 @@ summary: Claim for a broken bumper. The insurer has the photos.
 - **A due day gets a dated reminder:** the `deadline`, and the `due-by` of a step that is for the person to do. A step with `waiting-for` gets none. The rule "A thing to do with a due day" in the root `AGENTS.md` says where the reminder goes and on which day.
 - **A step with `waiting-for` gets a watch:** a quiet Thing of Eva. _Watch a case step_ of the `eva-work` skill says how to write it.
   - Add the watch when the step becomes the current step, and write its id in `watch` in the same change.
-  - While no answer comes, the watch sends no message. When the answer comes, Eva records it here, tells the person, and proposes the next step.
-  - On the `due-by` day with no answer, the watch adds a Thing for the person in this folder, with a finish on that day. Then the watch ends, and the step loses `watch`.
+  - While no answer comes, the watch sends no message. When the answer comes, Eva records it here, tells the person, and proposes the next step. The person and Eva then write the next step in a chat.
+  - From the `due-by` day with no answer, the watch adds a Thing for the person in this folder, with a finish on that day. Then the watch ends, and the step loses `watch`.
   - When Eva cannot read the answer, such as a phone call, the step gets that Thing at once, and no watch.
-  - When `due-by` moves, change the watch. When the step gets `done-on`, loses `waiting-for`, or the case closes, delete its watch with `eva things --eva delete <id>`. Complete the step's Thing for the person, if it has one.
+  - When `due-by` moves, change the watch. When the step gets `done-on`, loses `waiting-for`, or the case closes, delete its watch with `eva things --eva delete <id>`. Find the step's Thing for the person, if any, with `eva things list --folder <this folder> --json`, and complete it.
 - **The text under the front matter** links each note that the case is about by its path, such as `Life/Inventory/Car - Example Model - 1234ABC`. Then it holds what happened, one dated line for each event: a call, an email, an answer.
 - **Beside `Case.md`:** the evidence, such as photos, emails, forms and receipts.
 

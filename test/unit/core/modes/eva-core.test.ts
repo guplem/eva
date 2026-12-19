@@ -123,6 +123,9 @@ describe("eva-core", () => {
     expect(section).toContain("eva things add");
     expect(section).toContain("--folder Life/Cases/");
     expect(section).toMatch(/--finish 2026-11-17/);
+    // A missed run on the chase day gets another chance, and a retry never adds a second Thing.
+    expect(section).toContain("--finish 2026-11-25");
+    expect(section).toContain("When no open Thing has the name of the chase Thing");
     // An email to the other party still needs the person's yes.
     expect(section).toContain("Never send an email");
   });

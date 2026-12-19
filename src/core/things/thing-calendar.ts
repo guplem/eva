@@ -22,8 +22,6 @@ export const calendarKey = "calendar";
 export const calendarStateFile = ".eva/things-calendar.json";
 /** The name of the calendar that Eva creates. The person can rename it: Eva finds it by its ID. */
 export const calendarName = "Eva";
-/** The default interval of Eva's work, a setting of the person in #1415. The runner of #1415 can call `pass` instead of its own timer. */
-export const calendarPassMs = 10 * 60_000;
 /** The key of the question about an edited event. The id follows it. */
 export const calendarQuestionPrefix = "thing_calendar:";
 

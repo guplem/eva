@@ -178,11 +178,22 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - `.eva/things-calendar.json` names the calendar and its Google account, so a new hub finds the same calendar.
 - The `calendar` key of the Thing holds the event ID and the `etag`: Google's mark that changes at each edit of the event.
 - `ThingsService.onChange` syncs one Thing at once.
-- A pass syncs every Thing at the start and every 10 minutes, on its own timer. The runner of Eva's work can call `Eva.thingCalendarPass` instead.
+- A pass syncs every Thing at the start of each round of Eva's work, below.
 - A new `etag` with a new title or time opens the question `thing_calendar:<id>`. The same `etag` with a changed Thing rewrites the event.
 - A missing event is built again. The pass deletes each event of Eva's calendar that no Thing links.
 - Only the hub syncs. Each write waits for the vault lock, which keeps it out of a sync step, and for the end of a turn or a vault upgrade. Meanwhile, the sync keeps its own link in memory. So Eva never mistakes her change for a person's edit.
 - With no right to write, Eva sends `thing_start:<id>` at each start, from a check that runs each minute.
+
+**Eva's work.** `EvaWorkRunner` (`src/core/things/eva-work-runner.ts`) runs Eva's own Things, in `.eva/Things/`, with no AI turn to choose them. It is built, but turned off: the core option `evaWork` is off until the schedules become Eva's work (#1417).
+
+- A round runs at the start, then once in each interval of the setting `evaWork.intervalMinutes`. A check each minute reads the setting, so a change applies within one minute.
+- Each round first runs the calendar pass of the person's Things, outside the vault lock.
+- Then, on the hub only, the round asks the engine for the first ready Thing (`ThingsService.nextReady`). Eva's work has no session: no end, every Need met, no avoided folder and no minimum importance.
+- The Thing runs as a scheduled prompt runs: a fresh chat named after the Thing answers the body of its file. The header key `model` picks the model. `[[quiet]]` hides the answer.
+- A run that succeeds completes the Thing. `[[done]]` completes it for good (`ThingsService.completeForGood`), also when it repeats.
+- The real id of a Thing and its completion go through the vault lock, so a sync step never loses them. The round skips its Things during a vault upgrade.
+- A run that fails leaves the Thing as it is, and sends the alert `eva_work:<id>`. The next round tries again, and a success clears the alert.
+- Each Thing runs at most once in a round. A Thing that stays ready, such as one with no wait, runs once in each round. The round ends when no Thing is ready.
 
 **The Start menu on Windows.** Windows Search reads no `.gitignore`, so Eva gives it one exclude rule for each entry that git ignores, each `.git` folder and each secret file. A PowerShell script, `src/core/files/windows-search.ps1`, changes the rules with no administrator rights. Its save can hang for hours, so it runs in a child process with a one-minute timeout, and saves only after a change. When git cannot list the ignored files, Eva keeps the old rules, so a secret file never enters the index.
 

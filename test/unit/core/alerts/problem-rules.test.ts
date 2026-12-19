@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   bwrapProfileProblem,
   scheduleFiringProblem,
+  evaWorkProblem,
   engineLoginProblem,
   engineMissingProblem,
   engineRestartProblem,
@@ -411,5 +412,16 @@ describe("vaultPlacesProblem (#1183)", () => {
     expect(problem?.message).toContain("Create them");
     // No Assistant chat works without .eva/assistant.md.
     expect(problem?.message).not.toContain("ask the Assistant");
+  });
+});
+
+describe("evaWorkProblem", () => {
+  test("names the Thing and the reason, and says that the next round tries again", () => {
+    const problem = evaWorkProblem("Check the mail", "No engine.");
+    expect(problem.level).toBe("error");
+    expect(problem.message).toBe(
+      'Eva\'s work "Check the mail" failed: No engine. The next round tries again. Send /logs to see more.',
+    );
+    expect(problem.resolvedMessage).toBe('Eva\'s work "Check the mail" ran again.');
   });
 });

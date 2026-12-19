@@ -233,9 +233,17 @@ export class ThingsService {
    */
   nextReady(options: { readonly avoid?: readonly string[] } = {}): ThingEntry | null {
     const state = this.read();
+    // A Thing to avoid can be gone, such as one that its run deleted: it is no error.
+    const avoid = (options.avoid ?? []).flatMap((reference) => {
+      try {
+        return [this.find(state, reference).thing];
+      } catch {
+        return [];
+      }
+    });
     const best = getBest({
       allThings: state.things,
-      avoidSelecting: new ThingSet((options.avoid ?? []).map((reference) => this.find(state, reference).thing)),
+      avoidSelecting: new ThingSet(avoid),
       date: state.now,
       availableTime: readyWindow,
       avoidedGroups: [],

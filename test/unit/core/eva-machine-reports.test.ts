@@ -318,12 +318,17 @@ describe("machine reports (#126)", () => {
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
   });
 
-  test("a satellite drops the schedule problems of its time as hub, because no firing clears them now", async () => {
+  test("a satellite drops the schedule and Eva's work problems of its time as hub, because nothing clears them now", async () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("other-pc"));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     instance.reportProblem("schedule:daily", {
       level: "error",
       message: "The schedule failed.",
+      resolvedMessage: "Ok.",
+    });
+    instance.reportProblem("eva_work:mail", {
+      level: "error",
+      message: "Eva's work failed.",
       resolvedMessage: "Ok.",
     });
     await instance.syncVault();

@@ -49,6 +49,7 @@ import {
   machineAheadMessage,
   migrationFailedMessage,
   scheduleFiringProblem,
+  evaWorkProblem,
   uncleanExitMessage,
   updateProblem,
   relayedProblem,
@@ -128,7 +129,7 @@ import {
   type RepositoryFixResult,
   type RetryChoice,
 } from "./projects/project-work.ts";
-import { Scheduler } from "./schedules/scheduler.ts";
+import { Scheduler, type ScheduledChatStarter } from "./schedules/scheduler.ts";
 import { dropFavorites, moveFavorites, readFavorites, setFavorite, type Favorite } from "./files/vault-favorites.ts";
 import {
   browseVault,
@@ -175,7 +176,8 @@ import { createDriveFolder } from "./google/google-drive.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
-import { calendarPassMs, calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
+import { EvaWorkRunner } from "./things/eva-work-runner.ts";
+import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { TaskApp } from "./widgets/widget-task-app.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
@@ -382,6 +384,8 @@ export interface EvaOptions {
   readonly updateChannel?: UpdateChannel | null;
   /** Stops Eva so that she starts again: after an update, and for a restart on request. */
   readonly restartForUpdate?: () => void;
+  /** Runs Eva's own Things (#1415). Off until the schedules become Eva's work (#1417). */
+  readonly evaWork?: boolean;
   /** Phone access through Tailscale, such as the RemoteAccessWatcher. Null: `tailscaleServe` is off. */
   readonly remoteAccess?: RemoteAccessControl | null;
   /** One GET of the GitHub API, for the setup report. Default: `gh api`. */
@@ -553,6 +557,8 @@ const turnTimeoutMs = 2 * 60 * 60_000;
 /** A running chat pauses the vault sync and the updates, so even a wait for the person ends (#938). */
 const turnCapMs = 12 * 60 * 60_000;
 const scheduleTickMs = 30_000;
+/** The runner of Eva's work checks each minute whether its interval passed. */
+const evaWorkTickMs = 60_000;
 /**
  * How many alerts a device can read after a push: the newest is the one it shows. The chats push
  * too, and each device reads only its own, so the list keeps more than one device needs.
@@ -674,7 +680,10 @@ export class Eva {
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private scheduleTimer: ReturnType<typeof setInterval> | null = null;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
-  private thingCalendarTimer: ReturnType<typeof setInterval> | null = null;
+  /** Ticks the runner of Eva's work, which also runs the calendar pass of the Things. */
+  private evaWorkTimer: ReturnType<typeof setInterval> | null = null;
+  /** The runner of Eva's own Things (#1415). Null with no vault. */
+  private readonly evaWork: EvaWorkRunner | null;
   /** The person's Things, for the calendar events of #1414. Null with no vault. */
   private readonly personThings: ThingsService | null;
   /** The Google Calendar events of the narrow Things. Null with no vault. */
@@ -1311,6 +1320,45 @@ export class Eva {
       chatNotifications.idle(sessionId, state);
     });
 
+    // The Scheduler and the runner of Eva's work run a prompt in the same way (#1415).
+    const scheduledChats: ScheduledChatStarter = {
+      createChat: (name, model) =>
+        this.createAssistantSession({
+          source: "schedule",
+          ...(model === undefined ? {} : { model }),
+          title: name,
+        }).id,
+      send: (sessionId, prompt) => {
+        scheduledRuns.set(sessionId, false);
+        chatNotifications.holdRun(sessionId);
+        return this.sessions.sendWithResult(sessionId, prompt, "schedule");
+      },
+      answerOf: (sessionId) => ({
+        // A scheduled run has a fresh chat, so each of its turns belongs to the run.
+        text: this.sessions
+          .get(sessionId)
+          .turns.map((turn) => turn.answerText)
+          .join("\n\n"),
+        personWrote: scheduledRuns.get(sessionId) === true,
+      }),
+      endRun: (sessionId, deliver) => {
+        scheduledRuns.delete(sessionId);
+        chatNotifications.endRun(sessionId, deliver);
+        if (deliver) {
+          this.useChatDefaults(sessionId);
+          return;
+        }
+        // A quiet run leaves nothing behind. A chat that cannot go stays, and still sends nothing.
+        try {
+          this.sessions.delete(sessionId);
+        } catch (error) {
+          options.logger?.log("warn", "Eva could not delete the chat of a quiet scheduled run.", {
+            sessionId,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    };
     this.schedules =
       vaultPath === null
         ? null
@@ -1320,49 +1368,30 @@ export class Eva {
             timeZone: options.config.timeZone ?? "UTC",
             isHub: () => this.role() === "hub",
             now: options.now,
-            chats: {
-              createChat: (name, model) =>
-                this.createAssistantSession({
-                  source: "schedule",
-                  ...(model === undefined ? {} : { model }),
-                  title: name,
-                }).id,
-              send: (sessionId, prompt) => {
-                scheduledRuns.set(sessionId, false);
-                chatNotifications.holdRun(sessionId);
-                return this.sessions.sendWithResult(sessionId, prompt, "schedule");
-              },
-              answerOf: (sessionId) => ({
-                // A scheduled run has a fresh chat, so each of its turns belongs to the run.
-                text: this.sessions
-                  .get(sessionId)
-                  .turns.map((turn) => turn.answerText)
-                  .join("\n\n"),
-                personWrote: scheduledRuns.get(sessionId) === true,
-              }),
-              endRun: (sessionId, deliver) => {
-                scheduledRuns.delete(sessionId);
-                chatNotifications.endRun(sessionId, deliver);
-                if (deliver) {
-                  this.useChatDefaults(sessionId);
-                  return;
-                }
-                // A quiet run leaves nothing behind. A chat that cannot go stays, and still sends nothing.
-                try {
-                  this.sessions.delete(sessionId);
-                } catch (error) {
-                  options.logger?.log("warn", "Eva could not delete the chat of a quiet scheduled run.", {
-                    sessionId,
-                    reason: error instanceof Error ? error.message : String(error),
-                  });
-                }
-              },
-            },
+            chats: scheduledChats,
             reportFiring: (schedule, failure) => {
               this.alerts.report(
                 `schedule:${schedule.id}`,
                 failure === null ? null : scheduleFiringProblem(schedule.name, failure),
               );
+            },
+            ...(options.logger === undefined ? {} : { logger: options.logger }),
+          });
+    this.evaWork =
+      vaultPath === null
+        ? null
+        : new EvaWorkRunner({
+            things: new ThingsService({ vaultPath, owner: "eva", clock: { now: options.now }, timeZone }),
+            chats: scheduledChats,
+            clock: { now: options.now },
+            isHub: () => this.role() === "hub",
+            // Off until the schedules become Eva's work (#1417). A vault upgrade owns the vault until it ends.
+            enabled: () => options.evaWork === true && !upgradeIsOpen(vaultPath),
+            write: (work) => this.vault.exclusive(work),
+            intervalMinutes: () => this.settings.config.evaWork.intervalMinutes,
+            calendarPass: () => this.thingCalendarPass(),
+            report: (thingId, name, failure) => {
+              this.alerts.report(`eva_work:${thingId}`, failure === null ? null : evaWorkProblem(name, failure));
             },
             ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
@@ -1418,12 +1447,13 @@ export class Eva {
     this.backgroundTimer ??= setInterval(() => {
       this.inBackground("The vault fetch and the update check", () => this.backgroundTick());
     }, backgroundTickMs);
-    if (this.thingCalendarTimer === null) {
-      this.thingCalendarTimer = setInterval(() => {
-        this.inBackground("The calendar pass of the Things", () => this.thingCalendarPass());
-      }, calendarPassMs);
-      // The first pass runs at the start, so a new event or a question does not wait 10 minutes.
-      this.inBackground("The calendar pass of the Things", () => this.thingCalendarPass());
+    const evaWork = this.evaWork;
+    if (this.evaWorkTimer === null && evaWork !== null) {
+      this.evaWorkTimer = setInterval(() => {
+        this.inBackground("The round of Eva's work", () => evaWork.tick());
+      }, evaWorkTickMs);
+      // The first round runs at the start, so a new event or a question does not wait for the interval.
+      this.inBackground("The round of Eva's work", () => evaWork.tick());
     }
   }
 
@@ -1461,8 +1491,8 @@ export class Eva {
   }
 
   /**
-   * The calendar pass of the Things, on the hub (#1414). Its own timer runs it at the default interval of Eva's work.
-   * The runner of #1415 can call it instead, but never inside `vault.exclusive`: each write of the pass waits for it.
+   * The calendar pass of the Things, on the hub (#1414). Each round of Eva's work runs it (#1415), never inside
+   * `vault.exclusive`: each write of the pass waits for it.
    */
   async thingCalendarPass(): Promise<void> {
     if (this.role() === "hub") await this.thingCalendar?.pass();
@@ -2269,8 +2299,8 @@ export class Eva {
     this.sweepTimer = null;
     this.scheduleTimer = null;
     this.backgroundTimer = null;
-    if (this.thingCalendarTimer !== null) clearInterval(this.thingCalendarTimer);
-    this.thingCalendarTimer = null;
+    if (this.evaWorkTimer !== null) clearInterval(this.evaWorkTimer);
+    this.evaWorkTimer = null;
   }
 
   /** Saves changes made outside a turn. It never runs during an Assistant turn (lessons 22, 30). */
@@ -3772,9 +3802,9 @@ export class Eva {
       // The new hub sends these problems, so a "resolved" line from here would be false.
       for (const keys of this.relayed.values()) for (const key of keys) this.alerts.dismiss(key);
       this.relayed = new Map();
-      // A satellite fires no schedule, so nothing would clear the firing problems of its time as hub.
+      // A satellite fires no schedule and runs no Thing of Eva, so nothing would clear their problems of its time as hub.
       for (const alert of this.alerts.openAlerts())
-        if (alert.key.startsWith("schedule:")) this.alerts.dismiss(alert.key);
+        if (alert.key.startsWith("schedule:") || alert.key.startsWith("eva_work:")) this.alerts.dismiss(alert.key);
       // A satellite runs no calendar pass, so nothing would close its questions and its problem.
       for (const alert of this.alerts.openAlerts())
         if (alert.key.startsWith(calendarQuestionPrefix) || alert.key === thingCalendarProblemKey)

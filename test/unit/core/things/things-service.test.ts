@@ -583,6 +583,11 @@ describe("the next ready Thing of Eva (#1415)", () => {
     expect(existsSync(join(vault, ".eva/Things/Needs.md"))).toBe(false);
   });
 
+  test("a Thing to avoid that is gone is no error", () => {
+    evaThing("Here", "id: here");
+    expect(service("eva").nextReady({ avoid: ["gone", ".eva/Things/Gone.thing.md"] })?.thing.id).toBe("here");
+  });
+
   test("a Thing with a wait of 2 hours is ready again only after 2 hours", () => {
     evaThing("Check", "id: check\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 2\nwaitUnit: hour");
     const things = service("eva");

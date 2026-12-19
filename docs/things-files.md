@@ -89,6 +89,17 @@ calendar:
 - Eva removes the key when the Thing loses its event: when it is completed or deleted, or its window becomes a day or longer.
 - `.eva/things-calendar.json` holds the ID of Eva's calendar and the Google account that owns it.
 
+## A Thing of Eva
+
+A Thing in `.eva/Things/` is work that Eva does by herself. The body is the prompt of its run. The time rule is the engine's own keys, such as `repetitions`, `wait` and `weeklySchedule`. One more key is optional:
+
+```yaml
+model: haiku
+```
+
+- `model` picks the model of the run: `haiku`, `sonnet` or `opus`. Any other value gives the default model of new chats.
+- A run that succeeds adds a completion. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions.
+
 ## The Needs: `Needs.md`
 
 A Need is a condition that the person meets or not at a moment, such as "At home". The list is personal: one for the person, one for Eva.

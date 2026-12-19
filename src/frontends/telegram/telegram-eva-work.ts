@@ -6,6 +6,7 @@ import type { Eva } from "../../core/eva.ts";
 import { button } from "./telegram-buttons.ts";
 import type { EvaWorkEvent } from "../../core/things/eva-work-runner.ts";
 import type { ThingCard } from "../../core/things/thing-requests.ts";
+import { EvaError } from "../../shared/errors.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
 import { isMessageNotModified } from "./telegram-cards.ts";
 import { buttonsPerMessage, type TelegramFiles } from "./telegram-files.ts";
@@ -61,8 +62,9 @@ export class TelegramEvaWork {
   }
 
   /**
-   * A Remove button. A remove cannot be undone, so its first tap only asks; "Keep" shows the list
-   * again. Each step replaces the buttons' message, so an old question never stays.
+   * A Remove button. Its first tap only asks; "Keep" shows the list again. A remove only marks the
+   * Thing as deleted, and Eva erases it after 30 days. Each step replaces the buttons' message, so an
+   * old question never stays.
    */
   async press(
     chatId: number,
@@ -71,7 +73,12 @@ export class TelegramEvaWork {
     thingId: string,
     step: string | undefined,
   ): Promise<void> {
-    const thing = this.cards()?.things.find((card) => card.id === thingId);
+    const read = this.read();
+    if (read.kind === "failed") {
+      await this.options.sender.send(chatId, topicId, readFailedText);
+      return;
+    }
+    const thing = read.kind === "ok" ? read.answer.things.find((card) => card.id === thingId) : undefined;
     if (thing === undefined) {
       await this.options.sender.send(chatId, topicId, `No work ${thingId} exists.`);
       return;
@@ -83,7 +90,7 @@ export class TelegramEvaWork {
       return;
     }
     if (step !== "yes") {
-      await this.replace(chatId, topicId, messageId, `Remove ${name}? This cannot be undone.`, {
+      await this.replace(chatId, topicId, messageId, `Remove ${name}?`, {
         inline_keyboard: [
           [button("Remove", `s:${thingId}:yes`, "danger"), { text: "Keep", callback_data: `s:${thingId}:no` }],
         ],
@@ -96,34 +103,36 @@ export class TelegramEvaWork {
       await this.replace(chatId, topicId, messageId, `No work ${thingId} exists.`);
       return;
     }
-    await this.replace(chatId, topicId, messageId, `Removed ${name}.`);
+    await this.replace(chatId, topicId, messageId, `Removed ${name}. Eva erases it in 30 days.`);
   }
 
-  /** Eva's Things that are not finished, or null without a vault. */
-  private cards(): ReturnType<Eva["thingList"]> | null {
+  /** Eva's Things that are not finished. Only a missing vault is an expected answer. */
+  private read(): ReadResult {
     try {
-      return this.options.eva.thingList(".eva/Things", false, "eva");
-    } catch {
-      return null;
+      return { kind: "ok", answer: this.options.eva.thingList(".eva/Things", false, "eva") };
+    } catch (error) {
+      return error instanceof EvaError && error.code === "vault_not_found" ? { kind: "no_vault" } : { kind: "failed" };
     }
   }
 
   /** The text and the buttons of the /evawork answer. */
   private listing(): { readonly text: string; readonly markup?: unknown } {
-    const answer = this.cards();
-    if (answer === null) return { text: "No vault is configured, so there is no work of Eva." };
-    const { things, broken } = answer;
+    const read = this.read();
+    if (read.kind === "no_vault") return { text: "No vault is configured, so there is no work of Eva." };
+    if (read.kind === "failed") return { text: readFailedText };
+    const { things, broken } = read.answer;
     const lines = things.map((card) => `• ${nameOf(card)}, ${stateOf(card)}`);
     if (broken.length > 0)
       lines.push("", "Files of Eva's work with problems:", ...broken.map((file) => `• ${file.path}: ${file.reason}`));
     if (lines.length === 0) return { text: "No work of Eva. Ask Eva to add some." };
     return {
       text: lines.join("\n"),
-      ...(things.length === 0
+      ...(!things.some(canRemove)
         ? {}
         : {
             markup: {
               inline_keyboard: things
+                .filter(canRemove)
                 .slice(0, buttonsPerMessage)
                 .map((card) => [{ text: `Remove ${nameOf(card)}`, callback_data: `s:${card.id}` }]),
             },
@@ -227,6 +236,21 @@ export class TelegramEvaWork {
       return null;
     }
   }
+}
+
+type ReadResult =
+  | { readonly kind: "ok"; readonly answer: ReturnType<Eva["thingList"]> }
+  | { readonly kind: "no_vault" }
+  | { readonly kind: "failed" };
+
+const readFailedText = "Eva's work could not be read. Try again in a moment.";
+
+/**
+ * A file with no stored id has a `path:` id, and a long id breaks the 64 bytes that Telegram allows
+ * in callback data. Such a Thing shows in the list with no Remove button.
+ */
+function canRemove(card: ThingCard): boolean {
+  return !card.id.startsWith("path:") && new TextEncoder().encode(`s:${card.id}:yes`).length <= 64;
 }
 
 function nameOf(card: ThingCard): string {

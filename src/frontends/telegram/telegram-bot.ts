@@ -1076,7 +1076,7 @@ export class TelegramBot {
   }
 
   /**
-   * /stop: the place's own chat first, then a scheduled run, which binds to its topic only at its
+   * /stop: the place's own chat first, then a run of Eva's work, which binds to its topic only at its
    * end (#687). As on the web, a message that waits behind the turn still runs, so the phone hears it.
    */
   private async stopWork(chatId: number, topicId: number | null): Promise<void> {
@@ -1546,7 +1546,7 @@ export class TelegramBot {
       if (event.kind === "text") this.lateTopics.add(event.sessionId);
       if (event.kind === "turn_finished" || event.kind === "turn_failed") {
         this.lateTopics.delete(event.sessionId);
-        // A scheduled run has no topic until its end, and a quiet run never gets one (#687).
+        // A run of Eva's work has no topic until its end, and a quiet run never gets one (#687).
         this.stopTyping(event.sessionId);
         // Never sent, so its warning key stays free for a chat in Telegram.
         this.takeUsageLines(event.sessionId);
@@ -1591,7 +1591,7 @@ export class TelegramBot {
         // Its turn starts now, so Telegram shows that Eva works.
         this.startTyping(target.chatId, target.topicId, event.sessionId, event.origin === "schedule");
         // The web chat shows every message, so the topic shows the ones that Telegram did not send.
-        // A scheduled prompt stays out: the topic shows only its answer.
+        // The prompt of a run of Eva's work stays out: the topic shows only its answer.
         if (event.origin === "telegram" || event.origin === "schedule") return;
         // In the chat's order: a long message goes in parts, and the answer must not come between them.
         await this.inOrder(event.sessionId, async () => {
@@ -1802,7 +1802,7 @@ export class TelegramBot {
   }
 
   /**
-   * Shows that Eva works: the live preview in a private chat, else "typing". A scheduled run shows
+   * Shows that Eva works: the live preview in a private chat, else "typing". A run of Eva's work shows
    * "typing" only: it can end quiet, with no message that would remove a draft.
    */
   private startTyping(chatId: number, topicId: number | null, sessionId: string, typingOnly = false): void {

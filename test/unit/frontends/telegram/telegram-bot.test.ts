@@ -3549,8 +3549,8 @@ describe("Eva's work (lessons 70, 126)", () => {
     telegram.pressButton(owner, "s:Morning:yes");
     await settle(bot, () => telegram.sentTexts().length >= 1);
     expect(telegram.callsTo("editMessageText").map((call) => call.params["text"])).toEqual([
-      "Remove Morning? This cannot be undone.",
-      "Removed Morning.",
+      "Remove Morning?",
+      "Removed Morning. Eva erases it in 30 days.",
     ]);
     expect(JSON.stringify(telegram.callsTo("editMessageText")[0]?.params["reply_markup"])).toContain(
       '"s:Morning:yes","style":"danger"',

@@ -354,3 +354,25 @@ describe("secrets in the form", () => {
     expect(details.needs).toEqual([{ name: "Online", sentence: "with key ****" }]);
   });
 });
+
+describe("the version of a Thing", () => {
+  test("does not change when Eva writes outside data, such as the calendar event", () => {
+    const things = service();
+    const { path } = things.create({ name: "Dentist", folder: project });
+    const { version } = thingDetails(things, path);
+    things.setHeaderData(path, "calendar", { eventId: "e1", etag: "t1" });
+    expect(thingDetails(things, path).version).toBe(version);
+    applyThingChange(things, { action: "complete", reference: path, version }, (text) => text);
+  });
+
+  test("refuses a change of the Needs when Eva hid a secret in one of them", () => {
+    const things = service();
+    const { path } = things.create({ name: "Call", folder: project, fields: { needs: ["Key ghp_abc"] } });
+    const redact = (text: string): string => text.replace(/ghp_\w+/gu, "****");
+    expect(
+      invalid(() =>
+        applyThingChange(things, { action: "edit", reference: path, form: { needs: ["Key ****", "Home"] } }, redact),
+      ),
+    ).toContain("secret");
+  });
+});

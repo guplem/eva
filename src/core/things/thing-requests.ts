@@ -9,6 +9,7 @@ import { Dependency, Thing } from "./engine/thing.ts";
 import type { Need } from "./needs-file.ts";
 import { duration } from "./engine/zoned-date.ts";
 import { fileVersion } from "../projects/project-file.ts";
+import { thingToMap } from "./engine/stored.ts";
 import { parseScheduleWindows } from "./schedule-text.ts";
 import { parseFileDate, parseFileDuration, parseImportance } from "./thing-values.ts";
 import { viewThing, type ThingView } from "./thing-view.ts";
@@ -41,7 +42,7 @@ export interface ThingDetails {
   readonly others: readonly ThingOption[];
   /** The person's time zone: each date of the form is a wall-clock time in it. */
   readonly zone: string;
-  /** The version of the file, as the file explorer gives it. A change names it, so a newer change is never lost. */
+  /** The version of the Thing. A change names it, so a newer change is never lost. */
   readonly version: string;
   /** False for a text in which Eva hid a secret: a save from the page would write the hidden form. */
   readonly editable: { readonly name: boolean; readonly description: boolean };
@@ -104,7 +105,7 @@ export function thingDetails(things: ThingsService, reference: string): ThingDet
     needs: overview.needs,
     others,
     zone: overview.zone,
-    version: fileVersion(things.fileText(path)),
+    version: thingVersion(things, path),
     editable: { name: true, description: true },
   };
 }
@@ -263,7 +264,7 @@ export type ThingChange =
 
 export interface ThingTarget {
   readonly reference: string;
-  /** The version of the file that the person saw. A change to a newer file throws `file_changed`. */
+  /** The version of the Thing that the person saw. A change to a newer Thing throws `file_changed`. */
   readonly version?: string | undefined;
 }
 
@@ -285,7 +286,7 @@ export function applyThingChange(
     });
   }
   const { reference } = change;
-  if (change.version !== undefined && fileVersion(things.fileText(reference)) !== change.version)
+  if (change.version !== undefined && thingVersion(things, reference) !== change.version)
     throw new EvaError("file_changed", "The Thing changed since you opened it. Load it again, then redo your change.");
   switch (change.action) {
     case "edit":
@@ -314,7 +315,11 @@ export function applyThingChange(
 
 function refuseHiddenSecret(thing: Thing, form: ThingForm, redact: (text: string) => string): void {
   const hides = (text: string | null): boolean => text !== null && redact(text) !== text;
-  if ((form.name !== undefined && hides(thing.name)) || (form.description !== undefined && hides(thing.description)))
+  if (
+    (form.name !== undefined && hides(thing.name)) ||
+    (form.description !== undefined && hides(thing.description)) ||
+    (form.needs !== undefined && thing.needs.some(hides))
+  )
     throw invalid("Eva hid a secret in this text, so she does not change it from the page.");
 }
 
@@ -323,4 +328,13 @@ function refuseNewSecret(texts: readonly string[], form: ThingForm, redact: (tex
   const all = [...texts, form.name ?? "", form.description ?? "", ...(form.needs ?? [])];
   if (all.some((text) => redact(text) !== text))
     throw invalid("The text holds a secret, such as a token, so Eva does not save it.");
+}
+
+/**
+ * The version of the Thing: a hash of its fields, its name and its description. Outside data stays out of it, so the
+ * calendar event that Eva writes after a save is no change of the person's Thing (#1414).
+ */
+function thingVersion(things: ThingsService, reference: string): string {
+  const { thing } = things.get(reference);
+  return fileVersion(JSON.stringify({ ...thingToMap(thing), name: thing.name, description: thing.description }));
 }

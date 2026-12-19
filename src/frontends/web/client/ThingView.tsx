@@ -1,9 +1,9 @@
 /**
  * The view of a `.thing.md` file (#1412): its state, why it is blocked, its actions, and a form of every field.
  * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
- * and checks each value: the form sends only the fields that changed, with the version of the file.
+ * and checks each value: the form sends only the fields that changed, with the version of the Thing.
  */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
 import { api, ApiError } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -61,16 +61,13 @@ export function ThingView({
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loads, setLoads] = useState(0);
-  /** The version that the view shows. A change answers the new Thing, so the new file of Files needs no second read. */
-  const shown = useRef<string | null>(null);
+  // A new file loads the Thing again. The page keeps its key while the Thing is the same, such as after Eva writes
+  // its calendar event, so a form that the person types in stays.
   useEffect(() => {
-    if (shown.current === version) return undefined;
     let isCurrent = true;
     api.thing(path).then(
       (found) => {
-        if (!isCurrent) return;
-        shown.current = found.version;
-        setDetails(found);
+        if (isCurrent) setDetails(found);
       },
       (caught: unknown) => {
         if (!isCurrent) return;
@@ -97,7 +94,6 @@ export function ThingView({
     setProblem(null);
     try {
       const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
-      shown.current = changed.version;
       setDetails(changed);
       onChanged(changed.thing.path);
       return true;

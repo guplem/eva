@@ -1628,8 +1628,13 @@ function FilePreview({
           raw={raw}
           wrap={wrap}
           onThingChanged={(changed) => {
-            // After the next render, so the view of the saved Thing holds no unsaved form that would ask first.
-            if (changed !== file.path) setTimeout(() => goTo(fileAddressOf(changed)), 0);
+            // After the next render, so the view of the saved Thing holds no unsaved form that would ask first. A save
+            // from the leave question moves the person elsewhere: the new path then waits for no one.
+            const before = fileAddressOf(file.path);
+            if (changed !== file.path)
+              setTimeout(() => {
+                if (window.location.hash === before) goTo(fileAddressOf(changed));
+              }, 0);
             else void loadAgainQuietly();
           }}
           onThingGuard={setThingAsk}

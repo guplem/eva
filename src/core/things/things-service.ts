@@ -356,11 +356,6 @@ export class ThingsService {
     return this.eraseOld(this.read());
   }
 
-  /** The text of the file of the Thing of [reference], as it is on the disk now. */
-  fileText(reference: string): string {
-    return this.readThingText(this.get(reference));
-  }
-
   /** The value of one key of outside data in the header of the Thing, such as `calendar`, or undefined. */
   headerData(reference: string, key: string): unknown {
     const entry = this.find(this.read(), reference);

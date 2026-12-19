@@ -8,7 +8,7 @@ function parseDartInt(text: string): number {
   const match = /^([+-]?)(?:0x([0-9a-f]+)|(\d+))$/iu.exec(dartTrim(text));
   if (match === null) throw new Error(`Invalid number: ${text}`);
   const value = match[2] === undefined ? Number(match[3]) : Number.parseInt(match[2], 16);
-  return match[1] === "-" ? -value : value;
+  return (match[1] === "-" ? -value : value) + 0;
 }
 
 /** A time of day (hour and minute) with no date. */

@@ -113,16 +113,33 @@ function optionalText(value: unknown, name: string): string | null {
   return value === null || value === undefined ? null : text(value, name);
 }
 
-/** Dart's `num.parse(value.toString())`. */
-function number(value: unknown, name: string): number {
-  if (typeof value === "number") return value;
-  const trimmed = typeof value === "string" ? dartTrim(value) : "";
-  const parsed = trimmed.length === 0 ? Number.NaN : Number(trimmed);
-  return Number.isNaN(parsed) && trimmed !== "NaN" ? fail(value, name) : parsed;
+// The texts of Dart's `double.parse`. `Number` also reads "0b11" and "0o7", which Dart refuses.
+const dartDouble = /^[+-]?(?:NaN|Infinity|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)$/iu;
+const dartHexInteger = /^([+-]?)0x([0-9a-f]+)$/iu;
+
+function parseDouble(trimmed: string): number {
+  return trimmed.replace(/^[+-]/u, "") === "NaN" ? Number.NaN : Number(trimmed);
 }
 
-/** Dart's mapper for an `int`: the number, rounded half away from zero. */
-const integer = (value: unknown, name: string): number => dartRound(number(value, name));
+/** Dart's mapper for a `double`: `double.parse(value.toString())`. */
+function double(value: unknown, name: string): number {
+  if (typeof value === "number") return value;
+  const trimmed = typeof value === "string" ? dartTrim(value) : "";
+  return dartDouble.test(trimmed) ? parseDouble(trimmed) : fail(value, name);
+}
+
+/** Dart's mapper for an `int`: `num.parse(value.toString()).round()`, which refuses NaN and the infinities. */
+function integer(value: unknown, name: string): number {
+  const trimmed = typeof value === "string" ? dartTrim(value) : "";
+  const hex = dartHexInteger.exec(trimmed);
+  const parsed =
+    typeof value === "number"
+      ? value
+      : hex === null
+        ? double(value, name)
+        : (hex[1] === "-" ? -1 : 1) * Number.parseInt(hex[2] ?? "", 16);
+  return Number.isFinite(parsed) ? dartRound(parsed) : fail(value, name);
+}
 
 /** Dart's mapper for a `bool`: a number is true when it is not 0, a text when it is "true". */
 const boolean = (value: unknown): boolean => (typeof value === "number" ? value !== 0 : String(value) === "true");
@@ -147,7 +164,8 @@ function date(value: unknown, name: string, parseDate: (text: string) => ZonedDa
 /** A stored duration: whole microseconds, cut toward zero. A missing or null value takes the default of the field. */
 function storedDuration(value: unknown, name: string, fallback: Duration): Duration {
   if (value === undefined || value === null) return fallback;
-  return typeof value === "number" ? Math.trunc(value) : fail(value, name);
+  // Dart's `toInt()` has no -0, and refuses NaN and the infinities.
+  return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) + 0 : fail(value, name);
 }
 
 export function weekScheduleFromMap(map: unknown): WeekSchedule {
@@ -222,7 +240,7 @@ export function thingFromMap(map: unknown, parseDate: (text: string) => ZonedDat
     startDate: optionalDate("startDate"),
     finishDate: optionalDate("finishDate"),
     weeklySchedule: schedule === undefined || schedule === null ? null : weeklyScheduleFromMap(schedule),
-    importance: importance === undefined || importance === null ? 2 / 3 : number(importance, "importance"),
+    importance: importance === undefined || importance === null ? 2 / 3 : double(importance, "importance"),
     needs: needs === undefined || needs === null ? [] : list(needs, "needs").map((item) => text(item, "needs")),
     lastRejection: optionalDate("lastRejection"),
     durationMin: storedDuration(fields["durationMin"], "durationMin", 0),
@@ -254,10 +272,13 @@ export function thingFromStored(
   // The mapper reads every date field with `DateTime.parse`. Only the legacy field takes [parseDate].
   let thing = thingFromMap({ ...stored, id, groupId });
   const priority = stored["priority"];
-  if (priority !== null && priority !== undefined) thing = thing.copyWith({ importance: number(priority, "priority") });
+  if (priority !== null && priority !== undefined)
+    thing = thing.copyWith({ importance: typeof priority === "number" ? priority : fail(priority, "priority") });
   const completionDate = stored["completionDate"];
   if (completionDate !== null && completionDate !== undefined) {
-    const oldDate = parseDate(text(completionDate, "completionDate"));
+    const oldDate = parseDate(
+      typeof completionDate === "string" ? completionDate : fail(completionDate, "completionDate"),
+    );
     if (!thing.completionDates.some((existing) => existing.equals(oldDate))) {
       thing = thing.copyWith({ completionDates: [...thing.completionDates, oldDate] });
     }
@@ -308,7 +329,7 @@ export function thingsUserFromMap(map: unknown, parseDate: (text: string) => Zon
       ? enumOf<GroupAvoidanceType>(groupAvoidanceTypeValues, fields["groupAvoidanceType"], "groupAvoidanceType")
       : "deprioritize",
     minimumImportanceRequired: present("minimumImportanceRequired")
-      ? number(fields["minimumImportanceRequired"], "minimumImportanceRequired")
+      ? double(fields["minimumImportanceRequired"], "minimumImportanceRequired")
       : 0,
     startSessionWithShortTask: present("startSessionWithShortTask")
       ? boolean(fields["startSessionWithShortTask"])

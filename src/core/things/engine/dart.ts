@@ -4,7 +4,8 @@
  */
 
 /** Dart's `num.round()`: half away from zero. `Math.round` rounds half up. */
-export const dartRound = (value: number): number => Math.sign(value) * Math.round(Math.abs(value));
+// Adding 0 turns -0 into 0: the result is an integer in Dart, which has no -0 integer.
+export const dartRound = (value: number): number => Math.sign(value) * Math.round(Math.abs(value)) + 0;
 
 /** Dart's `double.compareTo`: -0.0 comes before 0.0, and NaN after every number. */
 export function compareDoubles(a: number, b: number): number {

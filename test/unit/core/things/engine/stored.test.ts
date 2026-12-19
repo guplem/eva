@@ -31,6 +31,21 @@ describe("the stored form reads plain values as the original's mapper", () => {
     expect(() => thingFromMap({ groupId: "g", name: ["a"] })).toThrow();
   });
 
+  test("a number follows Dart's grammar: hexadecimal only for an integer, and never -0 or NaN in one", () => {
+    expect(Object.is(thingFromMap({ groupId: "g", wait: -0.2 }).wait, 0)).toBe(true);
+    expect(Object.is(thingFromMap({ groupId: "g", durationMin: -0.5 }).durationMin, 0)).toBe(true);
+    expect(thingFromMap({ groupId: "g", repetitions: "-0x10" }).repetitions).toBe(-16);
+    expect(() => thingFromMap({ groupId: "g", importance: "0x10" })).toThrow();
+    expect(() => thingFromMap({ groupId: "g", repetitions: "0b11" })).toThrow();
+    expect(() => thingFromMap({ groupId: "g", repetitions: "NaN" })).toThrow();
+    expect(thingFromMap({ groupId: "g", importance: "-NaN" }).importance).toBeNaN();
+  });
+
+  test("the legacy fields keep the strict types of the original", () => {
+    expect(() => thingFromStored({ priority: "0.5" }, "t1", "g")).toThrow();
+    expect(() => thingFromStored({ completionDate: 20240101 }, "t1", "g")).toThrow();
+  });
+
   test("a boolean is a number other than 0, or the text true", () => {
     const entry = weekScheduleFromMap({
       timeFrame: { start: "09:00", end: "10:00" },

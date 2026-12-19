@@ -3,9 +3,10 @@
  * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
  * and checks each value: the form sends only the fields that changed, with the version of the Thing.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
 import { api, ApiError } from "./api.ts";
+import { onThingsChanged } from "./things-changes.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
@@ -79,6 +80,38 @@ export function ThingView({
       isCurrent = false;
     };
   }, [path, version, loads]);
+  // Whether the form holds a change that the person did not save yet.
+  const unsaved = useRef(false);
+  const guard = useCallback(
+    (ask: AskFirst | null) => {
+      unsaved.current = ask !== null;
+      onGuard(ask);
+    },
+    [onGuard],
+  );
+  // A change from a chat, `eva things` or another page (#1426). A newer Thing replaces the view, but never a form
+  // that the person types in: then the view says that the Thing changed, as a save to an old version does.
+  const shownVersion = details !== null && details !== "failed" ? details.version : null;
+  useEffect(() => {
+    if (shownVersion === null) return undefined;
+    let isCurrent = true;
+    const stop = onThingsChanged(() => {
+      api.thing(path).then(
+        (found) => {
+          if (!isCurrent || found.version === shownVersion) return;
+          if (unsaved.current)
+            setProblem({ text: "This Thing changed. Load it again to see the change.", changed: true });
+          else setDetails(found);
+        },
+        // A Thing that moved or went away: Files shows its own state.
+        () => undefined,
+      );
+    });
+    return () => {
+      isCurrent = false;
+      stop();
+    };
+  }, [path, shownVersion]);
 
   if (details === null) return <FactsSkeleton label="Loading the Thing…" rows={6} />;
   if (details === "failed")
@@ -117,7 +150,7 @@ export function ThingView({
       busy={busy}
       problem={problem}
       onLoadAgain={loadAgain}
-      onGuard={onGuard}
+      onGuard={guard}
       run={run}
     />
   );

@@ -7,8 +7,8 @@ import type { ThingCard } from "../../../core/things/thing-requests.ts";
 import { durationChoiceOf, importanceChoices } from "./thing-form.ts";
 
 /**
- * How often the card reads the session again while the page shows. A chat changes the session with `eva things`, in
- * another process, and no event tells the page.
+ * How often the card reads the session again while the page shows. An event tells the page of each change on this
+ * machine (#1426). A change on another machine comes only with the vault sync, and no event tells the page.
  */
 export const sessionRefreshMs = 30_000;
 

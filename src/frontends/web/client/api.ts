@@ -42,6 +42,7 @@ import type { Project } from "../../../core/projects/project-catalog.ts";
 import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catalog.ts";
 import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/things/thing-requests.ts";
 import type { SessionCard, SessionChange } from "../../../core/things/session-requests.ts";
+import type { ThingsChangedEvent } from "../../../core/things/things-changed.ts";
 import type { LifeKind } from "../../../shared/life-kinds.ts";
 import type {
   BranchResult,
@@ -829,13 +830,13 @@ const browserStream: StreamPlace = {
 
 /** Opens the event stream, and opens it again after a drop. */
 export function subscribeToEvents(
-  onEvent: (event: SessionEvent | DeviceLoginEvent | UnsentTextEvent) => void,
+  onEvent: (event: SessionEvent | DeviceLoginEvent | UnsentTextEvent | ThingsChangedEvent) => void,
   onConnectionChange: (isConnected: boolean) => void,
 ): EventSubscription {
   // Eva sends only these kinds on the event route.
   return openEventStream(
     browserStream,
-    (event) => onEvent(event as SessionEvent | DeviceLoginEvent | UnsentTextEvent),
+    (event) => onEvent(event as SessionEvent | DeviceLoginEvent | UnsentTextEvent | ThingsChangedEvent),
     onConnectionChange,
   );
 }

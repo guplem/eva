@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { ThingCard, ThingListAnswer } from "../../../core/things/thing-requests.ts";
 import { api } from "./api.ts";
+import { onThingsChanged } from "./things-changes.ts";
 import { goTo } from "./back-layers.ts";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
@@ -30,6 +31,8 @@ export function ThingList({ folder }: { readonly folder: string }): ReactElement
       isCurrent = false;
     };
   }, [folder, finished, version]);
+  // A change from a chat, `eva things` or another page (#1426). The list stays until the new one comes.
+  useEffect(() => onThingsChanged(() => setVersion((value) => value + 1)), []);
   const shown = typeof list === "object" && list !== null ? list : null;
   return (
     <section className="card things-card" aria-label="Things">

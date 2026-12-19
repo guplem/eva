@@ -35,7 +35,7 @@ import {
   type MinimumChoice,
 } from "./thing-session.ts";
 import { ActionButton, RejectDialog, type Problem, type ThingChangeBody } from "./ThingView.tsx";
-import { onReconnect } from "./widget-frames.ts";
+import { onThingsChanged } from "./things-changes.ts";
 
 type Run = (name: string, change: SessionChange) => Promise<boolean>;
 
@@ -90,7 +90,8 @@ export function useThingsSession(): ThingsSession {
     const timer = setInterval(onVisible, sessionRefreshMs);
     const tick = setInterval(() => setNow(Date.now()), tickMs);
     document.addEventListener("visibilitychange", onVisible);
-    const stopReconnect = onReconnect(() => void load());
+    // A reconnect tells it too: the page missed the events while the socket was down.
+    const stopReconnect = onThingsChanged(() => void load());
     return () => {
       clearInterval(timer);
       clearInterval(tick);

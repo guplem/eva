@@ -199,3 +199,17 @@ test("the home page starts a Things session with no chat, asks for another Thing
       await page.request.post("/api/things/change", { data: { action: "delete", reference: path } });
   }
 });
+
+test("a change from another front end shows in the open list, with no reload (#1426)", async ({ page }, testInfo) => {
+  const name = `Call the printer ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await expect(things.getByRole("link", { name: /^Write the release notes/ })).toBeVisible();
+  // As `eva things` or a chat would: the change comes from outside this page.
+  const created = await page.request.post("/api/things/change", {
+    headers: { authorization: "Bearer e2e-demo-token" },
+    data: { action: "create", name, folder: "Projects/2025-03-02-1015-example-app", form: {} },
+  });
+  expect(created.ok()).toBe(true);
+  await expect(things.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+});

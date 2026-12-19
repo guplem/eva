@@ -135,6 +135,7 @@ These skills ship with Eva and update with Eva:
 - `about-me`: save or fix a basic fact in `Life/About me.md`.
 - `schedule`: create, change, pause or remove a scheduled message.
 - `things`: see, add, change, complete or reject the Things, pick what to do now, and list what is due soon.
+- `things-migration`: move the Things of the outside Things app and Google Tasks into the vault.
 - `show-page`: write an HTML page to show in the chat.
 - `maps-link`: give a Google Maps link for a route, a travel time or a place.
 - `eva-help`: check Eva's own state, such as why something did not run or sync, open Eva on another device, install a missing program, or explain how Eva works.

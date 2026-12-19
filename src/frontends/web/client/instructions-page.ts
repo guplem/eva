@@ -26,6 +26,7 @@ import mapsLinkSkill from "../../../../templates/eva-core/skills/maps-link/SKILL
 import scheduleSkill from "../../../../templates/eva-core/skills/schedule/SKILL.md" with { type: "text" };
 import showPageSkill from "../../../../templates/eva-core/skills/show-page/SKILL.md" with { type: "text" };
 import thingsSkill from "../../../../templates/eva-core/skills/things/SKILL.md" with { type: "text" };
+import thingsMigrationSkill from "../../../../templates/eva-core/skills/things-migration/SKILL.md" with { type: "text" };
 import vaultUpgradeSkill from "../../../../templates/eva-core/skills/vault-upgrade/SKILL.md" with { type: "text" };
 import { closesFence, listMarkerPattern, openingFencePattern } from "../../markdown-fence.ts";
 import { evaRepository } from "../../../shared/version.ts";
@@ -138,6 +139,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
   skillText("schedule", scheduleSkill),
   skillText("show-page", showPageSkill),
   skillText("things", thingsSkill),
+  skillText("things-migration", thingsMigrationSkill),
   skillText("vault-upgrade", vaultUpgradeSkill),
 ];
 

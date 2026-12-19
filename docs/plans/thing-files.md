@@ -44,7 +44,7 @@ The description, in Markdown.
 Each decision cites the fixed decisions of the milestone (D1 to D19) or the issue.
 
 1. **Name and description.** The file name without `.thing.md` is the name. The body is the description (issue). A rename of the Thing renames the file. A new file name replaces the characters that a file name cannot hold. When the name is taken in the folder, Eva adds " (2)", " (3)", and so on.
-2. **Header keys** are the stored field names of the original (D2). Values take a readable form: a date is ISO 8601 with its offset, in the person's zone; a duration is a text such as `1h 30m`; an enum is its name; importance is a level name when it is exactly one, else a number. Eva also reads the stored form of the original: integers for enums, microseconds for durations, and UTC dates. A date with no offset is in the person's zone. A date with no time is the start of that day.
+2. **Header keys** are the stored field names of the original (D2). Values take a readable form: a date is ISO 8601 with its offset, in the person's zone; a duration is a text such as `1h 30m`; an enum is its name; importance is a level name when it is exactly one, else a number. Eva also reads the stored form of the original: integers for enums and UTC dates. A date with no offset is in the person's zone. A date with no time is the start of that day.
 3. **Eva writes only what is not the default,** except the core fields that a person edits most: `id`, `importance`, `durationMin`, `durationMax`, `repetitions`, `repetitionsUnit`, `wait` and `waitUnit`. A hand-written file with only a name is a valid Thing.
 4. **Eva keeps unknown header keys,** their order and their comments. Later issues put outside data there (D11, D12).
 5. **The id.** The header holds a stable id, a UUID (issue). A file with no id reads with a provisional id from its path. Eva writes a real id into the file before she changes it or refers to it: a dependency or the active Thing. So a hand-written file needs no id, and a scan never writes.
@@ -72,4 +72,12 @@ Each decision cites the fixed decisions of the milestone (D1 to D19) or the issu
 
 ## Answers to the gaps
 
-To fill.
+Three sub-agents (two Sonnet, one Opus) checked the gaps. The answers:
+
+- G1: a duration needs a unit. A bare number is refused, because `15` could be minutes or the microseconds of the original. Dates keep their milliseconds. Eva reads the header with the core schema of `yaml`, so a date stays text, and edits it with `parseDocument`, as `project-file.ts` does. When the safe file name differs from the name, the header also holds `name`, and it wins.
+- G2: the Needs list and the session stay in `Life/Things/` (D5, D8). The vault template and its map change in a later issue (issue text). `Life/Things/` is no life place: Eva never warns that it is missing. Eva's files live in `.eva/Things/`.
+- G3: a provisional id is `path:` and the vault path with forward slashes. A header id with that prefix is refused. When two files hold one id, the one with the shorter path keeps it (a copy such as `X (2).thing.md` is longer), and the other gets a provisional id and a new UUID on its next write. The scan sorts the files, so the engine sees the same order on Windows and Linux. Every operation is synchronous, so two front ends of one instance never write at once.
+- G4: the group is the vault path of the nearest project folder or case folder above the file, else the folder of the file. Case folders come from the life places setting.
+- G5: the clean-up is a write, so it never runs during a scan. It runs at the start of each operation that writes. It erases a Thing 30 days after its soft delete, writes the dependants first, then deletes the file. It skips the 7-day soft delete of a finished Thing (D9).
+- Needs: Eva rewrites each Need name of a Thing to its spelling in the list before the engine sees it, because the engine matches exactly. Both maps get every group. A Need renamed in the list no longer matches the Things that name the old name: the docs say so.
+- A dependency on a broken file counts as done for the engine, as a missing Thing does. The list of broken files shows the cause.

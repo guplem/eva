@@ -99,12 +99,31 @@ export class ThingLookup {
   static buildCount = 0;
 
   readonly #byGroupAndId = new Map<string, Thing>();
+  // Kept only for [isBuiltFrom].
+  readonly #things: Iterable<Thing>;
 
   /** A Thing with no id is left out: nothing can refer to it. */
   constructor(things: Iterable<Thing>) {
+    this.#things = things;
     for (const thing of things)
       if (thing.id !== null) this.#byGroupAndId.set(lookupKey(thing.groupId, thing.id), thing);
     ThingLookup.buildCount++;
+  }
+
+  /**
+   * Whether this lookup was built from the object [things]. A lookup of other Things would answer for them, and
+   * nothing in the result would show it. It compares the object, not the content: build a new lookup after the set
+   * changes.
+   */
+  isBuiltFrom(things: Iterable<Thing>): boolean {
+    return this.#things === things;
+  }
+
+  /** Refuses a lookup built from another set, as the original's assert does. */
+  static check(lookup: ThingLookup | undefined, allThings: Iterable<Thing>): void {
+    if (lookup !== undefined && !lookup.isBuiltFrom(allThings)) {
+      throw new Error("The lookup must be built from the set passed as allThings.");
+    }
   }
 
   find(groupId: string, thingId: string): Thing | undefined {
@@ -180,6 +199,26 @@ export type ThingInput = Partial<ThingFields> & { readonly groupId: string };
 export function requireId(thing: { readonly id: string | null }): string {
   if (thing.id === null) throw new Error("Null check operator used on a null value: the Thing has no id.");
   return thing.id;
+}
+
+let nanThings = 0;
+const nanKeys = new WeakMap<Thing, number>();
+
+/**
+ * The numbers of a key as Dart compares them. JSON writes every non-finite number as null, so they get a text. A
+ * Thing with NaN equals only itself in Dart, because NaN equals nothing: it gets a key of its own.
+ */
+function keyNumbers(thing: Thing): (key: string, value: unknown) => unknown {
+  return (_key, value) => {
+    if (typeof value !== "number" || Number.isFinite(value)) return value;
+    if (!Number.isNaN(value)) return String(value);
+    let id = nanKeys.get(thing);
+    if (id === undefined) {
+      id = nanThings++;
+      nanKeys.set(thing, id);
+    }
+    return `NaN#${String(id)}`;
+  };
 }
 
 const dateKey = (date: ZonedDate | null): string | null =>
@@ -276,45 +315,48 @@ export class Thing implements ThingFields {
    * Needs and dependencies are sets, so their order does not count. Completion dates are a list, so it does.
    */
   get key(): string {
-    this.#key ??= JSON.stringify([
-      this.id,
-      this.creationId,
-      this.groupId,
-      this.name,
-      this.description,
-      this.completionDates.map(dateKey),
-      dateKey(this.deletionDate),
-      dateKey(this.startDate),
-      dateKey(this.finishDate),
-      this.weeklySchedule === null
-        ? null
-        : this.weeklySchedule.list === null
-          ? [null]
-          : this.weeklySchedule.list.map((entry) => [
-              entry.id,
-              entry.timeFrame.start.toStringFormatted,
-              entry.timeFrame.end.toStringFormatted,
-              entry.monday,
-              entry.tuesday,
-              entry.wednesday,
-              entry.thursday,
-              entry.friday,
-              entry.saturday,
-              entry.sunday,
-            ]),
-      this.importance,
-      [...this.needs].sort(),
-      dateKey(this.lastRejection),
-      this.durationMin,
-      this.durationMax,
-      this.repetitions,
-      this.repetitionsUnit,
-      this.wait,
-      this.waitUnit,
-      this.dependencies.map((dependency) => dependency.key).sort(),
-      dateKey(this.lastUpdateOfDependants),
-      dateKey(this.updateDate),
-    ]);
+    this.#key ??= JSON.stringify(
+      [
+        this.id,
+        this.creationId,
+        this.groupId,
+        this.name,
+        this.description,
+        this.completionDates.map(dateKey),
+        dateKey(this.deletionDate),
+        dateKey(this.startDate),
+        dateKey(this.finishDate),
+        this.weeklySchedule === null
+          ? null
+          : this.weeklySchedule.list === null
+            ? [null]
+            : this.weeklySchedule.list.map((entry) => [
+                entry.id,
+                entry.timeFrame.start.toStringFormatted,
+                entry.timeFrame.end.toStringFormatted,
+                entry.monday,
+                entry.tuesday,
+                entry.wednesday,
+                entry.thursday,
+                entry.friday,
+                entry.saturday,
+                entry.sunday,
+              ]),
+        this.importance,
+        [...this.needs].sort(),
+        dateKey(this.lastRejection),
+        this.durationMin,
+        this.durationMax,
+        this.repetitions,
+        this.repetitionsUnit,
+        this.wait,
+        this.waitUnit,
+        this.dependencies.map((dependency) => dependency.key).sort(),
+        dateKey(this.lastUpdateOfDependants),
+        dateKey(this.updateDate),
+      ],
+      keyNumbers(this),
+    );
     return this.#key;
   }
 
@@ -341,6 +383,7 @@ export class Thing implements ThingFields {
    * built from [allThings] when you check many Things. With a lookup, only the lookup is read.
    */
   dependenciesThings(allThings: Iterable<Thing>, lookup?: ThingLookup): [Dependency, Thing][] {
+    ThingLookup.check(lookup, allThings);
     if (this.dependencies.length === 0) return [];
     const thingLookup = lookup ?? new ThingLookup(allThings);
     const found: [Dependency, Thing][] = [];

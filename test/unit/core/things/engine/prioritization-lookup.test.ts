@@ -305,5 +305,47 @@ describe("one call builds one lookup", () => {
     expect(ThingLookup.buildCount).toBe(0);
   });
 
-  // Not ported: the original refuses a lookup of other Things with a Dart assert, which runs only in debug mode.
+  const refused = "The lookup must be built from the set passed as allThings.";
+
+  test("each call refuses a lookup that was built from another set of Things", () => {
+    const things = chain(20);
+    const stale = new ThingLookup(chain(20));
+
+    expect(() => thingsToDo(things, { onlyDoableNow: true, lookup: stale })).toThrow(refused);
+    expect(() => best(things, { lookup: stale })).toThrow(refused);
+    expect(() =>
+      heldBackByUnmetNeeds({
+        user,
+        allThings: things,
+        lookup: stale,
+        groups: [groupOfChain],
+        date: now,
+        availableTime: hour,
+      }),
+    ).toThrow(refused);
+  });
+
+  // No Thing reads the lookup on these paths, so only the check at the start of getThingsToDo refuses it.
+  test("each call refuses a stale lookup even when no Thing reads it", () => {
+    expect(() => thingsToDo(chain(20), { onlyDoableNow: false, lookup: new ThingLookup(chain(20)) })).toThrow(refused);
+
+    const withoutDependencies = (): ThingSet =>
+      new ThingSet(
+        Array.from({ length: 20 }, (_, i) => new Thing({ id: `t${String(i)}`, groupId: "g", name: `t${String(i)}` })),
+      );
+    const freeThings = withoutDependencies();
+    const stale = new ThingLookup(withoutDependencies());
+
+    expect(() => best(freeThings, { lookup: stale })).toThrow(refused);
+    expect(() =>
+      heldBackByUnmetNeeds({
+        user,
+        allThings: freeThings,
+        lookup: stale,
+        groups: [groupOfChain],
+        date: now,
+        availableTime: hour,
+      }),
+    ).toThrow(refused);
+  });
 });

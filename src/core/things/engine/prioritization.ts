@@ -78,7 +78,6 @@ export function getBest(
   filtered = filtered.filter((thing) => importanceOf.get(thing.key) === maxImportance);
   if (filtered.length === 1) return filtered[0] ?? null;
 
-  // The deadline.
   let urgentThings = new ThingSet();
   let maxUrgency: number | null = null;
   for (const thing of filtered) {
@@ -271,6 +270,7 @@ export function getThingsToDo(
     readonly includeOnlyThoseThatCanBeDoneAtGivenDate?: boolean | undefined;
   },
 ): ThingSet {
+  ThingLookup.check(options.lookup, options.allThings);
   const onlyNow = options.includeOnlyThoseThatCanBeDoneAtGivenDate ?? false;
   const thingLookup = onlyNow ? (options.lookup ?? new ThingLookup(options.allThings)) : undefined;
   return options.thingsToFilter.filter((thing) => {

@@ -45,4 +45,18 @@ describe("the lookup of Things", () => {
     expect(dependant.dependenciesThings(allThings, lookup).map(([, thing]) => thing)).toEqual([required]);
     expect(ThingLookup.buildCount).toBe(0);
   });
+
+  test("a check refuses a lookup that was built from another set of Things", () => {
+    const finished = new Thing({
+      id: "required",
+      groupId: "g",
+      name: "Required",
+      completionDates: [now.subtract(duration({ hours: 1 }))],
+    });
+    const stale = new ThingLookup([finished, free, dependant]);
+    const refused = "The lookup must be built from the set passed as allThings.";
+
+    expect(() => dependant.dependenciesThings(allThings, stale)).toThrow(refused);
+    expect(() => dependant.blockReason(now, endAvailableTime, allThings, stale)).toThrow(refused);
+  });
 });

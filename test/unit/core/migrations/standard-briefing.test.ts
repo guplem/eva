@@ -86,6 +86,22 @@ test("a Thing of Eva with the id morning keeps its time and gets the standard pr
   expect(text).toStartWith(`---\n${header}\nstandard: morning-briefing\n---\n`);
   expect(text).not.toContain("My own long prompt.");
   expect(existsSync(thingPath("Morning briefing"))).toBe(false);
+  // Its own time still holds: Monday 2026-12-21 at 08:00, and not at the standard time.
+  expect(things("2026-12-21T08:00:00Z").nextReady()?.thing.id).toBe("morning");
+  expect(things("2026-12-21T06:35:00Z").nextReady()).toBeNull();
+});
+
+test("a briefing with a first line of spaces and Windows line ends is found", () => {
+  writeFileSync(thingPath("Morning"), "\uFEFF--- \r\nid: morning\r\n---\r\n\r\nMine.\r\n");
+  migrate();
+  expect(readFileSync(thingPath("Morning"), "utf-8")).toBe("---\nid: morning\nstandard: morning-briefing\n---\n");
+  expect(existsSync(thingPath("Morning briefing"))).toBe(false);
+});
+
+test("a briefing whose header YAML cannot read waits for its repair", () => {
+  writeFileSync(thingPath("Morning"), "---\nid: morning\nwait: [\n---\n\nMine.\n");
+  expect(migrate().later).toEqual([standardBriefing.id]);
+  expect(existsSync(thingPath("Morning briefing"))).toBe(false);
 });
 
 test("another Thing named Morning briefing keeps its file", () => {

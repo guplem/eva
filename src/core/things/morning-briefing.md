@@ -14,10 +14,11 @@ WHAT GOES IN "COMING UP". It is a radar of what the person could forget or must 
 1. A plan outside the routine appears 2 or 3 days before. A plan of tomorrow appears today. Weekend plans appear from Thursday.
 2. A big event far away enters close to its date, unless it needs earlier preparation.
 3. A close birthday appears from 10 days ahead when no gift is recorded. Write the gift state in 1 to 3 words. When the notes record nothing, write "no record".
-4. A Thing appears before its day only when `eva things due-soon` lists it.
+4. A Thing appears before its day only when `eva things due-soon --json` lists it.
 5. A far deadline of a case enters when it nears or a step is due. One with real consequences enters 2 or 3 days before, or earlier when time is tight.
 6. A plan that the person really organizes, and that needs bookings, appears early enough to book.
-   Never repeat what is in today's Agenda.
+
+Never repeat what is in today's Agenda.
 
 WHAT TO WEAR AND CARRY. Base it on the real outings. For each one, work out where the person is before it, and estimate the departure time. Read in the vault how the person commutes. A day of work at home has no commute. For a commute, search for current transport incidents, and mention one only when found. Read the forecast only for the hours outside. Give one concrete recommendation for each outing. Mention rain only when expected, and say when.
 

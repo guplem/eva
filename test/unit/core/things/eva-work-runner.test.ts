@@ -156,7 +156,9 @@ describe("a standard prompt", () => {
     evaThing("Own", "id: own\nstandard: morning-briefing", "Add the football results.");
     await runner().tick();
     const briefing = standardPromptOf("morning-briefing") ?? "";
-    expect(briefing).toContain("Morning briefing.");
+    expect(briefing).toStartWith("Morning briefing.");
+    expect(briefing).toContain("Run `eva things due-soon --json`.");
+    expect(briefing).toContain("Never read Google Tasks.");
     expect(chats.map(({ prompt }) => prompt)).toEqual([
       `${briefing}\n\n${scheduledRunNote}`,
       `${briefing}\n\nThe person adds:\n\nAdd the football results.\n\n${scheduledRunNote}`,

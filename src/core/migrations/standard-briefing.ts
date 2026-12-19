@@ -20,7 +20,7 @@ const thingsFolder = join(".eva", "Things");
 const thingSuffix = ".thing.md";
 const briefingId = "morning";
 const briefingName = "Morning briefing";
-const headerPattern = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/u;
+const headerPattern = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/u;
 
 const newBriefing = [
   "---",
@@ -70,11 +70,12 @@ export const standardBriefing: Migration = {
   },
 };
 
+/** The id in [header]. A header that YAML cannot read gives the id of its own `id:` line, so it is still found. */
 function idOf(header: string): unknown {
   try {
     return (parseYaml(header) as { id?: unknown } | null)?.id;
   } catch {
-    return undefined;
+    return /^id:[ \t]*["']?([^"'\s#]+)/mu.exec(header)?.[1];
   }
 }
 

@@ -695,3 +695,41 @@ describe("the next ready Thing of Eva (#1415)", () => {
     ]);
   });
 });
+
+describe("an import from the outside app (#1416)", () => {
+  test("create keeps a given id, and refuses an id that is taken or provisional", () => {
+    const things = service();
+    expect(things.create({ id: "aB3dE5", name: "Copied" }).thing.id).toBe("aB3dE5");
+    expect(code(() => things.create({ id: "aB3dE5", name: "Again" }))).toBe("thing_invalid");
+    expect(code(() => things.create({ id: "path:Life/Things/X.thing.md", name: "X" }))).toBe("thing_invalid");
+    expect(code(() => things.create({ id: " ", name: "Blank" }))).toBe("thing_invalid");
+  });
+
+  test("importSession never keeps an active Thing that the vault does not have", () => {
+    const things = service();
+    const view = things.importSession({
+      sessionStart: null,
+      sessionDuration: null,
+      activeThing: "missing",
+      activeSince: null,
+      unmetNeeds: ["No rain"],
+      avoidedFolders: [],
+      groupAvoidanceType: "avoid",
+      minimumImportanceRequired: 0,
+      startSessionWithShortTask: true,
+    });
+    expect(view.session.activeThing).toBeNull();
+    expect(view.session.unmetNeeds).toEqual(["No rain"]);
+    expect(things.needs().map((need) => need.name)).toEqual(["No rain"]);
+  });
+
+  test("previewPick picks for a given time", () => {
+    const things = service();
+    things.create({
+      name: "Long",
+      fields: { durationMin: duration({ hours: 2 }), durationMax: duration({ hours: 2 }) },
+    });
+    expect(things.previewPick({ availableTime: duration({ minutes: 30 }) }).reason).toBe("nothingToDo");
+    expect(things.previewPick({ availableTime: duration({ hours: 3 }) }).thing?.thing.name).toBe("Long");
+  });
+});

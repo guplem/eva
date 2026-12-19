@@ -1,12 +1,19 @@
 /** Reads the `eva` command line. */
 import { modelAliases, modelTierName, type EngineName, type ModelAlias } from "../../shared/engine-port.ts";
+import { parseThingsArguments, type ThingsCommand, type ThingsUsageError } from "./things-arguments.ts";
 
 export type CliCommand =
   | { readonly command: "run"; readonly instance: string | undefined }
   | { readonly command: "setup"; readonly instance: string | undefined; readonly nonInteractive: boolean }
   | { readonly command: "doctor"; readonly instance: string | undefined }
   | { readonly command: "status"; readonly instance: string | undefined }
-  | { readonly command: "help"; readonly instance: string | undefined }
+  | {
+      readonly command: "help";
+      readonly instance: string | undefined;
+      /** The help of one command with subcommands of its own. */
+      readonly topic?: "things";
+    }
+  | ThingsCommand
   | { readonly command: "version"; readonly instance: string | undefined }
   | {
       readonly command: "update";
@@ -58,7 +65,8 @@ export type CliCommand =
       readonly folder: string;
       readonly shellCommand: string;
     }
-  | { readonly command: "usage-error"; readonly message: string };
+  | { readonly command: "usage-error"; readonly message: string }
+  | ThingsUsageError;
 
 export const usageText = `Usage: eva [--instance <name>] [command]
 
@@ -81,6 +89,7 @@ Commands:
       status:any                     projects with any status
       tag:<tag>                      only projects with this tag ("#<tag>" needs the quotes)
   work <project> <request>  Give work to a project: a Project chat runs it, in a free clone, or in the folder of a general project or a specialist
+  things            Manage the Things, the things to do, as files in the vault: \`eva things --help\` lists its commands
   service install   Start Eva by herself, and again after a crash (systemd on Linux, a start at logon on Windows)
   supervise         Run Eva, and start her again after a crash (the Windows start at logon runs this)
   update [version]  Install what the update policy allows, or a newer version, then restart Eva
@@ -113,6 +122,7 @@ export const cliCommands: readonly string[] = [
   "chat",
   "projects",
   "work",
+  "things",
   "service install",
   "supervise",
   "update",
@@ -165,6 +175,13 @@ export function parseArguments(argv: readonly string[]): CliCommand {
     return argv.length === 4 && wallFile !== undefined && folder !== undefined && shellCommand !== undefined
       ? { command: "shell-sandbox", wallFile, folder, shellCommand }
       : usageError("Use: eva shell-sandbox <wall file> <folder> <command>");
+  }
+  const thingsAt = thingsWordIndex(argv);
+  if (thingsAt !== null) {
+    const instance = thingsAt >= 2 ? argv[thingsAt - 1] : undefined;
+    const rest = argv.slice(thingsAt + 1);
+    const parsed = rest.length === 0 ? "help" : parseThingsArguments(instance, rest);
+    return parsed === "help" ? { command: "help", instance, topic: "things" } : parsed;
   }
   const words: string[] = [];
   const options = new Map<string, string>();
@@ -276,4 +293,14 @@ function updateCommand(instance: string | undefined, checkOnly: boolean, rest: r
   if (extra.length > 0 || !/^\d+\.\d+\.\d+$/.test(version))
     return usageError("Use: eva update [version], such as 1.2.0");
   return { command: "update", instance, checkOnly, version };
+}
+
+/**
+ * The place of `things` when it is the command, after any `--instance <name>`, or null. Its options are its own, so
+ * it parses its words apart from the other commands.
+ */
+function thingsWordIndex(argv: readonly string[]): number | null {
+  let index = 0;
+  while (argv[index] === "--instance") index += 2;
+  return argv[index] === "things" ? index : null;
 }

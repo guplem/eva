@@ -43,6 +43,7 @@ import {
   pinnedValues,
 } from "../src/core/modes/pinned-files.ts";
 import { cliCommands, switches, valueOptions } from "../src/frontends/cli/arguments.ts";
+import { thingsActions, thingsSwitches, thingsValueOptions } from "../src/frontends/cli/things-arguments.ts";
 import { commands as telegramCommands } from "../src/frontends/telegram/telegram-bot.ts";
 import { approvalsFileSchema } from "../src/core/widgets/widget-approvals.ts";
 import { dataFormatRecordSchema } from "../src/core/widgets/data-format-writer.ts";
@@ -233,6 +234,9 @@ export function currentNames(): string[] {
     ].map((name) => `machine state/widget-previews.json ${name}`),
     ...schemaNames(oldLocationFileSchema).map((name) => `machine state/location.json ${name}`),
     ...[...cliCommands, ...switches, ...valueOptions].map((name) => `typed cli ${name}`),
+    ...[...Object.keys(thingsActions), ...thingsSwitches, ...thingsValueOptions].map(
+      (name) => `typed cli things ${name}`,
+    ),
     ...telegramCommands.map((entry) => `typed telegram /${entry.command}`),
     ...migrations.map((migration) => `migration ${migration.store} ${migration.id}`),
   ];

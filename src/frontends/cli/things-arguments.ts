@@ -100,6 +100,13 @@ export const thingsActions = {
   "needs remove": { words: 1, usage: "needs remove <name>" },
   snapshot: { words: 0, usage: "snapshot" },
   "due-soon": { words: 0, usage: "due-soon" },
+  import: {
+    words: 1,
+    options: ["folder", "settings", "active"],
+    switches: ["dry-run"],
+    usage: "import <list-file> [--folder <group>=<folder>] [--settings <file>] [--active <file>] [--dry-run]",
+  },
+  "import-check": { words: 1, switches: ["session-start"], usage: "import-check <next-file> [--session-start]" },
 } as const satisfies Readonly<Record<string, ActionSpec>>;
 
 export type ThingsAction = keyof typeof thingsActions;
@@ -130,6 +137,8 @@ Fields of add and edit: --name, --description, --importance <negligible|desirabl
   weekends, daily), --need <need> (repeat it), --depends-on <thing> and --depends-on-fully <thing> (repeat them).
 --clear takes: description, start, finish, schedule, needs, dependencies (comma-separated).
 States of list: ready, blocked, not-started, ongoing, temporarily-finished, fully-finished, deleted, all.
+import copies the JSON of the outside things program: list --state all, settings and active.
+  import-check compares its next with the pick of Eva, for the same time. Both read files only.
 `;
 
 export interface ThingsUsageError {

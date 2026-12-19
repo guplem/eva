@@ -125,16 +125,20 @@ export function writeSessionFields(text: string | null, changes: StoredMap, zone
   // A broken header gets a new one. The old text stays below it, so a hand edit is never lost.
   const document = parsed?.document ?? parseDocument("");
   const body = parsed === null ? (text ?? "") : splitThingFile(text ?? "").body;
+  // An empty header has no keys yet, and YAML throws on a delete from it.
+  const remove = (key: string): void => {
+    if (document.contents !== null) document.delete(key);
+  };
   for (const [key, value] of Object.entries(changes)) {
     if (key === "activeThingGroup") continue;
     if (key === "unmetGroupNeeds") {
       const names = [...new Set(Object.values(value as Record<string, string[]>).flat())];
-      if (names.length === 0) document.delete("unmetNeeds");
+      if (names.length === 0) remove("unmetNeeds");
       else document.set("unmetNeeds", names);
       continue;
     }
     if (value === null || (Array.isArray(value) && value.length === 0)) {
-      document.delete(key);
+      remove(key);
       continue;
     }
     if (key === "activeThingSetDate" || key === "sessionStart")

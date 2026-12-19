@@ -13,7 +13,7 @@ import { readLifePlaces } from "../settings/life-places.ts";
 import { FrequencyData, NeedDefinition, ThingGroup, type GroupAvoidanceType } from "./engine/models.ts";
 import * as mutations from "./engine/mutations.ts";
 import { frequencyKeys } from "./engine/mutations.ts";
-import { heldBackByUnmetNeeds, pickActiveThing } from "./engine/prioritization.ts";
+import { getSorted, heldBackByUnmetNeeds, pickActiveThing, validNeedIdsByGroup } from "./engine/prioritization.ts";
 import { thingToMap, type StoredMap, type StoredValue } from "./engine/stored.ts";
 import { Dependency, type Thing, type ThingFields } from "./engine/thing.ts";
 import { ThingSet } from "./engine/thing-set.ts";
@@ -92,6 +92,20 @@ export interface SessionView {
   readonly remaining: Duration;
   /** What Eva could not read in the session file. */
   readonly problems: readonly string[];
+}
+
+/** What a view of the Things needs: a front end computes each state from it, with no read of its own. */
+export interface ThingsOverview {
+  readonly zone: string;
+  readonly now: ZonedDate;
+  /** Every Thing, also a finished and a deleted one. */
+  readonly entries: readonly ThingEntry[];
+  readonly broken: readonly BrokenThingFile[];
+  readonly needs: readonly Need[];
+  readonly session: Session;
+  /** The time left in the session. */
+  readonly remaining: Duration;
+  readonly things: ThingSet;
 }
 
 export interface Pick {
@@ -456,6 +470,57 @@ export class ThingsService {
     return { active: stored, reason: "picked", heldBack: 0 };
   }
 
+  /** Every Thing, also a finished and a deleted one, with what a view of them needs. It never writes. */
+  overview(): ThingsOverview {
+    const state = this.read();
+    return {
+      zone: state.zone,
+      now: state.now,
+      entries: state.entries,
+      broken: state.broken,
+      needs: state.needs,
+      session: state.session,
+      remaining: state.user.getRemainingSessionTime(state.now),
+      things: state.things,
+    };
+  }
+
+  /** Makes the Thing of [reference] the active Thing, as the app's Thing preview does. Null clears it. */
+  setActive(reference: string | null): SessionView {
+    const state = this.prepareWrite();
+    if (reference === null) {
+      this.writeSession(state, mutations.setActiveThing(state.user, null, false, state.now));
+      return this.session();
+    }
+    const entry = this.find(state, reference);
+    if (entry.thing.deletionDate !== null)
+      throw new EvaError("thing_invalid", "A deleted Thing cannot be the active Thing. Restore it first.");
+    const id = this.storeId(state, entry);
+    const fresh = this.read();
+    this.writeSession(fresh, mutations.setActiveThing(fresh.user, this.find(fresh, id).thing, false, fresh.now));
+    return this.session();
+  }
+
+  /**
+   * Every doable Thing, from best to worst, as the app's sorted list: with the settings of the session, but with no
+   * unmet Need, as the app passes none. The time is [availableTime], else the time left in the session.
+   */
+  sorted(availableTime?: Duration): ThingEntry[] {
+    const state = this.read();
+    const time = availableTime ?? state.user.getRemainingSessionTime(state.now);
+    const sorted = getSorted({
+      allThings: new ThingSet(state.things),
+      date: state.now,
+      endAvailableTime: state.now.add(time),
+      avoidedGroups: state.user.avoidedGroups,
+      groupAvoidanceType: state.user.groupAvoidanceType,
+      unmetNeeds: null,
+      minimumImportance: state.user.minimumImportanceRequired,
+      validNeedIdsByGroup: validNeedIdsByGroup(state.groups),
+    });
+    return sorted.map((thing) => this.find(state, requireText(thing.id)));
+  }
+
   // Reading.
 
   private read(): State {
@@ -552,6 +617,11 @@ export class ThingsService {
   }
 
   // Checks.
+
+  /** [folder] as the files and the session keep it, or a `thing_invalid` error for a folder that Eva refuses. */
+  folderPath(folder: string): string {
+    return this.cleanFolder(folder);
+  }
 
   /**
    * A folder from the vault root, in the owner's area: the person's Things are outside `.eva/`, Eva's inside. The

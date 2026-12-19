@@ -27,7 +27,7 @@ afterEach(() => {
 const skillsIn = (folder: string): string[] => readdirSync(join(folder, "skills")).sort();
 
 describe("eva-core", () => {
-  test("ships Eva's nine skills and a manifest named eva-core", () => {
+  test("ships Eva's ten skills and a manifest named eva-core", () => {
     expect(evaCoreSkillNames).toEqual([
       "about-me",
       "clarify",
@@ -37,6 +37,7 @@ describe("eva-core", () => {
       "maps-link",
       "schedule",
       "show-page",
+      "things",
       "vault-upgrade",
     ]);
     const files = evaCoreFiles();
@@ -126,6 +127,7 @@ describe("eva-core", () => {
       "eva-rules",
       "maps-link",
       "show-page",
+      "things",
       "vault-upgrade",
     ]);
     // Another chat may read it: a later turn never rewrites it.
@@ -172,6 +174,7 @@ describe("eva-core, when the folder is not as Eva left it", () => {
       "eva-rules",
       "maps-link",
       "show-page",
+      "things",
       "vault-upgrade",
     ]);
   });

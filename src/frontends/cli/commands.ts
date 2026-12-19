@@ -56,6 +56,8 @@ import {
 import { hub, link, runningClient, settings, sync, update } from "./local-commands.ts";
 import { runNetworkSetup } from "./network-setup.ts";
 import { installService, supervise } from "./service.ts";
+import { thingsUsageText } from "./things-arguments.ts";
+import { runThings } from "./things-command.ts";
 import {
   hiddenSetupQuestions,
   runSetup,
@@ -97,11 +99,13 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
   if (command.command === "shell-sandbox")
     return wiring.shellSandbox(command.wallFile, command.folder, command.shellCommand);
   if (command.command === "usage-error") {
-    host.writeError(`${command.message}\n\n${usageText}`);
+    if ("json" in command && command.json)
+      host.writeError(`${JSON.stringify({ error: { code: "usage", message: command.message } })}\n`);
+    else host.writeError(`${command.message}\n\n${"help" in command ? command.help : usageText}`);
     return exitCodes.badConfig;
   }
   if (command.command === "help") {
-    host.write(usageText);
+    host.write(command.topic === "things" ? thingsUsageText : usageText);
     return exitCodes.clean;
   }
   if (command.command === "version") {
@@ -148,6 +152,8 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
       return allowDevice(host, paths, command.code);
     case "open":
       return openEva(host, paths);
+    case "things":
+      return runThings(host, paths, command);
     case "status":
     case "projects":
     case "chat":

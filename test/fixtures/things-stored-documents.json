@@ -1,0 +1,110 @@
+{
+  "thing_full": {
+    "id": "t1",
+    "creationId": "c1",
+    "groupId": "g1",
+    "name": "N",
+    "description": "D",
+    "completionDates": ["2024-03-05T06:07:08.009Z", "2024-03-06T06:07:08.009Z"],
+    "deletionDate": "2024-03-05T06:07:08.009Z",
+    "startDate": "2024-03-05T06:07:08.009Z",
+    "finishDate": "2024-03-05T06:07:08.009Z",
+    "weeklySchedule": {
+      "list": [
+        {
+          "timeFrame": {
+            "start": "08:05",
+            "end": "17:30"
+          },
+          "monday": true,
+          "tuesday": false,
+          "wednesday": false,
+          "thursday": false,
+          "friday": false,
+          "saturday": false,
+          "sunday": true,
+          "id": "w1"
+        }
+      ]
+    },
+    "importance": 0.5,
+    "needs": ["n1"],
+    "lastRejection": "2024-03-05T06:07:08.009Z",
+    "durationMin": 180000000,
+    "durationMax": 540000000,
+    "repetitions": 2,
+    "repetitionsUnit": 3,
+    "wait": 1,
+    "waitUnit": 1,
+    "dependencies": [
+      {
+        "thingId": "t0",
+        "groupId": "g0",
+        "completionCriteria": 1,
+        "dependantThingId": "t1"
+      }
+    ],
+    "lastUpdateOfDependants": "2024-03-05T06:07:08.009Z",
+    "updateDate": "2024-03-05T06:07:08.009Z",
+    "documentType": "Thing"
+  },
+  "thing_defaults": {
+    "id": null,
+    "creationId": "",
+    "groupId": "g1",
+    "name": null,
+    "description": null,
+    "completionDates": [],
+    "deletionDate": null,
+    "startDate": null,
+    "finishDate": null,
+    "weeklySchedule": null,
+    "importance": 0.6666666666666666,
+    "needs": [],
+    "lastRejection": null,
+    "durationMin": 0,
+    "durationMax": 300000000,
+    "repetitions": 1,
+    "repetitionsUnit": -1,
+    "wait": 0,
+    "waitUnit": 2,
+    "dependencies": [],
+    "lastUpdateOfDependants": null,
+    "updateDate": null,
+    "documentType": "Thing"
+  },
+  "thing_minimal": {
+    "id": "t1",
+    "groupId": "g1",
+    "name": "Old Thing"
+  },
+  "user_full": {
+    "activeThing": "t1",
+    "activeThingGroup": "g1",
+    "sessionStart": "2024-03-05T06:07:08.009Z",
+    "activeThingSetDate": "2024-03-05T06:07:08.009Z",
+    "sessionDuration": 2700000000,
+    "avoidedGroups": ["g2"],
+    "unmetGroupNeeds": {
+      "g1": ["n1"]
+    },
+    "groupAvoidanceType": 1,
+    "minimumImportanceRequired": 0.3,
+    "startSessionWithShortTask": false
+  },
+  "user_defaults": {
+    "activeThing": null,
+    "activeThingGroup": null,
+    "sessionStart": null,
+    "activeThingSetDate": null,
+    "sessionDuration": null,
+    "avoidedGroups": [],
+    "unmetGroupNeeds": {},
+    "groupAvoidanceType": 0,
+    "minimumImportanceRequired": 0,
+    "startSessionWithShortTask": true
+  },
+  "user_minimal": {
+    "id": "u1"
+  }
+}

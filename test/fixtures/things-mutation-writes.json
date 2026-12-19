@@ -1,0 +1,184 @@
+{
+  "_comment": "Copied from the Dart original (mutation_writes.json): the Thing and User writes only.",
+  "thing": {
+    "ThingMutations.complete": {
+      "completionDates": ["2026-01-01T00:00:00.000Z", "2026-11-27T10:00:00.000Z"],
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.removeCompletion": {
+      "completionDates": [],
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.reject": {
+      "lastRejection": "2026-11-27T10:00:00.000Z",
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.softDeleteSwitch (delete)": {
+      "deletionDate": "2026-11-27T10:00:00.000Z",
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.softDeleteSwitch (restore)": {
+      "deletionDate": null,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.importance (whole)": {
+      "priority": null,
+      "importance": 1,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.importance (fraction)": {
+      "priority": null,
+      "importance": 0.25,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.durations": {
+      "durationMin": 300000000,
+      "durationMax": 7200000000,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.dependenciesChange (app's dependenciesChange)": {
+      "dependencies": [
+        {
+          "thingId": "t2",
+          "groupId": "g2",
+          "completionCriteria": 1,
+          "dependantThingId": "t1"
+        }
+      ],
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.needsChange (app's needsChange)": {
+      "needs": ["n1"],
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.edit (CLI edit, dependencies and Needs)": {
+      "needs": ["n1"],
+      "dependencies": [
+        {
+          "thingId": "t2",
+          "groupId": "g2",
+          "completionCriteria": 1,
+          "dependantThingId": "t1"
+        }
+      ],
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.edit (CLI edit, clears dates)": {
+      "name": "New",
+      "description": "",
+      "startDate": null,
+      "importance": 0,
+      "priority": null,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.frequencyChange (app's frequencyChange)": {
+      "repetitionsUnit": 3,
+      "waitUnit": 2,
+      "repetitions": 3,
+      "wait": 1,
+      "finishDate": "2026-12-31T00:00:00.000Z",
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.scheduleChange (app's scheduleChange)": {
+      "startDate": "2026-12-01T00:00:00.000Z",
+      "weeklySchedule": {
+        "list": [
+          {
+            "timeFrame": {
+              "start": "09:00",
+              "end": "17:00"
+            },
+            "monday": true,
+            "tuesday": false,
+            "wednesday": false,
+            "thursday": false,
+            "friday": false,
+            "saturday": false,
+            "sunday": false,
+            "id": "w1"
+          }
+        ]
+      },
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.scheduleChange (removes the schedule)": {
+      "startDate": null,
+      "weeklySchedule": null,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    },
+    "ThingMutations.edit (CLI edit, frequency and weekly schedule)": {
+      "weeklySchedule": {
+        "list": [
+          {
+            "timeFrame": {
+              "start": "18:00",
+              "end": "20:30"
+            },
+            "monday": false,
+            "tuesday": false,
+            "wednesday": false,
+            "thursday": false,
+            "friday": false,
+            "saturday": true,
+            "sunday": false,
+            "id": "w2"
+          }
+        ]
+      },
+      "repetitions": 2,
+      "repetitionsUnit": 2,
+      "dependencies": [
+        {
+          "thingId": "t2",
+          "groupId": "g2",
+          "completionCriteria": 0,
+          "dependantThingId": "t1"
+        }
+      ],
+      "waitUnit": 2,
+      "wait": 0,
+      "finishDate": null,
+      "updateDate": "2026-11-27T10:00:00.000Z"
+    }
+  },
+  "user": {
+    "UserMutations.setActiveThing (set)": {
+      "activeThing": "t1",
+      "activeThingGroup": "g1",
+      "activeThingSetDate": "2026-11-27T10:00:00.000Z"
+    },
+    "UserMutations.setActiveThing (clear)": {
+      "activeThing": null,
+      "activeThingGroup": null,
+      "activeThingSetDate": "2026-11-27T10:00:00.000Z"
+    },
+    "UserMutations.sessionDuration": {
+      "sessionDuration": 5400000000,
+      "sessionStart": "2026-11-27T10:00:00.000Z"
+    },
+    "UserMutations.sessionDuration (ends the session)": {
+      "sessionDuration": 0,
+      "sessionStart": "2026-11-27T10:00:00.000Z"
+    },
+    "UserMutations.avoidedGroups": {
+      "avoidedGroups": ["g1", "g2"]
+    },
+    "UserMutations.groupAvoidanceType": {
+      "groupAvoidanceType": 2
+    },
+    "UserMutations.unmetNeeds": {
+      "unmetGroupNeeds": {
+        "g1": ["n1"]
+      }
+    },
+    "UserMutations.unmetNeeds (none)": {
+      "unmetGroupNeeds": {}
+    },
+    "UserMutations.minimumImportanceRequired": {
+      "minimumImportanceRequired": 0.3333333333333333
+    },
+    "UserMutations.startSessionWithShortTask": {
+      "startSessionWithShortTask": false
+    }
+  }
+}

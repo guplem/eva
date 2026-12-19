@@ -54,6 +54,8 @@ const liveSettingKeys: readonly string[] = [
   "updates",
   "sync.pullIntervalMinutes",
   "widgets.checkIntervalMinutes",
+  // The runner of Eva's work reads it at each tick.
+  "evaWork.intervalMinutes",
   "trust.trustedRepositoryOwners",
   // The next tool call reads the levels.
   "outwardActions",

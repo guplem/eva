@@ -358,6 +358,12 @@ export const configSchema = z.object({
       checkIntervalMinutes: z.number().int().min(5).default(30),
     })
     .default({ checkIntervalMinutes: 30 }),
+  evaWork: z
+    .object({
+      /** Minutes between two rounds of Eva's work (#1415). Each round also runs the calendar pass of the Things. */
+      intervalMinutes: z.number().int().min(1).default(10),
+    })
+    .default({ intervalMinutes: 10 }),
   engines: z
     .preprocess(
       withOldEngineSettings,

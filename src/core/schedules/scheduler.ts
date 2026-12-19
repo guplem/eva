@@ -22,8 +22,7 @@ import { assertVaultWritable } from "../migrations/migrations.ts";
 import { ScheduleStateStore, type ScheduleState } from "./schedule-state.ts";
 import { dueSlot, isLate, nextSlot, runsOnDay, wallClockOf } from "./schedule-timing.ts";
 import { EvaError } from "../../shared/errors.ts";
-import { extractFileMarkers } from "../../shared/file-markers.ts";
-import { lateRunNote, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
+import { lateRunNote, runAnswerMarkers, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
 
 export type ScheduleEvent =
   | {
@@ -374,13 +373,7 @@ export class Scheduler {
   /** Tells the front ends the answer of the run, and false when the run was quiet. */
   private judgeRun(schedule: Schedule, slot: string, sessionId: string, failure: string | null): boolean {
     const answer = this.options.chats.answerOf(sessionId);
-    const markers = extractFileMarkers(answer.text);
-    // A [[quiet]] line silences the run, also after text that it wrote while it worked, such as
-    // "I check Gmail now". So does a [[done]] with no words. A file still goes out. An answer with
-    // no words and no marker, such as a stopped run, is no word from the agent, so it stays. A page
-    // of the answer (#1129) counts as a file.
-    const files = markers.attach.length + markers.offer.length + markers.show.length;
-    const silent = files === 0 && (markers.quiet || (markers.done && markers.text === ""));
+    const markers = runAnswerMarkers(answer.text);
     const answered = { kind: "schedule_answered", scheduleId: schedule.id, name: schedule.name, sessionId } as const;
     if (failure !== null) {
       this.promptFailed(schedule, slot, failure);
@@ -388,7 +381,7 @@ export class Scheduler {
       return true;
     }
     // Someone who wrote during the run waits for its answer.
-    const quiet = !answer.personWrote && silent;
+    const quiet = !answer.personWrote && markers.silent;
     if (!quiet) void this.emit({ ...answered, text: answer.text, failure: null });
     // Eva deletes the chat of a quiet run, so the run keeps no chat.
     else if (this.state.peek(schedule.id)?.lastResult?.slot === slot)

@@ -269,6 +269,15 @@ export function scheduleFiringProblem(name: string, reason: string): AlertProble
   };
 }
 
+/** A Thing of Eva failed to run (#1415). It is not completed, and the next round runs it again. */
+export function evaWorkProblem(name: string, reason: string): AlertProblem {
+  return {
+    level: "error",
+    message: `Eva's work "${name}" failed: ${withoutFinalPeriod(reason)}. The next round tries again. Send /logs to see more.`,
+    resolvedMessage: `Eva's work "${name}" ran again.`,
+  };
+}
+
 export const uncleanExitMessage =
   "Eva started after an unclean exit: a crash, a kill or a power loss. Send /logs to see the last errors.";
 

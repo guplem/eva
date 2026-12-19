@@ -853,10 +853,12 @@ Eva reaches your Google account through your own OAuth client: an id and a secre
 
 To add a service, such as Gmail, press **Log in again** on the Google card. In step 1, tick the service. Then turn on its API, such as the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com), in the same project. Your OAuth client stays the same. Pick its level in **Google access**, and log in to Google again. To let Eva send mail, pick "Read, sort, write drafts and send" or a higher level.
 
-**Calendar events of Things.** A Thing with less than 24 hours between its start and its finish gets an event in a Google Calendar of Eva's own, named "Eva". The event runs from the start to the finish, and its alert fires at the start. Your phone stores the alert, so it also fires with no phone coverage. The Thing is the truth, and the event is a copy:
+**Calendar events of Things.** A Thing of yours with less than 24 hours between its start and its finish gets an event in a Google Calendar of Eva's own, named "Eva". The event runs from the start to the finish, and its alert fires at the start. Your phone stores the alert, so it also fires with no phone coverage. The Thing is the truth, and the event is a copy:
 
 - Eva changes the event at once when she changes the Thing, and checks every Thing every 10 minutes. So a Thing that you edit by hand gets its new event within 10 minutes.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
-- When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing. An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva cannot apply the change: answer again when the turn ends.
+- When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing.
+- An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva cannot apply the change. Wait until the turn ends, then answer again.
 - When you delete the event or the calendar, Eva creates it again. You can rename the calendar: Eva finds it by its ID.
+- An event that you add to this calendar stays. Eva deletes only an event of her own that no Thing links.
 - Only the hub writes the events. They need Calendar at **Read and change**. Without it, Eva tells you once, and sends her own alert at the start of each such Thing instead.

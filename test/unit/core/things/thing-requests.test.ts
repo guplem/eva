@@ -286,3 +286,71 @@ describe("applyThingChange", () => {
     ).toContain("no completion");
   });
 });
+
+describe("the dependencies of a form", () => {
+  test("names each Thing once, keeps a dependency on a gone Thing, and refuses an unknown id", () => {
+    const things = service();
+    const first = things.create({ name: "First", folder: project });
+    const second = things.create({ name: "Second", folder: project });
+    const id = first.thing.id ?? "";
+    const twice = thingFormChanges(things, second.path, {
+      dependencies: [
+        { thingId: id, completionCriteria: "fullyFinished" },
+        { thingId: id, completionCriteria: "temporallyFinished" },
+      ],
+    });
+    expect(twice.dependencies?.map((dependency) => [dependency.thingId, dependency.completionCriteria])).toEqual([
+      [id, "fullyFinished"],
+    ]);
+    things.edit(second.path, twice);
+    rmSync(join(vault, first.path));
+    const kept = thingFormChanges(things, second.path, {
+      dependencies: [{ thingId: id, completionCriteria: "fullyFinished" }],
+    });
+    expect(kept.dependencies?.map((dependency) => dependency.thingId)).toEqual([id]);
+    expect(
+      invalid(() =>
+        thingFormChanges(things, second.path, {
+          dependencies: [{ thingId: "nobody", completionCriteria: "fullyFinished" }],
+        }),
+      ),
+    ).toContain("No Thing has the id nobody");
+  });
+
+  test("refuses a wait below 0 and a wrong unit of the wait", () => {
+    const things = service();
+    const entry = things.create({ name: "Plan", folder: project });
+    expect(invalid(() => thingFormChanges(things, entry.path, { wait: -1 }))).toContain("0 or more");
+    expect(invalid(() => thingFormChanges(things, entry.path, { waitUnit: "ages" }))).toContain("unit");
+  });
+});
+
+describe("secrets in the form", () => {
+  const redact = (text: string): string => text.replace(/ghp_\w+/gu, "****");
+
+  test("refuses a new secret in a name, a description or a Need, as a save in Files does", () => {
+    const things = service();
+    const { path } = things.create({ name: "Call", folder: project });
+    for (const form of [{ description: "token ghp_abc" }, { name: "ghp_abc" }, { needs: ["ghp_abc"] }])
+      expect(invalid(() => applyThingChange(things, { action: "edit", reference: path, form }, redact))).toContain(
+        "secret",
+      );
+    expect(
+      invalid(() =>
+        applyThingChange(things, { action: "reject", reference: path, form: { needs: ["ghp_x"] } }, redact),
+      ),
+    ).toContain("secret");
+    expect(
+      invalid(() => applyThingChange(things, { action: "create", name: "ghp_abc", folder: project, form: {} }, redact)),
+    ).toContain("secret");
+    expect(things.get(path).thing.description).toBeNull();
+  });
+
+  test("redacts the sentence and the name of each Need", () => {
+    const things = service();
+    const { path } = things.create({ name: "Call", folder: project });
+    things.saveNeed("Online", "with key ghp_abc");
+    const details = redactThingDetails(thingDetails(things, path), redact);
+    expect(details.needs).toEqual([{ name: "Online", sentence: "with key ****" }]);
+  });
+});

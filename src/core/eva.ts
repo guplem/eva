@@ -2894,7 +2894,11 @@ export class Eva {
   thingList(folder: string, includeFinished: boolean): ThingListAnswer {
     const answer = thingList(this.things(), { folder, includeFinished });
     const redact = (text: string): string => this.redactor.redact(text);
-    return { ...answer, things: answer.things.map((thing) => redactThingCard(thing, redact)) };
+    return {
+      things: answer.things.map((thing) => redactThingCard(thing, redact)),
+      // A reason can quote a value of the file, such as a wrong date.
+      broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
+    };
   }
 
   /** The view of one Thing, by id or vault path, with what its form offers (#1412). */

@@ -1,7 +1,7 @@
 /**
  * The Things as the web app asks for them (#1412): a list of a folder, the details of one Thing, and the changes of
  * its form. Plain functions over `ThingsService`, so the web client parses no file and no value. The readers are the
- * same as the ones of `eva things` (D6).
+ * same as the ones of `eva things`, so the web app and Eva share one set of rules.
  */
 import { EvaError, isEvaError } from "../../shared/errors.ts";
 import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
@@ -75,7 +75,7 @@ export interface ThingForm {
     | undefined;
 }
 
-/** The Things below [folder], from the vault root. A finished Thing shows only with [includeFinished] (D9). */
+/** The Things below [folder], from the vault root. A finished Thing shows only with [includeFinished]: it stays where it is, hidden by default. */
 export function thingList(
   things: ThingsService,
   options: { readonly folder: string; readonly includeFinished: boolean },
@@ -116,6 +116,7 @@ export function redactThingDetails(details: ThingDetails, redact: (text: string)
   return {
     ...details,
     thing: redactThingCard(thing, redact),
+    needs: details.needs.map((need) => ({ name: redact(need.name), sentence: redact(need.sentence) })),
     others: details.others.map((other) => ({ ...other, name: redactText(other.name, redact) })),
     editable: { name: !changes(thing.name), description: !changes(thing.description) },
   };
@@ -126,6 +127,8 @@ export function redactThingCard(thing: ThingCard, redact: (text: string) => stri
     ...thing,
     name: redactText(thing.name, redact),
     description: redactText(thing.description, redact),
+    needs: thing.needs.map(redact),
+    unmetNeeds: thing.unmetNeeds.map(redact),
     dependencies: thing.dependencies.map((dependency) => ({
       ...dependency,
       name: redactText(dependency.name, redact),
@@ -273,21 +276,25 @@ export function applyThingChange(
   change: ThingChange,
   redact: (text: string) => string,
 ): ThingEntry {
-  if (change.action === "create")
+  if (change.action === "create") {
+    refuseNewSecret([change.name], change.form, redact);
     return things.create({
       name: change.name,
       folder: change.folder,
       fields: thingFormChanges(things, null, change.form),
     });
+  }
   const { reference } = change;
   if (change.version !== undefined && fileVersion(things.fileText(reference)) !== change.version)
     throw new EvaError("file_changed", "The Thing changed since you opened it. Load it again, then redo your change.");
   switch (change.action) {
     case "edit":
       refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+      refuseNewSecret([], change.form, redact);
       return things.edit(reference, thingFormChanges(things, reference, change.form));
     case "reject":
       refuseHiddenSecret(things.get(reference).thing, change.form, redact);
+      refuseNewSecret([], change.form, redact);
       return things.reject(reference, thingFormChanges(things, reference, change.form));
     case "complete":
       return things.complete(reference);
@@ -309,4 +316,11 @@ function refuseHiddenSecret(thing: Thing, form: ThingForm, redact: (text: string
   const hides = (text: string | null): boolean => text !== null && redact(text) !== text;
   if ((form.name !== undefined && hides(thing.name)) || (form.description !== undefined && hides(thing.description)))
     throw invalid("Eva hid a secret in this text, so she does not change it from the page.");
+}
+
+/** The vault sync never commits a file with a secret, so the Thing would stop syncing with no word to the person. */
+function refuseNewSecret(texts: readonly string[], form: ThingForm, redact: (text: string) => string): void {
+  const all = [...texts, form.name ?? "", form.description ?? "", ...(form.needs ?? [])];
+  if (all.some((text) => redact(text) !== text))
+    throw invalid("The text holds a secret, such as a token, so Eva does not save it.");
 }

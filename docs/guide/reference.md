@@ -554,7 +554,7 @@ Some actions reach other people, or change what Eva does later. Each action has 
 | Send an email                    | Send a message with Gmail.                                                                        |
 | Calendar invitations             | A calendar event with guests or updates, and an answer to an invitation.                          |
 | Send data over the network       | `curl` or `gh api` with data, with a file upload or with a request method other than GET or HEAD. |
-| Change Eva's work                | A change to `.eva/Things/`, also a command `eva things ... --eva`.                                |
+| Change Eva's work                | A change to `.eva/Things/`, also a command `eva things ... --eva` that changes a Thing.           |
 
 - **Allow:** the action runs with no question.
 - **Ask:** Eva asks you first. This is the default.

@@ -77,9 +77,11 @@ function programSends(command: string, program: { start: RegExp; flag: RegExp })
 /** Claude Code's file tools take `file_path`; pi's `write` and `edit` take `path`. */
 const fileChangeToolPattern = /^(write|edit|multiedit)$/i;
 /** The folder of Eva's own work (#1417). Windows ignores case, so `.eva/things/` is the same folder. */
-const evaWorkFolderPattern = /\.eva[\\/]things[\\/]/i;
-/** Each `eva things` command in a shell line, up to the next command, with its words. */
-const evaThingsCommandPattern = /\beva(?:\.exe)?\b([^\n;|&]*?)\bthings\b([^\n;|&]*)/gi;
+const evaWorkFolderPattern = /\.eva[\\/]+things(?![A-Za-z0-9_])/i;
+/** Each `eva things` in a shell line. The words after it run to the end of the line, as a quoted `;` or `&` cannot split them reliably. */
+const evaThingsCommandPattern = /\beva(?:\.exe)?\b[^\n]*?\bthings\b/gi;
+/** The option `--eva`, bare or quoted. */
+const evaOptionPattern = /(?:^|[\s'"])--eva(?=$|[\s'"=])/i;
 /** The subcommands of `eva things` that only read. */
 const readOnlyThingsCommands = new Set(["list", "show", "sorted", "snapshot", "due-soon"]);
 /** The vault settings file, and the path before the migration that moved it. */
@@ -276,16 +278,21 @@ function changesSchedules(toolName: string, input: Readonly<Record<string, unkno
     const command = stringField(input, "command");
     // A shell command that only reads a file also counts: telling a read from a write is guesswork.
     if (evaWorkFolderPattern.test(command)) return true;
-    return [...command.matchAll(evaThingsCommandPattern)].some((match) => evaThingsWrites(match[2] ?? ""));
+    return [...command.matchAll(evaThingsCommandPattern)].some((match) =>
+      evaThingsWrites(command.slice(match.index + match[0].length)),
+    );
   }
   if (!fileChangeToolPattern.test(toolName)) return false;
   return evaWorkFolderPattern.test(stringField(input, "file_path") || stringField(input, "path"));
 }
 
-/** True for the words after `eva things` that work on Eva's own Things with a subcommand that writes. */
+/**
+ * True for the rest of a line after `eva things` that works on Eva's own Things with a subcommand that
+ * writes. When in doubt it says true: a needless question is safe, a missed write is not.
+ */
 function evaThingsWrites(words: string): boolean {
-  const parts = words.trim().split(/\s+/);
-  if (!parts.includes("--eva")) return false;
+  if (!evaOptionPattern.test(words)) return false;
+  const parts = words.replace(/['"]/g, "").trim().split(/\s+/);
   // The subcommand is the first word that is no option, as `eva things` reads it.
   const subcommand = parts.find((part, index) => !part.startsWith("-") && parts[index - 1] !== "--instance");
   return subcommand === undefined || !readOnlyThingsCommands.has(subcommand.toLowerCase());

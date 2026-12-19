@@ -56,6 +56,34 @@ function levelsWith(changes: Partial<Record<OutwardActionCategory, "allow" | "de
   return { ...defaultOutwardActionLevels, ...changes };
 }
 
+describe("outwardActionsOf: Eva's work", () => {
+  const asks = (command: string): string[] => outwardActionsOf("Bash", { command });
+  test("a write command with --eva asks, however the line is built", () => {
+    for (const command of [
+      'eva things add --name "Mail & send" --eva',
+      "eva things add --name 'a; b' --eva --model haiku",
+      'eva things add --text "$(cat f | head)" --eva',
+      "eva things '--eva' add --name x",
+      'eva things "--eva" add --name x',
+      "rm -rf .eva/Things",
+      "mv .eva/Things /tmp/x",
+      "echo x > ./.eva//Things/x.thing.md",
+      "echo x > .EVA\\Things\\x.thing.md",
+    ])
+      expect(asks(command), command).toEqual(["changeSchedules"]);
+  });
+  test("a read command with --eva does not ask", () => {
+    for (const command of [
+      "eva things list --eva --json",
+      "eva things --eva --instance work show abc",
+      "eva things '--eva' list",
+      "eva things list --eva | grep 'a; b'",
+      "ls .eva/Thingsfile",
+    ])
+      expect(asks(command), command).toEqual([]);
+  });
+});
+
 describe("outwardActionsOf", () => {
   test("names the category of each outward action", () => {
     expect(outwardActionsOf("Bash", { command: "git push origin main" })).toEqual(["pushCode"]);

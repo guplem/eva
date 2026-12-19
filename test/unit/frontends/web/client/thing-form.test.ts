@@ -6,6 +6,7 @@ import {
   durationChoiceOf,
   durationChoices,
   formOf,
+  isThingFile,
   stateOf,
   windowOf,
   windowText,
@@ -127,5 +128,55 @@ describe("the state of a Thing", () => {
 
   test("gives no reason for a ready Thing", () => {
     expect(blockText(card)).toBeNull();
+  });
+});
+
+describe("each reason of the engine in words", () => {
+  const blocked = (reason: ThingCard["blockReason"], extra: Partial<ThingCard> = {}): string | null =>
+    blockText({ ...card, state: "blocked", blockReason: reason, ...extra });
+
+  test("names the start, the schedule, the time, the wait and a rejection", () => {
+    expect(blocked("startDate")).toBe("It starts on 2026-12-21 09:00.");
+    expect(blocked("schedule")).toBe("Its weekly schedule does not include now.");
+    expect(blocked("time")).toBe("It takes longer than the time left.");
+    expect(blocked("nextExecution")).toBe("It was done a short time ago.");
+    expect(blocked("nextExecution", { nextExecutionDate: "2026-12-22T09:00:00+01:00" })).toBe(
+      "It was done a short time ago. It comes back on 2026-12-22 09:00.",
+    );
+    expect(blocked("recentRejection")).toBe("It was rejected a short time ago. It comes back later.");
+    expect(blocked("deletion")).toBe("It is deleted.");
+  });
+
+  test("says nothing more for a Thing that is done or deleted", () => {
+    expect(blocked("completion", { completion: "fullyFinished" })).toBeNull();
+    expect(blocked("deletion", { deleted: true })).toBeNull();
+  });
+
+  test("lists several open dependencies and several Needs", () => {
+    const dependency = { path: null, completionCriteria: "fullyFinished", completed: false } as const;
+    expect(
+      blocked("dependency", {
+        dependencies: [
+          { ...dependency, thingId: "a", name: "Buy paint" },
+          { ...dependency, thingId: "b", name: null },
+        ],
+      }),
+    ).toBe("It waits for these Things to be done: “Buy paint”, “b”.");
+    expect(blockText({ ...card, unmetNeeds: ["Dry", "Daylight"] })).toBe(
+      "It needs “Dry”, “Daylight”, which are not met now.",
+    );
+  });
+
+  test("keeps the criteria of a dependency in the draft", () => {
+    const dependency = { thingId: "a", name: "A", path: null, completed: false } as const;
+    expect(
+      draftOf({ ...card, dependencies: [{ ...dependency, completionCriteria: "fullyFinished" }] }).dependencies,
+    ).toEqual([{ thingId: "a", completionCriteria: "fullyFinished" }]);
+  });
+
+  test("tells the file of a Thing by its name", () => {
+    expect(isThingFile("Projects/x/Paint.thing.md")).toBe(true);
+    expect(isThingFile("Projects/x/Paint.THING.MD")).toBe(true);
+    expect(isThingFile("Projects/x/Paint.md")).toBe(false);
   });
 });

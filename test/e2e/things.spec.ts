@@ -66,8 +66,15 @@ test("the Thing view adds a Thing, edits a field, completes, deletes and restore
 
   const form = page.getByRole("form", { name: "Fields of the Thing" });
   await form.getByRole("group", { name: "Importance" }).getByRole("button", { name: "Critical" }).click();
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect.poll(() => rawText(page)).toContain("importance: critical");
+  const save = form.getByRole("button", { name: "Save" });
+  await expect(save).toBeEnabled();
+  await save.click();
+  // The form loads the saved Thing again, with nothing left to save.
+  await expect(save).toBeDisabled();
+  await expect(
+    form.getByRole("group", { name: "Importance" }).getByRole("button", { name: "Critical" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(await rawText(page)).toContain("importance: critical");
 
   await page.getByRole("button", { name: "Complete" }).click();
   await expect(page.locator(".thing-state .pill").first()).toHaveText("Done");
@@ -101,5 +108,7 @@ test("a rejection with an unmet Need adds the Need, and the Thing says that it w
   await dialog.getByRole("button", { name: "Reject" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: `It needs “${need}”, which is not met now.` })).toBeVisible();
-  expect(await rawText(page)).toContain("lastRejection");
+  const text = await rawText(page);
+  expect(text).toContain("lastRejection");
+  expect(text).toContain(need);
 });

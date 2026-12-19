@@ -356,10 +356,14 @@ describe("an event edited in Google Calendar", () => {
 
   test("an all-day event applies as days in the person's zone", async () => {
     const { calendar, google, things, eventId } = await edited();
-    google.edit(eventId, { start: { day: "2026-12-22" }, end: { day: "2026-12-22" } });
+    google.edit(eventId, { start: { day: "2026-12-22" }, end: { day: "2026-12-23" } });
     await calendar.answer("id-1", "apply");
     expect(things.get("id-1").thing.startDate?.day).toBe(22);
     expect(things.get("id-1").thing.startDate?.hour).toBe(0);
+    // Google ends the day at the next midnight: the Thing ends a minute before, so it keeps its event.
+    expect(things.get("id-1").thing.finishDate?.hour).toBe(23);
+    expect(google.allEvents()).toHaveLength(1);
+    expect(google.allEvents()[0]?.start).toEqual({ at: "2026-12-22T00:00:00+01:00" });
   });
 });
 
@@ -416,4 +420,57 @@ test("an answer about a Thing that is gone closes the question", async () => {
   asked.set("thing_calendar:gone", "question");
   await calendar.answer("gone", "apply");
   expect(asked.size).toBe(0);
+});
+
+describe("a write that waits for a turn", () => {
+  test("Eva's own change of the event asks nothing later", async () => {
+    const setupResult = setup();
+    const { things, calendar, google, asked } = setupResult;
+    narrow(things);
+    await calendar.pass();
+    setupResult.blockWrites = true;
+    things.edit("id-1", { finishDate: at(15) });
+    await calendar.pass();
+    things.edit("id-1", { finishDate: at(16) });
+    await calendar.pass();
+    expect(asked.size).toBe(0);
+    expect(google.allEvents()[0]?.end).toEqual({ at: "2026-12-21T16:00:00+01:00" });
+    setupResult.blockWrites = false;
+    await calendar.pass();
+    expect(read(things.get("id-1").path)).toContain(`etag: '${google.allEvents()[0]?.etag ?? ""}'`);
+  });
+
+  test("two changes of a new Thing make one event", async () => {
+    const setupResult = setup();
+    const { things, calendar, google } = setupResult;
+    narrow(things);
+    await calendar.pass();
+    const second = narrow(things, "Second");
+    setupResult.blockWrites = true;
+    await calendar.changed(second);
+    await calendar.changed(things.edit(second.path, { finishDate: at(13) }));
+    expect(google.allEvents().filter((event) => event.title === "Second")).toHaveLength(1);
+  });
+
+  test("an answer that cannot write says so", async () => {
+    const setupResult = setup();
+    const { things, calendar, google } = setupResult;
+    narrow(things);
+    await calendar.pass();
+    google.edit(google.allEvents()[0]?.id ?? "", { start: { at: "2026-12-21T12:00:00+01:00" } });
+    setupResult.blockWrites = true;
+    let code = "";
+    await calendar.answer("id-1", "apply").catch((error: unknown) => (code = (error as { code: string }).code));
+    expect(code).toBe("thing_busy");
+  });
+});
+
+test("a fraction of a second in the Thing rewrites no event", async () => {
+  const { things, calendar, google } = setup();
+  things.create({ name: "Exact", fields: { startDate: at(10).add(500_000), finishDate: at(14) } });
+  await calendar.pass();
+  google.edit(google.allEvents()[0]?.id ?? "", { start: { at: "2026-12-21T10:00:00+01:00" } });
+  const calls = google.calls.length;
+  await calendar.pass();
+  expect(google.calls).toHaveLength(calls);
 });

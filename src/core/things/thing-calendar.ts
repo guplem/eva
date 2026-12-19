@@ -8,7 +8,7 @@
  * that a person edited the event: Eva then asks whether to apply the change to the Thing or to restore the event.
  */
 import { join } from "node:path";
-import { isEvaError } from "../../shared/errors.ts";
+import { EvaError, isEvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { Thing } from "./engine/thing.ts";
 import { ZonedDate } from "./engine/zoned-date.ts";
@@ -132,12 +132,18 @@ export class ThingCalendar {
   /** The calendar that this pass uses, also when its file waits for a write. */
   private known: CalendarState | null;
   private lastAccess: CalendarAccess | null;
+  /**
+   * The link that Eva wrote to Google and could not write into the Thing yet, by Thing id. Null: the event is gone.
+   * During a turn the write waits, and without this an own change would look like a person's edit.
+   */
+  private readonly pending: Map<string, EventLink | null>;
 
   constructor(options: ThingCalendarOptions) {
     this.options = options;
     this.queue = Promise.resolve();
     this.known = null;
     this.lastAccess = null;
+    this.pending = new Map();
   }
 
   /** False when the last pass found that Eva cannot write events. Null before the first pass. */
@@ -240,7 +246,7 @@ export class ThingCalendar {
       this.options.alerts.close(key);
       return;
     }
-    const link = this.linkOf(entry);
+    const link = this.currentLink(entry);
     const event =
       state === null || link === null ? null : await this.options.port.event(state.calendarId, link.eventId);
     if (answer === "apply" && event !== null) {
@@ -248,10 +254,11 @@ export class ThingCalendar {
       const changes: ThingChanges = {
         ...(event.title.trim() === "" ? {} : { name: event.title.trim() }),
         startDate: momentToDate(event.start, zone),
-        finishDate: momentToDate(event.end, zone),
+        finishDate: finishOf(event.end, zone),
       };
       const edited = await this.options.write(() => this.options.things.edit(thingId, changes));
-      if (edited === null) return;
+      if (edited === null)
+        throw new EvaError("thing_busy", "Eva works in the vault now. Answer again when the chat ends.");
     }
     if (state === null) {
       this.options.alerts.close(key);
@@ -259,7 +266,7 @@ export class ThingCalendar {
       return;
     }
     const fresh = this.options.things.get(thingId);
-    const freshLink = this.linkOf(fresh);
+    const freshLink = this.currentLink(fresh);
     // "Restore" rewrites the event from the Thing; after "apply", the event matches and only its etag is stored.
     const known = event === null || freshLink === null ? null : { ...freshLink, etag: event.etag };
     await this.syncEntry(fresh, state.calendarId, (eventId) => this.options.port.event(state.calendarId, eventId), {
@@ -283,13 +290,11 @@ export class ThingCalendar {
     const port = this.options.port;
     const now = this.zoned(this.options.now());
     const fileLink = this.linkOf(entry);
-    const link = choices.link === undefined ? fileLink : choices.link;
+    const link = choices.link !== undefined ? choices.link : this.currentLink(entry);
     const key = calendarQuestionPrefix + (entry.thing.id ?? "");
     if (!wantsEvent(entry.thing, now)) {
-      if (link !== null) {
-        await port.deleteEvent(calendarId, link.eventId);
-        await this.options.write(() => this.options.things.setHeaderData(entry.path, calendarKey, null));
-      }
+      if (link !== null) await port.deleteEvent(calendarId, link.eventId);
+      await this.storeLink(entry, fileLink, null);
       this.options.alerts.close(key);
       return null;
     }
@@ -311,12 +316,28 @@ export class ThingCalendar {
       written = await port.changeEvent(calendarId, written.id, data);
     // A missing event, also of a calendar that was deleted, is built again: the Thing is the truth.
     written ??= await port.createEvent(calendarId, data);
-    if (fileLink?.eventId !== written.id || fileLink.etag !== written.etag)
-      await this.options.write(() =>
-        this.options.things.setHeaderData(thing.path, calendarKey, { eventId: written.id, etag: written.etag }),
-      );
+    await this.storeLink(thing, fileLink, { eventId: written.id, etag: written.etag });
     this.options.alerts.close(key);
     return written.id;
+  }
+
+  /** Writes [link] into the Thing when the file holds another one. A write that must wait is kept in memory. */
+  private async storeLink(entry: ThingEntry, fileLink: EventLink | null, link: EventLink | null): Promise<void> {
+    const id = entry.thing.id;
+    if (id === null) return;
+    if (fileLink?.eventId === link?.eventId && fileLink?.etag === link?.etag) {
+      this.pending.delete(id);
+      return;
+    }
+    const written = await this.options.write(() =>
+      this.options.things.setHeaderData(
+        entry.path,
+        calendarKey,
+        link === null ? null : { eventId: link.eventId, etag: link.etag },
+      ),
+    );
+    if (written === null) this.pending.set(id, link);
+    else this.pending.delete(id);
   }
 
   private async access(): Promise<CalendarAccess> {
@@ -386,6 +407,12 @@ export class ThingCalendar {
     }
   }
 
+  /** The link that Eva wrote last: the one that waits in memory, else the one of the file. */
+  private currentLink(entry: ThingEntry): EventLink | null {
+    const known = entry.thing.id === null ? undefined : this.pending.get(entry.thing.id);
+    return known !== undefined ? known : this.linkOf(entry);
+  }
+
   private linkOf(entry: ThingEntry): EventLink | null {
     const value = this.options.things.headerData(entry.path, calendarKey) as Partial<EventLink> | null | undefined;
     if (typeof value !== "object" || value === null) return null;
@@ -415,8 +442,8 @@ export class ThingCalendar {
 function matches(event: CalendarEventCopy, data: CalendarEventData, zone: string): boolean {
   return (
     event.title === data.title &&
-    momentToDate(event.start, zone).microsecondsSinceEpoch === Date.parse(data.startAt) * 1000 &&
-    momentToDate(event.end, zone).microsecondsSinceEpoch === Date.parse(data.endAt) * 1000
+    sameSecond(momentToDate(event.start, zone), data.startAt) &&
+    sameSecond(momentToDate(event.end, zone), data.endAt)
   );
 }
 
@@ -441,4 +468,18 @@ function failureMessage(error: unknown): string {
 function required(date: ZonedDate | null): ZonedDate {
   if (date === null) throw new Error("A Thing with an event has a start and a finish.");
   return date;
+}
+
+/**
+ * The finish of a Thing from the end of an event. Google ends an all-day event at the start of the next day, which
+ * would make a window of a whole day: the Thing then ends a minute before, so one day keeps its event.
+ */
+function finishOf(end: EventMoment, zone: string): ZonedDate {
+  const date = momentToDate(end, zone);
+  return "day" in end ? date.subtract(60_000_000) : date;
+}
+
+/** Google keeps whole seconds, so a fraction of a second in the Thing must not count as a change. */
+function sameSecond(date: ZonedDate, text: string): boolean {
+  return Math.floor(date.microsecondsSinceEpoch / 1_000_000) === Math.floor(Date.parse(text) / 1000);
 }

@@ -159,9 +159,10 @@ describe("calendar days across a daylight-saving change, in a zoned date", () =>
 });
 
 // The Dart original runs these cases with plain dates, in the zone of the machine, on a machine with clock changes.
-// The copy has no plain dates, so they run in UTC, which has no clock change.
+// The copy has no plain dates, so they run in Europe/Madrid, the zone of that machine.
 describe("calendar days across a daylight-saving change, in a plain date (the app)", () => {
-  const utc = (...parts: [number, number, number, number?, number?]): ZonedDate => ZonedDate.of("UTC", ...parts);
+  const local = (...parts: [number, number, number, number?, number?]): ZonedDate =>
+    ZonedDate.of("Europe/Madrid", ...parts);
   const repeating = (completion: ZonedDate, unit: TimePeriod): Thing =>
     new Thing({
       id: "t1",
@@ -172,22 +173,22 @@ describe("calendar days across a daylight-saving change, in a plain date (the ap
       completionDates: [completion],
     });
   const sundays = new WeekSchedule(nineToFive, { sunday: true });
-  const expectUtc = (actual: ZonedDate | null, expected: ZonedDate): void => {
+  const expectLocal = (actual: ZonedDate | null, expected: ZonedDate): void => {
     expect(actual?.equals(expected), `${String(actual)} is not ${expected.toString()}`).toBe(true);
   };
 
   test("daily and weekly repetitions come back at the next calendar day or Monday, in both directions", () => {
-    const spring = utc(2026, 3, 28, 23, 30);
-    const autumn = utc(2026, 10, 25, 0, 30);
-    const autumnSaturday = utc(2026, 10, 24, 0, 30);
-    expectUtc(repeating(spring, "day").nextExecutionDate(spring), utc(2026, 3, 29));
-    expectUtc(repeating(autumn, "day").nextExecutionDate(autumn), utc(2026, 10, 26));
-    expectUtc(repeating(autumnSaturday, "week").nextExecutionDate(autumnSaturday), utc(2026, 10, 26));
+    const spring = local(2026, 3, 28, 23, 30);
+    const autumn = local(2026, 10, 25, 0, 30);
+    const autumnSaturday = local(2026, 10, 24, 0, 30);
+    expectLocal(repeating(spring, "day").nextExecutionDate(spring), local(2026, 3, 29));
+    expectLocal(repeating(autumn, "day").nextExecutionDate(autumn), local(2026, 10, 26));
+    expectLocal(repeating(autumnSaturday, "week").nextExecutionDate(autumnSaturday), local(2026, 10, 26));
   });
 
   test("a Sunday window keeps its wall-clock times, in both directions", () => {
-    expectUtc(sundays.getNextDateIncluded(utc(2026, 3, 28, 23, 30)), utc(2026, 3, 29, 9));
-    expectUtc(sundays.getNextStartDate(utc(2026, 3, 28, 10)), utc(2026, 3, 29, 9));
-    expectUtc(sundays.getNextEndDate(utc(2026, 10, 24, 10)), utc(2026, 10, 25, 17));
+    expectLocal(sundays.getNextDateIncluded(local(2026, 3, 28, 23, 30)), local(2026, 3, 29, 9));
+    expectLocal(sundays.getNextStartDate(local(2026, 3, 28, 10)), local(2026, 3, 29, 9));
+    expectLocal(sundays.getNextEndDate(local(2026, 10, 24, 10)), local(2026, 10, 25, 17));
   });
 });

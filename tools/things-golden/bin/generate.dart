@@ -47,6 +47,7 @@ void main(List<String> arguments) {
     "ties": tieCases(),
     "mutations": mutationCases(),
     "stored": storedCases(),
+    "sorts": sortCases(),
   };
   for (final MapEntry<String, List<Map<String, Object?>>> file in files.entries) {
     // One case per line: a diff of new cases stays readable, and the files stay small.
@@ -206,9 +207,9 @@ String? randomText() =>
 
 const List<String> groupIds = <String>["g0", "g1", "g2"];
 
-Set<String> randomNeeds() => <String>{
+Set<String> randomNeeds([double probability = 0.25]) => <String>{
   for (final String need in <String>["n0", "n1", "n2", "n3"])
-    if (chance(0.25)) need,
+    if (chance(probability)) need,
 };
 
 /// A library of Things around [now]. Some dependencies point to missing Things or to the same id in another group.
@@ -219,7 +220,8 @@ List<ThingFS> randomLibrary(tz.TZDateTime now, {int? size}) {
 }
 
 ThingFS randomThing(String id, String groupId, tz.TZDateTime now, List<String> ids) {
-  final TimePeriod repetitionsUnit = randomUnit();
+  // "total" more often: only such a Thing has a deadline, which the prioritization reads.
+  final TimePeriod repetitionsUnit = chance(0.4) ? TimePeriod.total : randomUnit();
   final TimePeriod waitUnit = randomUnit();
   final Duration durationA = Duration(
     minutes: pick(<int>[0, 1, 5, 15, 30, 60, 120, random.nextInt(200)]),
@@ -293,7 +295,7 @@ UserFS randomUser(tz.TZDateTime now, List<ThingFS> library) {
     daysUntilPermanentDeletionOfDeletedThings: pick(<int>[0, 1, 30]),
     unmetNeeds: <String, Set<String>>{
       for (final String id in groupIds)
-        if (chance(0.4)) id: randomNeeds(),
+        if (chance(0.7)) id: randomNeeds(0.5),
     },
     groupAvoidanceType: pick(GroupAvoidanceType.values),
     minimumImportanceRequired: pick(<double>[0, 0, 1 / 3, 0.5, 2 / 3]),
@@ -898,6 +900,11 @@ List<Map<String, Object?>> storedCases() {
       final List<dynamic> dates = (stored["completionDates"] as List<dynamic>?) ?? <dynamic>[];
       stored["completionDate"] = dates.isNotEmpty && chance(0.5) ? dates.first : storedDate(near(now));
     }
+    // Some dates with an offset, which the reader must place at the same moment.
+    for (final String key in <String>["startDate", "finishDate", "deletionDate", "lastRejection", "updateDate", "completionDate"]) {
+      final Object? value = stored[key];
+      if (value is String && chance(0.4)) stored[key] = tz.TZDateTime.from(DateTime.parse(value), randomLocation()).toIso8601String();
+    }
     final ThingFS thing = thingFromStored(stored, id: "t$i", groupId: "g0");
     cases.add(<String, Object?>{"fn": "thingFromStored", "stored": stored, "id": "t$i", "groupId": "g0", "expected": thing.toMap()});
   }
@@ -918,3 +925,14 @@ String days(WeekSchedule entry) => <bool>[
   entry.saturday,
   entry.sunday,
 ].map((bool day) => day ? "1" : "0").join();
+
+/// Lists with many equal keys, sorted by Dart's `List.sort`. Above 32 items it is not stable, so the copy must give
+/// equal items the same order. Each answer is the order of the item indexes after the sort.
+List<Map<String, Object?>> sortCases() => <Map<String, Object?>>[
+  for (int i = 0; i < 200; i++)
+    (() {
+      final List<int> keys = <int>[for (int k = 0; k < 2 + random.nextInt(400); k++) random.nextInt(1 + random.nextInt(6))];
+      final List<int> order = <int>[for (int k = 0; k < keys.length; k++) k]..sort((int a, int b) => keys[a].compareTo(keys[b]));
+      return <String, Object?>{"fn": "sort", "keys": keys, "expected": order};
+    })(),
+];

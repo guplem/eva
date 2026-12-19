@@ -9,7 +9,9 @@ import {
   pickActiveThing,
   validNeedIdsByGroup,
 } from "../../../../../src/core/things/engine/prioritization.ts";
+import { compareInts, dartSort } from "../../../../../src/core/things/engine/dart.ts";
 import { ThingSet } from "../../../../../src/core/things/engine/thing-set.ts";
+import { ThingLookup } from "../../../../../src/core/things/engine/thing.ts";
 import type { Case } from "./golden-support.ts";
 import {
   encodeDate,
@@ -57,6 +59,12 @@ function run(testCase: Case): unknown {
     validNeedIdsByGroup: Object.fromEntries(validNeeds),
   };
   result["getBest"] = nullableRef(best(false));
+  // A lookup that the caller builds must give the same pick.
+  const lookup = new ThingLookup(library);
+  const withLookup = nullableRef(
+    getBest({ ...settings, allThings: library, lookup, avoidSelecting: avoid, date: now, availableTime: available }),
+  );
+  if (withLookup !== result["getBest"]) result["getBest"] = `with a lookup: ${String(withLookup)}`;
   result["getBestShort"] = nullableRef(best(true));
   result["pickActiveThing"] = nullableRef(
     pickActiveThing({ user, allThings: library, groups, date: now, availableTime: available }),
@@ -111,5 +119,14 @@ describe("the golden cases of the prioritization, from the Dart original", () =>
 
   test("many Things that tie until the last sort come out in the order of Dart's sort", () => {
     expectEveryCase(loadCases("ties"), run);
+  });
+
+  test("Dart's sort, which is not stable above 32 items, orders equal items as the original", () => {
+    expectEveryCase(loadCases("sorts"), (testCase) => {
+      const keys = testCase["keys"] as number[];
+      const order = keys.map((_, index) => index);
+      dartSort(order, (a, b) => compareInts(keys[a] ?? 0, keys[b] ?? 0));
+      return order;
+    });
   });
 });

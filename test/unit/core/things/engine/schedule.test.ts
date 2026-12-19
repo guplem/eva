@@ -33,3 +33,22 @@ describe("the shortcuts of a week schedule", () => {
     expect(schedule.list).toBeNull();
   });
 });
+
+describe("the equality of the schedule classes", () => {
+  test("each part counts: the times, the days, the id, and the order of the windows", () => {
+    const morning = new DayTimeFrame(new DayTime(9, 0), new DayTime(12, 0));
+    expect(new DayTime(9, 0).equals(new DayTime(9, 1))).toBe(false);
+    expect(frame.equals(morning)).toBe(false);
+    const a = WeekSchedule.weekdays(frame, "a");
+    expect(a.equals(WeekSchedule.weekdays(frame, "a"))).toBe(true);
+    expect(a.equals(WeekSchedule.weekdays(frame, "b"))).toBe(false);
+    expect(a.equals(WeekSchedule.weekends(frame, "a"))).toBe(false);
+    expect(a.equals(WeekSchedule.weekdays(morning, "a"))).toBe(false);
+    const b = WeekSchedule.weekends(frame, "b");
+    expect(new WeeklySchedule([a, b]).equals(new WeeklySchedule([a, b]))).toBe(true);
+    expect(new WeeklySchedule([a, b]).equals(new WeeklySchedule([b, a]))).toBe(false);
+    expect(new WeeklySchedule([a]).equals(new WeeklySchedule([a, b]))).toBe(false);
+    expect(new WeeklySchedule().equals(new WeeklySchedule([]))).toBe(false);
+    expect(new WeeklySchedule().equals(new WeeklySchedule())).toBe(true);
+  });
+});

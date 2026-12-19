@@ -13,27 +13,27 @@ const expectSameDate = (actual: ZonedDate, expected: ZonedDate): void => {
   expect(actual.isAtSameMomentAs(expected), `${actual.toString()} is not ${expected.toString()}`).toBe(true);
 };
 
-// The Dart original runs these cases with local dates, on a machine in a zone with clock changes. The copy has no
-// local dates, so they run in UTC, which checks the month and year steps only.
+// The Dart original runs these cases with local dates, on a machine in Europe/Madrid. The copy has no local dates,
+// so they run in Europe/Madrid: each wait crosses a clock change.
 describe("nextExecutionDateAfterWaitPeriod with local dates", () => {
   test("a wait of 2 months from the first hour of October ends on the same day and hour of December", () => {
     expectSameDate(
-      waiting(2, "month").nextExecutionDateAfterWaitPeriod(ZonedDate.of("UTC", 2026, 10, 1, 0, 30)),
-      ZonedDate.of("UTC", 2026, 12, 1, 0, 30),
+      waiting(2, "month").nextExecutionDateAfterWaitPeriod(ZonedDate.of("Europe/Madrid", 2026, 10, 1, 0, 30)),
+      ZonedDate.of("Europe/Madrid", 2026, 12, 1, 0, 30),
     );
   });
 
   test("a wait of 3 months from the first hour of September adds the days of September, October and November", () => {
     expectSameDate(
-      waiting(3, "month").nextExecutionDateAfterWaitPeriod(ZonedDate.of("UTC", 2026, 9, 1, 0, 30)),
-      ZonedDate.of("UTC", 2026, 12, 1, 0, 30),
+      waiting(3, "month").nextExecutionDateAfterWaitPeriod(ZonedDate.of("Europe/Madrid", 2026, 9, 1, 0, 30)),
+      ZonedDate.of("Europe/Madrid", 2026, 12, 1, 0, 30),
     );
   });
 
   test("a wait of 2 years with no leap day keeps the day and the hour", () => {
     expectSameDate(
-      waiting(2, "year").nextExecutionDateAfterWaitPeriod(ZonedDate.of("UTC", 2025, 10, 1, 0, 30)),
-      ZonedDate.of("UTC", 2027, 10, 1, 0, 30),
+      waiting(2, "year").nextExecutionDateAfterWaitPeriod(ZonedDate.of("Europe/Madrid", 2025, 10, 1, 0, 30)),
+      ZonedDate.of("Europe/Madrid", 2027, 10, 1, 0, 30),
     );
   });
 });

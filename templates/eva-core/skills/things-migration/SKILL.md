@@ -27,11 +27,12 @@ The person used the outside Things app (the `things` program), and maybe Google 
 
 ## 2. Propose the folders, and ask once
 
-1. Run `eva things import .eva/scratch/things-migration/list.json --dry-run --json`. It lists each group of the outside app with its number of Things.
+1. Run `eva things import .eva/scratch/things-migration/list.json --settings .eva/scratch/things-migration/settings.json --dry-run --json`. It lists each group of the outside app with its number of Things, and `warnings`.
 2. Propose a folder of the vault for each group:
    - A group of a project goes to its project folder (`Projects/<project folder>`).
    - A group of a case goes to its case folder.
    - Any other group goes to `Life/Things`, the default.
+   - A group that the person avoids gets a folder of its own, such as `Life/Things/<group name>`. Eva avoids a whole folder, so a shared folder makes her avoid the other group too. A warning names each such group.
 3. Ask the person once, with one line for each group: its name, its number of Things, and the folder. Wait for the answer. Change the folders as the person says.
 
 ## 3. Copy the Things
@@ -45,7 +46,7 @@ eva things import .eva/scratch/things-migration/list.json --folder <group id>=<f
 ```
 
 - Each file keeps the id of its source Thing. A Thing that the vault has already is skipped. A deleted Thing is skipped: it stays in the outside app.
-- The session of the outside app comes along: its time, the active Thing, the avoided groups, the Needs that are not met, and the settings.
+- On the first run, the session of the outside app comes along: its time, the active Thing, the avoided groups, the Needs that are not met, and the settings.
 - When `failed` is not empty, tell the person which Things failed, and why. Stop.
 
 ## 4. Check the copy
@@ -54,7 +55,7 @@ eva things import .eva/scratch/things-migration/list.json --folder <group id>=<f
    - When its `reason` is `noAvailableTime`, no session runs. Run it again with `--minutes 60`.
 2. Run `eva things import-check .eva/scratch/things-migration/next.json --json`. It asks Eva's engine for the next Thing, with the same time, and writes nothing.
 3. When `same` is false, run steps 1 and 2 once more: a Thing can change its state between two calls.
-4. When `same` is still false, tell the person the two Things that the two apps picked. Do not do step 7. Continue with steps 5 and 6.
+4. When `same` is still false, tell the person the two Things that the two apps picked. Skip step 7.
 
 ## 5. Google Tasks
 
@@ -74,7 +75,7 @@ eva things import .eva/scratch/things-migration/list.json --folder <group id>=<f
 
 ## 7. Finish
 
-Do this step only when the check of step 4 passed.
+Do this step only when the check of step 4 ran and passed. When step 4 did not run, skip this step.
 
 1. Remove the folder `.eva/skills/things`. It holds the skill of the outside program. While it exists, Eva uses it in place of her own `things` skill.
 2. Run `things logout --config-dir "$EVA_HOME/things" --json`.

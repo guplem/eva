@@ -110,6 +110,26 @@ describe("eva-core", () => {
       expect(skill).toContain(rule);
   });
 
+  test("eva-work watches a case step quietly, and on the chase day makes a Thing for the person (#1419)", () => {
+    const skill = evaCoreFiles()["skills/eva-work/SKILL.md"] ?? "";
+    const section = skill.slice(skill.indexOf("## 5. Watch a case step"));
+    expect(section).toContain("## 5. Watch a case step");
+    // Daily, or weekly when the chase day is far, and never a message while nothing happens.
+    expect(section).toContain("--wait 166 --wait-unit hour");
+    expect(section).toContain("answer only [[quiet]]");
+    // The reply: record it, say so, propose the next step, and end the watch.
+    expect(section).toContain("propose the next step");
+    // The chase day: a Thing for the person in the case folder, with a finish, and the watch ends.
+    expect(section).toContain("eva things add");
+    expect(section).toContain("--folder Life/Cases/");
+    expect(section).toMatch(/--finish 2026-11-17/);
+    // A missed run on the chase day gets another chance, and a retry never adds a second Thing.
+    expect(section).toContain("--finish 2026-11-25");
+    expect(section).toContain("When no open Thing has the name of the chase Thing");
+    // An email to the other party still needs the person's yes.
+    expect(section).toContain("Never send an email");
+  });
+
   test("writes eva-core into the engines folder at its first use", () => {
     const folder = new EvaCore(engines).folderFor([]);
     expect(folder).toBe(join(engines, "eva-core"));

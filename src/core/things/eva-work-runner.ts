@@ -6,7 +6,8 @@
  * A run sends the fixed text of the Thing, then its file, then runs the body as a prompt (#1417). The prompt runs as
  * a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model` picks the model,
  * and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and `[[done]]` completes
- * the Thing for good. A Thing that fails is not completed and waits for the next round, and the person gets an alert.
+ * the Thing for good. The completion is written when a run starts. A Thing that fails loses that completion and waits
+ * for the next round, and the person gets an alert.
  *
  * Each round also runs the calendar pass of the person's Things (#1414), on its own and before the work.
  */
@@ -216,8 +217,6 @@ export class EvaWorkRunner {
 
   private async runAndComplete(next: ThingEntry, ran: string[]): Promise<void> {
     const name = next.thing.name ?? next.path;
-    // The moment of the completion: a long run must not move the next one (#1417).
-    const startedAt = ZonedDate.fromMicroseconds(this.options.clock.now().getTime() * 1000, "UTC");
     let entry: ThingEntry;
     try {
       // A real id, so the alert and the round know the Thing also after a rename.
@@ -228,36 +227,69 @@ export class EvaWorkRunner {
     }
     const id = entry.thing.id ?? entry.path;
     ran.push(id);
-    const result = await this.run(name, id, entry);
-    if (result.failure === null) {
-      try {
-        await this.options.write(() => {
-          if (result.done) this.options.things.completeForGood(id);
-          else this.options.things.complete(id, startedAt);
-        });
-      } catch (error) {
-        // A run can delete its own Thing, such as a job that is over. Nothing is left to complete.
-        if (!isEvaError(error, "thing_not_found")) {
-          this.report(id, name, `It ran, but Eva could not mark it as done: ${errorText(error)}`);
-          return;
-        }
-      }
-    }
-    this.report(id, name, result.failure);
+    const result = await this.checkedRun(name, id, entry);
+    this.report(id, name, result);
     // A failure before the Thing had its real id raised the alert under its provisional id.
     const earlier = next.thing.id ?? next.path;
-    if (result.failure === null && earlier !== id) this.report(earlier, name, null);
+    if (result === null && earlier !== id) this.report(earlier, name, null);
   }
 
-  private async run(name: string, id: string, entry: ThingEntry): Promise<RunResult> {
+  /**
+   * Checks the steps, records the start, runs the Thing and ends it. Gives the failure, or null. The completion is
+   * the start of the run (#1417): a long run must not move the next one, and Eva that stops during a run must not
+   * run it again. A failed run takes its completion back, so the Thing waits only for the next round (D13).
+   */
+  private async checkedRun(name: string, id: string, entry: ThingEntry): Promise<string | null> {
     let steps: RunSteps;
     try {
       steps = this.stepsOf(id, entry);
     } catch (error) {
-      return { failure: errorText(error), done: false };
+      return errorText(error);
     }
     if (steps.prompt === null && steps.text === null && steps.file === null)
-      return { failure: "Its file has no prompt below the header.", done: false };
+      return "Its file has no prompt, no text and no file to send.";
+    const startedAt = ZonedDate.fromMicroseconds(this.options.clock.now().getTime() * 1000, "UTC");
+    let completion: ZonedDate;
+    try {
+      completion = await this.options.write(() => {
+        const written = this.options.things.complete(id, startedAt);
+        // The file holds the moment in the zone of the Thing: the take-back needs that same date.
+        return written.thing.completionDates.find((date) => date.isAtSameMomentAs(startedAt)) ?? startedAt;
+      });
+    } catch (error) {
+      return `Eva could not record its start: ${errorText(error)}`;
+    }
+    let result: RunResult;
+    try {
+      result = await this.run(name, id, steps);
+    } catch (error) {
+      result = { failure: `Its run stopped: ${errorText(error)}`, done: false };
+    }
+    if (result.failure !== null) return await this.takeBack(id, completion, result.failure);
+    if (!result.done) return null;
+    try {
+      await this.options.write(() => this.options.things.completeForGood(id));
+    } catch (error) {
+      // A run can delete its own Thing, such as a job that is over. Nothing is left to complete.
+      if (!isEvaError(error, "thing_not_found"))
+        return `It ran, but Eva could not mark it as done for good: ${errorText(error)}`;
+    }
+    return null;
+  }
+
+  /** Removes the completion of a failed run. Gives the failure, with the problem of the take-back when it fails. */
+  private async takeBack(id: string, completion: ZonedDate, failure: string): Promise<string> {
+    try {
+      await this.options.write(() => this.options.things.removeCompletion(id, completion));
+      return failure;
+    } catch (error) {
+      // A run can delete its own Thing: nothing is left to take back.
+      if (isEvaError(error, "thing_not_found")) return failure;
+      return `${failure} Eva could not take back its completion, so it waits for its next time: ${errorText(error)}`;
+    }
+  }
+
+  private async run(name: string, id: string, steps: RunSteps): Promise<RunResult> {
     let sessionId: string | null = null;
     if (steps.prompt !== null) {
       try {
@@ -280,7 +312,13 @@ export class EvaWorkRunner {
     // The run always ends, also when its chat is gone: a held push and "typing" must not wait for good.
     let deliver = true;
     try {
-      const answer = this.options.chats.answerOf(sessionId);
+      let answer: { readonly text: string; readonly personWrote: boolean };
+      try {
+        answer = this.options.chats.answerOf(sessionId);
+      } catch (error) {
+        // The chat can be gone, such as one that the person deleted during the run.
+        return { failure: failure ?? `Eva could not read the answer of its chat: ${errorText(error)}`, done: false };
+      }
       const answered = { kind: "eva_work_answered", thingId: id, name, sessionId, text: answer.text } as const;
       if (failure !== null) {
         await this.emit({ ...answered, failure });

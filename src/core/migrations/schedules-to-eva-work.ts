@@ -7,12 +7,16 @@
  *   `at` + 60 minutes (the old grace time) holds the time of day. A wait of N × 24 − 2 hours blocks a second run.
  * - An interval of hours: a wait of N × 60 − 5 minutes, and no window.
  * - A one-off: one run in total, from its time.
- * - `until`: the finish is the start of the next day. A `[[done]]` end: the finish is its slot.
+ * - `until`: the finish is the start of the next day, or the end of a window that crosses midnight. A `[[done]]`
+ *   end: the finish is its slot.
  * - The machine state of the Scheduler: the slot of the last run becomes a completion, so a run never comes twice.
- *   With no state, the latest slot before now counts as run, as the Scheduler skipped a due slot after a lost state.
+ *   A run at or after the latest slot of the rule counts as that slot, so an edited time still runs today. With no
+ *   state, the latest slot before now counts as run, as the Scheduler skipped a due slot after a lost state.
+ * - A schedules file of another version, or with no list, waits: the Scheduler ran nothing from it.
+ * - A model other than `haiku`, `sonnet` or `opus` goes: the Scheduler used the default model for it.
  *
  * Each Thing keeps the schedule id as its id, so a Telegram topic and an alert still find it. The migration writes
- * the Things first, and then deletes the schedules file and the state file. Git keeps the schedules file.
+ * the Things first, then deletes the state file, and the schedules file last. Git keeps the schedules file.
  *
  * The migration is frozen: it holds its own copy of the parsing, the timing and the file names.
  */
@@ -54,6 +58,7 @@ const timePattern = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const everyPattern = /^([1-9][0-9]{0,2})([hdw])$/;
 const slotPattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const dayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const knownModels = ["haiku", "sonnet", "opus"];
 /** The names of the days of the Things, from Sunday, as the Scheduler counted them. */
 const thingDayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const dayMinutes = 24 * 60;
@@ -85,9 +90,13 @@ export function makeSchedulesToEvaWork(now: () => Date): Migration {
       const read = readJsonTolerant(schedulesPath);
       // A file that the person or an agent broke waits for its repair: a guess would lose schedules.
       if (!read.ok) return "later";
-      const entries = (read.value as { schedules?: unknown } | null)?.schedules;
-      const schedules = Array.isArray(entries) ? validSchedules(entries) : [];
-      const states = readStates(statePath);
+      // The Scheduler ran nothing from a file of another version or with no list. It waits the same way.
+      const file = read.value as { version?: unknown; schedules?: unknown } | null;
+      if (file?.version !== 1 || !Array.isArray(file.schedules)) return "later";
+      const schedules = validSchedules(file.schedules);
+      // A run that stopped halfway deleted the state file, but kept its copy.
+      const stateBackup = migrationBackupPath(context.paths, migration, join("machine", "schedules-state.json"));
+      const states = readStates(statePath) ?? readStates(stateBackup);
       const zone = timeZoneOf(vaultPath);
       const known = thingIds(vaultPath);
       const nowSlot = wallClockOf(now(), zone);
@@ -98,8 +107,10 @@ export function makeSchedulesToEvaWork(now: () => Date): Migration {
         context.write(path, thingText(schedule, state, zone, nowSlot, basename(path, thingSuffix)));
         known.add(schedule.id);
       }
-      removeWithBackup(context, migration, schedulesPath, join(".eva", "schedules.json"));
+      // The schedules file goes last. While it stays, the migration runs again, and the migration runner removes the
+      // Things that a failed run wrote.
       removeWithBackup(context, migration, statePath, join("machine", "schedules-state.json"));
+      removeWithBackup(context, migration, schedulesPath, join(".eva", "schedules.json"));
       return "done";
     },
   };
@@ -142,13 +153,15 @@ function thingText(
   if (schedule.from !== null) header["startDate"] = dateText(schedule.from, zone);
   const lastRun = lastRunOf(schedule, state, nowSlot);
   if (state?.done !== null && state?.done !== undefined) header["finishDate"] = dateText(state.done, zone);
-  else if (schedule.until !== null && !once) header["finishDate"] = dateText(`${nextDay(schedule.until)}T00:00`, zone);
+  else if (schedule.until !== null && !once)
+    header["finishDate"] = dateText(`${nextDay(schedule.until)}T${clockText(afterMidnightMinutes(schedule))}`, zone);
   if (!once) {
     const windows = windowsOf(schedule);
     if (windows.length > 0) header["weeklySchedule"] = windows;
   }
   if (lastRun !== null) header["completionDates"] = [dateText(lastRun, zone)];
-  if (schedule.model !== null) header["model"] = schedule.model;
+  // The Scheduler gave any other model the default model, and the core now refuses it.
+  if (schedule.model !== null && knownModels.includes(schedule.model)) header["model"] = schedule.model;
   if (schedule.text !== null) header["text"] = schedule.text;
   if (schedule.file !== null) header["file"] = schedule.file;
   if (!schedule.enabled) header["enabled"] = false;
@@ -172,11 +185,28 @@ function periodDays(schedule: OldSchedule): number | null {
   return every.count % 24 === 0 ? every.count / 24 : null;
 }
 
+/** The minute of the day of the window, for a schedule that runs at a time of day. */
+function windowMinute(schedule: OldSchedule): number {
+  const time = schedule.every === null ? (schedule.at ?? "00:00") : (schedule.from ?? "").slice(11, 16);
+  const [hours, minutes] = time.split(":").map(Number);
+  return (hours ?? 0) * 60 + (minutes ?? 0);
+}
+
+/**
+ * The minutes of the part of the window after midnight, or 0. The finish of `until` waits for this part, so the
+ * slot of the last day still runs after midnight.
+ */
+function afterMidnightMinutes(schedule: OldSchedule): number {
+  if (periodDays(schedule) === null) return 0;
+  const part = windowMinute(schedule) + graceMinutes - dayMinutes;
+  // As in the windows: a part of one minute holds no moment.
+  return part > 1 ? part : 0;
+}
+
 /** The time of day and the days of the window, or none for an interval of hours. */
 function windowsOf(schedule: OldSchedule): JsonObject[] {
   if (periodDays(schedule) === null) return [];
   const every = schedule.every;
-  const time = every === null ? (schedule.at ?? "00:00") : (schedule.from ?? "").slice(11, 16);
   // Days and intervals of days run each day; an interval of weeks runs on the day of its first run.
   const days =
     every === null
@@ -184,8 +214,7 @@ function windowsOf(schedule: OldSchedule): JsonObject[] {
       : every.unit === "w"
         ? [weekdayOf((schedule.from ?? "").slice(0, 10))]
         : [0, 1, 2, 3, 4, 5, 6];
-  const [hours, minutes] = time.split(":").map(Number);
-  const at = (hours ?? 0) * 60 + (minutes ?? 0);
+  const at = windowMinute(schedule);
   // The engine counts a moment only strictly between the start and the end, so the window opens a minute early.
   const start = at - 1;
   const end = at + graceMinutes;
@@ -226,7 +255,12 @@ function lastRunOf(schedule: OldSchedule, state: OldState | null, nowSlot: strin
     const seenLate = state.onceSeen !== null && state.onceSeen.from === from && state.onceSeen.at > from;
     return state.lastFired === from || state.done !== null || seenLate ? from : null;
   }
-  if (state.lastFired !== null) return state.lastFired;
+  if (state.lastFired !== null) {
+    // The person can have changed the rule after its last run. A run at or after the latest slot of the new rule
+    // counts as that slot: else a run at the old time today would block the new time today.
+    const latest = latestSlot(schedule, nowSlot);
+    return latest !== null && state.lastFired >= latest ? latest : state.lastFired;
+  }
   // The Scheduler counted a new schedule from when it first saw it: an earlier slot never ran.
   return state.firstSeen === null ? null : latestSlot(schedule, state.firstSeen);
 }
@@ -306,17 +340,22 @@ function dateText(slot: string, zone: string): string {
   return `${local}:00${sign}${String(Math.floor(size / 60)).padStart(2, "0")}:${String(size % 60).padStart(2, "0")}`;
 }
 
-/** The person's zone, from the vault settings, or UTC as the Scheduler used. */
+/**
+ * The person's zone, from the vault settings, else the computer's zone. The runner reads the windows in this zone,
+ * and Eva wrote each `at` time in it.
+ */
 function timeZoneOf(vaultPath: string): string {
   const read = readJsonTolerant(join(vaultPath, ".eva", "settings", "settings.json"));
   const zone = read.ok ? (read.value as { timeZone?: unknown } | null)?.timeZone : undefined;
-  if (typeof zone !== "string" || zone === "") return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: zone });
-    return zone;
-  } catch {
-    return "UTC";
+  if (typeof zone === "string" && zone !== "") {
+    try {
+      new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+      return zone;
+    } catch {
+      // A bad zone from another computer falls back below.
+    }
   }
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 // The files of the Things.

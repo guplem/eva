@@ -8,13 +8,14 @@ import { migrations } from "../../../../src/core/migrations/migrations.ts";
 import { makeSchedulesToEvaWork, schedulesToEvaWork } from "../../../../src/core/migrations/schedules-to-eva-work.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 import { ZonedDate } from "../../../../src/core/things/engine/zoned-date.ts";
-
 let root: string;
 let paths: HomePaths;
 let vault: string;
 /** The moment of the migration and of the runs after it. */
 let now: Date;
 let zone: string;
+/** The computer's zone before the test: with no zone setting, the migration uses the computer's zone. */
+let machineZone: string | undefined;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "eva-schedules-to-eva-work-"));
@@ -25,9 +26,13 @@ beforeEach(() => {
   // A Saturday.
   now = new Date("2026-12-19T09:00:00Z");
   zone = "UTC";
+  machineZone = process.env.TZ;
+  process.env.TZ = "UTC";
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+  if (machineZone === undefined) delete process.env.TZ;
+  else process.env.TZ = machineZone;
 });
 
 const statePath = (): string => join(paths.stateFolder, "schedules-state.json");
@@ -179,6 +184,64 @@ describe("schedulesToEvaWork (#1417)", () => {
     migrate();
     expect(thingFile("Once")).toContain("startDate: 2026-12-20T15:30:00+01:00");
   });
+
+  test("with no zone setting, the dates have the offset of the computer's zone, as the runner reads them", () => {
+    process.env.TZ = "America/New_York";
+    schedules({ id: "once", name: "Once", from: "2026-12-20T15:30", prompt: "Once." });
+    migrate();
+    expect(thingFile("Once")).toContain("startDate: 2026-12-20T15:30:00-05:00");
+  });
+
+  test("a schedules file of another version, or with no list, waits and changes nothing", () => {
+    for (const content of [
+      { version: 2, schedules: [{ id: "mail", name: "Mail", at: "12:45", prompt: "Any mail?" }] },
+      { version: 1, schedules: { mail: {} } },
+      { version: 1 },
+    ]) {
+      writeFileSync(join(vault, ".eva", "schedules.json"), JSON.stringify(content));
+      states({});
+      expect(migrate()).toEqual({ applied: [], later: ["2026-12-19-schedules-to-eva-work"] });
+      expect(existsSync(join(vault, ".eva", "Things"))).toBe(false);
+      expect(existsSync(statePath())).toBe(true);
+    }
+  });
+
+  test("a model that the core does not know is dropped", () => {
+    schedules(
+      { id: "known", name: "Known", at: "12:45", prompt: "Go.", model: "sonnet" },
+      { id: "unknown", name: "Unknown", at: "12:45", prompt: "Go.", model: "gpt-9" },
+    );
+    migrate();
+    expect(things().headerData("known", "model")).toBe("sonnet");
+    expect(things().headerData("unknown", "model")).toBeUndefined();
+  });
+
+  test("a failure halfway keeps the schedules file, and the next run converts it with its state", () => {
+    now = new Date("2026-12-19T08:20:00Z");
+    schedules({ id: "daily", name: "Daily", at: "08:00", prompt: "Go." });
+    states({ daily: { firstSeen: "2026-12-01T08:00", lastFired: "2026-12-18T08:00", announced: null } });
+    // A file where the folder of the copy of the schedules file must go: the copy, and so the delete, fails.
+    const blocker = join(paths.stateFolder, "migration-backups", schedulesToEvaWork.id, "vault", ".eva");
+    mkdirSync(join(blocker, ".."), { recursive: true });
+    writeFileSync(blocker, "");
+    const failed = runMigrations({
+      store: "vault",
+      migrations: [makeSchedulesToEvaWork(() => now)],
+      paths,
+      vaultPath: vault,
+      version: "6.0.0",
+      now: () => now,
+    });
+    expect(failed.kind).toBe("failed");
+    expect(existsSync(join(vault, ".eva", "schedules.json"))).toBe(true);
+    expect(readdirSync(join(vault, ".eva", "Things"))).toEqual([]);
+
+    rmSync(blocker);
+    expect(migrate().applied).toEqual(["2026-12-19-schedules-to-eva-work"]);
+    expect(existsSync(join(vault, ".eva", "schedules.json"))).toBe(false);
+    // The state survived in its copy: today's slot did not run yet, so it still runs.
+    expect(simulate("2026-12-19T09:30:00Z")).toEqual(["daily 2026-12-19T08:20"]);
+  });
 });
 
 describe("the runs of a converted schedule (#1417)", () => {
@@ -254,6 +317,25 @@ describe("the runs of a converted schedule (#1417)", () => {
     migrate();
     expect(thingFile("Until")).toContain("finishDate: 2026-12-21T00:00:00+00:00");
     expect(simulate("2026-12-23T09:00:00Z")).toEqual(["until 2026-12-19T12:50", "until 2026-12-20T12:50"]);
+  });
+
+  test("until, late at night: the last day still runs after midnight", () => {
+    now = new Date("2026-12-19T22:00:00Z");
+    schedules({ id: "late", name: "Late", at: "23:50", until: "2026-12-20", prompt: "Go." });
+    states({ late: { firstSeen: "2026-12-01T08:00", lastFired: "2026-12-18T23:50", announced: null } });
+    migrate();
+    expect(thingFile("Late")).toContain("finishDate: 2026-12-21T00:50:00+00:00");
+    // Rounds each 30 minutes: the runs fall after midnight.
+    expect(simulate("2026-12-23T09:00:00Z", 30)).toEqual(["late 2026-12-20T00:30", "late 2026-12-21T00:30"]);
+  });
+
+  test("an edited time: a run of the old time today does not hide the new time today", () => {
+    now = new Date("2026-12-19T15:00:00Z");
+    // The time was 08:00 and ran today; the person then moved it to 20:00.
+    schedules({ id: "daily", name: "Daily", at: "20:00", prompt: "Go." });
+    states({ daily: { firstSeen: "2026-12-01T08:00", lastFired: "2026-12-19T08:00", announced: null } });
+    migrate();
+    expect(simulate("2026-12-20T09:00:00Z")).toEqual(["daily 2026-12-19T20:00"]);
   });
 
   test("a slot that ran today does not run again", () => {

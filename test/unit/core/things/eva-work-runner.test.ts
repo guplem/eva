@@ -229,7 +229,10 @@ describe("a failed Thing", () => {
     evaThing("Empty", "id: empty", "");
     await runner().tick();
     expect(ran()).toEqual([]);
-    expect(reports).toEqual([{ thingId: "empty", name: "Empty", failure: "Its file has no prompt below the header." }]);
+    expect(reports).toEqual([
+      { thingId: "empty", name: "Empty", failure: "Its file has no prompt, no text and no file to send." },
+    ]);
+    expect(things().get("empty").thing.completionDates).toEqual([]);
   });
 
   test("a chat that cannot start is a failure", async () => {
@@ -344,23 +347,67 @@ describe("errors in a round", () => {
     expect(ran()).toEqual(["Thing"]);
   });
 
-  test("a Thing that ran but cannot be completed sends an alert, and the round goes on", async () => {
+  test("a Thing whose start Eva cannot record does not run, sends an alert, and the round goes on", async () => {
     evaThing("First", "id: first\nimportance: critical");
     evaThing("Second", "id: second");
     const service = things();
     const work = runner({
       things: Object.assign(Object.create(service) as ThingsService, {
-        complete: (reference: string) => {
+        complete: (reference: string, at?: Parameters<ThingsService["complete"]>[1]) => {
           if (reference === "first") throw new Error("The file is locked.");
-          return service.complete(reference);
+          return service.complete(reference, at);
         },
       }),
     });
     await work.tick();
-    expect(ran()).toEqual(["First", "Second"]);
+    expect(ran()).toEqual(["Second"]);
     expect(reports).toEqual([
-      { thingId: "first", name: "First", failure: "It ran, but Eva could not mark it as done: The file is locked." },
+      { thingId: "first", name: "First", failure: "Eva could not record its start: The file is locked." },
       { thingId: "second", name: "Second", failure: null },
+    ]);
+  });
+
+  test("a chat that is gone after its run is a failure, and the round goes on", async () => {
+    evaThing("First", "id: first\nimportance: critical");
+    evaThing("Second", "id: second");
+    const base = runnerOptions().chats;
+    const work = runner({
+      chats: {
+        ...base,
+        answerOf: (sessionId) => {
+          if (chatOf(sessionId).name === "First") throw new Error("No session first.");
+          return base.answerOf(sessionId);
+        },
+      },
+    });
+    await work.tick();
+    expect(ran()).toEqual(["First", "Second"]);
+    expect(chats.map(({ deliver }) => deliver)).toEqual([true, true]);
+    expect(reports).toEqual([
+      { thingId: "first", name: "First", failure: "Eva could not read the answer of its chat: No session first." },
+      { thingId: "second", name: "Second", failure: null },
+    ]);
+    expect(things().get("first").thing.completionDates).toEqual([]);
+  });
+
+  test("an end of the run that throws is a failure, and the round goes on", async () => {
+    evaThing("First", "id: first\nimportance: critical");
+    evaThing("Second", "id: second");
+    const base = runnerOptions().chats;
+    const work = runner({
+      chats: {
+        ...base,
+        endRun: (sessionId, deliver) => {
+          if (chatOf(sessionId).name === "First") throw new Error("No session first.");
+          base.endRun(sessionId, deliver);
+        },
+      },
+    });
+    await work.tick();
+    expect(ran()).toEqual(["First", "Second"]);
+    expect(reports.map(({ thingId, failure }) => [thingId, failure])).toEqual([
+      ["first", "Its run stopped: No session first."],
+      ["second", null],
     ]);
   });
 
@@ -524,7 +571,9 @@ describe("the fixed steps of a Thing (#1417)", () => {
   test("a text or a file that is no text counts as none", async () => {
     evaThing("Odd", "id: odd\ntext: 5\nfile: [a, b]", "");
     await runner().tick();
-    expect(reports).toEqual([{ thingId: "odd", name: "Odd", failure: "Its file has no prompt below the header." }]);
+    expect(reports).toEqual([
+      { thingId: "odd", name: "Odd", failure: "Its file has no prompt, no text and no file to send." },
+    ]);
   });
 });
 
@@ -611,6 +660,85 @@ describe("the completion of a run (#1417)", () => {
         .get("hourly")
         .thing.completionDates.map((date) => date.microsecondsSinceEpoch / 1000),
     ).toEqual([started.getTime()]);
+  });
+
+  test("it is written before the run, so Eva that stops during a run does not run it twice", async () => {
+    evaThing("Daily", "id: daily\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    const started = now;
+    const base = runnerOptions().chats;
+    const seen = await new Promise<number[]>((resolve) => {
+      void runner({
+        chats: {
+          ...base,
+          send: () => {
+            resolve(
+              things()
+                .get("daily")
+                .thing.completionDates.map((date) => date.microsecondsSinceEpoch / 1000),
+            );
+            // Eva stops here: the run never ends.
+            return new Promise<string | null>(() => undefined);
+          },
+        },
+      }).tick();
+    });
+    expect(seen).toEqual([started.getTime()]);
+    // Eva starts again: a fresh runner finds nothing to do.
+    later(10);
+    await runner().tick();
+    expect(ran()).toEqual(["Daily"]);
+  });
+
+  test("a failed run takes its completion back", async () => {
+    evaThing("Broken", "id: broken\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 22\nwaitUnit: hour");
+    answers.set("Broken", { failure: "The engine stopped." });
+    // A zone other than UTC: the file holds the completion in it.
+    const zoned = new ThingsService({
+      vaultPath: vault,
+      owner: "eva",
+      clock: { now: () => now },
+      timeZone: () => "Europe/Madrid",
+    });
+    await runner({ things: zoned }).tick();
+    expect(things().get("broken").thing.completionDates).toEqual([]);
+    expect(reports).toEqual([{ thingId: "broken", name: "Broken", failure: "The engine stopped." }]);
+  });
+
+  test("a failed run whose completion Eva cannot take back says so in its alert", async () => {
+    evaThing("Broken", "id: broken");
+    answers.set("Broken", { failure: "The engine stopped." });
+    const service = things();
+    await runner({
+      things: Object.assign(Object.create(service) as ThingsService, {
+        removeCompletion: () => {
+          throw new Error("The file is locked.");
+        },
+      }),
+    }).tick();
+    expect(reports).toEqual([
+      {
+        thingId: "broken",
+        name: "Broken",
+        failure:
+          "The engine stopped. Eva could not take back its completion, so it waits for its next time: The file is locked.",
+      },
+    ]);
+  });
+
+  test("a failed run that deleted its own Thing says only its failure", async () => {
+    evaThing("Gone", "id: gone");
+    answers.set("Gone", { failure: "The engine stopped." });
+    const base = runnerOptions().chats;
+    await runner({
+      chats: {
+        ...base,
+        send: (sessionId, prompt) => {
+          rmSync(join(vault, ".eva/Things/Gone.thing.md"), { force: true });
+          return base.send(sessionId, prompt);
+        },
+      },
+    }).tick();
+    expect(reports).toEqual([{ thingId: "gone", name: "Gone", failure: "The engine stopped." }]);
   });
 
   test("while a Thing runs, the runner says so", async () => {

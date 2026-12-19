@@ -390,7 +390,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 - Files shows a `.thing.md` file in the Thing view, as the formatted view of the file. The Raw choice and Edit stay.
 - At the top: the state pill, why the Thing waits in a `warning` callout, and the actions. Complete is `primary`. Delete is `danger`.
-- One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance, and chips for the Needs and the days. Save is at the end, as in the edit page of a schedule.
+- One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance (`ChoiceChips` with one value), and chips for the Needs and the days. Save is at the end, as in the edit page of a schedule.
 - Reject opens a dialog with the reasons of the original app. A reason opens the field that it changes.
 
 ### Life pages

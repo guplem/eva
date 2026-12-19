@@ -15,13 +15,18 @@ async function logIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
-/** The text of the open file in the Raw view, then back to the Thing view. */
-async function rawText(page: Page): Promise<string> {
+/**
+ * Checks the text of the open file in the Raw view, then goes back to the Thing view. Files reads the file again after
+ * each change, so the check waits for the new text.
+ */
+async function expectRaw(page: Page, texts: readonly string[], absent: readonly string[] = []): Promise<void> {
   const views = page.getByRole("group", { name: "File view" });
   await views.getByRole("button", { name: "Raw" }).click();
-  const text = (await page.locator(".files-text").first().textContent()) ?? "";
+  const raw = page.locator(".files-text").first();
+  await expect(raw).toBeVisible();
+  for (const text of texts) await expect(raw).toContainText(text);
+  for (const text of absent) await expect(raw).not.toContainText(text);
   await views.getByRole("button", { name: "Formatted" }).click();
-  return text;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -46,6 +51,18 @@ test("a project lists its open Things, says why one is blocked, and shows the co
   await expect(page).toHaveURL(/#\/files\/Projects\/2025-03-02-1015-example-app\/Publish%20the%20release\.thing\.md$/);
   await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
+});
+
+test("a tap on a Thing file in Files opens the Thing view", async ({ page }) => {
+  await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
+  await page
+    .getByRole("link", { name: /Write the release notes/ })
+    .first()
+    .click();
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Fields of the Thing" }).getByLabel("Name")).toHaveValue(
+    "Write the release notes",
+  );
 });
 
 test("a case lists its Things", async ({ page }) => {
@@ -74,19 +91,19 @@ test("the Thing view adds a Thing, edits a field, completes, deletes and restore
   await expect(
     form.getByRole("group", { name: "Importance" }).getByRole("button", { name: "Critical" }),
   ).toHaveAttribute("aria-pressed", "true");
-  expect(await rawText(page)).toContain("importance: critical");
+  await expectRaw(page, ["importance: critical"]);
 
   await page.getByRole("button", { name: "Complete" }).click();
   await expect(page.locator(".thing-state .pill").first()).toHaveText("Done");
-  expect(await rawText(page)).toContain("completionDates");
+  await expectRaw(page, ["completionDates"]);
 
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator(".thing-state .pill").first()).toHaveText("Deleted");
-  expect(await rawText(page)).toContain("deletionDate");
+  await expectRaw(page, ["deletionDate"]);
 
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(page.locator(".thing-state .pill").first()).toHaveText("Done");
-  expect(await rawText(page)).not.toContain("deletionDate");
+  await expectRaw(page, [], ["deletionDate"]);
 });
 
 test("a rejection with an unmet Need adds the Need, and the Thing says that it waits for it", async ({
@@ -108,9 +125,7 @@ test("a rejection with an unmet Need adds the Need, and the Thing says that it w
   await dialog.getByRole("button", { name: "Reject" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: `It needs “${need}”, which is not met now.` })).toBeVisible();
-  const text = await rawText(page);
-  expect(text).toContain("lastRejection");
-  expect(text).toContain(need);
+  await expectRaw(page, ["lastRejection", need]);
 });
 
 test("an unsaved form stops an action, and Raw asks first", async ({ page }, testInfo) => {

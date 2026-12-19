@@ -584,7 +584,7 @@ A turn stops after 2 hours, so an engine that hangs never keeps a chat busy. The
 
 A Thing is one thing to do, kept as a file `<Name>.thing.md` in your vault ([Thing files](../things-files.md)). Eva manages them for you in a chat, and `eva things` manages them in a terminal. The web app shows them too.
 
-- **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. A deleted Thing is **Deleted**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session.
+- **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. The card hides a deleted Thing. Its view shows **Deleted**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session.
   - Tick **Show completed** to also list the Things that are done.
   - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
   - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.

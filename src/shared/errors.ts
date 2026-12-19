@@ -71,7 +71,11 @@ export type EvaErrorCode =
   /** Eva runs no git of her own in a repository of a clone whose git data could start a program (#1131). */
   | "repository_refused"
   /** Only a chat with Eva pins a page: a Project chat is a clean wrapper of its harness (#1130). */
-  | "page_not_pinnable";
+  | "page_not_pinnable"
+  /** No Thing file of the owner has this id or path (#1410). */
+  | "thing_not_found"
+  /** A Thing that the engine refuses to save, or a folder or name that Eva cannot use for it (#1410). */
+  | "thing_invalid";
 
 /** An expected failure, with a code a caller can branch on and a message a person can read. */
 export class EvaError extends Error {

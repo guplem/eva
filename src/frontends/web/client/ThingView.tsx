@@ -24,6 +24,7 @@ import {
   evaWorkModelChoices,
   formOf,
   importanceChoices,
+  promptHint,
   rejectionReasons,
   repetitionUnits,
   shownDate,
@@ -333,11 +334,7 @@ function ThingPage({
           </label>
           <label className="field">
             <span className="field-label">{evaWork === null ? "Description" : "Prompt"}</span>
-            {evaWork !== null && (
-              <span className="field-hint">
-                At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.
-              </span>
-            )}
+            {evaWork !== null && <span className="field-hint">{promptHint(evaWork)}</span>}
             <textarea
               rows={evaWork === null ? 3 : 6}
               value={draft.description}

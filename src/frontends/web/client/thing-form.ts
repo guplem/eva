@@ -249,3 +249,13 @@ export type RejectionReason = (typeof rejectionReasons)[number]["value"];
 
 /** True for the file of a Thing, which the file explorer shows in the Thing view. */
 export const isThingFile = (path: string): boolean => path.toLowerCase().endsWith(".thing.md");
+
+/**
+ * The hint under the prompt of a Thing of Eva. A standard prompt ships with Eva (#1418), so the person learns that the
+ * box only adds to it, and that each update of Eva brings its newest version.
+ */
+export function promptHint(evaWork: NonNullable<ThingCard["evaWork"]>): string {
+  if (evaWork.standard !== null)
+    return "Eva runs her standard prompt for this work, and each update of Eva improves it. What you write here adds to it.";
+  return "At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.";
+}

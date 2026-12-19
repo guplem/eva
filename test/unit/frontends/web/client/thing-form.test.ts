@@ -8,6 +8,7 @@ import {
   evaWorkModelChoices,
   formOf,
   isThingFile,
+  promptHint,
   stateOf,
   windowOf,
   windowText,
@@ -222,5 +223,21 @@ describe("each reason of the engine in words", () => {
     expect(isThingFile("Projects/x/Paint.thing.md")).toBe(true);
     expect(isThingFile("Projects/x/Paint.THING.MD")).toBe(true);
     expect(isThingFile("Projects/x/Paint.md")).toBe(false);
+  });
+});
+
+describe("promptHint", () => {
+  const work = { model: null, enabled: true, text: null, file: null, standard: null };
+
+  test("says that a standard prompt runs, and that the body adds to it (#1420)", () => {
+    const hint = promptHint({ ...work, standard: "morning-briefing" });
+    expect(hint).toContain("standard prompt");
+    expect(hint).toContain("adds to it");
+  });
+
+  test("keeps the plain hint for a Thing of Eva with no standard prompt", () => {
+    expect(promptHint(work)).toBe(
+      "At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.",
+    );
   });
 });

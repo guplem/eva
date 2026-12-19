@@ -62,6 +62,17 @@ describe("untilLength", () => {
     expect(untilLength(things, "10:00")).toBe(duration({ hours: 24 }));
   });
 
+  test("counts the next calendar day on the nights of a clock change", () => {
+    const things = service();
+    const minutesTo = (iso: string): number => (Date.parse(iso) - now.getTime()) / 60_000;
+    // 23:30 the night before summer time starts in Madrid.
+    now = new Date("2026-03-28T22:30:00Z");
+    expect(untilLength(things, "00:15")).toBe(duration({ minutes: minutesTo("2026-03-28T23:15:00Z") }));
+    expect(untilLength(things, "23:00")).toBe(duration({ minutes: minutesTo("2026-03-29T21:00:00Z") }));
+    // 00:30 on the day that summer time ends.
+    now = new Date("2026-10-24T22:30:00Z");
+    expect(untilLength(things, "00:15")).toBe(duration({ minutes: minutesTo("2026-10-25T23:15:00Z") }));
+  });
   test("refuses a text that is no time of day", () => {
     const things = service();
     expect(invalid(() => untilLength(things, "25:00"))).toContain("time");
@@ -261,5 +272,57 @@ describe("applySessionChange", () => {
     expect(
       invalid(() => applySessionChange(things, { action: "change", unmetNeeds: ["token-123 garden"] }, redact)),
     ).toContain("secret");
+  });
+
+  test("an avoided folder that the page shows hidden maps back, and a new folder with a secret is refused", () => {
+    const things = service();
+    const hidden = "Projects/2026-01-01-1000-token-123";
+    things.create({ name: "Walk", folder: hidden });
+    things.setSessionSettings({ avoidedGroups: [hidden] });
+    const redact = (text: string): string => text.replaceAll("token-123", "[hidden]");
+    const card = redactSessionCard(sessionCard(things), redact);
+    expect(card.settings.avoidedFolders).toEqual(["Projects/2026-01-01-1000-[hidden]"]);
+    expect(card.folders).toEqual(["Projects/2026-01-01-1000-[hidden]"]);
+    applySessionChange(
+      things,
+      { action: "change", settings: { avoidedFolders: card.settings.avoidedFolders } },
+      redact,
+    );
+    expect(things.session().session.avoidedGroups).toEqual([hidden]);
+    expect(
+      invalid(() =>
+        applySessionChange(things, { action: "change", settings: { avoidedFolders: ["Life/token-123"] } }, redact),
+      ),
+    ).toContain("secret");
+    expect(things.session().session.avoidedGroups).toEqual([hidden]);
+  });
+
+  test("a change of only the Needs keeps the session and the active Thing", () => {
+    const things = service();
+    things.create({ name: "Walk", folder: project, fields: { needs: ["No rain"] } });
+    things.create({ name: "Read", folder: project });
+    applySessionChange(things, { action: "start", until: "11:00", unmetNeeds: [] }, keep);
+    const before = sessionCard(things);
+    now = new Date("2026-12-20T09:10:00Z");
+    const after = applySessionChange(things, { action: "change", unmetNeeds: ["No rain"] }, keep);
+    expect(after.active?.path).toBe(before.active?.path ?? "");
+    expect(after.remainingMinutes).toBe(50);
+    expect(after.unmetNeeds).toEqual(["No rain"]);
+  });
+
+  test("next and end work with no active Thing and with no session", () => {
+    const things = service();
+    expect(applySessionChange(things, { action: "next" }, keep)).toMatchObject({ running: false, active: null });
+    expect(applySessionChange(things, { action: "end", clearActive: true }, keep)).toMatchObject({
+      running: false,
+      active: null,
+    });
+    things.create({ name: "Walk", folder: project });
+    applySessionChange(things, { action: "start", until: "11:00", unmetNeeds: [] }, keep);
+    applySessionChange(things, { action: "end", clearActive: true }, keep);
+    applySessionChange(things, { action: "start", until: "11:00", unmetNeeds: [] }, keep);
+    expect(sessionCard(things).active?.name).toBe("Walk");
+    things.setActive(null);
+    expect(applySessionChange(things, { action: "next" }, keep).active?.name).toBe("Walk");
   });
 });

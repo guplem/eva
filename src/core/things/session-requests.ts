@@ -118,7 +118,6 @@ export function sessionCard(things: ThingsService): SessionCard {
     .filter((entry) => !shownApart.includes(entry.path))
     .map((entry) => cardOf(overview, entry.path))
     .filter((card) => card.state === "ready" && card.unmetNeeds.length === 0);
-  const open = things.list().things.map((entry) => entry.thing.groupId);
   const length =
     session.sessionDuration !== null && session.sessionDuration > 0 ? session.sessionDuration : firstLength;
   const until = now.add(length).inZone(zone);
@@ -147,7 +146,7 @@ export function sessionCard(things: ThingsService): SessionCard {
       minimumImportance: session.minimumImportanceRequired,
       shortFirst: session.startSessionWithShortTask,
     },
-    folders: [...new Set([...open, ...session.avoidedGroups])].sort((a, b) => a.localeCompare(b)),
+    folders: folderChoices(things),
     suggestedUntil: `${pad(until.hour)}:${pad(until.minute)}`,
     problems: view.problems,
   };
@@ -226,7 +225,9 @@ export function untilLength(things: ThingsService, until: string): Duration {
   const local = now.inZone(zone);
   const fields = { hour, minute, second: 0, millisecond: 0, microsecond: 0 };
   const today = local.copyWithSameZone(fields);
-  const end = today.isAfter(local) ? today : local.add(duration({ days: 1 })).copyWithSameZone(fields);
+  // Tomorrow from noon: 24 hours from a time near midnight can skip or repeat a day on the night of a clock change.
+  const noon = local.copyWithSameZone({ ...fields, hour: 12, minute: 0 });
+  const end = today.isAfter(local) ? today : noon.add(duration({ days: 1 })).copyWithSameZone(fields);
   return end.difference(local);
 }
 
@@ -236,7 +237,7 @@ function realNeeds(things: ThingsService, names: readonly string[], redact: (tex
   return names.map((name) => {
     const found = needs.find((need) => redact(need.name) === name);
     if (found !== undefined) return found.name;
-    if (redact(name) !== name) throw new EvaError("thing_invalid", "The text holds a secret, so Eva does not save it.");
+    if (redact(name) !== name) throw secretRefused();
     return name;
   });
 }
@@ -246,20 +247,33 @@ function sessionSettings(
   form: SessionSettingsForm,
   redact: (text: string) => string,
 ): SessionSettings {
-  const current = things.session().session.avoidedGroups;
+  const choices = folderChoices(things);
   return {
     ...(form.avoidedFolders === undefined
       ? {}
       : {
-          // A folder that the page shows hidden maps back to the folder that the session keeps.
-          avoidedGroups: form.avoidedFolders.map(
-            (folder) => current.find((kept) => redact(kept) === folder) ?? things.folderPath(folder),
-          ),
+          // The page shows each folder that it offers in its hidden form, so the name maps back to that folder.
+          avoidedGroups: form.avoidedFolders.map((folder) => {
+            const found = choices.find((choice) => redact(choice) === folder);
+            if (found !== undefined) return found;
+            if (redact(folder) !== folder) throw secretRefused();
+            return things.folderPath(folder);
+          }),
         }),
     ...(form.avoidance === undefined ? {} : { groupAvoidanceType: form.avoidance }),
     ...(form.minimumImportance === undefined ? {} : { minimumImportanceRequired: form.minimumImportance }),
     ...(form.shortFirst === undefined ? {} : { startSessionWithShortTask: form.shortFirst }),
   };
 }
+
+/** The folders that hold an open Thing, and each avoided folder: the choices of the avoided folders. */
+function folderChoices(things: ThingsService): string[] {
+  const open = things.list().things.map((entry) => entry.thing.groupId);
+  return [...new Set([...open, ...things.session().session.avoidedGroups])].sort((a, b) => a.localeCompare(b));
+}
+
+/** The vault sync never commits a file with a secret, so the session would stop syncing with no word to the person. */
+const secretRefused = (): EvaError =>
+  new EvaError("thing_invalid", "The text holds a secret, so Eva does not save it.");
 
 const pad = (value: number): string => String(value).padStart(2, "0");

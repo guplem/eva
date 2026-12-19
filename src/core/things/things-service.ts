@@ -465,8 +465,8 @@ export class ThingsService {
   }
 
   /**
-   * Every doable Thing, from best to worst, with every setting of the session, as the app's sorted list. The time is
-   * [availableTime], else the time left in the session.
+   * Every doable Thing, from best to worst, as the app's sorted list: with the settings of the session, but with no
+   * unmet Need, as the app passes none. The time is [availableTime], else the time left in the session.
    */
   sorted(availableTime?: Duration): ThingEntry[] {
     const state = this.read();
@@ -477,7 +477,7 @@ export class ThingsService {
       endAvailableTime: state.now.add(time),
       avoidedGroups: state.user.avoidedGroups,
       groupAvoidanceType: state.user.groupAvoidanceType,
-      unmetNeeds: state.user.unmetNeeds,
+      unmetNeeds: null,
       minimumImportance: state.user.minimumImportanceRequired,
       validNeedIdsByGroup: validNeedIdsByGroup(state.groups),
     });

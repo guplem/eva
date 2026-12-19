@@ -176,11 +176,14 @@ describe("eva things (#1411)", () => {
   });
 
   test("due-soon shows a Thing with 8 days left and hides one with 7", async () => {
+    // The command reads the real clock: a test that runs across midnight in UTC would count from another day.
+    const today = dayFromToday(0);
     await json("add", "--name", "Eight", "--finish", dayFromToday(8));
     await json("add", "--name", "Seven", "--finish", dayFromToday(7));
     await json("add", "--name", "Starts tomorrow", "--start", dayFromToday(1), "--finish", dayFromToday(30));
     const due = (await json("due-soon")) as { things: { daysLeft: number; thing: ThingJson }[] };
     expect(due.things.map((item) => [item.thing.name, item.daysLeft])).toEqual([["Eight", 8]]);
+    if (dayFromToday(0) !== today) return;
     expect((await things("due-soon")).output).toContain("8 days left  ");
   });
 
@@ -207,5 +210,53 @@ describe("eva things (#1411)", () => {
     const help = await things("--help");
     expect(help.code).toBe(exitCodes.clean);
     expect(help.output).toContain("eva things <command>");
+  });
+
+  test("a bad value of session change writes nothing, also after a good one", async () => {
+    const bad = await things("session", "change", "--unmet-need", "Rain", "--minimum-importance", "bogus");
+    expect(bad.code).toBe(exitCodes.badConfig);
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("--prefer-folder finds a folder written with a slash at its end", async () => {
+    await json("session", "change", "--avoid-folder", "Life/Things/");
+    const preferred = (await json("session", "change", "--prefer-folder", "Life/Things/")) as {
+      session: { avoidedFolders: string[] };
+    };
+    expect(preferred.session.avoidedFolders).toEqual([]);
+  });
+
+  test("refuses a minimum duration above the maximum", async () => {
+    const result = await things("add", "--name", "Odd", "--duration-min", "1h", "--duration-max", "1m");
+    expect(result.code).toBe(exitCodes.badConfig);
+    expect(result.errors).toContain("The minimum duration must not be longer than the maximum.");
+  });
+
+  test("two options on one Thing give one dependency, the last one", async () => {
+    const first = thingOf(await json("add", "--name", "First"));
+    const second = thingOf(
+      await json("add", "--name", "Second", "--depends-on", first.id, "--depends-on-fully", first.id),
+    );
+    const shown = (await json("show", second.id)) as { thing: { dependencies: { completionCriteria: string }[] } };
+    expect(shown.thing.dependencies.map((dependency) => dependency.completionCriteria)).toEqual(["fullyFinished"]);
+  });
+
+  test("needs edit and needs remove refuse a Need that the list does not have", async () => {
+    expect((await things("needs", "edit", "Rain", "It rains.")).code).toBe(exitCodes.badConfig);
+    expect((await things("needs", "remove", "Rain")).code).toBe(exitCodes.badConfig);
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("sorted --time shows the state of each Thing for that time", async () => {
+    await json("add", "--name", "Long", "--duration-min", "1h", "--duration-max", "1h");
+    await json("session", "start", "10m");
+    const sorted = (await json("sorted", "--time", "2h")) as { things: { name: string; state: string }[] };
+    expect(sorted.things.map((thing) => [thing.name, thing.state])).toEqual([["Long", "ready"]]);
+  });
+
+  test("a usage error prints JSON when the command asks for it", async () => {
+    const result = await things("list", "--bogus", "--json");
+    expect(result.code).toBe(exitCodes.badConfig);
+    expect((JSON.parse(result.errors) as { error: { code: string } }).error.code).toBe("usage");
   });
 });

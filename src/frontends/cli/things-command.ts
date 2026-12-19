@@ -9,6 +9,7 @@ import { loadSettings } from "../../core/settings/settings.ts";
 import { timePeriodValues, type GroupAvoidanceType, type TimePeriod } from "../../core/things/engine/models.ts";
 import { Dependency, type Thing } from "../../core/things/engine/thing.ts";
 import { inMinutes, type ZonedDate } from "../../core/things/engine/zoned-date.ts";
+import { findNeed } from "../../core/things/needs-file.ts";
 import { parseScheduleWindows } from "../../core/things/schedule-text.ts";
 import type { ThingEntry } from "../../core/things/thing-scan.ts";
 import {
@@ -114,9 +115,11 @@ function run(things: ThingsService, command: ThingsCommand): Output {
       return thingOutput(things, things.get(word));
     case "sorted": {
       const time = option("time");
-      const sorted = things.sorted(time === undefined ? undefined : duration(time, "--time"));
+      const available = time === undefined ? undefined : duration(time, "--time");
+      const sorted = things.sorted(available);
       const overview = things.overview();
-      const views = sorted.map((entry) => viewThing(overview, entry));
+      // Each state is for the same time as the list.
+      const views = sorted.map((entry) => viewThing(overview, entry, available));
       return {
         json: { things: views },
         text: views.length === 0 ? ["No Thing can be done now."] : views.map(thingLine),
@@ -191,9 +194,12 @@ function run(things: ThingsService, command: ThingsCommand): Output {
     case "needs":
       return needsOutput(things.needs());
     case "needs add":
+      return needsOutput(things.saveNeed(word, command.words.slice(1).join(" ")));
     case "needs edit":
+      requireNeed(things, word);
       return needsOutput(things.saveNeed(word, command.words.slice(1).join(" ")));
     case "needs remove":
+      requireNeed(things, word);
       return needsOutput(things.removeNeed(word));
     case "snapshot": {
       const overview = things.overview();
@@ -220,6 +226,12 @@ function run(things: ThingsService, command: ThingsCommand): Output {
 
 // Reading the options.
 
+/** Refuses a name that the list of Needs does not have, so a typing error never adds a new Need. */
+function requireNeed(things: ThingsService, name: string): void {
+  if (findNeed(things.needs(), name) === undefined)
+    throw new UsageProblem(`No Need has the name "${name}". \`eva things needs\` lists them.`);
+}
+
 function duration(text: string, what: string): number {
   try {
     return parseFileDuration(text);
@@ -237,7 +249,7 @@ function parseDate(text: string, zone: string, what: string): ZonedDate {
 }
 
 function wholeNumber(text: string, what: string, minimum: number): number {
-  const value = Number(text);
+  const value = /^\d+$/u.test(text.trim()) ? Number(text.trim()) : Number.NaN;
   if (!Number.isInteger(value) || value < minimum)
     throw new UsageProblem(`${what} must be a whole number, ${String(minimum)} or more.`);
   return value;
@@ -257,6 +269,9 @@ function importance(text: string, what: string): number {
     throw new UsageProblem(`${what} takes one of: negligible, desirable, mandatory, critical.`);
   }
 }
+
+/** The maximum duration of a new Thing, as in the original. */
+const defaultDurationMax = 5 * 60_000_000;
 
 const clearable = ["description", "start", "finish", "schedule", "needs", "dependencies"] as const;
 
@@ -323,8 +338,16 @@ function thingChanges(
       (dependency) =>
         !removedThings.includes(dependency.thingId) && !added.some((other) => other.thingId === dependency.thingId),
     );
-    changes["dependencies"] = [...kept, ...added];
+    // One dependency for each Thing: the last option for it wins.
+    const unique = added.filter(
+      (dependency, index) => !added.slice(index + 1).some((later) => later.thingId === dependency.thingId),
+    );
+    changes["dependencies"] = [...kept, ...unique];
   }
+  // The app's editor never lets the minimum pass the maximum, and the engine does not check it.
+  const minimum = (changes["durationMin"] as number | undefined) ?? current?.durationMin ?? 0;
+  const maximum = (changes["durationMax"] as number | undefined) ?? current?.durationMax ?? defaultDurationMax;
+  if (minimum > maximum) throw new UsageProblem("The minimum duration must not be longer than the maximum.");
   return changes;
 }
 
@@ -348,11 +371,15 @@ function changeSession(things: ThingsService, command: ThingsCommand): SessionVi
   const option = (name: string): string | undefined => command.options.get(name)?.at(-1);
   const many = (name: string): readonly string[] => command.options.get(name) ?? [];
   const before = things.session().session;
-  const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // The session keeps a folder clean, with forward slashes and no slash at its end.
+  const clean = (text: string): string => text.trim().replaceAll("\\", "/").replace(/\/+$/u, "").toLowerCase();
+  const same = (a: string, b: string): boolean => clean(a) === clean(b);
   const avoidance = option("avoidance");
   if (avoidance !== undefined && !Object.hasOwn(avoidanceWords, avoidance))
     throw new UsageProblem("--avoidance takes one of: deprioritize, avoid, completely-avoid.");
-  const minimum = option("minimum-importance");
+  const minimumWord = option("minimum-importance");
+  // Read before the first write, so a bad value changes nothing.
+  const minimum = minimumWord === undefined ? undefined : importance(minimumWord, "--minimum-importance");
   const short = command.switches.has("short-first");
   const notShort = command.switches.has("no-short-first");
   if (short && notShort) throw new UsageProblem("Use --short-first or --no-short-first, not both.");
@@ -374,7 +401,7 @@ function changeSession(things: ThingsService, command: ThingsCommand): SessionVi
     view = things.setSessionSettings({
       ...(changesFolders ? { avoidedGroups: avoided } : {}),
       ...(avoidance === undefined ? {} : { groupAvoidanceType: avoidanceWords[avoidance] }),
-      ...(minimum === undefined ? {} : { minimumImportanceRequired: importance(minimum, "--minimum-importance") }),
+      ...(minimum === undefined ? {} : { minimumImportanceRequired: minimum }),
       ...(short || notShort ? { startSessionWithShortTask: short } : {}),
     });
   }

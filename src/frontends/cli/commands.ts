@@ -99,7 +99,9 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
   if (command.command === "shell-sandbox")
     return wiring.shellSandbox(command.wallFile, command.folder, command.shellCommand);
   if (command.command === "usage-error") {
-    host.writeError(`${command.message}\n\n${usageText}`);
+    if ("json" in command && command.json)
+      host.writeError(`${JSON.stringify({ error: { code: "usage", message: command.message } })}\n`);
+    else host.writeError(`${command.message}\n\n${"help" in command ? command.help : usageText}`);
     return exitCodes.badConfig;
   }
   if (command.command === "help") {

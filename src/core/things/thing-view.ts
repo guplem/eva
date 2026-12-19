@@ -4,7 +4,7 @@
  */
 import type { ThingBlockReason } from "./engine/models.ts";
 import { ThingLookup } from "./engine/thing.ts";
-import { inMinutes, type ZonedDate } from "./engine/zoned-date.ts";
+import { inMinutes, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { scheduleWindowText } from "./schedule-text.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import { dateToFileText, durationToFileText, importanceToFile } from "./thing-values.ts";
@@ -73,12 +73,15 @@ export interface ThingView {
 const dateText = (date: ZonedDate | null, zone: string): string | null =>
   date === null ? null : dateToFileText(date.inZone(zone));
 
-/** The view of [entry], one of the entries of [overview]. */
-export function viewThing(overview: ThingsOverview, entry: ThingEntry): ThingView {
+/**
+ * The view of [entry], one of the entries of [overview]. Its state is for [availableTime], else for the time left in the
+ * session.
+ */
+export function viewThing(overview: ThingsOverview, entry: ThingEntry, availableTime?: Duration): ThingView {
   const { thing } = entry;
   const { now, zone } = overview;
   const lookup = new ThingLookup(overview.things);
-  const blockReason = thing.blockReason(now, now.add(overview.remaining), overview.things, lookup);
+  const blockReason = thing.blockReason(now, now.add(availableTime ?? overview.remaining), overview.things, lookup);
   const nextExecution = thing.nextExecutionDate(now);
   const id = thing.id ?? "";
   return {

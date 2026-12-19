@@ -1,6 +1,6 @@
 /** Reads the `eva` command line. */
 import { modelAliases, modelTierName, type EngineName, type ModelAlias } from "../../shared/engine-port.ts";
-import { parseThingsArguments, type ThingsCommand } from "./things-arguments.ts";
+import { parseThingsArguments, type ThingsCommand, type ThingsUsageError } from "./things-arguments.ts";
 
 export type CliCommand =
   | { readonly command: "run"; readonly instance: string | undefined }
@@ -65,7 +65,8 @@ export type CliCommand =
       readonly folder: string;
       readonly shellCommand: string;
     }
-  | { readonly command: "usage-error"; readonly message: string };
+  | { readonly command: "usage-error"; readonly message: string }
+  | ThingsUsageError;
 
 export const usageText = `Usage: eva [--instance <name>] [command]
 

@@ -86,7 +86,7 @@ export const thingsActions = {
   delete: { words: 1, usage: "delete <thing>" },
   restore: { words: 1, usage: "restore <thing>" },
   session: { words: 0, usage: "session" },
-  "session start": { words: 1, usage: "session start <duration>" },
+  "session start": { words: 1, moreWords: true, usage: "session start <duration>" },
   "session change": {
     words: 0,
     options: ["unmet-need", "met-need", "avoid-folder", "prefer-folder", "avoidance", "minimum-importance"],
@@ -132,40 +132,55 @@ Fields of add and edit: --name, --description, --importance <negligible|desirabl
 States of list: ready, blocked, not-started, ongoing, temporarily-finished, fully-finished, deleted, all.
 `;
 
-export type ThingsParse = ThingsCommand | { readonly command: "usage-error"; readonly message: string };
+export interface ThingsUsageError {
+  readonly command: "usage-error";
+  readonly message: string;
+  /** The help to print after the message. */
+  readonly help: string;
+  /** True when the command asked for JSON: the error then prints as JSON too. */
+  readonly json: boolean;
+}
+
+export type ThingsParse = ThingsCommand | ThingsUsageError;
+
+const isAction = (text: string): text is ThingsAction => Object.hasOwn(thingsActions, text);
 
 /**
  * Reads the words after `things`. [instance] is the `--instance` that came before it. The subcommand comes first,
- * so each one reads its own options: `active --clear` takes no value, and `edit --clear` takes one.
+ * after any `--instance <name>` and `--json`, so each one reads its own options: `active --clear` takes no value,
+ * and `edit --clear` takes one.
  */
 export function parseThingsArguments(instance: string | undefined, argv: readonly string[]): ThingsParse | "help" {
-  if (
-    argv.some((word) => word === "--help" || word === "-h") &&
-    !argv.slice(0, 2).some((word) => word in thingsActions)
-  )
-    return "help";
-  const two = `${argv[0] ?? ""} ${argv[1] ?? ""}`;
-  const action: ThingsAction | undefined =
-    two in thingsActions
-      ? (two as ThingsAction)
-      : argv[0] !== undefined && argv[0] in thingsActions
-        ? (argv[0] as ThingsAction)
-        : undefined;
-  if (action === undefined)
+  let chosenInstance = instance;
+  let json = argv.includes("--json");
+  let start = 0;
+  for (;;) {
+    if (argv[start] === "--json") start += 1;
+    else if (argv[start] === "--instance" && argv[start + 1] !== undefined) {
+      chosenInstance = argv[start + 1];
+      start += 2;
+    } else break;
+  }
+  const first = argv[start];
+  const two = `${first ?? ""} ${argv[start + 1] ?? ""}`;
+  const action = isAction(two) ? two : first !== undefined && isAction(first) ? first : undefined;
+  if (action === undefined) {
+    if (first === undefined || first === "--help" || first === "-h") return "help";
     return usageError(
-      argv[0] === undefined || argv[0].startsWith("-")
-        ? "Name a command of eva things."
-        : `Unknown command things ${argv[0]}.`,
+      first.startsWith("-") ? "Name a command of eva things." : `Unknown command things ${first}.`,
+      json,
     );
+  }
   const spec: ActionSpec = thingsActions[action];
   const use = `Use: eva things ${spec.usage}`;
   const words: string[] = [];
   const options = new Map<string, string[]>();
-  const switches = new Set<string>();
-  let chosenInstance = instance;
-  for (let index = action.split(" ").length; index < argv.length; index += 1) {
+  const switches = new Set<string>(json ? ["json"] : []);
+  for (let index = start + action.split(" ").length; index < argv.length; index += 1) {
     const word = argv[index] ?? "";
-    if (word === "--help" || word === "-h") return "help";
+    // The sentence of a Need is free text: there, `-h` is a word.
+    const inFreeText = spec.moreWords === true && words.length >= 1;
+    if (word === "--help" || (word === "-h" && !inFreeText)) return "help";
     if (!word.startsWith("--")) {
       words.push(word);
       continue;
@@ -176,17 +191,18 @@ export function parseThingsArguments(instance: string | undefined, argv: readonl
       continue;
     }
     if (name !== "instance" && !(spec.options ?? []).includes(name))
-      return usageError(`things ${action} takes no ${word}. ${use}`);
+      return usageError(`things ${action} takes no ${word}. ${use}`, json);
     const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) return usageError(`${word} needs a value.`);
+    if (value === undefined || value.startsWith("--")) return usageError(`${word} needs a value.`, json);
     index += 1;
     if (name === "instance") chosenInstance = value;
     else options.set(name, [...(options.get(name) ?? []), value]);
   }
-  if (spec.moreWords === true ? words.length < spec.words : words.length !== spec.words) return usageError(use);
-  return { command: "things", instance: chosenInstance, action, words, options, switches, json: switches.has("json") };
+  json = switches.has("json");
+  if (spec.moreWords === true ? words.length < spec.words : words.length !== spec.words) return usageError(use, json);
+  return { command: "things", instance: chosenInstance, action, words, options, switches, json };
 }
 
-function usageError(message: string): ThingsParse {
-  return { command: "usage-error", message };
+function usageError(message: string, json: boolean): ThingsUsageError {
+  return { command: "usage-error", message, help: thingsUsageText, json };
 }

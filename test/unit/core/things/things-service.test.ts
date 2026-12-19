@@ -545,6 +545,13 @@ describe("the active Thing, the sorted list and the overview (#1411)", () => {
     expect(things.sorted().map(({ thing }) => thing.name)).toEqual(["High", "Low"]);
   });
 
+  test("sorted ignores the unmet Needs, as the app's sorted list does", () => {
+    const things = service();
+    things.create({ name: "Outside", fields: { needs: ["No rain"] } });
+    things.setUnmetNeeds(["No rain"]);
+    expect(things.sorted().map(({ thing }) => thing.name)).toEqual(["Outside"]);
+  });
+
   test("the overview holds every Thing, also a finished and a deleted one", () => {
     const things = service();
     const done = things.create({ name: "Done" });

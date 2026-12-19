@@ -67,4 +67,31 @@ describe("eva things (#1411)", () => {
   test("the help names every subcommand", () => {
     for (const spec of Object.values(thingsActions)) expect(thingsUsageText).toContain(spec.usage);
   });
+
+  test("reads --instance and --json before the subcommand, and a duration of two words", () => {
+    const parsed = parseArguments(["things", "--json", "--instance", "ana", "session", "start", "1h", "30m"]);
+    expect(parsed.command === "things" && [parsed.instance, parsed.json, parsed.action, parsed.words]).toEqual([
+      "ana",
+      true,
+      "session start",
+      ["1h", "30m"],
+    ]);
+  });
+
+  test("keeps -h as a word in the sentence of a Need", () => {
+    const parsed = parseArguments(["things", "needs", "add", "Odd", "-h", "is", "a", "word"]);
+    expect(parsed.command === "things" && parsed.words).toEqual(["Odd", "-h", "is", "a", "word"]);
+  });
+
+  test("refuses a name that only an object has, such as toString", () => {
+    for (const name of ["toString", "constructor", "hasOwnProperty"]) {
+      const parsed = parseArguments(["things", name]);
+      expect(parsed.command === "usage-error" && parsed.message).toBe(`Unknown command things ${name}.`);
+    }
+  });
+
+  test("a usage error keeps --json and the help of things", () => {
+    const parsed = parseArguments(["things", "list", "--bogus", "--json"]);
+    expect(parsed).toMatchObject({ command: "usage-error", json: true, help: thingsUsageText });
+  });
 });

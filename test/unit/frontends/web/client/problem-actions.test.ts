@@ -43,6 +43,11 @@ describe("problemAction", () => {
     expect(secondProblemAction("vault_sync")).toBeNull();
   });
 
+  test("the question about an edited calendar event has its two answers (#1414)", () => {
+    expect(problemAction("thing_calendar:dentist", "ok")).toBe("apply_event");
+    expect(secondProblemAction("thing_calendar:dentist")).toBe("restore_event");
+  });
+
   test("a template part that differs opens its card", () => {
     expect(problemAction("template_alignment", "ok")).toBe("choose_template_version");
   });

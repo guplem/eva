@@ -556,6 +556,19 @@ describe("updates and the vault sync", () => {
     expect((await call("/api/problems/hide", { method: "POST", body: {} })).status).toBe(400);
   });
 
+  test("answers the question about an edited calendar event, and refuses a wrong answer (#1414)", async () => {
+    const answered = await call("/api/things/calendar-answer", {
+      method: "POST",
+      body: { thingId: "dentist", answer: "restore" },
+    });
+    expect(answered.status).toBe(200);
+    const wrong = await call("/api/things/calendar-answer", {
+      method: "POST",
+      body: { thingId: "x", answer: "maybe" },
+    });
+    expect(wrong.status).toBe(400);
+  });
+
   test("snoozes an open problem until a time, and brings it back (#1315)", async () => {
     eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     // Eva runs on a fake clock: the problem started now.

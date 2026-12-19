@@ -1,0 +1,115 @@
+/** The calendar events of the narrow Things, through Eva and a fake Google (#1414). */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Alert } from "../../../src/core/alerts/alert-center.ts";
+import type { Eva } from "../../../src/core/eva.ts";
+import { googleCredentialsFolder } from "../../../src/core/google/google-login.ts";
+import { googleScopes } from "../../../src/core/google/google-scopes.ts";
+import { defaultConfig, homePaths } from "../../../src/core/settings/home.ts";
+import { FakeEngine } from "../../support/fake-engine.ts";
+import { fakeGoogle, type FakeGoogle } from "../../support/fake-google.ts";
+import { home, sandbox, setClock, start, useEvaTestbed, vault } from "../../support/eva-testbed.ts";
+
+useEvaTestbed();
+
+const client = {
+  googleOauthClientId: "123456789012-clientid.apps.googleusercontent.com",
+  googleOauthClientSecret: "GOCSPX-client-secret-value",
+};
+const google = {
+  ...defaultConfig.google,
+  email: "person@example.com",
+  services: ["calendar" as const],
+  access: { ...defaultConfig.google.access, calendar: "full" as const },
+};
+const dentist = "---\nid: dentist\nstartDate: 2026-10-15T10:00:00+02:00\nfinishDate: 2026-10-15T14:00:00+02:00\n---\n";
+
+let fake: FakeGoogle;
+
+beforeEach(() => {
+  fake = fakeGoogle();
+  fake.grantedScope = googleScopes(google).join(" ");
+  sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "example-pc", since: "" }));
+  sandbox.write(vault, "Life/Things/Dentist.thing.md", dentist);
+});
+
+afterEach(() => {
+  fake.stop();
+});
+
+function startWithGoogle(config: typeof defaultConfig.google = google): Eva {
+  const folder = googleCredentialsFolder(homePaths(home));
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, "person@example.com.json"),
+    JSON.stringify({
+      token: null,
+      refresh_token: "the-refresh-token",
+      token_uri: "https://oauth2.googleapis.com/token",
+      client_id: client.googleOauthClientId,
+      client_secret: client.googleOauthClientSecret,
+      scopes: googleScopes(config),
+      expiry: null,
+    }),
+  );
+  return start(
+    new FakeEngine(),
+    { machineName: "example-pc", google: config },
+    { secrets: { claudeOauthToken: "oauth-token-value-for-tests", ...client }, googleBaseUrl: fake.url },
+  );
+}
+
+function collect(instance: Eva): Alert[] {
+  const alerts: Alert[] = [];
+  instance.onAlert((alert) => {
+    alerts.push(alert);
+  });
+  return alerts;
+}
+
+const events = (): Record<string, unknown>[] => [...fake.calendarEvents.values()].flat() as Record<string, unknown>[];
+
+describe("on the hub", () => {
+  test("a pass gives a narrow Thing an event in Eva's calendar", async () => {
+    const instance = startWithGoogle();
+    await instance.thingCalendarPass();
+    expect(fake.createdCalendars).toEqual([{ summary: "Eva", timeZone: "Europe/Madrid" }]);
+    expect(events().map((event) => event["summary"])).toEqual(["Dentist"]);
+    expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("calendar:\n  eventId:");
+  });
+
+  test("an edited event asks, and the answer restores it", async () => {
+    const instance = startWithGoogle();
+    const alerts = collect(instance);
+    await instance.thingCalendarPass();
+    const [event] = events();
+    if (event === undefined) throw new Error("No event.");
+    Object.assign(event, { start: { dateTime: "2026-10-15T11:00:00+02:00" }, etag: '"edited"' });
+    await instance.thingCalendarPass();
+    expect(alerts.map((alert) => alert.key)).toEqual(["thing_calendar:dentist"]);
+    expect(instance.status().problemDetails.map((problem) => problem.key)).toContain("thing_calendar:dentist");
+    await instance.answerThingCalendar("dentist", "restore");
+    expect((events()[0]?.["start"] as { dateTime: string }).dateTime).toBe("2026-10-15T10:00:00+02:00");
+    expect(instance.status().problemDetails.map((problem) => problem.key)).not.toContain("thing_calendar:dentist");
+  });
+});
+
+test("a satellite writes no event", async () => {
+  sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
+  const instance = startWithGoogle();
+  await instance.thingCalendarPass();
+  expect(events()).toEqual([]);
+});
+
+test("with a calendar that Eva may only read, she tells once and alerts at the start herself", async () => {
+  const instance = startWithGoogle({ ...google, access: { ...google.access, calendar: "readonly" } });
+  const alerts = collect(instance);
+  await instance.thingCalendarPass();
+  await instance.thingCalendarPass();
+  expect(alerts.filter((alert) => alert.key === "things_calendar_off")).toHaveLength(1);
+  setClock(new Date("2026-10-15T08:00:30Z"));
+  await instance.backgroundTick();
+  expect(alerts.at(-1)).toMatchObject({ key: "thing_start:dentist", level: "news", message: '"Dentist" starts now.' });
+  expect(events()).toEqual([]);
+});

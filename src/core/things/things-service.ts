@@ -4,29 +4,38 @@
  * engine, and each pick through its prioritization. Every operation is synchronous, so two front ends of one
  * instance never write at once.
  */
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { Clock } from "../../shared/clock.ts";
 import { readLifePlaces } from "../settings/life-places.ts";
-import { NeedDefinition, ThingGroup, type GroupAvoidanceType } from "./engine/models.ts";
+import { FrequencyData, NeedDefinition, ThingGroup, type GroupAvoidanceType } from "./engine/models.ts";
 import * as mutations from "./engine/mutations.ts";
+import { frequencyKeys } from "./engine/mutations.ts";
 import { heldBackByUnmetNeeds, pickActiveThing } from "./engine/prioritization.ts";
 import { thingToMap, type StoredMap } from "./engine/stored.ts";
-import type { Thing } from "./engine/thing.ts";
-import { type ThingFields } from "./engine/thing.ts";
+import { Dependency, type Thing, type ThingFields } from "./engine/thing.ts";
 import { ThingSet } from "./engine/thing-set.ts";
 import { ThingsUser } from "./engine/user.ts";
 import { ZonedDate, type Duration } from "./engine/zoned-date.ts";
-import { canonicalNeedName, findNeed, needsFileName, needsText, parseNeeds, type Need } from "./needs-file.ts";
+import {
+  canonicalNeedName,
+  findNeed,
+  needsFileName,
+  parseNeeds,
+  withNeed,
+  withoutNeed,
+  type Need,
+} from "./needs-file.ts";
 import { parseSession, sessionFileName, writeSessionFields, type Session } from "./session-file.ts";
-import { provisionalIdPrefix, thingFileSuffix, writeThingFields } from "./thing-file.ts";
+import { provisionalIdPrefix, readThingFile, thingFileSuffix, writeThingFields } from "./thing-file.ts";
 import {
   groupOfPath,
   nameOfPath,
   ownerFolders,
   scanThings,
+  skipsFolder,
   type BrokenThingFile,
   type ThingEntry,
   type ThingsOwner,
@@ -109,15 +118,25 @@ interface State {
 
 const forbiddenInFileName = /[\\/:*?"<>|\p{Cc}]/gu;
 
-/** [name] as a file name: no character that a file system refuses, and no dot or space at the end (Windows). */
+/** Windows opens a device for these names, whatever the extension, so the data of such a file goes nowhere. */
+const deviceName = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/iu;
+
+/**
+ * [name] as a file name: no character that a file system refuses, no dot or space at the end and no device name
+ * (Windows). Windows and Linux share a vault, so the rules hold on both.
+ */
 export function fileNameOf(name: string): string {
-  const safe = name
-    .replace(forbiddenInFileName, "-")
-    .trim()
+  const safe = Array.from(name.replace(forbiddenInFileName, "-").trim())
     .slice(0, maxFileNameLength)
+    .join("")
     .replace(/[. ]+$/u, "");
-  return safe === "" ? "Thing" : safe;
+  if (safe === "") return "Thing";
+  return deviceName.test(safe) ? `_${safe}` : safe;
 }
+
+/** True for a folder name that Windows refuses or treats as a device. */
+const badFolderName = (part: string): boolean =>
+  new RegExp(forbiddenInFileName.source, "u").test(part) || /[. ]$/u.test(part) || deviceName.test(part);
 
 export class ThingsService {
   private readonly options: ThingsServiceOptions;
@@ -154,21 +173,23 @@ export class ThingsService {
     const name = input.name.trim();
     const path = this.freePath(folder, name, null);
     const created = mutations.create(groupOfPath(path, this.caseFolders()), name, state.now);
-    const thing = created.copyWith({ ...this.withKnownNeeds(state, input.fields ?? {}), id: this.newId() });
-    this.check(thing, state);
-    this.write(
-      path,
-      writeThingFields(null, { ...thingToMap(thing), name: this.headerName(path, thing.name) }, state.zone),
-    );
-    return this.find(this.read(), requireText(thing.id));
+    const known = this.known(state, input.fields ?? {});
+    const thing = created.copyWith({ ...known.changes, id: this.newId() });
+    this.check(thing, known.state);
+    const text = writeThingFields(null, { ...thingToMap(thing), name: this.headerName(path, thing.name) }, state.zone);
+    this.checkReadable(state, path, text);
+    this.addNeeds(known.newNeeds);
+    this.write(path, text);
+    return this.findPath(path);
   }
 
   edit(reference: string, changes: ThingChanges): ThingEntry {
     const state = this.prepareWrite();
-    const entry = this.find(state, reference);
-    const edited = entry.thing.copyWith(this.withKnownNeeds(state, changes));
-    this.check(edited, state);
-    return this.writeThing(state, entry, mutations.edit(entry.thing, edited, state.now));
+    const known = this.known(state, changes);
+    const entry = this.find(known.state, this.find(state, reference).path);
+    const edited = entry.thing.copyWith(known.changes);
+    this.check(edited, known.state);
+    return this.writeThing(known.state, entry, mutations.edit(entry.thing, edited, state.now), known.newNeeds);
   }
 
   complete(reference: string, at?: ZonedDate): ThingEntry {
@@ -191,13 +212,28 @@ export class ThingsService {
    */
   reject(reference: string, changes: ThingChanges = {}): ThingEntry {
     const state = this.prepareWrite();
-    const entry = this.find(state, reference);
-    const edited = entry.thing.copyWith(this.withKnownNeeds(state, changes));
-    this.check(edited, state);
-    const written = this.writeThing(state, entry, {
-      ...mutations.edit(entry.thing, edited, state.now),
-      ...mutations.reject(state.now),
-    });
+    const known = this.known(state, changes);
+    const entry = this.find(known.state, this.find(state, reference).path);
+    const edited = entry.thing.copyWith(known.changes);
+    this.check(edited, known.state);
+    // A person who says that a Thing repeats too often did it recently, so the app records a completion.
+    const frequencyChanged = frequencyKeys.some((key) => key in changes);
+    const done =
+      frequencyChanged &&
+      mutations.rejectionFrequencyMeansDone(
+        new FrequencyData(edited.repetitions, edited.repetitionsUnit, edited.wait, edited.waitUnit, edited.finishDate),
+      ) &&
+      !entry.thing.temporallyOrFullyFinished(state.now);
+    const written = this.writeThing(
+      state,
+      entry,
+      {
+        ...mutations.edit(entry.thing, edited, state.now),
+        ...(done ? mutations.complete(entry.thing, state.now, state.now) : {}),
+        ...mutations.reject(state.now),
+      },
+      known.newNeeds,
+    );
     const sessionChanges = mutations.rejectionChanges(state.user, entry.thing, edited, state.now);
     if (Object.keys(sessionChanges).length > 0) this.writeSession(state, sessionChanges);
     this.leaveActive(this.read(), entry);
@@ -225,11 +261,16 @@ export class ThingsService {
     const target = this.cleanFolder(folder);
     const path = this.freePath(target, requireText(entry.thing.name), entry.path);
     if (path === entry.path) return entry;
-    const id = this.storeId(state, entry);
-    const text = readTextTolerant(join(this.options.vaultPath, entry.path)) ?? "";
-    this.write(path, writeThingFields(text, { name: this.headerName(path, entry.thing.name) }, state.zone));
+    this.storeId(state, entry);
+    const stored = this.findPath(entry.path);
+    const text = writeThingFields(
+      this.readThingText(stored),
+      { name: this.headerName(path, entry.thing.name) },
+      state.zone,
+    );
+    this.write(path, text);
     rmSync(join(this.options.vaultPath, entry.path), { force: true });
-    return this.find(this.read(), id);
+    return this.findPath(path);
   }
 
   /**
@@ -247,15 +288,16 @@ export class ThingsService {
   /** Adds a Need, or changes the sentence of the Need with this name. */
   saveNeed(name: string, sentence: string): readonly Need[] {
     const clean = name.trim();
-    if (clean === "" || clean.includes("\n")) throw new EvaError("thing_invalid", "A Need needs a name of one line.");
-    const needs = this.readNeeds();
-    const found = findNeed(needs, clean);
-    const next =
-      found === undefined
-        ? [...needs, { name: clean, sentence: sentence.trim() }]
-        : needs.map((need) => (need === found ? { name: need.name, sentence: sentence.trim() } : need));
-    this.writeNeeds(next);
-    return next;
+    if (clean === "" || /[\r\n:*]/u.test(clean) || /[\r\n]/u.test(sentence))
+      throw new EvaError(
+        "thing_invalid",
+        "A Need needs a name of one line with no : or *, and a sentence of one line.",
+      );
+    const found = findNeed(this.readNeeds(), clean);
+    this.writeNeedsText(
+      withNeed(this.readOwnFile(needsFileName), { name: found?.name ?? clean, sentence: sentence.trim() }),
+    );
+    return this.readNeeds();
   }
 
   /** Removes a Need from the list and from the unmet Needs. A Thing that names it no longer waits for it. */
@@ -263,8 +305,8 @@ export class ThingsService {
     const state = this.read();
     const found = findNeed(state.needs, name);
     if (found === undefined) return state.needs;
-    const next = state.needs.filter((need) => need !== found);
-    this.writeNeeds(next);
+    this.writeNeedsText(withoutNeed(this.readOwnFile(needsFileName) ?? "", found.name));
+    const next = this.readNeeds();
     if (state.session.unmetNeeds.includes(found.name))
       this.writeUnmet(
         state,
@@ -283,18 +325,27 @@ export class ThingsService {
     };
   }
 
-  /** Starts a session of [length] now, and picks its first Thing: a short one when the person wants that. */
+  /**
+   * Starts a session of [length] now. As in the app, an active Thing stays active. With none, Eva picks the first
+   * Thing: a short one when the person wants that.
+   */
   startSession(length: Duration): Pick {
     const state = this.prepareWrite();
     this.writeSession(state, mutations.sessionDuration(length, state.now));
+    const active = this.activeEntry(this.read());
+    if (active !== null) return { active, reason: "picked", heldBack: 0 };
     return this.pickActive({ firstOfSession: true });
   }
 
-  endSession(): SessionView {
+  /**
+   * Ends the session. The app then asks whether the person finished the active Thing: [clearActive] is the answer
+   * that it was not finished, and clears it.
+   */
+  endSession(options: { readonly clearActive?: boolean } = {}): SessionView {
     const state = this.prepareWrite();
     this.writeSession(state, {
       ...mutations.sessionDuration(0, state.now),
-      ...mutations.setActiveThing(state.user, null, false, state.now),
+      ...(options.clearActive === true ? mutations.setActiveThing(state.user, null, false, state.now) : {}),
     });
     return this.session();
   }
@@ -302,12 +353,16 @@ export class ThingsService {
   /** The Needs that the person does not meet now. A name that the list does not have joins the list. */
   setUnmetNeeds(names: readonly string[]): SessionView {
     const state = this.read();
-    const known = this.knownNeeds(state, names);
-    this.writeUnmet(state, known);
+    const spelled = this.spelledNeeds(names);
+    this.addNeeds(spelled.newNeeds);
+    this.writeUnmet(state, spelled.names);
     return this.session();
   }
 
   setSessionSettings(settings: SessionSettings): SessionView {
+    const minimum = settings.minimumImportanceRequired;
+    if (minimum !== undefined && !(minimum >= 0 && minimum <= 1))
+      throw new EvaError("thing_invalid", "The minimum importance must be a number from 0 to 1.");
     const state = this.read();
     this.writeSession(state, {
       ...(settings.avoidedGroups === undefined
@@ -417,15 +472,21 @@ export class ThingsService {
   private find(state: State, reference: string): ThingEntry {
     const clean = reference.trim().replaceAll("\\", "/").normalize("NFC");
     const found =
-      state.entries.find(({ thing }) => thing.id === clean) ?? state.entries.find(({ path }) => path === clean);
+      state.entries.find(({ thing }) => thing.id === clean) ??
+      state.entries.find(({ path }) => path.normalize("NFC") === clean);
     if (found !== undefined) return found;
-    const broken = state.broken.find(({ path }) => path === clean);
+    const broken = state.broken.find(({ path }) => path.normalize("NFC") === clean);
     throw new EvaError(
       "thing_not_found",
       broken === undefined
         ? `No Thing has the id or the path "${reference}".`
         : `The Thing file "${broken.path}" is not valid: ${broken.reason}.`,
     );
+  }
+
+  /** The Thing file at [path], read again from the disk. */
+  private findPath(path: string): ThingEntry {
+    return this.find(this.read(), path);
   }
 
   private activeEntry(state: State): ThingEntry | null {
@@ -441,13 +502,23 @@ export class ThingsService {
     return parseNeeds(this.readOwnFile(needsFileName) ?? "");
   }
 
+  /** The text of the file of [entry]. A file that Eva cannot read now is never written: that would lose its text. */
+  private readThingText(entry: ThingEntry): string {
+    const text = readTextTolerant(join(this.options.vaultPath, entry.path));
+    if (text === null) throw new EvaError("thing_not_found", `Eva cannot read the Thing file "${entry.path}" now.`);
+    return text;
+  }
+
   private caseFolders(): readonly string[] {
     return this.options.caseFolders?.() ?? [readLifePlaces(this.options.vaultPath).cases];
   }
 
   // Checks.
 
-  /** A folder from the vault root, in the owner's area: the person's Things are outside `.eva/`, Eva's inside. */
+  /**
+   * A folder from the vault root, in the owner's area: the person's Things are outside `.eva/`, Eva's inside. The
+   * scan must find a Thing there, so the folder is no link and no folder that the scan skips.
+   */
   private cleanFolder(folder: string): string {
     const clean = folder
       .trim()
@@ -456,14 +527,23 @@ export class ThingsService {
       .replace(/^\/+|\/+$/gu, "");
     const parts = clean.split("/");
     const inEva = clean === ownerFolders.eva || clean.startsWith(`${ownerFolders.eva}/`);
-    if (
-      parts.some((part) => part === ".." || part === "." || part === "") ||
-      /^[a-z]:/iu.test(clean) ||
-      (this.options.owner === "eva" ? !inEva : parts.some((part) => part.startsWith(".")))
-    ) {
+    const prefixes = parts.map((_, index) => parts.slice(0, index + 1).join("/"));
+    const refused =
+      parts.some((part) => part === ".." || part === "." || part === "" || badFolderName(part)) ||
+      (this.options.owner === "eva" ? !inEva : false) ||
+      prefixes.some((prefix) => skipsFolder(prefix, this.options.owner) || this.isLink(prefix));
+    if (refused)
       throw new EvaError("thing_invalid", `Eva cannot keep a Thing of this owner in the folder "${folder}".`);
-    }
     return clean;
+  }
+
+  /** True when [path] exists and is not a real folder, such as a link that leads out of the vault. */
+  private isLink(path: string): boolean {
+    try {
+      return !lstatSync(join(this.options.vaultPath, path)).isDirectory();
+    } catch {
+      return false;
+    }
   }
 
   private check(thing: Thing, state: State): void {
@@ -474,27 +554,70 @@ export class ThingsService {
     if (reason !== null) throw new EvaError("thing_invalid", `The Thing is not valid: ${reason}.`);
   }
 
-  /** [changes] with each Need in the spelling of the list. A Need that the list does not have joins it (D5). */
-  private withKnownNeeds(state: State, changes: ThingChanges): ThingChanges {
-    const fields: ThingChanges = Object.fromEntries(
-      Object.entries(changes).filter(([key]) => !["id", "groupId", "creationId"].includes(key)),
-    );
-    return changes.needs === undefined ? fields : { ...fields, needs: this.knownNeeds(state, changes.needs) };
+  /** Refuses [text] when the scan could not read it back, such as an importance of 5. Nothing is written then. */
+  private checkReadable(state: State, path: string, text: string): void {
+    const groupById = new Map(state.entries.map(({ thing }) => [thing.id, thing.groupId]));
+    try {
+      readThingFile(text, {
+        name: nameOfPath(path),
+        groupId: groupOfPath(path, this.caseFolders()),
+        zone: state.zone,
+        provisionalId: provisionalIdPrefix + path,
+        groupOf: (thingId) => groupById.get(thingId) ?? null,
+      });
+    } catch (error) {
+      throw new EvaError("thing_invalid", `The Thing is not valid: ${(error as Error).message}.`, { cause: error });
+    }
   }
 
-  private knownNeeds(state: State, names: readonly string[]): string[] {
-    const needs = [...this.readNeeds()];
+  /**
+   * [changes] ready to write: each Need in the spelling of the list, and each dependency on a file with no id
+   * pointed to its new real id (decision 5). [newNeeds] join the list once the change is valid (D5). [state] is
+   * read again when a file got an id.
+   */
+  private known(
+    state: State,
+    changes: ThingChanges,
+  ): { readonly changes: ThingChanges; readonly newNeeds: readonly string[]; readonly state: State } {
+    let fields: ThingChanges = Object.fromEntries(
+      Object.entries(changes).filter(([key]) => !["id", "groupId", "creationId"].includes(key)),
+    );
+    let current = state;
+    if (changes.dependencies !== undefined) {
+      const provisional = changes.dependencies.filter(({ thingId }) => thingId.startsWith(provisionalIdPrefix));
+      const stored = new Map(
+        provisional.map(({ thingId }) => [thingId, this.storeId(state, this.find(state, thingId))]),
+      );
+      if (stored.size > 0) current = this.read();
+      fields = {
+        ...fields,
+        dependencies: changes.dependencies.map((dependency) => {
+          const id = stored.get(dependency.thingId);
+          return id === undefined
+            ? dependency
+            : new Dependency(id, dependency.groupId, dependency.completionCriteria, dependency.dependantThingId);
+        }),
+      };
+    }
+    if (changes.needs === undefined) return { changes: fields, newNeeds: [], state: current };
+    const spelled = this.spelledNeeds(changes.needs);
+    return { changes: { ...fields, needs: spelled.names }, newNeeds: spelled.newNeeds, state: current };
+  }
+
+  /** [names] in the spelling of the list, once each, and the names that the list does not have yet. */
+  private spelledNeeds(names: readonly string[]): { readonly names: string[]; readonly newNeeds: string[] } {
+    const needs = this.readNeeds();
     const result: string[] = [];
+    const newNeeds: string[] = [];
     for (const raw of names) {
       const name = raw.trim();
       if (name === "") continue;
-      const found = findNeed(needs, name);
-      if (found === undefined) needs.push({ name, sentence: "" });
-      const spelled = found?.name ?? name;
-      if (!result.includes(spelled)) result.push(spelled);
+      const found = findNeed([...needs, ...newNeeds.map((need) => ({ name: need, sentence: "" }))], name);
+      if (found === undefined) newNeeds.push(name);
+      const spelling = found?.name ?? name;
+      if (!result.includes(spelling)) result.push(spelling);
     }
-    if (needs.length !== state.needs.length) this.writeNeeds(needs);
-    return result;
+    return { names: result, newNeeds };
   }
 
   // Writing.
@@ -509,7 +632,6 @@ export class ThingsService {
     for (const entry of state.entries) {
       // The original also deletes a finished Thing after 7 days. Eva keeps it where it is (D9).
       if (mutations.deletionStage(entry.thing, 0, daysUntilErase, state.now) !== "hardDelete") continue;
-      if (!entry.storedId) continue;
       const fresh = this.read();
       const reference = { thingId: requireText(entry.thing.id), groupId: entry.thing.groupId };
       for (const dependant of mutations.dependantsWithoutDependencyOn(reference, fresh.things)) {
@@ -524,19 +646,29 @@ export class ThingsService {
     return erased;
   }
 
-  /** Writes [changes] into the file of [entry], with a real id, and renames it when the name changes. */
-  private writeThing(state: State, entry: ThingEntry, changes: StoredMap): ThingEntry {
-    const id = entry.storedId ? requireText(entry.thing.id) : this.newId();
+  /**
+   * Writes [changes] into the file of [entry], with a real id, and renames it when the name changes. [newNeeds] join
+   * the list once the file is known to be valid.
+   */
+  private writeThing(
+    state: State,
+    entry: ThingEntry,
+    changes: StoredMap,
+    newNeeds: readonly string[] = [],
+  ): ThingEntry {
     if (Object.keys(changes).length === 0 && entry.storedId) return entry;
-    const text = readTextTolerant(join(this.options.vaultPath, entry.path)) ?? "";
-    const fields: StoredMap = { ...changes, ...(entry.storedId ? {} : { id }) };
+    const fields: StoredMap = { ...changes, ...(entry.storedId ? {} : { id: this.newId() }) };
     const newName = typeof changes["name"] === "string" ? changes["name"] : null;
     const path =
       newName === null ? entry.path : this.freePath(entry.path.split("/").slice(0, -1).join("/"), newName, entry.path);
     if ("name" in changes) fields["name"] = this.headerName(path, newName ?? entry.thing.name);
-    this.write(path, writeThingFields(text, fields, state.zone));
+    const text = writeThingFields(this.readThingText(entry), fields, state.zone);
+    this.checkReadable(state, path, text);
+    this.addNeeds(newNeeds);
+    this.write(path, text);
     if (path !== entry.path) rmSync(join(this.options.vaultPath, entry.path), { force: true });
-    return this.find(this.read(), id);
+    // By path: a copy with the same id elsewhere must never take the place of this file.
+    return this.findPath(path);
   }
 
   /** The id of [entry], written into its file first when it has only a provisional one. */
@@ -560,22 +692,35 @@ export class ThingsService {
     this.write(path, writeSessionFields(this.readOwnFile(sessionFileName), changes, state.zone));
   }
 
-  private writeNeeds(needs: readonly Need[]): void {
-    this.write(`${this.ownFolder}/${needsFileName}`, needsText(needs));
+  /** Adds each of [names] to the list of Needs, with no sentence yet. */
+  private addNeeds(names: readonly string[]): void {
+    if (names.length === 0) return;
+    let text = this.readOwnFile(needsFileName);
+    for (const name of names) text = withNeed(text, { name, sentence: "" });
+    if (text !== null) this.writeNeedsText(text);
+  }
+
+  private writeNeedsText(text: string): void {
+    this.write(`${this.ownFolder}/${needsFileName}`, text);
   }
 
   private write(path: string, text: string): void {
     writeFileAtomic(join(this.options.vaultPath, path), text);
   }
 
-  /** A path in [folder] for [name] that no other file holds: " (2)", " (3)" and so on when it is taken. */
+  /**
+   * A path in [folder] for [name] that no other file holds: " (2)", " (3)" and so on when it is taken. The path of
+   * [current] counts as free, also when only the case differs: a file system that ignores case sees one file.
+   */
   private freePath(folder: string, name: string, current: string | null): string {
     if (name.trim() === "") throw new EvaError("thing_invalid", "A Thing needs a name: it is the name of its file.");
     const base = fileNameOf(name);
+    const same = (path: string): boolean =>
+      current !== null && path.normalize("NFC").toLowerCase() === current.normalize("NFC").toLowerCase();
     for (let count = 1; ; count++) {
       const fileName = count === 1 ? base : `${base} (${String(count)})`;
       const path = `${folder === "" ? "" : `${folder}/`}${fileName}${thingFileSuffix}`;
-      if (path === current || !existsSync(join(this.options.vaultPath, path))) return path;
+      if (same(path) || !existsSync(join(this.options.vaultPath, path))) return path;
     }
   }
 

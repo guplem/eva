@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isEvaError } from "../../../../src/shared/errors.ts";
@@ -102,7 +102,9 @@ describe("a Thing through its life", () => {
     const second = things.create({ name: "Pay A-B" });
     expect(second.path).toBe("Life/Things/Pay A-B (2).thing.md");
     expect(second.thing.name).toBe("Pay A-B");
-    expect(fileNameOf(" con. ")).toBe("con");
+    expect(fileNameOf(" con. ")).toBe("_con");
+    expect(fileNameOf("Nul.txt")).toBe("_Nul.txt");
+    expect(fileNameOf("😀".repeat(130))).toBe("😀".repeat(120));
     expect(fileNameOf("???")).toBe("---");
     expect(fileNameOf("..")).toBe("Thing");
   });
@@ -337,5 +339,131 @@ describe("the clean-up", () => {
     expect(things.get("waits").thing.dependencies.map(({ thingId }) => thingId)).toEqual(["done"]);
     expect(things.session().session.activeThing).toBeNull();
     expect(things.cleanUp()).toEqual([]);
+  });
+});
+
+describe("review cases", () => {
+  test("a folder that the scan skips, a link, or a name that Windows refuses is no place for a Thing", () => {
+    const things = service();
+    put("Outside/x.md");
+    symlinkSync(join(vault, "Outside"), join(vault, "Linked"));
+    for (const folder of [
+      "Projects/2026-01-01-0000-app/repos/clone-1/app",
+      "Life/node_modules",
+      "Linked",
+      "Linked/deeper",
+      "Life/a:b",
+      "Life/CON",
+      "Life/dot.",
+      "C:/x",
+    ])
+      expect(code(() => things.create({ name: "x", folder }))).toBe("thing_invalid");
+    expect(things.create({ name: "x", folder: "New/Deep" }).path).toBe("New/Deep/x.thing.md");
+  });
+
+  test("a value that Eva could not read back is refused, and the file stays as it was", () => {
+    const things = service();
+    const entry = things.create({ name: "A" });
+    const before = read(entry.path);
+    expect(code(() => things.edit("id-1", { importance: 5 }))).toBe("thing_invalid");
+    expect(code(() => things.create({ name: "B", fields: { importance: -1 } }))).toBe("thing_invalid");
+    expect(read(entry.path)).toBe(before);
+    expect(existsSync(join(vault, "Life/Things/B.thing.md"))).toBe(false);
+  });
+
+  test("a refused change adds no Need to the list", () => {
+    const things = service();
+    put("Life/Things/A.thing.md", "---\nid: a\ndependencies: [b]\n---\n");
+    put("Life/Things/B.thing.md", "---\nid: b\n---\n");
+    const circular = new Dependency("a", "Life/Things", "temporallyFinished", "b");
+    expect(code(() => things.edit("b", { needs: ["Ghost"], dependencies: [circular] }))).toBe("thing_invalid");
+    expect(things.needs()).toEqual([]);
+  });
+
+  test("a dependency on a file with no id gets the real id of that file", () => {
+    put("Life/Things/Target.thing.md", "By hand.\n");
+    const things = service();
+    things.create({ name: "Waits" });
+    const target = things.get("Life/Things/Target.thing.md");
+    things.edit("id-1", { dependencies: [Dependency.ofThing(target.thing, "fullyFinished", "id-1")] });
+    const waits = things.get("id-1").thing;
+    expect(waits.dependencies.map(({ thingId, groupId }) => [thingId, groupId])).toEqual([["id-2", "Life/Things"]]);
+    expect(read("Life/Things/Target.thing.md")).toContain("id: id-2\n");
+    expect(read("Life/Things/Waits.thing.md")).not.toContain("path:");
+  });
+
+  test("a Unicode name in another form, such as from macOS, is found and written", () => {
+    const decomposed = "Cafe\u0301";
+    put(`Life/Things/${decomposed}.thing.md`, "---\nid: cafe\n---\n");
+    const things = service();
+    expect(things.get(`Life/Things/Café.thing.md`).thing.id).toBe("cafe");
+    expect(things.complete("cafe").thing.completionDates).toHaveLength(1);
+  });
+
+  test("a rename that changes only the case keeps the name", () => {
+    const things = service();
+    things.create({ name: "call mum" });
+    expect(things.edit("id-1", { name: "Call mum" }).path).toBe("Life/Things/Call mum.thing.md");
+    expect(things.list().things).toHaveLength(1);
+  });
+
+  test("a copy with a copy name never takes the id, also when its path is shorter", () => {
+    put("Life/Things/Write the quarterly report.thing.md", "---\nid: report\n---\n");
+    put("Life/Report copy.thing.md", "---\nid: report\n---\n");
+    const things = service();
+    expect(things.get("report").path).toBe("Life/Things/Write the quarterly report.thing.md");
+  });
+
+  test("a rejection that says the Thing repeats records a completion, as the app does", () => {
+    const things = service();
+    things.create({ name: "Stretch" });
+    const rejected = things.reject("id-1", { repetitions: 1, repetitionsUnit: "day" });
+    expect(rejected.thing.completionDates).toHaveLength(1);
+    expect(rejected.thing.lastRejection).not.toBeNull();
+    const again = things.reject("id-1", { durationMax: duration({ minutes: 10 }) });
+    expect(again.thing.completionDates).toHaveLength(1);
+    expect(things.session().session.sessionDuration).toBe(again.thing.expectedDuration);
+  });
+
+  test("a new session keeps the active Thing, and its end clears it only when asked", () => {
+    const things = service();
+    things.create({ name: "Long", fields: { durationMin: duration({ minutes: 50 }), importance: 1 } });
+    things.create({ name: "Short", fields: { durationMax: duration({ minutes: 5 }), importance: 1 } });
+    expect(things.startSession(duration({ hours: 2 })).active?.thing.name).toBe("Short");
+    things.edit("id-2", { importance: 0 });
+    expect(things.startSession(duration({ hours: 3 })).active?.thing.name).toBe("Short");
+    expect(things.endSession().session.activeThing).toBe("id-2");
+    expect(things.endSession({ clearActive: true }).session.activeThing).toBeNull();
+  });
+
+  test("the clean-up also erases a deleted file with no id", () => {
+    put("Life/Things/Old.thing.md", "---\ndeletionDate: 2026-01-01\n---\n");
+    expect(service().cleanUp()).toEqual(["Life/Things/Old.thing.md"]);
+  });
+
+  test("the session and Needs files keep the text of the person", () => {
+    put("Life/Things/Session.md", "---\nactiveThing: *nope\n---\nNotes I keep here.\n");
+    const things = service();
+    expect(things.session().problems).toEqual(["the header of the session is not valid YAML"]);
+    things.setSessionSettings({ startSessionWithShortTask: false });
+    expect(read("Life/Things/Session.md")).toBe(
+      "---\nstartSessionWithShortTask: false\n---\n---\nactiveThing: *nope\n---\nNotes I keep here.\n",
+    );
+    things.setSessionSettings({ groupAvoidanceType: "avoid" });
+    expect(read("Life/Things/Session.md")).toContain("groupAvoidanceType: avoid\n");
+    expect(code(() => things.setSessionSettings({ minimumImportanceRequired: 5 }))).toBe("thing_invalid");
+
+    put(
+      "Life/Things/Needs.md",
+      "# Needs\n\nMy notes about needs.\n\n- **At home**: I am at home.\n\n## Ideas\n\nMaybe more.\n",
+    );
+    things.saveNeed("Rain", "It rains.");
+    things.create({ name: "Walk", fields: { needs: ["Sunny"] } });
+    things.removeNeed("at home");
+    expect(read("Life/Things/Needs.md")).toBe(
+      "# Needs\n\nMy notes about needs.\n\n- **Rain**: It rains.\n- **Sunny**\n\n## Ideas\n\nMaybe more.\n",
+    );
+    expect(code(() => things.saveNeed("Sun", "It is sunny.\n- **Ghost**"))).toBe("thing_invalid");
+    expect(code(() => things.saveNeed("A: b", ""))).toBe("thing_invalid");
   });
 });

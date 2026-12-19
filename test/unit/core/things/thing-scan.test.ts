@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { groupOfPath, nameOfPath, scanThings, type ThingScan } from "../../../../src/core/things/thing-scan.ts";
+import {
+  groupOfPath,
+  maxThingFiles,
+  nameOfPath,
+  scanThings,
+  type ThingScan,
+} from "../../../../src/core/things/thing-scan.ts";
 
 let vault: string;
 
@@ -111,4 +117,14 @@ describe("paths", () => {
   test("the name is the file name without .thing.md", () => {
     expect(nameOfPath("Life/Things/Pay rent.thing.md")).toBe("Pay rent");
   });
+});
+
+test("past the most files that the scan reads, the first file left out is reported", () => {
+  for (let index = 0; index <= maxThingFiles; index++) put(`Life/Things/T${String(index).padStart(5, "0")}.thing.md`);
+  const result = scan();
+  expect(result.entries).toHaveLength(maxThingFiles);
+  expect(result.broken.map(({ path }) => path)).toEqual([
+    `Life/Things/T${String(maxThingFiles).padStart(5, "0")}.thing.md`,
+  ]);
+  expect(result.broken[0]?.reason).toContain("Eva reads at most 5,000 Thing files");
 });

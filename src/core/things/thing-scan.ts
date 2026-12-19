@@ -33,7 +33,10 @@ export interface BrokenThingFile {
 }
 
 export interface ThingScan {
-  /** In the order of their paths. The engine's picks depend on the order, so it is the same on every system. */
+  /**
+   * Sorted by name inside each folder, as the walk finds them. The engine's picks depend on the order, so it is
+   * the same on every system.
+   */
   readonly entries: readonly ThingEntry[];
   readonly broken: readonly BrokenThingFile[];
 }
@@ -48,18 +51,26 @@ export interface ScanOptions {
 
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The file names of the Things under [start], from the vault root, sorted. */
-function thingPaths(vaultPath: string, start: string, owner: ThingsOwner): string[] {
-  const found: string[] = [];
+/**
+ * The file names of the Things under [start], from the vault root, sorted. The names stay as the disk gives them:
+ * a name in another Unicode form, such as one from macOS, must still open. [truncatedAt] is the first file left out.
+ */
+function thingPaths(
+  vaultPath: string,
+  start: string,
+  owner: ThingsOwner,
+): { readonly paths: string[]; readonly truncatedAt: string | null } {
+  const paths: string[] = [];
+  let truncatedAt: string | null = null;
   const walk = (relative: string): void => {
     let names: string[];
     try {
-      names = readdirSync(join(vaultPath, relative)).map((name) => name.normalize("NFC"));
+      names = readdirSync(join(vaultPath, relative));
     } catch {
       return;
     }
     for (const name of names.sort(compareText)) {
-      if (found.length >= maxThingFiles) return;
+      if (truncatedAt !== null) return;
       const path = relative === "" ? name : `${relative}/${name}`;
       let stats;
       try {
@@ -68,16 +79,23 @@ function thingPaths(vaultPath: string, start: string, owner: ThingsOwner): strin
         continue;
       }
       if (stats.isDirectory()) {
-        if (!skipsFolder(path, name, owner)) walk(path);
-      } else if (stats.isFile() && name.endsWith(thingFileSuffix)) found.push(path);
+        if (!skipsFolder(path, owner)) walk(path);
+      } else if (stats.isFile() && name.endsWith(thingFileSuffix)) {
+        if (paths.length >= maxThingFiles) truncatedAt = path;
+        else paths.push(path);
+      }
     }
   };
   walk(start);
-  return found;
+  return { paths, truncatedAt };
 }
 
-/** Eva's folder, git, the clones of a project and installed packages hold no Thing of the person. */
-function skipsFolder(path: string, name: string, owner: ThingsOwner): boolean {
+/**
+ * True for a folder that holds no Thing of [owner]: for the person, a folder whose name starts with a dot, such as
+ * Eva's folder or git; for both, installed packages and the clones of a project.
+ */
+export function skipsFolder(path: string, owner: ThingsOwner): boolean {
+  const name = path.split("/").at(-1) ?? "";
   if (owner === "person" && name.startsWith(".")) return true;
   if (name === "node_modules") return true;
   return /^Projects\/[^/]+\/repos$/u.test(path);
@@ -108,11 +126,22 @@ interface FileText {
   readonly id: string | null;
 }
 
+const copySuffix = / (?:\(\d+\)|copy(?: \d+)?|- copy(?: \(\d+\))?)$/iu;
+
+/** True for a file name that a copy usually gets, such as `X (2).thing.md` or `X copy.thing.md`. */
+const isCopyName = (path: string): boolean => copySuffix.test(nameOfPath(path));
+
 export function scanThings(options: ScanOptions): ThingScan {
   const { vaultPath, owner } = options;
   const broken: BrokenThingFile[] = [];
   const files: FileText[] = [];
-  for (const path of thingPaths(vaultPath, owner === "eva" ? ownerFolders.eva : "", owner)) {
+  const { paths, truncatedAt } = thingPaths(vaultPath, owner === "eva" ? ownerFolders.eva : "", owner);
+  if (truncatedAt !== null)
+    broken.push({
+      path: truncatedAt,
+      reason: `Eva reads at most ${maxThingFiles.toLocaleString("en-US")} Thing files: she leaves out this one and the files after it`,
+    });
+  for (const path of paths) {
     const read = readBounded(join(vaultPath, path), maxThingFileBytes);
     if (read === null) broken.push({ path, reason: "Eva cannot read the file, or it is encrypted" });
     else if (read.cut) broken.push({ path, reason: "the file is larger than 64 KiB" });
@@ -127,9 +156,14 @@ export function scanThings(options: ScanOptions): ThingScan {
     }
   }
 
-  // Two files with one id: a copy such as `X (2).thing.md` has the longer path, so the original keeps the id.
+  // Two files with one id: the copy gets a new id. A copy has a suffix such as " (2)" or " copy", else the longer
+  // path. A copy of the same name in another folder can win: the person then sees the id move.
   const owners = new Map<string, string>();
-  for (const file of [...files].sort((a, b) => a.path.length - b.path.length || compareText(a.path, b.path)))
+  const byOriginal = (a: FileText, b: FileText): number =>
+    Number(isCopyName(a.path)) - Number(isCopyName(b.path)) ||
+    a.path.length - b.path.length ||
+    compareText(a.path, b.path);
+  for (const file of [...files].sort(byOriginal))
     if (file.id !== null && !owners.has(file.id)) owners.set(file.id, file.path);
   const groupById = new Map<string, string>();
   const ownId = (file: FileText): string | null =>

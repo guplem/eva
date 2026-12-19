@@ -2,7 +2,7 @@
  * The session of an owner (D8): `Session.md`, a YAML header only. It holds the active Thing, the start and length
  * of the session, the Needs that are not met now, and the other session settings of the original.
  */
-import { isMap, parseDocument } from "yaml";
+import { isMap, parseDocument, type Document } from "yaml";
 import { groupAvoidanceTypeValues, type GroupAvoidanceType } from "./engine/models.ts";
 import type { StoredMap } from "./engine/stored.ts";
 import { parseStoredDate, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
@@ -56,15 +56,24 @@ const textList = (value: unknown, key: string): string[] => {
   return (value as unknown[]).filter((item): item is string => typeof item === "string" && item.trim() !== "");
 };
 
+/** The header of a session file and its values, or null when it is not a set of keys that YAML can read. */
+function sessionHeader(text: string): { readonly document: Document; readonly values: Record<string, unknown> } | null {
+  const document = parseDocument(splitThingFile(text).header ?? "");
+  if (document.errors.length > 0 || (document.contents !== null && !isMap(document.contents))) return null;
+  try {
+    // A bad alias passes the parse and throws here.
+    return { document, values: (document.toJS() as Record<string, unknown> | null) ?? {} };
+  } catch {
+    return null;
+  }
+}
+
 /** The session of [text]. A missing file is [emptySession]. A broken field takes its default and a problem. */
 export function parseSession(text: string | null, zone: string): SessionRead {
   if (text === null) return { session: emptySession, problems: [] };
   const problems: string[] = [];
-  let header: Record<string, unknown> = {};
-  const document = parseDocument(splitThingFile(text).header ?? "");
-  if (document.errors.length > 0 || (document.contents !== null && !isMap(document.contents)))
-    problems.push("the header of the session is not valid YAML");
-  else header = (document.toJS() as Record<string, unknown> | null) ?? {};
+  const header = sessionHeader(text)?.values ?? {};
+  if (sessionHeader(text) === null) problems.push("the header of the session is not valid YAML");
   const field = <T>(key: string, fallback: T, read: (value: unknown) => T): T => {
     const value = header[key];
     if (value === undefined || value === null) return fallback;
@@ -94,7 +103,7 @@ export function parseSession(text: string | null, zone: string): SessionRead {
           ) as GroupAvoidanceType,
       ),
       minimumImportanceRequired: field("minimumImportanceRequired", 0, (value) => {
-        if (typeof value !== "number") throw new Error("must be a number from 0 to 1");
+        if (typeof value !== "number" || value < 0 || value > 1) throw new Error("must be a number from 0 to 1");
         return value;
       }),
       startSessionWithShortTask: field("startSessionWithShortTask", true, (value) => {
@@ -112,9 +121,10 @@ export function parseSession(text: string | null, zone: string): SessionRead {
  * written: Eva finds it from the id.
  */
 export function writeSessionFields(text: string | null, changes: StoredMap, zone: string): string {
-  const document = parseDocument(text === null ? "" : (splitThingFile(text).header ?? ""));
-  if (document.errors.length > 0 || (document.contents !== null && !isMap(document.contents)))
-    return writeSessionFields(null, changes, zone);
+  const parsed = sessionHeader(text ?? "");
+  // A broken header gets a new one. The old text stays below it, so a hand edit is never lost.
+  const document = parsed?.document ?? parseDocument("");
+  const body = parsed === null ? (text ?? "") : splitThingFile(text ?? "").body;
   for (const [key, value] of Object.entries(changes)) {
     if (key === "activeThingGroup") continue;
     if (key === "unmetGroupNeeds") {
@@ -134,5 +144,5 @@ export function writeSessionFields(text: string | null, changes: StoredMap, zone
     else document.set(key, value);
   }
   const empty = document.contents === null || (isMap(document.contents) && document.contents.items.length === 0);
-  return `---\n${empty ? "" : document.toString({ lineWidth: 0 })}---\n`;
+  return `---\n${empty ? "" : document.toString({ lineWidth: 0 })}---\n${body}`;
 }

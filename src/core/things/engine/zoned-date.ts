@@ -5,6 +5,10 @@
  * The engine reads the day, the hour and the weekday of each date in the zone of the date, and builds each new
  * date in that zone (`atSameZone`, `copyWithSameZone`). Dart keeps microseconds, and the engine uses them
  * (`lastMomentOfWeek` is 23:59:59.999999), so this type keeps them too.
+ *
+ * Two limits: a number holds microseconds exactly only from about 1685 to 2255. The zone data of `Intl` and of the
+ * original's `timezone` package agree from 1901 to 2037: before, `Intl` has local mean time, and after, the package
+ * has no clock changes. Things are about now, so both limits are far away.
  */
 
 /** A span of time in microseconds, as Dart's `Duration` stores it. */
@@ -36,8 +40,9 @@ export function duration(parts: {
 }
 
 // Dart's `inSeconds` and `inMinutes` cut toward zero, also for a negative span.
-export const inSeconds = (span: Duration): number => Math.trunc(span / microsecondsPerSecond);
-export const inMinutes = (span: Duration): number => Math.trunc(span / microsecondsPerMinute);
+// Adding 0 turns -0 into 0: these are integers in Dart, which has no -0 integer.
+export const inSeconds = (span: Duration): number => Math.trunc(span / microsecondsPerSecond) + 0;
+export const inMinutes = (span: Duration): number => Math.trunc(span / microsecondsPerMinute) + 0;
 
 const floorDiv = (a: number, b: number): number => Math.floor(a / b);
 const mod = (a: number, b: number): number => ((a % b) + b) % b;
@@ -394,7 +399,10 @@ export class ZonedDate implements CalendarFields {
   toStoredText(): string {
     const utc = calendarFields(this.microsecondsSinceEpoch);
     const pad = (value: number, width: number): string => String(Math.abs(value)).padStart(width, "0");
-    const year = utc.year < 0 ? `-${pad(utc.year, 6)}` : utc.year > 9999 ? `+${pad(utc.year, 6)}` : pad(utc.year, 4);
+    const sign = utc.year < 0 ? "-" : "+";
+    // Dart writes four digits from -9999 to 9999, and six digits with a sign beyond.
+    const year =
+      Math.abs(utc.year) <= 9999 ? `${utc.year < 0 ? "-" : ""}${pad(utc.year, 4)}` : `${sign}${pad(utc.year, 6)}`;
     const micro = utc.microsecond === 0 ? "" : pad(utc.microsecond, 3);
     return `${year}-${pad(utc.month, 2)}-${pad(utc.day, 2)}T${pad(utc.hour, 2)}:${pad(utc.minute, 2)}:${pad(utc.second, 2)}.${pad(utc.millisecond, 3)}${micro}Z`;
   }
@@ -409,9 +417,9 @@ const dartDatePattern =
   /^([+-]?\d{4,6})-?(\d\d)-?(\d\d)(?:[ T](\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?)?( ?[zZ]| ?([-+])(\d\d)(?::?(\d\d))?)?)?$/;
 
 /**
- * Reads a date text as Dart's `DateTime.parse` does, in UTC. A text with no offset reads as UTC too, as the
- * `things` CLI reads one, because a server must never use the zone of its machine. Digits after the sixth of a
- * fraction are cut off.
+ * Reads a date text as Dart's `DateTime.parse` does, in UTC. Dart reads a text with no offset in the zone of the
+ * machine. This copy reads it as UTC, because a server must never use the zone of its machine. Digits after the sixth
+ * of a fraction are cut off.
  */
 export function parseStoredDate(text: string): ZonedDate {
   const match = dartDatePattern.exec(text);

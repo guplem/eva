@@ -74,14 +74,19 @@ export function inputGroup(map: unknown): ThingGroup {
 
 export const refOf = (thing: Thing): string => `${thing.groupId}/${String(thing.id)}`;
 
-/** The value as JSON would write it: -0 becomes 0, and a missing value is left out. */
-export const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null)) as unknown;
+/**
+ * The value as JSON would write it, with a missing value left out. JSON writes -0 as 0, and Dart tells them apart,
+ * so -0 becomes a text on both sides.
+ */
+export const asJson = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value ?? null, (_key, item: unknown) => (Object.is(item, -0) ? "-0" : item))) as unknown;
 
 /**
  * Runs every case and fails with the first mismatches, each with its index and the case. One test per file keeps
  * the run fast: thousands of tests would cost more than the checks.
  */
 export function expectEveryCase(cases: readonly Case[], run: (testCase: Case) => unknown): void {
+  expect(cases.length).toBeGreaterThan(0);
   const mismatches: string[] = [];
   cases.forEach((testCase, index) => {
     let actual: unknown;
@@ -90,10 +95,10 @@ export function expectEveryCase(cases: readonly Case[], run: (testCase: Case) =>
     } catch (error) {
       actual = `threw ${String(error)}`;
     }
-    if (!Bun.deepEquals(actual, testCase.expected)) {
+    if (!Bun.deepEquals(actual, asJson(testCase.expected))) {
       if (mismatches.length < 5) {
         mismatches.push(
-          `case ${String(index)}: ${JSON.stringify(diff(actual, testCase.expected))}\ninput: ${JSON.stringify({ ...testCase, expected: undefined }).slice(0, 3000)}`,
+          `case ${String(index)}: ${JSON.stringify(diff(actual, asJson(testCase.expected)))}\ninput: ${JSON.stringify({ ...testCase, expected: undefined }).slice(0, 3000)}`,
         );
       } else mismatches.push("");
     }

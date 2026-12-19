@@ -1,12 +1,14 @@
 /** The weekly schedule of a Thing: `DayTime`, `DayTimeFrame`, `WeekSchedule` and `WeeklySchedule` of the original. */
 import { warning, warningIf } from "./core-log.ts";
+import { dartTrim } from "./dart.ts";
 import { duration, ZonedDate, type Duration } from "./zoned-date.ts";
 
-// Dart's `int.parse`: an optional sign and digits, with spaces around them. Any other text fails.
+// Dart's `int.parse`: an optional sign, then digits or "0x" and hexadecimal digits, with spaces around. Any other text fails.
 function parseDartInt(text: string): number {
-  const trimmed = text.trim();
-  if (!/^[+-]?\d+$/u.test(trimmed)) throw new Error(`Invalid number: ${text}`);
-  return Number(trimmed);
+  const match = /^([+-]?)(?:0x([0-9a-f]+)|(\d+))$/iu.exec(dartTrim(text));
+  if (match === null) throw new Error(`Invalid number: ${text}`);
+  const value = match[2] === undefined ? Number(match[3]) : Number.parseInt(match[2], 16);
+  return match[1] === "-" ? -value : value;
 }
 
 /** A time of day (hour and minute) with no date. */

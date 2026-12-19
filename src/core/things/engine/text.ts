@@ -11,7 +11,10 @@ export function trimToNull(text: string | null | undefined): string | null {
 export function capitalizeFirstLetter(text: string | null): string | null {
   if (text === null) return null;
   if (text.length === 0) return "";
-  return `${text.charAt(0).toUpperCase()}${text.substring(1)}`;
+  // Dart keeps a letter whose capital needs more letters, such as "ß"; JavaScript would write "SS".
+  const first = text.charAt(0);
+  const upper = first.toUpperCase();
+  return `${upper.length === 1 ? upper : first}${text.substring(1)}`;
 }
 
 /** The display name of a model: [name], else [description], cut to [maxLength]. */

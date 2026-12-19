@@ -65,7 +65,8 @@ export class EvaWorkRunner {
     if (this.running) return;
     const now = this.options.clock.now().getTime();
     const interval = this.options.intervalMinutes() * 60_000 - tickSlackMs;
-    if (this.lastRound !== null && now - this.lastRound < interval) return;
+    // A clock that moved back, such as after a time fix, counts as a passed interval: else the rounds would stop.
+    if (this.lastRound !== null && now >= this.lastRound && now - this.lastRound < interval) return;
     this.lastRound = now;
     this.running = true;
     try {

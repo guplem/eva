@@ -168,6 +168,14 @@ describe("the interval", () => {
     expect(calendarPasses).toBe(2);
   });
 
+  test("a clock that moves back does not stop the rounds", async () => {
+    const work = runner();
+    await work.tick();
+    later(-60);
+    await work.tick();
+    expect(calendarPasses).toBe(2);
+  });
+
   test("a Thing with a wait of 2 hours runs again only after 2 hours", async () => {
     evaThing("Check", "id: check\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 2\nwaitUnit: hour");
     const work = runner();

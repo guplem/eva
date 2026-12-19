@@ -109,3 +109,24 @@ describe("enums and importance", () => {
     expect(importanceToFile(0.4)).toBe(0.4);
   });
 });
+
+describe("values out of range", () => {
+  test("a date that the calendar does not have is refused", () => {
+    expect(() => parseFileDate("2026-02-29", zone)).toThrow("is not a real date");
+    expect(parseFileDate("2028-02-29", zone).day).toBe(29);
+    expect(() => parseFileDate("2026-12-20T09:00:99", zone)).toThrow("is not a real date");
+    expect(() => parseFileDate("2026-12-20T09:00:00+99:99", zone)).toThrow("is not a real date");
+    expect(() => parseFileDate("2026-12-00", zone)).toThrow("is not a real date");
+  });
+
+  test("a negative duration reads back", () => {
+    expect(parseFileDuration(durationToFileText(-5_000_000))).toBe(-5_000_000);
+  });
+
+  test("importance out of 0 to 1, and names of object methods, are refused", () => {
+    expect(() => parseImportance(5)).toThrow("importance must be");
+    expect(() => parseImportance(-1)).toThrow("importance must be");
+    expect(() => parseImportance("constructor")).toThrow("importance must be");
+    expect(() => enumValue(timePeriods, "toString", "waitUnit")).toThrow("waitUnit must be one of");
+  });
+});

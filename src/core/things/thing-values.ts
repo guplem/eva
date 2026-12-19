@@ -4,6 +4,7 @@
  */
 import { importanceLevels, timePeriodValues, finishedStatusValues, type ImportanceLevel } from "./engine/models.ts";
 import {
+  daysInMonth,
   microsecondsPerDay,
   microsecondsPerHour,
   microsecondsPerMinute,
@@ -54,9 +55,18 @@ export function parseFileDate(value: unknown, zone: string): ZonedDate {
     throw new Error(`${JSON.stringify(value)} is not a date such as 2026-12-20 or 2026-12-20T09:00`);
   const number = (index: number): number => Number(match[index] ?? "0");
   const [year, month, day] = [number(1), number(2), number(3)];
-  const probe = new Date(Date.UTC(2000, month - 1, day));
-  if (month < 1 || month > 12 || probe.getUTCMonth() !== month - 1 || number(4) > 23 || number(5) > 59)
-    throw new Error(`${JSON.stringify(value)} is not a real date`);
+  const offset = /([+-])(\d\d):?(\d\d)?$/u.exec(match[8] ?? "");
+  const wrong =
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth(year, month) ||
+    number(4) > 23 ||
+    number(5) > 59 ||
+    number(6) > 59 ||
+    Number(offset?.[2] ?? 0) > 14 ||
+    Number(offset?.[3] ?? 0) > 59;
+  if (wrong) throw new Error(`${JSON.stringify(value)} is not a real date`);
   if (match[8] !== undefined) return parseStoredDate(text.replace(/\s(?=[zZ+-]\d*)/u, "")).inZone(zone);
   const fraction = (match[7] ?? "").slice(0, 6).padEnd(6, "0");
   return ZonedDate.of(
@@ -102,7 +112,8 @@ const durationPart = /(\d+(?:\.\d+)?)\s*(ms|us|µs|d|h|m|s)/guy;
  */
 export function parseFileDuration(value: unknown): Duration {
   const text = typeof value === "string" ? value.trim() : "";
-  const compact = text.replace(/\s+/gu, "");
+  const negative = text.startsWith("-");
+  const compact = text.replace(/^-/u, "").replace(/\s+/gu, "");
   let total = 0;
   let end = 0;
   durationPart.lastIndex = 0;
@@ -113,12 +124,12 @@ export function parseFileDuration(value: unknown): Duration {
   }
   if (compact === "" || end !== compact.length)
     throw new Error(`${JSON.stringify(value)} is not a duration such as 45m or 1h 30m`);
-  return Math.round(total);
+  return negative ? -Math.round(total) : Math.round(total);
 }
 
 /** The stored integer of an enum: its name, or the integer itself, as the original stores it. */
 export function enumValue(values: Readonly<Record<string, number>>, value: unknown, key: string): number {
-  if (typeof value === "string" && value in values) return values[value] ?? 0;
+  if (typeof value === "string" && Object.hasOwn(values, value)) return values[value] ?? 0;
   if (typeof value === "number" && Object.values(values).includes(value)) return value;
   throw new Error(`${key} must be one of ${Object.keys(values).join(", ")}`);
 }
@@ -133,10 +144,11 @@ export const finishedStatuses: Readonly<Record<string, number>> = finishedStatus
 
 /** Importance: a level name, such as `mandatory`, or a number from 0 to 1. */
 export function parseImportance(value: unknown): number {
-  if (typeof value === "string" && value in importanceLevels) return importanceLevels[value as ImportanceLevel];
+  if (typeof value === "string" && Object.hasOwn(importanceLevels, value))
+    return importanceLevels[value as ImportanceLevel];
   const number = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
   if (typeof value === "string" && value.trim() === "") throw new Error("importance is empty");
-  if (!Number.isFinite(number))
+  if (!Number.isFinite(number) || number < 0 || number > 1)
     throw new Error(`importance must be ${Object.keys(importanceLevels).join(", ")} or a number from 0 to 1`);
   return number;
 }

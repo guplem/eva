@@ -21,7 +21,8 @@ import {
 
 export const thingFileSuffix = ".thing.md";
 
-const headerPattern = /^---\r?\n([\s\S]*?)\r?\n?---[ \t]*(?:\r?\n|$)/u;
+const openingFence = /^\uFEFF?---[ \t]*\r?\n/u;
+const closingFence = /^---[ \t]*(?:\r?\n|$)/mu;
 
 const dateKeys = new Set([
   "deletionDate",
@@ -60,10 +61,14 @@ export interface ThingFileParts {
   readonly body: string;
 }
 
+/** The header and the body. Each fence is a whole line, so a `---` inside a value never ends the header. */
 export function splitThingFile(text: string): ThingFileParts {
-  const match = headerPattern.exec(text);
-  if (match === null) return { header: null, body: text };
-  return { header: match[1] ?? "", body: text.slice(match[0].length) };
+  const opening = openingFence.exec(text);
+  if (opening === null) return { header: null, body: text.replace(/^\uFEFF/u, "") };
+  const rest = text.slice(opening[0].length);
+  const closing = closingFence.exec(rest);
+  if (closing === null) return { header: null, body: text.replace(/^\uFEFF/u, "") };
+  return { header: rest.slice(0, closing.index), body: rest.slice(closing.index + closing[0].length) };
 }
 
 function headerDocument(header: string | null): Document {
@@ -95,12 +100,13 @@ function listOf(value: unknown, key: string): unknown[] {
 
 function dependencyToStored(item: unknown, ownId: string, context: ThingFileContext): StoredMap {
   const fields: Record<string, unknown> =
-    typeof item === "string"
+    typeof item === "string" || typeof item === "number"
       ? { thingId: item }
       : typeof item === "object" && item !== null
         ? (item as Record<string, unknown>)
         : {};
-  const thingId = fields["thingId"];
+  const rawId = fields["thingId"];
+  const thingId = typeof rawId === "number" ? String(rawId) : rawId;
   if (typeof thingId !== "string" || thingId.trim() === "")
     throw new Error("each dependency needs the thingId of the Thing that it waits for");
   const criterion = fields["completionCriteria"] ?? "temporallyFinished";
@@ -120,13 +126,16 @@ function scheduleEntryToStored(item: unknown, index: number): StoredValue {
   if (typeof frame !== "object" || frame === null) throw new Error("each weeklySchedule entry needs a timeFrame");
   const { start, end } = frame as Record<string, unknown>;
   const time = (value: unknown): string => {
-    if (typeof value === "string" && /^\d{1,2}:\d{2}$/u.test(value.trim())) return value.trim();
+    const match = typeof value === "string" ? /^(\d{1,2}):(\d{2})$/u.exec(value.trim()) : null;
+    if (match !== null && Number(match[1]) <= 23 && Number(match[2]) <= 59) return match[0];
     throw new Error(`${JSON.stringify(value)} is not a time of day such as 09:00`);
   };
   const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   return {
     timeFrame: { start: time(start), end: time(end) },
-    ...Object.fromEntries(days.map((day) => [day, fields[day] === true])),
+    ...Object.fromEntries(
+      days.map((day) => [day, fields[day] === true || fields[day] === "true" || fields[day] === "yes"]),
+    ),
     id: typeof fields["id"] === "string" ? fields["id"] : String(index),
   };
 }
@@ -150,7 +159,8 @@ export function readThingFile(text: string, context: ThingFileContext): Thing {
   // A name that a file name cannot hold lives in the header, and wins.
   const headerName = header["name"];
   stored["name"] = typeof headerName === "string" && headerName.trim() !== "" ? headerName.trim() : context.name;
-  const description = body.trim();
+  // Only blank lines go: a first line that starts with spaces, such as code, keeps them.
+  const description = body.replace(/^(?:[ \t]*\r?\n)+/u, "").trimEnd();
   stored["description"] = description === "" ? null : description;
   if (header["importance"] !== undefined && header["importance"] !== null)
     stored["importance"] = parseImportance(header["importance"]);
@@ -239,14 +249,27 @@ export function writeThingFields(text: string | null, changes: StoredMap, zone: 
   let body = parts.body;
   for (const [key, value] of Object.entries(changes)) {
     if (key === "description") {
-      body = isEmpty(value) ? "" : `${asText(value).trim()}\n`;
+      body = isEmpty(value)
+        ? ""
+        : `${asText(value)
+            .replace(/^(?:[ \t]*\r?\n)+/u, "")
+            .trimEnd()}\n`;
       continue;
     }
     if (notInHeader.has(key)) continue;
-    if (key === "weeklySchedule" ? value === null : isEmpty(value) || key === "priority") document.delete(key);
+    // A schedule with no entry limits nothing, as no schedule does, so the file leaves it out.
+    const noSchedule = key === "weeklySchedule" && (value === null || isEmpty((value as StoredMap)["list"] ?? null));
+    if (noSchedule || isEmpty(value) || key === "priority") document.delete(key);
     else document.set(key, headerValue(key, value, zone));
   }
-  const empty = document.contents === null || (isMap(document.contents) && document.contents.items.length === 0);
-  const header = empty ? "" : document.toString({ lineWidth: 0 });
-  return `---\n${header}---\n${body}`;
+  const noKeys = document.contents === null || (isMap(document.contents) && document.contents.items.length === 0);
+  // A header of comments only keeps them. YAML would print an empty map as `{}`.
+  const comments = [document.commentBefore, document.comment]
+    .filter((comment): comment is string => typeof comment === "string" && comment !== "")
+    .map((comment) => `${comment.replace(/^/gmu, "#")}\n`)
+    .join("");
+  const header = noKeys ? comments : document.toString({ lineWidth: 0 });
+  const result = `---\n${header}---\n${body}`;
+  // A file with Windows line ends keeps them in every line.
+  return text?.includes("\r\n") === true ? result.replace(/\r?\n/gu, "\r\n") : result;
 }

@@ -231,3 +231,54 @@ describe("writing the fields of a mutation", () => {
     expect(writeThingFields(null, { name: "Pay A/B" }, zone)).toBe("---\nname: Pay A/B\n---\n");
   });
 });
+
+describe("edge cases of the file", () => {
+  const now = ZonedDate.of(zone, 2026, 12, 20, 10, 30);
+
+  test("each fence is a whole line, and a BOM or a space after the fence still opens the header", () => {
+    expect(splitThingFile("---\nname: A ---\nid: 5\n---\nbody")).toEqual({
+      header: "name: A ---\nid: 5\n",
+      body: "body",
+    });
+    expect(splitThingFile("\uFEFF---\nid: abc\n---\nx").header).toBe("id: abc\n");
+    expect(splitThingFile("--- \nid: a\n---\n").header).toBe("id: a\n");
+    expect(splitThingFile("\uFEFFtext").body).toBe("text");
+    expect(readThingFile("---\nnote: |\n  ---\n  more\nid: x\n---\n", context).id).toBe("x");
+  });
+
+  test("a file with Windows line ends keeps them", () => {
+    const text = writeThingFields("---\r\nid: a\r\n---\r\nLine one.\r\nLine two.\r\n", reject(now), zone);
+    expect(text.replace(/\r\n/gu, "")).not.toContain("\n");
+    expect(text).toContain("lastRejection: 2026-12-20T10:30:00+01:00\r\n");
+  });
+
+  test("a header of comments only keeps them", () => {
+    expect(writeThingFields("---\n# keep me\n---\nb\n", { description: "x" }, zone)).toBe("---\n# keep me\n---\nx\n");
+  });
+
+  test("a description keeps the spaces of its first line, and only blank lines around it go", () => {
+    expect(readThingFile("---\n---\n\n    code\nmore\n\n", context).description).toBe("    code\nmore");
+    expect(writeThingFields(null, { description: "\n  code\n\n" }, zone)).toBe("---\n---\n  code\n");
+  });
+
+  test("a numeric id, yes as a day, and a schedule with no entries", () => {
+    const thing = readThingFile(
+      '---\ndependencies: [12345, { thingId: 6 }]\nweeklySchedule: [{ timeFrame: { start: "08:00", end: "09:00" }, monday: yes, tuesday: "true" }]\n---\n',
+      context,
+    );
+    expect(thing.dependencies.map(({ thingId }) => thingId)).toEqual(["12345", "6"]);
+    expect([thing.weeklySchedule?.list?.[0]?.monday, thing.weeklySchedule?.list?.[0]?.tuesday]).toEqual([true, true]);
+    expect(writeThingFields("---\nweeklySchedule: []\n---\n", { weeklySchedule: { list: [] } }, zone)).toBe(
+      "---\n---\n",
+    );
+    expect(writeThingFields("---\nweeklySchedule: []\n---\n", { weeklySchedule: { list: null } }, zone)).toBe(
+      "---\n---\n",
+    );
+  });
+
+  test("a time of day out of range is refused", () => {
+    expect(() =>
+      readThingFile('---\nweeklySchedule: [{ timeFrame: { start: "25:99", end: "26:00" } }]\n---\n', context),
+    ).toThrow("is not a time of day");
+  });
+});

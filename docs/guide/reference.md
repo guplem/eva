@@ -598,6 +598,7 @@ To move from the outside Things app or Google Tasks, ask the Assistant to move y
   - The form changes every field: the name, the description, the duration, the importance, the Needs, the frequency, the start and the finish, the weekly schedule and **Done first**: the Things to finish before this one. Each of them needs **Done this time** or **Done for good**. Tap **Save**. A date is in your time zone.
   - When Eva or `eva things` changed the Thing after you opened it, the save stops and says so. Tap **Load again**, then redo your change.
   - A name or a description in which Eva hid a secret is read only on this page.
+- An open page shows each change of the Things at once, also a change from a chat or from `eva things` on the same machine. When you type in the form of a Thing that changed, the view keeps your text and says so. Tap **Load again** to see the change.
 - **The session on the home page.** A session is the time that you give to your Things now. The **Things** card under the greeting shows the active Thing, how long it has been active, its folder, importance and duration, and the time left in the session. It needs no chat and no AI.
   - With no session, the card shows **Start doing Things**. Set when the session ends and which Needs are met now. Eva offers your last answers. **More settings** sets the folders to avoid and how much, the minimum importance, and whether the session starts with a short Thing. Tap **Start**. Eva keeps the active Thing, or picks one when none is active.
   - **Done** completes the active Thing, and Eva picks the next one.
@@ -883,7 +884,7 @@ To add a service, such as Gmail, press **Log in again** on the Google card. In s
 
 **Calendar events of Things.** A Thing of yours with less than 24 hours between its start and its finish gets an event in a Google Calendar of Eva's own, named "Eva". The event runs from the start to the finish, and its alert fires at the start. Your phone stores the alert, so it also fires with no phone coverage. The Thing is the truth, and the event is a copy:
 
-- Eva changes the event at once when she changes the Thing. She checks every Thing at each round of Eva's work: every 10 minutes by default, set by `evaWork.intervalMinutes`. So a Thing that you edit by hand gets its new event within one round.
+- Eva changes the event at once when she, the web app or `eva things` on the hub changes the Thing. She checks every Thing at each round of Eva's work: every 10 minutes by default, set by `evaWork.intervalMinutes`. So a Thing that you edit by hand, or on another machine, gets its new event within one round.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
 - When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing.
 - An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva cannot apply the change. Wait until the turn ends, then answer again.

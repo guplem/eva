@@ -469,13 +469,17 @@ describe("review cases", () => {
 });
 
 describe("second review cases", () => {
-  test("a rename to the name of another file that differs only in case keeps both Things", () => {
-    put("Life/Things/call mum.thing.md", "---\nid: a\n---\n");
-    put("Life/Things/Call mum.thing.md", "---\nid: b\n---\n");
-    const things = service();
-    expect(things.edit("a", { name: "Call mum" }).path).toBe("Life/Things/Call mum (2).thing.md");
-    expect(things.get("b").path).toBe("Life/Things/Call mum.thing.md");
-  });
+  // Only a file system that tells case apart holds two such files. Windows and macOS hold one.
+  test.skipIf(process.platform !== "linux")(
+    "a rename to the name of another file that differs only in case keeps both Things",
+    () => {
+      put("Life/Things/call mum.thing.md", "---\nid: a\n---\n");
+      put("Life/Things/Call mum.thing.md", "---\nid: b\n---\n");
+      const things = service();
+      expect(things.edit("a", { name: "Call mum" }).path).toBe("Life/Things/Call mum (2).thing.md");
+      expect(things.get("b").path).toBe("Life/Things/Call mum.thing.md");
+    },
+  );
 
   test("a description that would make the file larger than 64 KiB is refused before any write", () => {
     const things = service();

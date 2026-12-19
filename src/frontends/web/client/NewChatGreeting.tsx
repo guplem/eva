@@ -55,7 +55,7 @@ export function NewChatGreeting({
   readonly widgets?: WidgetFrames;
   /** The state of the nav visor. Only the home page gives it, so its big face matches the visor (#1178). */
   readonly status?: NavVisorState;
-  /** The Things session of the home page (#1413), beside the greeting. */
+  /** The Things session of the home page (#1413), under the greeting. */
   readonly session?: ReactNode;
 }): ReactElement {
   // On a special day, EVE shows that day's eyes and greeting instead.
@@ -219,7 +219,7 @@ function DayPanel({
   /** A plain line, or a `GreetingLine` with its link. */
   readonly line: ReactNode;
   readonly widgets: WidgetFrames;
-  /** The Things session (#1413): beside the greeting when the row has room, else below it. */
+  /** The Things session (#1413), in its own row under the greeting: the header slot keeps its place beside it. */
   readonly session?: ReactNode;
   /** An action of the row, such as the button to a missing setup step. */
   readonly children?: ReactNode;
@@ -228,6 +228,7 @@ function DayPanel({
     <div className="new-chat day-panel">
       <WidgetGrid
         widgets={widgets}
+        afterGreeting={session}
         greeting={
           <>
             <Visor size={56} face={face} festive={festive} followPointer={face === stateFaces.greeting} />
@@ -237,7 +238,6 @@ function DayPanel({
               {typeof line === "string" ? <p>{line}</p> : line}
             </div>
             {children}
-            {session}
           </>
         }
       />

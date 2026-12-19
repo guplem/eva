@@ -201,8 +201,8 @@
 }
 
 /*
- * The Things session of the home page (#1413). In the greeting row it sits beside the greeting while the row has
- * room, as the header widget does, and drops below it on a phone.
+ * The Things session of the home page (#1413). In the day panel it takes its own row under the greeting, so the
+ * header widget keeps its place beside the greeting. It is no wider than the header slot.
  */
 .session-card {
   display: flex;
@@ -211,8 +211,8 @@
   text-align: start;
 }
 
-.day-greeting > .session-card {
-  flex: 1 1 320px;
+.day-panel > .session-card {
+  width: 100%;
   max-width: 640px;
 }
 

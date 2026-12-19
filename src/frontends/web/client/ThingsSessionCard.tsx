@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from "react";
 import type { SessionCard, SessionChange, SessionSettingsForm } from "../../../core/things/session-requests.ts";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
-import { api } from "./api.ts";
+import { api, ApiError } from "./api.ts";
 import { goTo } from "./back-layers.ts";
 import { Dialog } from "./Dialog.tsx";
 import { useShowError } from "./error-toast.tsx";
@@ -45,7 +45,7 @@ export interface ThingsSession {
   readonly readAt: number;
   readonly now: number;
   /** Reads the session again. */
-  readonly load: () => void;
+  readonly load: () => Promise<void>;
   /** Shows the card that a change answered: it is newer than any read that is still on its way. */
   readonly shown: (card: SessionCard) => void;
 }
@@ -69,9 +69,9 @@ export function useThingsSession(): ThingsSession {
     setReadAt(Date.now());
     setNow(Date.now());
   }, []);
-  const load = useCallback(() => {
+  const load = useCallback((): Promise<void> => {
     const ask = ++asked.current;
-    api.thingSession().then(
+    return api.thingSession().then(
       (next) => {
         if (ask === asked.current) shown(next);
       },
@@ -83,14 +83,14 @@ export function useThingsSession(): ThingsSession {
     );
   }, [shown]);
   useEffect(() => {
-    load();
+    void load();
     const onVisible = (): void => {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === "visible") void load();
     };
     const timer = setInterval(onVisible, sessionRefreshMs);
     const tick = setInterval(() => setNow(Date.now()), tickMs);
     document.addEventListener("visibilitychange", onVisible);
-    const stopReconnect = onReconnect(load);
+    const stopReconnect = onReconnect(() => void load());
     return () => {
       clearInterval(timer);
       clearInterval(tick);
@@ -114,21 +114,20 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
   const [retrying, setRetrying] = useState(false);
   const showError = useShowError();
 
-  // A new card ends the wait of a Try again.
-  useEffect(() => setRetrying(false), [card]);
-
-  const run: Run = async (name, change) => {
+  /** Runs [change], and gives the error when it fails, so a caller can branch on its code. */
+  const attempt = async (name: string, change: SessionChange): Promise<unknown> => {
     setBusy(name);
     try {
       shown(await api.changeThingSession(change));
-      return true;
+      return null;
     } catch (caught) {
       showError(caught);
-      return false;
+      return caught ?? new Error("The change failed.");
     } finally {
       setBusy(null);
     }
   };
+  const run: Run = async (name, change) => (await attempt(name, change)) === null;
 
   if (card === null || card === "failed")
     return (
@@ -142,7 +141,8 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
             <button
               onClick={() => {
                 setRetrying(true);
-                load();
+                // A second failure shows the error again, so the person sees that the try ended.
+                void load().finally(() => setRetrying(false));
               }}
             >
               Try again
@@ -184,25 +184,27 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
     if (rejecting === null) return false;
     const target = { reference: rejecting.thing.path, version: rejecting.version };
     if (change.action !== "reject" && change.action !== "complete" && change.action !== "delete") return false;
-    const ok = await run(name, {
+    const failed = await attempt(name, {
       action: "thing",
       change:
         change.action === "reject"
           ? { action: "reject", form: change.form, ...target }
           : { action: change.action, ...target },
     });
-    if (ok) {
+    if (failed === null) {
       setRejecting(null);
       setOpen(null);
       setBack(null);
       return true;
     }
     // A chat can change the Thing while the dialog is open: the dialog takes the new version, so a retry can work.
-    try {
-      setRejecting(await api.thing(target.reference));
-      setProblem({ text: "Eva read the Thing again. Check it, then choose again.", changed: true });
-    } catch {
-      setProblem({ text: "Eva could not change the Thing.", changed: false });
+    if (failed instanceof ApiError && failed.code === "file_changed") {
+      try {
+        setRejecting(await api.thing(target.reference));
+        setProblem({ text: "Eva read the Thing again. Check it, then choose again.", changed: true });
+      } catch {
+        setProblem({ text: "Eva could not read the Thing again. Close this, then try again.", changed: false });
+      }
     }
     return false;
   };
@@ -305,6 +307,8 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
       )}
       {rejecting !== null && (
         <RejectDialog
+          // A new version is a new form: the draft of the old Thing would undo what a chat changed.
+          key={rejecting.version}
           details={rejecting}
           busy={busy}
           problem={problem}
@@ -464,9 +468,10 @@ function StartDialog({
   readonly onClose: () => void;
   readonly run: (change: SessionChange) => Promise<void>;
 }): ReactElement {
-  const [until, setUntil] = useState(
+  const [firstUntil] = useState(() =>
     mode === "change" && card.endsAt !== null ? clockOf(card.endsAt) : card.suggestedUntil,
   );
+  const [until, setUntil] = useState(firstUntil);
   const [met, setMet] = useState<readonly string[]>(() => metOf(card));
   const [more, setMore] = useState(false);
   const [avoided, setAvoided] = useState<readonly string[]>(card.settings.avoidedFolders);
@@ -492,7 +497,13 @@ function StartDialog({
     void run(
       mode === "start"
         ? { action: "start", until, unmetNeeds, ...(settings === undefined ? {} : { settings }) }
-        : { action: "change", until, unmetNeeds, ...(settings === undefined ? {} : { settings }) },
+        : {
+            action: "change",
+            // An end that the person did not touch stays: its minute in the field drops the seconds of the end.
+            ...(until === firstUntil ? {} : { until }),
+            unmetNeeds,
+            ...(settings === undefined ? {} : { settings }),
+          },
     );
   };
   return (

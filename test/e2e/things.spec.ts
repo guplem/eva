@@ -159,40 +159,43 @@ test("the home page starts a Things session with no chat, asks for another Thing
     });
     made.push(((await answer.json()) as { thing: { path: string } }).thing.path);
   }
-  // Another test can leave a session: each run starts with none.
-  await page.request.post("/api/things/session", { data: { action: "end", clearActive: true } });
-  await page.goto("/#/home");
-  const card = page.getByRole("region", { name: "Things session" });
-  await card.getByRole("button", { name: "Start doing Things" }).click();
-  const start = page.getByRole("dialog", { name: "Start doing Things" });
-  await expect(start.getByLabel("Until when are you free?")).not.toHaveValue("");
-  await start.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(start).toBeHidden();
+  try {
+    // Another test can leave a session: each run starts with none.
+    await page.request.post("/api/things/session", { data: { action: "end", clearActive: true } });
+    await page.goto("/#/home");
+    const card = page.getByRole("region", { name: "Things session" });
+    await card.getByRole("button", { name: "Start doing Things" }).click();
+    const start = page.getByRole("dialog", { name: "Start doing Things" });
+    await expect(start.getByLabel("Until when are you free?")).not.toHaveValue("");
+    await start.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(start).toBeHidden();
 
-  const active = card.locator(".session-thing .session-name");
-  await expect(active).not.toBeEmpty();
-  await expect(card.getByText(/left$/)).toBeVisible();
-  const first = await active.textContent();
+    const active = card.locator(".session-thing .session-name");
+    await expect(active).not.toBeEmpty();
+    await expect(card.getByText(/left$/)).toBeVisible();
+    const first = await active.textContent();
 
-  await card.locator(".session-thing").click();
-  const sheet = page.getByRole("dialog", { name: "Things session" });
-  await sheet.getByRole("button", { name: "Reject" }).click();
-  const reject = page.getByRole("dialog", { name: /^Reject / });
-  await expect(reject.getByRole("heading", { name: "Why not now?" })).toBeVisible();
-  await reject.getByRole("button", { name: "Cancel" }).click();
-  await sheet.getByRole("button", { name: "Another one" }).click();
-  await expect(sheet.getByRole("heading", { level: 2 })).not.toHaveText(first ?? "");
+    await card.locator(".session-thing").click();
+    const sheet = page.getByRole("dialog", { name: "Things session" });
+    await sheet.getByRole("button", { name: "Reject" }).click();
+    const reject = page.getByRole("dialog", { name: /^Reject / });
+    await expect(reject.getByRole("heading", { name: "Why not now?" })).toBeVisible();
+    await reject.getByRole("button", { name: "Cancel" }).click();
+    await sheet.getByRole("button", { name: "Another one" }).click();
+    await expect(sheet.getByRole("heading", { level: 2 })).not.toHaveText(first ?? "");
 
-  // Cancel goes back to the session, not to the card.
-  await sheet.getByRole("button", { name: "End the session" }).click();
-  await page.getByRole("dialog", { name: "End the session" }).getByRole("button", { name: "Cancel" }).click();
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "End the session" }).click();
-  await page
-    .getByRole("dialog", { name: "End the session" })
-    .getByRole("button", { name: "End, and clear it" })
-    .click();
-  await expect(card.getByRole("button", { name: "Start doing Things" })).toBeVisible();
-  for (const path of made)
-    await page.request.post("/api/things/change", { data: { action: "delete", reference: path } });
+    // Cancel goes back to the session, not to the card.
+    await sheet.getByRole("button", { name: "End the session" }).click();
+    await page.getByRole("dialog", { name: "End the session" }).getByRole("button", { name: "Cancel" }).click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "End the session" }).click();
+    await page
+      .getByRole("dialog", { name: "End the session" })
+      .getByRole("button", { name: "End, and clear it" })
+      .click();
+    await expect(card.getByRole("button", { name: "Start doing Things" })).toBeVisible();
+  } finally {
+    for (const path of made)
+      await page.request.post("/api/things/change", { data: { action: "delete", reference: path } });
+  }
 });

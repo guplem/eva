@@ -1,6 +1,6 @@
 /**
- * The Things of a project or a case, in one card (#1412, D7). A completed Thing hides until the person asks for it
- * (D9). A tap opens the Thing in Files, where its view edits every field.
+ * The Things of a project or a case, in one card (#1412). A completed Thing stays in its folder, so it hides until
+ * the person asks for it. A tap opens the Thing in Files, where its view edits every field.
  */
 import { useEffect, useState, type ReactElement } from "react";
 import type { ThingCard, ThingListAnswer } from "../../../core/things/thing-requests.ts";
@@ -16,23 +16,20 @@ export function ThingList({ folder }: { readonly folder: string }): ReactElement
   const [finished, setFinished] = useState(false);
   const [list, setList] = useState<ThingListAnswer | "failed" | null>(null);
   const [version, setVersion] = useState(0);
-  const showError = useShowError();
   useEffect(() => {
     let isCurrent = true;
     api.things(folder, finished).then(
       (found) => {
         if (isCurrent) setList(found);
       },
-      (caught: unknown) => {
-        if (!isCurrent) return;
-        setList("failed");
-        showError(caught);
+      () => {
+        if (isCurrent) setList("failed");
       },
     );
     return () => {
       isCurrent = false;
     };
-  }, [folder, finished, version, showError]);
+  }, [folder, finished, version]);
   const shown = typeof list === "object" && list !== null ? list : null;
   return (
     <section className="card things-card" aria-label="Things">

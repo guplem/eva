@@ -192,7 +192,7 @@
   font-weight: normal;
 }
 
-.thing-reason-head[aria-checked="true"] {
+.thing-reason-head[aria-expanded="true"] {
   color: var(--soft-ink);
 }
 

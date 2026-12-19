@@ -1,14 +1,14 @@
 /**
- * The view of a `.thing.md` file (#1412, D7): its state, why it is blocked, its actions, and a form of every field.
+ * The view of a `.thing.md` file (#1412): its state, why it is blocked, its actions, and a form of every field.
  * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
  * and checks each value: the form sends only the fields that changed, with the version of the file.
  */
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { ThingDetails } from "../../../core/things/thing-requests.ts";
 import { api, ApiError } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./icons.tsx";
-import { ButtonSpinner, FactsSkeleton } from "./Loading.tsx";
+import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
 import { SaveButton } from "./SaveButton.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
@@ -33,6 +33,11 @@ import {
 } from "./thing-form.ts";
 import { useLeaveGuard } from "./UnsavedChangesDialog.tsx";
 
+/** Runs [move] at once, or asks first about the unsaved form of the Thing. */
+export type AskFirst = (move: () => void) => void;
+
+type Problem = { readonly text: string; readonly changed: boolean } | null;
+
 type ThingChangeBody =
   | { readonly action: "edit" | "reject"; readonly form: ReturnType<typeof formOf> }
   | { readonly action: "complete" | "delete" | "restore" }
@@ -42,22 +47,30 @@ export function ThingView({
   path,
   version,
   onChanged,
+  onGuard,
 }: {
   readonly path: string;
   /** The version of the file that the file explorer holds. A new one loads the Thing again. */
   readonly version: string;
   /** After each change: the file explorer reads the file again, at its new path after a rename. */
   readonly onChanged: (path: string) => void;
+  /** Gets the question about the unsaved form, or null with none, so Raw and Edit of Files ask first. */
+  readonly onGuard: (ask: AskFirst | null) => void;
 }): ReactElement {
   const [details, setDetails] = useState<ThingDetails | "failed" | null>(null);
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loads, setLoads] = useState(0);
+  /** The version that the view shows. A change answers the new Thing, so the new file of Files needs no second read. */
+  const shown = useRef<string | null>(null);
   useEffect(() => {
+    if (shown.current === version) return undefined;
     let isCurrent = true;
     api.thing(path).then(
       (found) => {
-        if (isCurrent) setDetails(found);
+        if (!isCurrent) return;
+        shown.current = found.version;
+        setDetails(found);
       },
       (caught: unknown) => {
         if (!isCurrent) return;
@@ -84,6 +97,7 @@ export function ThingView({
     setProblem(null);
     try {
       const changed = await api.changeThing({ ...change, reference: details.thing.path, version: details.version });
+      shown.current = changed.version;
       setDetails(changed);
       onChanged(changed.thing.path);
       return true;
@@ -95,10 +109,10 @@ export function ThingView({
       setBusy(null);
     }
   };
+  // Files reads the newer file, and its new version loads the Thing again.
   const loadAgain = (): void => {
     setProblem(null);
     onChanged(details.thing.path);
-    setLoads((value) => value + 1);
   };
   return (
     <ThingPage
@@ -107,6 +121,7 @@ export function ThingView({
       busy={busy}
       problem={problem}
       onLoadAgain={loadAgain}
+      onGuard={onGuard}
       run={run}
     />
   );
@@ -117,12 +132,14 @@ function ThingPage({
   busy,
   problem,
   onLoadAgain,
+  onGuard,
   run,
 }: {
   readonly details: ThingDetails;
   readonly busy: string | null;
-  readonly problem: { readonly text: string; readonly changed: boolean } | null;
+  readonly problem: Problem;
   readonly onLoadAgain: () => void;
+  readonly onGuard: (ask: AskFirst | null) => void;
   readonly run: (name: string, change: ThingChangeBody) => Promise<boolean>;
 }): ReactElement {
   const { thing } = details;
@@ -131,7 +148,21 @@ function ThingPage({
   const form = formOf(thing, draft);
   const unsaved = Object.keys(form).length > 0;
   const save = (): Promise<boolean> => run("save", { action: "edit", form });
-  useLeaveGuard(unsaved, save);
+  const askFirst = useLeaveGuard(unsaved, save);
+  useEffect(() => {
+    onGuard(unsaved ? askFirst : null);
+    return () => onGuard(null);
+  }, [unsaved, askFirst, onGuard]);
+  const [notice, setNotice] = useState<string | null>(null);
+  // An action loads the new Thing, which would drop the unsaved form.
+  const act = (name: string, change: ThingChangeBody): Promise<boolean> => {
+    if (unsaved) {
+      setNotice("Save or cancel your changes first.");
+      return Promise.resolve(false);
+    }
+    setNotice(null);
+    return run(name, change);
+  };
   const state = stateOf(thing);
   const why = blockText(thing);
   const done = thing.completion === "fullyFinished";
@@ -141,13 +172,15 @@ function ThingPage({
         <div className="thing-state-head">
           <span className={`pill dot ${state.tone}`}>{state.label}</span>
           {thing.active && <span className="pill live">Active now</span>}
-          {thing.nextExecutionDate !== null && (
-            <span className="things-why">Comes back on {shownDate(thing.nextExecutionDate)}</span>
-          )}
         </div>
         {why !== null && (
           <div className="callout warning" role="status">
             {why}
+          </div>
+        )}
+        {notice !== null && unsaved && (
+          <div role="status" className="callout warning">
+            {notice}
           </div>
         )}
         {problem !== null && (
@@ -163,7 +196,7 @@ function ThingPage({
               name="restore"
               busy={busy}
               icon="restart"
-              onClick={() => run("restore", { action: "restore" })}
+              onClick={() => act("restore", { action: "restore" })}
             >
               Restore
             </ActionButton>
@@ -176,13 +209,17 @@ function ThingPage({
                 busy={busy}
                 icon="check"
                 className="primary"
-                onClick={() => run("complete", { action: "complete" })}
+                onClick={() => act("complete", { action: "complete" })}
               >
                 Complete
               </ActionButton>
             )}
             {!done && (
-              <button onClick={() => setRejecting(true)} disabled={busy !== null}>
+              <button
+                aria-disabled={unsaved}
+                disabled={busy !== null}
+                onClick={() => (unsaved ? setNotice("Save or cancel your changes first.") : setRejecting(true))}
+              >
                 <Icon name="x" /> Reject
               </button>
             )}
@@ -191,12 +228,13 @@ function ThingPage({
               busy={busy}
               icon="trash"
               className="danger"
-              onClick={() => run("delete", { action: "delete" })}
+              onClick={() => act("delete", { action: "delete" })}
             >
               Delete
             </ActionButton>
           </div>
         )}
+        {busy !== null && busy !== "save" && <ProgressBar label="Eva changes the Thing." />}
       </section>
       {!thing.deleted && (
         <form
@@ -243,11 +281,12 @@ function ThingPage({
           </div>
         </form>
       )}
-      <Completions details={details} busy={busy} run={run} />
+      <Completions details={details} busy={busy} run={act} />
       {rejecting && (
         <RejectDialog
           details={details}
           busy={busy}
+          problem={problem}
           onClose={() => setRejecting(false)}
           run={async (name, change) => {
             const ok = await run(name, change);
@@ -263,7 +302,7 @@ function ThingPage({
 function ReadOnlyHint(): ReactElement {
   return (
     <span className="field-hint">
-      <Icon name="lock" /> Read only: Eva hid a secret in it. Choose Raw, then Edit, to change it.
+      <Icon name="lock" /> Read only: Eva hid a secret in it. Ask Eva in a chat to change it.
     </span>
   );
 }
@@ -382,7 +421,10 @@ function NeedsField({ draft, details, onChange }: FieldProps & { readonly detail
           multiple
           choices={names.map((name) => ({ value: name, label: name }))}
           value={names.filter((name) => draft.needs.some((need) => same(need, name)))}
-          onChange={(needs) => onChange({ ...draft, needs })}
+          // A Need keeps the spelling of the Thing, so one tap changes no other Need in the file.
+          onChange={(needs) =>
+            onChange({ ...draft, needs: needs.map((name) => draft.needs.find((need) => same(need, name)) ?? name) })
+          }
         />
       )}
       <div className="field">
@@ -660,11 +702,13 @@ function Completions({
 function RejectDialog({
   details,
   busy,
+  problem,
   onClose,
   run,
 }: {
   readonly details: ThingDetails;
   readonly busy: string | null;
+  readonly problem: Problem;
   readonly onClose: () => void;
   readonly run: (name: string, change: ThingChangeBody) => Promise<boolean>;
 }): ReactElement {
@@ -687,14 +731,15 @@ function RejectDialog({
       closeDisabled={busy !== null}
     >
       <h2>Why not now?</h2>
-      <p className="field-hint">Eva rejects the Thing for now. When it is the active Thing, she picks another one.</p>
-      <div className="thing-reasons" role="radiogroup" aria-label="Reason">
+      <p className="field-hint">
+        Eva rejects the Thing for now, and it comes back later. When it is the active Thing, it stops being active.
+      </p>
+      <div className="thing-reasons" role="group" aria-label="Reason">
         {rejectionReasons.map((each) => (
           <div key={each.value} className="thing-reason">
             <button
               type="button"
-              role="radio"
-              aria-checked={reason === each.value}
+              aria-expanded={reason === each.value}
               className="thing-reason-head"
               onClick={() => {
                 setReason(each.value);
@@ -732,7 +777,12 @@ function RejectDialog({
           </div>
         ))}
       </div>
-      {reason !== "status" && (
+      {problem !== null && (
+        <div role="alert" className="callout danger">
+          {problem.text}
+        </div>
+      )}
+      {reason !== null && reason !== "status" && (
         <div className="button-row">
           <ActionButton
             name="reject"
@@ -745,6 +795,7 @@ function RejectDialog({
           </ActionButton>
         </div>
       )}
+      {busy !== null && <ProgressBar label="Eva changes the Thing." />}
     </Dialog>
   );
 }

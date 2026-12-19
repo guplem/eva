@@ -101,7 +101,7 @@ test("a rejection with an unmet Need adds the Need, and the Thing says that it w
 
   await page.getByRole("button", { name: "Reject" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: /There is an unmet Need/ }).click();
+  await dialog.getByRole("button", { name: /There is an unmet Need/ }).click();
   const need = `No rain ${testInfo.project.name}`;
   await dialog.getByLabel("A new Need").fill(need);
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -111,4 +111,24 @@ test("a rejection with an unmet Need adds the Need, and the Thing says that it w
   const text = await rawText(page);
   expect(text).toContain("lastRejection");
   expect(text).toContain(need);
+});
+
+test("an unsaved form stops an action, and Raw asks first", async ({ page }, testInfo) => {
+  const name = `Wash the car ${testInfo.project.name}`;
+  await page.goto(`/${project}`);
+  const things = page.getByRole("region", { name: "Things" });
+  await things.getByLabel("Name of the new Thing").fill(name);
+  await things.getByRole("button", { name: "Add" }).click();
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  await form.getByLabel("Description").fill("With soap");
+
+  await page.getByRole("button", { name: "Complete" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Save or cancel your changes first." })).toBeVisible();
+  await expect(form.getByLabel("Description")).toHaveValue("With soap");
+
+  await page.getByRole("group", { name: "File view" }).getByRole("button", { name: "Raw" }).click();
+  const question = page.getByRole("dialog");
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: /^Discard/ }).click();
+  await expect(page.locator(".files-text").first()).not.toContainText("With soap");
 });

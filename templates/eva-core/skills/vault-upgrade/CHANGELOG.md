@@ -636,7 +636,7 @@ The root `AGENTS.md` says "To create a secret file, add `.eva-secret` to the end
 ### What changes, and why
 
 1. **The root `AGENTS.md` above _Personal rules_ becomes the exact text of `template/`.** Fill each placeholder with the vault's own value. It has a new section _Things to do_: Eva's standard for every thing to do. The rows of the task app and the reminder app leave _Outside the vault_. Why: which tools Eva uses and where each thing goes are the same for every person, and update with Eva.
-2. **_Personal rules_ keeps its text byte for byte.** Skip each addition of an older pending entry for the rows "The task app", "The reminder app" and "What chooses the next thing to do" (v18). A rule of the person that contradicts the standard still wins. Only the `things-migration` skill proposes to remove such a rule, and only with the person's yes.
+2. **_Personal rules_ keeps its text byte for byte.** Skip v18 and v19 whole when they are pending: their questions, their rows, their edits and the tasks and reminders that they create. This entry replaces them. A rule of the person that contradicts the standard still wins. Only the `things-migration` skill proposes to remove such a rule, and only with the person's yes.
 3. **`Life/Things/AGENTS.md` is new.** Write it with the exact text of `template/`. It holds the Things that belong to no case and no project.
 4. **The rules of three folders follow the standard.** Replace these parts with the exact text of `template/`, and leave the rest of each file as it is:
    - `Life/Cases/AGENTS.md`: the example step with `task:`, the key `task` (now `thing`), the line about `deadline` ("It gets a Thing"), the rule "**When the task app chooses what to do,**" with its list, and the rule "**A due day gets a dated reminder:**".
@@ -644,8 +644,11 @@ The root `AGENTS.md` says "To create a secret file, add `.eva-secret` to the end
    - `Life/Inventory/AGENTS.md`: the line "A single payment reminder → the reminder app."
 5. **Offer the move of the old tasks.** Offer the `things-migration` skill when one of these holds: the folder `.eva/skills/things` exists, the person uses Google Tasks, or _Personal rules_ names a task app or a reminder app that is not "not set". It copies the Things of the outside app, moves the open Google Tasks after it asks, and proposes to remove the personal rules that the standard replaces. Run it only after the person says yes, and after the other items of this entry.
 6. **Each open case gets its Things,** after item 5:
-   - A step with `task` gets `thing` in its place. The migration keeps the id of each Thing, so the value is the part of `task` after its last `/`, when a Thing in the vault has that id.
-   - Each other step without `done-on` and without `waiting-for` gets a Thing in the case folder, as the Cases rules say. So does the `deadline` of each open case.
+   - When the person said no to the migration, leave each step with `task` as it is. The migration links it later. A new Thing now would come twice.
+   - A step with `task` and without `waiting-for` gets `thing` in place of `task`. The migration keeps the id of each Thing, so the value is the part of `task` after its last `/`, when a Thing in the vault has that id.
+   - A step with `task` and `waiting-for` loses `task`.
+   - Each other step without `done-on` and without `waiting-for` gets a Thing in the case folder, as the Cases rules say. So does the `deadline` of each open case, and of each project that is not `closed`.
+   - The current step of each open case that has `waiting-for` gets a watch, as the Cases rules say. Its old reminder is gone, so without a watch nobody chases the answer.
    - Remove `task-app-list` from each project only when the migration moved that list, or the person says so.
 7. **Nothing else moves.** Each note stays as it is. The outside app and Google Tasks keep every task.
 
@@ -657,4 +660,4 @@ The root `AGENTS.md` has the section `## Things to do`, and `Life/Things/AGENTS.
 
 1. Each of the person's own lines in the root `AGENTS.md` outside _Personal rules_, as in step 6 of the skill. The default is "keep it in _Personal rules_".
 2. When item 5 applies: move the old tasks into Things now? The default is "yes". The migration asks its own questions later.
-3. Each step with `task` whose Thing is not in the vault: create a new Thing for it? The default is "yes".
+3. After the migration, each step with `task` whose Thing is not in the vault: create a new Thing for it? The default is "yes".

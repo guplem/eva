@@ -205,6 +205,11 @@ describe("the CHANGELOG", () => {
     expect(entry).toContain("Run it only after the person says yes");
     // The migration keeps each id, so a case step finds its Thing by the old reference.
     expect(entry).toContain("the part of `task` after its last `/`");
+    // v18 and v19 would create tasks in the outside apps, and a declined migration must not leave twins.
+    expect(entry).toContain("Skip v18 and v19 whole when they are pending");
+    expect(entry).toContain("When the person said no to the migration, leave each step with `task` as it is.");
+    // D16: the old reminder of a waiting step is gone, so its chase moves to a watch.
+    expect(entry).toContain("has `waiting-for` gets a watch");
     // A reworded line would make the upgrade miss a vault that already has v22.
     const files = vaultTemplateFiles({ name: "Sam", notesLanguage: "English", topics: [] });
     expect(entry).toContain("`## Things to do`");

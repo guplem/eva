@@ -36,7 +36,7 @@ eva things --eva add --name "Morning" --description "Summarize my calendar for t
   - `haiku` (Fast): text work with no reasoning.
   - `opus` (Smart): a complex problem.
   - Without `--model`, the chat uses the model from the settings.
-- **`--enabled false`**: turns the Thing off. It keeps its fields and never runs. `--enabled true` turns it on.
+- **`--enabled false`**: turns the Thing off. It keeps its fields and never runs. `--enabled true` turns it on. A Thing that you add with `eva things --eva add` is on at once. A Thing that the person adds in the web app is off until they turn it on.
 - **`--clear model,text,file`** (on `edit`) removes those fields.
 
 **Prefer `--text` or `--file` for fixed content.** They cost nothing. A prompt costs a full model turn with no cache on every run. Use a prompt only when the content must change each time, such as a calendar summary or the news.
@@ -45,13 +45,13 @@ eva things --eva add --name "Morning" --description "Summarize my calendar for t
 
 Times are in the time zone that the `[Local time: ...]` line at the start of each message names. The engine counts a window only strictly between its start and its end, so start each window one minute before the time. Use these recipes:
 
-| The person wants                    | Options                                                                                                                                                                                   |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every day, or some days, at `HH:MM` | `--repetitions 1 --repetitions-unit any-time --wait 22 --wait-unit hour --schedule "<days> <HH:MM minus 1 minute>-<HH:MM plus 60 minutes>"`. Days: `daily`, `weekdays`, `mon`, `mon,wed`. |
-| Every N hours                       | `--wait <N x 60 - 5> --wait-unit minute --repetitions 1 --repetitions-unit any-time`, and `--start` for the first run.                                                                    |
-| Every N days or weeks at `HH:MM`    | The same as the first row, with `--wait <N x 24 - 2> --wait-unit hour`, and a window only on the day (for weeks, the weekday of the first run). Add `--start` for the first run.          |
-| Once                                | `--repetitions 1 --repetitions-unit total --start <date and time>`. Pick a time later than the `[Local time: ...]` line.                                                                  |
-| Until a last day                    | `--finish <the day after the last day>`. The last day still runs.                                                                                                                         |
+| The person wants                    | Options                                                                                                                                                                                                                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every day, or some days, at `HH:MM` | `--repetitions 1 --repetitions-unit any-time --wait 22 --wait-unit hour --schedule "<days> <HH:MM minus 1 minute>-<HH:MM plus 60 minutes>"`. Days: `daily`, `weekdays`, `mon`, `mon,wed`.                                                           |
+| Every N hours                       | `--wait <N x 60 - 5> --wait-unit minute --repetitions 1 --repetitions-unit any-time`, and `--start` for the first run.                                                                                                                              |
+| Every N days or weeks at `HH:MM`    | The same as the first row, with `--wait <N x 24 - 2> --wait-unit hour` for N days, or `--wait <N x 168 - 2> --wait-unit hour` for N weeks, and a window only on the day (for weeks, the weekday of the first run). Add `--start` for the first run. |
+| Once                                | `--repetitions 1 --repetitions-unit total --start <date and time>`. Pick a time later than the `[Local time: ...]` line.                                                                                                                            |
+| Until a last day                    | `--finish <the day after the last day>`. The last day still runs.                                                                                                                                                                                   |
 
 - A window that crosses midnight is two windows: the end of one day and the start of the next.
 - The wait is a little shorter than the period, so a run that comes late never shifts the next one. The window holds the time of day.

@@ -380,7 +380,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 ![Computer](screenshots/eva-work-thing-computer-light.webp) ![Phone](screenshots/eva-work-thing-phone-light.webp)
 
 - The page has the layout of a Life page: the title, then one column (`client/EvaWorkView.tsx`).
-- The list is the card of the Things of a project (`client/ThingList.tsx`), with "Show completed" and a field to add a Thing.
+- The list is the card of the Things of a project (`client/ThingList.tsx`), with "Show completed" and a field to add a Thing. A new Thing of Eva starts off.
 - A Thing that is off shows an "Off" pill in place of its state.
 - A Thing opens on its own page, with a back button to the list. The Thing view sits in a card.
 - A Thing of Eva adds a switch beside its state pill, with "On" or "Off" in words. The switch acts at once.

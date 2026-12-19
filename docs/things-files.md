@@ -107,7 +107,7 @@ file: Projects/2025-03-02-1015-example-app/checklist.md
 - A run sends the text, then the file, then runs the body as the prompt. A Thing with no body only sends.
 - Eva adds a completion when a run starts, with the time of the start. So a run that stops halfway, such as in a restart of Eva, does not run again. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
 - A run that fails loses its completion. It waits for the next round, and the person gets an alert.
-- A schedule of an older Eva became a Thing of Eva with the same id. The Thing keeps its time as these keys.
+- A schedule of an older Eva became a Thing of Eva with the same id. Its time rule became the keys `repetitions`, `wait`, `weeklySchedule`, `startDate` and `finishDate`, and its last run became a completion.
 
 ## The Needs: `Needs.md`
 

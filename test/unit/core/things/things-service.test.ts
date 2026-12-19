@@ -507,3 +507,59 @@ describe("second review cases", () => {
     expect(code(() => things.create({ name: "Y", folder: "Life/Node_Modules" }))).toBe("thing_invalid");
   });
 });
+
+describe("outside data and changes (#1414)", () => {
+  test("onChange gets each Thing that an operation changed", () => {
+    const changed: string[] = [];
+    const things = new ThingsService({
+      vaultPath: vault,
+      owner: "person",
+      clock: { now: () => now },
+      timeZone: () => zone,
+      newId: () => `id-${String(++ids)}`,
+      onChange: (entry) => changed.push(`${entry.thing.id ?? ""} ${entry.path}`),
+    });
+    things.create({ name: "Call the bank" });
+    things.edit("id-1", { name: "Call the bank today" });
+    things.complete("id-1");
+    expect(changed).toEqual([
+      "id-1 Life/Things/Call the bank.thing.md",
+      "id-1 Life/Things/Call the bank today.thing.md",
+      "id-1 Life/Things/Call the bank today.thing.md",
+    ]);
+  });
+
+  test("a key of outside data is written with no new update date and read back", () => {
+    put("Life/Things/Pay.thing.md", "---\nimportance: critical\n---\n");
+    const changed: string[] = [];
+    const things = new ThingsService({
+      vaultPath: vault,
+      owner: "person",
+      clock: { now: () => now },
+      timeZone: () => zone,
+      newId: () => `id-${String(++ids)}`,
+      onChange: (entry) => changed.push(entry.path),
+    });
+    const entry = things.setHeaderData("Life/Things/Pay.thing.md", "calendar", { eventId: "e1", etag: '"1"' });
+    expect(entry.thing.id).toBe("id-1");
+    expect(read(entry.path)).toContain("calendar:\n  eventId: e1\n");
+    expect(read(entry.path)).not.toContain("updateDate");
+    expect(things.headerData("id-1", "calendar")).toEqual({ eventId: "e1", etag: '"1"' });
+    things.setHeaderData("id-1", "calendar", null);
+    expect(things.headerData("id-1", "calendar")).toBeUndefined();
+    expect(changed).toEqual([]);
+  });
+
+  test("a key of the engine is refused as outside data", () => {
+    const things = service();
+    things.create({ name: "Pay" });
+    expect(code(() => things.setHeaderData("id-1", "startDate", "2026-12-20"))).toBe("thing_invalid");
+  });
+
+  test("withStoredId writes a real id into a file that has none", () => {
+    put("Life/Things/Pay.thing.md", "");
+    const things = service();
+    expect(things.withStoredId("Life/Things/Pay.thing.md").thing.id).toBe("id-1");
+    expect(read("Life/Things/Pay.thing.md")).toContain("id: id-1\n");
+  });
+});

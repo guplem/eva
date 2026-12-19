@@ -28,6 +28,8 @@ export interface FakeGoogle {
   calendarWriteStatus: { readonly status: number; readonly reason: string; readonly message?: string } | null;
   /** A write whose connection drops before the answer, as a lost network does. */
   calendarWriteDropped: boolean;
+  /** The body of each calendar that Eva created. Its events start in `calendarEvents`. */
+  readonly createdCalendars: Record<string, unknown>[];
   /** The task lists, in Google's format. */
   taskLists: unknown[];
   /** The tasks of each task list, by its id, in Google's format. One page holds at most `taskPageSize`. */
@@ -82,6 +84,7 @@ export function fakeGoogle(): FakeGoogle {
     deletedEvents: new Set(),
     calendarWriteStatus: null,
     calendarWriteDropped: false,
+    createdCalendars: [],
     taskLists: [],
     tasks: new Map(),
     taskPageSize: 100,
@@ -142,8 +145,27 @@ export function fakeGoogle(): FakeGoogle {
         const id = `folder-${String(fake.driveFolders.length)}`;
         return Response.json({ id, webViewLink: `https://drive.google.com/drive/folders/${id}` });
       }
+      if (request.method === "POST" && url.pathname === "/calendar/v3/calendars") {
+        const created = (await request.json()) as Record<string, unknown>;
+        fake.createdCalendars.push(created);
+        const id = `eva-calendar-${String(fake.createdCalendars.length)}`;
+        fake.calendarEvents.set(id, []);
+        return Response.json({ ...created, id });
+      }
+      // A calendar exists while `calendarEvents` holds it.
+      const calendar = /^\/calendar\/v3\/calendars\/([^/]+)$/.exec(url.pathname);
+      if (calendar !== null)
+        return fake.calendarEvents.has(decodeURIComponent(calendar[1] ?? ""))
+          ? Response.json({ id: decodeURIComponent(calendar[1] ?? "") })
+          : Response.json({ error: { code: 404 } }, { status: 404 });
       const eventWrite = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(url.pathname);
       if (eventWrite !== null && request.method !== "GET") return writeEvent(fake, request, url, eventWrite);
+      if (eventWrite?.[2] !== undefined) {
+        const found = (fake.calendarEvents.get(decodeURIComponent(eventWrite[1] ?? "")) ?? []).find(
+          (event) => (event as { id?: unknown }).id === decodeURIComponent(eventWrite[2] ?? ""),
+        );
+        return found === undefined ? Response.json({ error: { code: 404 } }, { status: 404 }) : Response.json(found);
+      }
       if (url.pathname === "/calendar/v3/users/me/calendarList") return Response.json({ items: fake.calendarList });
       const events = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(url.pathname);
       if (events !== null)
@@ -196,6 +218,7 @@ async function writeEvent(
     const created = {
       ...body,
       id: `created-${number}`,
+      etag: `"${number}"`,
       status: "confirmed",
       htmlLink: `https://www.google.com/calendar/event?eid=created-${number}`,
     };
@@ -210,7 +233,7 @@ async function writeEvent(
     return new Response(null, { status: 204 });
   }
   if (request.method !== "PATCH") return Response.json({ error: { code: 405 } }, { status: 405 });
-  const patched = patch(events[index] ?? {}, body ?? {});
+  const patched = { ...patch(events[index] ?? {}, body ?? {}), etag: `"${number}"` };
   events[index] = patched;
   return Response.json(patched);
 }

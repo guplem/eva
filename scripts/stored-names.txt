@@ -486,6 +486,67 @@ typed cli setup
 typed cli status
 typed cli supervise
 typed cli sync
+typed cli things
+typed cli things --at
+typed cli things --avoid
+typed cli things --avoid-folder
+typed cli things --avoidance
+typed cli things --clear
+typed cli things --clear-unmet-needs
+typed cli things --depends-on
+typed cli things --depends-on-fully
+typed cli things --description
+typed cli things --duration-max
+typed cli things --duration-min
+typed cli things --finish
+typed cli things --folder
+typed cli things --importance
+typed cli things --json
+typed cli things --met-need
+typed cli things --minimum-importance
+typed cli things --name
+typed cli things --need
+typed cli things --no-short-first
+typed cli things --not-finished
+typed cli things --prefer-folder
+typed cli things --remove-dependency
+typed cli things --remove-need
+typed cli things --repetitions
+typed cli things --repetitions-unit
+typed cli things --schedule
+typed cli things --session-start
+typed cli things --set
+typed cli things --short-first
+typed cli things --start
+typed cli things --state
+typed cli things --time
+typed cli things --to
+typed cli things --unmet-need
+typed cli things --wait
+typed cli things --wait-unit
+typed cli things active
+typed cli things add
+typed cli things complete
+typed cli things delete
+typed cli things due-soon
+typed cli things edit
+typed cli things list
+typed cli things move
+typed cli things needs
+typed cli things needs add
+typed cli things needs edit
+typed cli things needs remove
+typed cli things next
+typed cli things reject
+typed cli things restore
+typed cli things session
+typed cli things session change
+typed cli things session end
+typed cli things session start
+typed cli things show
+typed cli things snapshot
+typed cli things sorted
+typed cli things uncomplete
 typed cli update
 typed cli vault-places create
 typed cli vault-upgrade drop

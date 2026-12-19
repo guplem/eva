@@ -1,0 +1,211 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createHomeFolders,
+  homePaths,
+  instanceHome,
+  saveConfig,
+  type HomePaths,
+} from "../../../../src/core/settings/home.ts";
+import { loadSettings } from "../../../../src/core/settings/settings.ts";
+import { runCli, type CliWiring } from "../../../../src/frontends/cli/commands.ts";
+import { exitCodes } from "../../../../src/shared/exit-codes.ts";
+import { fakeHost, type FakeHost } from "../../../support/fake-host.ts";
+
+let root: string;
+let vault: string;
+let paths: HomePaths;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "eva-things-command-"));
+  vault = join(root, "vault");
+  mkdirSync(vault);
+  paths = homePaths(instanceHome(root, "test"));
+  createHomeFolders(paths);
+  writeFileSync(paths.config, "{}\n");
+  saveConfig(paths, { ...loadSettings(paths).config, vaultPath: vault, timeZone: "UTC" });
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+const noWiring: CliWiring = {
+  serve: () => Promise.reject(new Error("serve is not part of this test")),
+  startLongProcess: () => {
+    throw new Error("not part of this test");
+  },
+  startLineProcess: () => {
+    throw new Error("not part of this test");
+  },
+  shellSandbox: () => Promise.reject(new Error("not part of this test")),
+};
+
+interface Result {
+  readonly code: number;
+  readonly output: string;
+  readonly errors: string;
+}
+
+async function things(...argv: string[]): Promise<Result> {
+  const host: FakeHost = fakeHost();
+  const inRoot = { ...host, environment: { ...host.environment, XDG_CONFIG_HOME: root, APPDATA: root } };
+  const code = await runCli(["--instance", "test", "things", ...argv], inRoot, noWiring);
+  return { code, output: host.output.join(""), errors: host.errors.join("") };
+}
+
+async function json(...argv: string[]): Promise<Record<string, unknown>> {
+  const result = await things(...argv, "--json");
+  expect(result.errors).toBe("");
+  return JSON.parse(result.output) as Record<string, unknown>;
+}
+
+const read = (path: string): string => readFileSync(join(vault, path), "utf-8");
+
+/** The day [days] from today, in UTC, the zone of this test. */
+function dayFromToday(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+interface ThingJson {
+  readonly id: string;
+  readonly path: string;
+  readonly name: string;
+  readonly needs: readonly string[];
+  readonly completion: string;
+  readonly deleted: boolean;
+  readonly active: boolean;
+}
+
+const thingOf = (body: Record<string, unknown>): ThingJson => body["thing"] as ThingJson;
+
+describe("eva things (#1411)", () => {
+  test("creates a Thing in a project, sets its fields, completes, rejects and deletes it", async () => {
+    const project = "Projects/2026-01-01-0000-example-app";
+    mkdirSync(join(vault, project), { recursive: true });
+    const created = thingOf(
+      await json(
+        "add",
+        "--name",
+        "Write the plan",
+        "--folder",
+        project,
+        "--importance",
+        "critical",
+        "--duration-min",
+        "15m",
+        "--duration-max",
+        "1h",
+        "--finish",
+        "2027-01-31",
+        "--repetitions",
+        "2",
+        "--repetitions-unit",
+        "week",
+        "--schedule",
+        "mon-fri 09:00-17:00",
+        "--description",
+        "The first draft.",
+      ),
+    );
+    expect(created.path).toBe(`${project}/Write the plan.thing.md`);
+    const text = read(created.path);
+    for (const part of [
+      "importance: critical",
+      "durationMin: 15m",
+      "durationMax: 1h",
+      "repetitionsUnit: week",
+      "finishDate: 2027-01-31",
+    ])
+      expect(text).toContain(part);
+    expect(text).toContain("The first draft.");
+
+    const edited = thingOf(await json("edit", created.id, "--name", "Write the final plan", "--clear", "finish"));
+    expect(edited.path).toBe(`${project}/Write the final plan.thing.md`);
+    expect(read(edited.path)).not.toContain("finishDate");
+
+    expect(thingOf(await json("complete", created.id)).completion).not.toBe("notStarted");
+    expect(read(edited.path)).toContain("completionDates:");
+
+    await json("reject", created.id);
+    expect(read(edited.path)).toContain("lastRejection:");
+
+    expect(thingOf(await json("delete", created.id)).deleted).toBe(true);
+    expect(read(edited.path)).toContain("deletionDate:");
+    expect(thingOf(await json("restore", created.id)).deleted).toBe(false);
+  });
+
+  test("a rejection because it rains adds that Need to the Thing, and to the list as not met", async () => {
+    const created = thingOf(await json("add", "--name", "Walk the dog"));
+    const rejected = thingOf(await json("reject", created.id, "--need", "No rain"));
+    expect(rejected.needs).toEqual(["No rain"]);
+    expect(read("Life/Things/Needs.md")).toContain("No rain");
+    const session = (await json("session")) as { session: { unmetNeeds: string[] } };
+    expect(session.session.unmetNeeds).toEqual(["No rain"]);
+  });
+
+  test("a session starts, picks one Thing, and ends", async () => {
+    await json("add", "--name", "Only one", "--duration-max", "10m");
+    const picked = (await json("session", "start", "1h")) as { thing: ThingJson | null; reason: string };
+    expect(picked.reason).toBe("picked");
+    expect(picked.thing?.name).toBe("Only one");
+    expect(picked.thing?.active).toBe(true);
+    expect(read("Life/Things/Session.md")).toContain("sessionDuration: 1h");
+    const ended = (await json("session", "end", "--not-finished")) as { active: unknown };
+    expect(ended.active).toBeNull();
+  });
+
+  test("the session takes the Needs that the person does not meet", async () => {
+    await json("needs", "add", "At home", "I am at home.");
+    const changed = (await json(
+      "session",
+      "change",
+      "--unmet-need",
+      "at home",
+      "--minimum-importance",
+      "desirable",
+    )) as {
+      session: { unmetNeeds: string[]; minimumImportance: number };
+    };
+    expect(changed.session.unmetNeeds).toEqual(["At home"]);
+    expect(changed.session.minimumImportance).toBeCloseTo(1 / 3);
+    const met = (await json("session", "change", "--met-need", "At home")) as { session: { unmetNeeds: string[] } };
+    expect(met.session.unmetNeeds).toEqual([]);
+  });
+
+  test("due-soon shows a Thing with 8 days left and hides one with 7", async () => {
+    await json("add", "--name", "Eight", "--finish", dayFromToday(8));
+    await json("add", "--name", "Seven", "--finish", dayFromToday(7));
+    await json("add", "--name", "Starts tomorrow", "--start", dayFromToday(1), "--finish", dayFromToday(30));
+    const due = (await json("due-soon")) as { things: { daysLeft: number; thing: ThingJson }[] };
+    expect(due.things.map((item) => [item.thing.name, item.daysLeft])).toEqual([["Eight", 8]]);
+    expect((await things("due-soon")).output).toContain("8 days left  ");
+  });
+
+  test("list hides a finished Thing, and --state shows it", async () => {
+    const created = thingOf(await json("add", "--name", "Once"));
+    await json("complete", created.id);
+    expect(((await json("list")) as { things: unknown[] }).things).toEqual([]);
+    expect(((await json("list", "--state", "fully-finished")) as { things: unknown[] }).things).toHaveLength(1);
+  });
+
+  test("a missing Thing and a bad value give their code, and change nothing", async () => {
+    const missing = await things("show", "no-such-id", "--json");
+    expect(missing.code).toBe(exitCodes.crash);
+    expect(JSON.parse(missing.errors)).toEqual({
+      error: { code: "thing_not_found", message: 'No Thing has the id or the path "no-such-id".' },
+    });
+    const bad = await things("add", "--name", "Odd", "--duration-max", "10", "--json");
+    expect(bad.code).toBe(exitCodes.badConfig);
+    expect((JSON.parse(bad.errors) as { error: { code: string } }).error.code).toBe("usage");
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("prints its own help", async () => {
+    const help = await things("--help");
+    expect(help.code).toBe(exitCodes.clean);
+    expect(help.output).toContain("eva things <command>");
+  });
+});

@@ -1,0 +1,341 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { isEvaError } from "../../../../src/shared/errors.ts";
+import { NeedDefinition, ThingGroup } from "../../../../src/core/things/engine/models.ts";
+import { pickActiveThing } from "../../../../src/core/things/engine/prioritization.ts";
+import { thingToMap } from "../../../../src/core/things/engine/stored.ts";
+import { Dependency, Thing } from "../../../../src/core/things/engine/thing.ts";
+import { ThingSet } from "../../../../src/core/things/engine/thing-set.ts";
+import { ThingsUser } from "../../../../src/core/things/engine/user.ts";
+import { duration, ZonedDate } from "../../../../src/core/things/engine/zoned-date.ts";
+import { writeThingFields } from "../../../../src/core/things/thing-file.ts";
+import { fileNameOf, ThingsService } from "../../../../src/core/things/things-service.ts";
+
+const zone = "Europe/Madrid";
+let vault: string;
+let now: Date;
+let ids: number;
+
+beforeEach(() => {
+  vault = mkdtempSync(join(tmpdir(), "eva-things-service-"));
+  now = new Date("2026-12-20T09:00:00Z");
+  ids = 0;
+});
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true });
+});
+
+function service(owner: "person" | "eva" = "person"): ThingsService {
+  return new ThingsService({
+    vaultPath: vault,
+    owner,
+    clock: { now: () => now },
+    timeZone: () => zone,
+    newId: () => `id-${String(++ids)}`,
+  });
+}
+
+function put(path: string, text = ""): void {
+  mkdirSync(dirname(join(vault, path)), { recursive: true });
+  writeFileSync(join(vault, path), text);
+}
+
+const read = (path: string): string => readFileSync(join(vault, path), "utf-8");
+
+function code(action: () => unknown): string {
+  try {
+    action();
+    return "no error";
+  } catch (error) {
+    return isEvaError(error) ? error.code : (error as Error).message;
+  }
+}
+
+describe("a Thing through its life", () => {
+  test("each step is correct on disk", () => {
+    const things = service();
+    const created = things.create({ name: "Call the bank", fields: { description: "About the card." } });
+    expect(created.path).toBe("Life/Things/Call the bank.thing.md");
+    expect(read(created.path)).toContain("id: id-1\n");
+    expect(read(created.path)).toContain("About the card.\n");
+
+    now = new Date("2026-12-20T09:05:00Z");
+    const edited = things.edit("id-1", { name: "Call the bank today", importance: 1, needs: ["by phone"] });
+    expect(edited.path).toBe("Life/Things/Call the bank today.thing.md");
+    expect(existsSync(join(vault, created.path))).toBe(false);
+    expect(read(edited.path)).toContain("importance: critical\n");
+    expect(read(edited.path)).toContain("updateDate: 2026-12-20T10:05:00+01:00\n");
+    expect(things.needs()).toEqual([{ name: "by phone", sentence: "" }]);
+
+    const completed = things.complete("id-1");
+    expect(read(completed.path)).toContain("completionDates:\n  - 2026-12-20T10:05:00+01:00\n");
+    expect(things.list().things).toEqual([]);
+    expect(things.list({ includeFinished: true }).things.map(({ path }) => path)).toEqual([completed.path]);
+
+    things.removeCompletion("id-1", completed.thing.completionDates[0] ?? ZonedDate.of(zone, 2000));
+    expect(read(completed.path)).not.toContain("completionDates");
+
+    const rejected = things.reject("id-1", { needs: ["by phone", "Bank open"] });
+    expect(read(rejected.path)).toContain("lastRejection: 2026-12-20T10:05:00+01:00\n");
+    expect(things.needs().map(({ name }) => name)).toEqual(["by phone", "Bank open"]);
+    expect(things.session().session.unmetNeeds).toEqual(["Bank open"]);
+
+    const deleted = things.delete("id-1");
+    expect(read(deleted.path)).toContain("deletionDate: 2026-12-20T10:05:00+01:00\n");
+    expect(things.list().things).toEqual([]);
+    expect(things.list({ includeDeleted: true }).things).toHaveLength(1);
+
+    const restored = things.restore(deleted.path);
+    expect(read(restored.path)).not.toContain("deletionDate");
+    expect(things.list().things.map(({ thing }) => thing.id)).toEqual(["id-1"]);
+  });
+
+  test("a name that a file name cannot hold stays in the header, and a taken name gets a number", () => {
+    const things = service();
+    const first = things.create({ name: "Pay A/B" });
+    expect(first.path).toBe("Life/Things/Pay A-B.thing.md");
+    expect(read(first.path)).toContain("name: Pay A/B\n");
+    expect(first.thing.name).toBe("Pay A/B");
+    const second = things.create({ name: "Pay A-B" });
+    expect(second.path).toBe("Life/Things/Pay A-B (2).thing.md");
+    expect(second.thing.name).toBe("Pay A-B");
+    expect(fileNameOf(" con. ")).toBe("con");
+    expect(fileNameOf("???")).toBe("---");
+    expect(fileNameOf("..")).toBe("Thing");
+  });
+
+  test("a move changes the folder and the group, and a dependency on the Thing still holds", () => {
+    const things = service();
+    const soil = things.create({ name: "Buy soil" });
+    const plant = things.create({ name: "Plant" });
+    expect(plant.thing.dependencies).toEqual([]);
+    put("Projects/2026-01-01-0000-garden/AGENTS.md", "# Garden\n");
+    const moved = things.move("id-1", "Projects/2026-01-01-0000-garden");
+    expect(moved.path).toBe("Projects/2026-01-01-0000-garden/Buy soil.thing.md");
+    expect(moved.thing.groupId).toBe("Projects/2026-01-01-0000-garden");
+    put("Life/Things/Plant.thing.md", `---\nid: id-2\ndependencies:\n  - thingId: ${String(soil.thing.id)}\n---\n`);
+    expect(things.get("id-2").thing.dependencies[0]?.groupId).toBe("Projects/2026-01-01-0000-garden");
+    expect(things.move("id-1", "Projects/2026-01-01-0000-garden").path).toBe(moved.path);
+  });
+
+  test("an invalid Thing, a wrong folder and an unknown Thing are refused with their codes", () => {
+    const things = service();
+    expect(code(() => things.create({ name: " " }))).toBe("thing_invalid");
+    expect(code(() => things.create({ name: "x", folder: "../outside" }))).toBe("thing_invalid");
+    expect(code(() => things.create({ name: "x", folder: ".eva/Things" }))).toBe("thing_invalid");
+    expect(code(() => service("eva").create({ name: "x", folder: "Life/Things" }))).toBe("thing_invalid");
+    expect(code(() => things.get("nothing"))).toBe("thing_not_found");
+    put("Life/Things/Broken.thing.md", "---\nwaitUnit: fortnight\n---\n");
+    expect(code(() => things.get("Life/Things/Broken.thing.md"))).toBe("thing_not_found");
+  });
+
+  test("a circular dependency is refused", () => {
+    const things = service();
+    put("Life/Things/A.thing.md", "---\nid: a\ndependencies: [b]\n---\n");
+    put("Life/Things/B.thing.md", "---\nid: b\n---\n");
+    expect(
+      code(() => things.edit("b", { dependencies: [new Dependency("a", "Life/Things", "temporallyFinished", "b")] })),
+    ).toBe("thing_invalid");
+  });
+});
+
+describe("hand-written files", () => {
+  test("a file with no id gets one only when Eva changes it or refers to it", () => {
+    put("Life/Things/By hand.thing.md", "Some words.\n");
+    const things = service();
+    expect(things.get("Life/Things/By hand.thing.md").storedId).toBe(false);
+    expect(read("Life/Things/By hand.thing.md")).toBe("Some words.\n");
+    const stored = things.complete("Life/Things/By hand.thing.md");
+    expect(stored.thing.id).toBe("id-1");
+    expect(read(stored.path)).toBe(
+      "---\ncompletionDates:\n  - 2026-12-20T10:00:00+01:00\nupdateDate: 2026-12-20T10:00:00+01:00\nid: id-1\n---\nSome words.\n",
+    );
+  });
+
+  test("a copied file with the same id gets its own id on its next write", () => {
+    put("Life/Things/Task.thing.md", "---\nid: same\n---\n");
+    put("Life/Things/Task (2).thing.md", "---\nid: same\n---\n");
+    const things = service();
+    const copy = things.edit("Life/Things/Task (2).thing.md", { importance: 0 });
+    expect(copy.thing.id).toBe("id-1");
+    expect(read(copy.path)).toContain("id: id-1\n");
+    expect(things.get("same").path).toBe("Life/Things/Task.thing.md");
+  });
+});
+
+describe("the session", () => {
+  test("the Needs and the session survive a restart", () => {
+    const first = service();
+    first.saveNeed("At home", "I am at home.");
+    first.saveNeed("at HOME", "I am in my flat.");
+    first.saveNeed("No rain", "It does not rain.");
+    first.create({ name: "Water the plants", fields: { needs: ["at home"] } });
+    first.setUnmetNeeds(["no rain"]);
+    first.setSessionSettings({
+      avoidedGroups: ["Projects/2026-01-01-0000-work"],
+      groupAvoidanceType: "avoid",
+      minimumImportanceRequired: 0.25,
+      startSessionWithShortTask: false,
+    });
+    const pick = first.startSession(duration({ hours: 1 }));
+    expect(pick.active?.thing.name).toBe("Water the plants");
+
+    const second = service();
+    expect(second.needs()).toEqual([
+      { name: "At home", sentence: "I am in my flat." },
+      { name: "No rain", sentence: "It does not rain." },
+    ]);
+    const view = second.session();
+    expect(view.active?.thing.name).toBe("Water the plants");
+    expect(view.session).toMatchObject({
+      unmetNeeds: ["No rain"],
+      avoidedGroups: ["Projects/2026-01-01-0000-work"],
+      groupAvoidanceType: "avoid",
+      minimumImportanceRequired: 0.25,
+      startSessionWithShortTask: false,
+      sessionDuration: duration({ hours: 1 }),
+    });
+    expect(view.remaining).toBe(duration({ hours: 1 }));
+    expect(read("Life/Things/Needs.md")).toContain("- **At home**: I am in my flat.\n");
+    expect(read("Life/Things/Session.md")).toContain("sessionDuration: 1h\n");
+
+    second.removeNeed("no rain");
+    expect(second.session().session.unmetNeeds).toEqual([]);
+    expect(second.needs().map(({ name }) => name)).toEqual(["At home"]);
+
+    second.complete("id-1");
+    expect(second.session().active).toBeNull();
+    expect(second.endSession().remaining).toBe(0);
+    expect(second.pickActive()).toEqual({ active: null, reason: "noSessionTime", heldBack: 0 });
+  });
+
+  test("an unmet Need holds a Thing back, and the pick says so", () => {
+    const things = service();
+    things.create({ name: "Water the plants", fields: { needs: ["At home"] } });
+    things.setUnmetNeeds(["At home"]);
+    expect(things.startSession(duration({ hours: 1 }))).toEqual({ active: null, reason: "nothingToDo", heldBack: 1 });
+    things.setUnmetNeeds([]);
+    expect(things.pickActive().active?.thing.name).toBe("Water the plants");
+    expect(things.pickActive({ avoid: ["id-1"] }).reason).toBe("nothingToDo");
+  });
+
+  test("a broken session file reads its good fields and reports the others", () => {
+    put(
+      "Life/Things/Session.md",
+      "---\nsessionDuration: 15\nunmetNeeds: [Rain]\nstartSessionWithShortTask: maybe\n---\n",
+    );
+    const view = service().session();
+    expect(view.session.unmetNeeds).toEqual(["Rain"]);
+    expect(view.problems).toEqual([
+      "sessionDuration: 15 is not a duration such as 45m or 1h 30m",
+      "startSessionWithShortTask: must be true or false",
+    ]);
+    put("Life/Things/Session.md", "---\n- a\n---\n");
+    expect(service().session().problems).toEqual(["the header of the session is not valid YAML"]);
+  });
+
+  test("Eva's session, Needs and Things live in .eva/Things", () => {
+    const eva = service("eva");
+    eva.saveNeed("Online", "The network works.");
+    eva.create({ name: "Morning briefing" });
+    eva.startSession(duration({ minutes: 30 }));
+    expect(existsSync(join(vault, ".eva/Things/Morning briefing.thing.md"))).toBe(true);
+    expect(existsSync(join(vault, ".eva/Things/Needs.md"))).toBe(true);
+    expect(existsSync(join(vault, ".eva/Things/Session.md"))).toBe(true);
+    expect(service().list().things).toEqual([]);
+  });
+});
+
+describe("the pick of the active Thing", () => {
+  test("the files give the same pick as the engine on the same Things in memory", () => {
+    const date = ZonedDate.of(zone, 2026, 12, 21, 18, 30);
+    now = new Date(date.microsecondsSinceEpoch / 1000);
+    const group = "Life/Things";
+    const inMemory = [
+      new Thing({ id: "a", groupId: group, name: "Short", durationMax: duration({ minutes: 5 }), importance: 1 / 3 }),
+      new Thing({
+        id: "b",
+        groupId: group,
+        name: "Deadline",
+        importance: 2 / 3,
+        finishDate: ZonedDate.of(zone, 2026, 12, 22),
+        durationMin: duration({ minutes: 30 }),
+        durationMax: duration({ minutes: 45 }),
+      }),
+      new Thing({ id: "c", groupId: group, name: "Needs rain", importance: 1, needs: ["Rain"] }),
+      new Thing({
+        id: "d",
+        groupId: group,
+        name: "Weekly",
+        importance: 2 / 3,
+        repetitions: 1,
+        repetitionsUnit: "week",
+        completionDates: [ZonedDate.of(zone, 2026, 12, 15, 9)],
+      }),
+      new Thing({
+        id: "e",
+        groupId: group,
+        name: "Rejected",
+        importance: 1,
+        lastRejection: date.subtract(duration({ minutes: 10 })),
+      }),
+    ];
+    for (const thing of inMemory)
+      put(
+        `${group}/${String(thing.name)}.thing.md`,
+        writeThingFields(null, { ...thingToMap(thing), name: null }, zone),
+      );
+    const things = service();
+    things.saveNeed("Rain", "It rains.");
+    things.setUnmetNeeds(["rain"]);
+    things.setSessionSettings({ startSessionWithShortTask: true });
+
+    const picks: (string | null)[] = [];
+    for (const [length, first] of [
+      [duration({ hours: 2 }), false],
+      [duration({ hours: 2 }), true],
+      [duration({ minutes: 10 }), false],
+    ] as const) {
+      things.endSession();
+      things.setUnmetNeeds(["Rain"]);
+      const user = new ThingsUser({
+        sessionStart: date,
+        sessionDuration: length,
+        unmetNeeds: new Map([[group, ["Rain"]]]),
+      });
+      const expected = pickActiveThing({
+        user,
+        allThings: new ThingSet([...inMemory].sort((x, y) => (String(x.name) < String(y.name) ? -1 : 1))),
+        groups: [new ThingGroup(group, [new NeedDefinition("Rain", "Rain")])],
+        date,
+        availableTime: length,
+        preferShortDuration: first,
+      });
+      const picked = first ? things.startSession(length) : (things.startSession(length), things.pickActive());
+      picks.push(expected?.id ?? null);
+      expect(picked.active?.thing.id ?? null).toBe(expected?.id ?? null);
+    }
+    // Each case picks another Thing, so the check is not trivial.
+    expect(new Set(picks).size).toBeGreaterThan(1);
+  });
+});
+
+describe("the clean-up", () => {
+  test("a Thing deleted 30 days ago is erased with the dependencies on it, and a finished Thing stays", () => {
+    put("Life/Things/Old.thing.md", "---\nid: old\ndeletionDate: 2026-11-01T10:00:00+01:00\n---\n");
+    put("Life/Things/Recent.thing.md", "---\nid: recent\ndeletionDate: 2026-12-01T10:00:00+01:00\n---\n");
+    put("Life/Things/Done.thing.md", "---\nid: done\ncompletionDates: [2025-01-01]\n---\n");
+    put("Life/Things/Waits.thing.md", "---\nid: waits\ndependencies: [old, done]\n---\n");
+    put("Life/Things/Session.md", "---\nactiveThing: old\n---\n");
+    const things = service();
+    expect(things.cleanUp()).toEqual(["Life/Things/Old.thing.md"]);
+    expect(existsSync(join(vault, "Life/Things/Old.thing.md"))).toBe(false);
+    expect(existsSync(join(vault, "Life/Things/Done.thing.md"))).toBe(true);
+    expect(things.get("waits").thing.dependencies.map(({ thingId }) => thingId)).toEqual(["done"]);
+    expect(things.session().session.activeThing).toBeNull();
+    expect(things.cleanUp()).toEqual([]);
+  });
+});

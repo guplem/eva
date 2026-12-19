@@ -50,6 +50,8 @@ type Json = Record<string, unknown>;
 interface Output {
   readonly json: Json;
   readonly text: readonly string[];
+  /** Default: clean. An import with a Thing that failed exits with crash, so a script sees it. */
+  readonly exitCode?: number;
 }
 
 /** Runs one `eva things` command, and gives the exit code. */
@@ -69,7 +71,7 @@ export function runThings(host: CliHost, paths: HomePaths, command: ThingsComman
     const output = run(things, command);
     if (command.json) writeLine(host, JSON.stringify(output.json, null, 2));
     else writeLine(host, output.text.join("\n"));
-    return exitCodes.clean;
+    return output.exitCode ?? exitCodes.clean;
   } catch (error) {
     if (error instanceof UsageProblem)
       return fail(host, command, "usage", `${error.message}\n\n${thingsUsageText}`, exitCodes.badConfig);
@@ -244,6 +246,7 @@ function run(things: ThingsService, command: ThingsCommand): Output {
       });
       const verb = command.switches.has("dry-run") ? "Would create" : "Created";
       return {
+        ...(result.failed.length > 0 ? { exitCode: exitCodes.crash } : {}),
         json: { ...result },
         text: [
           ...result.groups.map(

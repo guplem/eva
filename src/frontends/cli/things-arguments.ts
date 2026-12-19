@@ -138,7 +138,7 @@ Fields of add and edit: --name, --description, --importance <negligible|desirabl
 --clear takes: description, start, finish, schedule, needs, dependencies (comma-separated).
 States of list: ready, blocked, not-started, ongoing, temporarily-finished, fully-finished, deleted, all.
 import copies the JSON of the outside things program: list --state all, settings and active.
-  import-check compares its next with the pick of Eva, for the same time. Both read files only.
+  import-check compares its next with the pick of Eva, for the same time. Neither runs the outside program: both read its JSON files.
 `;
 
 export interface ThingsUsageError {

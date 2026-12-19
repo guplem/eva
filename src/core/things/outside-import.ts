@@ -77,6 +77,9 @@ export function importOutsideThings(things: ThingsService, input: OutsideImportI
   const folderOf = groupFolders(outside, input.folders, things.ownFolder);
   // Read before any write, so a bad file changes nothing.
   const session = input.settings === undefined ? null : readSettings(input.settings, input.active, zone, folderOf);
+  // A folder that the scan skips, such as `.eva` or a clone, fails here: a dry run must not promise it.
+  for (const thing of outside) things.folderPath(folderOf(thing.groupId, thing.groupName));
+  for (const folder of session?.avoidedFolders ?? []) things.folderPath(folder);
   const known = new Set(
     things.list({ includeDeleted: true, includeFinished: true }).things.map(({ thing }) => thing.id),
   );
@@ -162,8 +165,10 @@ function text(value: unknown, what: string): string {
   return value;
 }
 
+/** A text, or null. The outside app stores "" for a field that the person emptied: that is no text either. */
 function optionalText(value: unknown, what: string): string | null {
-  return value === undefined || value === null ? null : text(value, what);
+  if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) return null;
+  return text(value, what);
 }
 
 function number(value: unknown, what: string): number {
@@ -231,7 +236,8 @@ function nameOf(name: string | null, description: string | null): string {
 
 function readThing(value: unknown, zone: string): OutsideThing {
   const fields = object(value, "a Thing");
-  const id = text(fields["id"], "id");
+  // A stored id has no spaces around it: the second run must find it.
+  const id = text(fields["id"], "id").trim();
   const description = optionalText(fields["description"], "description");
   const frequency = object(fields["frequency"] ?? {}, "frequency");
   const needs = list(fields["needs"], "needs")
@@ -241,7 +247,7 @@ function readThing(value: unknown, zone: string): OutsideThing {
     const dependency = object(item, "a dependency");
     const criteria = dependency["completionCriteria"] === "fullyFinished" ? "fullyFinished" : "temporallyFinished";
     // Eva finds the group of a dependency from its file.
-    return new Dependency(text(dependency["thingId"], "thingId"), "", criteria satisfies FinishedStatus, id);
+    return new Dependency(text(dependency["thingId"], "thingId").trim(), "", criteria satisfies FinishedStatus, id);
   });
   const changes: Record<string, unknown> = {
     description,
@@ -251,9 +257,11 @@ function readThing(value: unknown, zone: string): OutsideThing {
     startDate: date(fields["startDate"], "startDate", zone),
     finishDate: date(fields["finishDate"], "finishDate", zone),
     lastRejection: date(fields["lastRejection"], "lastRejection", zone),
-    completionDates: list(fields["completionDates"], "completionDates").map(
-      (item) => date(item, "completionDates", zone) ?? invalid("a completion date is empty"),
-    ),
+    completionDates: list(fields["completionDates"], "completionDates").map((item) => {
+      const done = date(item, "completionDates", zone);
+      if (done === null) throw invalid("a completion date is empty");
+      return done;
+    }),
     weeklySchedule: schedule(fields["weeklySchedule"]),
     needs,
     dependencies,
@@ -344,7 +352,7 @@ function readSettings(
   return {
     sessionStart: date(session["start"], "session.start", zone),
     sessionDuration: length === null || length === undefined ? null : minutes(length, "durationMinutes"),
-    activeThing: activeThing === null ? null : text(activeThing["id"], "thing.id"),
+    activeThing: activeThing === null ? null : text(activeThing["id"], "thing.id").trim(),
     activeSince: active === null ? null : date(active["activeSince"], "activeSince", zone),
     unmetNeeds: list(settings["unmetNeeds"], "unmetNeeds").flatMap((group) =>
       list(object(group, "a group of unmetNeeds")["needs"], "needs")

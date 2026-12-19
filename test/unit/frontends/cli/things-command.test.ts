@@ -436,4 +436,14 @@ describe("eva things import (#1416)", () => {
     const result = await things("import", file("odd.json", { groups: [] }), "--json");
     expect(JSON.parse(result.errors)).toMatchObject({ error: { code: "thing_invalid" } });
   });
+  test("an import with a Thing that failed exits with an error, and lists it", async () => {
+    const list = file("list.json", {
+      things: [outside("path:odd", "g1", "Home", "Odd id"), outside("ok", "g1", "Home", "Fine")],
+    });
+    const result = await things("import", list, "--json");
+    expect(result.code).toBe(exitCodes.crash);
+    const output = JSON.parse(result.output) as { created: unknown[]; failed: { id: string }[] };
+    expect(output.created).toHaveLength(1);
+    expect(output.failed.map(({ id }) => id)).toEqual(["path:odd"]);
+  });
 });

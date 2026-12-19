@@ -230,31 +230,6 @@ describe("importOutsideThings", () => {
 });
 
 describe("checkOutsideNext", () => {
-  test("the same pick, with the time of the outside program", () => {
-    run();
-    const check = checkOutsideNext(service(), {
-      thing: outsideThing({ id: "step1", name: "Ask for the quote" }),
-      reason: null,
-      availableMinutes: 30,
-    });
-    expect(check.availableMinutes).toBe(30);
-    expect(check.eva.id).not.toBeNull();
-    expect(check.same).toBe(check.eva.id === "step1");
-  });
-
-  test("a different pick is reported, and nothing is written", () => {
-    run();
-    const before = readdirSync(join(vault, "Life/Things")).sort();
-    const check = checkOutsideNext(service(), {
-      thing: outsideThing({ id: "noName", name: "Call Ana" }),
-      reason: null,
-      availableMinutes: 30,
-    });
-    expect(check.outside).toEqual({ id: "noName", name: "Call Ana", reason: null });
-    expect(check.same).toBe(check.eva.id === "noName");
-    expect(readdirSync(join(vault, "Life/Things")).sort()).toEqual(before);
-  });
-
   test("both pick nothing", () => {
     run();
     const check = checkOutsideNext(service(), { thing: null, reason: "noAvailableTime", availableMinutes: 0 });
@@ -264,5 +239,100 @@ describe("checkOutsideNext", () => {
       outside: { id: null, name: null, reason: "noAvailableTime" },
       eva: { id: null, name: null, reason: "noSessionTime" },
     });
+  });
+});
+
+describe("importOutsideThings, the edge cases", () => {
+  const error = (action: () => unknown): string => {
+    try {
+      action();
+      return "no error";
+    } catch (caught) {
+      return isEvaError(caught) ? caught.code : String(caught);
+    }
+  };
+
+  test("a folder that the scan skips fails before any write, also in a dry run", () => {
+    expect(error(() => run({ folders: { g2: ".eva/Work" }, dryRun: true }))).toBe("thing_invalid");
+    expect(error(() => run({ folders: { g2: ".eva/Work" } }))).toBe("thing_invalid");
+    expect(existsSync(join(vault, "Life"))).toBe(false);
+  });
+
+  test("an avoided group in a folder that the scan skips fails before any write", () => {
+    const settings = {
+      settings: {
+        avoidedGroups: [{ id: "g2", name: "Work" }],
+        groupAvoidance: "avoid",
+        minimumImportance: "negligible",
+      },
+    };
+    expect(error(() => run({ folders: { g2: "Projects/x/repos/clone-1/app" }, settings }))).toBe("thing_invalid");
+    expect(existsSync(join(vault, "Life"))).toBe(false);
+  });
+
+  test("an id with spaces around it is trimmed, so a second run skips it", () => {
+    const spaced = { things: [outsideThing({ id: " sp1 ", name: "Spaced" })] };
+    expect(importOutsideThings(service(), { list: spaced, folders: {} }).created.map(({ id }) => id)).toEqual(["sp1"]);
+    const second = importOutsideThings(service(), { list: spaced, folders: {} });
+    expect([second.created, second.failed, second.skipped.map(({ reason }) => reason)]).toEqual([[], [], ["exists"]]);
+  });
+
+  test("an emptied name or description is blank text, as the outside app stores it", () => {
+    const blank = {
+      things: [
+        outsideThing({ id: "b1", name: "", description: "Only a description" }),
+        outsideThing({ id: "b2", description: "" }),
+      ],
+    };
+    const result = importOutsideThings(service(), { list: blank, folders: {} });
+    expect(result.created.map(({ name }) => name)).toEqual(["Only a description", "A Thing"]);
+    const check = checkOutsideNext(service(), {
+      thing: outsideThing({ id: "b1", name: "" }),
+      reason: null,
+      availableMinutes: 30,
+    });
+    expect(check.outside.name).toBeNull();
+  });
+
+  test("an empty completion date is refused", () => {
+    expect(
+      error(() =>
+        importOutsideThings(service(), { list: { things: [outsideThing({ completionDates: [null] })] }, folders: {} }),
+      ),
+    ).toBe("thing_invalid");
+  });
+
+  test("an empty list creates nothing", () => {
+    expect(importOutsideThings(service(), { list: { things: [] }, folders: {} }).created).toEqual([]);
+  });
+});
+
+describe("checkOutsideNext, with one Thing that only can win", () => {
+  beforeEach(() => {
+    importOutsideThings(service(), { list: { things: [outsideThing({ id: "only", name: "Only" })] }, folders: {} });
+  });
+
+  test("the same Thing", () => {
+    const check = checkOutsideNext(service(), {
+      thing: outsideThing({ id: "only" }),
+      reason: null,
+      availableMinutes: 30,
+    });
+    expect(check.same).toBe(true);
+    expect(check.eva).toEqual({ id: "only", name: "Only", reason: null });
+  });
+
+  test("another Thing", () => {
+    const check = checkOutsideNext(service(), {
+      thing: outsideThing({ id: "other" }),
+      reason: null,
+      availableMinutes: 30,
+    });
+    expect(check.same).toBe(false);
+  });
+
+  test("nothing on one side only", () => {
+    const check = checkOutsideNext(service(), { thing: null, reason: "nothingAvailable", availableMinutes: 30 });
+    expect(check.same).toBe(false);
   });
 });

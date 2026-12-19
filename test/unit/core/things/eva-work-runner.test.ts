@@ -10,6 +10,7 @@ import {
   type EvaWorkRunnerOptions,
 } from "../../../../src/core/things/eva-work-runner.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
+import { standardPromptOf } from "../../../../src/core/things/standard-prompts.ts";
 
 let vault: string;
 let now: Date;
@@ -146,6 +147,31 @@ describe("a round", () => {
     evaThing("Unknown", "id: unknown\nmodel: bigger");
     await runner().tick();
     expect(chats.map(({ model }) => model)).toEqual(["opus", undefined]);
+  });
+});
+
+describe("a standard prompt", () => {
+  test("the key standard runs the prompt that ships with Eva, and the body adds to it", async () => {
+    evaThing("Briefing", "id: morning\nimportance: critical\nstandard: morning-briefing", "");
+    evaThing("Own", "id: own\nstandard: morning-briefing", "Add the football results.");
+    await runner().tick();
+    const briefing = standardPromptOf("morning-briefing") ?? "";
+    expect(briefing).toStartWith("Morning briefing.");
+    expect(briefing).toContain("Run `eva things due-soon --json`.");
+    expect(briefing).toContain("Never read Google Tasks.");
+    expect(chats.map(({ prompt }) => prompt)).toEqual([
+      `${briefing}\n\n${scheduledRunNote}`,
+      `${briefing}\n\nThe person adds:\n\nAdd the football results.\n\n${scheduledRunNote}`,
+    ]);
+  });
+
+  test("an unknown standard prompt counts as none", async () => {
+    evaThing("Unknown", "id: unknown\nstandard: evening-news", "");
+    await runner().tick();
+    expect(chats).toEqual([]);
+    expect(reports).toEqual([
+      { thingId: "unknown", name: "Unknown", failure: "Its file has no prompt, no text and no file to send." },
+    ]);
   });
 });
 

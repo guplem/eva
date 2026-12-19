@@ -80,7 +80,7 @@ describe("the Things of Eva from a front end (#1417)", () => {
     const heard: ThingsChangedEvent[] = [];
     instance.onThingsChanged((event) => heard.push(event));
     expect(instance.thingList(".eva/Things", false, "eva").things.map((thing) => thing.evaWork)).toEqual([
-      { model: "haiku", enabled: true, text: null, file: null },
+      { model: "haiku", enabled: true, text: null, file: null, standard: null },
     ]);
     const changed = await instance.changeThing({
       owner: "eva",
@@ -93,6 +93,7 @@ describe("the Things of Eva from a front end (#1417)", () => {
       enabled: false,
       text: "The mail check is off.",
       file: null,
+      standard: null,
     });
     expect(instance.thingDetails("mail", "eva").thing.evaWork?.enabled).toBe(false);
     await waitFor(() => heard.length > 0);

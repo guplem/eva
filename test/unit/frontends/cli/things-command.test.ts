@@ -354,7 +354,13 @@ describe("eva things (#1411)", () => {
 
 describe("eva things --eva (#1417)", () => {
   interface EvaThingJson extends ThingJson {
-    readonly evaWork: { model: string | null; enabled: boolean; text: string | null; file: string | null } | null;
+    readonly evaWork: {
+      model: string | null;
+      enabled: boolean;
+      text: string | null;
+      file: string | null;
+      standard: string | null;
+    } | null;
   }
 
   test("adds, lists, edits and clears a Thing of Eva in .eva/Things, with the fields of Eva's work", async () => {
@@ -375,7 +381,13 @@ describe("eva things --eva (#1417)", () => {
       "false",
     )) as { thing: EvaThingJson };
     expect(added.thing.path).toBe(".eva/Things/Mail.thing.md");
-    expect(added.thing.evaWork).toEqual({ model: "haiku", enabled: false, text: "Hi.", file: "Notes/a.md" });
+    expect(added.thing.evaWork).toEqual({
+      model: "haiku",
+      enabled: false,
+      text: "Hi.",
+      file: "Notes/a.md",
+      standard: null,
+    });
     expect(read(".eva/Things/Mail.thing.md")).toContain("enabled: false");
 
     const listed = (await json("list", "--eva")) as { things: EvaThingJson[] };
@@ -386,7 +398,13 @@ describe("eva things --eva (#1417)", () => {
     const edited = (await json("edit", added.thing.id, "--eva", "--enabled", "true", "--clear", "model,text")) as {
       thing: EvaThingJson;
     };
-    expect(edited.thing.evaWork).toEqual({ model: null, enabled: true, text: null, file: "Notes/a.md" });
+    expect(edited.thing.evaWork).toEqual({
+      model: null,
+      enabled: true,
+      text: null,
+      file: "Notes/a.md",
+      standard: null,
+    });
     const shown = (await json("--eva", "show", ".eva/Things/Mail.thing.md")) as { thing: EvaThingJson };
     expect(shown.thing.evaWork?.file).toBe("Notes/a.md");
   });

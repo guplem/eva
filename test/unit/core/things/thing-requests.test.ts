@@ -403,7 +403,13 @@ describe("the Things of Eva (#1417)", () => {
     );
     expect(created.path).toBe(".eva/Things/Mail.thing.md");
     const details = thingDetails(things, created.path);
-    expect(details.thing.evaWork).toEqual({ model: "haiku", enabled: false, text: "Hello.", file: "Notes/plan.md" });
+    expect(details.thing.evaWork).toEqual({
+      model: "haiku",
+      enabled: false,
+      text: "Hello.",
+      file: "Notes/plan.md",
+      standard: null,
+    });
     expect(thingList(things, { folder: ".eva/Things", includeFinished: false }).things[0]?.evaWork).toEqual(
       details.thing.evaWork,
     );
@@ -417,10 +423,22 @@ describe("the Things of Eva (#1417)", () => {
       keep,
     );
     applyThingChange(things, { action: "edit", reference: path, form: { model: null, enabled: true } }, keep);
-    expect(thingDetails(things, path).thing.evaWork).toEqual({ model: null, enabled: true, text: "Hi.", file: null });
+    expect(thingDetails(things, path).thing.evaWork).toEqual({
+      model: null,
+      enabled: true,
+      text: "Hi.",
+      file: null,
+      standard: null,
+    });
     expect(readFileSync(join(vault, path), "utf8")).not.toContain("enabled");
     applyThingChange(things, { action: "edit", reference: path, form: { enabled: false, text: "" } }, keep);
-    expect(thingDetails(things, path).thing.evaWork).toEqual({ model: null, enabled: false, text: null, file: null });
+    expect(thingDetails(things, path).thing.evaWork).toEqual({
+      model: null,
+      enabled: false,
+      text: null,
+      file: null,
+      standard: null,
+    });
   });
 
   test("a change of a field of Eva's work changes the version", () => {

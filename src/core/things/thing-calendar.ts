@@ -5,7 +5,8 @@
  *
  * Plain code, no AI turn. Eva syncs one Thing at once when she changes it, and every Thing in a periodic pass, which
  * also covers a file edited by hand and an event edited in the calendar. A new `etag` with a new title or time means
- * that a person edited the event: Eva then asks whether to apply the change to the Thing or to restore the event.
+ * that a person edited the event: the pass applies the change to the Thing and tells the person (#1438). When Eva
+ * changed the Thing at the same time, the Thing wins. A deleted event is no clear decision, so Eva asks what to do.
  */
 import { join } from "node:path";
 import { EvaError, isEvaError } from "../../shared/errors.ts";
@@ -22,7 +23,7 @@ export const calendarKey = "calendar";
 export const calendarStateFile = ".eva/things-calendar.json";
 /** The name of the calendar that Eva creates. The person can rename it: Eva finds it by its ID. */
 export const calendarName = "Eva";
-/** The key of the question about an edited event. The id follows it. */
+/** The key of the question about a deleted event. The id follows it. */
 export const calendarQuestionPrefix = "thing_calendar:";
 
 const microsPerDay = 24 * 60 * 60 * 1_000_000;
@@ -75,7 +76,7 @@ export interface ThingCalendarPort {
 
 /** How the sync reaches the person. */
 export interface ThingCalendarAlerts {
-  /** Opens the question about an edited event, under `thing_calendar:<id>`. */
+  /** Opens the question about a deleted event, under `thing_calendar:<id>`. */
   ask(key: string, message: string): void;
   /** Closes the question, with no "resolved" line: the person answered, or nothing is left to ask. */
   close(key: string): void;
@@ -83,6 +84,8 @@ export interface ThingCalendarAlerts {
   failure(message: string | null): void;
   /** Eva cannot write events: she tells the person once how to turn on the calendar. */
   calendarOff(): void;
+  /** Tells the person once what Eva changed, with no question. */
+  notice(message: string): void;
 }
 
 export interface ThingCalendarOptions {
@@ -121,7 +124,11 @@ export function wantsEvent(thing: Thing, now: ZonedDate): boolean {
   return !thing.temporallyOrFullyFinished(at);
 }
 
-export type CalendarAnswer = "apply" | "restore";
+/**
+ * The answers to the question about a deleted event: create it again, complete the Thing, or clear its start and
+ * finish. "apply" takes the event into the Thing: an older front end can still send it.
+ */
+export type CalendarAnswer = "restore" | "complete" | "clear" | "apply";
 
 export class ThingCalendar {
   private readonly options: ThingCalendarOptions;
@@ -188,7 +195,7 @@ export class ThingCalendar {
     const access = await this.access();
     if (access !== "ready") return;
     try {
-      const calendarId = await this.calendar();
+      const { calendarId, created } = await this.calendar();
       const events = await this.options.port.events(calendarId);
       const byId = new Map(events.map((event) => [event.id, event]));
       const byThing = new Map(events.flatMap((event) => (event.thingId === null ? [] : [[event.thingId, event]])));
@@ -199,6 +206,8 @@ export class ThingCalendar {
         try {
           const id = await this.syncEntry(entry, calendarId, (eventId) => Promise.resolve(byId.get(eventId) ?? null), {
             adopt: entry.thing.id === null ? null : (byThing.get(entry.thing.id) ?? null),
+            // A new calendar has no event yet: the person deleted the calendar, not each event.
+            rebuild: created,
           });
           if (id !== null) linked.add(id);
         } catch (error) {
@@ -236,7 +245,8 @@ export class ThingCalendar {
         this.options.things.get(entry.path),
         state.calendarId,
         (eventId) => this.options.port.event(state.calendarId, eventId),
-        { adopt: null },
+        // Eva changed the Thing just now: it wins over an edit of the event since the last pass.
+        { adopt: null, thingWins: true },
       );
     } catch (error) {
       this.options.alerts.failure(failureMessage(error));
@@ -255,14 +265,17 @@ export class ThingCalendar {
     const link = this.currentLink(entry);
     const event =
       state === null || link === null ? null : await this.options.port.event(state.calendarId, link.eventId);
-    if (answer === "apply" && event !== null) {
-      const zone = this.options.timeZone();
-      const changes: ThingChanges = {
-        ...(event.title.trim() === "" ? {} : { name: event.title.trim() }),
-        startDate: momentToDate(event.start, zone),
-        finishDate: finishOf(event.end, zone),
-      };
-      const edited = await this.options.write(() => this.options.things.edit(thingId, changes));
+    const things = this.options.things;
+    const work =
+      answer === "complete"
+        ? () => things.complete(thingId, this.completionOf(entry))
+        : answer === "clear"
+          ? () => things.edit(thingId, { startDate: null, finishDate: null })
+          : answer === "apply" && event !== null
+            ? () => things.edit(thingId, this.changesOf(event))
+            : null;
+    if (work !== null) {
+      const edited = await this.options.write(work);
       if (edited === null)
         throw new EvaError("thing_busy", "Eva works in the vault now. Answer again when the chat ends.");
     }
@@ -285,13 +298,19 @@ export class ThingCalendar {
   /**
    * Makes the event of one Thing agree with it. Returns the ID of the event that the Thing links now, or null.
    * [find] reads an event by its ID. [adopt] is an event of Eva's calendar that names this Thing: a write of its
-   * link that had to wait. [link] replaces the link of the header, as for an answer.
+   * link that had to wait. [link] replaces the link of the header, as for an answer. [rebuild] creates a missing event
+   * again with no question. [thingWins] rewrites an edited event from the Thing instead of the reverse.
    */
   private async syncEntry(
     entry: ThingEntry,
     calendarId: string,
     find: (eventId: string) => Promise<CalendarEventCopy | null>,
-    choices: { readonly adopt: CalendarEventCopy | null; readonly link?: EventLink | null },
+    choices: {
+      readonly adopt: CalendarEventCopy | null;
+      readonly link?: EventLink | null;
+      readonly rebuild?: boolean;
+      readonly thingWins?: boolean;
+    },
   ): Promise<string | null> {
     const port = this.options.port;
     const now = this.zoned(this.options.now());
@@ -312,19 +331,70 @@ export class ThingCalendar {
     const thing = "done" in stored ? stored.done : stored;
     const data = this.eventData(thing);
     const event = link === null ? choices.adopt : await find(link.eventId);
-    // A person who edited the title or the time: Eva asks, and changes neither side until the answer.
-    if (link !== null && event !== null && event.etag !== link.etag && !matches(event, data, this.options.timeZone())) {
-      this.options.alerts.ask(key, questionOf(thing.thing.name ?? "", event.title));
-      return event.id;
+    // A deleted event is no clear decision: Eva asks, and changes neither side until the answer.
+    if (link !== null && event === null && choices.rebuild !== true) {
+      this.options.alerts.ask(key, questionOf(thing.thing.name ?? ""));
+      return null;
     }
+    const edited =
+      link !== null && event !== null && event.etag !== link.etag && !matches(event, data, this.options.timeZone());
+    // A person who moved or renamed the event decided already: the Thing takes the change (#1438).
+    if (edited && choices.thingWins !== true) return this.applyEvent(thing, event, calendarId, find);
     let written = event;
     if (written !== null && !matches(written, data, this.options.timeZone()))
       written = await port.changeEvent(calendarId, written.id, data);
-    // A missing event, also of a calendar that was deleted, is built again: the Thing is the truth.
+    // A missing event of a calendar that was deleted, or an answer "restore", builds the event again.
     written ??= await port.createEvent(calendarId, data);
     await this.storeLink(thing, fileLink, { eventId: written.id, etag: written.etag });
     this.options.alerts.close(key);
+    if (edited)
+      this.options.alerts.notice(
+        `Someone changed the event of "${thing.thing.name ?? ""}" in Google Calendar while Eva changed the Thing. Eva kept the Thing and restored the event.`,
+      );
     return written.id;
+  }
+
+  /** Writes the title and the time of an edited event into the Thing, then syncs the Thing again. */
+  private async applyEvent(
+    entry: ThingEntry,
+    event: CalendarEventCopy,
+    calendarId: string,
+    find: (eventId: string) => Promise<CalendarEventCopy | null>,
+  ): Promise<string | null> {
+    const edited = await this.options.write(() => this.options.things.edit(entry.path, this.changesOf(event)));
+    // The write waits for a turn: the next pass applies the change.
+    if (edited === null) return event.id;
+    const { thing } = edited.done;
+    const zone = this.options.timeZone();
+    const times = `${momentText(thing.startDate, zone)} to ${momentText(thing.finishDate, zone)}`;
+    const wide = wantsEvent(thing, this.zoned(this.options.now()))
+      ? ""
+      : " It has no calendar event now, because it lasts 24 hours or more, or it is over.";
+    this.options.alerts.notice(
+      `Eva changed the Thing "${thing.name ?? ""}" to match its event in Google Calendar: ${times}.${wide}`,
+    );
+    // The event and the Thing agree now: the sync only stores the etag, or deletes the event of a wide Thing.
+    return this.syncEntry(edited.done, calendarId, find, {
+      adopt: null,
+      link: { eventId: event.id, etag: event.etag },
+    });
+  }
+
+  /** The Thing's changes that make it match [event]. */
+  private changesOf(event: CalendarEventCopy): ThingChanges {
+    const zone = this.options.timeZone();
+    return {
+      ...(event.title.trim() === "" ? {} : { name: event.title.trim() }),
+      startDate: momentToDate(event.start, zone),
+      finishDate: finishOf(event.end, zone),
+    };
+  }
+
+  /** The moment of a completion that the engine counts: inside the window, so never before the start. */
+  private completionOf(entry: ThingEntry): ZonedDate {
+    const now = this.zoned(this.options.now());
+    const start = entry.thing.startDate;
+    return start !== null && now.isBefore(start) ? start : now;
   }
 
   /** Writes [link] into the Thing when the file holds another one. A write that must wait is kept in memory. */
@@ -364,12 +434,12 @@ export class ThingCalendar {
   }
 
   /** The ID of Eva's calendar. Eva creates it when it is missing, and finds it by its ID: the person can rename it. */
-  private async calendar(): Promise<string> {
+  private async calendar(): Promise<{ readonly calendarId: string; readonly created: boolean }> {
     const port = this.options.port;
     const state = this.stateOf();
     if (state !== null && (await port.calendarExists(state.calendarId))) {
       await this.saveState(state);
-      return state.calendarId;
+      return { calendarId: state.calendarId, created: false };
     }
     const created = {
       calendarId: await port.createCalendar(calendarName, this.options.timeZone()),
@@ -377,7 +447,7 @@ export class ThingCalendar {
     };
     this.known = created;
     await this.saveState(created);
-    return created.calendarId;
+    return { calendarId: created.calendarId, created: true };
   }
 
   /** The calendar of this Google account, from memory or from the vault file. Null when there is none. */
@@ -465,9 +535,13 @@ export function momentToDate(moment: EventMoment, zone: string): ZonedDate {
   return ZonedDate.of(zone, year ?? 1970, month ?? 1, day ?? 1);
 }
 
-function questionOf(thingName: string, eventTitle: string): string {
-  const title = eventTitle.trim() === "" ? thingName : eventTitle;
-  return `Someone changed the event "${title}" in Google Calendar. Apply the change to the Thing "${thingName}", or restore the event?`;
+function questionOf(thingName: string): string {
+  return `Someone deleted the event of the Thing "${thingName}" in Google Calendar. Create the event again, complete the Thing, or clear its start and finish?`;
+}
+
+/** A moment for the person: day and time in their zone. */
+function momentText(date: ZonedDate | null, zone: string): string {
+  return date === null ? "no time" : dateToFileText(date.inZone(zone)).slice(0, 16).replace("T", " ");
 }
 
 function failureMessage(error: unknown): string {

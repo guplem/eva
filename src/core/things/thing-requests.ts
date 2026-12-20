@@ -11,12 +11,12 @@ import { standardPromptOf } from "./standard-prompts.ts";
 import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
 import { Dependency, Thing } from "./engine/thing.ts";
 import type { Need } from "./needs-file.ts";
-import { duration } from "./engine/zoned-date.ts";
+import { duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { fileVersion } from "../projects/project-file.ts";
 import { thingToMap } from "./engine/stored.ts";
 import { parseScheduleWindows } from "./schedule-text.ts";
-import { parseFileDate, parseFileDuration, parseImportance } from "./thing-values.ts";
-import { viewThing, type ThingView } from "./thing-view.ts";
+import { dateToFileText, parseFileDate, parseFileDuration, parseImportance } from "./thing-values.ts";
+import { daysBetween, viewThing, type ThingCompletion, type ThingView } from "./thing-view.ts";
 import type { BrokenThingFile, ThingEntry } from "./thing-scan.ts";
 import type { ThingChanges, ThingsOverview, ThingsService } from "./things-service.ts";
 
@@ -457,4 +457,85 @@ function shownEvaWork(evaWork: EvaWorkFields | null, body: string | null): Shown
   const shipped = evaWork.standard === null ? null : standardPromptOf(evaWork.standard);
   if (shipped === null) return { ...evaWork, standard: null, standardEdited: false };
   return { ...evaWork, standardEdited: (body ?? "").replaceAll("\r\n", "\n").trim() !== shipped };
+}
+
+/** A Thing on the page of every Thing (#1440): its card, with what the search and the sorts read. */
+export interface SearchCard extends ThingCard {
+  /** Each completion state that the Thing fits now. The original tests each one alone, so two can fit at once. */
+  readonly completions: readonly ThingCompletion[];
+  /** The importance from 0 to 1, which the importance filters read. */
+  readonly importanceValue: number;
+  /** The last change, or null when the file has none. */
+  readonly updated: string | null;
+  /** The place of the Thing in the order of the prioritization of the original's search: 0 first. */
+  readonly order: number;
+  /** Calendar days from today to the finish day, below 0 when it has passed, or null with no finish. */
+  readonly daysLeft: number | null;
+  /** The name of its folder for a person, such as the name of its project. */
+  readonly place: string;
+}
+
+export interface ThingSearchAnswer {
+  readonly things: readonly SearchCard[];
+  readonly broken: readonly BrokenThingFile[];
+  /** Each folder that holds a Thing, the person's own folder first. */
+  readonly places: readonly { readonly folder: string; readonly label: string }[];
+  /** The folder of the Things with no project and no case, where the page adds a Thing. */
+  readonly ownFolder: string;
+  /** The person's Needs, and each Need that a Thing names. */
+  readonly needs: readonly string[];
+}
+
+/** Every Thing of the person, also a finished and a deleted one, for the page that searches them all (#1440). */
+export function thingSearchList(things: ThingsService): ThingSearchAnswer {
+  const overview = things.overview();
+  const { now, zone } = overview;
+  const order = new Map(
+    overview.entries
+      .toSorted((a, b) => a.thing.compareForSorting(b.thing, now))
+      .map((entry, index) => [entry.path, index]),
+  );
+  const cards = overview.entries.map((entry): SearchCard => {
+    const { thing } = entry;
+    return {
+      ...cardOf(overview, entry.path, evaWorkOf(things, entry.path)),
+      completions: completionsOf(thing, now),
+      importanceValue: thing.importance,
+      updated: thing.updateDate === null ? null : dateToFileText(thing.updateDate.inZone(zone)),
+      order: order.get(entry.path) ?? 0,
+      daysLeft: thing.finishDate === null ? null : daysBetween(now, thing.finishDate),
+      place: placeLabel(thing.groupId, things.ownFolder),
+    };
+  });
+  const folders = [...new Set(cards.map((card) => card.folder))].sort((a, b) =>
+    a === things.ownFolder ? -1 : b === things.ownFolder ? 1 : placeLabel(a, "").localeCompare(placeLabel(b, "")),
+  );
+  const needs = [...overview.needs.map((need) => need.name)];
+  for (const need of cards.flatMap((card) => card.needs))
+    if (!needs.some((known) => known.trim().toLowerCase() === need.trim().toLowerCase())) needs.push(need);
+  return {
+    things: cards,
+    broken: overview.broken,
+    places: folders.map((folder) => ({ folder, label: placeLabel(folder, things.ownFolder) })),
+    ownFolder: things.ownFolder,
+    needs,
+  };
+}
+
+function completionsOf(thing: Thing, now: ZonedDate): ThingCompletion[] {
+  const states: [ThingCompletion, boolean][] = [
+    ["notStarted", thing.notStarted(now)],
+    ["ongoing", thing.ongoing(now)],
+    ["temporarilyFinished", thing.temporallyFinished(now)],
+    ["fullyFinished", thing.fullyFinished(now)],
+  ];
+  return states.filter(([, fits]) => fits).map(([state]) => state);
+}
+
+/** The name of a folder for a person: a project without its date, and the person's own folder in words. */
+export function placeLabel(folder: string, ownFolder: string): string {
+  if (folder === ownFolder) return "No project or case";
+  const last = folder.split("/").at(-1) ?? folder;
+  // A project folder starts with its date and time, and a case folder with its date.
+  return last.replace(/^\d{4}-\d{2}-\d{2}-(?:\d{4}-)?/u, "") || last;
 }

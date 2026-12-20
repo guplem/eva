@@ -184,9 +184,11 @@ import {
   redactThingDetails,
   thingDetails,
   thingList,
+  thingSearchList,
   type ThingChange,
   type ThingDetails,
   type ThingListAnswer,
+  type ThingSearchAnswer,
 } from "./things/thing-requests.ts";
 import {
   applySessionChange,
@@ -2959,6 +2961,23 @@ export class Eva {
       things: answer.things.map((thing) => redactThingCard(thing, redact)),
       // A reason can quote a value of the file, such as a wrong date.
       broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
+    };
+  }
+
+  /** Every Thing of the person, also a finished and a deleted one, for the page that searches them all (#1440). */
+  thingSearch(): ThingSearchAnswer {
+    const answer = thingSearchList(this.things("person"));
+    const redact = (text: string): string => this.redactor.redact(text);
+    return {
+      things: answer.things.map((thing) => ({
+        ...thing,
+        ...redactThingCard(thing, redact),
+        place: redact(thing.place),
+      })),
+      broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
+      places: answer.places.map((place) => ({ ...place, label: redact(place.label) })),
+      ownFolder: answer.ownFolder,
+      needs: answer.needs.map(redact),
     };
   }
 

@@ -10,6 +10,8 @@ import {
   thingDetails,
   thingFormChanges,
   thingList,
+  placeLabel,
+  thingSearchList,
 } from "../../../../src/core/things/thing-requests.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 import { standardPromptOf } from "../../../../src/core/things/standard-prompts.ts";
@@ -522,5 +524,58 @@ describe("the fields of Eva's work on a Thing of the person (#1417)", () => {
       expect(
         invalid(() => applyThingChange(things, { action: "edit", reference: path, form }, (text) => text)),
       ).toContain("Eva's work");
+  });
+});
+
+describe("thingSearchList", () => {
+  test("lists every Thing of the person, also a finished, a deleted and a loose one, with its place", () => {
+    const things = service();
+    things.create({ name: "Loose" });
+    things.create({ name: "In project", folder: project });
+    things.complete(things.create({ name: "Once", folder: project }).path);
+    things.delete(things.create({ name: "Gone" }).path);
+    const answer = thingSearchList(things);
+    expect(answer.things.map((thing) => thing.name).sort()).toEqual(["Gone", "In project", "Loose", "Once"]);
+    expect(answer.places).toEqual([
+      { folder: "Life/Things", label: "No project or case" },
+      { folder: project, label: "example-app" },
+    ]);
+    const once = answer.things.find((thing) => thing.name === "Once");
+    expect(once?.completions).toContain("fullyFinished");
+    expect(once?.place).toBe("example-app");
+    expect(once?.updated).not.toBeNull();
+  });
+
+  test("gives the order of the prioritization, and the days left to the finish", () => {
+    const things = service();
+    things.create({ name: "Low", fields: { importance: 0 } });
+    things.create({
+      name: "High",
+      fields: {
+        importance: 1,
+        finishDate: ZonedDate.fromMicroseconds(Date.parse("2026-12-23T10:00:00Z") * 1000, zone),
+      },
+    });
+    const answer = thingSearchList(things);
+    const byOrder = answer.things.toSorted((a, b) => a.order - b.order).map((thing) => thing.name);
+    expect(byOrder).toEqual(["High", "Low"]);
+    expect(answer.things.find((thing) => thing.name === "High")?.daysLeft).toBe(3);
+    expect(answer.things.find((thing) => thing.name === "High")?.importanceValue).toBe(1);
+    expect(answer.things.find((thing) => thing.name === "Low")?.daysLeft).toBeNull();
+  });
+
+  test("lists the Needs of the list and the Needs that a Thing names", () => {
+    const things = service();
+    things.create({ name: "Walk", fields: { needs: ["No rain"] } });
+    expect(thingSearchList(things).needs).toEqual(["No rain"]);
+  });
+});
+
+describe("placeLabel", () => {
+  test("names a project and a case without their dates, and the person's own folder in words", () => {
+    expect(placeLabel("Projects/2026-01-01-1000-example-app", "Life/Things")).toBe("example-app");
+    expect(placeLabel("Life/Cases/2026-05-15-phone-repair", "Life/Things")).toBe("phone-repair");
+    expect(placeLabel("Life/Things", "Life/Things")).toBe("No project or case");
+    expect(placeLabel("Notes", "Life/Things")).toBe("Notes");
   });
 });

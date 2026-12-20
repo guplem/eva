@@ -207,3 +207,15 @@ describe("a change from eva things (#1426)", () => {
     expect((await call("/api/things/changed", { method: "POST", body: { paths: "all" } })).status).toBe(400);
   });
 });
+
+describe("GET /api/things/all (#1440)", () => {
+  test("lists every Thing of the person, also a loose and a deleted one, with its places", async () => {
+    await change({ action: "create", name: "Paint", folder, form: {} });
+    await change({ action: "create", name: "Loose", form: {} });
+    const deleted = await json<Details>(await change({ action: "create", name: "Gone", form: {} }));
+    await change({ action: "delete", reference: deleted.thing.path });
+    const all = await json<{ things: { name: string }[]; places: { folder: string }[] }>(await call("/api/things/all"));
+    expect(all.things.map((thing) => thing.name).sort()).toEqual(["Gone", "Loose", "Paint"]);
+    expect(all.places.map((place) => place.folder)).toEqual(["Life/Things", folder]);
+  });
+});

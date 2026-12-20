@@ -84,8 +84,8 @@ export interface ThingCalendarAlerts {
   failure(message: string | null): void;
   /** Eva cannot write events: she tells the person once how to turn on the calendar. */
   calendarOff(): void;
-  /** Tells the person once what Eva changed, with no question. */
-  notice(message: string): void;
+  /** Tells the person once what Eva changed in the Thing [thingId], with no question. */
+  notice(thingId: string, message: string): void;
 }
 
 export interface ThingCalendarOptions {
@@ -167,7 +167,7 @@ export class ThingCalendar {
     return this.serialize(() => this.syncOne(entry));
   }
 
-  /** The person's answer to the question about an edited event. */
+  /** The person's answer to the question about a deleted event. */
   answer(thingId: string, answer: CalendarAnswer): Promise<void> {
     return this.serialize(() => this.runAnswer(thingId, answer));
   }
@@ -349,6 +349,7 @@ export class ThingCalendar {
     this.options.alerts.close(key);
     if (edited)
       this.options.alerts.notice(
+        thing.thing.id ?? "",
         `Someone changed the event of "${thing.thing.name ?? ""}" in Google Calendar while Eva changed the Thing. Eva kept the Thing and restored the event.`,
       );
     return written.id;
@@ -365,19 +366,26 @@ export class ThingCalendar {
     // The write waits for a turn: the next pass applies the change.
     if (edited === null) return event.id;
     const { thing } = edited.done;
+    // An edit that the Thing cannot take, such as a blank title, changes nothing: the sync only restores the event.
+    if (!sameWindow(entry.thing, thing)) this.notice(thing);
+    // The event and the Thing agree now: the sync only stores the etag, or deletes the event of a wide Thing.
+    return this.syncEntry(edited.done, calendarId, find, {
+      adopt: null,
+      link: { eventId: event.id, etag: event.etag },
+    });
+  }
+
+  /** Tells the person how Eva changed [thing] to match its event. */
+  private notice(thing: Thing): void {
     const zone = this.options.timeZone();
     const times = `${momentText(thing.startDate, zone)} to ${momentText(thing.finishDate, zone)}`;
     const wide = wantsEvent(thing, this.zoned(this.options.now()))
       ? ""
       : " It has no calendar event now, because it lasts 24 hours or more, or it is over.";
     this.options.alerts.notice(
+      thing.id ?? "",
       `Eva changed the Thing "${thing.name ?? ""}" to match its event in Google Calendar: ${times}.${wide}`,
     );
-    // The event and the Thing agree now: the sync only stores the etag, or deletes the event of a wide Thing.
-    return this.syncEntry(edited.done, calendarId, find, {
-      adopt: null,
-      link: { eventId: event.id, etag: event.etag },
-    });
   }
 
   /** The Thing's changes that make it match [event]. */
@@ -571,4 +579,13 @@ function sameSecond(date: ZonedDate, text: string): boolean {
 
 function sameLink(first: EventLink | null, second: EventLink | null): boolean {
   return first?.eventId === second?.eventId && first?.etag === second?.etag;
+}
+
+/** True when the two versions of a Thing have the same name, start and finish. */
+function sameWindow(first: Thing, second: Thing): boolean {
+  const same = (a: ZonedDate | null, b: ZonedDate | null): boolean =>
+    a?.microsecondsSinceEpoch === b?.microsecondsSinceEpoch;
+  return (
+    first.name === second.name && same(first.startDate, second.startDate) && same(first.finishDate, second.finishDate)
+  );
 }

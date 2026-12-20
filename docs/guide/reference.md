@@ -317,7 +317,7 @@ From a phone: `/status` shows the problems and the version of Eva and each tool,
 | Eva cannot save your location         | The header of `Life/About me.md` has a problem. Eva keeps the location until you fix it.                                           |
 | The vault lacks places that Eva needs | Press **Create them**, or choose another location: see [Places that Eva needs](#places-that-eva-needs).                            |
 | A project shell can read the vault    | The sandbox of project chats does not work here: see [Set up the sandbox](#set-up-the-sandbox).                                    |
-| A calendar event of a Thing deleted   | Someone deleted the event in Google Calendar. Press **Create it again**, **Complete the Thing** or **Clear its start and finish**. |
+| Someone deleted a Thing's event       | Someone deleted the event in Google Calendar. Press **Create it again**, **Complete the Thing** or **Clear its start and finish**. |
 | The events of the Things failed       | Google refused or did not answer. Eva tries again at the next round of Eva's work.                                                 |
 
 A problem on a satellite shows on the hub too, with the name of that computer. Fix it on that computer.
@@ -880,7 +880,7 @@ To add a service, such as Gmail, press **Log in again** on the Google card. In s
 - Eva changes the event at once when she, the web app or `eva things` on the hub changes the Thing. She checks every Thing at each round of Eva's work: every 10 minutes by default, set by `evaWork.intervalMinutes`. So a Thing that you edit by hand, or on another machine, gets its new event within one round.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
 - When you change the title or the time of the event in Google Calendar, Eva changes the Thing to match at the next round, and tells you in one line. To undo it, change the Thing. A change of anything else, such as the color, changes nothing.
-- When Eva changes the Thing before that round, the Thing wins: Eva restores the event, and tells you.
+- When Eva, the web app or `eva things` changes the Thing before that round, the Thing wins: Eva restores the event, and tells you. A hand edit of the Thing file does not win: the event replaces it.
 - An event that you make a day or longer changes the Thing too, which then loses its event.
 - An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva waits for the end of the turn.
 - When you delete the event, Eva asks: **Create it again**, **Complete the Thing**, or **Clear its start and finish**. The question reaches your phone, with the buttons in Telegram. Until you answer, Eva changes neither side. During a chat turn, Eva cannot complete or clear the Thing. Wait until the turn ends, then answer again.

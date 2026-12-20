@@ -124,7 +124,7 @@ function setup(): Setup {
       close: (key) => asked.delete(key),
       failure: (message) => failures.push(message),
       calendarOff: () => offs.push(1),
-      notice: (message) => notices.push(message),
+      notice: (_thingId, message) => notices.push(message),
     },
   });
   return Object.assign(result, { calendar });
@@ -328,6 +328,13 @@ describe("an event edited in Google Calendar", () => {
   test("a new title becomes the Thing's name", async () => {
     const { things } = await edited({ title: "Dentist, room 2" });
     expect(things.get("id-1").thing.name).toBe("Dentist, room 2");
+  });
+
+  test("a blank title changes nothing in the Thing, tells nothing, and comes back in the event", async () => {
+    const { things, google, notices } = await edited({ title: "" });
+    expect(things.get("id-1").thing.name).toBe("Dentist");
+    expect(notices).toEqual([]);
+    expect(google.allEvents()[0]?.title).toBe("Dentist");
   });
 
   test("an event made wider than 24 hours changes the Thing, which then loses its event", async () => {

@@ -87,7 +87,7 @@ describe("on the hub", () => {
     if (event === undefined) throw new Error("No event.");
     Object.assign(event, { start: { dateTime: "2026-10-15T11:00:00+02:00" }, etag: '"edited"' });
     await instance.thingCalendarPass();
-    expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["thing_calendar_change", "news"]]);
+    expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["thing_calendar_change:dentist", "news"]]);
     expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("2026-10-15T11:00:00+02:00");
   });
 

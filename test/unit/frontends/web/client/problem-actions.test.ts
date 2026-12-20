@@ -6,7 +6,7 @@ import {
   isOtherMachineProblem,
   problemAction,
   problemSettingsRoute,
-  secondProblemAction,
+  moreProblemActions,
   shownProblems,
   withPendingMarks,
 } from "../../../../../src/frontends/web/client/problem-actions.ts";
@@ -39,14 +39,14 @@ describe("problemAction", () => {
   });
 
   test("missing vault places also open their card, to choose another location (#1183)", () => {
-    expect(secondProblemAction("vault_places")).toBe("choose_location");
+    expect(moreProblemActions("vault_places")).toEqual(["choose_location"]);
     expect(problemSettingsRoute("vault_places")).toEqual({ section: "vault", item: "life-places" });
-    expect(secondProblemAction("vault_sync")).toBeNull();
+    expect(moreProblemActions("vault_sync")).toEqual([]);
   });
 
-  test("the question about an edited calendar event has its two answers (#1414)", () => {
-    expect(problemAction("thing_calendar:dentist", "ok")).toBe("apply_event");
-    expect(secondProblemAction("thing_calendar:dentist")).toBe("restore_event");
+  test("the question about a deleted calendar event has its three answers (#1438)", () => {
+    expect(problemAction("thing_calendar:dentist", "ok")).toBe("restore_event");
+    expect(moreProblemActions("thing_calendar:dentist")).toEqual(["complete_thing", "clear_times"]);
   });
 
   test("a template part that differs opens its card", () => {

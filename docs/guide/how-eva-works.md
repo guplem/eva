@@ -183,8 +183,10 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 - The `calendar` key of the Thing holds the event ID and the `etag`: Google's mark that changes at each edit of the event.
 - `ThingsService.onChange` syncs one Thing at once. A change of `eva things` on the hub syncs at once too, through `Eva.thingsChanged`.
 - A pass syncs every Thing at the start of each round of Eva's work, below.
-- A new `etag` with a new title or time opens the question `thing_calendar:<id>`. The same `etag` with a changed Thing rewrites the event.
-- A missing event is built again. The pass deletes each event of Eva's calendar that no Thing links.
+- A new `etag` with a new title or time means that a person edited the event. The pass writes the title and the time into the Thing, and sends the news `thing_calendar_change:<id>`. When Eva changes the Thing before the pass, the Thing wins: the sync of that Thing rewrites the event and sends a news line. The sync keeps no copy of the Thing as it was, so the pass cannot see a hand edit of the file or a change on a satellite. When one of them and an edit of the event come between two passes, the event wins. A change on the hub that lands during the pass still wins: the pass reads the Thing again before it applies the event.
+- The same `etag` with a changed Thing rewrites the event.
+- A missing event opens the question `thing_calendar:<id>`: create the event again, complete the Thing, or clear its start and finish. A new calendar, made because the old one is gone, gets every event again with no question.
+- The pass deletes each event of Eva's calendar that no Thing links.
 - Only the hub syncs. Each write waits for the vault lock, which keeps it out of a sync step, and for the end of a turn or a vault upgrade. Meanwhile, the sync keeps its own link in memory. So Eva never mistakes her change for a person's edit.
 - With no right to write, Eva sends `thing_start:<id>` at each start, from a check that runs each minute.
 

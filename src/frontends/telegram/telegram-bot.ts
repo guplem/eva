@@ -8,7 +8,10 @@ import { button } from "./telegram-buttons.ts";
 import { describeVaultPlaces } from "../../shared/vault-places.ts";
 import { dirname, join } from "node:path";
 import type { Alert } from "../../core/alerts/alert-center.ts";
-import { calendarQuestionPrefix as thingCalendarPrefix } from "../../core/things/thing-calendar.ts";
+import {
+  calendarQuestionPrefix as thingCalendarPrefix,
+  type CalendarAnswer,
+} from "../../core/things/thing-calendar.ts";
 import { maxLogEntries, type Eva } from "../../core/eva.ts";
 import {
   describeLogEntries,
@@ -143,6 +146,13 @@ const deviceExpiredText = "This request expired.";
 const oldButtonText = "This button is too old. Send the command again.";
 const editText = "Eva does not read edits. Send the message again.";
 const waitsForButtonText = "Eva waits for your answer above. Press Allow or Deny. Your message was not sent.";
+/** What Eva writes while she runs each answer to the question about a deleted calendar event (#1438). */
+const calendarAnswerWork: Readonly<Record<CalendarAnswer, string>> = {
+  restore: "Creating the event again…",
+  complete: "Completing the Thing…",
+  clear: "Clearing the times of the Thing…",
+  apply: "Applying the change…",
+};
 const unseenRequestText =
   "Eva waits for your answer to a request. Send /status and press Show them again. Your message was not sent.";
 const questionWaitsText =
@@ -613,13 +623,14 @@ export class TelegramBot {
     }
     const thingId = alert.key.startsWith(thingCalendarPrefix) ? alert.key.slice(thingCalendarPrefix.length) : null;
     // Telegram keeps at most 64 bytes of a button's data. A longer id gets its answers on the web page.
-    if (thingId !== null && alert.level !== "resolved" && Buffer.byteLength(`k:${thingId}:restore`) <= 64) {
+    if (thingId !== null && alert.level !== "resolved" && Buffer.byteLength(`k:${thingId}:complete`) <= 64) {
       await this.send(this.allowedChatId, null, alert.message, {
         inline_keyboard: [
           [
-            { text: "Apply to the Thing", callback_data: `k:${thingId}:apply` },
-            { text: "Restore the event", callback_data: `k:${thingId}:restore` },
+            { text: "Create it again", callback_data: `k:${thingId}:restore` },
+            { text: "Complete the Thing", callback_data: `k:${thingId}:complete` },
           ],
+          [{ text: "Clear its start and finish", callback_data: `k:${thingId}:clear` }],
         ],
       });
       return;
@@ -1327,7 +1338,7 @@ export class TelegramBot {
     }
     const [kind, first, second, third] = (query.data ?? "").split(":");
     // The answer to a calendar question: the id is all between the first and the last colon, and can hold a colon.
-    const calendarAnswer = /^k:(.+):(apply|restore)$/u.exec(query.data ?? "");
+    const calendarAnswer = /^k:(.+):(apply|restore|complete|clear)$/u.exec(query.data ?? "");
     if (kind === "p" && first !== undefined) {
       await this.pressReply(query, isAllowed, first);
       return;
@@ -1400,10 +1411,11 @@ export class TelegramBot {
         describeVaultPlaces(await this.options.eva.createVaultPlaces()),
       );
     } else if (kind === "k" && calendarAnswer !== null) {
-      const [, thingId = "", answer = "apply"] = calendarAnswer;
+      const [, thingId = "", text = "restore"] = calendarAnswer;
+      const answer = text as CalendarAnswer;
       const topicId = topicOf(query.message);
-      this.runApart(chatId, topicId, answer === "apply" ? "Applying the change…" : "Restoring the event…", async () => {
-        await this.options.eva.answerThingCalendar(thingId, answer === "apply" ? "apply" : "restore");
+      this.runApart(chatId, topicId, calendarAnswerWork[answer], async () => {
+        await this.options.eva.answerThingCalendar(thingId, answer);
         // Only after the answer: an answer that must wait for a turn keeps its buttons for a second tap.
         await this.removeButtonsOf(query);
         return "Done.";

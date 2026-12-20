@@ -79,7 +79,7 @@ describe("on the hub", () => {
     expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("calendar:\n  eventId:");
   });
 
-  test("an edited event asks, and the answer restores it", async () => {
+  test("an edited event moves the Thing, with one notice and no question (#1438)", async () => {
     const instance = startWithGoogle();
     const alerts = collect(instance);
     await instance.thingCalendarPass();
@@ -87,10 +87,20 @@ describe("on the hub", () => {
     if (event === undefined) throw new Error("No event.");
     Object.assign(event, { start: { dateTime: "2026-10-15T11:00:00+02:00" }, etag: '"edited"' });
     await instance.thingCalendarPass();
+    expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["thing_calendar_change:dentist", "news"]]);
+    expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("2026-10-15T11:00:00+02:00");
+  });
+
+  test("a deleted event asks, and the answer creates it again", async () => {
+    const instance = startWithGoogle();
+    const alerts = collect(instance);
+    await instance.thingCalendarPass();
+    for (const list of fake.calendarEvents.values()) list.length = 0;
+    await instance.thingCalendarPass();
     expect(alerts.map((alert) => alert.key)).toEqual(["thing_calendar:dentist"]);
     expect(instance.status().problemDetails.map((problem) => problem.key)).toContain("thing_calendar:dentist");
     await instance.answerThingCalendar("dentist", "restore");
-    expect((events()[0]?.["start"] as { dateTime: string }).dateTime).toBe("2026-10-15T10:00:00+02:00");
+    expect(events().map((created) => created["summary"])).toEqual(["Dentist"]);
     expect(instance.status().problemDetails.map((problem) => problem.key)).not.toContain("thing_calendar:dentist");
   });
 });

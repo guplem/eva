@@ -37,6 +37,7 @@ import type { BacklinksResult } from "../../../core/files/vault-backlinks.ts";
 import type { SearchResult } from "../../../core/files/vault-search.ts";
 import type { Clone, CloneDetails, RepositoryDetails } from "../../../core/projects/clones.ts";
 import type { GitHubRepository } from "../../../core/vault/github-repositories.ts";
+import type { CalendarAnswer } from "../../../core/things/thing-calendar.ts";
 import type { NewVaultAnswers, VaultSetupResult } from "../../../core/vault/vault-setup.ts";
 import type { Project } from "../../../core/projects/project-catalog.ts";
 import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catalog.ts";
@@ -95,7 +96,7 @@ export { ApiError } from "./request.ts";
 /** The longest unsent text that goes out with keepalive. The browser allows 64 KiB for the bodies of a page. */
 const keepaliveTextLength = 16_000;
 
-export type { EventSubscription };
+export type { CalendarAnswer, EventSubscription };
 
 /** A template part of the vault, such as a text action, and how it compares with this Eva's version. */
 export type TemplatePartView = TemplatePart;
@@ -692,8 +693,8 @@ export const api = {
     request("POST", "/api/things/change", owner === "eva" ? { ...change, owner } : change),
   thingSession: (): Promise<SessionCard> => request("GET", "/api/things/session"),
   changeThingSession: (change: SessionChange): Promise<SessionCard> => request("POST", "/api/things/session", change),
-  /** Answers the question about a calendar event that someone edited (#1414), with the new status. */
-  answerThingCalendar: (thingId: string, answer: "apply" | "restore"): Promise<EvaStatus> =>
+  /** Answers the question about a calendar event that someone deleted (#1438), with the new status. */
+  answerThingCalendar: (thingId: string, answer: CalendarAnswer): Promise<EvaStatus> =>
     request("POST", "/api/things/calendar-answer", { thingId, answer }),
   /** Dismisses an open problem, and answers with the new status. */
   hideProblem: (key: string): Promise<EvaStatus> =>

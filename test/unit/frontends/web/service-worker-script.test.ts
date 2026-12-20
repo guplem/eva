@@ -114,8 +114,14 @@ describe("the service worker", () => {
     });
   });
 
-  test("a question about an edited calendar event opens the notification center, with its answers", async () => {
+  test("a question about a deleted calendar event opens the notification center, with its answers", async () => {
     const sw = worker(() => [alert(1, "thing_calendar:dentist", "warn")]);
+    await sw.push();
+    expect(sw.shown.at(-1)?.data.url).toBe("/#/notifications");
+  });
+
+  test("the news that Eva changed a Thing from its event opens the notification center (#1438)", async () => {
+    const sw = worker(() => [alert(1, "thing_calendar_change:dentist", "news")]);
     await sw.push();
     expect(sw.shown.at(-1)?.data.url).toBe("/#/notifications");
   });

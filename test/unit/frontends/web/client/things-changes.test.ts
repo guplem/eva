@@ -36,9 +36,13 @@ describe("the Things follow the session (#1452)", () => {
     let reads = 0;
     const stop = onThingsChanged(() => reads++);
     followSession(20, timers);
-    followSession(null, timers);
+    followSession(19, timers);
     for (const run of timers.due) run();
-    expect(reads).toBe(0);
+    expect(reads).toBe(1);
+    followSession(18, timers);
+    followSession(null, timers);
+    for (const run of timers.due.slice(2)) run();
+    expect(reads).toBe(1);
     stop();
   });
 });

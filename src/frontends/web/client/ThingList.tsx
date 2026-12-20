@@ -36,7 +36,8 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
       (found) => {
         if (isCurrent) {
           setList(found);
-          followSessionOf(found.things);
+          // Eva's own Things have her own session, which must not stop the timer of the person's session.
+          if (key !== null) followSessionOf(found.things);
         }
       },
       () => {

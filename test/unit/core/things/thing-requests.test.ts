@@ -86,6 +86,8 @@ describe("thingList", () => {
     expect(card?.blockReason).toBe("time");
     expect(card?.durationMinMinutes).toBe(120);
     expect(card?.sessionMinutesLeft).toBe(20);
+    now = new Date(now.getTime() + 30_000);
+    expect(thingList(things, { folder: project, includeFinished: false }).things[0]?.sessionMinutesLeft).toBe(19);
   });
 
   test("with no session, or a session that ended, the time sets no limit (#1452)", () => {

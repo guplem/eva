@@ -24,7 +24,10 @@ export const readyLimit = 5;
 /** The length of a first session, as the original's time picker offers: one hour from now. */
 const firstLength = duration({ hours: 1 });
 
-/** The state of a page, as the lists show it: the session time does not block a Thing in the ready list. */
+/**
+ * A length with no limit. The sort takes every Thing, and each card then says whether it fits in the session, as the
+ * lists say (#1452). The active Thing gets no limit: the person already does it, so it never reads "does not fit".
+ */
 const anyLength = duration({ days: 365 });
 
 /** The session settings with the names of the command line (`eva things session --json`). */
@@ -108,7 +111,7 @@ export function sessionCard(things: ThingsService): SessionCard {
   const { session } = view;
   const { zone, now } = overview;
   const running = view.remaining > 0;
-  const active = view.active === null ? null : cardOf(overview, view.active.path);
+  const active = view.active === null ? null : cardOf(overview, view.active.path, null, anyLength);
   const preview = things.previewPick({ avoid: view.active === null ? [] : [view.active.path] });
   // The sorted list removes each Thing that it takes, so a Thing that waited for it reads as free: each card says
   // whether the Thing itself is ready. The active and the next Thing show apart.

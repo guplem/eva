@@ -11,7 +11,7 @@ import { standardPromptOf } from "./standard-prompts.ts";
 import { timePeriodValues, type FinishedStatus, type TimePeriod } from "./engine/models.ts";
 import { Dependency, Thing } from "./engine/thing.ts";
 import type { Need } from "./needs-file.ts";
-import { duration, type ZonedDate } from "./engine/zoned-date.ts";
+import { duration, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { fileVersion } from "../projects/project-file.ts";
 import { thingToMap } from "./engine/stored.ts";
 import { parseScheduleWindows } from "./schedule-text.ts";
@@ -21,11 +21,10 @@ import { daysBetween, viewThing, type ThingCompletion, type ThingView } from "./
 import type { BrokenThingFile, ThingEntry } from "./thing-scan.ts";
 import type { ThingChanges, ThingsOverview, ThingsService } from "./things-service.ts";
 
-/** A Thing in a list or a view: its view, and the Needs of it that the session marks as not met now. */
+/** A Thing in a list or a view: its view, with the time left in the session and the fields of Eva's work. */
 export interface ThingCard extends ThingView {
-  /** The minutes left in the session, which the state is for, or null when no session runs (#1452). */
+  /** The whole minutes left in the session, which the state is for, or null when no session runs (#1452). */
   readonly sessionMinutesLeft: number | null;
-  readonly unmetNeeds: readonly string[];
   /** The fields that only a Thing of Eva has (#1417), or null for a Thing of the person. */
   readonly evaWork: ShownEvaWork | null;
 }
@@ -178,18 +177,21 @@ export function evaWorkOf(things: ThingsService, path: string): EvaWorkFields | 
 
 /**
  * The card of the Thing at [path], one of the entries of [overview], with its state in the time left in the session.
- * [evaWork] holds the fields of a Thing of Eva.
+ * [evaWork] holds the fields of a Thing of Eva. [availableTime] replaces the time left, as `viewThing` says.
  */
-export function cardOf(overview: ThingsOverview, path: string, evaWork: EvaWorkFields | null = null): ThingCard {
+export function cardOf(
+  overview: ThingsOverview,
+  path: string,
+  evaWork: EvaWorkFields | null = null,
+  availableTime?: Duration,
+): ThingCard {
   const entry = overview.entries.find((each) => each.path === path);
   if (entry === undefined) throw new EvaError("thing_not_found", `No Thing is at ${path}.`);
-  const view = viewThing(overview, entry);
-  const unmet = overview.session.unmetNeeds.map((need) => need.trim().toLowerCase());
+  const view = viewThing(overview, entry, availableTime);
   return {
     ...view,
-    // Rounded up, as the session card of the home page shows it.
-    sessionMinutesLeft: overview.remaining > 0 ? Math.ceil(overview.remaining / duration({ minutes: 1 })) : null,
-    unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
+    // Rounded down: 19.5 minutes left must not read as 20 for a Thing of 20 minutes.
+    sessionMinutesLeft: overview.remaining > 0 ? Math.floor(overview.remaining / duration({ minutes: 1 })) : null,
     evaWork: shownEvaWork(evaWork, entry.thing.description),
   };
 }

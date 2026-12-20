@@ -81,7 +81,7 @@ export function ThingView({
       (found) => {
         if (isCurrent) {
           setDetails(found);
-          followSession(found.thing.sessionMinutesLeft);
+          if (owner !== "eva") followSession(found.thing.sessionMinutesLeft);
         }
       },
       (caught: unknown) => {
@@ -121,7 +121,7 @@ export function ThingView({
           // The same file can change its state, such as when the session ends (#1452). The form keeps what the person types.
           if (found.version === newest.current) {
             setDetails(found);
-            followSession(found.thing.sessionMinutesLeft);
+            if (owner !== "eva") followSession(found.thing.sessionMinutesLeft);
             return;
           }
           if (unsaved.current)

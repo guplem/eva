@@ -137,6 +137,19 @@ describe("sessionCard", () => {
     expect(card.readyTotal).toBe(1);
   });
 
+  test("the active Thing never reads as too long for the session, but the ready list does (#1452)", () => {
+    const things = service();
+    things.create({ name: "Long", folder: project, fields: { durationMin: duration({ minutes: 50 }) } });
+    things.create({ name: "Longer", folder: project, fields: { durationMin: duration({ minutes: 55 }) } });
+    things.startSession(duration({ hours: 1 }));
+    things.setActive(things.list().things.find((entry) => entry.thing.name === "Long")?.path ?? null);
+    now = new Date(now.getTime() + 30 * 60_000);
+    const card = sessionCard(things);
+    expect(card.active?.name).toBe("Long");
+    expect(card.active?.blockReason).toBeNull();
+    expect(card.ready.map((thing) => thing.name)).toEqual([]);
+  });
+
   test("names the Things that only an unmet Need holds back", () => {
     const things = service();
     things.create({ name: "Walk", folder: project, fields: { needs: ["No rain"] } });

@@ -576,7 +576,7 @@ function thingText(view: ThingView): string[] {
     view.name ?? "",
     ...line("id", view.id),
     ...line("file", view.path),
-    ...line("state", view.blockReason === null ? view.state : `${view.state} (${view.blockReason})`),
+    ...line("state", stateText(view)),
     ...line("completion", view.completion),
     ...line("active", view.active ? "yes" : null),
     ...line("deleted", view.deleted ? "yes" : null),
@@ -708,4 +708,13 @@ function snapshot(overview: ThingsOverview, session: SessionView): Json {
     })),
     broken: overview.broken,
   };
+}
+
+/** The state of [view] with its reasons: the reason of the engine, and the Needs that the session does not meet. */
+function stateText(view: ThingView): string {
+  const reasons = [
+    ...(view.blockReason === null ? [] : [view.blockReason]),
+    ...(view.unmetNeeds.length === 0 ? [] : [`needs ${view.unmetNeeds.join(", ")}`]),
+  ];
+  return reasons.length === 0 ? view.state : `blocked (${reasons.join("; ")})`;
 }

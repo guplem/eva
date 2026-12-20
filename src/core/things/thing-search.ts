@@ -5,6 +5,7 @@
  */
 import { extractTop } from "./fuzzy-match.ts";
 import type { SearchCard } from "./thing-requests.ts";
+import { isReady } from "./thing-view.ts";
 
 export { placeLabel } from "./place-label.ts";
 
@@ -63,8 +64,6 @@ export const defaultSearchFilters: readonly string[] = [
 ];
 
 const needKey = (need: string): string => need.trim().toLowerCase();
-
-const isReady = (thing: SearchCard): boolean => thing.state === "ready" && thing.unmetNeeds.length === 0;
 
 /** The id of the filter that keeps only the Things of [folder], such as the folder of a project. */
 export function placeFilterOf(folder: string): string {

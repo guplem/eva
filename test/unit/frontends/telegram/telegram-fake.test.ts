@@ -135,3 +135,16 @@ test("a press can name a message that Telegram no longer gives", async () => {
     date: 0,
   });
 });
+
+test("a call with the token of another fake is refused and not recorded, so a late call of an old test never lands here", async () => {
+  const other = new FakeTelegram();
+  other.stop();
+  expect(other.token).not.toBe(telegram.token);
+  const stale = new HttpTelegramApi({ token: other.token, baseUrl: telegram.baseUrl });
+  const refused = await stale.call("sendMessage", { chat_id: 1, text: "late" }).then(
+    () => "ok",
+    (error: unknown) => (error instanceof TelegramError ? String(error.code) : String(error)),
+  );
+  expect(refused).toBe("401");
+  expect(telegram.calls).toEqual([]);
+});

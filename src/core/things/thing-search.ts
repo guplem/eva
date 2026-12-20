@@ -210,18 +210,31 @@ function byUpdate(a: SearchCard, b: SearchCard): number {
 
 /** The text with no case and no accents, so "cafe" finds "Café". */
 function plain(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Mn}/gu, "")
-    .toLowerCase();
+  return (
+    text
+      .normalize("NFD")
+      .replace(/\p{Mn}/gu, "")
+      // NFD also splits a Korean syllable into its letters. NFC joins them again, so each length is the original's.
+      .normalize("NFC")
+      .toLowerCase()
+  );
 }
+
+/** The text of each card, kept while the page holds the card: the search reads every Thing at each key. */
+const searchableTexts = new WeakMap<SearchCard, string>();
 
 /**
  * The text of [thing] that the search compares: its name and its description, as in the original. A missing one adds
  * nothing, so a Thing with neither never matches. Accents go away here: the original's matcher keeps them.
  */
-const searchableText = (thing: SearchCard): string =>
-  plain([thing.name, thing.description].filter((part) => part !== null).join(" "));
+function searchableText(thing: SearchCard): string {
+  let text = searchableTexts.get(thing);
+  if (text === undefined) {
+    text = plain([thing.name, thing.description].filter((part) => part !== null).join(" "));
+    searchableTexts.set(thing, text);
+  }
+  return text;
+}
 
 /** The original's limit and cutoff for the search page: at most 50 Things, each with a score of at least 35 of 100. */
 const textLimit = 50;

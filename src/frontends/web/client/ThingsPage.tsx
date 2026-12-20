@@ -112,7 +112,7 @@ export function ThingsPage(): ReactElement {
         : searchThings(loaded.things, { ...choice, text: searchedText }, offered),
     [loaded, offered, choice, searchedText],
   );
-  const searching = text.trim() !== "";
+  const searching = searchedText.trim() !== "";
 
   const filters =
     offered === null || result === null ? null : (
@@ -186,7 +186,9 @@ export function ThingsPage(): ReactElement {
             {result !== null && result.shown.length === 0 && (
               <div className="empty life-none" role="status">
                 <span>
-                  {searching ? `No Thing matches “${text.trim()}” with these filters.` : "No Thing fits these filters."}
+                  {searching
+                    ? `No Thing matches “${searchedText.trim()}” with these filters.`
+                    : "No Thing fits these filters."}
                 </span>
                 <button className="ghost" onClick={() => change({ ...defaultSearchChoice, sort: choice.sort })}>
                   Reset the filters

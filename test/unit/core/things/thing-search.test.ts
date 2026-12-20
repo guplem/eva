@@ -181,6 +181,11 @@ describe("searchThings", () => {
     expect(names(searchThings(cards, choice([], { text: "fíx thé bíke" })).shown)[0]).toBe("Fix the bike");
   });
 
+  test("a text keeps each Korean syllable whole, as the original compares it", () => {
+    // Split into its letters, "학교" (school) shares two of them with "한국" (Korea) and passes the cutoff.
+    expect(searchThings([card("한국")], choice([], { text: "학교" })).shown).toEqual([]);
+  });
+
   test("a text searches the description too, and a Thing with no name or description never matches", () => {
     const cards = [card("Errand", { description: "pick up the parcel" }), card("", { name: null })];
     expect(names(searchThings(cards, choice([], { text: "parcel" })).shown)).toEqual(["Errand"]);

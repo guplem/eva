@@ -296,29 +296,29 @@ A snoozed or dismissed problem moves to the folded **Snoozed and dismissed** lis
 
 From a phone: `/status` shows the problems and the version of Eva and each tool, `/logs [n]` shows the last `n` warnings and errors (20 by default, 100 at most), and `/restart` restarts Eva after you confirm. The Settings page has a **Restart Eva** button too. Its **Updates** section shows the version of Eva and each tool.
 
-| Alert                                 | When                                                                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| The vault sync stopped on a conflict  | Two computers changed the same note: see [Vault conflicts](#vault-conflicts).                                                 |
-| The vault sync failed                 | A git step failed two times in a row, for example on a full disk or a refused push.                                           |
-| The vault cannot reach GitHub         | The vault was offline for more than 30 minutes.                                                                               |
-| The update check or install failed    | The checks failed for 2 hours or more, or an install failed. A failed install keeps the old version.                          |
-| The Claude Code update failed         | The alert names the reason. Chats keep the old version of Claude Code.                                                        |
-| A reminder failed to run              | The alert names the reminder.                                                                                                 |
-| Eva started after an unclean exit     | A crash or a power cut stopped her. Send `/logs`.                                                                             |
-| Eva cannot read Telegram              | Another program uses the bot, or Telegram failed for over 15 minutes. Eva deletes a webhook that blocks the bot by herself.   |
-| Telegram refused the bot token        | BotFather revoked the token, or it has a typo. Paste a new one in **Settings > Connections > Telegram**.                      |
-| Eva cannot write in Telegram          | You blocked the bot, or removed it from your group. Unblock it, or add it again.                                              |
-| The vault sync is paused              | The vault is on another branch. Fix it, then send `/sync`.                                                                    |
-| An engine login expired               | Chats with that engine fail. Log in again in **Settings > AI engines**.                                                       |
-| An engine program is missing          | Chats with that engine fail. Press **Install** in **Settings > Updates**, then **Restart now**.                               |
-| The vault needs a newer Eva           | This computer does not change the vault's settings, Eva's work or hub until you update Eva there.                             |
-| A migration failed                    | The files stay as they were. Eva tries again at the next start.                                                               |
-| Encrypted files need you              | No vault password, a key that changed, or a secret file that stays out of the save: see [Encrypted files](#encrypted-files).  |
-| Eva cannot save your location         | The header of `Life/About me.md` has a problem. Eva keeps the location until you fix it.                                      |
-| The vault lacks places that Eva needs | Press **Create them**, or choose another location: see [Places that Eva needs](#places-that-eva-needs).                       |
-| A project shell can read the vault    | The sandbox of project chats does not work here: see [Set up the sandbox](#set-up-the-sandbox).                               |
-| A calendar event of a Thing changed   | Someone changed the title or the time of the event in Google Calendar. Press **Apply to the Thing** or **Restore the event**. |
-| The events of the Things failed       | Google refused or did not answer. Eva tries again at the next round of Eva's work.                                            |
+| Alert                                 | When                                                                                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| The vault sync stopped on a conflict  | Two computers changed the same note: see [Vault conflicts](#vault-conflicts).                                                      |
+| The vault sync failed                 | A git step failed two times in a row, for example on a full disk or a refused push.                                                |
+| The vault cannot reach GitHub         | The vault was offline for more than 30 minutes.                                                                                    |
+| The update check or install failed    | The checks failed for 2 hours or more, or an install failed. A failed install keeps the old version.                               |
+| The Claude Code update failed         | The alert names the reason. Chats keep the old version of Claude Code.                                                             |
+| A reminder failed to run              | The alert names the reminder.                                                                                                      |
+| Eva started after an unclean exit     | A crash or a power cut stopped her. Send `/logs`.                                                                                  |
+| Eva cannot read Telegram              | Another program uses the bot, or Telegram failed for over 15 minutes. Eva deletes a webhook that blocks the bot by herself.        |
+| Telegram refused the bot token        | BotFather revoked the token, or it has a typo. Paste a new one in **Settings > Connections > Telegram**.                           |
+| Eva cannot write in Telegram          | You blocked the bot, or removed it from your group. Unblock it, or add it again.                                                   |
+| The vault sync is paused              | The vault is on another branch. Fix it, then send `/sync`.                                                                         |
+| An engine login expired               | Chats with that engine fail. Log in again in **Settings > AI engines**.                                                            |
+| An engine program is missing          | Chats with that engine fail. Press **Install** in **Settings > Updates**, then **Restart now**.                                    |
+| The vault needs a newer Eva           | This computer does not change the vault's settings, Eva's work or hub until you update Eva there.                                  |
+| A migration failed                    | The files stay as they were. Eva tries again at the next start.                                                                    |
+| Encrypted files need you              | No vault password, a key that changed, or a secret file that stays out of the save: see [Encrypted files](#encrypted-files).       |
+| Eva cannot save your location         | The header of `Life/About me.md` has a problem. Eva keeps the location until you fix it.                                           |
+| The vault lacks places that Eva needs | Press **Create them**, or choose another location: see [Places that Eva needs](#places-that-eva-needs).                            |
+| A project shell can read the vault    | The sandbox of project chats does not work here: see [Set up the sandbox](#set-up-the-sandbox).                                    |
+| Someone deleted a Thing's event       | Someone deleted the event in Google Calendar. Press **Create it again**, **Complete the Thing** or **Clear its start and finish**. |
+| The events of the Things failed       | Google refused or did not answer. Eva tries again at the next round of Eva's work.                                                 |
 
 A problem on a satellite shows on the hub too, with the name of that computer. Fix it on that computer.
 
@@ -889,8 +889,11 @@ To add a service, such as Gmail, press **Log in again** on the Google card. In s
 
 - Eva changes the event at once when she, the web app or `eva things` on the hub changes the Thing. She checks every Thing at each round of Eva's work: every 10 minutes by default, set by `evaWork.intervalMinutes`. So a Thing that you edit by hand, or on another machine, gets its new event within one round.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
-- When you change the title or the time of the event in Google Calendar, Eva asks: **Apply to the Thing** or **Restore the event**. The question reaches your phone, with both buttons in Telegram. Until you answer, Eva changes neither side. A change of anything else, such as the color, asks nothing.
-- An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva cannot apply the change. Wait until the turn ends, then answer again.
-- When you delete the event or the calendar, Eva creates it again. You can rename the calendar: Eva finds it by its ID.
+- When you change the title or the time of the event in Google Calendar, Eva changes the Thing to match at the next round, and tells you in one line. To undo it, change the Thing. A change of anything else, such as the color, changes nothing.
+- When Eva, the web app or `eva things` changes the Thing before that round, the Thing wins: Eva restores the event, and tells you. A hand edit of the Thing file, or a change on another machine, does not win: the event replaces it.
+- An event that you make a day or longer changes the Thing too, which then loses its event.
+- An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva waits for the end of the turn.
+- When you delete the event, Eva asks: **Create it again**, **Complete the Thing**, or **Clear its start and finish**. The question reaches your phone, with the buttons in Telegram. Until you answer, Eva changes neither side. During a chat turn, Eva cannot complete or clear the Thing. Wait until the turn ends, then answer again.
+- When you delete the calendar, Eva creates it again with its events. You can rename the calendar: Eva finds it by its ID.
 - An event that you add to this calendar stays. Eva deletes only an event of her own that no Thing links.
 - Only the hub writes the events. They need Calendar at **Read and change**. Without it, Eva tells you once, and sends her own alert at the start of each such Thing instead.

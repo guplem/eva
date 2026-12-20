@@ -1,10 +1,10 @@
 /** The button that fixes each open problem, picked from the problem's key, never from its text. */
 import type { EngineName } from "../../../shared/engine-port.ts";
-import type { VaultSyncState } from "./api.ts";
+import type { CalendarAnswer, VaultSyncState } from "./api.ts";
 import { evaWorkAddressOf } from "./navigation.ts";
 import { settingsHome, type SettingsRoute } from "./settings-routes.ts";
 
-/** The key of the question about an edited calendar event, before the Thing's id (#1414). */
+/** The key of the question about a deleted calendar event, before the Thing's id (#1414). */
 export const thingCalendarPrefix = "thing_calendar:";
 
 /** The key of a failed run of Eva's work, before the Thing's id (#1417). */
@@ -23,8 +23,9 @@ export type ProblemAction =
   | "review_widget_update"
   | "create_vault_places"
   | "choose_location"
-  | "apply_event"
-  | "restore_event";
+  | "restore_event"
+  | "complete_thing"
+  | "clear_times";
 
 export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   pick_version: "Pick a version",
@@ -34,8 +35,16 @@ export const problemActionLabels: Readonly<Record<ProblemAction, string>> = {
   review_widget_update: "Review the update",
   create_vault_places: "Create them",
   choose_location: "Choose another location",
-  apply_event: "Apply to the Thing",
-  restore_event: "Restore the event",
+  restore_event: "Create it again",
+  complete_thing: "Complete the Thing",
+  clear_times: "Clear its start and finish",
+};
+
+/** The answer that each button of the question about a deleted calendar event sends (#1438). */
+export const calendarAnswerOf: Readonly<Partial<Record<ProblemAction, CalendarAnswer>>> = {
+  restore_event: "restore",
+  complete_thing: "complete",
+  clear_times: "clear",
 };
 
 /** A saved login can still have expired, so an engine's card must not say that the login works. */
@@ -62,19 +71,19 @@ export function problemAction(key: string, syncStatus: VaultSyncState["status"])
   // One tap fixes the vault from the phone (#1183). The second button offers another location.
   if (key === "vault_places") return "create_vault_places";
   if (key.startsWith("widget_update:")) return "review_widget_update";
-  // The question about a calendar event that someone edited has two answers (#1414).
-  if (key.startsWith(thingCalendarPrefix)) return "apply_event";
+  // The question about a calendar event that someone deleted has three answers (#1438).
+  if (key.startsWith(thingCalendarPrefix)) return "restore_event";
   return "open_settings";
 }
 
 /**
- * A second way to fix a problem, next to its main button, or null. The question about an edited calendar event has
- * its second answer here (#1414). Missing vault places can also
- * move: their card holds a field for another location of each Life place and the About me note.
+ * The other ways to fix a problem, next to its main button. The question about a deleted calendar event has its
+ * other two answers here (#1438). Missing vault places can also move: their card holds a field for another location
+ * of each Life place and the About me note.
  */
-export function secondProblemAction(key: string): ProblemAction | null {
-  if (key.startsWith(thingCalendarPrefix)) return "restore_event";
-  return key === "vault_places" ? "choose_location" : null;
+export function moreProblemActions(key: string): readonly ProblemAction[] {
+  if (key.startsWith(thingCalendarPrefix)) return ["complete_thing", "clear_times"];
+  return key === "vault_places" ? ["choose_location"] : [];
 }
 
 /** The card that fixes each problem, by its key: the card that the problem's message names (#799). */

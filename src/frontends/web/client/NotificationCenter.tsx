@@ -22,7 +22,7 @@ import {
   closedEntryAction,
   problemAction,
   problemActionLabels,
-  secondProblemAction,
+  moreProblemActions,
   type ProblemAction,
 } from "./problem-actions.ts";
 import { Tabs } from "./Tabs.tsx";
@@ -212,7 +212,7 @@ function ProblemsTab(
 function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem; readonly now: Date }): ReactElement {
   const { problem, now } = props;
   const action = problemAction(problem.key, props.syncStatus);
-  const second = problem.hidden ? null : secondProblemAction(problem.key);
+  const more = problem.hidden ? [] : moreProblemActions(problem.key);
   const busy = props.busyProblem === problem.key;
   const help = helpOfProblem(problem.key);
   const setAside = problem.hidden;
@@ -249,11 +249,11 @@ function ProblemBox(props: NotificationCenterProps & { readonly problem: Problem
               {problemActionLabels[action]}
             </button>
           )}
-          {second !== null && (
-            <button className="ghost" onClick={() => props.onAction(second, problem.key)}>
-              {problemActionLabels[second]}
+          {more.map((other) => (
+            <button key={other} className="ghost" onClick={() => props.onAction(other, problem.key)}>
+              {problemActionLabels[other]}
             </button>
-          )}
+          ))}
           {setAside ? (
             <button className="ghost" onClick={() => props.onBringBackProblem(problem.key)}>
               Bring back

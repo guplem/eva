@@ -928,10 +928,10 @@ test("a send glides the chat down to the new bubble, and the bubble lands above 
   await page.evaluate(() => {
     const scroller = document.querySelector(".branches");
     if (scroller === null) throw new Error("no chat");
-    const tops: number[] = [];
-    Object.assign(window, { glideTops: tops });
+    const frames: { top: number; end: number }[] = [];
+    Object.assign(window, { glideFrames: frames });
     const sample = (): void => {
-      tops.push(scroller.scrollTop);
+      frames.push({ top: scroller.scrollTop, end: scroller.scrollHeight - scroller.clientHeight });
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -939,11 +939,18 @@ test("a send glides the chat down to the new bubble, and the bubble lands above 
   await box.fill(tall);
   await box.press("Control+Enter");
   await page.waitForTimeout(900);
-  const tops = await page.evaluate(() => (window as unknown as { glideTops: number[] }).glideTops);
+  const frames = await page.evaluate(
+    () => (window as unknown as { glideFrames: { top: number; end: number }[] }).glideFrames,
+  );
   // The chat moves over many frames, and never back up.
-  expect(new Set(tops).size).toBeGreaterThan(4);
-  for (let index = 1; index < tops.length; index += 1)
-    expect(tops[index] ?? 0).toBeGreaterThanOrEqual((tops[index - 1] ?? 0) - 1);
+  expect(new Set(frames.map((frame) => frame.top)).size).toBeGreaterThan(4);
+  // The answer under the bubble can shrink to its stored size while the glide runs (#1441). Then the end of the chat
+  // comes up, and the browser pulls the scroll up with it. Only a scroll above that end is a move back up.
+  for (let index = 1; index < frames.length; index += 1) {
+    const before = frames[index - 1]?.top ?? 0;
+    const now = frames[index] ?? { top: 0, end: 0 };
+    expect(now.top).toBeGreaterThanOrEqual(Math.min(before, now.end) - 1);
+  }
   const bubble = await page.locator(".message.user").last().boundingBox();
   const composer = await page.locator(".composer-box").boundingBox();
   expect((bubble?.y ?? 0) + (bubble?.height ?? 0)).toBeLessThanOrEqual((composer?.y ?? 0) + 1);

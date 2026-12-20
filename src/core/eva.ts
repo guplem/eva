@@ -591,6 +591,8 @@ const backgroundTickMs = 60_000;
 const thingCalendarProblemKey = "things_calendar";
 /** The one notice that Eva cannot write the events of the Things. */
 const thingCalendarOffKey = "things_calendar_off";
+/** The news that Eva changed a Thing to match its edited event (#1438). The Thing's id follows, so each news stays. */
+const thingCalendarChangePrefix = "thing_calendar_change:";
 const thingCalendarOffMessage =
   'A Thing with less than a day between its start and its finish gets a Google Calendar event with an alert, but Eva cannot write to your calendar. Turn on Calendar with "Read and change" in Settings > Connections > Google. Until then, Eva sends her own alert at the start of each such Thing.';
 const housekeepingIntervalMs = 24 * 60 * 60_000;
@@ -1172,6 +1174,10 @@ export class Eva {
               },
               calendarOff: () => {
                 this.alerts.notifyOnce(thingCalendarOffKey, "news", thingCalendarOffMessage);
+              },
+              // A change that Eva made from an edited event: news, not a problem to fix (#1438).
+              notice: (thingId, message) => {
+                this.alerts.notify(thingCalendarChangePrefix + thingId, "news", message);
               },
             },
           });

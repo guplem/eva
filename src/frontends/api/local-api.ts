@@ -190,8 +190,11 @@ const problemKeySchema = z.object({ key: z.string().min(1) });
 const problemHideSchema = problemKeySchema.extend({ until: z.iso.datetime().optional() });
 /** What `eva things` changed (#1426). Eva trusts no path: she syncs only the Things that she finds in the vault. */
 const thingsReportSchema = z.object({ paths: z.array(z.string().min(1).max(2_000)).max(thingsReportLimit) });
-/** The answer to the question about a calendar event that someone edited (#1414). */
-const thingCalendarAnswerSchema = z.object({ thingId: z.string().min(1), answer: z.enum(["apply", "restore"]) });
+/** The answer to the question about a calendar event that someone deleted (#1438). */
+const thingCalendarAnswerSchema = z.object({
+  thingId: z.string().min(1),
+  answer: z.enum(["restore", "complete", "clear", "apply"]),
+});
 /** The form of a Thing in the web app (#1412). The core reads each value, so a wrong one answers its reason. */
 const thingFormSchema = z.strictObject({
   name: z.string().max(500).optional(),

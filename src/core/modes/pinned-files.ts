@@ -89,9 +89,13 @@ function entityFoldersOf(
 
 /**
  * The pinned files of the vault. `oldForm` reads a `> Important:` line as `pinned: summary`, for a
- * vault that the hub has not migrated yet.
+ * vault that the hub has not migrated yet. `maxEntries` lets a test use up the entry budget of the walk with a few
+ * files.
  */
-export function findPinnedFiles(vaultPath: string, options: { readonly oldForm: boolean }): PinnedFiles {
+export function findPinnedFiles(
+  vaultPath: string,
+  options: { readonly oldForm: boolean; readonly maxEntries?: number | undefined },
+): PinnedFiles {
   let root: string;
   try {
     root = realpathSync(vaultPath);
@@ -111,7 +115,7 @@ export function findPinnedFiles(vaultPath: string, options: { readonly oldForm: 
           return read.file === null ? [] : [read.file];
         }),
   );
-  const walk = walkVault(root, secrets, options.oldForm);
+  const walk = walkVault(root, secrets, options.oldForm, options.maxEntries ?? maxVisitedEntries);
   const manual = new Map<string, PinnedFile>();
   for (const file of [...entities, ...walk.files]) {
     if ((file.pinned === "full" || file.pinned === "summary") && !manual.has(file.path)) manual.set(file.path, file);
@@ -130,10 +134,11 @@ function walkVault(
   root: string,
   secrets: SecretPaths,
   oldForm: boolean,
+  maxEntries: number,
 ): { readonly files: PinnedFile[]; readonly complete: boolean } {
   const files: PinnedFile[] = [];
   let complete = true;
-  const budget = { entries: maxVisitedEntries, bytes: maxReadBytes };
+  const budget = { entries: maxEntries, bytes: maxReadBytes };
   const queue: string[] = [""];
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
     for (const entry of entriesOf(join(root, folder))) {

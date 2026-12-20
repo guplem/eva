@@ -2523,7 +2523,7 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
-  test("the question about an edited calendar event has its two answers as buttons (#1414)", async () => {
+  test("the question about a deleted calendar event has its three answers as buttons (#1438)", async () => {
     const bot = createBot();
     eva.reportProblem("thing_calendar:dentist", {
       level: "warn",
@@ -2533,9 +2533,11 @@ describe("alerts, logs and restart", () => {
     const question = (): Record<string, unknown> | undefined =>
       telegram
         .callsTo("sendMessage")
-        .find((call) => JSON.stringify(call.params["reply_markup"] ?? null).includes("k:dentist:apply"))?.params;
+        .find((call) => JSON.stringify(call.params["reply_markup"] ?? null).includes("k:dentist:restore"))?.params;
     await settle(bot, () => question() !== undefined);
-    expect(JSON.stringify(question()?.["reply_markup"])).toContain("k:dentist:restore");
+    expect(JSON.stringify(question()?.["reply_markup"])).toContain("k:dentist:complete");
+    expect(JSON.stringify(question()?.["reply_markup"])).toContain("k:dentist:clear");
+    expect(JSON.stringify(question()?.["reply_markup"])).not.toContain("k:dentist:apply");
     telegram.pressButton(owner, "k:dentist:restore");
     // No Thing has this id, so the answer only closes the question.
     await settle(bot, () => telegram.sentTexts().some((text) => text === "Done."));

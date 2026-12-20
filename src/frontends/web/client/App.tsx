@@ -69,6 +69,7 @@ import { noticeReconnect } from "./widget-frames.ts";
 import { noticeThingsChanged } from "./things-changes.ts";
 import { isLongHide } from "./event-stream.ts";
 import {
+  calendarAnswerOf,
   evaWorkAddressOfProblem,
   problemSettingsRoute,
   shownProblems,
@@ -682,6 +683,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
   }
 
   const runProblemAction = (action: ProblemAction, key: string): void => {
+    const calendarAnswer = calendarAnswerOf[action];
     if (action === "pick_version") setConflictsOpen(true);
     else if (action === "open_eva_work") goTo(evaWorkAddressOfProblem(key), () => setScreen("eva-work"));
     else if (action === "create_vault_places") {
@@ -696,12 +698,12 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
           return refreshProblems();
         }, showError)
         .finally(() => setBusyProblem(null));
-    } else if (action === "apply_event" || action === "restore_event") {
+    } else if (calendarAnswer !== undefined) {
       // Each answer reads the event from Google and writes the Thing: one answer at a time.
       if (busyProblem !== null) return;
       setBusyProblem(key);
       api
-        .answerThingCalendar(key.slice(thingCalendarPrefix.length), action === "apply_event" ? "apply" : "restore")
+        .answerThingCalendar(key.slice(thingCalendarPrefix.length), calendarAnswer)
         .then(() => refreshProblems(), showError)
         .finally(() => setBusyProblem(null));
     }

@@ -3,6 +3,7 @@
  * two sorts. Inside one section a Thing fits when it fits any chosen filter. It must fit each section that has a
  * chosen filter. Plain functions with no read, so the web page runs them at each tap with no request.
  */
+import { extractTop } from "./fuzzy-match.ts";
 import type { SearchCard } from "./thing-requests.ts";
 
 export { placeLabel } from "./place-label.ts";
@@ -187,12 +188,8 @@ export function searchThings(
   const shown =
     text === ""
       ? filtered.toSorted(choice.sort === "priority" ? byPriority : byUpdate)
-      : filtered
-          .filter((thing) => matchesText(thing, text))
-          // The original ranks a text search by how well each Thing fits it, and its sort waits.
-          .map((thing) => ({ thing, score: textScore(thing, text) }))
-          .sort((a, b) => b.score - a.score || byPriority(a.thing, b.thing))
-          .map(({ thing }) => thing);
+      : // The original ranks a text search by how similar each Thing is, and its sort waits.
+        byText(filtered, text);
   const counts = new Map<string, number>();
   for (const group of groups)
     for (const filter of group.filters) counts.set(filter.id, shown.filter((thing) => filter.fits(thing)).length);
@@ -219,23 +216,21 @@ function plain(text: string): string {
     .toLowerCase();
 }
 
-const wordsOf = (text: string): string[] =>
-  plain(text)
-    .split(/\s+/u)
-    .filter((word) => word !== "");
+/**
+ * The text of [thing] that the search compares: its name and its description, as in the original. A missing one adds
+ * nothing, so a Thing with neither never matches. Accents go away here: the original's matcher keeps them.
+ */
+const searchableText = (thing: SearchCard): string =>
+  plain([thing.name, thing.description].filter((part) => part !== null).join(" "));
 
-/** True when the name or the description of [thing] holds each word of [text]. */
-export function matchesText(thing: SearchCard, text: string): boolean {
-  const haystack = plain(`${thing.name ?? ""} ${thing.description ?? ""}`);
-  return wordsOf(text).every((word) => haystack.includes(word));
-}
+/** The original's limit and cutoff for the search page: at most 50 Things, each with a score of at least 35 of 100. */
+const textLimit = 50;
+const textCutoff = 35;
 
-/** A higher score for a better fit: the whole text in the name, then each word in the name. */
-function textScore(thing: SearchCard, text: string): number {
-  const name = plain(thing.name ?? "");
-  const words = wordsOf(text);
-  let score = words.filter((word) => name.includes(word)).length;
-  if (name.includes(words.join(" "))) score += words.length;
-  if (name.startsWith(words.join(" "))) score += 1;
-  return score;
+/** The Things most similar to [text], the most similar first, as the original's `thingsSearch` ranks them (#1450). */
+function byText(things: readonly SearchCard[], text: string): SearchCard[] {
+  const ordered = things.toSorted(byPriority);
+  return extractTop(plain(text), ordered, searchableText, { limit: textLimit, cutoff: textCutoff }).map(
+    ({ choice }) => choice,
+  );
 }

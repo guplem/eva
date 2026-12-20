@@ -273,8 +273,12 @@ test("the Things page lists every open Thing, searches, filters, sorts and opens
   await expect(list.getByRole("link", { name: /Set up the project/ })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /Learn the banjo/ })).toHaveCount(0);
 
-  await page.getByRole("searchbox", { name: "Search the Things" }).fill("release");
-  await expect(list.getByRole("link")).toHaveCount(2);
+  // The search works by similarity, as in the original (#1450): the most similar Things show first.
+  await page.getByRole("searchbox", { name: "Search the Things" }).fill("relase");
+  await expect(list.getByRole("link").nth(0)).toHaveAccessibleName(/^Publish the release/);
+  await expect(list.getByRole("link").nth(1)).toHaveAccessibleName(/^Write the release notes/);
+  await page.getByRole("searchbox", { name: "Search the Things" }).fill("xyzzy");
+  await expect(list.getByRole("link")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search the Things" }).fill("");
 
   const filters = await filtersOf(page, isPhone);

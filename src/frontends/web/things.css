@@ -310,3 +310,28 @@
   font-weight: 600;
   margin-left: auto;
 }
+
+/* The page of every Thing (#1440). A computer shows the filters beside the list, as the original on a wide screen. */
+.things-search-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.things-filters,
+.things-filter-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.things-sort-hint {
+  margin: calc(var(--space-3) * -1) 0 0;
+}
+
+@media (max-width: 760px) {
+  .things-search-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

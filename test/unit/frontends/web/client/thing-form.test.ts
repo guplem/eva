@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ThingCard } from "../../../../../src/core/things/thing-requests.ts";
 import {
   blockText,
+  daysLeftWords,
   draftOf,
   durationChoiceOf,
   durationChoices,
@@ -253,5 +254,17 @@ describe("promptHint", () => {
     expect(promptHint(work)).toBe(
       "At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.",
     );
+  });
+});
+
+describe("daysLeftWords (#1440)", () => {
+  test("says the days left to the finish, today, or how late the Thing is", () => {
+    expect([5, 1, 0, -1, -3].map(daysLeftWords)).toEqual([
+      "5 days left",
+      "1 day left",
+      "Finish today",
+      "1 day late",
+      "3 days late",
+    ]);
   });
 });

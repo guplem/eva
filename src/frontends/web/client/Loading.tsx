@@ -690,6 +690,25 @@ function EvaWorkSkeleton(): ReactElement {
   );
 }
 
+/** The Things page (#1440): its title, its tools, and the rows of the list. */
+function ThingsSkeleton(): ReactElement {
+  return (
+    <div className="main life-view">
+      <div className="main-header" {...copies(".life-view .main-header", "left top right")}>
+        <div className="header-text">
+          <h1>Things</h1>
+          <div className="sub">
+            <Text width="200px" />
+          </div>
+        </div>
+      </div>
+      <div className="life-page things-page">
+        <ListSkeleton rows={5} />
+      </div>
+    </div>
+  );
+}
+
 /** The message box of a chat, and of the home page. */
 function ComposerSkeleton(): ReactElement {
   return (
@@ -819,6 +838,7 @@ export function AppSkeleton({
         {isLifeKind(page) && <LifePageSkeleton kind={page} entity={lifeEntity} />}
         {page === "files" && <FilesSkeleton />}
         {page === "eva-work" && <EvaWorkSkeleton />}
+        {page === "things" && <ThingsSkeleton />}
         {page === "settings" && <SettingsSkeleton />}
         {page === homePage && (
           // The home page is a page of its own, with no chat list (#1037): the widgets, then the message box.

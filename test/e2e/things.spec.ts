@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * The Things of the web app (#1412): the card of a project and of a case, and the Thing view in Files. The demo
@@ -250,4 +250,64 @@ test("a change from outside keeps an unsaved form, and Load again shows the chan
   } finally {
     await page.request.post("/api/things/change", { data: { action: "delete", reference } });
   }
+});
+
+/** The filters: beside the list on a computer, in a sheet on a phone. */
+async function filtersOf(page: Page, isPhone: boolean): Promise<Locator> {
+  if (!isPhone) return page.getByRole("complementary", { name: "Filters" });
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  return page.getByRole("dialog", { name: "Filters" });
+}
+
+test("the Things page lists every open Thing, searches, filters, sorts and opens a Thing (#1440)", async ({
+  page,
+}, testInfo) => {
+  const isPhone = testInfo.project.name === "phone";
+  await page.goto("/#/things");
+  const list = page.getByRole("region", { name: "Every Thing" });
+  // A loose Thing shows with its place and its days left. A done and a deleted Thing hide.
+  await expect(list.getByRole("link", { name: /^Renew the passport/ })).toContainText(
+    "No project or case · 5 days left",
+  );
+  await expect(list.getByRole("link", { name: /^Write the release notes/ })).toContainText("example-app");
+  await expect(list.getByRole("link", { name: /Set up the project/ })).toHaveCount(0);
+  await expect(list.getByRole("link", { name: /Learn the banjo/ })).toHaveCount(0);
+
+  await page.getByRole("searchbox", { name: "Search the Things" }).fill("release");
+  await expect(list.getByRole("link")).toHaveCount(2);
+  await page.getByRole("searchbox", { name: "Search the Things" }).fill("");
+
+  const filters = await filtersOf(page, isPhone);
+  await filters
+    .getByRole("group", { name: "Completion" })
+    .getByRole("button", { name: /^Done \d/ })
+    .click();
+  await filters
+    .getByRole("group", { name: "Archive" })
+    .getByRole("button", { name: /^Deleted \d/ })
+    .click();
+  if (isPhone) await page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "Close" }).click();
+  await expect(list.getByRole("link", { name: /Set up the project/ })).toBeVisible();
+  await expect(list.getByRole("link", { name: /Learn the banjo/ })).toBeVisible();
+
+  const lastChange = page.getByRole("group", { name: "Sort by" }).getByRole("button", { name: "Last change" });
+  await lastChange.click();
+  await expect(lastChange).toHaveAttribute("aria-pressed", "true");
+
+  await list.getByRole("link", { name: /^Renew the passport/ }).click();
+  await expect(page).toHaveURL(/#\/files\/Life\/Things\/Renew%20the%20passport\.thing\.md$/);
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+
+  // The page keeps the filters and the sort as the person left them.
+  await page.goBack();
+  await expect(list.getByRole("link", { name: /Learn the banjo/ })).toBeVisible();
+});
+
+test("the Things card of a project opens the Things page with only that project (#1440)", async ({ page }) => {
+  await page.goto(`/${project}`);
+  await page.getByRole("region", { name: "Things" }).getByRole("link", { name: "Search" }).click();
+  await expect(page).toHaveURL(/#\/things$/);
+  const list = page.getByRole("region", { name: "Every Thing" });
+  await expect(list.getByRole("link", { name: /^Write the release notes/ })).toBeVisible();
+  await expect(list.getByRole("link", { name: /^Renew the passport/ })).toHaveCount(0);
 });

@@ -10,6 +10,8 @@ import {
   destinationOf,
   evaWorkAddressOf,
   evaWorkThingOf,
+  thingsAddressOf,
+  thingsPlaceOf,
   homeAddress,
   homePage,
   linkedChatIdOf,
@@ -73,6 +75,7 @@ describe("addressOf", () => {
       "#/chats",
       "#/projects",
       "#/files",
+      "#/things",
       "#/eva-work",
       "#/cases",
       "#/people",
@@ -272,5 +275,15 @@ describe("chatAddressOf (#935)", () => {
       projectId: "2026-01-01-0000-example-app",
       chatId: "c1",
     });
+  });
+});
+
+describe("thingsPlaceOf and thingsAddressOf (#1440)", () => {
+  test("the Things page can name one folder, so a project opens it with only its Things", () => {
+    const folder = "Projects/2026-01-01-1000-example-app";
+    expect(thingsAddressOf(null)).toBe("#/things");
+    expect(thingsPlaceOf("#/things")).toBeNull();
+    expect(thingsPlaceOf(thingsAddressOf(folder))).toBe(folder);
+    expect(destinationOf(thingsAddressOf(folder))).toBe("things");
   });
 });

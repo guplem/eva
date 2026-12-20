@@ -13,6 +13,7 @@ import { Dialog } from "./Dialog.tsx";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
+import { thingsAddressOf } from "./navigation.ts";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
@@ -221,6 +222,10 @@ export function ThingsSessionCard({ session }: { readonly session: ThingsSession
         <span className={`pill dot ${running ? "ok" : "idle"}`}>
           {running ? `${minutesWords(left)} left` : "No session"}
         </span>
+        {/* The page of every Thing, with the search and the filters of the original (#1440). */}
+        <a className="button-link plain" href={thingsAddressOf(null)}>
+          <Icon name="search" /> All Things
+        </a>
       </div>
       {active !== null ? (
         <button type="button" className="session-thing" onClick={() => setOpen("session")}>

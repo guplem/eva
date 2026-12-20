@@ -12,6 +12,8 @@ export const destinations = [
   { id: "chats", label: "Chats", icon: "chat" },
   { id: "projects", label: "Projects", icon: "briefcase" },
   { id: "files", label: "Files", icon: "folder" },
+  // Every Thing of the person, with the search and the filters of the original app (#1440).
+  { id: "things", label: "Things", icon: "clipboard" },
   { id: "eva-work", label: evaWorkTitle, icon: "clock" },
   // The Life pages: one for each kind of entity in the vault's `Life/` folder (#911).
   { id: "cases", label: "Cases", icon: "case" },
@@ -196,4 +198,17 @@ export function evaWorkAddressOf(reference: string | null): string {
 export function chatAddressOf(chat: { readonly id: string; readonly projectId: string | null }): string {
   if (chat.projectId === null) return assistantChatAddressOf(chat.id);
   return projectAddressOf({ kind: "chat", projectId: chat.projectId, chatId: chat.id });
+}
+
+/**
+ * The folder that the address of the Things page names, as `#/things/<folder>`, or null for the page as the person
+ * left it. The Things card of a project opens the page so, with only its Things (#1440).
+ */
+export function thingsPlaceOf(hash: string): string | null {
+  const match = /^#\/things\/([^/]+)$/.exec(hash);
+  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+}
+
+export function thingsAddressOf(folder: string | null): string {
+  return folder === null ? addressOf("things") : `${addressOf("things")}/${encodeURIComponent(folder)}`;
 }

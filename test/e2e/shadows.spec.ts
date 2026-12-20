@@ -128,6 +128,7 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     // Eva's work (#1417): the card of her Things, and the Thing view in a card.
     ["#/eva-work", [page.locator(".things-list")]],
     ["#/eva-work/demo-daily-summary", [page.getByRole("form", { name: "Fields of the Thing" })]],
+    ["#/things", [page.getByRole("region", { name: "Every Thing" })]],
     ["#/settings", [page.locator(".section-card").first()]],
     ["#/settings/engines", [page.getByRole("region", { name: "Actions that reach other people" })]],
     ["#/settings/devices", [page.getByRole("region", { name: "Computers" })]],

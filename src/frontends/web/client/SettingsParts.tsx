@@ -429,7 +429,13 @@ export function ChoiceChips<T extends string>({
   ...chosen
 }: {
   readonly label: string;
-  readonly choices: readonly { readonly value: T; readonly label: string; readonly icon?: IconName }[];
+  readonly choices: readonly {
+    readonly value: T;
+    readonly label: string;
+    readonly icon?: IconName;
+    /** A number after the label, such as how many shown items fit the chip. */
+    readonly count?: number;
+  }[];
   readonly hint?: ReactNode;
 } & ChipValue<T>): ReactElement {
   const head = (
@@ -466,6 +472,13 @@ export function ChoiceChips<T extends string>({
             {picked.includes(choice.value) && <Icon name="check" className="choice-tick" />}
             {choice.icon !== undefined && <Icon name={choice.icon} />}
             {choice.label}
+            {/* A space, so a screen reader reads the label and the count as two words. */}
+            {choice.count !== undefined && (
+              <>
+                {" "}
+                <span className="choice-count">{choice.count}</span>
+              </>
+            )}
           </button>
         ))}
       </div>

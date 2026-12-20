@@ -40,7 +40,12 @@ import type { GitHubRepository } from "../../../core/vault/github-repositories.t
 import type { NewVaultAnswers, VaultSetupResult } from "../../../core/vault/vault-setup.ts";
 import type { Project } from "../../../core/projects/project-catalog.ts";
 import type { LifeEntity, LifeEntityDetail } from "../../../core/life/life-catalog.ts";
-import type { ThingChange, ThingDetails, ThingListAnswer } from "../../../core/things/thing-requests.ts";
+import type {
+  ThingChange,
+  ThingDetails,
+  ThingListAnswer,
+  ThingSearchAnswer,
+} from "../../../core/things/thing-requests.ts";
 import type { SessionCard, SessionChange } from "../../../core/things/session-requests.ts";
 import type { ThingsChangedEvent } from "../../../core/things/things-changed.ts";
 import type { ThingsOwner } from "../../../core/things/thing-scan.ts";
@@ -686,6 +691,8 @@ export const api = {
       "GET",
       `/api/things?${"folder" in place ? `folder=${encodeURIComponent(place.folder)}` : "owner=eva"}${finished ? "&finished=true" : ""}`,
     ),
+  /** Every Thing of the person, also a finished and a deleted one, for the Things page (#1440). */
+  allThings: (): Promise<ThingSearchAnswer> => request("GET", "/api/things/all"),
   thing: (reference: string, owner: ThingsOwner = "person"): Promise<ThingDetails> =>
     request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}${ownerQuery(owner)}`),
   changeThing: (change: ThingChange, owner: ThingsOwner = "person"): Promise<ThingDetails> =>

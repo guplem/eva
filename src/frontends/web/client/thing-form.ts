@@ -200,6 +200,13 @@ const quoted = (names: readonly string[]): string => names.map((name) => `“${n
 /** A readable date of the core, such as `2026-12-21 09:00`. */
 export const shownDate = (date: string): string => date.slice(0, 16).replace("T", " ");
 
+/** The days left to the finish of a Thing, as its row shows them on the Things page (#1440). */
+export function daysLeftWords(days: number): string {
+  const count = (value: number): string => (value === 1 ? "1 day" : `${String(value)} days`);
+  if (days === 0) return "Finish today";
+  return days > 0 ? `${count(days)} left` : `${count(-days)} late`;
+}
+
 const reasonWords: Readonly<Record<ThingBlockReason, (thing: ThingCard) => string>> = {
   startDate: (thing) => `It starts on ${shownDate(thing.startDate ?? "")}.`,
   deletion: () => "It is deleted.",

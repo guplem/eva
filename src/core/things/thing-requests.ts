@@ -504,7 +504,11 @@ export function thingSearchList(things: ThingsService): ThingSearchAnswer {
       importanceValue: thing.importance,
       updated: thing.updateDate === null ? null : dateToFileText(thing.updateDate.inZone(zone)),
       order: order.get(entry.path) ?? 0,
-      daysLeft: thing.finishDate === null ? null : daysBetween(now, thing.finishDate),
+      // A closed Thing is never late, as the due-soon notice says.
+      daysLeft:
+        thing.finishDate === null || thing.deletionDate !== null || thing.fullyFinished(now)
+          ? null
+          : daysBetween(now, thing.finishDate),
       place: placeLabel(thing.groupId, things.ownFolder),
     };
   });

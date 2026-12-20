@@ -580,3 +580,20 @@ describe("placeLabel", () => {
     expect(placeLabel("Life/Cases/2026-05-15-2025-taxes", "Life/Things")).toBe("2025-taxes");
   });
 });
+
+describe("thingSearchList days left", () => {
+  test("a done or a deleted Thing has no days left, as the due-soon notice skips it", () => {
+    const things = service();
+    const past = ZonedDate.fromMicroseconds(Date.parse("2026-11-20T10:00:00Z") * 1000, zone);
+    things.complete(things.create({ name: "Done", fields: { finishDate: past } }).path);
+    things.delete(things.create({ name: "Gone", fields: { finishDate: past } }).path);
+    const open = things.create({ name: "Late", fields: { finishDate: past } });
+    const answer = thingSearchList(things);
+    const days = (name: string): number | null | undefined =>
+      answer.things.find((thing) => thing.name === name)?.daysLeft;
+    expect(days("Done")).toBeNull();
+    expect(days("Gone")).toBeNull();
+    expect(days("Late")).toBe(-30);
+    expect(open.path).toContain("Late");
+  });
+});

@@ -20,9 +20,9 @@ function addProject(id: string, frontMatter: string, body: string, base = join(v
   write(`${id}/AGENTS.md`, `---\ncreated: 2025-01-01T09:00\n${frontMatter}\n---\n${body}`, base);
 }
 
-function block(oldForm = false): ReturnType<typeof pinnedBlock> {
+function block(oldForm = false, maxEntries?: number): ReturnType<typeof pinnedBlock> {
   return pinnedBlock({
-    files: findPinnedFiles(vault, { oldForm }),
+    files: findPinnedFiles(vault, { oldForm, maxEntries }),
     projects: discoverProjects({ vaultPath: vault, extraRoots: [join(root, "extra")] }),
     today,
   });
@@ -203,10 +203,10 @@ describe("pinnedBlock", () => {
   });
 
   test("a large folder never hides an open case, and a stopped walk says so", () => {
-    for (let index = 0; index < 20_050; index += 1) write(`Library/${String(index)}.txt`, "");
+    for (let index = 0; index < 250; index += 1) write(`Library/${String(index)}.txt`, "");
     write("Life/Cases/2026-10-01-claim/Case.md", "---\nstatus: open\n---\n");
     write("Zeta/Late.md", "---\npinned: summary\n---\n");
-    const result = block();
+    const result = block(false, 200);
     expect(result.complete).toBe(false);
     expect(result.text).toContain("Life/Cases/2026-10-01-claim/Case.md");
   });

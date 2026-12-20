@@ -77,6 +77,30 @@ describe("thingList", () => {
     expect(thingList(things, { folder: project, includeFinished: false }).things[0]?.unmetNeeds).toEqual(["No rain"]);
   });
 
+  test("with a session, a Thing that does not fit in the time left is blocked, with both times (#1452)", () => {
+    const things = service();
+    things.create({ name: "Long", folder: project, fields: { durationMin: duration({ hours: 2 }) } });
+    things.startSession(duration({ minutes: 20 }));
+    const [card] = thingList(things, { folder: project, includeFinished: false }).things;
+    expect(card?.state).toBe("blocked");
+    expect(card?.blockReason).toBe("time");
+    expect(card?.durationMinMinutes).toBe(120);
+    expect(card?.sessionMinutesLeft).toBe(20);
+    now = new Date(now.getTime() + 30_000);
+    expect(thingList(things, { folder: project, includeFinished: false }).things[0]?.sessionMinutesLeft).toBe(19);
+  });
+
+  test("with no session, or a session that ended, the time sets no limit (#1452)", () => {
+    const things = service();
+    things.create({ name: "Long", folder: project, fields: { durationMin: duration({ hours: 2 }) } });
+    const first = thingList(things, { folder: project, includeFinished: false }).things[0];
+    expect([first?.state, first?.sessionMinutesLeft]).toEqual(["ready", null]);
+    things.startSession(duration({ minutes: 20 }));
+    now = new Date(now.getTime() + 21 * 60_000);
+    const ended = thingList(things, { folder: project, includeFinished: false }).things[0];
+    expect([ended?.state, ended?.sessionMinutesLeft]).toEqual(["ready", null]);
+  });
+
   test("an empty folder gives no Thing", () => {
     expect(thingList(service(), { folder: project, includeFinished: false }).things).toEqual([]);
   });

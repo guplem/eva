@@ -190,9 +190,20 @@ export function stateOf(thing: ThingCard): { readonly label: string; readonly to
   if (thing.deleted) return { label: "Deleted", tone: "failed" };
   if (thing.completion === "fullyFinished") return { label: "Done", tone: "idle" };
   if (thing.completion === "temporarilyFinished") return { label: "Done for now", tone: "idle" };
-  if (thing.blockReason === "dependency" || thing.unmetNeeds.length > 0) return { label: "Blocked", tone: "warn" };
+  // The time left in the session blocks too: only a new session can change it (#1452).
+  if (thing.blockReason === "dependency" || thing.blockReason === "time" || thing.unmetNeeds.length > 0)
+    return { label: "Blocked", tone: "warn" };
   if (thing.state === "blocked") return { label: "Waiting", tone: "warn" };
   return { label: "Ready", tone: "ok" };
+}
+
+/** A span of minutes in short words, such as `1 h 20 min`. */
+export function minutesWords(minutes: number): string {
+  const whole = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (hours === 0) return `${String(rest)} min`;
+  return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
 }
 
 const quoted = (names: readonly string[]): string => names.map((name) => `“${name}”`).join(", ");
@@ -213,7 +224,10 @@ const reasonWords: Readonly<Record<ThingBlockReason, (thing: ThingCard) => strin
   startDate: (thing) => `It starts on ${shownDate(thing.startDate ?? "")}.`,
   deletion: () => "It is deleted.",
   schedule: () => "Its weekly schedule does not include now.",
-  time: () => "It takes longer than the time left.",
+  time: (thing) =>
+    thing.sessionMinutesLeft === null
+      ? "It takes longer than the time left."
+      : `It does not fit in the session: it needs ${minutesWords(thing.durationMinMinutes)}, and ${minutesWords(thing.sessionMinutesLeft)} ${thing.sessionMinutesLeft === 1 ? "is" : "are"} left.`,
   nextExecution: (thing) =>
     thing.nextExecutionDate === null
       ? "It was done a short time ago."

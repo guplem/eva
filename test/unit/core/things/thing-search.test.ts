@@ -41,6 +41,7 @@ function card(name: string, fields: Partial<SearchCard> = {}): SearchCard {
     completionDates: [],
     lastRejection: null,
     nextExecutionDate: null,
+    sessionMinutesLeft: null,
     unmetNeeds: [],
     evaWork: null,
     updated: null,
@@ -103,6 +104,12 @@ describe("searchThings", () => {
     expect(names(searchThings(all, choice(["state:ready", "state:blocked"])).shown)).toEqual(
       names(all.toSorted((a, b) => a.order - b.order)),
     );
+  });
+
+  test("a Thing that only an unmet Need of the session holds back is blocked, not to do (#1452)", () => {
+    const held = card("Walk", { needs: ["No rain"], unmetNeeds: ["No rain"] });
+    expect(names(searchThings([held], choice(["state:ready"])).shown)).toEqual([]);
+    expect(names(searchThings([held], choice(["state:blocked"])).shown)).toEqual(["Walk"]);
   });
 
   test("filters of two sections narrow the result", () => {

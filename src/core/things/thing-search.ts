@@ -5,6 +5,7 @@
  */
 import { extractTop } from "./fuzzy-match.ts";
 import type { SearchCard } from "./thing-requests.ts";
+import { isReady } from "./thing-view.ts";
 
 export { placeLabel } from "./place-label.ts";
 
@@ -93,8 +94,9 @@ export function searchFilterGroups(input: {
     {
       label: "Readiness",
       filters: [
-        { id: "state:ready", label: "To do", fits: (thing) => thing.state === "ready" },
-        { id: "state:blocked", label: "Blocked", fits: (thing) => thing.state === "blocked" },
+        // An unmet Need of the session blocks a Thing too, as its row says (#1452).
+        { id: "state:ready", label: "To do", fits: (thing) => isReady(thing) },
+        { id: "state:blocked", label: "Blocked", fits: (thing) => !isReady(thing) },
       ],
     },
     {

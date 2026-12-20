@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from "rea
 import type { ThingCard, ThingDetails } from "../../../core/things/thing-requests.ts";
 import type { ThingsOwner } from "../../../core/things/thing-scan.ts";
 import { api, ApiError } from "./api.ts";
-import { onThingsChanged } from "./things-changes.ts";
+import { followSession, onThingsChanged } from "./things-changes.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "./Loading.tsx";
@@ -79,7 +79,10 @@ export function ThingView({
     let isCurrent = true;
     api.thing(path, owner).then(
       (found) => {
-        if (isCurrent) setDetails(found);
+        if (isCurrent) {
+          setDetails(found);
+          if (owner !== "eva") followSession(found.thing.sessionMinutesLeft);
+        }
       },
       (caught: unknown) => {
         if (!isCurrent) return;
@@ -114,7 +117,13 @@ export function ThingView({
     const stop = onThingsChanged(() => {
       api.thing(path, owner).then(
         (found) => {
-          if (!isCurrent || saving.current || found.version === newest.current) return;
+          if (!isCurrent || saving.current) return;
+          // The same file can change its state, such as when the session ends (#1452). The form keeps what the person types.
+          if (found.version === newest.current) {
+            setDetails(found);
+            if (owner !== "eva") followSession(found.thing.sessionMinutesLeft);
+            return;
+          }
           if (unsaved.current)
             setProblem({ text: "This Thing changed. Load it again to see the change.", changed: true });
           else onChanged(path);

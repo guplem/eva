@@ -148,6 +148,7 @@ describe("eva things (#1411)", () => {
     expect(read("Life/Things/Needs.md")).toContain("No rain");
     const session = (await json("session")) as { session: { unmetNeeds: string[] } };
     expect(session.session.unmetNeeds).toEqual(["No rain"]);
+    expect((await things("show", created.id)).output).toContain("state: blocked (recentRejection; needs No rain)");
   });
 
   test("a session starts, picks one Thing, and ends", async () => {

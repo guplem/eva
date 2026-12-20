@@ -25,7 +25,7 @@ import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
 import { daysLeftWords } from "./thing-form.ts";
 import { BrokenThings, NewThingForm, ThingRow } from "./ThingList.tsx";
-import { onThingsChanged } from "./things-changes.ts";
+import { followSessionOf, onThingsChanged } from "./things-changes.ts";
 import {
   defaultSearchChoice,
   placeChoice,
@@ -75,7 +75,10 @@ export function ThingsPage(): ReactElement {
     let isCurrent = true;
     api.allThings().then(
       (found) => {
-        if (isCurrent) setAnswer(found);
+        if (isCurrent) {
+          setAnswer(found);
+          followSessionOf(found.things);
+        }
       },
       () => {
         if (isCurrent) setAnswer("failed");

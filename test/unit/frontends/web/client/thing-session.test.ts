@@ -10,11 +10,11 @@ import {
   metOf,
   minimumChoiceOf,
   minutesLeft,
-  minutesWords,
   noActiveWords,
   thingFacts,
   unmetOf,
 } from "../../../../../src/frontends/web/client/thing-session.ts";
+import { minutesWords } from "../../../../../src/frontends/web/client/thing-form.ts";
 
 const thing: ThingCard = {
   id: "id-1",
@@ -44,6 +44,7 @@ const thing: ThingCard = {
   completionDates: [],
   lastRejection: null,
   nextExecutionDate: null,
+  sessionMinutesLeft: null,
   unmetNeeds: [],
   evaWork: null,
 };

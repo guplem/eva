@@ -43,6 +43,7 @@ const card: ThingCard = {
   completionDates: [],
   lastRejection: null,
   nextExecutionDate: null,
+  sessionMinutesLeft: null,
   unmetNeeds: [],
   evaWork: null,
 };
@@ -158,6 +159,7 @@ describe("the state of a Thing", () => {
     expect(stateOf({ ...card, completion: "temporarilyFinished", state: "blocked" }).label).toBe("Done for now");
     expect(stateOf({ ...card, deleted: true }).label).toBe("Deleted");
     expect(stateOf({ ...card, state: "blocked", blockReason: "schedule" }).label).toBe("Waiting");
+    expect(stateOf({ ...card, state: "blocked", blockReason: "time" }).label).toBe("Blocked");
   });
 
   test("names the unfinished dependency that blocks it", () => {
@@ -192,6 +194,9 @@ describe("each reason of the engine in words", () => {
     expect(blocked("startDate")).toBe("It starts on 2026-12-21 09:00.");
     expect(blocked("schedule")).toBe("Its weekly schedule does not include now.");
     expect(blocked("time")).toBe("It takes longer than the time left.");
+    expect(blocked("time", { durationMinMinutes: 120, sessionMinutesLeft: 20 })).toBe(
+      "It does not fit in the session: it needs 2 h, and 20 min are left.",
+    );
     expect(blocked("nextExecution")).toBe("It was done a short time ago.");
     expect(blocked("nextExecution", { nextExecutionDate: "2026-12-22T09:00:00+01:00" })).toBe(
       "It was done a short time ago. It comes back on 2026-12-22 09:00.",

@@ -4,7 +4,7 @@
  */
 import type { ThingBlockReason } from "./engine/models.ts";
 import { ThingLookup } from "./engine/thing.ts";
-import { inMinutes, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
+import { duration, inMinutes, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { scheduleWindowText } from "./schedule-text.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import { dateToFileText, durationToFileText, importanceToFile } from "./thing-values.ts";
@@ -55,6 +55,8 @@ export interface ThingView {
   readonly deleted: boolean;
   readonly active: boolean;
   readonly needs: readonly string[];
+  /** The Needs of it that the session marks as not met now. */
+  readonly unmetNeeds: readonly string[];
   readonly dependencies: readonly ThingDependencyView[];
   readonly startDate: string | null;
   readonly finishDate: string | null;
@@ -74,14 +76,22 @@ const dateText = (date: ZonedDate | null, zone: string): string | null =>
   date === null ? null : dateToFileText(date.inZone(zone));
 
 /**
+ * With no session, the time sets no limit (#1452). The original gives zero time and blocks every Thing, but then a
+ * list says nothing useful. The engine needs a length, so one year stands for "no limit".
+ */
+const noSessionLimit = duration({ days: 365 });
+
+/**
  * The view of [entry], one of the entries of [overview]. Its state is for [availableTime], else for the time left in the
- * session.
+ * session, else for no time limit. So every screen and `eva things` show one state at one moment (#1452).
  */
 export function viewThing(overview: ThingsOverview, entry: ThingEntry, availableTime?: Duration): ThingView {
   const { thing } = entry;
   const { now, zone } = overview;
   const lookup = new ThingLookup(overview.things);
-  const blockReason = thing.blockReason(now, now.add(availableTime ?? overview.remaining), overview.things, lookup);
+  const time = availableTime ?? (overview.remaining > 0 ? overview.remaining : noSessionLimit);
+  const blockReason = thing.blockReason(now, now.add(time), overview.things, lookup);
+  const unmet = overview.session.unmetNeeds.map((need) => need.trim().toLowerCase());
   const nextExecution = thing.nextExecutionDate(now);
   const id = thing.id ?? "";
   return {
@@ -101,6 +111,7 @@ export function viewThing(overview: ThingsOverview, entry: ThingEntry, available
     deleted: thing.deletionDate !== null,
     active: overview.session.activeThing !== null && overview.session.activeThing === id,
     needs: thing.needs,
+    unmetNeeds: thing.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
     dependencies: thing.dependencies.map((dependency) => {
       const required = lookup.requiredBy(dependency);
       const requiredEntry = overview.entries.find((other) => other.thing.id === dependency.thingId);
@@ -132,6 +143,12 @@ function completionOf({ thing }: ThingEntry, now: ZonedDate): ThingCompletion {
   return "notStarted";
 }
 
+/**
+ * True when the person can do [view] now: the engine finds no block, and the session meets each of its Needs. The
+ * engine knows no Need, so the lists add them, as the row of a Thing says (#1452).
+ */
+export const isReady = (view: ThingView): boolean => view.state === "ready" && view.unmetNeeds.length === 0;
+
 /** True when [view] belongs in a list that asks for [filter]. No filter means every Thing that is not deleted. */
 export function matchesState(view: ThingView, filter: ThingStateFilter | null): boolean {
   if (filter === "all") return true;
@@ -141,8 +158,9 @@ export function matchesState(view: ThingView, filter: ThingStateFilter | null): 
     case null:
       return true;
     case "ready":
+      return isReady(view);
     case "blocked":
-      return view.state === filter;
+      return !isReady(view);
     case "not-started":
       return view.completion === "notStarted";
     case "ongoing":

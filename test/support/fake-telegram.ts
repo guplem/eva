@@ -61,9 +61,16 @@ const richBlockLimit = 500;
 const lonePattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const commandPattern = /^[a-z0-9_]{1,32}$/;
 
+/** Counts the fakes, so each one has its own token. */
+let fakeCount = 0;
+
 export class FakeTelegram {
   readonly calls: RecordedCall[] = [];
-  readonly token = "123456:fake-telegram-token-for-tests";
+  /**
+   * Each fake has its own token. A new fake can get the port of an old one, and a bot of the old test can still send a
+   * late call. That call must not land in the new test.
+   */
+  readonly token = `123456:fake-telegram-token-for-tests-${String((fakeCount += 1))}`;
   private readonly updates: Record<string, unknown>[] = [];
   private readonly errors = new Map<string, ScriptedError>();
   /** A slow connection: each sendMessage answers after this wait, so the order of the sends shows. */
@@ -94,6 +101,8 @@ export class FakeTelegram {
       port: 0,
       fetch: async (request) => {
         const url = new URL(request.url);
+        if (!url.pathname.startsWith(`/bot${this.token}/`) && !url.pathname.startsWith(`/file/bot${this.token}/`))
+          return refusalResponse({ code: 401, description: "Unauthorized" });
         if (url.pathname.startsWith("/file/")) {
           const bytes = this.files.get(url.pathname.split("/").slice(3).join("/"));
           return bytes === undefined ? new Response("missing", { status: 404 }) : new Response(bytes);

@@ -576,6 +576,8 @@ Where each thing to do goes is Eva's standard, the same for every person: _Thing
 - **The page of a project and the page of a case** have a **Things** card. It lists the open Things in that folder, each with its state: **Ready**, **Waiting**, **Blocked**, **Done for now** or **Done**. The card hides a deleted Thing. Its view shows **Deleted**. A Thing that waits says why, such as the Thing that must be done first, or a Need that is not met now. The card does not count the time left in a session: the home page shows the session, as described below.
   - Tick **Show completed** to also list the Things that are done.
   - Tap **Search** to open the **Things** page with only the Things of this folder.
+  - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
+  - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.
 - **The Things page** lists every Thing, also the ones with no project and no case, which live in `Life/Things/`. Open it from the navigation, from **All Things** on the session card of the home page, or from **Search** on a Things card. It has the search, the filters and the sorts of the original Things app.
   - Type in the search box to find a Thing by a part of its name or its description. The best match shows first. The sort waits until the box is empty again.
   - Sort by **Priority**, the order in which Eva would pick the Things, or by **Last change**, the newest first.
@@ -585,8 +587,6 @@ Where each thing to do goes is Eva's standard, the same for every person: _Thing
   - Each row shows the name, the state, the place, and the days left to the finish. Tap a row to open the Thing.
   - The page keeps the filters and the sort as you left them, in this browser.
   - Add a Thing at the foot of the list. It goes to `Life/Things/`.
-  - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
-  - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.
 - **Tap a Thing** to open it in Files. A `.thing.md` file shows the Thing view. Choose **Raw** to read the text of the file, and **Edit** to change it by hand.
   - At the top, the view shows the state, why the Thing waits, **Active now** when it is the active Thing of the session, and when a repeating Thing comes back.
   - **Complete** marks it as done now. A Thing that repeats comes back after its wait. The **Completions** list at the end shows each completion. **Remove** beside one takes it away. A Thing that is **Done** has no **Complete** and no **Reject**.

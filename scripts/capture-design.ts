@@ -235,6 +235,8 @@ const scenes: readonly Scene<Demo>[] = [
       await page.getByRole("form", { name: "Fields of the Thing" }).waitFor();
     },
   },
+  // The page of every Thing (#1440): the search, the sorts, and the filters beside the list or in a sheet.
+  { name: "things", show: (page) => openAddress(page, "#/things", "Things") },
   { name: "people", show: (page) => openAddress(page, "#/people", "People") },
   { name: "inventory", show: (page) => openAddress(page, "#/inventory", "Inventory") },
   { name: "pets", show: (page) => openAddress(page, "#/pets", "Pets") },

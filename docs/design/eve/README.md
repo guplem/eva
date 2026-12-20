@@ -395,6 +395,17 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 - One form holds every field, with the shared `field` classes, `Segmented` for the duration and the importance (`ChoiceChips` with one value), and chips for the Needs and the days. Save is at the end of the form.
 - Reject opens a dialog with the reasons of the original app. A reason opens the field that it changes.
 
+### Things
+
+![Computer](screenshots/things-computer-light.webp) ![Phone](screenshots/things-phone-light.webp)
+
+- The page of every Thing has the layout of a Life page: the title with the count, then the tools (`client/ThingsPage.tsx`).
+- The tools are the search field of a Life page and a `Segmented` for the sort. The sort turns off while the person searches.
+- A computer shows the filters in a card beside the list. A phone shows a "Filters" button with the number of chosen filters, and the filters in a sheet.
+- Each section of filters is a `ChoiceChips` with several values. Each chip shows its count after the label, in `--muted`.
+- The list reuses the rows of the Things card, with one more line: the place and the days left.
+- The home session card and the Things card of a project link to the page with a `button-link plain`.
+
 ### Life pages
 
 Cases, People, Inventory, Pets and Periods share one page layout (`client/LifeView.tsx`). Their icons are `case`, `people`, `box`, `paw` and `timeline`.

@@ -273,6 +273,20 @@ const scenes: readonly Scene<undefined>[] = [
       for (const id of Array.isArray(ids) ? ids : []) await deleteChat(page, id);
     },
   },
+  {
+    name: "things-filters",
+    // The filters of the Things page (#1440): beside the list on a computer, in a sheet on a phone.
+    show: async (page, view) => {
+      await page.evaluate(() => (window.location.hash = "#/things"));
+      await page.getByRole("region", { name: "Every Thing" }).getByRole("link").first().waitFor();
+      if (view.device !== "phone") return;
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      await page.getByRole("dialog", { name: "Filters" }).waitFor();
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
 ];
 
 /** Opens a file of the demo vault on the Files page, and waits for its bar. */

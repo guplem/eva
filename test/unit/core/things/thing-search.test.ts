@@ -192,3 +192,15 @@ describe("searchFilterGroups", () => {
     ]);
   });
 });
+
+describe("a stored filter that the page no longer offers (#1440)", () => {
+  test("does nothing and does not count, so the list never empties with no chip to undo it", () => {
+    const things = [card("Walk", { needs: ["At home"] })];
+    const result = searchThings(things, choice(["need:garden", "place:Gone"]), {
+      places: [{ folder: "Life/Things", label: "No project or case" }],
+      needs: ["At home"],
+    });
+    expect(names(result.shown)).toEqual(["Walk"]);
+    expect(result.chosen).toBe(0);
+  });
+});

@@ -5,6 +5,8 @@
  */
 import type { SearchCard } from "./thing-requests.ts";
 
+export { placeLabel } from "./place-label.ts";
+
 export type SearchSort = "priority" | "updated";
 
 /** What the person chose: the ids of the chosen filters, the sort and the text. */
@@ -158,11 +160,24 @@ export interface SearchResult {
   readonly shown: readonly SearchCard[];
   /** For each filter, how many of the shown Things fit it, as the chips of the original show. */
   readonly counts: ReadonlyMap<string, number>;
+  /** How many chosen filters the page offers. A stored filter of a place or a Need that is gone does not count. */
+  readonly chosen: number;
 }
 
-/** The Things that [choice] shows, in its order, and the count of each filter. */
-export function searchThings(things: readonly SearchCard[], choice: SearchChoice): SearchResult {
-  const groups = searchFilterGroups({ places: placesOf(things), needs: needsOf(things, choice.filters) });
+/**
+ * The Things that [choice] shows, in its order, and the count of each filter. [offered] holds the places and the
+ * Needs that the page offers. A chosen filter that it does not offer, such as a Need that is gone, does nothing, so
+ * the person never sees an empty list with no chip to undo it.
+ */
+export function searchThings(
+  things: readonly SearchCard[],
+  choice: SearchChoice,
+  offered: { readonly places: readonly SearchPlace[]; readonly needs: readonly string[] } = {
+    places: placesOf(things),
+    needs: things.flatMap((thing) => thing.needs),
+  },
+): SearchResult {
+  const groups = searchFilterGroups(offered);
   const chosen = new Set(choice.filters);
   const sections = groups
     .map((group) => group.filters.filter((filter) => chosen.has(filter.id)))
@@ -181,18 +196,11 @@ export function searchThings(things: readonly SearchCard[], choice: SearchChoice
   const counts = new Map<string, number>();
   for (const group of groups)
     for (const filter of group.filters) counts.set(filter.id, shown.filter((thing) => filter.fits(thing)).length);
-  return { shown, counts };
+  return { shown, counts, chosen: [...counts.keys()].filter((id) => chosen.has(id)).length };
 }
 
-/** The folders of [things], so a chosen place filter fits even when the page did not list the place. */
 function placesOf(things: readonly SearchCard[]): SearchPlace[] {
   return [...new Set(things.map((thing) => thing.folder))].map((folder) => ({ folder, label: folder }));
-}
-
-/** The Needs that the chosen filters name. */
-function needsOf(things: readonly SearchCard[], filters: readonly string[]): string[] {
-  const named = new Set(filters.filter((id) => id.startsWith("need:")).map((id) => id.slice("need:".length)));
-  return [...named, ...things.flatMap((thing) => thing.needs).filter((need) => !named.has(needKey(need)))];
 }
 
 const byPriority = (a: SearchCard, b: SearchCard): number => a.order - b.order;

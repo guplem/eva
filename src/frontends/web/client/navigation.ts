@@ -206,7 +206,13 @@ export function chatAddressOf(chat: { readonly id: string; readonly projectId: s
  */
 export function thingsPlaceOf(hash: string): string | null {
   const match = /^#\/things\/([^/]+)$/.exec(hash);
-  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+  if (match?.[1] === undefined) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    // A broken address, such as a cut link, opens the page as the person left it.
+    return null;
+  }
 }
 
 export function thingsAddressOf(folder: string | null): string {

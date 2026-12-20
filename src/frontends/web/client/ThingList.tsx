@@ -86,23 +86,36 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
         </ul>
       )}
       {shown !== null && shown.broken.length > 0 && (
-        <ul className="things-list things-broken" aria-label="Thing files that Eva cannot read">
-          {shown.broken.map((broken) => (
-            <li key={broken.path}>
-              {/* Files opens a file with the person's owner, so a broken file of Eva's work has no link. */}
-              {isEvaWork(place) ? (
-                <div className="things-row">{brokenRow(broken)}</div>
-              ) : (
-                <a className="things-row" href={fileAddressOf(broken.path)}>
-                  {brokenRow(broken)}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        // Files opens a file with the person's owner, so a broken file of Eva's work has no link.
+        <BrokenThings broken={shown.broken} linked={!isEvaWork(place)} />
       )}
       <NewThingForm place={place} />
     </section>
+  );
+}
+
+/** The Thing files that Eva cannot read, each with the reason. A tap opens the file in Files, to fix its text. */
+export function BrokenThings({
+  broken,
+  linked,
+}: {
+  readonly broken: readonly { readonly path: string; readonly reason: string }[];
+  readonly linked: boolean;
+}): ReactElement {
+  return (
+    <ul className="things-list things-broken" aria-label="Thing files that Eva cannot read">
+      {broken.map((each) => (
+        <li key={each.path}>
+          {linked ? (
+            <a className="things-row" href={fileAddressOf(each.path)}>
+              {brokenRow(each)}
+            </a>
+          ) : (
+            <div className="things-row">{brokenRow(each)}</div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

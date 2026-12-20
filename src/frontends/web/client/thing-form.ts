@@ -204,6 +204,8 @@ export const shownDate = (date: string): string => date.slice(0, 16).replace("T"
 export function daysLeftWords(days: number): string {
   const count = (value: number): string => (value === 1 ? "1 day" : `${String(value)} days`);
   if (days === 0) return "Finish today";
+  // A far finish reads better in years.
+  if (days >= 730) return `${String(Math.floor(days / 365))} years left`;
   return days > 0 ? `${count(days)} left` : `${count(-days)} late`;
 }
 

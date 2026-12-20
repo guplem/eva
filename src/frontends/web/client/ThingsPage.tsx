@@ -5,7 +5,14 @@
  */
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { SearchCard, ThingSearchAnswer } from "../../../core/things/thing-requests.ts";
-import { searchFilterGroups, searchThings, type SearchSort } from "../../../core/things/thing-search.ts";
+import {
+  placeFilterOf,
+  placeLabel,
+  searchFilterGroups,
+  searchThings,
+  type SearchPlace,
+  type SearchSort,
+} from "../../../core/things/thing-search.ts";
 import { api } from "./api.ts";
 import { replaceAddress } from "./back-layers.ts";
 import { useIsPhone } from "./ChatHeader.tsx";
@@ -17,7 +24,7 @@ import { destinationOf, thingsAddressOf, thingsPlaceOf } from "./navigation.ts";
 import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
 import { daysLeftWords } from "./thing-form.ts";
-import { NewThingForm, ThingRow } from "./ThingList.tsx";
+import { BrokenThings, NewThingForm, ThingRow } from "./ThingList.tsx";
 import { onThingsChanged } from "./things-changes.ts";
 import {
   defaultSearchChoice,
@@ -26,6 +33,8 @@ import {
   saveSearchChoice,
   type StoredSearchChoice,
 } from "./things-search-choice.ts";
+
+const placePrefix = placeFilterOf("");
 
 const sortChoices = [
   { value: "priority", label: "Priority", icon: "star" },
@@ -84,17 +93,26 @@ export function ThingsPage(): ReactElement {
     saveSearchChoice(next);
   };
   const loaded = typeof answer === "object" && answer !== null ? answer : null;
+  // A chosen place keeps its chip with no Thing in it yet, such as a new project that opens the page.
+  const offered = useMemo(() => {
+    if (loaded === null) return null;
+    const known = new Set(loaded.places.map((place) => place.folder));
+    const chosenPlaces = choice.filters
+      .filter((id) => id.startsWith(placePrefix) && !known.has(id.slice(placePrefix.length)))
+      .map((id) => id.slice(placePrefix.length))
+      .map((folder) => ({ folder, label: placeLabel(folder, loaded.ownFolder) }));
+    return { places: [...loaded.places, ...chosenPlaces], needs: loaded.needs };
+  }, [loaded, choice.filters]);
   const result = useMemo(
-    () => (loaded === null ? null : searchThings(loaded.things, { ...choice, text })),
-    [loaded, choice, text],
+    () => (loaded === null || offered === null ? null : searchThings(loaded.things, { ...choice, text }, offered)),
+    [loaded, offered, choice, text],
   );
   const searching = text.trim() !== "";
-  const chosenCount = choice.filters.length;
 
   const filters =
-    loaded === null || result === null ? null : (
+    offered === null || result === null ? null : (
       <ThingFilters
-        answer={loaded}
+        offered={offered}
         choice={choice}
         counts={result.counts}
         onChange={change}
@@ -134,7 +152,7 @@ export function ThingsPage(): ReactElement {
           />
           {isPhone && (
             <button type="button" className="ghost things-filters-button" onClick={() => setFiltersOpen(true)}>
-              <Icon name="menu" /> Filters <span className="pill">{chosenCount}</span>
+              <Icon name="menu" /> Filters <span className="pill">{result?.chosen ?? 0}</span>
             </button>
           )}
         </div>
@@ -177,13 +195,7 @@ export function ThingsPage(): ReactElement {
                 ))}
               </ul>
             )}
-            {loaded !== null && loaded.broken.length > 0 && (
-              <p className="field-hint">
-                Eva cannot read{" "}
-                {loaded.broken.length === 1 ? "1 Thing file" : `${String(loaded.broken.length)} Thing files`}. Its
-                project or case page shows why.
-              </p>
-            )}
+            {loaded !== null && loaded.broken.length > 0 && <BrokenThings broken={loaded.broken} linked />}
             {/* A Thing of this page has no project and no case, so it goes to the person's own folder. */}
             {loaded !== null && <NewThingForm place={{ folder: loaded.ownFolder }} />}
           </section>
@@ -210,21 +222,19 @@ function factsOf(thing: SearchCard): string[] {
 }
 
 function ThingFilters({
-  answer,
+  offered,
   choice,
   counts,
   onChange,
   onReset,
 }: {
-  readonly answer: ThingSearchAnswer;
+  readonly offered: { readonly places: readonly SearchPlace[]; readonly needs: readonly string[] };
   readonly choice: StoredSearchChoice;
   readonly counts: ReadonlyMap<string, number>;
   readonly onChange: (choice: StoredSearchChoice) => void;
   readonly onReset: () => void;
 }): ReactElement {
-  const groups = searchFilterGroups({ places: answer.places, needs: answer.needs }).filter(
-    (group) => group.filters.length > 0,
-  );
+  const groups = searchFilterGroups(offered).filter((group) => group.filters.length > 0);
   return (
     <div className="things-filter-groups">
       {groups.map((group) => {

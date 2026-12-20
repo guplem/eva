@@ -284,6 +284,7 @@ describe("thingsPlaceOf and thingsAddressOf (#1440)", () => {
     expect(thingsAddressOf(null)).toBe("#/things");
     expect(thingsPlaceOf("#/things")).toBeNull();
     expect(thingsPlaceOf(thingsAddressOf(folder))).toBe(folder);
+    expect(thingsPlaceOf("#/things/%E0%A4%A")).toBeNull();
     expect(destinationOf(thingsAddressOf(folder))).toBe("things");
   });
 });

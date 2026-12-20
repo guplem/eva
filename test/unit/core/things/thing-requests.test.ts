@@ -10,9 +10,9 @@ import {
   thingDetails,
   thingFormChanges,
   thingList,
-  placeLabel,
   thingSearchList,
 } from "../../../../src/core/things/thing-requests.ts";
+import { placeLabel } from "../../../../src/core/things/thing-search.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 import { standardPromptOf } from "../../../../src/core/things/standard-prompts.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
@@ -577,5 +577,6 @@ describe("placeLabel", () => {
     expect(placeLabel("Life/Cases/2026-05-15-phone-repair", "Life/Things")).toBe("phone-repair");
     expect(placeLabel("Life/Things", "Life/Things")).toBe("No project or case");
     expect(placeLabel("Notes", "Life/Things")).toBe("Notes");
+    expect(placeLabel("Life/Cases/2026-05-15-2025-taxes", "Life/Things")).toBe("2025-taxes");
   });
 });

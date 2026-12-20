@@ -16,6 +16,7 @@ import { fileVersion } from "../projects/project-file.ts";
 import { thingToMap } from "./engine/stored.ts";
 import { parseScheduleWindows } from "./schedule-text.ts";
 import { dateToFileText, parseFileDate, parseFileDuration, parseImportance } from "./thing-values.ts";
+import { placeLabel } from "./place-label.ts";
 import { daysBetween, viewThing, type ThingCompletion, type ThingView } from "./thing-view.ts";
 import type { BrokenThingFile, ThingEntry } from "./thing-scan.ts";
 import type { ThingChanges, ThingsOverview, ThingsService } from "./things-service.ts";
@@ -530,12 +531,4 @@ function completionsOf(thing: Thing, now: ZonedDate): ThingCompletion[] {
     ["fullyFinished", thing.fullyFinished(now)],
   ];
   return states.filter(([, fits]) => fits).map(([state]) => state);
-}
-
-/** The name of a folder for a person: a project without its date, and the person's own folder in words. */
-export function placeLabel(folder: string, ownFolder: string): string {
-  if (folder === ownFolder) return "No project or case";
-  const last = folder.split("/").at(-1) ?? folder;
-  // A project folder starts with its date and time, and a case folder with its date.
-  return last.replace(/^\d{4}-\d{2}-\d{2}-(?:\d{4}-)?/u, "") || last;
 }

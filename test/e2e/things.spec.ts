@@ -311,3 +311,15 @@ test("the Things card of a project opens the Things page with only that project 
   await expect(list.getByRole("link", { name: /^Write the release notes/ })).toBeVisible();
   await expect(list.getByRole("link", { name: /^Renew the passport/ })).toHaveCount(0);
 });
+
+test("a project with no Thing opens the Things page empty, with its place chip to turn off (#1440)", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/#/things/Projects%2F2026-01-01-0900-habits-widget");
+  const list = page.getByRole("region", { name: "Every Thing" });
+  await expect(list.getByText("No Thing fits these filters.")).toBeVisible();
+  if (testInfo.project.name === "phone") await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(
+    page.getByRole("group", { name: "Place" }).getByRole("button", { name: /^habits-widget 0/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+});

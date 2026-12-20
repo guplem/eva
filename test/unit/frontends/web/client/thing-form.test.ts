@@ -259,7 +259,9 @@ describe("promptHint", () => {
 
 describe("daysLeftWords (#1440)", () => {
   test("says the days left to the finish, today, or how late the Thing is", () => {
-    expect([5, 1, 0, -1, -3].map(daysLeftWords)).toEqual([
+    expect([26_490, 729, 5, 1, 0, -1, -3].map(daysLeftWords)).toEqual([
+      "72 years left",
+      "729 days left",
       "5 days left",
       "1 day left",
       "Finish today",

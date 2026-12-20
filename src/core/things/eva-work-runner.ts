@@ -4,7 +4,7 @@
  * again until none is ready. A round with nothing to do costs no tokens.
  *
  * A run sends the fixed text of the Thing, then its file, then runs the body as a prompt (#1417). The header key
- * `standard` names a prompt that ships with Eva, such as the morning briefing (#1418), and the body adds to it.
+ * `standard` only marks the prompt that ships with Eva and that the body came from, such as the morning briefing.
  * The prompt runs as a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model`
  * picks the model, and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and
  * `[[done]]` completes the Thing for good. The completion is written when a run starts. A Thing that fails loses that
@@ -18,7 +18,6 @@ import { modelAliases, type ModelAlias } from "../../shared/engine-port.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { runAnswerMarkers, scheduledRunNote } from "../../shared/scheduled-prompt.ts";
 import { ZonedDate } from "./engine/zoned-date.ts";
-import { standardPromptOf } from "./standard-prompts.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import type { ThingsService } from "./things-service.ts";
 
@@ -79,7 +78,7 @@ export interface EvaWorkFields {
   readonly text: string | null;
   /** The vault file that a run sends, as a path from the vault root, or null. */
   readonly file: string | null;
-  /** The name of a prompt that ships with Eva (`standard-prompts.ts`), or null. The body adds to that prompt. */
+  /** The name of a prompt that ships with Eva (`standard-prompts.ts`) and that the body came from, or null. */
   readonly standard: string | null;
 }
 
@@ -349,16 +348,14 @@ export class EvaWorkRunner {
     }
   }
 
-  /** The keys `text`, `file`, `model` and `standard`, and the body. */
+  /** The keys `text`, `file` and `model`, and the body, which is the whole prompt (#1442). */
   private stepsOf(id: string, entry: ThingEntry): RunSteps {
     const body = entry.thing.description?.trim() ?? "";
     const fields = evaWorkFields(this.options.things.header(id));
-    const standard = fields.standard === null ? null : standardPromptOf(fields.standard);
-    const prompt = standard === null ? body : body === "" ? standard : `${standard}\n\nThe person adds:\n\n${body}`;
     return {
       text: fields.text,
       file: fields.file,
-      prompt: prompt === "" ? null : prompt,
+      prompt: body === "" ? null : body,
       // Any other value gives the default model of new chats.
       model: modelAliases.find((alias) => alias === fields.model),
     };

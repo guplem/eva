@@ -81,13 +81,20 @@ describe("the fields of Eva's work (#1417)", () => {
   const evaThing: ThingCard = {
     ...card,
     path: ".eva/Things/Morning.thing.md",
-    evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null, standard: null },
+    evaWork: { model: "haiku", enabled: true, text: "Drink water.", file: null, standard: null, standardEdited: false },
   };
 
   test("a stored text with a trailing newline is no change", () => {
     const stored = {
       ...evaThing,
-      evaWork: { model: "haiku", enabled: true, text: "Drink water.\n", file: null, standard: null },
+      evaWork: {
+        model: "haiku",
+        enabled: true,
+        text: "Drink water.\n",
+        file: null,
+        standard: null,
+        standardEdited: false,
+      },
     };
     expect(formOf(stored, draftOf(stored))).toEqual({});
     expect(formOf(stored, { ...draftOf(stored), text: "Drink water.\n" })).toEqual({});
@@ -227,12 +234,19 @@ describe("each reason of the engine in words", () => {
 });
 
 describe("promptHint", () => {
-  const work = { model: null, enabled: true, text: null, file: null, standard: null };
+  const work = { model: null, enabled: true, text: null, file: null, standard: null, standardEdited: false };
 
-  test("says that a standard prompt runs, and that the body adds to it (#1420)", () => {
+  test("says that the standard prompt runs as shown, and that an update asks before it changes an edit (#1442)", () => {
     const hint = promptHint({ ...work, standard: "morning-briefing" });
-    expect(hint).toContain("standard prompt");
-    expect(hint).toContain("adds to it");
+    expect(hint).toContain("Eva's standard prompt");
+    expect(hint).toContain("asks before she changes your text");
+    expect(hint).not.toContain("adds to it");
+  });
+
+  test("says that the person's own version of a standard prompt runs (#1442)", () => {
+    const hint = promptHint({ ...work, standard: "morning-briefing", standardEdited: true });
+    expect(hint).toContain("Your own version");
+    expect(hint).toContain("asks before she changes your text");
   });
 
   test("keeps the plain hint for a Thing of Eva with no standard prompt", () => {

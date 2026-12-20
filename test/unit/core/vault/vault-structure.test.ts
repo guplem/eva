@@ -193,7 +193,7 @@ describe("the CHANGELOG", () => {
     const v22 = structureChanges.find((change) => change.version === 22);
     expect(v22?.summary).toStartWith("Every thing to do is now a Thing in your vault");
     expect(v22?.migrations).toEqual([]);
-    expect(newestStructureVersion).toBe(22);
+    expect(newestStructureVersion).toBe(23);
     const changelog = readFileSync(
       join(import.meta.dir, "../../../../templates/eva-core/skills/vault-upgrade/CHANGELOG.md"),
       "utf-8",

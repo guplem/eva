@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importanceLevels } from "../../../../src/core/things/engine/models.ts";
@@ -12,6 +12,7 @@ import {
   thingList,
 } from "../../../../src/core/things/thing-requests.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
+import { standardPromptOf } from "../../../../src/core/things/standard-prompts.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 
 const zone = "Europe/Madrid";
@@ -409,6 +410,7 @@ describe("the Things of Eva (#1417)", () => {
       text: "Hello.",
       file: "Notes/plan.md",
       standard: null,
+      standardEdited: false,
     });
     expect(thingList(things, { folder: ".eva/Things", includeFinished: false }).things[0]?.evaWork).toEqual(
       details.thing.evaWork,
@@ -429,6 +431,7 @@ describe("the Things of Eva (#1417)", () => {
       text: "Hi.",
       file: null,
       standard: null,
+      standardEdited: false,
     });
     expect(readFileSync(join(vault, path), "utf8")).not.toContain("enabled");
     applyThingChange(things, { action: "edit", reference: path, form: { enabled: false, text: "" } }, keep);
@@ -438,6 +441,7 @@ describe("the Things of Eva (#1417)", () => {
       text: null,
       file: null,
       standard: null,
+      standardEdited: false,
     });
   });
 
@@ -449,6 +453,28 @@ describe("the Things of Eva (#1417)", () => {
     // A typo or a name of a newer Eva runs only the body, so the page must not say that a standard prompt runs.
     things.setHeaderData(path, "standard", "no-such-prompt");
     expect(thingDetails(things, path).thing.evaWork?.standard).toBeNull();
+  });
+
+  test("a card says whether the body is the shipped standard prompt or the person's own text (#1442)", () => {
+    const things = evaService();
+    const { path } = applyThingChange(
+      things,
+      { action: "create", name: "Briefing", form: { description: standardPromptOf("morning-briefing") ?? "" } },
+      keep,
+    );
+    things.setHeaderData(path, "standard", "morning-briefing");
+    expect(thingDetails(things, path).thing.evaWork).toMatchObject({
+      standard: "morning-briefing",
+      standardEdited: false,
+    });
+    const file = join(vault, path);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\n", "\r\n"));
+    expect(thingDetails(things, path).thing.evaWork).toMatchObject({ standardEdited: false });
+    applyThingChange(things, { action: "edit", reference: path, form: { description: "My own briefing." } }, keep);
+    expect(thingDetails(things, path).thing.evaWork).toMatchObject({
+      standard: "morning-briefing",
+      standardEdited: true,
+    });
   });
 
   test("a change of a field of Eva's work changes the version", () => {

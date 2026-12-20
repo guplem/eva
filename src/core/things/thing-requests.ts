@@ -24,7 +24,13 @@ import type { ThingChanges, ThingsOverview, ThingsService } from "./things-servi
 export interface ThingCard extends ThingView {
   readonly unmetNeeds: readonly string[];
   /** The fields that only a Thing of Eva has (#1417), or null for a Thing of the person. */
-  readonly evaWork: EvaWorkFields | null;
+  readonly evaWork: ShownEvaWork | null;
+}
+
+/** The fields of Eva's work on a card. */
+export interface ShownEvaWork extends EvaWorkFields {
+  /** True when the body is no longer the standard prompt that this Eva ships. */
+  readonly standardEdited: boolean;
 }
 
 export interface ThingListAnswer {
@@ -185,7 +191,7 @@ export function cardOf(overview: ThingsOverview, path: string, evaWork: EvaWorkF
   return {
     ...view,
     unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
-    evaWork: shownEvaWork(evaWork),
+    evaWork: shownEvaWork(evaWork, entry.thing.description),
   };
 }
 
@@ -443,11 +449,12 @@ export function writeEvaWork(things: ThingsService, path: string, header: Readon
 }
 
 /**
- * The fields of Eva's work as a page shows them. The runner runs only the body for a `standard` name that it does not
- * know, so the page names a standard prompt only when this Eva has it.
+ * The fields of Eva's work as a page shows them. The page names a standard prompt only when this Eva has it.
+ * `standardEdited` tells the page whether the body is that prompt as it ships, or the person's own text (#1442).
  */
-function shownEvaWork(evaWork: EvaWorkFields | null): EvaWorkFields | null {
-  const standard = evaWork?.standard ?? null;
-  if (evaWork === null || standard === null || standardPromptOf(standard) !== null) return evaWork;
-  return { ...evaWork, standard: null };
+function shownEvaWork(evaWork: EvaWorkFields | null, body: string | null): ShownEvaWork | null {
+  if (evaWork === null) return null;
+  const shipped = evaWork.standard === null ? null : standardPromptOf(evaWork.standard);
+  if (shipped === null) return { ...evaWork, standard: null, standardEdited: false };
+  return { ...evaWork, standardEdited: (body ?? "").replaceAll("\r\n", "\n").trim() !== shipped };
 }

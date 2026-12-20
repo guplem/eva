@@ -104,12 +104,12 @@ file: Projects/2025-03-02-1015-example-app/checklist.md
 - `enabled: false` turns the Thing off. The runner skips it. Without the key, or with `true`, the Thing is on.
 - `text` is a fixed message that Eva sends with no model turn.
 - `file` is a vault path that Eva sends as a file. It is never a path in `.eva/scratch/`.
-- `standard` names a prompt that ships with Eva. The only one is `morning-briefing`. An Eva update brings its newest text. The body, when there is one, adds to it. Eva ignores a name that she does not know.
+- `standard` marks a body that came from a prompt that ships with Eva. The only one is `morning-briefing`. The body is still the whole prompt. The template alignment brings each new standard text into the body. When the person changed the body, it asks first. Eva ignores a name that she does not know.
 - A run sends the text, then the file, then runs the body as the prompt. A Thing with no body only sends.
 - Eva adds a completion when a run starts, with the time of the start. So a run that stops halfway, such as in a restart of Eva, does not run again. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
 - A run that fails loses its completion. It waits for the next round, and the person gets an alert.
 - A schedule of an older Eva became a Thing of Eva with the same id. Its time rule became the keys `repetitions`, `wait`, `weeklySchedule`, `startDate` and `finishDate`, and its last run became a completion.
-- Each vault gets the standard morning briefing, `.eva/Things/Morning briefing.thing.md`, with the id `morning` and `standard: morning-briefing`. It runs every day at 06:30. A Thing of Eva that already had the id `morning` kept its time, and its body went (git keeps it).
+- Each vault gets the standard morning briefing, `.eva/Things/Morning briefing.thing.md`, with the id `morning` and `standard: morning-briefing`. It runs every day at 06:30. Its body holds the standard prompt. A Thing of Eva that already had the id `morning` kept its time and its other keys. Its old body is in git, and the vault upgrade offers to bring it back.
 
 ## The Needs: `Needs.md`
 

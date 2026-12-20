@@ -5009,6 +5009,8 @@ test("the Chats badge counts the approvals that wait, and Settings sits at the f
   await page.route("**/api/approvals", (route) =>
     route.fulfill({ json: [{ requestId: "r1", sessionId: "s1", toolName: "Bash", summary: "ls" }] }),
   );
+  // A window tall enough for every entry, so the gap above Settings shows. A low window scrolls: see the 500 px test.
+  if (test.info().project.name === "desktop") await page.setViewportSize({ width: 1280, height: 900 });
   await logIn(page);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("button", { name: "Chats" })).toContainText("1 approval waits");
@@ -5025,7 +5027,7 @@ test("the Chats badge counts the approvals that wait, and Settings sits at the f
   }
 });
 
-test("the rail shows the nine destinations, with Settings at its foot (#911)", async ({ page }) => {
+test("the rail shows the ten destinations, with Settings at its foot (#911)", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "The rail is for a computer.");
   await logIn(page);
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -5034,6 +5036,7 @@ test("the rail shows the nine destinations, with Settings at its foot (#911)", a
     "Files",
     "Projects",
     "Cases",
+    "Things",
     "Eva's work",
     "People",
     "Inventory",

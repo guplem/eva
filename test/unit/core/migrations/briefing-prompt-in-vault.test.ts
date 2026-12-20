@@ -57,6 +57,13 @@ test("a briefing with the person's additions gets the standard prompt, then the 
   );
 });
 
+test("a briefing that already holds the prompt keeps its body", () => {
+  const full = `${header}${frozenBriefingPrompt}\n\nMy line.\n`;
+  writeFileSync(thingPath("Morning briefing"), full);
+  migrate();
+  expect(readFileSync(thingPath("Morning briefing"), "utf-8")).toBe(full);
+});
+
 test("a briefing with Windows line ends keeps them", () => {
   writeFileSync(thingPath("Morning briefing"), header.replaceAll("\n", "\r\n"));
   migrate();

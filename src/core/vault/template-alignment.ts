@@ -195,14 +195,23 @@ export class TemplateAlignment {
     this.readParts();
     const record = this.writableRecord();
     const parts: Record<string, RecordedPart> = {};
+    const gone: RecordedPart[] = [];
     for (const [path, entry] of Object.entries(record.parts)) {
       // A part that comes back to the template is a part again, with no retired mark.
       if (this.parts.has(path))
         parts[path] = { installed: entry.installed, kept: entry.kept, updatedAt: entry.updatedAt };
       // A Thing that is no part now, such as one whose key `standard` went, is the person's: Eva never removes it.
-      else if (path.startsWith(evaThingsFolder)) continue;
-      else if (this.retire(path, entry)) parts[path] = { ...entry, retired: true };
+      else if (path.startsWith(evaThingsFolder)) {
+        if (!existsSync(join(this.options.vaultPath, path))) gone.push(entry);
+      } else if (this.retire(path, entry)) parts[path] = { ...entry, retired: true };
     }
+    // A renamed Thing keeps the person's choice: one gone file and one new part are the same Thing.
+    const fresh = this.paths().filter(
+      (path) => (this.parts.get(path)?.standard ?? null) !== null && parts[path] === undefined,
+    );
+    const [moved] = gone;
+    if (gone.length === 1 && fresh.length === 1 && fresh[0] !== undefined && moved !== undefined)
+      parts[fresh[0]] = moved;
     this.removeOldCopies(record);
     const result = this.paths().map((path) => {
       const entry = parts[path];
@@ -375,8 +384,10 @@ export class TemplateAlignment {
   private bodyOf(path: string): string | null {
     const target = join(this.options.vaultPath, path);
     if (!existsSync(target)) return null;
+    // Git can turn line ends into CRLF on Windows, and the shipped text has LF.
     return splitThingFile(readFileSync(target, "utf-8"))
-      .body.replace(/^(?:[ \t]*\r?\n)+/u, "")
+      .body.replaceAll("\r\n", "\n")
+      .replace(/^(?:[ \t]*\n)+/u, "")
       .trimEnd();
   }
 

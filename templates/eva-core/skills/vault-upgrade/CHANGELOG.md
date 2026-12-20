@@ -666,7 +666,7 @@ The root `AGENTS.md` has the section `## Things to do`, and `Life/Things/AGENTS.
 
 - **Version:** 23
 - **Date:** 2026-12-20
-- **Pull request:** https://github.com/guplem/eva/pull/PRNUMBER
+- **Pull request:** https://github.com/guplem/eva/pull/1443
 - **Summary:** Your morning briefing shows its whole prompt in your vault, and you can change any part of it. Eva offers to bring back the briefing that you had before Eva 7.0.0.
 - **Migrations first:** 2026-12-20-briefing-prompt-in-vault
 
@@ -674,9 +674,9 @@ The root `AGENTS.md` has the section `## Things to do`, and `Life/Things/AGENTS.
 
 1. **The body of the briefing is its whole prompt.** The briefing is the Thing in `.eva/Things/` whose header has `standard: morning-briefing`. The migration wrote the standard prompt into its body, with the person's additions below it under "The person adds:". Do nothing here. Why: the person sees and controls each instruction that runs every day.
 2. **Offer the old prompt back.** Eva 7.0.0 emptied the body of a briefing that the person had before. Find the old prompt in git:
-   - Run `git log --follow -p -- "<briefing file>"`. Take the last body of the person's own before the commit that emptied it.
+   - Run `git log --follow -p -- "<briefing file>"`. Find the commit that emptied the body. Take the body from the commit before it.
    - When the file has no such body, look in the history of `.eva/schedules.json` for the prompt of the morning schedule.
-   - An empty body, or a body that only adds to the standard prompt, is no old prompt.
+   - An empty body is no old prompt. Neither is the standard prompt, with or without the person's additions.
 3. **Adapt the old prompt to Things,** after the person says yes. Change only the parts that name Google Tasks, a task app or a reminder app:
    - To read what is due, use `eva things due-soon --json`.
    - To read the watches of Eva, use `eva things --eva list --json`.

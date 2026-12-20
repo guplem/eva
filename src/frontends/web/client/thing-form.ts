@@ -258,6 +258,6 @@ export function promptHint(evaWork: NonNullable<ThingCard["evaWork"]>): string {
   if (evaWork.standard !== null && evaWork.standardEdited)
     return "Your own version of Eva's standard prompt runs, as you see it here. When Eva has a new version, she asks before she changes your text.";
   if (evaWork.standard !== null)
-    return "This is Eva's standard prompt, and it runs as you see it here. Each update of Eva brings its newest version. Edit it freely: Eva then asks before she changes your text.";
+    return "This is Eva's standard prompt, and it runs as you see it here. Each update of Eva brings its newest version. Edit it freely. Eva then asks before she changes your text.";
   return "At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.";
 }

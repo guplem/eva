@@ -456,5 +456,5 @@ function shownEvaWork(evaWork: EvaWorkFields | null, body: string | null): Shown
   if (evaWork === null) return null;
   const shipped = evaWork.standard === null ? null : standardPromptOf(evaWork.standard);
   if (shipped === null) return { ...evaWork, standard: null, standardEdited: false };
-  return { ...evaWork, standardEdited: (body ?? "").trim() !== shipped };
+  return { ...evaWork, standardEdited: (body ?? "").replaceAll("\r\n", "\n").trim() !== shipped };
 }

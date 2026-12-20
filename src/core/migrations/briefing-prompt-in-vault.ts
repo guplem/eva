@@ -36,7 +36,7 @@ export const briefingPromptInVault: Migration = {
       const path = join(vaultPath, thingsFolder, name);
       const text = readFileSync(path, "utf-8");
       const match = headerPattern.exec(text);
-      if (match === null || !/^standard:/mu.test(match[1] ?? "")) continue;
+      if (match === null || !/^standard:[ \t]*["']?morning-briefing/mu.test(match[1] ?? "")) continue;
       const document = parseDocument(match[1] ?? "");
       // A header that YAML cannot read waits for its repair: its key `standard` is not sure.
       if (document.errors.length > 0 || !isMap(document.contents)) return "later";
@@ -45,6 +45,8 @@ export const briefingPromptInVault: Migration = {
         .slice(match[0].length)
         .replace(/^(?:[ \t]*\r?\n)+/u, "")
         .trimEnd();
+      // A body that already holds the prompt, such as one that the person pasted, would hold it twice.
+      if (additions.replaceAll("\r\n", "\n").startsWith(frozenBriefingPrompt)) continue;
       const body =
         additions === "" ? frozenBriefingPrompt : `${frozenBriefingPrompt}\n\nThe person adds:\n\n${additions}`;
       const header = match[0].endsWith("\n") ? match[0] : `${match[0]}\n`;

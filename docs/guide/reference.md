@@ -595,9 +595,9 @@ Where each thing to do goes is Eva's standard, the same for every person: _Thing
   - The session is `Life/Things/Session.md` in your vault. A session that you start in a chat shows on the card. A session that you start on the card shows in a chat. The card reads the session again every 30 seconds, and each time the page shows again.
 - **The morning briefing.** Every day at 06:30, Eva sends you one message in your language: your agenda, the weather, what to wear and carry, and what is coming up. It is **Morning briefing** in **Eva's work**.
   - To change its time, ask Eva, such as "send my briefing at 7:30". To stop it, ask Eva to turn it off, or turn it off on its page.
-  - Its page shows the whole prompt that runs. Edit or delete any part of it, and the next briefing follows your text. When Eva has a new standard text, she updates an untouched prompt by herself. When you changed it, she asks in **Settings**, **Vault and sync**, **Template alignment**.
+  - Its page shows the whole prompt that runs. Edit or delete any part of it. The next briefing follows your text.
+  - When Eva has a new standard text, she updates an untouched prompt by herself. When you changed it, she asks in **Settings**, **Vault and sync**, **Template alignment**.
   - The Things whose finish is today or has passed show in the agenda. "Coming up" shows a Thing when the days left to its finish are 1, 2, 3, 5, 8, 13, 21 and so on, and once on the day that its start passes.
-  - Its prompt comes with Eva, and each update brings its newest text. Its page says so under **Prompt**. A prompt that you write there adds to it.
 
 ## Pinned files
 

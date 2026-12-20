@@ -109,7 +109,7 @@ file: Projects/2025-03-02-1015-example-app/checklist.md
 - Eva adds a completion when a run starts, with the time of the start. So a run that stops halfway, such as in a restart of Eva, does not run again. A run that answers `[[done]]` completes the Thing for good. Eva sets its finish date to now. For a Thing with a total of repetitions, she sets the total to its completions. A run that answers `[[quiet]]` has nothing to tell, and sends no message.
 - A run that fails loses its completion. It waits for the next round, and the person gets an alert.
 - A schedule of an older Eva became a Thing of Eva with the same id. Its time rule became the keys `repetitions`, `wait`, `weeklySchedule`, `startDate` and `finishDate`, and its last run became a completion.
-- Each vault gets the standard morning briefing, `.eva/Things/Morning briefing.thing.md`, with the id `morning` and `standard: morning-briefing`. It runs every day at 06:30. Its body holds the standard prompt. A Thing of Eva that already had the id `morning` kept its time and its other keys. In 7.0.0 its body went (git keeps it). Later, the body got the standard prompt, with the person's additions below it under "The person adds:". The vault upgrade offers to bring the old prompt back.
+- Each vault gets the standard morning briefing, `.eva/Things/Morning briefing.thing.md`, with the id `morning` and `standard: morning-briefing`. It runs every day at 06:30. Its body holds the standard prompt. A Thing of Eva that already had the id `morning` kept its time and its other keys. Its old body is in git, and the vault upgrade offers to bring it back.
 
 ## The Needs: `Needs.md`
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importanceLevels } from "../../../../src/core/things/engine/models.ts";
@@ -467,6 +467,9 @@ describe("the Things of Eva (#1417)", () => {
       standard: "morning-briefing",
       standardEdited: false,
     });
+    const file = join(vault, path);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\n", "\r\n"));
+    expect(thingDetails(things, path).thing.evaWork).toMatchObject({ standardEdited: false });
     applyThingChange(things, { action: "edit", reference: path, form: { description: "My own briefing." } }, keep);
     expect(thingDetails(things, path).thing.evaWork).toMatchObject({
       standard: "morning-briefing",

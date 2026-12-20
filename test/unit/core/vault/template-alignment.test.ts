@@ -440,6 +440,19 @@ describe("the prompt of a standard Thing of Eva (#1442)", () => {
     expect(read(briefing)).toBe(`${header}Morning briefing.\n\nNewer text.\n`);
   });
 
+  test("the shipped text with additions and Windows line ends is the person's too", () => {
+    write(briefing, `${header}${shipped}\n\nThe person adds:\n\nMore.\n`.replaceAll("\n", "\r\n"));
+    expect(standards().align()[0]?.state).toBe("yours");
+  });
+
+  test("a renamed briefing keeps the person's choice", () => {
+    write(briefing, `${header}My own briefing.\n`);
+    standards().keepMine(briefing);
+    rmSync(join(vault, briefing));
+    write(".eva/Things/Daily news.thing.md", `${header}My own briefing.\n`);
+    expect(standards().align()[0]).toMatchObject({ path: ".eva/Things/Daily news.thing.md", state: "kept" });
+  });
+
   test("an edited body stays the person's when the shipped text does not change", () => {
     write(briefing, `${header}${shipped}\n`);
     standards().align();

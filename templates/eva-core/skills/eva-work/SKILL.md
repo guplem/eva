@@ -122,7 +122,7 @@ eva things --eva add --name "Bank claim answer" --model sonnet --start 2026-11-0
 
 - To change a Thing, run `eva things --eva edit <thing> [options]`. Keep its name and id.
 - To turn one off, run `eva things --eva edit <thing> --enabled false`. To turn it on, use `--enabled true`.
-- **The morning briefing** is the Thing `morning`. Its description is the whole prompt that runs each morning. Its header key `standard: morning-briefing` marks that the text came from Eva: each update of Eva brings the newest standard text, and asks first when the person changed it. To change its time, give it a new `--schedule` with the recipe of the first row of the table, such as `"daily 07:29-08:30"` for 07:30. Keep its other fields. To change what it does, edit the part of its description that the person names, and keep the rest.
+- **The morning briefing** is the Thing `morning`. Its description is the whole prompt that runs each morning. Its header key `standard: morning-briefing` marks that the text came from Eva: each update of Eva brings the newest standard text, and asks first when the person changed it. To change its time, give it a new `--schedule` with the recipe of the first row of the table, such as `"daily 07:29-08:30"` for 07:30. Keep its other fields. To change what it does, edit the lines of its description that the person names. Keep the other lines.
 - To remove one, run `eva things --eva delete <thing>`. Confirm first. `restore` brings it back within 30 days. The topic stays in Telegram, and the person can delete it with `/delete`.
 - A watch that a `[[done]]` ended is complete. To watch again, make a new Thing.
 

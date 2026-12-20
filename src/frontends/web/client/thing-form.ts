@@ -251,11 +251,13 @@ export type RejectionReason = (typeof rejectionReasons)[number]["value"];
 export const isThingFile = (path: string): boolean => path.toLowerCase().endsWith(".thing.md");
 
 /**
- * The hint under the prompt of a Thing of Eva. A standard prompt ships with Eva (#1418), so the person learns that the
- * box only adds to it, and that each update of Eva brings its newest version.
+ * The hint under the prompt of a Thing of Eva. The box holds the whole prompt that runs (#1442). For a standard
+ * prompt, the person learns whether the text is Eva's or their own, and that an update never changes it unasked.
  */
 export function promptHint(evaWork: NonNullable<ThingCard["evaWork"]>): string {
+  if (evaWork.standard !== null && evaWork.standardEdited)
+    return "Your own version of Eva's standard prompt runs, as you see it here. When Eva has a new version, she asks before she changes your text.";
   if (evaWork.standard !== null)
-    return "Eva runs her standard prompt for this work, and each update of Eva improves it. What you write here adds to it.";
+    return "This is Eva's standard prompt, and it runs as you see it here. Each update of Eva brings its newest version. Edit it freely: Eva then asks before she changes your text.";
   return "At each run, Eva answers it in a new chat. Leave it empty to only send the message and the file.";
 }

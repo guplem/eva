@@ -465,6 +465,7 @@ migration vault 2026-11-06-project-created-offset
 migration vault 2026-11-22-delete-old-settings-files
 migration vault 2026-12-19-schedules-to-eva-work
 migration vault 2026-12-19-standard-briefing
+migration vault 2026-12-20-briefing-prompt-in-vault
 typed cli --check
 typed cli --clone
 typed cli --engine

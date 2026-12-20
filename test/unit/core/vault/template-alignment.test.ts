@@ -387,3 +387,79 @@ describe("a retired skill with files of the person's", () => {
     expect(read(".eva/skills/gone/SKILL.md")).toBe(oldText);
   });
 });
+
+describe("the prompt of a standard Thing of Eva (#1442)", () => {
+  const briefing = ".eva/Things/Morning briefing.thing.md";
+  const header = "---\nid: morning\nstandard: morning-briefing\nmodel: sonnet\n---\n";
+  const shipped = "Morning briefing.\n\nNew text.";
+  const older = "Morning briefing.\n\nOld text.";
+
+  function standards(history: Record<string, string[]> = {}): TemplateAlignment {
+    return new TemplateAlignment({
+      vaultPath: vault,
+      parts: {},
+      history,
+      standards: { "morning-briefing": shipped },
+      evaVersion: "1.0.0",
+      now: () => new Date("2026-12-20T08:00:00.000Z"),
+    });
+  }
+
+  test("a body with the shipped text is current, and names the Thing", () => {
+    write(briefing, `${header}${shipped}\n`);
+    expect(standards().align()).toEqual([
+      { path: briefing, kind: "prompt", name: "Morning briefing", state: "current", updatedAt: null, newText: null },
+    ]);
+  });
+
+  test("an untouched older text gets the new text, and the header stays", () => {
+    write(briefing, `${header}${older}\n`);
+    expect(standards().list()[0]?.state).toBe("differs");
+    const parts = standards({ "standard:morning-briefing": [contentHash(older)] }).align();
+    expect(parts[0]?.state).toBe("current");
+    expect(read(briefing)).toBe(`${header}${shipped}\n`);
+  });
+
+  test("the shipped text with the person's additions is theirs, and a later text asks before it changes it", () => {
+    const mine = `${header}${shipped}\n\nThe person adds:\n\nAdd the football results.\n`;
+    write(briefing, mine);
+    expect(standards().align()[0]?.state).toBe("yours");
+    const later = new TemplateAlignment({
+      vaultPath: vault,
+      parts: {},
+      history: {},
+      standards: { "morning-briefing": "Morning briefing.\n\nNewer text." },
+      evaVersion: "1.1.0",
+      now: () => new Date("2026-12-21T08:00:00.000Z"),
+    });
+    const parts = later.align();
+    expect(parts[0]?.state).toBe("differs");
+    expect(parts[0]?.newText).toBe("Morning briefing.\n\nNewer text.");
+    expect(read(briefing)).toBe(mine);
+    later.useNew(briefing);
+    expect(read(briefing)).toBe(`${header}Morning briefing.\n\nNewer text.\n`);
+  });
+
+  test("an edited body stays the person's when the shipped text does not change", () => {
+    write(briefing, `${header}${shipped}\n`);
+    standards().align();
+    write(briefing, `${header}My own briefing.\n`);
+    expect(standards().align()[0]?.state).toBe("yours");
+    expect(read(briefing)).toBe(`${header}My own briefing.\n`);
+  });
+
+  test("a Thing without a known key standard is no part, and its file is never removed", () => {
+    write(briefing, `${header}${shipped}\n`);
+    standards().align();
+    write(briefing, `---\nid: morning\n---\n${shipped}\n`);
+    expect(standards().align()).toEqual([]);
+    expect(read(briefing)).toBe(`---\nid: morning\n---\n${shipped}\n`);
+    write(briefing, `---\nid: morning\nstandard: evening-news\n---\n`);
+    expect(standards().align()).toEqual([]);
+  });
+
+  test("the alert names the prompt", () => {
+    write(briefing, `${header}My own briefing.\n`);
+    expect(alignmentProblem(standards().align())?.message).toContain("the prompt Morning briefing");
+  });
+});

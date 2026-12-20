@@ -175,6 +175,7 @@ import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
 import { ownerFolders, type ThingsOwner } from "./things/thing-scan.ts";
 import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things/things-changed.ts";
+import { standardPrompts } from "./things/standard-prompts.ts";
 import { EvaWorkRunner, type EvaWorkListener, type ScheduledChatStarter } from "./things/eva-work-runner.ts";
 import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import {
@@ -976,6 +977,7 @@ export class Eva {
             vaultPath,
             parts: templateParts,
             history: templateHistory,
+            standards: standardPrompts,
             evaVersion,
             now: options.now,
           });

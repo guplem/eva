@@ -3,6 +3,9 @@
  * aligned with this Eva's template. A vault gets its template once, so without this step a person
  * who installed Eva earlier never gets a new part. The record `.eva/template.json` keeps the hash of each part as
  * Eva wrote it: a file with another hash is one that the person changed, so Eva never overwrites it.
+ *
+ * The body of a Thing of Eva with a known header key `standard`, such as the morning briefing, is a part too (#1442).
+ * Its hash covers only the body, and a write keeps the header.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
@@ -12,6 +15,7 @@ import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { AlertProblem } from "../alerts/alert-center.ts";
 import { assertVaultWritable } from "../migrations/migrations.ts";
+import { readHeader, splitThingFile } from "../things/thing-file.ts";
 import { isNewerVersion } from "../updates/version-order.ts";
 
 /**
@@ -25,7 +29,7 @@ import { isNewerVersion } from "../updates/version-order.ts";
 export type PartState = "current" | "pending" | "yours" | "kept" | "differs" | "missing";
 
 /** What a part is. Each kind gives the word that the page and the alert use for it. */
-export type PartKind = "skill" | "text action" | "saved prompt" | "guide";
+export type PartKind = "skill" | "text action" | "saved prompt" | "guide" | "prompt";
 
 export interface TemplatePart {
   /** The path from the vault root, such as `.eva/settings/text-actions/Polish.md`. */
@@ -53,8 +57,13 @@ const partKinds: readonly { readonly kind: PartKind; readonly folder: string }[]
 /** The guide of Eva's own folder: one file, named after the folder (#772). */
 const evaGuidePath = ".eva/AGENTS.md";
 
+/** The folder of Eva's own Things. The body of each one with a known header key `standard` is a part. */
+const evaThingsFolder = ".eva/Things/";
+const thingSuffix = ".thing.md";
+
 function describePath(path: string): { readonly kind: PartKind; readonly name: string } {
   if (path === evaGuidePath) return { kind: "guide", name: ".eva" };
+  if (path.startsWith(evaThingsFolder)) return { kind: "prompt", name: basename(path).slice(0, -thingSuffix.length) };
   const place = partKinds.find((each) => path.startsWith(each.folder)) ?? partKinds[0];
   const folder = place?.folder ?? "";
   const name = path.slice(folder.length).split("/")[0] ?? path;
@@ -92,8 +101,13 @@ export interface TemplateAlignmentOptions {
   readonly vaultPath: string;
   /** The text of each template part, by path from the vault root. */
   readonly parts: Readonly<Record<string, string>>;
-  /** The hashes of the older template versions of each part, for a vault from before the record. */
+  /**
+   * The hashes of the older template versions of each part, for a vault from before the record. A standard prompt
+   * has its own key, `standard:<name>`, because the path of its Thing is the person's choice.
+   */
   readonly history: Readonly<Record<string, readonly string[]>>;
+  /** The text of each standard prompt, by the name that the header key `standard` of a Thing of Eva holds. */
+  readonly standards?: Readonly<Record<string, string>>;
   /** This Eva's version, which the record keeps. */
   readonly evaVersion: string;
   readonly now: () => Date;
@@ -144,12 +158,23 @@ export const templateHistory: Readonly<Record<string, readonly string[]>> = {
     "87259c0a08f1177f26301f6eb54108d7eb10d17190e2a6de10cf2e6afa64d041",
     "19224f1e22f00b93be5c558110faf26090c836ed98aaefc46ae6d6bfa02e8e05",
   ],
+  // The text that the migration 2026-12-20-briefing-prompt-in-vault writes into an empty briefing. A vault that
+  // migrates after a new text ships gets that new text.
+  "standard:morning-briefing": ["f0ee7f2f1d71153e013307bc23c2c516294d383320aeecc2bdf2444a4577307c"],
 };
 
 type Step = PartState | "install" | "update";
 
+/** The text of a part, and for the body of a Thing, the name of its standard prompt. */
+interface PartText {
+  readonly text: string;
+  readonly standard: string | null;
+}
+
 export class TemplateAlignment {
   private readonly options: TemplateAlignmentOptions;
+  /** The parts of the current call. The Things in the vault decide some of them, so each public call reads them. */
+  private parts: ReadonlyMap<string, PartText> = new Map();
 
   constructor(options: TemplateAlignmentOptions) {
     this.options = options;
@@ -157,6 +182,7 @@ export class TemplateAlignment {
 
   /** The state of each part, with no change to the vault. */
   list(): TemplatePart[] {
+    this.readParts();
     const record = this.readRecord();
     return this.paths().map((path) => this.partOf(path, this.stepOf(path, record.parts[path]), record.parts[path]));
   }
@@ -166,12 +192,15 @@ export class TemplateAlignment {
    * retired parts that the person never changed. Returns the state of each part after that.
    */
   align(): TemplatePart[] {
+    this.readParts();
     const record = this.writableRecord();
     const parts: Record<string, RecordedPart> = {};
     for (const [path, entry] of Object.entries(record.parts)) {
       // A part that comes back to the template is a part again, with no retired mark.
-      if (path in this.options.parts)
+      if (this.parts.has(path))
         parts[path] = { installed: entry.installed, kept: entry.kept, updatedAt: entry.updatedAt };
+      // A Thing that is no part now, such as one whose key `standard` went, is the person's: Eva never removes it.
+      else if (path.startsWith(evaThingsFolder)) continue;
       else if (this.retire(path, entry)) parts[path] = { ...entry, retired: true };
     }
     this.removeOldCopies(record);
@@ -185,6 +214,9 @@ export class TemplateAlignment {
       if (step === "current" && entry?.installed !== this.templateHash(path)) {
         parts[path] = { installed: this.templateHash(path), kept: null, updatedAt: entry?.updatedAt ?? null };
       }
+      // The person's version of this Eva's text: the record keeps that text, so a later text asks first.
+      if (step === "yours" && entry === undefined)
+        parts[path] = { installed: this.templateHash(path), kept: null, updatedAt: null };
       return this.partOf(path, step, parts[path]);
     });
     this.writeRecord(parts);
@@ -193,6 +225,7 @@ export class TemplateAlignment {
 
   /** Writes this Eva's version of a part, over the person's version or in place of a deleted part. */
   useNew(path: string): TemplatePart[] {
+    this.readParts();
     this.checkPath(path);
     const record = this.writableRecord();
     this.writeRecord({ ...record.parts, [path]: this.write(path) });
@@ -201,6 +234,7 @@ export class TemplateAlignment {
 
   /** Keeps the person's version, and asks again only when Eva has another new version. */
   keepMine(path: string): TemplatePart[] {
+    this.readParts();
     this.checkPath(path);
     const record = this.writableRecord();
     const entry = record.parts[path] ?? { installed: "", kept: null, updatedAt: null };
@@ -209,11 +243,36 @@ export class TemplateAlignment {
   }
 
   private paths(): string[] {
-    return Object.keys(this.options.parts).sort();
+    return [...this.parts.keys()].sort();
+  }
+
+  /** The template's parts, and the body of each Thing of Eva whose header key `standard` names a known prompt. */
+  private readParts(): void {
+    const parts = new Map<string, PartText>();
+    for (const [path, text] of Object.entries(this.options.parts)) parts.set(path, { text, standard: null });
+    const standards = this.options.standards ?? {};
+    const folder = join(this.options.vaultPath, evaThingsFolder);
+    const names = existsSync(folder) ? readdirSync(folder) : [];
+    for (const name of names.filter((each) => each.toLowerCase().endsWith(thingSuffix))) {
+      const standard = this.standardOf(join(folder, name));
+      const text = standard === null || !Object.hasOwn(standards, standard) ? undefined : standards[standard];
+      if (standard !== null && text !== undefined) parts.set(`${evaThingsFolder}${name}`, { text, standard });
+    }
+    this.parts = parts;
+  }
+
+  /** The header key `standard` of a Thing file, or null. A file that Eva cannot read has none. */
+  private standardOf(file: string): string | null {
+    try {
+      const standard = readHeader(readFileSync(file, "utf-8"))["standard"];
+      return typeof standard === "string" ? standard.trim() : null;
+    } catch {
+      return null;
+    }
   }
 
   private checkPath(path: string): void {
-    if (!(path in this.options.parts)) throw new EvaError("file_not_found", `${path} is not a part of Eva's template.`);
+    if (!this.parts.has(path)) throw new EvaError("file_not_found", `${path} is not a part of Eva's template.`);
   }
 
   /** The state of a part, or the step that `align` takes by itself. */
@@ -223,7 +282,13 @@ export class TemplateAlignment {
     if (file === null) return entry === undefined ? "install" : "missing";
     if (file === template) return "current";
     if (entry === undefined) {
-      return (this.options.history[path] ?? []).includes(file) ? "update" : "differs";
+      const standard = this.parts.get(path)?.standard ?? null;
+      const history = this.options.history[standard === null ? path : `standard:${standard}`] ?? [];
+      if (history.includes(file)) return "update";
+      // The migration of 2026-12-20 put this Eva's text above the person's additions: their own version of it.
+      return standard !== null && this.bodyOf(path)?.startsWith(this.parts.get(path)?.text.trim() ?? "") === true
+        ? "yours"
+        : "differs";
     }
     if (file === entry.installed) return "update";
     if (entry.installed === template) return "yours";
@@ -233,16 +298,26 @@ export class TemplateAlignment {
   private partOf(path: string, step: Step, entry: RecordedPart | undefined): TemplatePart {
     // `list` shows a step that `align` takes by itself as pending: the person has nothing to do.
     const state: PartState = step === "update" || step === "install" ? "pending" : step;
-    const newText = state === "differs" ? (this.options.parts[path] ?? null) : null;
+    const newText = state === "differs" ? (this.parts.get(path)?.text ?? null) : null;
     return { path, ...describePath(path), state, updatedAt: entry?.updatedAt ?? null, newText };
   }
 
   private write(path: string): RecordedPart {
     const target = join(this.options.vaultPath, path);
+    const part = this.parts.get(path);
+    const updatedAt = this.options.now().toISOString();
+    if (part !== undefined && part.standard !== null) {
+      const file = readFileSync(target, "utf-8");
+      const head = file.slice(0, file.length - splitThingFile(file).body.length);
+      const whole = `${head.endsWith("\n") ? head : `${head}\n`}${part.text.trim()}\n`;
+      // A file with Windows line ends keeps them in every line.
+      writeFileAtomic(target, file.includes("\r\n") ? whole.replace(/\r?\n/gu, "\r\n") : whole);
+      return { installed: this.templateHash(path), kept: null, updatedAt };
+    }
     mkdirSync(dirname(target), { recursive: true });
-    const text = this.options.parts[path] ?? "";
+    const text = part?.text ?? "";
     writeFileAtomic(target, text);
-    return { installed: contentHash(text), kept: null, updatedAt: this.options.now().toISOString() };
+    return { installed: contentHash(text), kept: null, updatedAt };
   }
 
   /**
@@ -263,7 +338,7 @@ export class TemplateAlignment {
    */
   private removeOldCopies(record: TemplateRecord): void {
     for (const [path, hashes] of Object.entries(this.options.history)) {
-      if (path in this.options.parts || path in record.parts) continue;
+      if (path.startsWith("standard:") || this.parts.has(path) || path in record.parts) continue;
       const file = this.fileHash(path);
       if (file !== null && hashes.includes(file) && !this.holdsOtherFiles(path)) this.remove(path);
     }
@@ -288,12 +363,26 @@ export class TemplateAlignment {
   }
 
   private fileHash(path: string): string | null {
+    if ((this.parts.get(path)?.standard ?? null) !== null) {
+      const body = this.bodyOf(path);
+      return body === null ? null : contentHash(body);
+    }
     const target = join(this.options.vaultPath, path);
     return existsSync(target) ? contentHash(readFileSync(target, "utf-8")) : null;
   }
 
+  /** The body of a Thing file as its description, with no blank lines around it, or null for no file. */
+  private bodyOf(path: string): string | null {
+    const target = join(this.options.vaultPath, path);
+    if (!existsSync(target)) return null;
+    return splitThingFile(readFileSync(target, "utf-8"))
+      .body.replace(/^(?:[ \t]*\r?\n)+/u, "")
+      .trimEnd();
+  }
+
   private templateHash(path: string): string {
-    return contentHash(this.options.parts[path] ?? "");
+    const part = this.parts.get(path);
+    return contentHash((part?.standard ?? null) !== null ? (part?.text ?? "").trim() : (part?.text ?? ""));
   }
 
   /** A missing or damaged record reads as empty: the next `align` writes a good one. */
@@ -330,6 +419,7 @@ const kindWords: Readonly<Record<PartKind, string>> = {
   "text action": "text action",
   "saved prompt": "saved prompt",
   guide: "guide",
+  prompt: "prompt",
 };
 
 /** The alert of the parts that wait for the person's choice, or null when none waits. */

@@ -661,3 +661,33 @@ The root `AGENTS.md` has the section `## Things to do`, and `Life/Things/AGENTS.
 1. Each of the person's own lines in the root `AGENTS.md` outside _Personal rules_, as in step 6 of the skill. The default is "keep it in _Personal rules_".
 2. When item 5 applies: move the old tasks into Things now? The default is "yes". The migration asks its own questions later.
 3. After the migration, each step with `task` whose Thing is not in the vault: create a new Thing for it? The default is "yes".
+
+## v23
+
+- **Version:** 23
+- **Date:** 2026-12-20
+- **Pull request:** https://github.com/guplem/eva/pull/PRNUMBER
+- **Summary:** Your morning briefing shows its whole prompt in your vault, and you can change any part of it. Eva offers to bring back the briefing that you had before Eva 7.0.0.
+- **Migrations first:** 2026-12-20-briefing-prompt-in-vault
+
+### What changes, and why
+
+1. **The body of the briefing is its whole prompt.** The briefing is the Thing in `.eva/Things/` whose header has `standard: morning-briefing`. The migration wrote the standard prompt into its body, with the person's additions below it under "The person adds:". Do nothing here. Why: the person sees and controls each instruction that runs every day.
+2. **Offer the old prompt back.** Eva 7.0.0 emptied the body of a briefing that the person had before. Find the old prompt in git:
+   - Run `git log --follow -p -- "<briefing file>"`. Take the last body of the person's own before the commit that emptied it.
+   - When the file has no such body, look in the history of `.eva/schedules.json` for the prompt of the morning schedule.
+   - An empty body, or a body that only adds to the standard prompt, is no old prompt.
+3. **Adapt the old prompt to Things,** after the person says yes. Change only the parts that name Google Tasks, a task app or a reminder app:
+   - To read what is due, use `eva things due-soon --json`.
+   - To read the watches of Eva, use `eva things --eva list --json`.
+   - Keep every other word.
+4. **Write the adapted prompt as the body** of the briefing file. Keep its header byte for byte, with its time and its other keys. After that, the template alignment counts the text as the person's own: it asks before a later standard text changes it.
+5. **Nothing else moves.**
+
+### How to detect a vault that has it
+
+The git history holds no old prompt of the person (item 2), or the body of the briefing already holds it. Then the upgrade only records the version.
+
+### What to ask, all in the one message up front
+
+1. When item 2 finds an old prompt: keep the standard briefing, or bring back your old prompt, adapted to Things? Show the old prompt, and each line that item 3 changes. The default is "keep the standard briefing".

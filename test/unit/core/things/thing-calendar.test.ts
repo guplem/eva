@@ -42,6 +42,8 @@ class FakeCalendar implements ThingCalendarPort {
     this.calendars.set(id, new Map());
     return Promise.resolve(id);
   }
+  /** Runs when Eva creates an event, as a change that lands during a pass. */
+  onCreate: (() => void) | null = null;
   events(calendarId: string): Promise<readonly CalendarEventCopy[]> {
     return Promise.resolve([...(this.calendars.get(calendarId)?.values() ?? [])]);
   }
@@ -51,6 +53,7 @@ class FakeCalendar implements ThingCalendarPort {
   createEvent(calendarId: string, data: CalendarEventData): Promise<CalendarEventCopy> {
     const id = `ev-${String(++this.count)}`;
     this.calls.push(`create ${data.title}`);
+    this.onCreate?.();
     return Promise.resolve(this.put(calendarId, id, data));
   }
   changeEvent(calendarId: string, eventId: string, data: CalendarEventData): Promise<CalendarEventCopy | null> {
@@ -375,6 +378,25 @@ describe("an event edited in Google Calendar", () => {
     expect(notices[0]).toContain("kept the Thing");
   });
 
+  test("a change of the Thing that lands during the pass wins over the event", async () => {
+    const { things, calendar, google, notices } = setup();
+    narrow(things, "Dentist");
+    await calendar.pass();
+    google.edit(google.allEvents()[0]?.id ?? "", { start: { at: "2026-12-21T12:00:00+01:00" } });
+    narrow(things, "Another");
+    google.onCreate = () => {
+      google.onCreate = null;
+      things.edit("id-1", { finishDate: at(16) });
+    };
+    await calendar.pass();
+    expect(things.get("id-1").thing.startDate?.hour).toBe(10);
+    expect(things.get("id-1").thing.finishDate?.hour).toBe(16);
+    expect(google.allEvents().find((event) => event.thingId === "id-1")?.start).toEqual({
+      at: "2026-12-21T10:00:00+01:00",
+    });
+    expect(notices.at(-1)).toContain("kept the Thing");
+  });
+
   test("a change that must wait for a turn is applied by the next pass", async () => {
     const result = setup();
     narrow(result.things);
@@ -436,6 +458,30 @@ describe("an event deleted in Google Calendar", () => {
     expect(things.get("id-1").thing.finishDate).toBeNull();
     expect(google.allEvents()).toEqual([]);
     expect(asked.size).toBe(0);
+  });
+
+  test("a deleted calendar asks nothing after a change by Eva: she creates it again", async () => {
+    const { things, calendar, google, asked } = setup();
+    narrow(things);
+    await calendar.pass();
+    google.calendars.clear();
+    await calendar.changed(things.edit("id-1", { name: "Dentist again" }));
+    expect(asked.size).toBe(0);
+    expect(google.allEvents().map((event) => event.title)).toEqual(["Dentist again"]);
+  });
+
+  test("an event of Eva's calendar that names the Thing is linked, with no question", async () => {
+    const { things, calendar, google, asked } = setup();
+    narrow(things);
+    await calendar.pass();
+    const old = google.allEvents()[0];
+    if (old === undefined) throw new Error("No event.");
+    google.calendars.get("cal-1")?.delete(old.id);
+    google.calendars.get("cal-1")?.set("ev-new", { ...old, id: "ev-new" });
+    await calendar.pass();
+    expect(asked.size).toBe(0);
+    expect(google.allEvents().map((event) => event.id)).toEqual(["ev-new"]);
+    expect(read(things.get("id-1").path)).toContain("eventId: ev-new");
   });
 
   test("a change of the Thing by Eva also asks", async () => {

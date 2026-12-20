@@ -880,7 +880,7 @@ To add a service, such as Gmail, press **Log in again** on the Google card. In s
 - Eva changes the event at once when she, the web app or `eva things` on the hub changes the Thing. She checks every Thing at each round of Eva's work: every 10 minutes by default, set by `evaWork.intervalMinutes`. So a Thing that you edit by hand, or on another machine, gets its new event within one round.
 - A Thing that is completed or deleted, or whose window becomes a day or longer, loses its event.
 - When you change the title or the time of the event in Google Calendar, Eva changes the Thing to match at the next round, and tells you in one line. To undo it, change the Thing. A change of anything else, such as the color, changes nothing.
-- When Eva, the web app or `eva things` changes the Thing before that round, the Thing wins: Eva restores the event, and tells you. A hand edit of the Thing file does not win: the event replaces it.
+- When Eva, the web app or `eva things` changes the Thing before that round, the Thing wins: Eva restores the event, and tells you. A hand edit of the Thing file, or a change on another machine, does not win: the event replaces it.
 - An event that you make a day or longer changes the Thing too, which then loses its event.
 - An all-day event applies as that day, from 00:00 to 23:59. During a chat turn, Eva waits for the end of the turn.
 - When you delete the event, Eva asks: **Create it again**, **Complete the Thing**, or **Clear its start and finish**. The question reaches your phone, with the buttons in Telegram. Until you answer, Eva changes neither side. During a chat turn, Eva cannot complete or clear the Thing. Wait until the turn ends, then answer again.

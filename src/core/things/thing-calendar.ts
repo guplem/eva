@@ -236,8 +236,8 @@ export class ThingCalendar {
     if ((await this.access()) !== "ready") return;
     try {
       const state = this.stateOf();
-      // With no calendar yet, the pass creates it and every event.
-      if (state === null) {
+      // With no calendar yet, or a deleted one, the pass creates it and every event: a missing event is no question.
+      if (state === null || !(await this.options.port.calendarExists(state.calendarId))) {
         await this.runPass();
         return;
       }
@@ -330,7 +330,8 @@ export class ThingCalendar {
     if (stored === null) return link?.eventId ?? null;
     const thing = "done" in stored ? stored.done : stored;
     const data = this.eventData(thing);
-    const event = link === null ? choices.adopt : await find(link.eventId);
+    // An event that names the Thing is its own: a link that Eva could not write before a restart.
+    const event = link === null ? choices.adopt : ((await find(link.eventId)) ?? choices.adopt);
     // A deleted event is no clear decision: Eva asks, and changes neither side until the answer.
     if (link !== null && event === null && choices.rebuild !== true) {
       this.options.alerts.ask(key, questionOf(thing.thing.name ?? ""));
@@ -362,6 +363,10 @@ export class ThingCalendar {
     calendarId: string,
     find: (eventId: string) => Promise<CalendarEventCopy | null>,
   ): Promise<string | null> {
+    // A change of the Thing that landed during the pass, such as one from the web app, wins over the event.
+    const fresh = this.options.things.get(entry.path);
+    if (!sameWindow(entry.thing, fresh.thing))
+      return this.syncEntry(fresh, calendarId, find, { adopt: null, thingWins: true });
     const edited = await this.options.write(() => this.options.things.edit(entry.path, this.changesOf(event)));
     // The write waits for a turn: the next pass applies the change.
     if (edited === null) return event.id;

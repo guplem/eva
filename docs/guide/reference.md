@@ -579,7 +579,7 @@ Where each thing to do goes is Eva's standard, the same for every person: _Thing
   - Type a name and tap **Add** to make a Thing in that folder. Eva opens it, so you set the rest.
   - A Thing file that Eva cannot read shows with the reason. Tap it to fix the text.
 - **The Things page** lists every Thing, also the ones with no project and no case, which live in `Life/Things/`. Open it from the navigation, from **All Things** on the session card of the home page, or from **Search** on a Things card. It has the search, the filters and the sorts of the original Things app.
-  - Type in the search box to find a Thing by a part of its name or its description. The best match shows first. The sort waits until the box is empty again.
+  - Type in the search box to find a Thing by its name or its description. The search works by similarity, as in the original app, so a typing mistake still finds the Thing. It ignores case and accents. The most similar Thing shows first, and the page shows at most 50. The sort waits until the box is empty again.
   - Sort by **Priority**, the order in which Eva would pick the Things, or by **Last change**, the newest first.
   - The filters come in sections: **Readiness**, **Completion**, **Importance**, **Duration** (by the minimum duration), **Archive**, **Place** (each project, each case, and **No project or case**), **Need** and **Finish day**. Two filters of one section show the Things that fit either one. Filters of two sections show only the Things that fit both. Each filter shows how many of the shown Things fit it.
   - The page starts with the open Things that are not deleted. Turn on **Done** or **Deleted** to see the others. **Reset the filters** goes back to this start.

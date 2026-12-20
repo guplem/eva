@@ -3,7 +3,7 @@
  * also for the Things with no project and no case. The filters and the sort stay as the person left them. A project's
  * Things card opens the page with only its place. A phone shows the filters in a sheet, as the original does.
  */
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactElement } from "react";
 import type { SearchCard, ThingSearchAnswer } from "../../../core/things/thing-requests.ts";
 import {
   placeFilterOf,
@@ -103,11 +103,16 @@ export function ThingsPage(): ReactElement {
       .map((folder) => ({ folder, label: placeLabel(folder, loaded.ownFolder) }));
     return { places: [...loaded.places, ...chosenPlaces], needs: loaded.needs };
   }, [loaded, choice.filters]);
+  // The similarity search reads every Thing at each key (#1450), so the box answers first and the list follows.
+  const searchedText = useDeferredValue(text);
   const result = useMemo(
-    () => (loaded === null || offered === null ? null : searchThings(loaded.things, { ...choice, text }, offered)),
-    [loaded, offered, choice, text],
+    () =>
+      loaded === null || offered === null
+        ? null
+        : searchThings(loaded.things, { ...choice, text: searchedText }, offered),
+    [loaded, offered, choice, searchedText],
   );
-  const searching = text.trim() !== "";
+  const searching = searchedText.trim() !== "";
 
   const filters =
     offered === null || result === null ? null : (
@@ -181,7 +186,9 @@ export function ThingsPage(): ReactElement {
             {result !== null && result.shown.length === 0 && (
               <div className="empty life-none" role="status">
                 <span>
-                  {searching ? `No Thing matches “${text.trim()}” with these filters.` : "No Thing fits these filters."}
+                  {searching
+                    ? `No Thing matches “${searchedText.trim()}” with these filters.`
+                    : "No Thing fits these filters."}
                 </span>
                 <button className="ghost" onClick={() => change({ ...defaultSearchChoice, sort: choice.sort })}>
                   Reset the filters

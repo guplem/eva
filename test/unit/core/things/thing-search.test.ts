@@ -4,7 +4,6 @@ import {
   defaultSearchFilters,
   durationBucketOf,
   importanceBucketOf,
-  matchesText,
   searchFilterGroups,
   searchThings,
   type SearchChoice,
@@ -153,21 +152,54 @@ describe("searchThings", () => {
     expect(counts.get("archive:deleted")).toBe(0);
   });
 
-  test("a text keeps the Things whose name or description holds each word, the best match first", () => {
+  test("a text finds a Thing by similarity, so a typing mistake still finds it (#1450)", () => {
+    const cards = [card("Renew the passport", { order: 1 }), card("Walk the dog", { order: 0 })];
+    expect(names(searchThings(cards, choice([], { text: "pasport" })).shown)).toEqual(["Renew the passport"]);
+  });
+
+  test("a text shows the more similar Thing first", () => {
     const cards = [
       card("Buy bread", { order: 0, description: "At the bakery" }),
-      card("Call the bakery", { order: 1 }),
+      card("Bakery", { order: 1 }),
       card("Walk", { order: 2 }),
     ];
-    expect(names(searchThings(cards, choice([], { text: "bakery" })).shown)).toEqual(["Call the bakery", "Buy bread"]);
-    expect(names(searchThings(cards, choice([], { text: "  BREAD " })).shown)).toEqual(["Buy bread"]);
+    expect(names(searchThings(cards, choice([], { text: "bakery" })).shown).slice(0, 2)).toEqual([
+      "Bakery",
+      "Buy bread",
+    ]);
+    expect(names(searchThings(cards, choice([], { text: "  BREAD " })).shown)[0]).toBe("Buy bread");
   });
-});
 
-describe("matchesText", () => {
-  test("ignores the case and the accents, and needs every word", () => {
-    expect(matchesText(card("Café con leche"), "cafe LECHE")).toBe(true);
-    expect(matchesText(card("Café con leche"), "cafe tea")).toBe(false);
+  test("a text that is similar to nothing shows no Thing", () => {
+    const cards = [card("Renew the passport"), card("Walk the dog")];
+    expect(searchThings(cards, choice([], { text: "xyzzy qwv" })).shown).toEqual([]);
+  });
+
+  test("a text ignores the case and the accents", () => {
+    const cards = [card("Café con leche"), card("Fix the bike")];
+    expect(names(searchThings(cards, choice([], { text: "CAFE CON LECHE" })).shown)[0]).toBe("Café con leche");
+    expect(names(searchThings(cards, choice([], { text: "fíx thé bíke" })).shown)[0]).toBe("Fix the bike");
+  });
+
+  test("a text keeps each Korean syllable whole, as the original compares it", () => {
+    // Split into its letters, "학교" (school) shares two of them with "한국" (Korea) and passes the cutoff.
+    expect(searchThings([card("한국")], choice([], { text: "학교" })).shown).toEqual([]);
+  });
+
+  test("a text searches the description too, and a Thing with no name or description never matches", () => {
+    const cards = [card("Errand", { description: "pick up the parcel" }), card("", { name: null })];
+    expect(names(searchThings(cards, choice([], { text: "parcel" })).shown)).toEqual(["Errand"]);
+    expect(searchThings(cards, choice([], { text: "null" })).shown).toEqual([]);
+  });
+
+  test("a text shows at most 50 Things, as the original", () => {
+    const cards = Array.from({ length: 60 }, (_, index) => card(`Buy milk ${index}`, { id: `milk-${index}` }));
+    expect(searchThings(cards, choice([], { text: "buy milk" })).shown).toHaveLength(50);
+  });
+
+  test("an equal score keeps the order of the prioritization", () => {
+    const cards = [card("Buy milk", { id: "b", order: 1 }), card("Buy milk", { id: "a", order: 0 })];
+    expect(searchThings(cards, choice([], { text: "buy milk" })).shown.map((thing) => thing.id)).toEqual(["a", "b"]);
   });
 });
 

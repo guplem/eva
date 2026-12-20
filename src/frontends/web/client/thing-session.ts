@@ -4,22 +4,13 @@
  */
 import type { SessionCard } from "../../../core/things/session-requests.ts";
 import type { ThingCard } from "../../../core/things/thing-requests.ts";
-import { durationChoiceOf, importanceChoices } from "./thing-form.ts";
+import { durationChoiceOf, importanceChoices, minutesWords } from "./thing-form.ts";
 
 /**
  * How often the card reads the session again while the page shows. An event tells the page of each change on this
  * machine (#1426). A change on another machine comes only with the vault sync, and no event tells the page.
  */
 export const sessionRefreshMs = 30_000;
-
-/** A span of minutes in short words, such as `1 h 20 min`. */
-export function minutesWords(minutes: number): string {
-  const whole = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(whole / 60);
-  const rest = whole % 60;
-  if (hours === 0) return `${String(rest)} min`;
-  return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
-}
 
 /** The time left in the session, counted down from the minutes that the core gave at [readAt]. */
 export function minutesLeft(card: SessionCard, readAt: number, nowMs: number): number {

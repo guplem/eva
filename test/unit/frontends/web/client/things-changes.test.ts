@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test";
+import {
+  followSession,
+  onThingsChanged,
+  type SessionTimers,
+} from "../../../../../src/frontends/web/client/things-changes.ts";
+
+function fakeTimers(): SessionTimers & { readonly due: (() => void)[] } {
+  const due: (() => void)[] = [];
+  return {
+    due,
+    set: (run) => {
+      due.push(run);
+      return due.length;
+    },
+    clear: (id) => {
+      due[id - 1] = () => undefined;
+    },
+  };
+}
+
+describe("the Things follow the session (#1452)", () => {
+  test("while a session runs, the views read the Things again after a minute", () => {
+    const timers = fakeTimers();
+    let reads = 0;
+    const stop = onThingsChanged(() => reads++);
+    followSession(20, timers);
+    expect(reads).toBe(0);
+    timers.due.at(-1)?.();
+    expect(reads).toBe(1);
+    stop();
+  });
+
+  test("a newer read replaces the timer, and no session stops it", () => {
+    const timers = fakeTimers();
+    let reads = 0;
+    const stop = onThingsChanged(() => reads++);
+    followSession(20, timers);
+    followSession(null, timers);
+    for (const run of timers.due) run();
+    expect(reads).toBe(0);
+    stop();
+  });
+});

@@ -17,7 +17,7 @@ import { thingsAddressOf } from "./navigation.ts";
 import { ButtonSpinner, ProgressBar } from "./Loading.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { ChoiceChips } from "./SettingsParts.tsx";
-import { blockText } from "./thing-form.ts";
+import { blockText, minutesWords } from "./thing-form.ts";
 import {
   activeWords,
   clockOf,
@@ -28,7 +28,6 @@ import {
   minimumChoiceOf,
   minimumChoices,
   minutesLeft,
-  minutesWords,
   noActiveWords,
   sessionRefreshMs,
   thingFacts,

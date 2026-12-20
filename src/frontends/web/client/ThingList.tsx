@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { ThingCard, ThingListAnswer } from "../../../core/things/thing-requests.ts";
 import { api } from "./api.ts";
-import { onThingsChanged } from "./things-changes.ts";
+import { followSessionOf, onThingsChanged } from "./things-changes.ts";
 import { goTo } from "./back-layers.ts";
 import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
@@ -34,7 +34,10 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
     let isCurrent = true;
     api.things(key === null ? { owner: "eva" } : { folder: key }, finished).then(
       (found) => {
-        if (isCurrent) setList(found);
+        if (isCurrent) {
+          setList(found);
+          followSessionOf(found.things);
+        }
       },
       () => {
         if (isCurrent) setList("failed");

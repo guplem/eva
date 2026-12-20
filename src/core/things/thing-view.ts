@@ -176,7 +176,7 @@ export function dueSoon(entries: readonly ThingEntry[], now: ZonedDate): DueSoon
     if (thing.finishDate === null || thing.deletionDate !== null || thing.fullyFinished(now)) continue;
     const startDay = thing.startDate === null ? null : dayNumber(thing.startDate.inZone(now.zone));
     if (startDay !== null && startDay > today) continue;
-    const daysLeft = dayNumber(thing.finishDate.inZone(now.zone)) - today;
+    const daysLeft = daysBetween(now, thing.finishDate);
     if (daysLeft < 0 || isFibonacci(daysLeft) || startDay === today)
       due.push({ entry, daysLeft, startDay: startDay === today });
   }
@@ -192,4 +192,9 @@ function isFibonacci(value: number): boolean {
   let [a, b] = [0, 1];
   while (a < value) [a, b] = [b, a + b];
   return a === value;
+}
+
+/** Calendar days in the zone of [now] from its day to the day of [date]. Below 0 when that day has passed. */
+export function daysBetween(now: ZonedDate, date: ZonedDate): number {
+  return dayNumber(date.inZone(now.zone)) - dayNumber(now);
 }

@@ -1527,6 +1527,7 @@ async function route(request: Request, url: URL, eva: Eva, deviceToken: string |
     if (folder === null || folder === "") return json({ error: "Name the folder." }, 400);
     return json(eva.thingList(folder, url.searchParams.get("finished") === "true", owner));
   }
+  if (method === "GET" && url.pathname === "/api/things/all") return json(eva.thingSearch());
   if (method === "GET" && url.pathname === "/api/things/thing") {
     const owner = thingsOwnerSchema.parse(url.searchParams.get("owner") ?? "person");
     const reference = url.searchParams.get("ref");

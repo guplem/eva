@@ -91,6 +91,7 @@ describe("skeletons", () => {
       projects: "list-title-row",
       files: "files-search",
       "eva-work": "<h1>Eva&#x27;s work</h1>",
+      things: "<h1>Things</h1>",
       settings: "settings-nav",
       notifications: "cards-skeleton",
     } as const;

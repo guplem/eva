@@ -81,6 +81,7 @@ import {
 import { describeVaultPlaces } from "../../../shared/vault-places.ts";
 import { ProjectView } from "./ProjectView.tsx";
 import { EvaWorkView } from "./EvaWorkView.tsx";
+import { ThingsPage } from "./ThingsPage.tsx";
 import { SettingsView } from "./SettingsView.tsx";
 import { TooltipLayer } from "./Tooltip.tsx";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog.tsx";
@@ -918,6 +919,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
           />
         )}
         {screen === "eva-work" && <EvaWorkView />}
+        {screen === "things" && <ThingsPage />}
         {screen === "files" && <FilesView />}
         {/* The key resets the search and the filter when the person opens another kind. */}
         {lifeRoute !== null && screen === lifeRoute.kind && (

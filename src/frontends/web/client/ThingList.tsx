@@ -12,7 +12,7 @@ import { useShowError } from "./error-toast.tsx";
 import { fileAddressOf } from "./file-paths.ts";
 import { Icon } from "./icons.tsx";
 import { ButtonSpinner, ListSkeleton } from "./Loading.tsx";
-import { evaWorkAddressOf } from "./navigation.ts";
+import { evaWorkAddressOf, thingsAddressOf } from "./navigation.ts";
 import type { ThingPlace } from "./thing-place.ts";
 import { blockText, shownDate, stateOf } from "./thing-form.ts";
 
@@ -52,6 +52,12 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
       <div className="life-section-head">
         {/* The page of Eva's work already has this title, so it gets no second heading. */}
         {!isEvaWork(place) && <h2>Things</h2>}
+        {"folder" in place && (
+          // The Things page with only this place, and every filter and sort of the original (#1440).
+          <a className="button-link plain" href={thingsAddressOf(place.folder)}>
+            <Icon name="search" /> Search
+          </a>
+        )}
         <label className="check-row things-finished">
           <input type="checkbox" checked={finished} onChange={(event) => setFinished(event.target.checked)} />
           <span>Show completed</span>
@@ -80,23 +86,36 @@ export function ThingList({ place }: { readonly place: ThingPlace }): ReactEleme
         </ul>
       )}
       {shown !== null && shown.broken.length > 0 && (
-        <ul className="things-list things-broken" aria-label="Thing files that Eva cannot read">
-          {shown.broken.map((broken) => (
-            <li key={broken.path}>
-              {/* Files opens a file with the person's owner, so a broken file of Eva's work has no link. */}
-              {isEvaWork(place) ? (
-                <div className="things-row">{brokenRow(broken)}</div>
-              ) : (
-                <a className="things-row" href={fileAddressOf(broken.path)}>
-                  {brokenRow(broken)}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        // Files opens a file with the person's owner, so a broken file of Eva's work has no link.
+        <BrokenThings broken={shown.broken} linked={!isEvaWork(place)} />
       )}
       <NewThingForm place={place} />
     </section>
+  );
+}
+
+/** The Thing files that Eva cannot read, each with the reason. A tap opens the file in Files, to fix its text. */
+export function BrokenThings({
+  broken,
+  linked,
+}: {
+  readonly broken: readonly { readonly path: string; readonly reason: string }[];
+  readonly linked: boolean;
+}): ReactElement {
+  return (
+    <ul className="things-list things-broken" aria-label="Thing files that Eva cannot read">
+      {broken.map((each) => (
+        <li key={each.path}>
+          {linked ? (
+            <a className="things-row" href={fileAddressOf(each.path)}>
+              {brokenRow(each)}
+            </a>
+          ) : (
+            <div className="things-row">{brokenRow(each)}</div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -120,7 +139,16 @@ function emptyText(place: ThingPlace, finished: boolean): string {
   return finished ? "No Thing here yet." : "No open Thing here.";
 }
 
-function ThingRow({ thing, href }: { readonly thing: ThingCard; readonly href: string }): ReactElement {
+/** One Thing of a list. [facts] adds a line, such as its place and the days left on the Things page (#1440). */
+export function ThingRow({
+  thing,
+  href,
+  facts = [],
+}: {
+  readonly thing: ThingCard;
+  readonly href: string;
+  readonly facts?: readonly string[];
+}): ReactElement {
   const state = stateOf(thing);
   const why = blockText(thing);
   // A Thing of Eva that the person turned off never runs, so its state says so first, in words.
@@ -132,9 +160,11 @@ function ThingRow({ thing, href }: { readonly thing: ThingCard; readonly href: s
         <span className="things-text">
           <span className="things-name">{thing.name ?? thing.path.split("/").pop()}</span>
           {why !== null && <span className="things-why">{why}</span>}
-          {why === null && thing.finishDate !== null && (
+          {/* The facts of the Things page say the days left, so the row does not say the finish twice. */}
+          {why === null && thing.finishDate !== null && facts.length === 0 && (
             <span className="things-why">Finish by {shownDate(thing.finishDate)}</span>
           )}
+          {facts.length > 0 && <span className="things-why">{facts.join(" · ")}</span>}
         </span>
         {off ? (
           <span className="pill dot idle">Off</span>
@@ -147,7 +177,7 @@ function ThingRow({ thing, href }: { readonly thing: ThingCard; readonly href: s
 }
 
 /** A name, and the new Thing opens in its view, where the person sets the rest. */
-function NewThingForm({ place }: { readonly place: ThingPlace }): ReactElement {
+export function NewThingForm({ place }: { readonly place: ThingPlace }): ReactElement {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const showError = useShowError();

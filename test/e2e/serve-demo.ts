@@ -323,6 +323,20 @@ sandbox.write(
   "Life/Cases/2026-05-15-phone-repair/Take the phone to the shop.thing.md",
   "---\nid: demo-phone-shop\nimportance: mandatory\ndurationMin: 30m\ndurationMax: 1h 30m\nneeds: [Shop is open]\n---\n",
 );
+// Two Things with no project or case, for the Things page (#1440): one finishes in 5 days, and one is deleted.
+// Eva removes a Thing for good some days after its deletion, so the deletion is yesterday.
+const inFiveDays = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+sandbox.write(
+  vault,
+  "Life/Things/Renew the passport.thing.md",
+  `---\nid: demo-passport\nimportance: critical\ndurationMin: 30m\ndurationMax: 1h 30m\nfinishDate: ${inFiveDays}\n---\n`,
+);
+sandbox.write(
+  vault,
+  "Life/Things/Learn the banjo.thing.md",
+  `---\nid: demo-banjo\nimportance: negligible\ndurationMin: 1h 30m\ndurationMax: 4h\ndeletionDate: ${yesterday}\n---\n`,
+);
 // Eva's work (#1417). Neither Thing runs in a demo: one starts in 2099, and the other is off.
 sandbox.write(
   vault,

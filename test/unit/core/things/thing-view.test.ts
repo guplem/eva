@@ -140,6 +140,19 @@ describe("the view of a Thing", () => {
     expect(matchesState(view, "all")).toBe(true);
     expect(matchesState(view, "blocked")).toBe(false);
   });
+
+  test("`eva things` sees the time of the session, and no limit with no session, as the web app (#1452)", () => {
+    const things = service();
+    things.create({ name: "Long", fields: { durationMin: duration({ hours: 2 }) } });
+    const state = (): string => {
+      const overview = things.overview();
+      const view = viewThing(overview, overview.entries[0] ?? (undefined as never));
+      return `${view.state} ${String(view.blockReason)}`;
+    };
+    expect(state()).toBe("ready null");
+    things.startSession(duration({ minutes: 20 }));
+    expect(state()).toBe("blocked time");
+  });
 });
 
 describe("schedule text", () => {

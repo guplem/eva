@@ -4,7 +4,7 @@
  */
 import type { ThingBlockReason } from "./engine/models.ts";
 import { ThingLookup } from "./engine/thing.ts";
-import { inMinutes, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
+import { duration, inMinutes, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { scheduleWindowText } from "./schedule-text.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import { dateToFileText, durationToFileText, importanceToFile } from "./thing-values.ts";
@@ -74,14 +74,21 @@ const dateText = (date: ZonedDate | null, zone: string): string | null =>
   date === null ? null : dateToFileText(date.inZone(zone));
 
 /**
+ * With no session, the time sets no limit (#1452). The original gives zero time and blocks every Thing, but then a
+ * list says nothing useful. The engine needs a length, so one year stands for "no limit".
+ */
+const noSessionLimit = duration({ days: 365 });
+
+/**
  * The view of [entry], one of the entries of [overview]. Its state is for [availableTime], else for the time left in the
- * session.
+ * session, else for no time limit. So every screen and `eva things` show one state at one moment (#1452).
  */
 export function viewThing(overview: ThingsOverview, entry: ThingEntry, availableTime?: Duration): ThingView {
   const { thing } = entry;
   const { now, zone } = overview;
   const lookup = new ThingLookup(overview.things);
-  const blockReason = thing.blockReason(now, now.add(availableTime ?? overview.remaining), overview.things, lookup);
+  const time = availableTime ?? (overview.remaining > 0 ? overview.remaining : noSessionLimit);
+  const blockReason = thing.blockReason(now, now.add(time), overview.things, lookup);
   const nextExecution = thing.nextExecutionDate(now);
   const id = thing.id ?? "";
   return {

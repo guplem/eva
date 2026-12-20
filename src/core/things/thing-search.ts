@@ -64,6 +64,8 @@ export const defaultSearchFilters: readonly string[] = [
 
 const needKey = (need: string): string => need.trim().toLowerCase();
 
+const isReady = (thing: SearchCard): boolean => thing.state === "ready" && thing.unmetNeeds.length === 0;
+
 /** The id of the filter that keeps only the Things of [folder], such as the folder of a project. */
 export function placeFilterOf(folder: string): string {
   return `place:${folder}`;
@@ -93,8 +95,9 @@ export function searchFilterGroups(input: {
     {
       label: "Readiness",
       filters: [
-        { id: "state:ready", label: "To do", fits: (thing) => thing.state === "ready" },
-        { id: "state:blocked", label: "Blocked", fits: (thing) => thing.state === "blocked" },
+        // An unmet Need of the session blocks a Thing too, as its row says (#1452).
+        { id: "state:ready", label: "To do", fits: (thing) => isReady(thing) },
+        { id: "state:blocked", label: "Blocked", fits: (thing) => !isReady(thing) },
       ],
     },
     {

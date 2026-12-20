@@ -23,6 +23,8 @@ import type { ThingChanges, ThingsOverview, ThingsService } from "./things-servi
 
 /** A Thing in a list or a view: its view, and the Needs of it that the session marks as not met now. */
 export interface ThingCard extends ThingView {
+  /** The minutes left in the session, which the state is for, or null when no session runs (#1452). */
+  readonly sessionMinutesLeft: number | null;
   readonly unmetNeeds: readonly string[];
   /** The fields that only a Thing of Eva has (#1417), or null for a Thing of the person. */
   readonly evaWork: ShownEvaWork | null;
@@ -169,28 +171,24 @@ export function redactThingCard(thing: ThingCard, redact: (text: string) => stri
 const redactText = (text: string | null, redact: (text: string) => string): string | null =>
   text === null ? null : redact(text);
 
-/**
- * The state of a page leaves out the time left in the session: a project or a case page is no session, and with no
- * session each Thing would read as "no time". The home page shows the session (#1413).
- */
-const anyLength = duration({ days: 365 });
-
 /** The fields of Eva's work of the Thing at [path], or null for a Thing of the person. */
 export function evaWorkOf(things: ThingsService, path: string): EvaWorkFields | null {
   return things.owner === "eva" ? evaWorkFields(things.header(path)) : null;
 }
 
 /**
- * The card of the Thing at [path], one of the entries of [overview], with the state of a page. [evaWork] holds the
- * fields of a Thing of Eva.
+ * The card of the Thing at [path], one of the entries of [overview], with its state in the time left in the session.
+ * [evaWork] holds the fields of a Thing of Eva.
  */
 export function cardOf(overview: ThingsOverview, path: string, evaWork: EvaWorkFields | null = null): ThingCard {
   const entry = overview.entries.find((each) => each.path === path);
   if (entry === undefined) throw new EvaError("thing_not_found", `No Thing is at ${path}.`);
-  const view = viewThing(overview, entry, anyLength);
+  const view = viewThing(overview, entry);
   const unmet = overview.session.unmetNeeds.map((need) => need.trim().toLowerCase());
   return {
     ...view,
+    // Rounded up, as the session card of the home page shows it.
+    sessionMinutesLeft: overview.remaining > 0 ? Math.ceil(overview.remaining / duration({ minutes: 1 })) : null,
     unmetNeeds: view.needs.filter((need) => unmet.includes(need.trim().toLowerCase())),
     evaWork: shownEvaWork(evaWork, entry.thing.description),
   };

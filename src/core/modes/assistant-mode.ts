@@ -76,6 +76,8 @@ export interface AssistantPreparerOptions {
   readonly vaultStructureLine?: () => string | null;
   /** The line that names the essential places that the vault lacks (#1183), or null when it has them all. */
   readonly vaultPlacesLine?: () => string | null;
+  /** The entry budget of the walk for pinned files. A test sets a small one, so a few files use it up. */
+  readonly pinnedWalkEntries?: number;
   /** Where pskill's error output goes. */
   readonly logger?: Logger;
 }
@@ -317,7 +319,7 @@ export class AssistantPreparer implements TurnPreparer {
     // While the vault follows the old rule, a `> Important:` line still pins its note.
     const oldForm = readsOldImportant(vaultPath, migrationApplied(vaultMigrationRecordPath(vaultPath), pinFiles.id));
     const block = pinnedBlock({
-      files: findPinnedFiles(vaultPath, { oldForm }),
+      files: findPinnedFiles(vaultPath, { oldForm, maxEntries: this.options.pinnedWalkEntries }),
       projects: this.options.projects(),
       today: formatLocalTime(this.options.now(), this.options.todayTimeZone ?? this.options.timeZone).slice(0, 10),
     });

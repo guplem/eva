@@ -270,12 +270,12 @@ describe("Assistant mode", () => {
   });
 
   test("the details say when the walk for pinned files stopped early, and the log warns (#769)", async () => {
-    for (let index = 0; index < 20_050; index += 1) writeFileSync(join(vault, `${String(index)}.txt`), "");
+    for (let index = 0; index < 250; index += 1) writeFileSync(join(vault, `${String(index)}.txt`), "");
     addProject("2025-01-01-0900-website", "active", "# Website\n");
     const logged: string[] = [];
-    const part = (await assistant(silentRunner, new FakeSync(), logged).describe(session())).parts.find(
-      (each) => each.title === "Your pinned files",
-    );
+    const part = (
+      await assistant(silentRunner, new FakeSync(), logged, { pinnedWalkEntries: 200 }).describe(session())
+    ).parts.find((each) => each.title === "Your pinned files");
     expect(part?.note).toContain("The search stopped before it saw the whole vault");
     expect(logged.some((line) => line.startsWith("The walk for pinned files stopped"))).toBe(true);
   });

@@ -513,12 +513,16 @@ describe("updates and the vault sync", () => {
     expect((await call("/api/problems/hide", { method: "POST", body: {} })).status).toBe(400);
   });
 
-  test("answers the question about an edited calendar event, and refuses a wrong answer (#1414)", async () => {
+  test("answers the question about a deleted calendar event, and refuses a wrong answer (#1414)", async () => {
     const answered = await call("/api/things/calendar-answer", {
       method: "POST",
       body: { thingId: "dentist", answer: "restore" },
     });
     expect(answered.status).toBe(200);
+    for (const answer of ["complete", "clear"]) {
+      const other = await call("/api/things/calendar-answer", { method: "POST", body: { thingId: "dentist", answer } });
+      expect(other.status).toBe(200);
+    }
     const wrong = await call("/api/things/calendar-answer", {
       method: "POST",
       body: { thingId: "x", answer: "maybe" },

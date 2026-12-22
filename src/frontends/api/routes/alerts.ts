@@ -48,28 +48,29 @@ async function route({ request, url, method, eva, deviceToken }: RouteContext): 
   if (method === "POST" && url.pathname === "/api/problems/hide") {
     const { key, until } = problemHideSchema.parse(await request.json());
     // The problem can clear between the page's poll and the tap.
-    const result = until === undefined ? (eva.hideProblem(key) ? "hidden" : "not_open") : eva.snoozeProblem(key, until);
+    const result =
+      until === undefined ? (eva.problems.hide(key) ? "hidden" : "not_open") : eva.problems.snooze(key, until);
     if (result === "not_open") return json({ error: "This problem is not open anymore." }, 404);
     // A snooze time in the past comes from a wrong clock on the device.
     if (result === "past_time") return json({ error: "This time has passed. Check the clock of this device." }, 400);
     return json(eva.status());
   }
   if (method === "POST" && url.pathname === "/api/problems/show") {
-    if (!eva.showProblem(problemKeySchema.parse(await request.json()).key))
+    if (!eva.problems.show(problemKeySchema.parse(await request.json()).key))
       return json({ error: "This problem is not open anymore." }, 404);
     return json(eva.status());
   }
-  if (method === "GET" && url.pathname === "/api/notifications") return json(eva.notifications());
+  if (method === "GET" && url.pathname === "/api/notifications") return json(eva.problems.history());
   if (method === "POST" && url.pathname === "/api/notifications/read")
-    return json(eva.markNotificationsRead(notificationsReadSchema.parse(await request.json())));
+    return json(eva.problems.markRead(notificationsReadSchema.parse(await request.json())));
   if (url.pathname.startsWith("/api/push")) return pushRoute(request, method, url.pathname, eva, deviceToken);
   if (method === "GET" && url.pathname === "/api/notifications/recent") {
-    return json({ alerts: eva.recentNotifications() });
+    return json({ alerts: eva.push.recent() });
   }
   // The worker of #360 names its device in the body, so it reads only the alerts that went to it.
   if (method === "POST" && url.pathname === "/api/notifications/recent") {
     const { endpoint } = pushEndpointSchema.parse(await request.json());
-    return json({ alerts: eva.recentNotifications(endpoint) });
+    return json({ alerts: eva.push.recent(endpoint) });
   }
   return null;
 }
@@ -85,31 +86,31 @@ async function pushRoute(
   eva: Eva,
   deviceToken: string | null,
 ): Promise<Response> {
-  if (method === "GET" && path === "/api/push") return json({ ...eva.pushKey(), devices: eva.pushDevices() });
+  if (method === "GET" && path === "/api/push") return json({ ...eva.push.key(), devices: eva.push.devices() });
   if (method === "POST" && path === "/api/push/devices") {
     const { subscription, label } = pushDeviceSchema.parse(await request.json());
-    eva.subscribePush(subscription, label, deviceToken);
-    return json({ devices: eva.pushDevices() });
+    eva.push.subscribe(subscription, label, deviceToken);
+    return json({ devices: eva.push.devices() });
   }
   if (method === "PATCH" && path === "/api/push/devices") {
     const { endpoint, kinds } = pushKindsSchema.parse(await request.json());
-    if (!eva.setPushKinds(endpoint, kinds)) return json({ error: "This device gets no notifications." }, 404);
-    return json({ devices: eva.pushDevices() });
+    if (!eva.push.setKinds(endpoint, kinds)) return json({ error: "This device gets no notifications." }, 404);
+    return json({ devices: eva.push.devices() });
   }
   if (method === "POST" && path === "/api/push/in-view") {
     const { endpoint, pageId, inView, chats, active } = pushInViewSchema.parse(await request.json());
-    if (!eva.markPushInView(endpoint, pageId, inView, chats, active ?? false)) {
+    if (!eva.push.markInView(endpoint, pageId, inView, chats, active ?? false)) {
       return json({ error: "This device gets no notifications." }, 404);
     }
     return new Response(null, { status: 204 });
   }
   if (method === "DELETE" && path === "/api/push/devices") {
     const { endpoint } = pushEndpointSchema.parse(await request.json());
-    eva.unsubscribePush(endpoint);
-    return json({ devices: eva.pushDevices() });
+    eva.push.unsubscribe(endpoint);
+    return json({ devices: eva.push.devices() });
   }
   if (method === "POST" && path === "/api/push/test") {
-    await eva.testPush();
+    await eva.push.test();
     return new Response(null, { status: 204 });
   }
   return json({ error: "Not found." }, 404);

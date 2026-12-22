@@ -42,7 +42,7 @@
 - Give each bottom sheet a back layer (`useBackLayer`), or set `data-sheet-drag="off"` on it. A drag down closes a sheet through Back (`client/ui/sheet-drag-watch.ts`).
 - Show each wait with a shared component of `client/ui/Loading.tsx`, never with a sentence alone, such as "Loading…".
   - Inside a card, show `ProgressBar`. Give it the share of the work when Eva knows it, so it fills and shows the percentage. With no share, two lines of light move across it again and again. Give it a `detail` for a short fact beside the percentage, such as the time left.
-  - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content.
+  - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content. Build it from `client/ui/skeleton-parts.tsx`. Put the skeleton of a page in the folder of its module.
   - A button label such as "Testing…" is not enough. While the button waits, put a `ButtonSpinner` before its label, give the button `aria-busy`, and show a `ProgressBar` below it. Give both the same share.
 
 ## Style sheets

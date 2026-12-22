@@ -19,7 +19,7 @@ import {
 } from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
 import { useOpenedTree } from "./opened-chats.ts";
-import { ChatPanelLoading, ChatSkeleton } from "../ui/Loading.tsx";
+import { ChatPanelLoading, ChatSkeleton } from "./ChatSkeleton.tsx";
 import { latestId, type LiveState } from "../api/live-state.ts";
 import { chatSubtitle } from "./chat-details.ts";
 import { seenPart, showsLastTurn } from "./branch-path.ts";

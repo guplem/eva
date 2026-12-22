@@ -1,5 +1,6 @@
 /** `eva status` and `eva projects`: short reads of the local API, as text for a terminal. */
-import type { EvaStatus, EvaVersions } from "../../core/eva.ts";
+import type { EvaVersions } from "../../core/engine-install/tools.ts";
+import type { EvaStatus } from "../../core/eva.ts";
 import type { ProgressStep } from "../../core/setup/progress.ts";
 import type { ThingsReport } from "../../core/things/things-changed.ts";
 import type { ToolVersion } from "../../core/tool-versions.ts";

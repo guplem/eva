@@ -351,7 +351,7 @@ describe("repository setup", () => {
 
 describe("settings", () => {
   test("the public settings hold the config and only whether each secret is set", () => {
-    const settings = eva.publicSettings();
+    const settings = eva.settings.public();
     expect(settings.config.vaultPath).toBe(vault);
     expect(settings.secretsSet).toEqual({
       telegramBotToken: true,
@@ -366,7 +366,7 @@ describe("settings", () => {
   });
 
   test("an update is checked, saved, and asks for a restart", () => {
-    const result = eva.updateSettings({ timeZone: "Europe/Madrid", sync: { enabled: true, sweepSeconds: 120 } });
+    const result = eva.settings.update({ timeZone: "Europe/Madrid", sync: { enabled: true, sweepSeconds: 120 } });
     expect(result).toEqual({ saved: true, restartNeeded: true });
     expect(loadSettings(homePaths(home)).config).toMatchObject({
       timeZone: "Europe/Madrid",
@@ -377,21 +377,21 @@ describe("settings", () => {
 
   test("a saved secret is redacted, kept apart from the others, and used by the next check", async () => {
     writeFileSync(homePaths(home).secrets, JSON.stringify({ localApiToken: "local-token-value" }));
-    expect(await eva.saveSecret("claudeOauthToken", "  sk-ant-oat-new-token-value  ")).toEqual({
+    expect(await eva.settings.saveSecret("claudeOauthToken", "  sk-ant-oat-new-token-value  ")).toEqual({
       saved: true,
       restartNeeded: true,
     });
     const saved = JSON.parse(readFileSync(homePaths(home).secrets, "utf-8")) as Record<string, string>;
     expect(saved).toEqual({ localApiToken: "local-token-value", claudeOauthToken: "sk-ant-oat-new-token-value" });
-    expect(eva.publicSettings().secretsSet.claudeOauthToken).toBe(true);
-    expect(JSON.stringify(eva.publicSettings())).not.toContain("new-token-value");
+    expect(eva.settings.public().secretsSet.claudeOauthToken).toBe(true);
+    expect(JSON.stringify(eva.settings.public())).not.toContain("new-token-value");
     expect(eva.redact("token sk-ant-oat-new-token-value")).not.toContain("new-token-value");
-    await eva.runCheck("claude-code");
+    await eva.checks.run("claude-code");
     expect(engine.requests.at(-1)?.environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("sk-ant-oat-new-token-value");
-    await eva.saveSecret("claudeOauthToken", null);
-    expect(eva.publicSettings().secretsSet.claudeOauthToken).toBe(false);
+    await eva.settings.saveSecret("claudeOauthToken", null);
+    expect(eva.settings.public().secretsSet.claudeOauthToken).toBe(false);
     expect(JSON.parse(readFileSync(homePaths(home).secrets, "utf-8"))).toEqual({ localApiToken: "local-token-value" });
-    const refused = await eva.saveSecret("githubToken", "   ").then(
+    const refused = await eva.settings.saveSecret("githubToken", "   ").then(
       () => "saved",
       (error: unknown) => String(error),
     );
@@ -403,26 +403,26 @@ describe("settings", () => {
       baseUrl: "https://api.example.com/anthropic",
       models: { opus: "example-large", sonnet: "example-medium", haiku: "example-small" },
     };
-    expect(eva.updateSettings({ engines: { claudeCode: { provider } } }).restartNeeded).toBe(true);
-    expect(await eva.saveSecret("claudeProviderKey", "sk-example-provider-key")).toEqual({
+    expect(eva.settings.update({ engines: { claudeCode: { provider } } }).restartNeeded).toBe(true);
+    expect(await eva.settings.saveSecret("claudeProviderKey", "sk-example-provider-key")).toEqual({
       saved: true,
       restartNeeded: true,
     });
-    expect(eva.publicSettings().secretsSet.claudeProviderKey).toBe(true);
+    expect(eva.settings.public().secretsSet.claudeProviderKey).toBe(true);
     expect(eva.redact("key sk-example-provider-key")).not.toContain("provider-key");
-    await eva.runCheck("claude-code");
+    await eva.checks.run("claude-code");
     expect(engine.requests.at(-1)?.environment["ANTHROPIC_AUTH_TOKEN"]).toBe("sk-example-provider-key");
     expect(engine.requests.at(-1)?.environment["ANTHROPIC_BASE_URL"]).toBe("https://api.example.com/anthropic");
   });
 
   test("a Google client id pasted as a link is saved bare, and one that is no client id is refused (#323)", async () => {
     const id = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
-    await eva.saveSecret("googleOauthClientId", `https://${id}/`);
-    await eva.saveSecret("googleOauthClientSecret", ' "GOCSPX-abc" ');
+    await eva.settings.saveSecret("googleOauthClientId", `https://${id}/`);
+    await eva.settings.saveSecret("googleOauthClientSecret", ' "GOCSPX-abc" ');
     const saved = JSON.parse(readFileSync(homePaths(home).secrets, "utf-8")) as Record<string, string>;
     expect(saved["googleOauthClientId"]).toBe(id);
     expect(saved["googleOauthClientSecret"]).toBe("GOCSPX-abc");
-    const refused = await eva.saveSecret("googleOauthClientId", "GOCSPX-abc").then(
+    const refused = await eva.settings.saveSecret("googleOauthClientId", "GOCSPX-abc").then(
       () => "saved",
       (error: unknown) => String(error),
     );
@@ -432,33 +432,33 @@ describe("settings", () => {
   });
 
   test("the setup state names the vault's remote, the Telegram pairing and the engines found", async () => {
-    expect(await eva.setupState()).toMatchObject({
+    expect(await eva.setup.state()).toMatchObject({
       vaultRemote: sandbox.remote,
       telegram: { paired: false, pairingCode: null },
       engines: ["claude-code"],
     });
     mkdirSync(homePaths(home).stateFolder, { recursive: true });
     writeFileSync(homePaths(home).telegramPairingCode, "EVA-1234ABCD\n");
-    expect((await eva.setupState()).telegram).toEqual({ paired: false, pairingCode: "EVA-1234ABCD" });
+    expect((await eva.setup.state()).telegram).toEqual({ paired: false, pairingCode: "EVA-1234ABCD" });
     // Without a bot token no bot reads the code, so an old code file must not show.
-    await eva.saveSecret("telegramBotToken", null);
-    expect((await eva.setupState()).telegram).toEqual({ paired: false, pairingCode: null });
+    await eva.settings.saveSecret("telegramBotToken", null);
+    expect((await eva.setup.state()).telegram).toEqual({ paired: false, pairingCode: null });
     sandbox.git(vault, "remote", "set-url", "origin", "https://x-access-token:secret@github.com/example/vault.git");
-    expect((await eva.setupState()).vaultRemote).toBe("https://github.com/example/vault.git");
+    expect((await eva.setup.state()).vaultRemote).toBe("https://github.com/example/vault.git");
   });
 
   test("the setup progress reads what Eva knows, and keeps the last result of each Test", async () => {
-    const steps = (await eva.setupState()).progress;
+    const steps = (await eva.setup.state()).progress;
     expect(steps.find((step) => step.key === "vault")?.state).toBe("done");
     expect(steps.find((step) => step.key === "engine")?.state).toBe("missing");
     expect(eva.status().setupMissing).toBe(steps.filter((step) => step.state === "missing").length);
     expect(eva.status().chatBlocker).toBe("engine");
-    await eva.saveSecret("claudeOauthToken", "sk-ant-oat-a-token-value");
+    await eva.settings.saveSecret("claudeOauthToken", "sk-ant-oat-a-token-value");
     // The engine reads the token at start, so a chat still cannot answer before a restart.
     expect(eva.status().chatBlocker).toBe("restart");
-    await eva.saveSecret("telegramBotToken", null);
-    await eva.runCheck("telegram");
-    const after = (await eva.setupState()).progress;
+    await eva.settings.saveSecret("telegramBotToken", null);
+    await eva.checks.run("telegram");
+    const after = (await eva.setup.state()).progress;
     expect(after.find((step) => step.key === "engine")?.state).toBe("done");
     expect(after.find((step) => step.key === "telegram")?.lastCheck).toMatchObject({
       ok: false,
@@ -467,7 +467,7 @@ describe("settings", () => {
   });
 
   test("the voice model applies with no restart: each note reads it (#1236)", () => {
-    expect(eva.updateSettings({ voice: { modelPath: join(home, "voice", "ggml-small-q5_1.bin") } })).toEqual({
+    expect(eva.settings.update({ voice: { modelPath: join(home, "voice", "ggml-small-q5_1.bin") } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
@@ -475,15 +475,15 @@ describe("settings", () => {
 
   test("the dismissed Telegram step is a machine setting that applies with no restart (#920)", async () => {
     const skipped = async (): Promise<boolean | undefined> =>
-      (await eva.setupState()).progress.find((step) => step.key === "telegram")?.skipped;
-    await eva.saveSecret("telegramBotToken", null);
+      (await eva.setup.state()).progress.find((step) => step.key === "telegram")?.skipped;
+    await eva.settings.saveSecret("telegramBotToken", null);
     expect(await skipped()).toBe(false);
-    expect(eva.updateSettings({ telegram: { setupDismissed: true } })).toEqual({ saved: true, restartNeeded: false });
+    expect(eva.settings.update({ telegram: { setupDismissed: true } })).toEqual({ saved: true, restartNeeded: false });
     expect(await skipped()).toBe(true);
     const machine = JSON.parse(readFileSync(homePaths(home).config, "utf-8")) as { telegram?: unknown };
     expect(machine.telegram).toMatchObject({ setupDismissed: true });
     expect(readFileSync(vaultSettingsPath(vault), "utf-8")).not.toContain("setupDismissed");
-    await eva.saveSecret("telegramBotToken", "123:abc-telegram-token-value");
+    await eva.settings.saveSecret("telegramBotToken", "123:abc-telegram-token-value");
     expect(await skipped()).toBe(false);
   });
 
@@ -491,7 +491,7 @@ describe("settings", () => {
     const configFile = homePaths(home).config;
     const machine = (existsSync(configFile) ? JSON.parse(readFileSync(configFile, "utf-8")) : {}) as object;
     writeFileSync(configFile, JSON.stringify({ ...machine, vaultPath: vault, taskApp: { command: ["task-feed"] } }));
-    eva.updateSettings({ telegram: { setupDismissed: true } });
+    eva.settings.update({ telegram: { setupDismissed: true } });
     const saved = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>;
     expect(saved["vaultPath"]).toBe(vault);
     expect("taskApp" in saved).toBe(false);
@@ -511,9 +511,9 @@ describe("settings", () => {
       basePrompt: "Base.",
     });
     try {
-      expect((await running.setupState()).restartNeeded).toBe(false);
+      expect((await running.setup.state()).restartNeeded).toBe(false);
       expect(running.status().chatBlocker).toBe("engine");
-      running.updateSettings({
+      running.settings.update({
         engines: {
           claudeCode: {
             provider: {
@@ -525,7 +525,7 @@ describe("settings", () => {
       });
       expect(running.status().chatBlocker).toBe("restart");
       // The page shows its restart banner for the new provider.
-      expect((await running.setupState()).restartNeeded).toBe(true);
+      expect((await running.setup.state()).restartNeeded).toBe(true);
     } finally {
       running.stop();
     }
@@ -551,17 +551,17 @@ describe("settings", () => {
 
   test("the setup state says when Eva needs a restart to use a token that the files hold", async () => {
     writeFileSync(homePaths(home).secrets, JSON.stringify({ telegramBotToken: "123:abc-telegram-token-value" }));
-    expect((await eva.setupState()).restartNeeded).toBe(false);
+    expect((await eva.setup.state()).restartNeeded).toBe(false);
     writeFileSync(
       homePaths(home).secrets,
       JSON.stringify({ telegramBotToken: "123:abc-telegram-token-value", claudeOauthToken: "sk-ant-oat-new" }),
     );
-    expect((await eva.setupState()).restartNeeded).toBe(true);
+    expect((await eva.setup.state()).restartNeeded).toBe(true);
   });
 
   test("a step that `eva setup` saves in the files shows as done at once, with no restart", async () => {
     const engineStep = async (): Promise<string | undefined> =>
-      (await eva.setupState()).progress.find((step) => step.key === "engine")?.state;
+      (await eva.setup.state()).progress.find((step) => step.key === "engine")?.state;
     expect(await engineStep()).toBe("missing");
     writeFileSync(homePaths(home).secrets, JSON.stringify({ claudeOauthToken: "sk-ant-oat-from-the-terminal" }));
     expect(await engineStep()).toBe("done");
@@ -570,81 +570,81 @@ describe("settings", () => {
   test("the instance's own Claude Code login and pi login count as an engine login", async () => {
     mkdirSync(join(home, "engines", "pi-agent"), { recursive: true });
     writeFileSync(join(home, "engines", "pi-agent", "auth.json"), JSON.stringify({ openai: {} }));
-    expect((await eva.setupState()).progress.find((step) => step.key === "engine")?.state).toBe("missing");
+    expect((await eva.setup.state()).progress.find((step) => step.key === "engine")?.state).toBe("missing");
     mkdirSync(join(home, "engines", "claude"), { recursive: true });
     writeFileSync(join(home, "engines", "claude", ".credentials.json"), "{}");
-    expect((await eva.setupState()).progress.find((step) => step.key === "engine")?.state).toBe("done");
+    expect((await eva.setup.state()).progress.find((step) => step.key === "engine")?.state).toBe("done");
     // Claude Code reads its own login at each turn, so the chat needs no restart.
     expect(eva.status().chatBlocker).toBeNull();
   });
 
   test("a settings change keeps a Telegram pairing that the bot saved meanwhile", () => {
-    eva.updateSettings({ timeZone: "UTC" });
+    eva.settings.update({ timeZone: "UTC" });
     changeSettings(homePaths(home), { telegram: { allowedChatId: 4242, allowedUserId: 7 } });
-    eva.updateSettings({ timeZone: "Europe/Madrid" });
+    eva.settings.update({ timeZone: "Europe/Madrid" });
     expect(loadSettings(homePaths(home)).config.telegram).toMatchObject({ allowedChatId: 4242, allowedUserId: 7 });
   });
 
   test("with a broken vault settings file, a change keeps the vault's values from memory", () => {
-    eva.updateSettings({ updates: { frequency: "off" } });
+    eva.settings.update({ updates: { frequency: "off" } });
     writeFileSync(vaultSettingsPath(vault), "{ not json");
-    eva.updateSettings({ sync: { pullIntervalMinutes: 15 } });
-    expect(eva.publicSettings().config.updates.frequency).toBe("off");
+    eva.settings.update({ sync: { pullIntervalMinutes: 15 } });
+    expect(eva.settings.public().config.updates.frequency).toBe("off");
     expect(readFileSync(vaultSettingsPath(vault), "utf-8")).toContain('"frequency": "off"');
   });
 
   test("an invalid update is refused and nothing is saved", () => {
-    expect(() => eva.updateSettings({ port: 5 })).toThrow("port");
+    expect(() => eva.settings.update({ port: 5 })).toThrow("port");
   });
 
   test("the outward action levels live in the vault and apply with no restart (#914)", () => {
-    expect(eva.updateSettings({ outwardActions: { pushCode: "allow" } })).toEqual({
+    expect(eva.settings.update({ outwardActions: { pushCode: "allow" } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
-    expect(eva.publicSettings().config.outwardActions).toMatchObject({ pushCode: "allow", github: "ask" });
+    expect(eva.settings.public().config.outwardActions).toMatchObject({ pushCode: "allow", github: "ask" });
     const saved = JSON.parse(readFileSync(vaultSettingsPath(vault), "utf-8")) as { outwardActions?: unknown };
     expect(saved.outwardActions).toMatchObject({ pushCode: "allow" });
   });
 
   test("the widget check interval lives in the vault and applies with no restart", () => {
-    expect(eva.publicSettings().config.widgets.checkIntervalMinutes).toBe(30);
-    expect(eva.updateSettings({ widgets: { checkIntervalMinutes: 120 } })).toEqual({
+    expect(eva.settings.public().config.widgets.checkIntervalMinutes).toBe(30);
+    expect(eva.settings.update({ widgets: { checkIntervalMinutes: 120 } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
     const saved = JSON.parse(readFileSync(vaultSettingsPath(vault), "utf-8")) as { widgets?: unknown };
     expect(saved.widgets).toEqual({ checkIntervalMinutes: 120 });
-    expect(() => eva.updateSettings({ widgets: { checkIntervalMinutes: 2 } })).toThrow("checkIntervalMinutes");
+    expect(() => eva.settings.update({ widgets: { checkIntervalMinutes: 2 } })).toThrow("checkIntervalMinutes");
   });
 
   test("the interval of Eva's work lives in the vault and applies with no restart (#1415)", () => {
-    expect(eva.publicSettings().config.evaWork.intervalMinutes).toBe(10);
-    expect(eva.updateSettings({ evaWork: { intervalMinutes: 30 } })).toEqual({ saved: true, restartNeeded: false });
+    expect(eva.settings.public().config.evaWork.intervalMinutes).toBe(10);
+    expect(eva.settings.update({ evaWork: { intervalMinutes: 30 } })).toEqual({ saved: true, restartNeeded: false });
     const saved = JSON.parse(readFileSync(vaultSettingsPath(vault), "utf-8")) as { evaWork?: unknown };
     expect(saved.evaWork).toEqual({ intervalMinutes: 30 });
-    expect(() => eva.updateSettings({ evaWork: { intervalMinutes: 0 } })).toThrow("intervalMinutes");
+    expect(() => eva.settings.update({ evaWork: { intervalMinutes: 0 } })).toThrow("intervalMinutes");
   });
 
   test("the format settings live in the vault and apply with no restart (#770)", () => {
-    const config = eva.publicSettings().config;
+    const config = eva.settings.public().config;
     expect([config.language, config.units, config.clock, config.weekStart]).toEqual([null, null, null, null]);
-    expect(eva.updateSettings({ language: "Spanish", units: "imperial", clock: "12h", weekStart: "sunday" })).toEqual({
+    expect(eva.settings.update({ language: "Spanish", units: "imperial", clock: "12h", weekStart: "sunday" })).toEqual({
       saved: true,
       restartNeeded: false,
     });
     const saved = JSON.parse(readFileSync(vaultSettingsPath(vault), "utf-8")) as Record<string, unknown>;
     expect(saved).toMatchObject({ language: "Spanish", units: "imperial", clock: "12h", weekStart: "sunday" });
-    expect(() => eva.updateSettings({ clock: "13h" })).toThrow("clock");
-    expect(() => eva.updateSettings({ weekStart: "Sunday" })).toThrow("weekStart");
+    expect(() => eva.settings.update({ clock: "13h" })).toThrow("clock");
+    expect(() => eva.settings.update({ weekStart: "Sunday" })).toThrow("weekStart");
   });
 
   test("a save keeps a top-level key of the vault's file that this Eva does not know, such as a newer satellite's", () => {
     const file = vaultSettingsPath(vault);
-    eva.updateSettings({ language: "Spanish" });
+    eva.settings.update({ language: "Spanish" });
     const before = JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>;
     writeFileSync(file, JSON.stringify({ ...before, aNewerSetting: "kept" }));
-    eva.updateSettings({ language: "Catalan" });
+    eva.settings.update({ language: "Catalan" });
     const saved = JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>;
     expect(saved).toMatchObject({ language: "Catalan", aNewerSetting: "kept" });
   });
@@ -936,22 +936,22 @@ describe("runCheck", () => {
 
 describe("live settings, the vault fetch and updates", () => {
   test("the update frequency and the vault fetch apply at once and live in the vault", () => {
-    expect(eva.updateSettings({ updates: { frequency: "weekly" }, sync: { pullIntervalMinutes: 15 } })).toEqual({
+    expect(eva.settings.update({ updates: { frequency: "weekly" }, sync: { pullIntervalMinutes: 15 } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
-    expect(eva.publicSettings().config.updates.frequency).toBe("weekly");
+    expect(eva.settings.public().config.updates.frequency).toBe("weekly");
     expect(readFileSync(vaultSettingsPath(vault), "utf-8")).toContain('"frequency": "weekly"');
   });
 
   test("the trusted owners apply at once, and the overview adds Eva's own GitHub account", () => {
-    expect(eva.trust()).toEqual({ githubAccount: null, githubLoggedIn: false, owners: [], answers: [] });
-    expect(eva.updateSettings({ trust: { trustedRepositoryOwners: ["example-org"] } })).toEqual({
+    expect(eva.trust.overview()).toEqual({ githubAccount: null, githubLoggedIn: false, owners: [], answers: [] });
+    expect(eva.settings.update({ trust: { trustedRepositoryOwners: ["example-org"] } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
     saveGitHubAccount(homePaths(home), { id: 1234, login: "example-user", name: null });
-    expect(eva.trust()).toMatchObject({ githubAccount: "example-user", owners: ["example-org"], answers: [] });
+    expect(eva.trust.overview()).toMatchObject({ githubAccount: "example-user", owners: ["example-org"], answers: [] });
   });
 
   test("a saved trust answer shows without its token, and a removal makes Eva ask again", () => {
@@ -971,8 +971,10 @@ describe("live settings, the vault fetch and updates", () => {
       basePrompt: "Base.",
     });
     try {
-      expect(instance.trust().answers).toEqual([{ url: "https://github.com/stranger/app.git", decision: "untrusted" }]);
-      expect(instance.forgetTrustAnswer("https://github.com/stranger/app.git").answers).toEqual([]);
+      expect(instance.trust.overview().answers).toEqual([
+        { url: "https://github.com/stranger/app.git", decision: "untrusted" },
+      ]);
+      expect(instance.trust.forget("https://github.com/stranger/app.git").answers).toEqual([]);
       expect(readFileSync(homePaths(home).trust, "utf8")).not.toContain("stranger");
     } finally {
       instance.stop();
@@ -1001,11 +1003,11 @@ describe("live settings, the vault fetch and updates", () => {
     });
     try {
       // The fake Claude Code engine describes nothing, so only pi shows.
-      expect(instance.permissions()).toEqual([{ engine: "pi", mode: null, chats: [], personRules: null }]);
+      expect(instance.settings.permissions()).toEqual([{ engine: "pi", mode: null, chats: [], personRules: null }]);
       expect(contexts[0]?.vaultFolder).toBe(vault);
       expect(contexts[0]?.outwardActionLevels).toEqual(defaultConfig.outwardActions);
-      instance.updateSettings({ outwardActions: { pushCode: "deny" } });
-      instance.permissions();
+      instance.settings.update({ outwardActions: { pushCode: "deny" } });
+      instance.settings.permissions();
       expect(contexts[1]?.outwardActionLevels.pushCode).toBe("deny");
       expect(contexts[0]?.environment["CLAUDE_CONFIG_DIR"]).toBe(engineFolders(homePaths(home)).claude);
       expect(JSON.stringify(contexts)).not.toContain("sk-ant-oat-example");
@@ -1033,7 +1035,7 @@ describe("live settings, the vault fetch and updates", () => {
   });
 
   test("with no fetch interval, only a turn or Sync now brings changes in", async () => {
-    eva.updateSettings({ sync: { pullIntervalMinutes: null } });
+    eva.settings.update({ sync: { pullIntervalMinutes: null } });
     const other = sandbox.clone("other");
     sandbox.write(other, "Notes/remote.md", "remote\n");
     sandbox.git(other, "add", "-A");
@@ -1044,10 +1046,10 @@ describe("live settings, the vault fetch and updates", () => {
   });
 
   test("without an update channel, Eva reports no updates", async () => {
-    expect(eva.updateStatus()).toBeNull();
+    expect(eva.updates.status()).toBeNull();
     expect(eva.status().update).toBeNull();
-    expect(await eva.checkForUpdate()).toBeNull();
-    expect(await eva.updateNow()).toBeNull();
+    expect(await eva.updates.check()).toBeNull();
+    expect(await eva.updates.updateNow()).toBeNull();
   });
 
   test("with an update channel, Update now installs and asks for a restart", async () => {
@@ -1071,9 +1073,9 @@ describe("live settings, the vault fetch and updates", () => {
       },
       restartForUpdate: () => steps.push("restart"),
     });
-    expect(await updating.checkForUpdate()).toMatchObject({ available: true, phase: "idle" });
+    expect(await updating.updates.check()).toMatchObject({ available: true, phase: "idle" });
     expect(await updating.vault.syncNow()).toMatchObject({ status: "skipped" });
-    expect((await updating.updateNow())?.phase).toBe("restarting");
+    expect((await updating.updates.updateNow())?.phase).toBe("restarting");
     expect(steps).toEqual(["apply", "restart"]);
     updating.stop();
   });
@@ -1148,14 +1150,14 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      const { url } = withGoogle.startGoogleLogin();
+      const { url } = withGoogle.google.startLogin();
       const state = new URL(url).searchParams.get("state") ?? "";
-      expect(await withGoogle.finishGoogleLogin(`http://127.0.0.1/eva-google-login?state=${state}&code=c`)).toEqual({
+      expect(await withGoogle.google.finishLogin(`http://127.0.0.1/eva-google-login?state=${state}&code=c`)).toEqual({
         email: "person@example.com",
         restartNeeded: true,
       });
       expect(loadSettings(homePaths(home)).config.google.email).toBe("person@example.com");
-      expect(await withGoogle.runCheck("google")).toEqual({
+      expect(await withGoogle.checks.run("google")).toEqual({
         ok: true,
         detail:
           "Eva can read Calendar, Drive, Contacts and Tasks of person@example.com. Press Restart Eva so that chats use these Google settings.",
@@ -1184,18 +1186,21 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      started.startGoogleLogin();
-      expect(await started.finishGoogleLogin("the-code")).toEqual({
+      started.google.startLogin();
+      expect(await started.google.finishLogin("the-code")).toEqual({
         email: "person@example.com",
         restartNeeded: false,
       });
-      started.updateSettings({ google: { access: { calendar: "full" } } });
+      started.settings.update({ google: { access: { calendar: "full" } } });
       google.grantedScope = googleScopes({
         ...defaultConfig.google,
         access: { ...defaultConfig.google.access, calendar: "full" },
       }).join(" ");
-      started.startGoogleLogin();
-      expect(await started.finishGoogleLogin("the-code")).toEqual({ email: "person@example.com", restartNeeded: true });
+      started.google.startLogin();
+      expect(await started.google.finishLogin("the-code")).toEqual({
+        email: "person@example.com",
+        restartNeeded: true,
+      });
     } finally {
       started.stop();
       google.stop();
@@ -1220,16 +1225,16 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      withGoogle.startGoogleLogin();
-      await withGoogle.finishGoogleLogin("the-code");
+      withGoogle.google.startLogin();
+      await withGoogle.google.finishLogin("the-code");
       const folder = googleCredentialsFolder(homePaths(home));
       expect(readGoogleCredential(folder, "person@example.com")).not.toBeNull();
       // Chats got the account at start, so they keep it until a restart.
-      expect(await withGoogle.logOutOfGoogle()).toEqual({ restartNeeded: true });
+      expect(await withGoogle.google.logOut()).toEqual({ restartNeeded: true });
       expect(readGoogleCredential(folder, "person@example.com")).toBeNull();
       expect(loadSettings(homePaths(home)).config.google.email).toBeNull();
       // A second log out finds nothing to delete, and still works.
-      expect(await withGoogle.logOutOfGoogle()).toEqual({ restartNeeded: true });
+      expect(await withGoogle.google.logOut()).toEqual({ restartNeeded: true });
     } finally {
       withGoogle.stop();
       google.stop();
@@ -1237,7 +1242,7 @@ describe("the Google setup", () => {
   });
 
   test("the login waits for an OAuth client", () => {
-    expect(() => eva.startGoogleLogin()).toThrow("step 3");
+    expect(() => eva.google.startLogin()).toThrow("step 3");
   });
 });
 
@@ -1278,12 +1283,12 @@ describe("the Claude Code login from the page", () => {
       },
     });
     try {
-      expect(await withClaude.startClaudeLogin()).toEqual({ url: address });
+      expect(await withClaude.engineLogins.startClaude()).toEqual({ url: address });
       expect(started[0]?.command).toEqual(["/opt/example/claude", "setup-token"]);
       expect(started[0]?.environment["CLAUDE_CONFIG_DIR"]).toBe(join(home, "engines", "claude"));
       // The old token must not log claude in: the new login may be another account.
       expect(started[0]?.environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
-      expect(await withClaude.finishClaudeLogin("example-code#example-state")).toEqual({ restartNeeded: true });
+      expect(await withClaude.engineLogins.finishClaude("example-code#example-state")).toEqual({ restartNeeded: true });
       expect(loadSecrets(homePaths(home)).claudeOauthToken).toBe(token);
     } finally {
       withClaude.stop();
@@ -1291,7 +1296,7 @@ describe("the Claude Code login from the page", () => {
   });
 
   test("says so when this machine has no claude program", async () => {
-    const error = await eva.startClaudeLogin().catch((caught: unknown) => caught);
+    const error = await eva.engineLogins.startClaude().catch((caught: unknown) => caught);
     expect(String(error)).toContain("did not find the claude program");
   });
 });
@@ -1343,28 +1348,28 @@ describe("program installs from the page (#242)", () => {
       },
     });
     const engineStep = async (): Promise<string> =>
-      (await instance.setupState()).progress.find((step) => step.key === "engine")?.detail ?? "";
+      (await instance.setup.state()).progress.find((step) => step.key === "engine")?.detail ?? "";
     try {
-      expect((await instance.setupState()).engines).toEqual([]);
-      expect((await instance.setupState()).restartNeeded).toBe(false);
+      expect((await instance.setup.state()).engines).toEqual([]);
+      expect((await instance.setup.state()).restartNeeded).toBe(false);
       expect(await engineStep()).toContain("Install Claude Code");
       expect(await engineStep()).not.toContain("eva setup");
-      const before = await instance.startClaudeLogin().catch((caught: unknown) => String(caught));
+      const before = await instance.engineLogins.startClaude().catch((caught: unknown) => String(caught));
       expect(before).toContain("Install Claude Code");
       expect(before).not.toContain("eva setup");
-      expect((await instance.installTool("claude")).ok).toBe(true);
-      const after = await instance.setupState();
+      expect((await instance.tools.install("claude")).ok).toBe(true);
+      const after = await instance.setup.state();
       // A new chat offers only the engines that run, so the new program waits for the restart.
       expect(after.engines).toEqual([]);
       expect(after.installedEngines).toEqual(["claude-code"]);
       // The engines start with Eva, so a chat needs a restart.
       expect(after.restartNeeded).toBe(true);
       expect(await engineStep()).toContain("Start the login");
-      await instance.startClaudeLogin().catch(() => undefined);
+      await instance.engineLogins.startClaude().catch(() => undefined);
       // The tool places say Linux, so the program path uses Linux separators, also on Windows.
       expect(started[0]).toEqual([posix.join(home, ".local", "bin", "claude"), "setup-token"]);
       expect(instance.status().chatBlocker).toBe("engine");
-      await instance.saveSecret("claudeOauthToken", "sk-ant-oat-a-token-value");
+      await instance.settings.saveSecret("claudeOauthToken", "sk-ant-oat-a-token-value");
       expect(instance.status().chatBlocker).toBe("restart");
     } finally {
       instance.stop();
@@ -1375,7 +1380,7 @@ describe("program installs from the page (#242)", () => {
     const runner = installRunner();
     const signedOut = make(runner);
     try {
-      expect((await signedOut.setupState()).uvMissing).toBe(false);
+      expect((await signedOut.setup.state()).uvMissing).toBe(false);
     } finally {
       signedOut.stop();
     }
@@ -1388,9 +1393,9 @@ describe("program installs from the page (#242)", () => {
       },
     });
     try {
-      expect((await instance.setupState()).uvMissing).toBe(true);
-      expect(await instance.installTool("uv")).toMatchObject({ ok: true });
-      const after = await instance.setupState();
+      expect((await instance.setup.state()).uvMissing).toBe(true);
+      expect(await instance.tools.install("uv")).toMatchObject({ ok: true });
+      const after = await instance.setup.state();
       expect(after.uvMissing).toBe(false);
     } finally {
       instance.stop();
@@ -1405,10 +1410,10 @@ describe("program installs from the page (#242)", () => {
           : systemProcessRunner.run(command, options),
     });
     try {
-      const result = await instance.installTool("claude");
+      const result = await instance.tools.install("claude");
       expect(result.ok).toBe(false);
       expect(result.message).toContain("could not resolve host");
-      expect((await instance.setupState()).engines).toEqual([]);
+      expect((await instance.setup.state()).engines).toEqual([]);
     } finally {
       instance.stop();
     }
@@ -1442,10 +1447,10 @@ describe("the GitHub login from the page", () => {
       },
     });
     const githubStep = async (): Promise<string | undefined> =>
-      (await instance.setupState()).progress.find((step) => step.key === "github")?.state;
+      (await instance.setup.state()).progress.find((step) => step.key === "github")?.state;
     try {
-      expect(await instance.startGitHubLogin()).toEqual({ code: "ABCD-1234", url: "https://github.com/login/device" });
-      expect(await instance.finishGitHubLogin()).toEqual({ restartNeeded: true });
+      expect(await instance.github.startLogin()).toEqual({ code: "ABCD-1234", url: "https://github.com/login/device" });
+      expect(await instance.github.finishLogin()).toEqual({ restartNeeded: true });
       expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_page_login");
       // One login: the agents' gh gets the same token, on stdin (#244). The version read comes first.
       expect(gh.calls.map((call) => call.command.slice(0, 3))).toEqual([
@@ -1455,7 +1460,7 @@ describe("the GitHub login from the page", () => {
       expect(gh.calls[1]?.stdin).toBe("gho_page_login\n");
       expect(await githubStep()).toBe("done");
       // Removing the token logs the agents out too, with no gh process: gh's logout reaches the keyring.
-      await instance.saveSecret("githubToken", null);
+      await instance.settings.saveSecret("githubToken", null);
       expect(gh.calls).toHaveLength(2);
       expect(readFileSync(join(home, "engines", "gh", "hosts.yml"), "utf8")).not.toContain("github.com");
       expect(await githubStep()).toBe("optional");
@@ -1491,10 +1496,10 @@ describe("the GitHub login from the page", () => {
           toolInstall: { arch: "x64", ghReleaseUrl: release.url },
         });
         try {
-          await instance.saveSecret("githubToken", "gho_fresh_machine");
+          await instance.settings.saveSecret("githubToken", "gho_fresh_machine");
           expect(runner.installs).toBe(1);
           expect(gh.calls.map((call) => call.command.slice(0, 3))).toContainEqual(["gh", "auth", "login"]);
-          expect(await instance.runCheck("github")).toMatchObject({ ok: true });
+          expect(await instance.checks.run("github")).toMatchObject({ ok: true });
         } finally {
           instance.stop();
         }
@@ -1532,7 +1537,7 @@ describe("the GitHub login from the page", () => {
       },
     });
     try {
-      await instance.saveSecret("githubToken", "gho_offline_machine");
+      await instance.settings.saveSecret("githubToken", "gho_offline_machine");
       expect(gh.calls.filter((call) => call.command[1] === "auth")).toEqual([]);
       expect(warnings.join("\n")).toContain("Eva could not install gh");
     } finally {
@@ -1564,10 +1569,13 @@ describe("the GitHub login from the page", () => {
       githubApiBaseUrl: `http://127.0.0.1:${String(github.port)}`,
     });
     try {
-      await Promise.all([instance.saveSecret("githubToken", "gho_slow"), instance.saveSecret("githubToken", null)]);
+      await Promise.all([
+        instance.settings.saveSecret("githubToken", "gho_slow"),
+        instance.settings.saveSecret("githubToken", null),
+      ]);
       expect(loadSecrets(homePaths(home)).githubToken).toBeUndefined();
       expect(gh.calls.filter((call) => call.command[2] === "login")).toEqual([]);
-      expect((await instance.setupState()).progress.find((step) => step.key === "github")?.state).toBe("optional");
+      expect((await instance.setup.state()).progress.find((step) => step.key === "github")?.state).toBe("optional");
     } finally {
       instance.stop();
       await github.stop(true);
@@ -1588,9 +1596,12 @@ describe("the GitHub login from the page", () => {
       githubApiBaseUrl: "http://127.0.0.1:9",
     });
     try {
-      expect(await instance.saveSecret("githubToken", "gho_old_scopes")).toEqual({ saved: true, restartNeeded: true });
+      expect(await instance.settings.saveSecret("githubToken", "gho_old_scopes")).toEqual({
+        saved: true,
+        restartNeeded: true,
+      });
       expect(loadSecrets(homePaths(home)).githubToken).toBe("gho_old_scopes");
-      const github = (await instance.setupState()).progress.find((step) => step.key === "github");
+      const github = (await instance.setup.state()).progress.find((step) => step.key === "github");
       expect(github?.state).toBe("missing");
       expect(github?.detail).toContain("Log in with GitHub");
     } finally {
@@ -1611,7 +1622,7 @@ describe("the GitHub login from the page", () => {
       githubBrowserLogin: null,
     });
     try {
-      const error = await instance.startGitHubLogin().catch((caught: unknown) => caught);
+      const error = await instance.github.startLogin().catch((caught: unknown) => caught);
       expect(String(error)).toContain("Paste a token");
     } finally {
       instance.stop();
@@ -1633,7 +1644,7 @@ describe("the vault step on the page", () => {
       ...(githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl }),
     });
   const vaultStep = async (instance: Eva): Promise<string | undefined> =>
-    (await instance.setupState()).progress.find((step) => step.key === "vault")?.state;
+    (await instance.setup.state()).progress.find((step) => step.key === "vault")?.state;
 
   test("a token saved on the page lists the repositories, and a clone shows the step as done", async () => {
     const github = Bun.serve({
@@ -1647,15 +1658,15 @@ describe("the vault step on the page", () => {
     const instance = withoutVault(`http://127.0.0.1:${String(github.port)}`);
     try {
       expect(await vaultStep(instance)).toBe("missing");
-      await instance.saveSecret("githubToken", "a-page-token");
-      const [repository] = await instance.vaultRepositories();
+      await instance.settings.saveSecret("githubToken", "a-page-token");
+      const [repository] = await instance.setup.repositories();
       expect(repository?.fullName).toBe("you/vault");
-      const result = await instance.cloneVault(repository?.cloneUrl ?? "");
+      const result = await instance.setup.cloneVault(repository?.cloneUrl ?? "");
       expect(result.folder).toBe(join(home, "vault"));
       // The page names the places that the cloned vault lacks (#1183).
       expect(result.missingPlaces?.map((place) => place.path)).toContain("Projects/");
       expect(existsSync(join(home, "vault", "AGENTS.md"))).toBe(true);
-      const state = await instance.setupState();
+      const state = await instance.setup.state();
       expect(state.progress.find((step) => step.key === "vault")?.state).toBe("done");
       // The running Eva keeps the vault of her start.
       expect(state.restartNeeded).toBe(true);
@@ -1670,7 +1681,7 @@ describe("the vault step on the page", () => {
     const instance = withoutVault();
     try {
       const token = "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-      const result = await instance.createVault({
+      const result = await instance.setup.createVault({
         name: "Sam",
         language: "English",
         notesLanguage: "",
@@ -1683,7 +1694,7 @@ describe("the vault step on the page", () => {
       expect(JSON.stringify(result)).not.toContain(token);
       // A password of another service has no known shape, so the login part of the address goes.
       // A failed push of the local vault throws, and its error goes to the page too.
-      const refused = await instance
+      const refused = await instance.setup
         .pushVault("https://person:plain-password@127.0.0.1:1/you/vault.git")
         .catch((error: unknown) => error);
       expect(isEvaError(refused, "github_failed")).toBe(true);
@@ -1699,7 +1710,7 @@ describe("the vault step on the page", () => {
       mkdirSync(join(home, "notes"));
       writeFileSync(homePaths(home).config, JSON.stringify({ vaultPath: join(home, "notes") }));
       expect(await vaultStep(instance)).toBe("missing");
-      const result = await instance.createVault({
+      const result = await instance.setup.createVault({
         name: "Sam",
         language: "English",
         notesLanguage: "Spanish",
@@ -1710,12 +1721,12 @@ describe("the vault step on the page", () => {
       expect(result).toMatchObject({ folder: join(home, "notes"), repository: null });
       expect(readFileSync(join(home, "notes", "AGENTS.md"), "utf8")).toContain("**Write all notes in Spanish,**");
       expect(await vaultStep(instance)).toBe("done");
-      expect((await instance.setupState()).vaultNeedsPush).toBe(true);
+      expect((await instance.setup.state()).vaultNeedsPush).toBe(true);
       const bare = join(sandbox.root, "empty.git");
       mkdirSync(bare);
       sandbox.git(bare, "init", "-q", "--bare");
-      expect((await instance.pushVault(bare)).repository).toBe(bare);
-      expect((await instance.setupState()).vaultNeedsPush).toBe(false);
+      expect((await instance.setup.pushVault(bare)).repository).toBe(bare);
+      expect((await instance.setup.state()).vaultNeedsPush).toBe(false);
     } finally {
       instance.stop();
     }
@@ -1759,7 +1770,7 @@ describe("the commit identity of an Eva", () => {
   test("a token from before Eva kept the account shows as a login whose account is not read yet", () => {
     const instance = instanceWith({ githubToken: "an-old-token" });
     try {
-      expect(instance.trust()).toMatchObject({ githubAccount: null, githubLoggedIn: true });
+      expect(instance.trust.overview()).toMatchObject({ githubAccount: null, githubLoggedIn: true });
     } finally {
       instance.stop();
     }
@@ -1799,9 +1810,9 @@ describe("the commit identity of an Eva", () => {
   test("a token saved on the page reads its account, and a removed token removes it", async () => {
     const instance = instanceWith({}, fakeAccountApi());
     try {
-      await instance.saveSecret("githubToken", "a-page-token");
+      await instance.settings.saveSecret("githubToken", "a-page-token");
       expect(loadGitHubAccount(homePaths(home))).toEqual(account);
-      await instance.saveSecret("githubToken", null);
+      await instance.settings.saveSecret("githubToken", null);
       expect(loadGitHubAccount(homePaths(home))).toBeNull();
     } finally {
       instance.stop();
@@ -1811,10 +1822,10 @@ describe("the commit identity of an Eva", () => {
   test("a vault made on the page right after a token save carries the new account's name", async () => {
     const instance = instanceWith({}, fakeAccountApi());
     try {
-      await instance.saveSecret("githubToken", "a-page-token");
+      await instance.settings.saveSecret("githubToken", "a-page-token");
       mkdirSync(join(home, "notes"));
       writeFileSync(homePaths(home).config, JSON.stringify({ vaultPath: join(home, "notes") }));
-      await instance.createVault({
+      await instance.setup.createVault({
         name: "Sam",
         language: "English",
         notesLanguage: "Spanish",
@@ -1832,7 +1843,7 @@ describe("the commit identity of an Eva", () => {
     const instance = instanceWith({ githubToken: "a-page-token" }, fakeAccountApi());
     try {
       // An older install has no gh login for the agents, so the Test fails, but the token is good.
-      expect((await instance.runCheck("github")).detail).toContain("your agents cannot push their work yet");
+      expect((await instance.checks.run("github")).detail).toContain("your agents cannot push their work yet");
       expect(loadGitHubAccount(homePaths(home))).toEqual(account);
     } finally {
       instance.stop();

@@ -216,7 +216,7 @@ describe("Eva", () => {
     });
     mkdirSync(join(vault, "Methods"));
     const instance = start(engine, { sync: syncOn });
-    expect(instance.updateSettings({ sync: { enabled: false } }).restartNeeded).toBe(true);
+    expect(instance.settings.update({ sync: { enabled: false } }).restartNeeded).toBe(true);
     const session = instance.createAssistantSession({ source: "cli" });
     await instance.sessions.send(session.id, "Store a note.");
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).toContain("Methods/New.md");
@@ -229,7 +229,7 @@ describe("Eva", () => {
     sandbox.git(other, "commit", "-q", "-m", "remote note");
     sandbox.git(other, "push", "-q", "origin", "main");
     const instance = start(new FakeEngine(), { sync: syncOff });
-    instance.updateSettings({ sync: { enabled: true } });
+    instance.settings.update({ sync: { enabled: true } });
     setClock(new Date(clock.getTime() + 60 * 60_000));
     await instance.backgroundTick();
     expect(existsSync(join(vault, "Remote.md"))).toBe(false);
@@ -299,7 +299,7 @@ describe("Eva", () => {
         basePrompt: "Base.",
       }),
     );
-    await eva.runCheck("github");
+    await eva.checks.run("github");
     expect(ghEnvironments[0]?.["GH_CONFIG_DIR"]).toBe(join(home, "engines", "gh"));
     // Only gh needs its folder; git and the Google tools get no engine folder.
     expect(ghEnvironments[0]?.["CLAUDE_CONFIG_DIR"]).toBeUndefined();
@@ -411,7 +411,7 @@ describe("Eva", () => {
     expect(assistantChat).toMatchObject({ modelAlias: "sonnet", effort: "low" });
     // The next new chat reads the change, so it needs no restart.
     const change = { defaultModel: "haiku", projectDefaultModel: "sonnet", projectDefaultEffort: "max" };
-    expect(instance.updateSettings({ engines: change }).restartNeeded).toBe(false);
+    expect(instance.settings.update({ engines: change }).restartNeeded).toBe(false);
     expect(instance.createAssistantSession({ source: "web" }).modelAlias).toBe("haiku");
     expect(instance.chatDefaults("project")).toEqual({ model: "sonnet", effort: "max" });
     await instance.idle();

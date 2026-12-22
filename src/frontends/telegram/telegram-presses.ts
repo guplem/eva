@@ -166,7 +166,7 @@ export class TelegramPresses {
           topicId,
           version === undefined ? "Updating…" : `Updating to ${version}…`,
           async () => {
-            const update = await this.options.eva.updateNow(version);
+            const update = await this.options.eva.updates.updateNow(version);
             return update === null ? "This Eva cannot update herself." : describeUpdate(update);
           },
         );

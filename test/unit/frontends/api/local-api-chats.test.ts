@@ -732,8 +732,8 @@ describe("routes", () => {
     const both = await call(`/api/approvals/${first}`, { method: "POST", body: { answer: "always", answers: [] } });
     expect(both.status).toBe(400);
     expect((await call(`/api/approvals/${first}`, { method: "POST", body: { answer: "always" } })).status).toBe(204);
-    expect(eva.publicSettings().config.outwardActions.pushCode).toBe("allow");
-    expect(eva.publicSettings().config.outwardActions.github).toBe("ask");
+    expect(eva.settings.public().config.outwardActions.pushCode).toBe("allow");
+    expect(eva.settings.public().config.outwardActions.github).toBe("ask");
     // A request with no category refuses the answer and stays open.
     const second = await next();
     const refused = await call(`/api/approvals/${second}`, { method: "POST", body: { answer: "always" } });

@@ -51,9 +51,9 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     },
     ...(options.logger === undefined ? {} : { logger: options.logger }),
     // Eva checks the model at each note, so a model chosen in Settings works with no restart.
-    transcribe: options.eva.transcribe,
+    transcribe: options.eva.voice.transcribe,
     // Read at each answer, so a change in Settings needs no restart.
-    classicMessages: () => options.eva.publicSettings().config.telegram.classicMessages,
+    classicMessages: () => options.eva.settings.public().config.telegram.classicMessages,
   });
   // The loop catches its own errors, so a rejection here is a bug: the phone is cut off, and only the page can say so.
   bot.run().catch((error: unknown) => {
@@ -73,7 +73,7 @@ const startProblemKey = "telegram_start";
 function reportStartFailure(eva: Eva, logger: Logger | undefined, error: unknown): void {
   const reason = eva.redact(error instanceof Error ? error.message : String(error));
   logger?.log("error", "The Telegram bot did not start.", { reason });
-  eva.reportProblem(startProblemKey, {
+  eva.problems.report(startProblemKey, {
     level: "error",
     message: `Eva could not start the Telegram bot: ${reason}`,
     resolvedMessage: "The Telegram bot runs again.",
@@ -104,7 +104,7 @@ export class HubTelegram {
     this.unsubscribeRole = eva.onRoleChange((role) => {
       void this.queue(() => this.follow(role));
     });
-    this.unsubscribeToken = eva.onTelegramTokenChange(() =>
+    this.unsubscribeToken = eva.settings.onTelegramTokenChange(() =>
       this.queue(async () => {
         await this.halt();
         await this.follow(this.eva.role());
@@ -135,7 +135,7 @@ export class HubTelegram {
   private startBot(): StoppableBot | null {
     try {
       const bot = this.start();
-      this.eva.reportProblem(startProblemKey, null);
+      this.eva.problems.report(startProblemKey, null);
       return bot;
     } catch (error) {
       reportStartFailure(this.eva, this.logger, error);
@@ -147,7 +147,7 @@ export class HubTelegram {
     const running = this.bot;
     this.bot = null;
     // No bot should run now, such as on a satellite, so a failed start is no longer a problem.
-    this.eva.reportProblem(startProblemKey, null);
+    this.eva.problems.report(startProblemKey, null);
     await running?.stop();
   }
 }

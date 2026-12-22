@@ -1,23 +1,18 @@
 /** The web UI's client of the local API. The login cookie carries the token or a device token. */
 import type { NotificationKind } from "../../../../core/alerts/chat-notifications.ts";
+import type { NotificationsView } from "../../../../core/alerts/problems.ts";
 import type { PushDevice } from "../../../../core/alerts/web-push.ts";
 import type { CheckResult } from "../../../../core/checks.ts";
-import type {
-  EvaSetupState,
-  EvaStatus,
-  EvaVersions,
-  InstallableTool,
-  CurrentPlace,
-  LatestToolVersion,
-  NotificationsView,
-  PermissionsOverview,
-  ToolInstallResult,
-  TrustOverview,
-  VaultStructureView,
-} from "../../../../core/eva.ts";
+import type { ToolInstallResult } from "../../../../core/engine-install/engine-install.ts";
+import type { EvaVersions, InstallableTool, LatestToolVersion } from "../../../../core/engine-install/tools.ts";
+import type { EvaStatus, VaultStructureView } from "../../../../core/eva.ts";
+import type { CurrentPlace } from "../../../../core/location/location.ts";
 import type { ChatBlocker, ProgressStep } from "../../../../core/setup/progress.ts";
+import type { EvaSetupState } from "../../../../core/setup/setup.ts";
 import type { PersonalFactsView } from "../../../../core/vault/personal-facts.ts";
 import type { MissingVaultPlace, VaultPlacesResult } from "../../../../shared/vault-places.ts";
+import type { TrustOverview } from "../../../../core/projects/trusted-repositories.ts";
+import type { PermissionsOverview } from "../../../../core/settings/eva-settings.ts";
 import type { PageSecretName, PublicSettings } from "../../../../core/settings/live-settings.ts";
 import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../../core/voice/speech-voice-chooser.ts";
 import type { VoiceModelAnswer, VoiceModelsState } from "../../../../core/voice/voice-model-chooser.ts";

@@ -8,6 +8,7 @@ import {
   wholeMessages,
   engineLock,
   composerPlaceholder,
+  counted,
   effortLabel,
   elapsedText,
   turnStartTime,
@@ -846,4 +847,10 @@ describe("turnStartTime (#1226)", () => {
   test("never starts after now, so a fast clock on the computer shows no negative time", () => {
     expect(turnStartTime([{ ...message, startedAt: "2026-10-14T12:09:00.000Z" }], seenAt, now)).toBe(now);
   });
+});
+
+test("a count names one thing without an s, and any other number with it", () => {
+  expect(counted(1, "command")).toBe("1 command");
+  expect(counted(0, "tool")).toBe("0 tools");
+  expect(counted(3, "background task")).toBe("3 background tasks");
 });

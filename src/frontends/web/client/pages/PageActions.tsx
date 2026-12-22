@@ -14,7 +14,7 @@ import { goTo } from "../ui/back-layers.ts";
 import { Dialog, dialogBackdropClass } from "../ui/Dialog.tsx";
 import { copyText, useCopyToast } from "../ui/CopyButton.tsx";
 import { exitFade } from "../ui/exit-fade.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";

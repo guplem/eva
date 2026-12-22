@@ -7,10 +7,11 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "
 import type { EffortLevel, EngineName, ModelAlias } from "../../../../shared/engine-port.ts";
 import { api, type ChatBlocker, type ListedSession, type SessionRecord } from "../api/api.ts";
 import { chatSubtitle } from "../sessions/chat-details.ts";
-import { Composer, type ChatChoices } from "../composer/Composer.tsx";
-import { UserMessage } from "../sessions/Conversation.tsx";
+import { Composer } from "../composer/Composer.tsx";
+import type { ChatChoices } from "../composer/chat-choices.ts";
+import { UserMessage } from "../sessions/UserMessage.tsx";
 import { newMessageId } from "../sessions/conversation-parts.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { ShowListButton } from "../app/MainNav.tsx";
 import { outbox } from "../composer/page-outbox.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";

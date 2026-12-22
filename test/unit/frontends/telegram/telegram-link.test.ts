@@ -38,7 +38,7 @@ describe("/link with phone access off", () => {
     telegram.pressButton(owner, "t:serve");
     await settle(bot, () => restarts.length > 0 && telegram.sentTexts().length >= 2);
     await Bun.sleep(600);
-    expect(eva.publicSettings().config.remoteAccess.tailscaleServe).toBe(true);
+    expect(eva.settings.public().config.remoteAccess.tailscaleServe).toBe(true);
     expect(telegram.sentTexts()[0]).toContain("Phone access is on.");
     expect(telegram.sentTexts()[1]).toBe("Eva restarts already.");
     // A second tap during the restart restarts nothing more.

@@ -8,33 +8,32 @@ import {
   ApiError,
   subscribeToEvents,
   type ChatBlocker,
-  type DeviceLoginEvent,
   type DeviceLoginRequest,
   type EvaStatus,
   type EventSubscription,
   type PendingApproval,
   type QuestionAnswers,
-  type SessionEvent,
   type VaultSyncState,
   type ListedSession,
   type SessionRecord,
   type ProgressStep,
 } from "../api/api.ts";
 import type { HistoryEntry } from "../../../../core/alerts/notification-history.ts";
-import type { UnsentTextEvent } from "../../../../core/sessions/unsent-texts.ts";
-import type { ThingsChangedEvent } from "../../../../core/things/things-changed.ts";
 import { ApprovalNotice } from "../sessions/ApprovalCard.tsx";
-import { cueOfEvent, playCue } from "../ui/cues.ts";
-import { approvalNoticeWords, approvalPlace, approvalsOutside, pendingOf } from "../sessions/approvals.ts";
+import { approvalNoticeWords, approvalPlace, approvalsOutside } from "../sessions/approvals.ts";
 import { AssistantView } from "../sessions/AssistantView.tsx";
-import { unsentTexts } from "../composer/Composer.tsx";
+import { unsentTexts } from "../composer/page-unsent-texts.ts";
 import { outbox } from "../composer/page-outbox.ts";
-import { ErrorToastProvider, useShowError } from "../alerts/error-toast.tsx";
+import { receivePageEvent } from "./page-events.ts";
+import { notificationMarks } from "../alerts/notification-marks.ts";
+import { usePageReturn } from "./page-return-hook.ts";
+import { useConflictsEnd } from "./conflicts-end-hook.ts";
+import { ErrorToastProvider } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { FilesView } from "../files/FilesView.tsx";
 import { LifeView } from "../life/LifeView.tsx";
 import { lifeRouteOf } from "../text/life-routes.ts";
 import {
-  applyEvent,
   emptyLiveState,
   forgetTaskEvents,
   startRecovery,
@@ -60,14 +59,13 @@ import {
 } from "./navigation.ts";
 import { NotificationCenter } from "../alerts/NotificationCenter.tsx";
 import { HomePage } from "./HomePage.tsx";
-import { snoozeEnd, updateEntries, withPendingReads } from "../alerts/notification-center.ts";
+import { updateEntries, withPendingReads } from "../alerts/notification-center.ts";
 import { useIsPhone } from "../sessions/ChatHeader.tsx";
 import { NewDeviceDialog } from "../devices/NewDeviceDialog.tsx";
 import { NoteConflicts } from "../files/NoteConflicts.tsx";
 import { browserPage, reloadIfStale } from "./page-freshness.ts";
 import { noticeReconnect } from "../widgets/widget-frames.ts";
 import { noticeThingsChanged } from "../things/things-changes.ts";
-import { isLongHide } from "../api/event-stream.ts";
 import {
   calendarAnswerOf,
   evaWorkAddressOfProblem,
@@ -86,7 +84,7 @@ import { SettingsView } from "../settings/SettingsView.tsx";
 import { TooltipLayer } from "../ui/Tooltip.tsx";
 import { UnsavedChangesDialog } from "../ui/UnsavedChangesDialog.tsx";
 import { ImageViewer } from "../composer/FileChips.tsx";
-import { AppSkeleton } from "../ui/Loading.tsx";
+import { AppSkeleton } from "./AppSkeleton.tsx";
 import { chatPanelKeptShown } from "../sessions/ChatPanel.tsx";
 import { SpecialDayProvider } from "../visor/FestiveDay.tsx";
 import { useLocationSharing } from "../location/LocationCard.tsx";
@@ -371,28 +369,13 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     })();
   }, [linkIsMissing, linkedChatId, showError, onLinkedChatOpened]);
 
-  // The conflict can end elsewhere, such as with a pick from Telegram: the dialog then has nothing to show.
-  const syncStatus = syncState?.status;
-  useEffect(() => {
-    // Not on "offline": a failed pull leaves the conflict open, and the picks still work.
-    if (syncStatus === "ok") setConflictsOpen(false);
-  }, [syncStatus]);
-
-  const hasDialogOnTop = deviceRequests.length > 0;
-  useEffect(() => {
-    if (!conflictsOpen) return undefined;
-    const onKey = (event: KeyboardEvent): void => {
-      // A device request shows on top, and Escape must not close the dialog under it.
-      if (event.key === "Escape" && !hasDialogOnTop) setConflictsOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [conflictsOpen, hasDialogOnTop]);
-
-  // Another page has its own content: the dialog must not stay over it.
-  useEffect(() => {
-    setConflictsOpen(false);
-  }, [screen]);
+  useConflictsEnd({
+    syncStatus: syncState?.status,
+    hasDialogOnTop: deviceRequests.length > 0,
+    screen,
+    conflictsOpen,
+    setConflictsOpen,
+  });
 
   // Recoveries overlap, such as on a visibility change and a reconnect: only the newest one sets the steps.
   const lastRecovery = useRef(0);
@@ -482,37 +465,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     if (authenticated === true && isBlocked) void refreshProblems();
   }, [authenticated, isBlocked, refreshProblems, screen]);
 
-  useEffect(() => {
-    if (authenticated !== true) return undefined;
-    let hiddenAt: number | null = document.visibilityState === "visible" ? null : Date.now();
-    const onVisible = (): void => {
-      if (document.visibilityState !== "visible") {
-        hiddenAt = Date.now();
-        // A hidden page can stop before the pause ends, and the person may go on typing on the phone.
-        unsentTexts.flushAll();
-        return;
-      }
-      unsentTexts.sync().catch(() => undefined);
-      void recover();
-      // A phone that slept held the waits of the outbox, so a waiting message goes now (#945).
-      outbox.retryNow();
-      // After a long hide the socket can read open but be dead. A quick tab switch keeps a good socket.
-      if (isLongHide(hiddenAt, Date.now())) events.current?.reconnect();
-      else events.current?.retryNow();
-      hiddenAt = null;
-    };
-    // The network changed, such as after flight mode or from Wi-Fi to mobile data: the old socket is dead.
-    const onOnline = (): void => {
-      events.current?.reconnect();
-      outbox.retryNow();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", onOnline);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onOnline);
-    };
-  }, [authenticated, recover]);
+  usePageReturn({ authenticated, recover, events });
 
   // On a phone, the open list covers the chat: the person reads no answer, as useMarkSeen knows.
   const readChats = useMemo(() => (sidebarOpen ? [] : shownSessionIds), [sidebarOpen, shownSessionIds]);
@@ -545,62 +498,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
       else void refreshSessions();
     };
     const subscription = subscribeToEvents(
-      (event: SessionEvent | DeviceLoginEvent | UnsentTextEvent | ThingsChangedEvent) => {
-        if (event.kind === "things_changed") {
-          noticeThingsChanged();
-          return;
-        }
-        if (event.kind === "unsent_text") {
-          unsentTexts.receive(event);
-          return;
-        }
-        if (event.kind === "device_login_request") {
-          setDeviceRequests((current) => [...current.filter((entry) => entry.id !== event.request.id), event.request]);
-          return;
-        }
-        if (event.kind === "device_login_settled") {
-          setDeviceRequests((current) => current.filter((entry) => entry.id !== event.id));
-          return;
-        }
-        setLive((state) => applyEvent(state, event));
-        const cue = cueOfEvent(event);
-        if (cue !== null) playCue(cue);
-        if (event.kind === "approval_resolved") {
-          setApprovals((current) => current.filter((approval) => approval.requestId !== event.requestId));
-        } else if (event.kind === "approval_needed") {
-          setApprovals((current) => [
-            ...current.filter((approval) => approval.requestId !== event.requestId),
-            pendingOf(event),
-          ]);
-        } else if (event.kind === "session_deleted") {
-          // Another front end deleted a chat: the list drops it. A deleted branch moves its turns to its
-          // heir, before a turn that may run there: read that turn's new place too (issue 1312).
-          void (event.heirId === undefined ? refreshSessions() : recover());
-        } else if (event.kind === "session_renamed" || event.kind === "fork_named") {
-          // A rename can come from Telegram, the terminal or another device.
-          void refreshSessions();
-        } else if (event.kind === "page_pinned") {
-          // A pin on another device, or a removed page that left each pin (#1130): the column follows the list.
-          void refreshSessions();
-        } else if (event.kind === "session_seen") {
-          // The person read the chat here or on another device: the list drops its unread mark.
-          void refreshSessions();
-        } else if (event.kind === "session_archived") {
-          // An archive on another device, or a new message that brought the chat back.
-          void refreshSessions();
-        } else if (event.kind === "session_model_changed") {
-          // A scheduled run that ended, or a choice on another device: the header names the next model (#1260).
-          void refreshSessions();
-        } else if (event.kind === "session_closed") {
-          // Eva reused the chat's clone: its page swaps the message box for a note.
-          void refreshSessions();
-        } else if (event.kind === "turn_finished" || event.kind === "turn_failed") {
-          void refreshSessions();
-        } else if (event.kind === "message_received") {
-          // A turn starts. Its first step can come much later, and the list already says that the chat works.
-          void refreshSessions();
-        }
-      },
+      (event) => receivePageEvent(event, { setLive, setApprovals, setDeviceRequests, refreshSessions, recover }),
       onConnectionChange,
     );
     events.current = subscription;
@@ -710,84 +608,18 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     // Settings opens on the card that fixes the problem, as a search result does (#799).
     else goTo(settingsHash(problemSettingsRoute(key)));
   };
-  /**
-   * Sends a dismiss, a snooze or a bring back (#1315). The problem moves at once; the answer brings
-   * the true list.
-   */
-  const markProblem = (key: string, mark: PendingMark, send: () => Promise<EvaStatus>): void => {
-    pendingMarks.current = new Map([...pendingMarks.current, [key, mark]]);
-    setProblems((current) => withPendingMarks(current, pendingMarks.current));
-    const settle = (): void => {
-      const left = new Map(pendingMarks.current);
-      // A later tap on the same problem, such as Bring back right after a snooze, keeps its own mark.
-      if (left.get(key) === mark) left.delete(key);
-      pendingMarks.current = left;
-      hideAnswers.current += 1;
-    };
-    // Eva marks the problem's history entries as read too.
-    showPendingReads();
-    send().then(
-      (status) => {
-        settle();
-        showProblems(status.problemDetails);
-      },
-      (caught: unknown) => {
-        settle();
-        // A 404 means that the problem cleared meanwhile: the fresh list says so.
-        if (!(caught instanceof ApiError && caught.status === 404)) showError(caught);
-        void refreshProblems();
-      },
-    );
-  };
-  const dismissProblem = (key: string): void => {
-    markProblem(key, { hidden: true }, () => api.hideProblem(key));
-  };
-  const snoozeProblem = (key: string): void => {
-    const until = snoozeEnd(new Date());
-    markProblem(key, { hidden: true, snoozedUntil: until }, () => api.snoozeProblem(key, until));
-  };
-  const bringBackProblem = (key: string): void => {
-    markProblem(key, { hidden: false }, () => api.showProblem(key));
-  };
-  const readEntries = (seqs: readonly number[]): void => {
-    pendingReads.current = new Set([...pendingReads.current, ...seqs]);
-    showPendingReads();
-    const settle = (): void => {
-      pendingReads.current = new Set([...pendingReads.current].filter((seq) => !seqs.includes(seq)));
-      hideAnswers.current += 1;
-    };
-    api.markNotificationsRead({ seqs }).then(
-      (view) => {
-        settle();
-        showEntries(view.entries);
-      },
-      (caught: unknown) => {
-        settle();
-        showError(caught);
-        void refreshProblems();
-      },
-    );
-  };
-  const readAll = (): void => {
-    // A read is no fix, so the open problems stay as they are (#1315).
-    pendingAll.current = true;
-    showPendingReads();
-    const settle = (): void => {
-      pendingAll.current = false;
-      hideAnswers.current += 1;
-    };
-    api.markNotificationsRead({ all: true }).then(
-      (view) => {
-        settle();
-        showEntries(view.entries);
-      },
-      (caught: unknown) => {
-        settle();
-        showError(caught);
-        void refreshProblems();
-      },
-    );
-  };
+  const marks = notificationMarks({
+    pendingMarks,
+    hideAnswers,
+    pendingReads,
+    pendingAll,
+    setProblems,
+    showProblems,
+    showEntries,
+    showPendingReads,
+    showError,
+    refreshProblems,
+  });
   const unreadProblems = shownProblems(problems);
   const unreadUpdates = updateEntries(notifications, new Set(problems.map((problem) => problem.key))).filter(
     (entry) => !entry.read,
@@ -909,11 +741,11 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
             steps={steps}
             syncStatus={syncState?.status ?? "ok"}
             onAction={runProblemAction}
-            onDismissProblem={dismissProblem}
-            onSnoozeProblem={snoozeProblem}
-            onBringBackProblem={bringBackProblem}
-            onReadEntries={readEntries}
-            onReadAll={readAll}
+            onDismissProblem={marks.dismissProblem}
+            onSnoozeProblem={marks.snoozeProblem}
+            onBringBackProblem={marks.bringBackProblem}
+            onReadEntries={marks.readEntries}
+            onReadAll={marks.readAll}
             onOpenStep={(step) => (window.location.hash = settingsHash({ section: "setup", item: step.key }))}
             onOpenSettings={() => openDestination("settings")}
           />

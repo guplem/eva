@@ -27,7 +27,7 @@ async function route({ url, method, parts, eva }: RouteContext): Promise<Respons
   if (method === "POST" && parts[0] === "api" && parts[1] === "checks" && parts[2] !== undefined) {
     const name = checkNames.find((candidate) => candidate === parts[2]);
     if (name === undefined) return json({ error: "No such check." }, 404);
-    return json(await eva.runCheck(name));
+    return json(await eva.checks.run(name));
   }
   return null;
 }

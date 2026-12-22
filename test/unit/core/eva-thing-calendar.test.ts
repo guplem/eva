@@ -62,7 +62,7 @@ function startWithGoogle(config: typeof defaultConfig.google = google): Eva {
 
 function collect(instance: Eva): Alert[] {
   const alerts: Alert[] = [];
-  instance.onAlert((alert) => {
+  instance.problems.onAlert((alert) => {
     alerts.push(alert);
   });
   return alerts;

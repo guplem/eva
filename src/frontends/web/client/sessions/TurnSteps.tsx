@@ -13,6 +13,7 @@ import { api } from "../api/api.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import {
   commandFailure,
+  counted,
   explainBody,
   explanationRows,
   hasToolDetails,
@@ -32,10 +33,6 @@ import { ExplanationPanel, type Explanation } from "./StepExplanation.tsx";
 import { Tabs } from "../ui/Tabs.tsx";
 import { errorText } from "../settings/SettingsParts.tsx";
 import { toWebHtml } from "../text/web-format.ts";
-
-function counted(count: number, noun: string): string {
-  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 /** The pill and the text of one step. The pill is a word, so a failed step shows by more than colour. */
 function StepParts({ step }: { readonly step: TurnStep }): ReactElement {

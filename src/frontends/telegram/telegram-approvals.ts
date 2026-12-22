@@ -79,7 +79,7 @@ export class TelegramApprovals {
       }
     }
     this.unshown.add(card.requestId);
-    this.options.eva.reportProblem(unshownProblemKey, {
+    this.options.eva.problems.report(unshownProblemKey, {
       level: "warn",
       message: "Telegram did not show a request that waits for your answer. Send /status in Telegram to show it again.",
       resolvedMessage: "Telegram shows every request that waits for your answer.",
@@ -321,7 +321,7 @@ export class TelegramApprovals {
   /** A card shows, or its request ended: the problem closes once no request lacks its card. */
   private shown(requestId: string): void {
     if (!this.unshown.delete(requestId) || this.unshown.size > 0) return;
-    this.options.eva.reportProblem(unshownProblemKey, null);
+    this.options.eva.problems.report(unshownProblemKey, null);
   }
 
   private waiting(): PendingApproval[] {

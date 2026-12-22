@@ -7,14 +7,14 @@ import type { RouteContext, RouteModule } from "./route-module.ts";
 const googleLoginSchema = z.object({ address: z.string().min(1).max(10_000) });
 
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
-  if (method === "DELETE" && url.pathname === "/api/google/login") return json(await eva.logOutOfGoogle());
+  if (method === "DELETE" && url.pathname === "/api/google/login") return json(await eva.google.logOut());
   if (method === "POST" && url.pathname.startsWith("/api/google/")) {
-    if (url.pathname === "/api/google/login") return json(eva.startGoogleLogin());
+    if (url.pathname === "/api/google/login") return json(eva.google.startLogin());
     if (url.pathname === "/api/google/login/finish")
-      return json(await eva.finishGoogleLogin(googleLoginSchema.parse(await request.json()).address));
+      return json(await eva.google.finishLogin(googleLoginSchema.parse(await request.json()).address));
   }
-  if (method === "POST" && url.pathname === "/api/github/login") return json(await eva.startGitHubLogin());
-  if (method === "POST" && url.pathname === "/api/github/login/finish") return json(await eva.finishGitHubLogin());
+  if (method === "POST" && url.pathname === "/api/github/login") return json(await eva.github.startLogin());
+  if (method === "POST" && url.pathname === "/api/github/login/finish") return json(await eva.github.finishLogin());
   return null;
 }
 

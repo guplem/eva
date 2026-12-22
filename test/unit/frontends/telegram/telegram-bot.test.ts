@@ -1547,7 +1547,7 @@ describe("usage limits (issue #67)", () => {
 
   test("a warning comes quietly after the answer, which still rings, in the time zone and clock settings (#770)", async () => {
     createEva(engineWith(() => warning));
-    eva.updateSettings({ timeZone: "Asia/Tokyo", clock: "12h" });
+    eva.settings.update({ timeZone: "Asia/Tokyo", clock: "12h" });
     const bot = createBot();
     const line = "You used 86% of your 5-hour usage limit. It resets at 9:00 PM.";
     telegram.sendText(owner, "first");
@@ -2004,7 +2004,7 @@ describe("approvals and commands", () => {
       telegram.pressButton(owner, `a:${requestId}:always-yes`);
       await settle(bot, () => answers.length === 1 && telegram.callsTo("editMessageText").length === 2);
       expect(answers).toEqual(["allow"]);
-      const levels = eva.publicSettings().config.outwardActions;
+      const levels = eva.settings.public().config.outwardActions;
       expect(levels.pushCode).toBe("allow");
       expect(levels.github).toBe("allow");
       expect(levels.sendEmail).toBe("ask");
@@ -2310,7 +2310,7 @@ describe("approvals and commands", () => {
       },
       restartForUpdate: () => undefined,
     });
-    eva.updateSettings({ updates: { install: "patch" } });
+    eva.settings.update({ updates: { install: "patch" } });
     const bot = createBot();
     const sent = (): { text: string; buttons: string }[] =>
       telegram.callsTo("sendMessage").map((call) => ({
@@ -2366,7 +2366,7 @@ describe("approvals and commands", () => {
       telegram.callsTo("sendMessage").some((call) => JSON.stringify(call.params).includes("u:next:go")),
     );
     // /update only looks; the button installs.
-    expect(eva.updateStatus()?.phase).toBe("idle");
+    expect(eva.updates.status()?.phase).toBe("idle");
     telegram.pressButton(owner, "u:next:go");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("installs when")));
     expect(restarts).toEqual([]);
@@ -2374,7 +2374,7 @@ describe("approvals and commands", () => {
     await turn;
     await eva.backgroundTick();
     expect(restarts).toEqual(["restart"]);
-    expect(eva.updateStatus()?.phase).toBe("restarting");
+    expect(eva.updates.status()?.phase).toBe("restarting");
   });
 
   test("a slow /sync runs apart from the poll loop, so other commands still answer", async () => {
@@ -2476,8 +2476,8 @@ describe("alerts, logs and restart", () => {
 
   test("each alert goes to the main chat of the allowed chat, and its end too", async () => {
     const bot = createBot();
-    eva.reportProblem("vault_sync", problem);
-    eva.reportProblem("vault_sync", null);
+    eva.problems.report("vault_sync", problem);
+    eva.problems.report("vault_sync", null);
     await settle(bot, () => telegram.sentTexts().length >= 2);
     expect(telegram.sentTexts()).toEqual([`Problem: ${problem.message}`, `Resolved: ${problem.resolvedMessage}`]);
     expect(telegram.callsTo("sendMessage")[0]?.params["message_thread_id"]).toBeUndefined();
@@ -2529,7 +2529,7 @@ describe("alerts, logs and restart", () => {
 
   test("the question about a deleted calendar event has its three answers as buttons (#1438)", async () => {
     const bot = createBot();
-    eva.reportProblem("thing_calendar:dentist", {
+    eva.problems.report("thing_calendar:dentist", {
       level: "warn",
       message: "Someone changed the event.",
       resolvedMessage: "Agree again.",
@@ -2551,11 +2551,11 @@ describe("alerts, logs and restart", () => {
 
   test("before pairing, an alert goes nowhere; after a stop, the bot sends no more alerts", async () => {
     const unpaired = createBot(null);
-    eva.reportProblem("vault_sync", problem);
+    eva.problems.report("vault_sync", problem);
     await unpaired.stop();
     const stopped = createBot();
     await stopped.stop();
-    eva.reportProblem("vault_sync", null);
+    eva.problems.report("vault_sync", null);
     await Bun.sleep(20);
     expect(telegram.sentTexts()).toEqual([]);
   });
@@ -2567,7 +2567,7 @@ describe("alerts, logs and restart", () => {
     expect(telegram.sentTexts()[0]).toStartWith("All good\nEva ");
     // A phone sees the version of Claude Code and the other tools too.
     expect(telegram.sentTexts()[0]).toMatch(/\nTools: /);
-    eva.reportProblem("vault_sync", problem);
+    eva.problems.report("vault_sync", problem);
     telegram.sendText(owner, "/status");
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("1 problem\n")));
     expect(telegram.sentTexts().find((text) => text.startsWith("1 problem\n"))).toContain(`• ${problem.message}`);
@@ -3041,11 +3041,11 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendMessageWith(owner, { location: { latitude: 37.77, longitude: -122.42, live_period: 3600 } });
     await settle(bot, () => telegram.sentTexts().length === 1);
     expect(telegram.sentTexts()[0]).toContain("while you share it");
-    expect(eva.currentPlace()).toMatchObject({ latitude: 37.77, longitude: -122.42, source: "telegram" });
+    expect(eva.location.currentPlace()).toMatchObject({ latitude: 37.77, longitude: -122.42, source: "telegram" });
     // Eva keeps one point every 15 minutes, so the next move counts only after that.
     clock = new Date(clock.getTime() + 16 * 60_000);
     telegram.editMessageWith(owner, { location: { latitude: 37.78, longitude: -122.41, horizontal_accuracy: 12 } });
-    await settle(bot, () => eva.currentPlace()?.latitude === 37.78);
+    await settle(bot, () => eva.location.currentPlace()?.latitude === 37.78);
     expect(telegram.sentTexts()).toHaveLength(1);
     expect(engine.requests).toEqual([]);
   });
@@ -3058,7 +3058,7 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendMessageWith(owner, { location: { latitude: 40.4, longitude: -3.7 } });
     await settle(bot, () => telegram.sentTexts().length === 3);
     expect(telegram.sentTexts()[1]).toBe("Eva cannot read places yet.");
-    expect(eva.currentPlace()).toMatchObject({ latitude: 40.4, source: "telegram" });
+    expect(eva.location.currentPlace()).toMatchObject({ latitude: 40.4, source: "telegram" });
   });
 
   test("a location from a stranger never counts as the person's", async () => {
@@ -3069,7 +3069,7 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendText(9999, "hi");
     await settle(bot, () => telegram.sentTexts().length === 1);
     expect(telegram.sentTexts()[0]).toContain("This bot is private");
-    expect(eva.currentPlace()).toBeNull();
+    expect(eva.location.currentPlace()).toBeNull();
   });
 
   test("a failed download gets a sentence", async () => {

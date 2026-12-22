@@ -23,15 +23,15 @@ const locationSchema = z.preprocess(
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
   if (url.pathname === "/api/location") {
     if (method === "GET") {
-      const place = eva.currentPlace();
+      const place = eva.location.currentPlace();
       // The old names stay for one release, for a web app or a script from before #689.
       const withOldNames = place === null ? null : { ...place, lat: place.latitude, lon: place.longitude };
-      return json({ place: withOldNames, isHub: eva.role() === "hub", nearHome: eva.nearHome() });
+      return json({ place: withOldNames, isHub: eva.role() === "hub", nearHome: eva.location.nearHome() });
     }
     if (method === "POST") {
       const { takenAt, latitude, longitude, accuracy } = locationSchema.parse(await request.json());
       const point = { latitude, longitude, accuracy };
-      return json({ saved: eva.saveLocation(point, "web", new Date(takenAt), false) });
+      return json({ saved: eva.location.save(point, "web", new Date(takenAt), false) });
     }
   }
   return null;

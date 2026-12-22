@@ -1,16 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { logIn } from "./support/login.ts";
 
 /**
  * A box that scrolls cuts everything outside its padding, also the shadow of a card in it.
  * The cut shows as a hard line in the soft shadow (issue 625).
  */
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /** Each card whose shadow a scrolling parent cuts, with the cut sides, such as `ul.files-list: top`. */
 function cutShadows(page: Page): Promise<string[]> {

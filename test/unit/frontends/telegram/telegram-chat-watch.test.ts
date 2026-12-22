@@ -121,7 +121,7 @@ describe("a group that becomes a supergroup", () => {
       download: (filePath) => http.download(filePath),
     };
     createBot({ api });
-    eva.reportProblem("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
+    eva.problems.report("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
     await Bun.sleep(50);
     expect(paired).toEqual([{ chatId: supergroup, userId: owner }]);
   });

@@ -9,7 +9,7 @@ import { dialogBackdropClass } from "../ui/Dialog.tsx";
 import { exitFade } from "../ui/exit-fade.ts";
 import { useEscape } from "../ui/back-layer-hook.ts";
 import { goTo } from "../ui/back-layers.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
 
 /**

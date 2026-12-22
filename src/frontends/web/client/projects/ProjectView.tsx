@@ -24,7 +24,7 @@ import { LeaveMarkedChat } from "../sessions/mark-unread.ts";
 import { BranchesButton, useBranchStates, useShownBranch } from "../sessions/Branches.tsx";
 import { Conversation } from "../sessions/Conversation.tsx";
 import { UnpinnedChatPages } from "../pages/PinnedPage.tsx";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { ChatHeader, ChatStatePill, useChatActionRequest } from "../sessions/ChatHeader.tsx";
 import { useContextMenu } from "../ui/Menu.tsx";
 import { ChatPanel, tasksOf, useChatPanelShown } from "../sessions/ChatPanel.tsx";

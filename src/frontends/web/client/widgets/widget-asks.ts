@@ -13,8 +13,8 @@ import {
   olderLifeKindPlaceOf,
   type LifePlaces,
 } from "../../../../shared/life-places.ts";
-import { fileAddressOf } from "../files/file-paths.ts";
-import { lifeAddressOf } from "../life/life-routes.ts";
+import { fileAddressOf } from "../text/file-paths.ts";
+import { lifeAddressOf } from "../text/life-routes.ts";
 import { projectAddressOf } from "../app/navigation.ts";
 
 /** The longest text of a `chat` ask: the person reads all of it in the message box. */

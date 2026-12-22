@@ -11,7 +11,7 @@ import { CopyButton, useCopyToast } from "../ui/CopyButton.tsx";
 import { useContextMenu, type MenuItem } from "../ui/Menu.tsx";
 import { openInBrowserTab } from "../ui/new-tab.ts";
 import { goTo } from "../ui/back-layers.ts";
-import { filePathOf } from "../files/file-paths.ts";
+import { filePathOf } from "./file-paths.ts";
 import { missingPathsChecker } from "./vault-link-check.ts";
 
 interface CodeBar {

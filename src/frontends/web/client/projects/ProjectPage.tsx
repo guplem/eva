@@ -26,7 +26,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { ChatStatePill, chatListItems, type ChatAction } from "../sessions/ChatHeader.tsx";
 import { MenuButton, useContextMenu } from "../ui/Menu.tsx";
 import { useMarkUnreadItem } from "../sessions/mark-unread.ts";
-import { fileAddressOf } from "../files/file-paths.ts";
+import { fileAddressOf } from "../text/file-paths.ts";
 import { BackButton } from "../app/MainNav.tsx";
 import { displayFormat } from "../ui/display-format.ts";
 import { frontMatterFacts, keyLabel, linkOf } from "./front-matter-facts.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { knownTimeZones, timeZoneChoices } from "../../../../../../src/frontends/web/client/ui/time-zones.ts";
+import { knownTimeZones, timeZoneChoices } from "../../../../../../src/frontends/web/client/settings/time-zones.ts";
 
 const known = ["America/New_York", "Europe/Madrid", "UTC"];
 

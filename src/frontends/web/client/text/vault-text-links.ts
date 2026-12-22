@@ -11,8 +11,8 @@ import {
   olderLifeKindPlaceOf,
   type LifePlaces,
 } from "../../../../shared/life-places.ts";
-import { fileAddressOf } from "../files/file-paths.ts";
-import { lifeAddressOf } from "../life/life-routes.ts";
+import { fileAddressOf } from "./file-paths.ts";
+import { lifeAddressOf } from "./life-routes.ts";
 
 /** A piece of a text. A piece with `href` names a vault path, kept in `title`. */
 export interface VaultTextPart {

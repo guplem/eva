@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lifeAddressOf, lifeRouteOf } from "../../../../../../src/frontends/web/client/life/life-routes.ts";
+import { lifeAddressOf, lifeRouteOf } from "../../../../../../src/frontends/web/client/text/life-routes.ts";
 
 describe("routes", () => {
   test("an address names a kind and an entity, and back again", () => {

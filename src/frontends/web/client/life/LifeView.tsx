@@ -6,11 +6,11 @@
 import { useEffect, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { api, ApiError, type LifeEntity, type LifeEntityDetail } from "../api/api.ts";
 import { goTo, goUp } from "../ui/back-layers.ts";
-import { lifeAddressOf } from "./life-routes.ts";
+import { lifeAddressOf } from "../text/life-routes.ts";
 import { displayFormat } from "../ui/display-format.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { FactList } from "../projects/FactList.tsx";
-import { fileAddressOf } from "../files/file-paths.ts";
+import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon, type IconName } from "../ui/icons.tsx";
 import {
   bodyWithoutTitle,

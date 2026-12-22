@@ -12,7 +12,7 @@ import {
   type GuideStep,
 } from "../../../../core/remote-access/steps.ts";
 import { api, type RemoteAccess } from "../api/api.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { Icon } from "../ui/icons.tsx";
 import { qrCodeShape } from "../ui/qr-code.ts";
 import { Card, StatusIcon } from "../settings/SettingsParts.tsx";

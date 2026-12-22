@@ -3,7 +3,7 @@
  * open file and the ⋯ menu of an open folder show the same items, in the same sections. Only the
  * open file adds its own items, such as the View section.
  */
-import { fullPathOf, viewAddressOf } from "./file-paths.ts";
+import { fullPathOf, viewAddressOf } from "../text/file-paths.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 
 /** The sections of the menu, in their order. */

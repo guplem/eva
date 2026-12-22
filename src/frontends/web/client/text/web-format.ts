@@ -7,7 +7,7 @@
  */
 import { closesFence, openingFencePattern } from "../../../markdown-fence.ts";
 import { escapeHtml, inlineHtml, unescapeHtml } from "../../../markdown-inline.ts";
-import { fileAddressOf, vaultPathLabel, vaultPathOf } from "../files/file-paths.ts";
+import { fileAddressOf, vaultPathLabel, vaultPathOf } from "./file-paths.ts";
 import { vaultTextParts, type KnownLifeIds } from "./vault-text-links.ts";
 
 const headingPattern = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;

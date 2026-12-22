@@ -10,7 +10,7 @@ import { goTo } from "../ui/back-layers.ts";
 import { DownloadButton, DownloadWait, useDownload } from "../ui/DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "../sessions/conversation-parts.ts";
 import { FileIcon } from "../files/FileIcon.tsx";
-import { fileAddressOf } from "../files/file-paths.ts";
+import { fileAddressOf } from "../text/file-paths.ts";
 import { FullScreenFrame } from "../ui/FullScreenFrame.tsx";
 import { Icon } from "../ui/icons.tsx";
 import {

@@ -9,7 +9,7 @@
 import { closesFence, listMarkerPattern, openingFencePattern } from "../../../markdown-fence.ts";
 import { bareUrlEnd } from "../../../markdown-inline.ts";
 import { languageTokens, maxColouredLength, type CodeToken, type TokenKind } from "./code-view.ts";
-import { splitFrontMatter } from "../files/file-paths.ts";
+import { splitFrontMatter } from "./file-paths.ts";
 
 /**
  * The kind of a token. A fenced block and front matter use the kinds of `code-view.ts`. A `link-address`

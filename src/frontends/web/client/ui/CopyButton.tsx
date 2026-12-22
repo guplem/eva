@@ -1,6 +1,6 @@
 /** One Copy button for a chat answer and for a code block, and the copy of a menu item. */
 import { useEffect, useState, type ReactElement } from "react";
-import { useShowError } from "./error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { Icon } from "./icons.tsx";
 import { Toast } from "./Toast.tsx";
 

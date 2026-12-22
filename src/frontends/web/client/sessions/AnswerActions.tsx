@@ -7,7 +7,7 @@ import { api, type SessionRecord, type UndoPreview } from "../api/api.ts";
 import { BranchChoiceDialog, useFinishBranch, type BranchRequest } from "./BranchChoiceDialog.tsx";
 import { chatKind } from "../../../../shared/chat-kind.ts";
 import { undoQuestion } from "./conversation-parts.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { RetryUndoDialog } from "./RetryUndoDialog.tsx";
 
 export interface AnswerActions {

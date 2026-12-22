@@ -3,7 +3,7 @@
  * file, another page or Back keeps the edit, and the file opens in its editor again. A draft of an
  * encrypted file holds decrypted text, so it goes when this tab locks (#707).
  */
-import { isUnder } from "./file-paths.ts";
+import { isUnder } from "../text/file-paths.ts";
 import { onUnlockForgotten } from "../vault/vault-unlock.ts";
 
 export interface Draft {

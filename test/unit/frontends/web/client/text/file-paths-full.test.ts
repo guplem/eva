@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fullPathOf } from "../../../../../../src/frontends/web/client/files/file-paths.ts";
+import { fullPathOf } from "../../../../../../src/frontends/web/client/text/file-paths.ts";
 
 describe("fullPathOf", () => {
   test("joins the vault folder and the vault path of a Linux machine with slashes", () => {

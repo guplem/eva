@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { errorFix, fixButtonShown } from "../../../../../../src/frontends/web/client/ui/error-fixes.ts";
+import { errorFix, fixButtonShown } from "../../../../../../src/frontends/web/client/alerts/error-fixes.ts";
 import { setupBlock } from "../../../../../../src/frontends/web/client/new-chat/new-chat.ts";
 
 describe("errorFix", () => {

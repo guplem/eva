@@ -17,7 +17,7 @@ import { api } from "../api/api.ts";
 import { replaceAddress } from "../ui/back-layers.ts";
 import { useIsPhone } from "../sessions/ChatHeader.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
-import { fileAddressOf } from "../files/file-paths.ts";
+import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ListSkeleton } from "../ui/Loading.tsx";
 import { destinationOf, thingsAddressOf, thingsPlaceOf } from "../app/navigation.ts";

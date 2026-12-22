@@ -4,10 +4,10 @@
  */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "../api/api.ts";
-import { playCue } from "./cues.ts";
+import { playCue } from "../ui/cues.ts";
 import { errorFix, fixButtonShown, type ErrorFix } from "./error-fixes.ts";
-import { Toast } from "./Toast.tsx";
-import { goTo } from "./back-layers.ts";
+import { Toast } from "../ui/Toast.tsx";
+import { goTo } from "../ui/back-layers.ts";
 
 interface ErrorMessage {
   readonly message: string;

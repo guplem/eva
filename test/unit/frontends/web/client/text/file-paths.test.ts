@@ -11,7 +11,7 @@ import {
   vaultPathLabel,
   vaultPathOf,
   viewAddressOf,
-} from "../../../../../../src/frontends/web/client/files/file-paths.ts";
+} from "../../../../../../src/frontends/web/client/text/file-paths.ts";
 
 describe("fileAddressOf and filePathOf", () => {
   test("the vault root is #/files", () => {

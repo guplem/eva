@@ -32,7 +32,7 @@ import { ColumnDivider } from "../ui/ColumnDivider.tsx";
 import { copyText } from "../ui/CopyButton.tsx";
 import { FileBar } from "./FileBar.tsx";
 import { DownloadButton, DownloadWait, useDownload, type FetchFile } from "../ui/DownloadButton.tsx";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { viewOf } from "../text/code-view.ts";
 import {
   childPath,
@@ -43,7 +43,7 @@ import {
   pathCrumbs,
   sizeWords,
   splitFrontMatter,
-} from "./file-paths.ts";
+} from "../text/file-paths.ts";
 import { decryptedNameOf, nameEnds, shownMediaOf } from "./file-kinds.ts";
 import { FileIcon } from "./FileIcon.tsx";
 import { MediaPreview } from "./FileMedia.tsx";

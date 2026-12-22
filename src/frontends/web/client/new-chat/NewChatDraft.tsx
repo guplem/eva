@@ -10,7 +10,7 @@ import { chatSubtitle } from "../sessions/chat-details.ts";
 import { Composer, type ChatChoices } from "../composer/Composer.tsx";
 import { UserMessage } from "../sessions/Conversation.tsx";
 import { newMessageId } from "../sessions/conversation-parts.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { ShowListButton } from "../app/MainNav.tsx";
 import { outbox } from "../composer/page-outbox.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";

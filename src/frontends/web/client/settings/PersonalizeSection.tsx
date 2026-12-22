@@ -46,7 +46,7 @@ import { SeedColourPicker } from "./SeedColourPicker.tsx";
 import { Card, ChoiceChips, errorText, SelectField, type SettingsContext } from "./SettingsParts.tsx";
 import { SaveButton } from "../ui/SaveButton.tsx";
 import { restartNote } from "../app/notes.ts";
-import { knownTimeZones, timeZoneChoices } from "../ui/time-zones.ts";
+import { knownTimeZones, timeZoneChoices } from "./time-zones.ts";
 import type { Clock, Units, WeekStart } from "../../../../shared/time-format.ts";
 import { ChatNamesCard } from "./ChatNamesCard.tsx";
 import { chatNamesFormOf, chatNamesFromForm, chatNamesToSend, type ChatNamesForm } from "./chat-names-form.ts";

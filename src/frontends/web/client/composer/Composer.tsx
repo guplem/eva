@@ -55,7 +55,7 @@ import { composerHeightRange, heightShare, readComposerHeight, saveComposerHeigh
 import { autoTextHeight, foldsToOneRow, plusMenuHeight } from "./composer-layout.ts";
 import { menuMargin } from "../ui/menu-place.ts";
 import { playCue } from "../ui/cues.ts";
-import { useShowError } from "../ui/error-toast.tsx";
+import { useShowError } from "../alerts/error-toast.tsx";
 import { Icon } from "../ui/icons.tsx";
 import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
 import { Segmented } from "../ui/Segmented.tsx";

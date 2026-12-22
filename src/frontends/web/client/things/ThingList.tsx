@@ -8,8 +8,8 @@ import type { ThingCard, ThingListAnswer } from "../../../../core/things/thing-r
 import { api } from "../api/api.ts";
 import { followSessionOf, onThingsChanged } from "./things-changes.ts";
 import { goTo } from "../ui/back-layers.ts";
-import { useShowError } from "../ui/error-toast.tsx";
-import { fileAddressOf } from "../files/file-paths.ts";
+import { useShowError } from "../alerts/error-toast.tsx";
+import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ButtonSpinner, ListSkeleton } from "../ui/Loading.tsx";
 import { evaWorkAddressOf, thingsAddressOf } from "../app/navigation.ts";

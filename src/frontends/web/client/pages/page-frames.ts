@@ -5,7 +5,7 @@
 import type { PageFrame, PageKept } from "../../../../core/pages/chat-pages.ts";
 import type { PagePlaces } from "../../../../core/pages/page-places.ts";
 import { extractFileMarkers } from "../../../../shared/file-markers.ts";
-import { viewAddressOf } from "../files/file-paths.ts";
+import { viewAddressOf } from "../text/file-paths.ts";
 
 /** The pages that the markers of a whole answer name, each once. */
 export function answerPages(answer: string): readonly string[] {

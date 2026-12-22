@@ -5,21 +5,21 @@
 `client/` holds one folder for each feature. Only `main.tsx` stays at its root. Tests mirror these folders in `test/unit/frontends/web/client/`. Names match the folders of `src/core/` where one exists.
 
 - `ui/`: parts with no feature knowledge: icons, dialogs, menus, toasts, tooltips, back layers, gestures, keyboard, the look (cues, appearance).
-- `text/`: show and edit formatted text, raw text, code and diffs, and the links to vault files inside text.
+- `text/`: show and edit formatted text, raw text, code and diffs, the links to vault files inside text, and the vault addresses (file paths and Life routes).
 - `visor/`: EVE's face, its gaze, and the festive eyes of special days.
-- `api/`: the calls to the core, the event stream and the live state that they feed.
+- `api/`: a base folder that every folder can import: the calls to the core, the event stream and the live state that they feed.
 - `app/`: the shell: App, the main navigation, the last pages and the home page.
 - `sessions/`: the chat view: conversation, answers, approvals, branches, chat list and details.
 - `composer/`: the text box under a chat: mentions, attachments, the outbox, suggested replies.
 - `new-chat/`: the draft and greeting of a new chat, and a share into Eva.
-- `files/`: the Files page: tree, table, viewer, file actions and drafts.
+- `files/`: the Files page: tree, table, viewer, file actions and drafts. It also holds the image viewer and note conflicts.
 - `projects/`: Project pages, the Projects home, the new Project form, repository setup.
 - `things/`: the Things pages, forms and Eva's work.
 - `life/`, `location/`: the Life pages and the location card.
 - `pages/`: the frame, the actions and the pinning of a page.
 - `widgets/`: the widget grid, its inputs, layout and the vault picker.
-- `alerts/`: the notification center, push, problems and their reports.
-- `updates/`, `voice/`, `vault/`, `engines/`, `guide/`: the section of Settings of that name, with its words and forms.
+- `alerts/`: the notification center, push, problems, error fixes, error toasts and their reports.
+- `updates/`, `voice/`, `vault/`, `engines/`, `guide/`: the section of Settings of that name, with its words and forms. They also hold the code that other folders share from them.
 - `devices/`: the logins of a browser, other devices and remote access.
 - `settings/`: Settings itself: routes, search, setup pages, and the sections that no other folder owns.
 

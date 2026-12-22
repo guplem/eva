@@ -43,7 +43,7 @@ describe("forks and retries in other clones (issue 523)", () => {
   });
 
   async function chatWithTwoTurns(instance: Eva): Promise<SessionRecord> {
-    const chat = await instance.createProjectSession({ projectId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId, source: "web" });
     await instance.sessions.send(chat.id, "first", "api");
     await instance.sessions.send(chat.id, "second", "api");
     return instance.sessions.get(chat.id);
@@ -147,14 +147,14 @@ describe("forks and retries in other clones (issue 523)", () => {
 
   test("a reuse counts no given file as work, and removes the given files (#706) and every snapshot", async () => {
     const instance = start(finishingEngine());
-    const chat = await instance.createProjectSession({ projectId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId, source: "web" });
     await instance.sessions.send(chat.id, "done");
     const mentions = join(chat.startFolder, ".mentions");
     mkdirSync(mentions, { recursive: true });
     writeFileSync(join(mentions, "Plan-0123456789ab.md"), "The plan.");
     const folder = repository(instance, "clone-0");
     expect(refs(folder)).not.toBe("");
-    const next = await instance.createProjectSession({ projectId, source: "web" });
+    const next = await instance.projectWork.createSession({ projectId, source: "web" });
     expect(next.clone).toBe("clone-0");
     expect(existsSync(mentions)).toBe(false);
     expect(refs(folder)).toBe("");
@@ -163,7 +163,7 @@ describe("forks and retries in other clones (issue 523)", () => {
   test("a summary of a chat in a clone names no vault folder (#706)", async () => {
     const engine = Object.assign(writingEngine({ summary: "Goal: the fix." }), { carryHistory: () => false });
     const instance = start(engine);
-    const chat = await instance.createProjectSession({ projectId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId, source: "web" });
     // The summary covers the turns before the retried one, so the mention goes in the first.
     await instance.sessions.send(chat.id, "first @file:Notes/Plan.md", "api");
     await instance.sessions.send(chat.id, "second", "api");
@@ -224,7 +224,7 @@ describe("Eva", () => {
       FakeEngine.answer(request, request.mode === "model-call" ? "Goal: fix login." : "Fixed."),
     );
     const instance = start(engine);
-    const old = await instance.createProjectSession({
+    const old = await instance.projectWork.createSession({
       projectId: "2025-03-02-1015-example-app",
       source: "web",
     });

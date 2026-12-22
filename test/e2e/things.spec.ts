@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { logIn } from "./support/login.ts";
 
 /**
  * The Things of the web app (#1412): the card of a project and of a case, and the Thing view in Files. The demo
@@ -7,13 +8,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  */
 
 const project = "#/projects/2025-03-02-1015-example-app";
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /**
  * Checks the text of the open file in the Raw view, then goes back to the Thing view. Files reads the file again after

@@ -82,7 +82,7 @@ export class TelegramRemoteAccess {
     }
     if (action === "sign_in") {
       // The sign-in starts before the first message, so a second tap during the send finds it busy.
-      const signedIn = eva.signInToTailscale();
+      const signedIn = eva.phoneAccess.signIn();
       await send("Asking Tailscale for a sign-in link…");
       await this.show(chatId, topicId, await signedIn);
       return;
@@ -92,7 +92,7 @@ export class TelegramRemoteAccess {
       await this.show(chatId, topicId, before);
       return;
     }
-    eva.installTailscale();
+    eva.phoneAccess.install();
     await send("Installing Tailscale… Eva answers here when it ends.");
     await this.show(chatId, topicId, await this.waitForInstall());
   }

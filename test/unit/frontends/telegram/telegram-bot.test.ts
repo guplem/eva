@@ -1443,7 +1443,11 @@ describe("project work from a Telegram chat (#9)", () => {
     await settle(bot, () => telegram.sentTexts().includes("Noted."));
     const asking = eva.sessions.list()[0]!;
 
-    const work = await eva.startProjectWork({ projectId, request: "Fix the login bug.", reportToSessionId: asking.id });
+    const work = await eva.projectWork.start({
+      projectId,
+      request: "Fix the login bug.",
+      reportToSessionId: asking.id,
+    });
     // The start notice and the answer go out on their own, so under load the answer can come first.
     await settle(
       bot,
@@ -1487,7 +1491,7 @@ describe("project work from a Telegram chat (#9)", () => {
     telegram.sendText(owner, "hello");
     await settle(bot, () => telegram.sentTexts().includes("ok"));
     telegram.failNext("createForumTopic", 400, "Bad Request: the chat is not a forum");
-    await eva.startProjectWork({ projectId, request: "Fix it.", reportToSessionId: eva.sessions.list()[0]!.id });
+    await eva.projectWork.start({ projectId, request: "Fix it.", reportToSessionId: eva.sessions.list()[0]!.id });
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Project work started")));
     expect(telegram.sentTexts()).toContain(
       "Project work started in Example app. Follow it in the web app, in Project mode.",
@@ -2115,7 +2119,7 @@ describe("approvals and commands", () => {
     sandbox.git(other, "commit", "-q", "-m", "other");
     sandbox.git(other, "push", "-q", "origin", "main");
     sandbox.write(vault, "Notes/plan.md", "mine\n");
-    expect(await eva.sweep()).toBe("conflict");
+    expect(await eva.vault.sweep()).toBe("conflict");
 
     const bot = createBot();
     telegram.sendText(owner, "/conflicts");
@@ -2148,8 +2152,8 @@ describe("approvals and commands", () => {
     sandbox.git(other, "commit", "-q", "-m", "other");
     sandbox.git(other, "push", "-q", "origin", "main");
     for (const name of names) sandbox.write(vault, name, "mine\n");
-    expect(await eva.sweep()).toBe("conflict");
-    await eva.resolveVaultConflict("Notes/n00.md", "mine");
+    expect(await eva.vault.sweep()).toBe("conflict");
+    await eva.vault.resolve("Notes/n00.md", "mine");
 
     const bot = createBot();
     telegram.sendText(owner, "/conflicts");
@@ -2362,7 +2366,7 @@ describe("approvals and commands", () => {
       telegram.callsTo("sendMessage").some((call) => JSON.stringify(call.params).includes("u:next:go")),
     );
     // /update only looks; the button installs.
-    expect(eva.updateStatus()?.phase).toBe("idle");
+    expect(eva.updates.status()?.phase).toBe("idle");
     telegram.pressButton(owner, "u:next:go");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("installs when")));
     expect(restarts).toEqual([]);
@@ -2370,7 +2374,7 @@ describe("approvals and commands", () => {
     await turn;
     await eva.backgroundTick();
     expect(restarts).toEqual(["restart"]);
-    expect(eva.updateStatus()?.phase).toBe("restarting");
+    expect(eva.updates.status()?.phase).toBe("restarting");
   });
 
   test("a slow /sync runs apart from the poll loop, so other commands still answer", async () => {

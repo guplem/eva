@@ -18,7 +18,11 @@ async function route({ request, url, method, parts, eva, pageApprover }: RouteCo
   if (method === "POST" && url.pathname.startsWith("/api/remote-access/")) {
     const action = url.pathname.slice("/api/remote-access/".length);
     const access =
-      action === "install" ? eva.installTailscale() : action === "sign-in" ? await eva.signInToTailscale() : undefined;
+      action === "install"
+        ? eva.phoneAccess.install()
+        : action === "sign-in"
+          ? await eva.phoneAccess.signIn()
+          : undefined;
     if (access === null) return json({ error: "Phone access is off on this machine." }, 409);
     if (access !== undefined) return json(access);
   }

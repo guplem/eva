@@ -2,21 +2,19 @@
 import type { NotificationKind } from "../../../../core/alerts/chat-notifications.ts";
 import type { PushDevice } from "../../../../core/alerts/web-push.ts";
 import type { CheckResult } from "../../../../core/checks.ts";
+import type { ToolInstallResult } from "../../../../core/engine-install/engine-install.ts";
+import type { EvaVersions, InstallableTool, LatestToolVersion } from "../../../../core/engine-install/tools.ts";
 import type {
   EvaSetupState,
   EvaStatus,
-  EvaVersions,
-  InstallableTool,
   CurrentPlace,
-  LatestToolVersion,
   NotificationsView,
-  PersonalFactsView,
   PermissionsOverview,
-  ToolInstallResult,
   TrustOverview,
   VaultStructureView,
 } from "../../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../../core/setup/progress.ts";
+import type { PersonalFactsView } from "../../../../core/vault/personal-facts.ts";
 import type { MissingVaultPlace, VaultPlacesResult } from "../../../../shared/vault-places.ts";
 import type { PageSecretName, PublicSettings } from "../../../../core/settings/live-settings.ts";
 import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../../core/voice/speech-voice-chooser.ts";

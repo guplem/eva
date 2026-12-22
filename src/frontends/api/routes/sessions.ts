@@ -103,7 +103,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
       return json(eva.createAssistantSession({ source: "web", ...model, ...effort, ...engine }), 201);
     }
     if (input.projectId === undefined) return json({ error: "A Project chat needs a projectId." }, 400);
-    const session = await eva.createProjectSession({
+    const session = await eva.projectWork.createSession({
       projectId: input.projectId,
       source: "web",
       ...(input.model === undefined ? {} : { model: input.model }),
@@ -215,7 +215,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
       return json(eva.sessions.nameFork(sessionId, name));
     }
     if (action === "delete-branch") return json(eva.sessions.deleteBranch(sessionId));
-    if (action === "pin") return json(eva.pinPage(sessionId, pinSchema.parse(await request.json()).path));
+    if (action === "pin") return json(eva.savedPages.pin(sessionId, pinSchema.parse(await request.json()).path));
     if (action === "seen") {
       const { turnCount } = seenSchema.parse(await request.json());
       return json(eva.sessions.markSeen(sessionId, turnCount));

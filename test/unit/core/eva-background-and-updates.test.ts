@@ -44,7 +44,7 @@ describe("Eva", () => {
   test("the idle sweep saves a change made outside a turn", async () => {
     const instance = start(new FakeEngine());
     sandbox.write(vault, "Life/Diary/2026-10-14.md", "Written by hand.\n");
-    await instance.sweep();
+    await instance.vault.sweep();
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).toContain("Life/Diary/2026-10-14.md");
   });
 
@@ -82,11 +82,11 @@ describe("Eva", () => {
       }),
     );
     sandbox.write(vault, "Notes/keys.md", "token ghp_" + "a".repeat(36) + "\n");
-    await eva.sweep();
+    await eva.vault.sweep();
     expect(lines.join("\n")).toContain("held back files");
     sandbox.git(vault, "remote", "set-url", "origin", join(home, "missing.git"));
     sandbox.write(vault, "Notes/other.md", "more\n");
-    await eva.sweep();
+    await eva.vault.sweep();
     expect(lines.join("\n")).toContain('warn Vault sync failed. {"status":"offline"');
   });
 
@@ -167,8 +167,8 @@ describe("Eva", () => {
   test("a second idle sweep never starts while one runs", async () => {
     const instance = start(new FakeEngine());
     sandbox.write(vault, "Notes/local.md", "local\n");
-    const first = instance.sweep();
-    expect(await instance.sweep()).toBe("skipped");
+    const first = instance.vault.sweep();
+    expect(await instance.vault.sweep()).toBe("skipped");
     expect(await first).toBe("ok");
   });
 
@@ -227,16 +227,16 @@ describe("Eva", () => {
       }),
     );
     // The frequency can be off, so the first look of a page asks the channel.
-    expect((await eva.checkForUpdateIfStale())?.latest).toBe("0.2.0");
-    await eva.checkForUpdateIfStale();
+    expect((await eva.updates.checkIfStale())?.latest).toBe("0.2.0");
+    await eva.updates.checkIfStale();
     expect(checks).toBe(1);
     setClock(new Date(clock.getTime() + 61 * 60_000));
     offline = true;
-    expect((await eva.checkForUpdateIfStale())?.lastError).toBe("offline");
-    await eva.checkForUpdateIfStale();
+    expect((await eva.updates.checkIfStale())?.lastError).toBe("offline");
+    await eva.updates.checkIfStale();
     expect(checks).toBe(2);
     setClock(new Date(clock.getTime() + 11 * 60_000));
-    await eva.checkForUpdateIfStale();
+    await eva.updates.checkIfStale();
     expect(checks).toBe(3);
   });
 
@@ -263,7 +263,7 @@ describe("Eva", () => {
     );
     const session = eva.createAssistantSession({ source: "schedule" });
     const turn = eva.sessions.send(session.id, "Plan my day.");
-    expect((await eva.updateNow())?.phase).toBe("waiting_for_idle");
+    expect((await eva.updates.updateNow())?.phase).toBe("waiting_for_idle");
     await turn;
     await eva.backgroundTick();
     expect(restarts).toEqual(["restart"]);
@@ -293,11 +293,11 @@ describe("Eva", () => {
         claudeExecutable: "/opt/claude",
       }),
     );
-    expect(eva.engineUpdateStatus()).toEqual({ phase: "idle", last: null });
-    expect(eva.updateEngine()?.phase).toBe("updating");
+    expect(eva.engineUpdates.status()).toEqual({ phase: "idle", last: null });
+    expect(eva.engineUpdates.updateNow()?.phase).toBe("updating");
     const instance = eva;
-    await waitFor(() => instance.engineUpdateStatus()?.phase === "idle");
-    expect(instance.engineUpdateStatus()?.last).toMatchObject({ outcome: "updated", after: "2.2.0" });
+    await waitFor(() => instance.engineUpdates.status()?.phase === "idle");
+    expect(instance.engineUpdates.status()?.last).toMatchObject({ outcome: "updated", after: "2.2.0" });
     expect(claudeRuns.map((run) => run.command)).toEqual([
       "/opt/claude --version",
       "/opt/claude update",
@@ -346,17 +346,17 @@ describe("Eva", () => {
     setEva(instance);
     const turn = instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "go");
     await waitFor(() => engine.requests.length >= 1);
-    expect(instance.updateEngine()?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.updateNow()?.phase).toBe("waiting_for_idle");
     release();
     await turn;
     // The engine update runs apart, so the tick never waits for its download.
     await instance.backgroundTick();
-    expect(instance.engineUpdateStatus()?.phase).toBe("updating");
-    expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.status()?.phase).toBe("updating");
+    expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
     await waitFor(() => finishUpdateGate.open !== null);
     finishUpdateGate.open?.();
-    await waitFor(() => instance.engineUpdateStatus()?.phase === "idle");
-    expect(instance.engineUpdateStatus()?.last?.outcome).toBe("up_to_date");
+    await waitFor(() => instance.engineUpdates.status()?.phase === "idle");
+    expect(instance.engineUpdates.status()?.last?.outcome).toBe("up_to_date");
     await instance.backgroundTick();
     expect(restarts).toEqual(["restart"]);
   });
@@ -385,7 +385,7 @@ describe("Eva", () => {
       toolPlaces: { platform: "linux", userHome: "/srv/person", standalone: true },
     });
     setEva(instance);
-    const versions = await instance.versions();
+    const versions = await instance.tools.versions();
     expect(versions.eva).toBe(instance.status().version);
     expect(versions.tools.find((tool) => tool.program === "claude")?.version).toBe("2.1.300");
     expect(versions.tools.find((tool) => tool.program === "git")?.version).toBeNull();
@@ -422,7 +422,7 @@ describe("Eva", () => {
       });
       setEva(instance);
       // Two reads at once share one lookup of each tool.
-      const [first] = await Promise.all([instance.latestToolVersions(), instance.latestToolVersions()]);
+      const [first] = await Promise.all([instance.tools.latest(), instance.tools.latest()]);
       expect(first).toEqual([
         { program: "claude", latest: "2.1.310" },
         { program: "pi", latest: null },
@@ -433,22 +433,22 @@ describe("Eva", () => {
       // A failure waits 10 minutes; a found version waits an hour.
       asked.length = 0;
       piAnswers = true;
-      expect((await instance.latestToolVersions()).find((tool) => tool.program === "pi")?.latest).toBeNull();
+      expect((await instance.tools.latest()).find((tool) => tool.program === "pi")?.latest).toBeNull();
       expect(asked).toHaveLength(0);
       setClock(new Date(clock.getTime() + 11 * 60_000));
-      const second = await instance.latestToolVersions();
+      const second = await instance.tools.latest();
       expect(second.find((tool) => tool.program === "pi")?.latest).toBe("1.4.0");
       expect(asked).not.toContain("/@anthropic-ai/claude-code/latest");
       asked.length = 0;
       setClock(new Date(clock.getTime() + 61 * 60_000));
-      await instance.latestToolVersions();
+      await instance.tools.latest();
       expect(asked).toContain("/@anthropic-ai/claude-code/latest");
       expect(asked).toContain("/repos/earendil-works/pi/releases/latest");
       // Claude Code on the stable channel reads the stable tag.
       mkdirSync(join(home, "engines", "claude"), { recursive: true });
       writeFileSync(join(home, "engines", "claude", "settings.json"), JSON.stringify({ autoUpdatesChannel: "stable" }));
       asked.length = 0;
-      await instance.latestToolVersions();
+      await instance.tools.latest();
       expect(asked).toContain("/@anthropic-ai/claude-code/stable");
     } finally {
       await server.stop(true);
@@ -473,14 +473,14 @@ describe("Eva", () => {
     try {
       const instance = new Eva(options(release.url));
       setEva(instance);
-      const [first, second] = await Promise.all([instance.installTool("gh"), instance.installTool("gh")]);
+      const [first, second] = await Promise.all([instance.tools.install("gh"), instance.tools.install("gh")]);
       expect(first).toEqual({ ok: true, message: "Installed gh." });
       expect(second).toEqual({ ok: false, message: "Eva is installing another tool. Try again when it is done." });
       expect(runner.installs).toBe(1);
       instance.stop();
       const offline = new Eva(options("http://127.0.0.1:1/latest"));
       setEva(offline);
-      const failed = await offline.installTool("gh");
+      const failed = await offline.tools.install("gh");
       expect(failed.ok).toBe(false);
       expect(failed.message).toContain("Eva could not install gh");
       expect(failed.message).toContain("https://cli.github.com");
@@ -520,9 +520,9 @@ describe("Eva", () => {
         restartForUpdate: () => restarts.push("restart"),
       });
       setEva(instance);
-      const installing = instance.installTool("gh");
+      const installing = instance.tools.install("gh");
       await waitFor(() => unpackGate.open !== null);
-      expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+      expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
       await instance.backgroundTick();
       expect(restarts).toEqual([]);
       unpackGate.open?.();
@@ -595,20 +595,20 @@ describe("Eva", () => {
         },
       });
       setEva(instance);
-      expect((await instance.versions()).voiceNotes).toEqual({
+      expect((await instance.tools.versions()).voiceNotes).toEqual({
         missing: ["ffmpeg", "whisper-cli", "speech model"],
         on: false,
       });
-      expect(await instance.installVoiceNotes()).toEqual({
+      expect(await instance.voice.installNotes()).toEqual({
         ok: true,
         message: "Installed voice notes. Press Restart Eva to turn them on.",
       });
       expect(readFileSync(join(home, "voice", "ggml-base.bin"), "utf8")).toBe("a pretend whisper model");
-      const after = await instance.versions();
+      const after = await instance.tools.versions();
       expect(after.voiceNotes).toEqual({ missing: [], on: false });
       expect(after.tools.find((tool) => tool.program === "ffmpeg")?.version).toBe("7.1");
       // Nothing is missing, so a second press downloads nothing.
-      expect((await instance.installVoiceNotes()).ok).toBe(true);
+      expect((await instance.voice.installNotes()).ok).toBe(true);
       expect(installs).toBe(2);
     } finally {
       await server.stop(true);
@@ -648,16 +648,16 @@ describe("Eva", () => {
       restartForUpdate: () => restarts.push("restart"),
     });
     setEva(instance);
-    const installing = instance.updateNow();
+    const installing = instance.updates.updateNow();
     await waitFor(() => finishInstallGate.open !== null);
-    expect(instance.updateEngine()?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.updateNow()?.phase).toBe("waiting_for_idle");
     finishInstallGate.open?.();
     await installing;
     expect(claudeRuns).toEqual([]);
     // The waiting engine update holds the restart, or the restart would lose it.
     expect(restarts).toEqual([]);
     await instance.backgroundTick();
-    await waitFor(() => instance.engineUpdateStatus()?.last !== null);
+    await waitFor(() => instance.engineUpdates.status()?.last !== null);
     expect(claudeRuns).toEqual(["/opt/claude --version", "/opt/claude update", "/opt/claude --version"]);
     await instance.backgroundTick();
     expect(restarts).toEqual(["restart"]);
@@ -689,7 +689,7 @@ describe("Eva", () => {
     instance.startBackgroundWork();
     await waitFor(() => releaseGate.open !== null);
     expect(engine.requests).toEqual([]);
-    expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+    expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
     unsubscribe();
     releaseGate.open?.();
     await waitFor(() => engine.requests.length === 1);
@@ -698,8 +698,8 @@ describe("Eva", () => {
 
   test("an Eva with no claude program has no engine update", () => {
     const instance = start(new FakeEngine());
-    expect(instance.engineUpdateStatus()).toBeNull();
-    expect(instance.updateEngine()).toBeNull();
+    expect(instance.engineUpdates.status()).toBeNull();
+    expect(instance.engineUpdates.updateNow()).toBeNull();
   });
 
   test("a voice model chosen in Settings downloads, then the next note uses it with no restart (#1236)", async () => {
@@ -728,15 +728,15 @@ describe("Eva", () => {
         },
       );
       expect(instance.status().voiceNotes).toBe(false);
-      expect(instance.voiceModels.choose("small").ok).toBe(true);
-      await instance.voiceModels.idle();
+      expect(instance.voice.models.choose("small").ok).toBe(true);
+      await instance.voice.models.idle();
       const chosen = join(home, "voice", "ggml-small-q5_1.bin");
       expect(readFileSync(chosen, "utf8")).toBe("a pretend small model");
-      expect(instance.voiceModels.list().models[1]).toMatchObject({ id: "small", onDisk: true, inUse: true });
+      expect(instance.voice.models.list().models[1]).toMatchObject({ id: "small", onDisk: true, inUse: true });
       const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as { voice: { modelPath: string } };
       expect(saved.voice.modelPath).toBe(chosen);
       expect(instance.status().voiceNotes).toBe(true);
-      expect(await instance.transcribe(new Uint8Array([1]))).toBe("Buy milk.");
+      expect(await instance.voice.transcribe(new Uint8Array([1]))).toBe("Buy milk.");
       expect(whisperModels).toEqual([chosen]);
     } finally {
       await server.stop(true);
@@ -746,7 +746,7 @@ describe("Eva", () => {
   test("voice notes are on only with a model file and both programs", async () => {
     const off = start(new FakeEngine());
     expect(off.status().voiceNotes).toBe(false);
-    const refused = await off.transcribe(new Uint8Array([1])).catch((error: unknown) => error);
+    const refused = await off.voice.transcribe(new Uint8Array([1])).catch((error: unknown) => error);
     expect(isEvaError(refused, "voice_unavailable")).toBe(true);
     const modelPath = join(home, "voice", "ggml-base.bin");
     const voice = { ...pretendVoicePrograms(), modelPath };
@@ -757,14 +757,14 @@ describe("Eva", () => {
     expect(start(new FakeEngine(), { voice }).status().voiceNotes).toBe(true);
     const noFfmpeg = start(new FakeEngine(), { voice: { ...voice, ffmpegExecutable: join(home, "gone", "ffmpeg") } });
     expect(noFfmpeg.status().voiceNotes).toBe(false);
-    expect(noFfmpeg.voiceModels.list().missingPrograms).toEqual(["ffmpeg"]);
+    expect(noFfmpeg.voice.models.list().missingPrograms).toEqual(["ffmpeg"]);
     // A bare name counts when the PATH has it.
     const named = { ...voice, ffmpegExecutable: "ffmpeg", whisperExecutable: "whisper-cli" };
     const onPath = (found: boolean): Partial<EvaOptions> => ({
       voiceProgramPlaces: { which: (name) => (found ? `/usr/bin/${name}` : null), exists: existsSync },
     });
     expect(start(new FakeEngine(), { voice: named }, onPath(true)).status().voiceNotes).toBe(true);
-    expect(start(new FakeEngine(), { voice: named }, onPath(false)).voiceModels.list().missingPrograms).toEqual([
+    expect(start(new FakeEngine(), { voice: named }, onPath(false)).voice.models.list().missingPrograms).toEqual([
       "ffmpeg",
       "whisper-cli",
     ]);
@@ -781,7 +781,7 @@ describe("Eva", () => {
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     sandbox.write(vault, "half.md", "half written\n");
-    expect(await instance.sweep()).toBe("skipped");
+    expect(await instance.vault.sweep()).toBe("skipped");
     release();
     await turn;
   });

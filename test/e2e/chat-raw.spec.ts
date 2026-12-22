@@ -1,16 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { isOnTop } from "./support/layout.ts";
+import { logIn } from "./support/login.ts";
 
 /**
  * The pretty raw view of the chat (#1393): the message box colours Markdown while the person types, and each
  * message can show its Markdown source in colour.
  */
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 async function newChat(page: Page): Promise<void> {
   const created = await page.request.post("/api/sessions", { data: { mode: "assistant" } });
@@ -139,15 +134,6 @@ test("the layer of the message box keeps the size and the scroll of the text", a
   await sameBox();
   await box.fill("");
 });
-
-/** True when the middle of `target` shows `target` itself, or a part of it, and no other layer over it. */
-async function isOnTop(target: Locator): Promise<boolean> {
-  return target.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return hit !== null && element.contains(hit);
-  });
-}
 
 test("the menus of the message box show over its coloured text", async ({ page }) => {
   await logIn(page);

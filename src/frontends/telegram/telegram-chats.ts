@@ -103,7 +103,7 @@ export class TelegramChats {
       return;
     }
     // Only a Project chat needs the projects, for its label: a read of every project folder.
-    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects() : [];
+    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects.list() : [];
     // The words search the label too, so "/chats project" finds the Project chats.
     const words = search
       .toLowerCase()
@@ -207,7 +207,7 @@ export class TelegramChats {
     const asking = targetOf(this.options.state, event.sessionId, this.options.pairedChat());
     if (asking === null || !this.sessionExists(event.projectSessionId)) return;
     const project =
-      this.options.eva.projects().find((candidate) => candidate.id === event.projectId)?.title ?? event.projectId;
+      this.options.eva.projects.list().find((candidate) => candidate.id === event.projectId)?.title ?? event.projectId;
     const name = titleOf(`${project}: ${event.request}`);
     const opened = await this.openTopicFor(asking.chatId, event.projectSessionId, name);
     // Without a topic, the Project chat lives on the web only: its waiting events go nowhere.
@@ -433,7 +433,8 @@ export class TelegramChats {
     return this.options.eva.sessions.list().find((session) => session.id === sessionId)?.turns ?? [];
   }
 
-  private sessionExists(sessionId: string): boolean {
+  /** False for a chat that was deleted. */
+  sessionExists(sessionId: string): boolean {
     return this.options.eva.sessions.list().some((session) => session.id === sessionId);
   }
 }

@@ -28,8 +28,8 @@ import { findProject, noClones } from "./project-lookup.ts";
 import type { GithubRequest } from "./repository-facts.ts";
 import type { GithubWrite } from "./repository-fixes.ts";
 import { RepositorySetupWork, type RepositoryFixResult } from "./repository-setup-work.ts";
-import type { SetupReport } from "./repository-setup.ts";
 import type { RepositoryTypeName } from "./repository-types.ts";
+import type { SetupReport } from "./setup-report.ts";
 
 export interface NewChatInput {
   readonly source: SessionRecord["source"];

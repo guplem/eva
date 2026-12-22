@@ -9,14 +9,9 @@ import type { Project } from "./project-catalog.ts";
 import { findProject, noClones } from "./project-lookup.ts";
 import { ghApiRequest, readRepositoryFacts, type GithubRequest } from "./repository-facts.ts";
 import { ghApiWrite, runDirectFixes, type GithubWrite } from "./repository-fixes.ts";
-import {
-  chatRequest,
-  missesFacts,
-  unreadableReport,
-  type RepositoryFacts,
-  type SetupReport,
-} from "./repository-setup.ts";
+import { chatRequest, missesFacts, unreadableReport } from "./repository-setup.ts";
 import { repositoryTypeOf, type RepositoryTypeName } from "./repository-types.ts";
+import type { RepositoryFacts, SetupReport } from "./setup-report.ts";
 
 /** What a run of direct fixes did. */
 export interface RepositoryFixResult {

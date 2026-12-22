@@ -11,7 +11,8 @@ import { ThingSet } from "../../../../src/core/things/engine/thing-set.ts";
 import { ThingsUser } from "../../../../src/core/things/engine/user.ts";
 import { duration, ZonedDate } from "../../../../src/core/things/engine/zoned-date.ts";
 import { writeThingFields } from "../../../../src/core/things/thing-file.ts";
-import { fileNameOf, ThingsService } from "../../../../src/core/things/things-service.ts";
+import { ThingsService } from "../../../../src/core/things/things-service.ts";
+import { fileNameOf } from "../../../../src/core/things/thing-paths.ts";
 
 const zone = "Europe/Madrid";
 let vault: string;

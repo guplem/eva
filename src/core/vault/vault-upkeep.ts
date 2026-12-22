@@ -9,13 +9,10 @@ import type { Logger } from "../../shared/logger.ts";
 import type { AlertProblem } from "../alerts/alert-center.ts";
 import { vaultSyncProblem } from "../alerts/problem-rules.ts";
 import type { EvaConfig } from "../settings/home.ts";
-import type {
-  ConflictChoice,
-  ConflictResolution,
-  VaultConflictReport,
-  VaultSync,
-  VaultSyncState,
-} from "./vault-sync.ts";
+import type { VaultSync } from "./vault-sync.ts";
+import type { ConflictChoice } from "./vault-merge.ts";
+import type { ConflictResolution, VaultConflictReport } from "./vault-conflicts.ts";
+import type { VaultSyncState } from "./vault-sync-state.ts";
 import { emptyUndo, type UndoAnswer, type UndoPreview } from "./vault-snapshots.ts";
 
 export const noVaultState: VaultSyncState = {

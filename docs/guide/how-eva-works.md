@@ -236,23 +236,23 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 
 ## Where to look in the code
 
-| To understand                                               | Read                                                                    |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| How the parts join                                          | `src/main.ts`, `src/core/eva.ts`                                        |
-| The chats, and one turn of a chat                           | `src/core/sessions/session-manager.ts`, `turn-runner.ts`                |
-| The Project chats, their clones and the repository setup    | `src/core/projects/project-work.ts`, `clone-pool.ts`                    |
-| The modes                                                   | `src/core/modes/`                                                       |
-| What an engine must do                                      | `src/shared/engine-port.ts`, `src/shared/events.ts`                     |
-| The vault sync                                              | `src/core/vault/vault-sync.ts`, `vault-upkeep.ts`                       |
-| The hub and the satellites                                  | `src/core/instance/hub.ts`                                              |
-| The settings                                                | `src/core/settings/home.ts`                                             |
-| The local API and its guards                                | `src/frontends/api/local-api.ts`                                        |
-| The routes of the local API, one file for each module       | `src/frontends/api/routes/`                                             |
-| The updates                                                 | `src/core/updates/`                                                     |
-| The widgets                                                 | `src/core/widgets/`, [docs/widgets.md](../widgets.md)                   |
-| The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`              |
-| The Thing files, the Needs and the session                  | `src/core/things/`, [docs/things-files.md](../things-files.md)          |
-| Voice notes, read aloud on Eva's computer, and their models | `src/core/voice/`, `src/frontends/web/client/voice/read-aloud-local.ts` |
-| What the previous version learned                           | [docs/lessons-from-v1.md](../lessons-from-v1.md)                        |
+| To understand                                               | Read                                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| How the parts join                                          | `src/main.ts`, `src/core/eva.ts`                                                                                                      |
+| The chats, and one turn of a chat                           | `src/core/sessions/session-manager.ts`, with `turn-runner.ts` and its other parts beside it                                           |
+| The Project chats, their clones and the repository setup    | `src/core/projects/project-work.ts`, with `clone-pool.ts` and its other parts beside it                                               |
+| The modes                                                   | `src/core/modes/`                                                                                                                     |
+| What an engine must do                                      | `src/shared/engine-port.ts`, `src/shared/events.ts`                                                                                   |
+| The vault sync                                              | `src/core/vault/vault-sync.ts`, its parts beside it, `vault-upkeep.ts`                                                                |
+| The hub and the satellites                                  | `src/core/instance/hub.ts`                                                                                                            |
+| The settings                                                | `src/core/settings/home.ts`                                                                                                           |
+| The local API and its guards                                | `src/frontends/api/local-api.ts`                                                                                                      |
+| The routes of the local API, one file for each module       | `src/frontends/api/routes/`                                                                                                           |
+| The updates                                                 | `src/core/updates/`                                                                                                                   |
+| The widgets                                                 | `src/core/widgets/widgets.ts`, with the reviews, the updates and the tokens beside it, [docs/widgets.md](../widgets.md)               |
+| The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`                                                                            |
+| The Thing files, the Needs and the session                  | `src/core/things/things-service.ts`, with the reads, the writes and the session beside it, [docs/things-files.md](../things-files.md) |
+| Voice notes, read aloud on Eva's computer, and their models | `src/core/voice/`, `src/frontends/web/client/voice/read-aloud-local.ts`                                                               |
+| What the previous version learned                           | [docs/lessons-from-v1.md](../lessons-from-v1.md)                                                                                      |
 
 Many folders have their own `AGENTS.md` with the rules of that part. Code comments cite a lesson as "lesson N", and an issue as "#N".

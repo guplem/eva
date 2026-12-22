@@ -32,7 +32,7 @@ import { projectTitleOf } from "../projects/project-catalog.ts";
 import { fileVersion, matchFileStyle } from "../projects/project-file.ts";
 import { encryptActionEnd, fixedSecretPatterns, isNeverEncrypted, SecretMatcher } from "../vault/secret-files.ts";
 import { encryptedState } from "../vault/vault-crypto.ts";
-import { isCloneFolderFile, maxCommittedFileBytes, maxScannedFileBytes } from "../vault/vault-sync.ts";
+import { isCloneFolderFile, maxCommittedFileBytes, maxScannedFileBytes } from "../vault/vault-commit-rules.ts";
 import { isScratchPath } from "./scratch-folders.ts";
 import { isEncryptedOnDisk, isPlainSecretName, secretMatcherOf, type SecretPaths } from "./secret-paths.ts";
 

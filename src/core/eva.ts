@@ -88,7 +88,8 @@ import { ComposerMenu } from "./composer-menu/composer-menu.ts";
 import { SessionStore } from "./sessions/session-store.ts";
 import { StepDetailsStore } from "./sessions/step-details-store.ts";
 import { UnsentTextStore } from "./sessions/unsent-texts.ts";
-import { VaultSync, type VaultSyncState } from "./vault/vault-sync.ts";
+import { VaultSync } from "./vault/vault-sync.ts";
+import type { VaultSyncState } from "./vault/vault-sync-state.ts";
 import { VaultUpkeep } from "./vault/vault-upkeep.ts";
 import { VaultUpgrade, type UpgradeAction } from "./vault/vault-upgrade.ts";
 import {

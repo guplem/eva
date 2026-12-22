@@ -11,14 +11,8 @@ import type { SessionRecord } from "../sessions/session-store.ts";
 import { ClonePool } from "./clone-pool.ts";
 import { CloneUpdates, type CloneFetch } from "./clone-updates.ts";
 import { CloneUse } from "./clone-use.ts";
-import {
-  describeRepository,
-  listClones,
-  type Clone,
-  type CloneDetails,
-  type CloneOriginStore,
-  type RepositoryBranch,
-} from "./clones.ts";
+import { listClones, type Clone, type CloneDetails, type CloneOriginStore } from "./clones.ts";
+import { openFolderChat } from "./folder-chat.ts";
 import type { NewProjectSetup } from "./new-project.ts";
 import { ProjectBranches, type BranchResult, type ForkFiles, type RetryChoice } from "./project-branches.ts";
 import { findProject, noClones, type Project } from "./project-catalog.ts";
@@ -29,6 +23,7 @@ import type { GithubWrite } from "./repository-fixes.ts";
 import { RepositorySetupWork, type RepositoryFixResult } from "./repository-setup-work.ts";
 import type { RepositoryTypeName } from "./repository-types.ts";
 import type { SetupReport } from "./setup-report.ts";
+import { GiveWorkToProject, type ProjectWorkInput } from "./use-cases/give-work-to-project.ts";
 
 export interface NewChatInput {
   readonly source: SessionRecord["source"];
@@ -45,13 +40,6 @@ export interface NewChatInput {
 export interface NewProjectChatInput extends NewChatInput {
   readonly projectId: string;
   readonly cloneName?: string;
-}
-
-export interface ProjectWorkInput {
-  readonly projectId: string;
-  readonly request: string;
-  /** The Assistant chat that receives the result, or null. */
-  readonly reportToSessionId: string | null;
 }
 
 export interface ProjectWorkOptions {
@@ -82,9 +70,6 @@ export interface ProjectWorkOptions {
   readonly toolCacheRoot?: string;
 }
 
-/** The number of characters of a project answer that the report to the Assistant chat keeps. */
-const reportTextLimit = 3_000;
-
 /**
  * The projects of a running Eva: Project chats, the clone that each one gets, and project work that
  * reports to an Assistant chat. The parts hold the clones, the branches in a new clone, the setup report
@@ -98,6 +83,7 @@ export class ProjectWork {
   private readonly branches: ProjectBranches;
   private readonly repositories: RepositorySetupWork;
   private readonly files: ProjectFileEdits;
+  private readonly giveWork: GiveWorkToProject;
 
   constructor(options: ProjectWorkOptions) {
     this.options = options;
@@ -105,8 +91,9 @@ export class ProjectWork {
     this.pool = new ClonePool(options, this.use);
     this.updates = new CloneUpdates(options, this.use);
     this.branches = new ProjectBranches(options, this.pool);
+    this.giveWork = new GiveWorkToProject(options, this.pool, this.use);
     this.repositories = new RepositorySetupWork(options, (projectId, request) =>
-      this.start({ projectId, request, reportToSessionId: null }),
+      this.giveWork.run({ projectId, request, reportToSessionId: null }),
     );
     this.files = new ProjectFileEdits(options);
   }
@@ -116,7 +103,7 @@ export class ProjectWork {
     const project = findProject(this.options.projects, input.projectId);
     if (!worksInClones(project.frontMatter.type)) {
       if (input.cloneName !== undefined) throw noClones(project.frontMatter.type);
-      return this.folderChat(project, input);
+      return openFolderChat(this.options, project, input);
     }
     const inClone = (clone: Clone | undefined): SessionRecord => {
       if (clone === undefined)
@@ -158,114 +145,9 @@ export class ProjectWork {
     return this.pool.oneCloneChoiceAtATime(project, async () => inClone(await this.pool.freeOrNewClone(project)));
   }
 
-  /**
-   * A chat in the folder of a general project or a specialist (#703, #768). It has no clone: it
-   * saves its work in the vault. Only the vault reaches the person's other machines, so such a
-   * project elsewhere gets no chat.
-   */
-  private folderChat(project: Project, input: NewChatInput & { reportsTo?: string }): SessionRecord {
-    if (project.vaultFolder === null)
-      throw new EvaError(
-        "project_invalid",
-        `${project.title} is outside the vault, so Eva cannot sync it. Move it to the vault's Projects folder.`,
-      );
-    return this.options.sessions.createSession({
-      mode: "project",
-      engine: input.engine ?? this.options.defaultEngine,
-      ...(input.model === undefined ? {} : { model: input.model }),
-      ...(input.effort === undefined ? {} : { effort: input.effort }),
-      startFolder: project.path,
-      source: input.source,
-      projectId: project.id,
-      ...(input.reportsTo === undefined ? {} : { reportsTo: input.reportsTo }),
-    });
-  }
-
-  /**
-   * Gives work to a project: a Project chat in a free clone runs the request, and its
-   * result goes back to the Assistant chat that asked, as a new message.
-   */
-  async start(input: ProjectWorkInput): Promise<SessionRecord> {
-    const project = findProject(this.options.projects, input.projectId);
-    const sessions = this.options.sessions;
-    const reportsTo = input.reportToSessionId === null ? {} : { reportsTo: input.reportToSessionId };
-    // A general project and a specialist do the work in their own folder, with no clone (#703, #768).
-    const clone = !worksInClones(project.frontMatter.type)
-      ? null
-      : // The reservation happens inside the choice, so a second work cannot pick the same clone.
-        await this.pool.oneCloneChoiceAtATime(project, async () => {
-          const chosen = await this.pool.freeOrNewClone(project);
-          this.use.reserve(chosen);
-          return chosen;
-        });
-    const session =
-      clone === null
-        ? this.folderChat(project, { source: "cli", ...reportsTo })
-        : sessions.createSession({
-            mode: "project",
-            engine: this.options.defaultEngine,
-            startFolder: clone.path,
-            source: "cli",
-            projectId: project.id,
-            clone: clone.name,
-            ...reportsTo,
-          });
-    // Before the work starts, so a front end can show the Project chat with its first message.
-    if (input.reportToSessionId !== null)
-      sessions.announceProjectWork(input.reportToSessionId, {
-        projectId: project.id,
-        projectSessionId: session.id,
-        request: input.request,
-      });
-    this.options.inBackground("Project work", async () => {
-      try {
-        // At once, so the chat is busy and cannot go. A specialist's turn itself waits for the asking turn.
-        await sessions.send(session.id, input.request);
-      } finally {
-        if (clone !== null) this.use.release(clone);
-      }
-      if (input.reportToSessionId === null) return;
-      // The person may delete either chat while the work runs: the Project chat then keeps the result.
-      const exists = (id: string): boolean => sessions.list().some((candidate) => candidate.id === id);
-      // A delete of the asking branch moves the report to the fork that took its place (issue 647).
-      const reportTo = (exists(session.id) ? sessions.get(session.id).reportsTo : null) ?? input.reportToSessionId;
-      const last = exists(session.id) ? sessions.get(session.id).turns.at(-1) : undefined;
-      const failed = last?.failure !== null;
-      const result = failed ? `It failed: ${last?.failure ?? "no answer"}` : last.answerText;
-      const details = await Promise.all(
-        listClones(project.path)
-          .find((candidate) => candidate.path === clone?.path)
-          ?.repositories.map((repository) =>
-            describeRepository(repository, this.options.runner, this.options.gitEnvironment),
-          ) ?? [],
-      );
-      if (!exists(reportTo)) {
-        this.options.logger?.log("info", "The project work ended, but its asking chat is gone.", {
-          projectChat: session.id,
-        });
-        return;
-      }
-      const place =
-        clone === null ? "project folder" : [`clone ${clone.name}`, ...details.map(repositoryPlace)].join("; ");
-      const report = {
-        projectId: project.id,
-        projectTitle: project.title,
-        projectSessionId: session.id,
-        request: input.request,
-        clone: clone?.name ?? null,
-        repositories: details.map(({ name, branch, pullRequest }) => ({ name, branch, pullRequest })),
-        failed,
-        result: result.slice(-reportTextLimit),
-        resultCut: result.length > reportTextLimit,
-      };
-      await sessions.send(
-        reportTo,
-        `[Project work finished: ${project.id}, ${place}, chat ${session.id}]\n\n${capReportText(result)}`,
-        "eva",
-        { projectReport: report },
-      );
-    });
-    return session;
+  /** Gives work to a project. Its result goes back to the Assistant chat that asked. */
+  start(input: ProjectWorkInput): Promise<SessionRecord> {
+    return this.giveWork.run(input);
   }
 
   /** The git state of each repository of a Project chat's clone folder, for a chat summary, or null when git fails. */
@@ -362,19 +244,4 @@ export class ProjectWork {
   saveProjectFile(projectId: string, version: string, edited: string): ProjectFile {
     return this.files.saveProjectFile(projectId, version, edited);
   }
-}
-
-/** Keeps the end of a long project answer: the end usually holds the result, and a phone chat stays short. */
-function capReportText(text: string): string {
-  if (text.length <= reportTextLimit) return text;
-  return `(The answer is longer. The full answer is in the project chat.)\n\n…${text.slice(-reportTextLimit)}`;
-}
-
-/** Such as `example-web on branch fix-login with pull request #42`, for the report of project work. */
-function repositoryPlace(repository: RepositoryBranch): string {
-  return [
-    repository.name,
-    ...(repository.branch === null ? [] : [`on branch ${repository.branch}`]),
-    ...(repository.pullRequest === null ? [] : [`with pull request #${String(repository.pullRequest)}`]),
-  ].join(" ");
 }

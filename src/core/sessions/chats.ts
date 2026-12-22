@@ -2,7 +2,8 @@ import { chatKind } from "../../shared/chat-kind.ts";
 import type { EngineName, SessionMode } from "../../shared/engine-port.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { checkMentions, withBaseNames } from "../projects/clone-files.ts";
-import type { BranchResult, ForkFiles, NewChatInput, ProjectWork, RetryChoice } from "../projects/project-work.ts";
+import type { BranchResult, ForkFiles, RetryChoice } from "../projects/project-branches.ts";
+import type { NewChatInput, ProjectWork } from "../projects/project-work.ts";
 import type { LiveSettings } from "../settings/live-settings.ts";
 import type { UndoPreview } from "../vault/vault-snapshots.ts";
 import type { VaultUpkeep } from "../vault/vault-upkeep.ts";
@@ -10,7 +11,8 @@ import { requireVault } from "../vault/vault-presence.ts";
 import type { ChatNamer } from "./chat-namer.ts";
 import type { ChatSummarizer } from "./chat-summary.ts";
 import { answersToUndo } from "./retry-undo.ts";
-import type { ChatDefaults, SessionManager } from "./session-manager.ts";
+import type { ChatDefaults } from "./session-creation.ts";
+import type { SessionManager } from "./session-manager.ts";
 import type { SessionRecord } from "./session-store.ts";
 
 export interface ChatsOptions {

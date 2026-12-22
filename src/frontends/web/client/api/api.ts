@@ -48,20 +48,17 @@ import type { ThingsChangedEvent } from "../../../../core/things/things-changed.
 import type { ThingsOwner } from "../../../../core/things/thing-scan.ts";
 import type { ThingPlace } from "../things/thing-place.ts";
 import type { LifeKind } from "../../../../shared/life-kinds.ts";
-import type {
-  BranchResult,
-  CloneFetch,
-  ForkFiles,
-  RepositoryFixResult,
-  RetryChoice,
-} from "../../../../core/projects/project-work.ts";
+import type { CloneFetch } from "../../../../core/projects/clone-updates.ts";
+import type { BranchResult, ForkFiles, RetryChoice } from "../../../../core/projects/project-branches.ts";
+import type { RepositoryFixResult } from "../../../../core/projects/repository-setup-work.ts";
 import type { ProjectDetails, ProjectFile } from "../../../../core/projects/project-file.ts";
 import type { NewProjectInput, NewProjectResult } from "../../../../core/projects/new-project.ts";
 import type { AssistantRulesFile, AssistantRulesView, RestoredRules } from "../../../../core/modes/assistant-rules.ts";
 import type { TemplatePart } from "../../../../core/vault/template-alignment.ts";
 import type { ComposerMenuItems, SavedPrompt, TextAction } from "../../../../core/composer-menu/composer-menu.ts";
 import type { SetupItem, SetupReport, SetupSection } from "../../../../core/projects/setup-report.ts";
-import type { PendingApproval, TaskSnapshot, TurnSnapshot } from "../../../../core/sessions/session-manager.ts";
+import type { TaskSnapshot, TurnSnapshot } from "../../../../core/sessions/running-turns.ts";
+import type { PendingApproval } from "../../../../core/sessions/session-approvals.ts";
 import type { SessionRecord } from "../../../../core/sessions/session-store.ts";
 import type { UnsentTextAnswer, UnsentTextEvent, UnsentTexts } from "../../../../core/sessions/unsent-texts.ts";
 import type { ListedSession, OpenedSession } from "../../../api/session-list.ts";

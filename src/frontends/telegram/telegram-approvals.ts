@@ -7,7 +7,7 @@ import type { Eva } from "../../core/eva.ts";
 import type { Explanations } from "../../core/sessions/explanations.ts";
 import { button } from "./telegram-buttons.ts";
 import type { DeviceLoginRequest } from "../../core/remote-access/device-logins.ts";
-import type { PendingApproval } from "../../core/sessions/session-manager.ts";
+import type { PendingApproval } from "../../core/sessions/session-approvals.ts";
 import type { SessionEvent } from "../../shared/events.ts";
 import { approvalExplains, type OutwardActionCategory } from "../../shared/outward-actions.ts";
 import { editCard, removeButtons } from "./telegram-cards.ts";

@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { cloneNotesFile, evaFileMarker, ProjectPreparer } from "../../../../src/core/modes/project-mode.ts";
 import { CloneOriginStore, TrustStore } from "../../../../src/core/projects/clones.ts";
-import type { PrepareAnswer } from "../../../../src/core/sessions/session-manager.ts";
+import type { PrepareAnswer } from "../../../../src/core/sessions/turn-preparer.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import { gitEnvironment, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";

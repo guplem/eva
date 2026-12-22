@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { Chats } from "../../../../src/core/sessions/chats.ts";
-import type { PendingApproval, SessionManager } from "../../../../src/core/sessions/session-manager.ts";
+import type { PendingApproval } from "../../../../src/core/sessions/session-approvals.ts";
+import type { SessionManager } from "../../../../src/core/sessions/session-manager.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
 import { defaultConfig } from "../../../../src/core/settings/home.ts";
 import { emptyUndo } from "../../../../src/core/vault/vault-snapshots.ts";

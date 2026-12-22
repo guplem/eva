@@ -9,7 +9,7 @@
 import { dirname } from "node:path";
 import type { WallRoots } from "../../shared/engine-port.ts";
 import { EvaError } from "../../shared/errors.ts";
-import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/session-manager.ts";
+import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/turn-preparer.ts";
 import type { SessionRecord } from "../sessions/session-store.ts";
 import { clearFolderMentions, removeFolderMentions, withFolderMentions } from "../projects/clone-files.ts";
 import { withGitCeiling } from "./project-mode.ts";

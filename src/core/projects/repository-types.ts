@@ -15,14 +15,8 @@ import {
 } from "../widgets/widget-setup.ts";
 import { repositoryCatalog, type RepositoryTypeInfo, type RepositoryTypeName } from "./repository-catalog.ts";
 import type { GithubWrite } from "./repository-fixes.ts";
-import {
-  basicSections,
-  setupReport,
-  unreadableReport,
-  vibeCodedSections,
-  type RepositoryFacts,
-  type SetupReport,
-} from "./repository-setup.ts";
+import { basicSections, setupReport, unreadableReport, vibeCodedSections } from "./repository-setup.ts";
+import type { RepositoryFacts, SetupReport } from "./setup-report.ts";
 
 export type { RepositoryTypeName } from "./repository-catalog.ts";
 

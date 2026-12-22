@@ -3,126 +3,25 @@
  * the basic security items, or the full vibe-coded standard, compared with Eva's own repository,
  * the reference. This part is pure: it judges facts that `repository-facts.ts` reads from GitHub.
  */
+import { covers, isStackNeutral } from "./allow-rules.ts";
 import { checksOf, type CheckKind } from "./repository-checks.ts";
+import { securityItems } from "./repository-security.ts";
+import {
+  adminCommand,
+  filesUnknown,
+  green,
+  grey,
+  notRead,
+  pullRequestStep,
+  unknownReason,
+  type DirectFix,
+  type RepositoryFacts,
+  type SetupItem,
+  type SetupReport,
+  type SetupSection,
+} from "./setup-report.ts";
 
-/** Green: done. Yellow: partly done. Red: missing. Grey: Eva cannot read it, or it does not apply. */
-export type SetupLight = "green" | "yellow" | "red" | "grey";
-
-export interface SetupItem {
-  readonly label: string;
-  readonly light: SetupLight;
-  readonly detail: string;
-  /** A request for a coding agent that runs on the repository, or steps for the person. Null when green. */
-  readonly fixRequest: string | null;
-  /** What Eva runs herself to fix the item, with no chat. None when only a chat or the person can fix it. */
-  readonly directFix?: DirectFix;
-}
-
-/**
- * A fix that Eva runs through the GitHub API (`repository-fixes.ts`). `api`: one call. `labels`:
- * copy labels from a repository and delete others. `files`: make files exact copies of those of a
- * repository, in one commit on the branch.
- */
-export type DirectFix =
-  | {
-      readonly kind: "api";
-      readonly method: "POST" | "PUT" | "PATCH";
-      readonly path: string;
-      readonly body: Readonly<Record<string, unknown>> | null;
-      /** True runs it after the commit of the file fixes, such as a ruleset that would refuse that commit. */
-      readonly last?: boolean;
-    }
-  | {
-      readonly kind: "labels";
-      readonly source: string;
-      readonly add: readonly string[];
-      readonly remove: readonly string[];
-    }
-  | {
-      readonly kind: "files";
-      readonly source: string;
-      readonly branch: string;
-      /** Each path and the blob SHA of its content in the source. */
-      readonly files: Readonly<Record<string, string>>;
-      readonly remove: readonly string[];
-    };
-
-export interface SetupSection {
-  readonly title: string;
-  readonly items: readonly SetupItem[];
-  /** The share of green items, in percent, without the grey ones. Null: no score, or nothing to count. */
-  readonly score: number | null;
-}
-
-export interface SetupReport {
-  readonly repositoryUrl: string;
-  readonly slug: string | null;
-  /** The name of the repository's type in `repository-types.ts`, or null: no known type, so no report. */
-  readonly type: string | null;
-  readonly sections: readonly SetupSection[];
-  /** Every fix request that needs a coding agent, as one request. Null: nothing for a chat to fix. */
-  readonly allFixes: string | null;
-  /** Why there is no report, such as a URL that is not on GitHub. */
-  readonly problem: string | null;
-  /** For a repository with no type: the type that its files show, such as "widget". */
-  readonly proposedType?: string;
-}
-
-export interface WorkflowFacts {
-  readonly path: string;
-  readonly runsOnPullRequest: boolean;
-  readonly usesCodeql: boolean;
-  /** The `run` text or the `uses` action of each step, in each job. */
-  readonly commands: readonly string[];
-  /** The check name of each job: its `name`, or its key. */
-  readonly jobs: readonly string[];
-}
-
-/** The commands that the git hooks run before a commit and before a push. */
-export interface HookFacts {
-  readonly commit: readonly string[];
-  readonly push: readonly string[];
-}
-
-/** What Eva read from GitHub about one repository. Null: Eva could not read that fact. */
-export interface RepositoryFacts {
-  readonly slug: string;
-  readonly defaultBranch: string;
-  readonly isPrivate: boolean;
-  readonly isArchived: boolean;
-  readonly isAdmin: boolean;
-  readonly allowAutoMerge: boolean | null;
-  readonly allowUpdateBranch: boolean | null;
-  readonly deleteBranchOnMerge: boolean | null;
-  /** Each file path of the default branch, and its blob SHA. */
-  readonly files: Readonly<Record<string, string>> | null;
-  readonly workflows: readonly WorkflowFacts[] | null;
-  /** The `scripts` of the root `package.json`, which CI and hooks often call. Empty when it has none. */
-  readonly scripts: Readonly<Record<string, string>> | null;
-  readonly hooks: HookFacts | null;
-  readonly labels: readonly string[] | null;
-  /** The `permissions.allow` rules of `.claude/settings.json`, or "none" when it has none. */
-  readonly allowRules: readonly string[] | "none" | null;
-  readonly requiredChecks: boolean | null;
-  readonly privateVulnerabilityReporting: boolean | null;
-  readonly dependabotAlerts: boolean | null;
-  /** Whether GitHub finds a security policy, such as a `SECURITY.md`. */
-  readonly securityPolicy: boolean | null;
-  readonly dependabotSecurityUpdates: boolean | null;
-  readonly secretScanning: boolean | null;
-  readonly pushProtection: boolean | null;
-  readonly codeScanningDefaultSetup: boolean | null;
-  readonly readOnlyWorkflowToken: boolean | null;
-  /** Whether GitHub finds code in a language, so code scanning has something to scan. */
-  readonly hasCode: boolean | null;
-  /** How GitHub Pages builds: from a workflow, from a branch, or off. */
-  readonly pages: "workflow" | "branch" | "off" | null;
-  /**
-   * The text of `eva-widget.json` and of each schema that it names and the tree lists, by path.
-   * Empty for a repository with no manifest.
-   */
-  readonly widgetFiles: Readonly<Record<string, string>> | null;
-}
+export type { RepositoryFacts, SetupItem, SetupReport, SetupSection } from "./setup-report.ts";
 
 const harnessOnlyRuleFiles = [
   ".cursorrules",
@@ -135,18 +34,7 @@ const harnessOnlyRuleFolders = [".cursor/rules/"];
 const claudeOnlyFolders = [".claude/skills/", ".claude/commands/", ".claude/agents/"];
 const hookFilePattern = /^(?:\.?lefthook\.(?:ya?ml|json|jsonc|toml)|\.pre-commit-config\.yaml)$/;
 
-/**
- * Shell programs whose rules fit any project. The reference's other shell rules, such as
- * `bun run *`, belong to its own stack, so other repositories do not need them.
- */
-const stackNeutralPrograms = new Set(["ls", "cat", "head", "tail", "wc", "grep", "git", "gh"]);
-
-const needsAdmin = "Eva needs admin rights on this repository to read this.";
-export const notRead = "Eva could not read this from GitHub.";
-export const filesUnknown = "Eva could not read the files from GitHub.";
 const packageUnknown = "Eva could not read package.json from GitHub.";
-/** The last step of each fix request. "Fix all" asks for one pull request instead. */
-const pullRequestStep = " Then open a pull request.";
 
 export function setupReport(type: string, target: RepositoryFacts, sections: readonly SetupSection[]): SetupReport {
   return {
@@ -249,17 +137,6 @@ class Context {
   referenceLink(kind: "tree" | "blob", path: string): string {
     return `https://github.com/${this.reference.slug}/${kind}/${this.reference.defaultBranch}/${path}`;
   }
-}
-
-/** Why a fact that needs admin rights or a public repository is unknown. */
-function unknownReason(target: RepositoryFacts, publicOnly: boolean): string {
-  if (publicOnly && target.isPrivate) return "GitHub does not offer this free on a private repository.";
-  return target.isAdmin ? notRead : needsAdmin;
-}
-
-/** A command that needs admin rights, as a fix request. */
-function adminCommand(target: RepositoryFacts, command: string, what: string): string {
-  return `In ${target.slug}, ${what}. Run \`${command}\`. It needs admin rights on the repository.`;
 }
 
 function developmentItems(context: Context): SetupItem[] {
@@ -633,167 +510,6 @@ function permissionItem(context: Context): SetupItem {
   };
 }
 
-function securityItems(target: RepositoryFacts): SetupItem[] {
-  const slug = target.slug;
-  const settingsPage = `https://github.com/${slug}/settings/security_analysis`;
-  // The bracket form of -f works in every shell, unlike a piped JSON body.
-  const securityPatch = (field: string): string =>
-    `gh api -X PATCH repos/${slug} -f "security_and_analysis[${field}][status]=enabled"`;
-  const securityCall = (field: string): DirectFix =>
-    call("PATCH", `repos/${slug}`, { security_and_analysis: { [field]: { status: "enabled" } } });
-  const codeScanning =
-    target.codeScanningDefaultSetup === true || (target.workflows ?? []).some((workflow) => workflow.usesCodeql)
-      ? true
-      : target.codeScanningDefaultSetup;
-  return [
-    featureItem(
-      target,
-      "Private vulnerability reporting",
-      target.isPrivate ? null : target.privateVulnerabilityReporting,
-      true,
-      adminCommand(
-        target,
-        `gh api -X PUT repos/${slug}/private-vulnerability-reporting`,
-        "let people report a vulnerability in private",
-      ),
-      call("PUT", `repos/${slug}/private-vulnerability-reporting`),
-    ),
-    {
-      ...featureItem(
-        target,
-        "Security policy",
-        target.securityPolicy,
-        false,
-        `In ${slug}, add a \`SECURITY.md\` that tells people to report a vulnerability in private, not in a public issue: ${
-          target.isPrivate
-            ? "they contact the maintainers in private"
-            : `at https://github.com/${slug}/security/advisories/new`
-        }.${pullRequestStep}`,
-      ),
-      ...(target.securityPolicy === null
-        ? {}
-        : { detail: target.securityPolicy ? "Has a SECURITY.md." : "No SECURITY.md." }),
-    },
-    featureItem(
-      target,
-      "Dependabot alerts",
-      target.dependabotAlerts,
-      false,
-      adminCommand(target, `gh api -X PUT repos/${slug}/vulnerability-alerts`, "turn on Dependabot alerts"),
-      call("PUT", `repos/${slug}/vulnerability-alerts`),
-    ),
-    featureItem(
-      target,
-      "Dependabot security updates",
-      target.dependabotSecurityUpdates,
-      false,
-      adminCommand(
-        target,
-        `gh api -X PUT repos/${slug}/automated-security-fixes`,
-        "let Dependabot open pull requests that fix vulnerable dependencies",
-      ),
-      call("PUT", `repos/${slug}/automated-security-fixes`),
-    ),
-    {
-      label: "Malware alerts",
-      light: "grey",
-      detail: "GitHub has no API for this. Check it on the settings page.",
-      fixRequest: `Open ${settingsPage} and turn on Dependabot malware alerts.`,
-    },
-    featureItem(
-      target,
-      "Secret scanning",
-      target.secretScanning,
-      true,
-      adminCommand(target, securityPatch("secret_scanning"), "turn on secret scanning"),
-      securityCall("secret_scanning"),
-    ),
-    featureItem(
-      target,
-      "Push protection",
-      target.pushProtection,
-      true,
-      adminCommand(target, securityPatch("secret_scanning_push_protection"), "block pushes that contain a secret"),
-      securityCall("secret_scanning_push_protection"),
-    ),
-    codeScanning !== true && target.hasCode === false && !target.isPrivate
-      ? grey("Code scanning", "No code to scan yet. Turn it on once the repository has code.")
-      : featureItem(
-          target,
-          "Code scanning",
-          codeScanning,
-          true,
-          adminCommand(
-            target,
-            `gh api -X PATCH repos/${slug}/code-scanning/default-setup -f state=configured`,
-            "turn on CodeQL code scanning",
-          ),
-          call("PATCH", `repos/${slug}/code-scanning/default-setup`, { state: "configured" }),
-        ),
-    featureItem(
-      target,
-      "Read-only workflow token",
-      target.readOnlyWorkflowToken,
-      false,
-      adminCommand(
-        target,
-        `gh api -X PUT repos/${slug}/actions/permissions/workflow -f default_workflow_permissions=read`,
-        "give workflows a read-only token by default",
-      ),
-      call("PUT", `repos/${slug}/actions/permissions/workflow`, { default_workflow_permissions: "read" }),
-    ),
-  ];
-}
-
-/** One call of the GitHub API, as a direct fix. */
-function call(method: "PUT" | "PATCH", path: string, body: Readonly<Record<string, unknown>> | null = null): DirectFix {
-  return { kind: "api", method, path, body };
-}
-
-function featureItem(
-  target: RepositoryFacts,
-  label: string,
-  isOn: boolean | null,
-  publicOnly: boolean,
-  fixRequest: string,
-  directFix?: DirectFix,
-): SetupItem {
-  if (isOn === true) return green(label, "On.");
-  if (isOn === null || (publicOnly && target.isPrivate)) return grey(label, unknownReason(target, publicOnly));
-  return { label, light: "red", detail: "Off.", fixRequest, ...(directFix === undefined ? {} : { directFix }) };
-}
-
-/** `Read` or `Bash(git log*)` fits any project; `Bash(bun run *)` fits the reference's stack only. */
-function isStackNeutral(rule: string): boolean {
-  const command = shellCommand(rule);
-  if (command === null) return true;
-  return stackNeutralPrograms.has(command.split(/[\s:*]/)[0] ?? "");
-}
-
-/** True when the rule `candidate` allows at least what `rule` allows. */
-function covers(candidate: string, rule: string): boolean {
-  if (candidate === rule) return true;
-  const tool = (text: string): string => text.split("(")[0] ?? text;
-  // A bare tool name, such as `Bash` or `Read`, allows every use of that tool.
-  if (!candidate.includes("(")) return candidate === tool(rule);
-  const wanted = shellCommand(rule);
-  const given = shellCommand(candidate);
-  if (wanted === null || given === null || !wildcardEnd.test(given)) return false;
-  return withoutWildcard(wanted).startsWith(withoutWildcard(given));
-}
-
-/** The end of a shell rule that allows any arguments: `git log*`, `git log *` and `git log:*`. */
-const wildcardEnd = /(?::\*|\s*\*)$/;
-
-function withoutWildcard(command: string): string {
-  return command.replace(wildcardEnd, "").trimEnd();
-}
-
-function shellCommand(rule: string): string | null {
-  const match = /^Bash\((.*)\)$/.exec(rule);
-  return match?.[1] ?? null;
-}
-
 function skillName(path: string): string | null {
   const match = /^\.agents\/skills\/([^/]+)\//.exec(path);
   return match?.[1] ?? null;
@@ -815,14 +531,6 @@ function scoreOf(items: readonly SetupItem[]): number | null {
   const counted = items.filter((entry) => entry.light !== "grey");
   if (counted.length === 0) return null;
   return Math.round((counted.filter((entry) => entry.light === "green").length / counted.length) * 100);
-}
-
-export function green(label: string, detail: string): SetupItem {
-  return { label, light: "green", detail, fixRequest: null };
-}
-
-export function grey(label: string, detail: string): SetupItem {
-  return { label, light: "grey", detail, fixRequest: null };
 }
 
 /** True when Eva could not read the files or the labels, so their items show grey with no fix. */

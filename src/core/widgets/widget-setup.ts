@@ -17,7 +17,7 @@ import {
   type RepositoryFacts,
   type SetupItem,
   type SetupSection,
-} from "../projects/repository-setup.ts";
+} from "../projects/setup-report.ts";
 import { checkWidget, manifestPath } from "./widget-contract.ts";
 import { widgetTemplate } from "./widget-template.ts";
 

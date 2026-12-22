@@ -2362,7 +2362,7 @@ describe("approvals and commands", () => {
       telegram.callsTo("sendMessage").some((call) => JSON.stringify(call.params).includes("u:next:go")),
     );
     // /update only looks; the button installs.
-    expect(eva.updateStatus()?.phase).toBe("idle");
+    expect(eva.updates.status()?.phase).toBe("idle");
     telegram.pressButton(owner, "u:next:go");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("installs when")));
     expect(restarts).toEqual([]);
@@ -2370,7 +2370,7 @@ describe("approvals and commands", () => {
     await turn;
     await eva.backgroundTick();
     expect(restarts).toEqual(["restart"]);
-    expect(eva.updateStatus()?.phase).toBe("restarting");
+    expect(eva.updates.status()?.phase).toBe("restarting");
   });
 
   test("a slow /sync runs apart from the poll loop, so other commands still answer", async () => {

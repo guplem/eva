@@ -19,7 +19,6 @@ import {
 } from "../shared/environment.ts";
 import { EvaError, isEvaError } from "../shared/errors.ts";
 import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
-import { readJsonTolerant, writeFileAtomic } from "../shared/files.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import { backgroundRunner, type InBackground } from "../shared/background.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
@@ -45,13 +44,10 @@ import {
   engineLoginProblem,
   engineMissingProblem,
   engineRestartProblem,
-  engineUpdateProblem,
-  heldBackNews,
   machineAheadMessage,
   migrationFailedMessage,
   evaWorkProblem,
   uncleanExitMessage,
-  updateProblem,
   relayedProblem,
   vaultAheadProblem,
   newSecretDefaultsNews,
@@ -263,6 +259,8 @@ import { readToolVersions, type ToolPlaces, type ToolVersion } from "./tool-vers
 import {
   claudeUpdateChannel,
   defaultLatestVersionSources,
+  latestToolFailureKeepMs,
+  latestToolKeepMs,
   readLatestVersion,
   type LatestVersionSources,
 } from "./tool-latest.ts";
@@ -280,11 +278,9 @@ import {
   type VoiceProgramPlaces,
   type VoicePart,
 } from "./engine-install/voice-install.ts";
-import { EngineUpdater, type EngineUpdateStatus } from "./updates/engine-update.ts";
-import { changelogEntries, type ChangelogEntry } from "./updates/release-policy.ts";
-import { publishedReleaseNotes } from "./updates/self-update.ts";
-import { isNewerVersion } from "./updates/version-order.ts";
-import { Updater, type UpdateChannel, type UpdateStatus } from "./updates/updater.ts";
+import type { UpdateChannel, UpdateStatus } from "./updates/updater.ts";
+import { Updates } from "./updates/updates.ts";
+import { EngineUpdates } from "./updates/engine-updates.ts";
 import { Housekeeping } from "./instance/housekeeping.ts";
 import { PhoneAccess } from "./remote-access/phone-access.ts";
 import { baseWidgets, type BaseWidget } from "./widgets/base-widgets.ts";
@@ -597,14 +593,9 @@ const thingCalendarOffMessage =
   'A Thing with less than a day between its start and its finish gets a Google Calendar event with an alert, but Eva cannot write to your calendar. Turn on Calendar with "Read and change" in Settings > Connections > Google. Until then, Eva sends her own alert at the start of each such Thing.';
 /** The front end that asked for a restart answers first, then Eva stops. */
 const restartDelayMs = 500;
-const latestToolKeepMs = 60 * 60_000;
-/** A failure, such as GitHub's rate limit, waits too, so each page open does not use up the limit. */
-const latestToolFailureKeepMs = 10 * 60_000;
 /** How long the answer to "can a chat run uv" stays. */
 const uvAnswerKeepMs = 60_000;
 export const maxLogEntries = 100;
-/** About a month of releases. A phone scrolls a longer list for nothing. */
-const changelogLength = 30;
 
 export class Eva {
   readonly sessions: SessionManager;
@@ -658,8 +649,10 @@ export class Eva {
   private uvAnswer: { readonly at: number; readonly runs: Promise<boolean> } | null;
   /** The lookup of each latest tool version, and when it started. A running lookup is shared. */
   private readonly latestToolCache: Map<string, { readonly lookup: Promise<string | null>; readonly at: number }>;
-  /** The changelog, kept as the latest tool versions are, so each dialog open does not use up GitHub's limit. */
-  private changelogCache: { readonly lookup: Promise<ChangelogEntry[] | EvaError>; readonly at: number } | null;
+  /** Eva's own updates. */
+  readonly updates: Updates;
+  /** The update of Claude Code. */
+  readonly engineUpdates: EngineUpdates;
   /** Phone access through Tailscale. */
   readonly phoneAccess: PhoneAccess;
   private readonly shellWalls: ShellWalls;
@@ -707,9 +700,6 @@ export class Eva {
   private thingsNoticePending = false;
   /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
   private lastThingStartCheck: Date;
-  private readonly updater: Updater | null;
-  /** Null when no claude program was found. */
-  private readonly engineUpdater: EngineUpdater | null;
   private readonly machine: string;
   private lastRole: MachineRole;
   private readonly roleListeners = new Set<(role: MachineRole) => void>();
@@ -911,7 +901,6 @@ export class Eva {
     this.installedPrograms = new Map();
     this.uvAnswer = null;
     this.latestToolCache = new Map();
-    this.changelogCache = null;
     this.githubLogin = new GitHubBrowserLogin({
       login: options.githubBrowserLogin === undefined ? defaultGitHubLogin(options.now) : options.githubBrowserLogin,
       sleep: (ms) => Bun.sleep(ms),
@@ -1309,6 +1298,33 @@ export class Eva {
           .map((session) => session.startFolder),
       inBackground: this.inBackground,
     });
+    this.updates = new Updates({
+      channel: options.updateChannel ?? null,
+      live: this.settings,
+      requiredVersion: () => this.vaultNeeds(),
+      // A waiting engine update runs first: the restart would lose it, as it lives in memory.
+      // A restart during a tool install leaves the tool half installed (#565).
+      isIdle: () => !this.workRuns() && !this.toolInstallRuns && this.engineUpdates.phase !== "waiting_for_idle",
+      restart: options.restartForUpdate ?? ((): void => undefined),
+      now: options.now,
+      alerts: this.alerts,
+      stateFile: options.paths.updatesState,
+      ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.engineUpdates = new EngineUpdates({
+      executable: options.claudeExecutable ?? null,
+      runner: options.runner,
+      environment: engineToolEnvironment(this.facts),
+      // A restart would cut `claude update` off, so it waits for Eva's own download. Once the
+      // new version is in place, her restart waits for this update instead.
+      isIdle: () => !this.workRuns() && !this.updates.downloading(),
+      now: options.now,
+      alerts: this.alerts,
+      redact: (text) => redactor.redact(text),
+      inBackground: this.inBackground,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
 
     this.sessions.subscribe((event) => {
       if (event.kind === "turn_failed")
@@ -1436,37 +1452,6 @@ export class Eva {
 
     // A broken claim at start may hide another hub; a satellite never starts a second Telegram bot.
     this.lastRole = machineRole(options.config.vaultPath, this.machine, "satellite");
-    const channel = options.updateChannel ?? null;
-    this.updater =
-      channel === null
-        ? null
-        : new Updater({
-            channel,
-            frequency: () => this.settings.config.updates.frequency,
-            policy: () => this.settings.config.updates.install,
-            requiredVersion: () => this.vaultNeeds(),
-            // A waiting engine update runs first: the restart would lose it, as it lives in memory.
-            // A restart during a tool install leaves the tool half installed (#565).
-            isIdle: () =>
-              !this.workRuns() && !this.toolInstallRuns && this.engineUpdater?.status().phase !== "waiting_for_idle",
-            restart: options.restartForUpdate ?? ((): void => undefined),
-            now: options.now,
-            ...(options.logger === undefined ? {} : { logger: options.logger }),
-          });
-    const claudeExecutable = options.claudeExecutable ?? null;
-    this.engineUpdater =
-      claudeExecutable === null
-        ? null
-        : new EngineUpdater({
-            executable: claudeExecutable,
-            runner: options.runner,
-            environment: engineToolEnvironment(this.facts),
-            // A restart would cut `claude update` off, so it waits for Eva's own download. Once the
-            // new version is in place, her restart waits for this update instead.
-            isIdle: () => !this.workRuns() && !this.downloadsOwnUpdate(),
-            now: options.now,
-            ...(options.logger === undefined ? {} : { logger: options.logger }),
-          });
   }
 
   /** Starts the idle sweep, the background tick and the rounds of Eva's work. */
@@ -1513,10 +1498,9 @@ export class Eva {
       this.noticeDefaultEngine();
       // The engine update starts first, so Eva's own update sees it and waits. It runs apart:
       // its download can take minutes, and the next ticks must still fetch the vault.
-      const engineUpdater = this.engineUpdater;
-      if (engineUpdater !== null) this.runEngineUpdate(() => engineUpdater.tick());
-      await this.updater?.tick();
-      this.noticeUpdateState();
+      this.engineUpdates.tick();
+      await this.updates.tick();
+      this.updates.notice();
     } finally {
       this.backgroundTicking = false;
     }
@@ -1700,83 +1684,6 @@ export class Eva {
   /** A pick for one conflicted note; see `VaultUpkeep.resolve`. */
   resolveVaultConflict(path: string, choice: ConflictChoice): Promise<ConflictResolution> {
     return this.vault.resolve(path, choice);
-  }
-
-  updateStatus(): UpdateStatus | null {
-    return this.updater?.status() ?? null;
-  }
-
-  async checkForUpdate(): Promise<UpdateStatus | null> {
-    const status = (await this.updater?.check()) ?? null;
-    this.noticeUpdateState();
-    return status;
-  }
-
-  /**
-   * A check for the Versions page, as fresh as the latest tool versions. The automatic check
-   * can be a week old or off, but the page must show a new Eva as it shows a new tool.
-   */
-  async checkForUpdateIfStale(): Promise<UpdateStatus | null> {
-    const status = this.updateStatus();
-    if (status === null) return null;
-    const keepMs = status.failedStep === "check" ? latestToolFailureKeepMs : latestToolKeepMs;
-    const checkedAt = status.lastCheckAt === null ? null : Date.parse(status.lastCheckAt);
-    if (checkedAt !== null && this.options.now().getTime() - checkedAt < keepMs) return status;
-    return this.checkForUpdate();
-  }
-
-  /**
-   * Installs `version`, or the newest one that the policy allows, as soon as no chat runs a turn,
-   * then restarts. Throws for a version that is not a newer release.
-   */
-  async updateNow(version?: string): Promise<UpdateStatus | null> {
-    const status = (await this.updater?.updateNow(version)) ?? null;
-    this.noticeUpdateState();
-    return status;
-  }
-
-  /** The newest releases with what each one changed, also for a source checkout. */
-  async changelog(): Promise<ChangelogEntry[]> {
-    const now = this.options.now().getTime();
-    const kept = this.changelogCache;
-    if (kept !== null) {
-      const found = await kept.lookup;
-      if (now - kept.at < (found instanceof EvaError ? latestToolFailureKeepMs : latestToolKeepMs)) {
-        if (found instanceof EvaError) throw found;
-        return found;
-      }
-    }
-    const lookup = publishedReleaseNotes(
-      this.options.githubApiBaseUrl === undefined ? {} : { apiBaseUrl: this.options.githubApiBaseUrl },
-    ).then(
-      (releases) => changelogEntries(releases.slice(0, changelogLength), evaVersion),
-      (error: unknown) =>
-        error instanceof EvaError ? error : new EvaError("update_failed", "GitHub gave no list of releases."),
-    );
-    this.changelogCache = { lookup, at: now };
-    const found = await lookup;
-    if (found instanceof EvaError) throw found;
-    return found;
-  }
-
-  engineUpdateStatus(): EngineUpdateStatus | null {
-    if (this.engineUpdater === null) return null;
-    const status = this.engineUpdater.status();
-    if (status.last === null) return status;
-    // The detail is the output of `claude update`, which a page shows.
-    const detail = status.last.detail === null ? null : this.redact(status.last.detail);
-    return { ...status, last: { ...status.last, detail } };
-  }
-
-  /**
-   * Starts `claude update` as soon as no chat runs a turn, and answers at once: the update can
-   * outlast an HTTP request. Null when no claude program was found.
-   */
-  updateEngine(): EngineUpdateStatus | null {
-    const updater = this.engineUpdater;
-    if (updater === null) return null;
-    this.runEngineUpdate(() => updater.updateNow());
-    return this.engineUpdateStatus();
   }
 
   /**
@@ -2349,7 +2256,7 @@ export class Eva {
    */
   private workRuns(): boolean {
     return (
-      this.engineUpdater?.status().phase === "updating" ||
+      this.engineUpdates.phase === "updating" ||
       this.evaWork?.isRunningThing() === true ||
       this.sessions.list().some((session) => this.sessions.isActive(session.id))
     );
@@ -2616,7 +2523,7 @@ export class Eva {
       sessionCount: sessions.length,
       busySessionIds: sessions.filter((session) => this.sessions.isBusy(session.id)).map((session) => session.id),
       lastTurn: this.lastTurn,
-      update: this.updateStatus(),
+      update: this.updates.status(),
       remoteAccess: this.phoneAccess.current(),
       localUrl: `http://127.0.0.1:${String(this.options.config.port)}`,
       problems: this.alerts.openProblems(),
@@ -4015,50 +3922,6 @@ export class Eva {
     return this.sessions
       .list()
       .some((session) => chatKind(session) !== "project" && session.id !== except && this.sessions.isBusy(session.id));
-  }
-
-  private downloadsOwnUpdate(): boolean {
-    return this.updater?.status().phase === "updating";
-  }
-
-  /**
-   * Runs one step of the engine update apart, then reports its result, so a failure reaches the
-   * phone also when the page has stopped asking.
-   */
-  private runEngineUpdate(step: () => Promise<unknown>): void {
-    const previous = this.engineUpdater?.status().last ?? null;
-    this.inBackground("The engine update", async () => {
-      await step();
-      // A step that ran nothing keeps the old result; reporting it again would repeat its alert.
-      const last = this.engineUpdater?.status().last ?? null;
-      if (last !== null && last !== previous) this.alerts.report("engine_update", engineUpdateProblem(last));
-    });
-  }
-
-  private noticeUpdateState(): void {
-    const status = this.updater?.status();
-    if (status === undefined) return;
-    const problem = updateProblem(status);
-    if (problem !== "keep") this.alerts.report("update", problem);
-    this.announceHeldBack(status);
-  }
-
-  /**
-   * Sends one message for each new held-back release, never one at each check. The file keeps
-   * the newest announced version, so a restart does not send it again.
-   */
-  private announceHeldBack(status: UpdateStatus): void {
-    const news = heldBackNews(status);
-    if (news === null || status.heldBack === null) return;
-    const file = this.options.paths.updatesState;
-    const read = readJsonTolerant(file);
-    const announced =
-      read.ok && typeof read.value === "object" && read.value !== null && "announced" in read.value
-        ? read.value.announced
-        : null;
-    if (typeof announced === "string" && !isNewerVersion(status.heldBack, announced)) return;
-    writeFileAtomic(file, `${JSON.stringify({ announced: status.heldBack }, null, 2)}\n`);
-    this.alerts.notify("update_held_back", "news", news);
   }
 
   /**

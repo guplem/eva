@@ -1044,10 +1044,10 @@ describe("live settings, the vault fetch and updates", () => {
   });
 
   test("without an update channel, Eva reports no updates", async () => {
-    expect(eva.updateStatus()).toBeNull();
+    expect(eva.updates.status()).toBeNull();
     expect(eva.status().update).toBeNull();
-    expect(await eva.checkForUpdate()).toBeNull();
-    expect(await eva.updateNow()).toBeNull();
+    expect(await eva.updates.check()).toBeNull();
+    expect(await eva.updates.updateNow()).toBeNull();
   });
 
   test("with an update channel, Update now installs and asks for a restart", async () => {
@@ -1071,9 +1071,9 @@ describe("live settings, the vault fetch and updates", () => {
       },
       restartForUpdate: () => steps.push("restart"),
     });
-    expect(await updating.checkForUpdate()).toMatchObject({ available: true, phase: "idle" });
+    expect(await updating.updates.check()).toMatchObject({ available: true, phase: "idle" });
     expect(await updating.syncVault()).toMatchObject({ status: "skipped" });
-    expect((await updating.updateNow())?.phase).toBe("restarting");
+    expect((await updating.updates.updateNow())?.phase).toBe("restarting");
     expect(steps).toEqual(["apply", "restart"]);
     updating.stop();
   });

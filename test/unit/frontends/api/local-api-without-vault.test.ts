@@ -263,7 +263,7 @@ describe("an Eva with a claude program", () => {
       });
       const response = await fetch(engineUpdate, { method: "POST", headers: headers(), body: "{}" });
       expect(await json<unknown>(response)).toMatchObject({ phase: "updating" });
-      for (let round = 0; round < 200 && updating.engineUpdateStatus()?.phase !== "idle"; round += 1)
+      for (let round = 0; round < 200 && updating.engineUpdates.status()?.phase !== "idle"; round += 1)
         await Bun.sleep(10);
       expect(await json<unknown>(await fetch(engineUpdate, { headers: headers() }))).toMatchObject({
         phase: "idle",

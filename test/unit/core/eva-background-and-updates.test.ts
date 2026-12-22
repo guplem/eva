@@ -227,16 +227,16 @@ describe("Eva", () => {
       }),
     );
     // The frequency can be off, so the first look of a page asks the channel.
-    expect((await eva.checkForUpdateIfStale())?.latest).toBe("0.2.0");
-    await eva.checkForUpdateIfStale();
+    expect((await eva.updates.checkIfStale())?.latest).toBe("0.2.0");
+    await eva.updates.checkIfStale();
     expect(checks).toBe(1);
     setClock(new Date(clock.getTime() + 61 * 60_000));
     offline = true;
-    expect((await eva.checkForUpdateIfStale())?.lastError).toBe("offline");
-    await eva.checkForUpdateIfStale();
+    expect((await eva.updates.checkIfStale())?.lastError).toBe("offline");
+    await eva.updates.checkIfStale();
     expect(checks).toBe(2);
     setClock(new Date(clock.getTime() + 11 * 60_000));
-    await eva.checkForUpdateIfStale();
+    await eva.updates.checkIfStale();
     expect(checks).toBe(3);
   });
 
@@ -263,7 +263,7 @@ describe("Eva", () => {
     );
     const session = eva.createAssistantSession({ source: "schedule" });
     const turn = eva.sessions.send(session.id, "Plan my day.");
-    expect((await eva.updateNow())?.phase).toBe("waiting_for_idle");
+    expect((await eva.updates.updateNow())?.phase).toBe("waiting_for_idle");
     await turn;
     await eva.backgroundTick();
     expect(restarts).toEqual(["restart"]);
@@ -293,11 +293,11 @@ describe("Eva", () => {
         claudeExecutable: "/opt/claude",
       }),
     );
-    expect(eva.engineUpdateStatus()).toEqual({ phase: "idle", last: null });
-    expect(eva.updateEngine()?.phase).toBe("updating");
+    expect(eva.engineUpdates.status()).toEqual({ phase: "idle", last: null });
+    expect(eva.engineUpdates.updateNow()?.phase).toBe("updating");
     const instance = eva;
-    await waitFor(() => instance.engineUpdateStatus()?.phase === "idle");
-    expect(instance.engineUpdateStatus()?.last).toMatchObject({ outcome: "updated", after: "2.2.0" });
+    await waitFor(() => instance.engineUpdates.status()?.phase === "idle");
+    expect(instance.engineUpdates.status()?.last).toMatchObject({ outcome: "updated", after: "2.2.0" });
     expect(claudeRuns.map((run) => run.command)).toEqual([
       "/opt/claude --version",
       "/opt/claude update",
@@ -346,17 +346,17 @@ describe("Eva", () => {
     setEva(instance);
     const turn = instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "go");
     await waitFor(() => engine.requests.length >= 1);
-    expect(instance.updateEngine()?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.updateNow()?.phase).toBe("waiting_for_idle");
     release();
     await turn;
     // The engine update runs apart, so the tick never waits for its download.
     await instance.backgroundTick();
-    expect(instance.engineUpdateStatus()?.phase).toBe("updating");
-    expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.status()?.phase).toBe("updating");
+    expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
     await waitFor(() => finishUpdateGate.open !== null);
     finishUpdateGate.open?.();
-    await waitFor(() => instance.engineUpdateStatus()?.phase === "idle");
-    expect(instance.engineUpdateStatus()?.last?.outcome).toBe("up_to_date");
+    await waitFor(() => instance.engineUpdates.status()?.phase === "idle");
+    expect(instance.engineUpdates.status()?.last?.outcome).toBe("up_to_date");
     await instance.backgroundTick();
     expect(restarts).toEqual(["restart"]);
   });
@@ -522,7 +522,7 @@ describe("Eva", () => {
       setEva(instance);
       const installing = instance.installTool("gh");
       await waitFor(() => unpackGate.open !== null);
-      expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+      expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
       await instance.backgroundTick();
       expect(restarts).toEqual([]);
       unpackGate.open?.();
@@ -648,16 +648,16 @@ describe("Eva", () => {
       restartForUpdate: () => restarts.push("restart"),
     });
     setEva(instance);
-    const installing = instance.updateNow();
+    const installing = instance.updates.updateNow();
     await waitFor(() => finishInstallGate.open !== null);
-    expect(instance.updateEngine()?.phase).toBe("waiting_for_idle");
+    expect(instance.engineUpdates.updateNow()?.phase).toBe("waiting_for_idle");
     finishInstallGate.open?.();
     await installing;
     expect(claudeRuns).toEqual([]);
     // The waiting engine update holds the restart, or the restart would lose it.
     expect(restarts).toEqual([]);
     await instance.backgroundTick();
-    await waitFor(() => instance.engineUpdateStatus()?.last !== null);
+    await waitFor(() => instance.engineUpdates.status()?.last !== null);
     expect(claudeRuns).toEqual(["/opt/claude --version", "/opt/claude update", "/opt/claude --version"]);
     await instance.backgroundTick();
     expect(restarts).toEqual(["restart"]);
@@ -689,7 +689,7 @@ describe("Eva", () => {
     instance.startBackgroundWork();
     await waitFor(() => releaseGate.open !== null);
     expect(engine.requests).toEqual([]);
-    expect((await instance.updateNow())?.phase).toBe("waiting_for_idle");
+    expect((await instance.updates.updateNow())?.phase).toBe("waiting_for_idle");
     unsubscribe();
     releaseGate.open?.();
     await waitFor(() => engine.requests.length === 1);
@@ -698,8 +698,8 @@ describe("Eva", () => {
 
   test("an Eva with no claude program has no engine update", () => {
     const instance = start(new FakeEngine());
-    expect(instance.engineUpdateStatus()).toBeNull();
-    expect(instance.updateEngine()).toBeNull();
+    expect(instance.engineUpdates.status()).toBeNull();
+    expect(instance.engineUpdates.updateNow()).toBeNull();
   });
 
   test("a voice model chosen in Settings downloads, then the next note uses it with no restart (#1236)", async () => {

@@ -26,7 +26,7 @@ export class TelegramUpdates {
    */
   async offer(chatId: number, topicId: number | null): Promise<void> {
     await this.sender.send(chatId, topicId, "Checking for updates…");
-    const update = await this.eva.checkForUpdate();
+    const update = await this.eva.updates.check();
     if (update === null) {
       await this.sender.send(chatId, topicId, "This Eva cannot update herself.");
       return;
@@ -55,7 +55,7 @@ export class TelegramUpdates {
 
   /** A version button: what the jump to it brings, breaking changes first, and an Install button. */
   async show(chatId: number, topicId: number | null, version: string): Promise<void> {
-    const update = this.eva.updateStatus();
+    const update = this.eva.updates.status();
     const text = update === null ? null : describeRelease(update, version);
     if (text === null) {
       await this.sender.send(chatId, topicId, `${version} is not a newer release. Send /update to check again.`);

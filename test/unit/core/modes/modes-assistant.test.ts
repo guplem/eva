@@ -14,7 +14,7 @@ import {
   type OutwardActionLevels,
 } from "../../../../src/shared/outward-actions.ts";
 import { discoverProjects } from "../../../../src/core/projects/project-catalog.ts";
-import type { TurnOutcome } from "../../../../src/core/sessions/session-manager.ts";
+import type { TurnOutcome } from "../../../../src/core/sessions/turn-preparer.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import type { ProcessResult, ProcessRunner, ProcessRunOptions } from "../../../../src/shared/process-runner.ts";

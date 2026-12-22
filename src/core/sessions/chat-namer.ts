@@ -17,7 +17,7 @@ import type { Logger } from "../../shared/logger.ts";
 import { assertVaultWritable } from "../migrations/migrations.ts";
 import type { ModelCallResult, ModelCalls } from "../model-calls/model-calls.ts";
 import { turnText } from "./chat-summary.ts";
-import type { BranchNameRequest } from "./session-manager.ts";
+import type { BranchNameRequest } from "./session-names.ts";
 
 /** A name reads a short part of each turn, so even many turns make a small call. */
 const textLength = 300;

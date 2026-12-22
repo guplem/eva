@@ -1,5 +1,5 @@
 /** What the web UI learns from the event stream while turns run. */
-import type { TaskSnapshot, TurnSnapshot } from "../../../../core/sessions/session-manager.ts";
+import type { TaskSnapshot, TurnSnapshot } from "../../../../core/sessions/running-turns.ts";
 import type { SessionEvent, TurnMessage } from "../../../../shared/events.ts";
 import { addNote, addStep, type TurnStep } from "../../../../shared/turn-steps.ts";
 import type { UsageLimit } from "../../../../shared/usage-limit.ts";

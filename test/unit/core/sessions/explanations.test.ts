@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ModelCalls } from "../../../../src/core/model-calls/model-calls.ts";
 import { Explanations } from "../../../../src/core/sessions/explanations.ts";
-import type { PendingApproval } from "../../../../src/core/sessions/session-manager.ts";
+import type { PendingApproval } from "../../../../src/core/sessions/session-approvals.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";

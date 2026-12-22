@@ -141,6 +141,10 @@ describe("a change that another process reports (#1426)", () => {
     instance.things.reportChanged({ paths: ["Life/Things/Call.thing.md"] });
     await until(() => heard.length > 0);
     await until(() => events().length === 2);
+    // Eva writes the id of the event to the file after Google has the event.
+    const written = (): string => readFileSync(join(vault, "Life/Things/Call.thing.md"), "utf8");
+    await until(() => written().includes("eventId: "));
+    expect(written()).toContain("eventId: ");
     expect(events().map((event) => event["summary"])).toEqual(["Dentist", "Call"]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });

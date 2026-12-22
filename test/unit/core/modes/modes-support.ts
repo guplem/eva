@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { moveAssistantPersonality } from "../../../../src/core/migrations/assistant-rules-move.ts";
 import { vaultMigrationRecordPath } from "../../../../src/core/migrations/migration-runner.ts";
-import type { TurnOutcome } from "../../../../src/core/sessions/session-manager.ts";
+import type { TurnOutcome } from "../../../../src/core/sessions/turn-preparer.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
 import type { VaultSyncState } from "../../../../src/core/vault/vault-sync-state.ts";
 import { createGitSandbox, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";

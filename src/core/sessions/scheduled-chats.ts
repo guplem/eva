@@ -4,7 +4,8 @@ import type { Logger } from "../../shared/logger.ts";
 import type { ChatNotifications } from "../alerts/chat-notifications.ts";
 import type { NewChatInput } from "../projects/project-work.ts";
 import type { ScheduledChatStarter } from "../things/eva-work-runner.ts";
-import type { ChatDefaults, SessionManager } from "./session-manager.ts";
+import type { ChatDefaults } from "./session-creation.ts";
+import type { SessionManager } from "./session-manager.ts";
 import type { SessionRecord } from "./session-store.ts";
 
 export interface ScheduledChatsOptions {

@@ -10,7 +10,7 @@ import { Dependency, Thing } from "../../../../src/core/things/engine/thing.ts";
 import { ThingSet } from "../../../../src/core/things/engine/thing-set.ts";
 import { ThingsUser } from "../../../../src/core/things/engine/user.ts";
 import { duration, ZonedDate } from "../../../../src/core/things/engine/zoned-date.ts";
-import { writeThingFields } from "../../../../src/core/things/thing-file.ts";
+import { readHeader, splitThingFile, writeThingFields } from "../../../../src/core/things/thing-file.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 import { fileNameOf } from "../../../../src/core/things/thing-paths.ts";
 
@@ -733,4 +733,47 @@ describe("an import from the outside app (#1416)", () => {
     expect(things.previewPick({ availableTime: duration({ minutes: 30 }) }).reason).toBe("nothingToDo");
     expect(things.previewPick({ availableTime: duration({ hours: 3 }) }).thing?.thing.name).toBe("Long");
   });
+});
+
+describe("a file that a person wrote with no keys in its header (#1475)", () => {
+  const texts: readonly [string, string, string][] = [
+    ["an empty file", "", ""],
+    ["only notes", "Some notes\n", "Some notes\n"],
+    ["notes that start with a line of dashes", "---\nSome notes\n", "---\nSome notes\n"],
+    ["a header with no keys", "---\n---\nSome notes\n", "Some notes\n"],
+    ["a header with only a comment", "---\n# My comment\n---\nSome notes\n", "Some notes\n"],
+  ];
+
+  for (const [title, text, notes] of texts) {
+    test(`${title}: a rename keeps the notes and the comments`, () => {
+      put("Things/Water plants.thing.md", text);
+      const renamed = service().edit("Things/Water plants.thing.md", { name: "Water the plants" });
+      expect(renamed.path).toBe("Things/Water the plants.thing.md");
+      expect(existsSync(join(vault, "Things/Water plants.thing.md"))).toBe(false);
+      const written = read(renamed.path);
+      expect(splitThingFile(written).body).toBe(notes);
+      expect(readHeader(written)["id"]).toBe("id-1");
+      expect(written.includes("# My comment\n")).toBe(text.includes("# My comment"));
+      expect(renamed.thing.name).toBe("Water the plants");
+      expect(renamed.thing.description).toBe(notes.trimEnd() === "" ? null : notes.trimEnd());
+    });
+
+    test(`${title}: a restore after a delete keeps the notes and the comments`, () => {
+      put("Things/Water plants.thing.md", text);
+      const things = service();
+      const deleted = things.delete("Things/Water plants.thing.md");
+      expect(deleted.thing.deletionDate).not.toBeNull();
+      const restored = things.restore(deleted.path);
+      expect(restored.thing.deletionDate).toBeNull();
+      const written = read(restored.path);
+      expect(splitThingFile(written).body).toBe(notes);
+      expect(written.includes("# My comment\n")).toBe(text.includes("# My comment"));
+    });
+
+    test(`${title}: a restore of a Thing that is not deleted keeps the notes`, () => {
+      put("Things/Water plants.thing.md", text);
+      const restored = service().restore("Things/Water plants.thing.md");
+      expect(splitThingFile(read(restored.path)).body).toBe(notes);
+    });
+  }
 });

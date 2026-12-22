@@ -259,8 +259,10 @@ export function writeThingFields(text: string | null, changes: StoredMap, zone: 
     if (notInHeader.has(key)) continue;
     // A schedule with no entry limits nothing, as no schedule does, so the file leaves it out.
     const noSchedule = key === "weeklySchedule" && (value === null || isEmpty((value as StoredMap)["list"] ?? null));
-    if (noSchedule || isEmpty(value) || key === "priority") document.delete(key);
-    else document.set(key, headerValue(key, value, zone));
+    if (noSchedule || isEmpty(value) || key === "priority") {
+      // A header with no keys holds no map, and a delete there throws (#1475).
+      if (document.has(key)) document.delete(key);
+    } else document.set(key, headerValue(key, value, zone));
   }
   const noKeys = document.contents === null || (isMap(document.contents) && document.contents.items.length === 0);
   // A header of comments only keeps them. YAML would print an empty map as `{}`.

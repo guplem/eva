@@ -7,7 +7,8 @@
 - Run a model call with no tools, no settings and no saved session, and deny every approval: its text can come from other people, such as a chat message.
 - The pi MCP bridge runs inside pi, so it spawns its servers without a seam.
 - pi loads some files of `pi/` as text, such as `pi-mcp-bridge.ts`. Such a file imports nothing but Node modules.
-- Never import such a file as code in `src/`. The bundler keeps one of the two forms, and the executable breaks. Copy the constants that Eva needs to the `-extension.ts` file beside it, and keep them equal with a test.
+- Never import such a file as code in `src/`. The bundler keeps one of the two forms, and the executable breaks.
+- Copy the constants that Eva needs to the `-extension.ts` file beside it. Keep the copies equal with a test.
 - Start `eva shell-sandbox` in `/`: Bun reads `bunfig.toml` and `.env` from its start folder, which a pi chat can write (#759).
 
 # File wall

@@ -45,6 +45,7 @@ A change to one of these goals needs the owner.
 - **Branch on `EvaError` codes,** never on message text.
 - **Redact the text of each event with `Redactor`** before it leaves the core.
 - **Order events by `seq`,** never by `at` (lesson 83).
+- **Do not import one file both as code and as text.** `src/engines/AGENTS.md` says why.
 - **Before you delete a folder, list its git-ignored files** (`git status --ignored -- <folder>`). An ignored file, such as a `.env`, is in no commit, so a delete loses it forever.
 - **Comment the why, never the what.**
 - **Use one word per concept:** instance, vault, project, clone (never "workspace"), session (a "chat" in text for the person), fork, turn, engine, front end.

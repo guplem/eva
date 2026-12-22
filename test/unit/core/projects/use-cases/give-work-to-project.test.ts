@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { isEvaError, type EvaErrorCode } from "../../../../../src/shared/errors.ts";
 import { listClones } from "../../../../../src/core/projects/clones.ts";
 import { GiveWorkToProject } from "../../../../../src/core/projects/use-cases/give-work-to-project.ts";
@@ -81,13 +83,16 @@ describe("Eva gives work to a project", () => {
     expect(parts.use.isReserved(clone)).toBe(false);
   });
 
-  test("a chat that Eva cannot create gives its clone back", async () => {
-    parts.sessions.createSession = () => {
-      throw new Error("The disk is full.");
-    };
-    expect(await failureOf(give())).toBe("The disk is full.");
-    const clones = listClones(parts.projectPath);
-    expect(clones.map((clone) => parts.use.isReserved(clone))).toEqual([false]);
+  test("a chat that Eva cannot save gives its clone back, so the next work gets it", async () => {
+    // A folder in the place of the file refuses each save on every system.
+    const file = join(parts.projectPath, "..", "..", "..", "sessions.json");
+    rmSync(file);
+    mkdirSync(file);
+    expect(await failureOf(give())).not.toBe("no error");
+    rmSync(file, { recursive: true });
+    expect(parts.sessions.list().map((session) => session.id)).toEqual([asking.id]);
+    expect((await give()).clone).toBe("clone-0");
+    expect(listClones(parts.projectPath).map((clone) => clone.name)).toEqual(["clone-0"]);
   });
 
   test("a general project works in its own folder, with no clone", async () => {
@@ -102,6 +107,7 @@ describe("Eva gives work to a project", () => {
     await Promise.all(parts.background);
     expect(events.some((event) => event.kind === "project_work_started")).toBe(false);
     expect(parts.sessions.get(asking.id).turns).toEqual([]);
+    expect(parts.logged).toEqual([]);
   });
 
   test("a long answer keeps its end, and says that it is longer", async () => {

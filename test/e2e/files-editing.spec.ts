@@ -1,5 +1,6 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { chooseFileAction, chooseFileView, fileViews } from "./support/files.ts";
+import { isOnTop } from "./support/layout.ts";
 import { logIn } from "./support/login.ts";
 import { chatsButton } from "./support/navigation.ts";
 
@@ -196,15 +197,6 @@ test("Files: Edit shows the coloured source of a note while the person types (#1
   await file.getByRole("button", { name: "Cancel" }).click();
   await expect(file.getByRole("heading", { name: "Field guide" })).toBeVisible();
 });
-
-/** True when the middle of `target` shows `target` itself, or a part of it, and no other layer over it. */
-async function isOnTop(target: Locator): Promise<boolean> {
-  return target.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return hit !== null && element.contains(hit);
-  });
-}
 
 test("Files: the bar of the editor and its menu stay over the coloured text (#1393)", async ({ page }) => {
   await logIn(page);

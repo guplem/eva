@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { settingsSections } from "../../src/frontends/web/client/settings-routes.ts";
+import { logIn } from "./support/login.ts";
 
 /**
  * A narrow phone, 320 px wide, with long real names in the demo vault: no page scrolls sideways
@@ -13,13 +14,6 @@ test.beforeEach(() => {
   test.skip(test.info().project.name !== "phone");
 });
 test.use({ viewport: narrowPhone });
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /** Opens a new chat and sends a message, once the chat shows. A message typed before that can go to no chat. */
 async function sendInNewChat(page: Page, text: string): Promise<void> {

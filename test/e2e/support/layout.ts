@@ -111,3 +111,12 @@ export async function style(
 ): Promise<string> {
   return locator.evaluate((element, each) => getComputedStyle(element)[each], property);
 }
+
+/** True when the middle of `target` shows `target` itself, or a part of it, and no other layer over it. */
+export async function isOnTop(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit !== null && element.contains(hit);
+  });
+}

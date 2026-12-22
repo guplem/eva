@@ -2,7 +2,7 @@
  * The page routes of the local API (#1129): the token of a page frame, which needs the login, and
  * the page itself, which a sandboxed frame loads with no cookie.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -120,6 +120,42 @@ describe("the token of a page frame", () => {
 });
 
 describe("the page files", () => {
+  test("answer 500 with the policy when the core fails, and log the reason with no secret", async () => {
+    const frame = await frameOf(".eva/scratch/chart.html");
+    const src = frame.src ?? "";
+    const pages = eva.pages;
+    if (pages === null) throw new Error("The test vault must give Eva her pages.");
+    const logged: string[] = [];
+    api.stop();
+    api = startLocalApi({
+      eva,
+      port: 0,
+      token,
+      extraHosts: [],
+      allowedTailscaleIdentities: [],
+      logger: { log: (level, message, details) => logged.push(`${level} ${message} ${JSON.stringify(details)}`) },
+    });
+    // Built from parts, so that no secret scan finds a token here.
+    const secret = ["ghp", "a1B2".repeat(9)].join("_");
+    const serve = spyOn(pages, "serve").mockImplementation(() => {
+      throw new Error(`The disk failed with ${secret}.`);
+    });
+    try {
+      const failed = await frameCall(src);
+      expect(failed.status).toBe(500);
+      expect(await failed.text()).toBe("");
+      expect(failed.headers.get("content-security-policy")).toBe(
+        pagePolicy(`${api.url}/widgets/${frame.token ?? ""}/`, api.url),
+      );
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toStartWith("error A page request failed.");
+      expect(logged[0]).toContain("The disk failed with");
+      expect(logged[0]).not.toContain(secret);
+    } finally {
+      serve.mockRestore();
+    }
+  });
+
   test("serve the page with its own policy and no network, and the theme", async () => {
     const frame = await frameOf(".eva/scratch/chart.html");
     const src = frame.src ?? "";

@@ -60,7 +60,7 @@ describe("a failed Thing of Eva", () => {
     writeEvaThing();
     const instance = start(new FakeEngine(() => [{ kind: "turn_failed", reason: "You hit the usage limit." }]));
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     instance.startBackgroundWork();

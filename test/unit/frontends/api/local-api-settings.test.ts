@@ -288,7 +288,7 @@ describe("web routes", () => {
     expect((await call("/api/push/test", { method: "POST" })).status).toBe(204);
     expect(pushed).toEqual([endpoint]);
     // A real alert goes to the device too, with a number that the device uses to show it once.
-    eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     await Bun.sleep(10);
     expect(pushed).toEqual([endpoint, endpoint]);
     const recent = await json<{ alerts: { key: string; seq: number }[] }>(await call("/api/notifications/recent"));
@@ -335,9 +335,9 @@ describe("web routes", () => {
     const claim = (inView: boolean): Promise<Response> =>
       call("/api/push/in-view", { method: "POST", body: { endpoint, pageId: "tab-1", inView } });
     expect((await claim(true)).status).toBe(204);
-    eva.reportProblem("while_in_view", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("while_in_view", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
     await claim(false);
-    eva.reportProblem("out_of_view", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("out_of_view", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
     await Bun.sleep(10);
     expect(pushed).toEqual([other, endpoint, other]);
     const own = await json<{ alerts: { key: string }[] }>(
@@ -502,7 +502,7 @@ describe("updates and the vault sync", () => {
   });
 
   test("hides the notice of an open problem, and answers 404 for a problem that is not open (#541)", async () => {
-    eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     const hidden = await call("/api/problems/hide", { method: "POST", body: { key: "example_problem" } });
     expect(hidden.status).toBe(200);
     expect(await json<{ problemDetails: unknown[] }>(hidden)).toMatchObject({
@@ -531,7 +531,7 @@ describe("updates and the vault sync", () => {
   });
 
   test("snoozes an open problem until a time, and brings it back (#1315)", async () => {
-    eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     // Eva runs on a fake clock: the problem started now.
     const since = eva.status().problemDetails[0]?.since ?? "";
     const until = new Date(Date.parse(since) + 60 * 60_000).toISOString();
@@ -556,7 +556,7 @@ describe("updates and the vault sync", () => {
   });
 
   test("lists the notification history, and marks entries as read (#566)", async () => {
-    eva.reportProblem("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
+    eva.problems.report("example_problem", { level: "warn", message: "Something broke.", resolvedMessage: "Fixed." });
     const listed = await json<{ entries: { seq: number; key: string; read: boolean }[] }>(
       await call("/api/notifications"),
     );
@@ -734,7 +734,7 @@ describe("voice notes", () => {
 
 describe("problems, logs and restart", () => {
   test("the status carries the open problems", async () => {
-    eva.reportProblem("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
+    eva.problems.report("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
     expect(await json<{ problems: string[] }>(await call("/api/status"))).toMatchObject({
       problems: ["The vault sync failed."],
     });

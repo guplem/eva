@@ -73,7 +73,7 @@ const startProblemKey = "telegram_start";
 function reportStartFailure(eva: Eva, logger: Logger | undefined, error: unknown): void {
   const reason = eva.redact(error instanceof Error ? error.message : String(error));
   logger?.log("error", "The Telegram bot did not start.", { reason });
-  eva.reportProblem(startProblemKey, {
+  eva.problems.report(startProblemKey, {
     level: "error",
     message: `Eva could not start the Telegram bot: ${reason}`,
     resolvedMessage: "The Telegram bot runs again.",
@@ -135,7 +135,7 @@ export class HubTelegram {
   private startBot(): StoppableBot | null {
     try {
       const bot = this.start();
-      this.eva.reportProblem(startProblemKey, null);
+      this.eva.problems.report(startProblemKey, null);
       return bot;
     } catch (error) {
       reportStartFailure(this.eva, this.logger, error);
@@ -147,7 +147,7 @@ export class HubTelegram {
     const running = this.bot;
     this.bot = null;
     // No bot should run now, such as on a satellite, so a failed start is no longer a problem.
-    this.eva.reportProblem(startProblemKey, null);
+    this.eva.problems.report(startProblemKey, null);
     await running?.stop();
   }
 }

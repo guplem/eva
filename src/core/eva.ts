@@ -6,7 +6,6 @@ import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import type { EngineName, EnginePort, SessionMode } from "../shared/engine-port.ts";
-import { claudeProviderVariables } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
 import type { EnvironmentMap } from "../shared/environment.ts";
@@ -16,31 +15,28 @@ import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery }
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
 import type { PiLogins } from "../shared/pi-login.ts";
-import type { SessionEvent, TurnUsage } from "../shared/events.ts";
+import type { TurnUsage } from "../shared/events.ts";
 import { Redactor } from "../shared/redaction.ts";
 import { evaVersion } from "../shared/version.ts";
-import { AlertCenter, type Alert, type AlertProblem, type ProblemDetail } from "./alerts/alert-center.ts";
-import { ChatNotifications, holdingChat, type NotificationKind } from "./alerts/chat-notifications.ts";
+import { AlertCenter, type ProblemDetail } from "./alerts/alert-center.ts";
+import { ChatNotifications, holdingChat } from "./alerts/chat-notifications.ts";
 import { readHiddenProblems, writeHiddenProblems } from "./alerts/hidden-problems.ts";
-import { readNotificationHistory, writeNotificationHistory, type HistoryEntry } from "./alerts/notification-history.ts";
-import { WebPush, type PushDevice, type PushSender, type PushSubscriptionInput } from "./alerts/web-push.ts";
+import { readNotificationHistory, writeNotificationHistory } from "./alerts/notification-history.ts";
+import { EngineAlerts } from "./alerts/engine-alerts.ts";
+import { MachineRelay } from "./alerts/machine-relay.ts";
+import { thingCalendarProblemKey, vaultPlacesKey, vaultStructureKey } from "./alerts/problem-keys.ts";
+import { Problems } from "./alerts/problems.ts";
+import { PushAlerts } from "./alerts/push-alerts.ts";
+import type { PushSender } from "./alerts/web-push.ts";
 import {
-  engineLoginProblem,
-  engineMissingProblem,
-  engineRestartProblem,
   machineAheadMessage,
   migrationFailedMessage,
   evaWorkProblem,
-  uncleanExitMessage,
-  relayedProblem,
   vaultAheadProblem,
   newSecretDefaultsNews,
   vaultSecretsProblems,
-  lastLocationProblem,
   vaultPlacesProblem,
-  lastLocationWriteProblem,
 } from "./alerts/problem-rules.ts";
-import { machineReportFile, readMachineReports, writeMachineReport } from "./alerts/machine-reports.ts";
 import { runMigrations, type MigrationRun, type MigrationStore } from "./migrations/migration-runner.ts";
 import { migrations, vaultAhead, type StartMigrations } from "./migrations/migrations.ts";
 import { DeviceLogins } from "./remote-access/device-logins.ts";
@@ -86,7 +82,7 @@ import { ownerFolders, type ThingsOwner } from "./things/thing-scan.ts";
 import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things/things-changed.ts";
 import { standardPrompts } from "./things/standard-prompts.ts";
 import { EvaWorkRunner, type EvaWorkListener, type ScheduledChatStarter } from "./things/eva-work-runner.ts";
-import { calendarQuestionPrefix, ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
+import { ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
 import {
   applyThingChange,
   redactThingCard,
@@ -142,13 +138,12 @@ import { SecretMatcher } from "./vault/secret-files.ts";
 import type { UndoPreview } from "./vault/vault-snapshots.ts";
 import { alignmentProblem, TemplateAlignment, templateHistory, type TemplatePart } from "./vault/template-alignment.ts";
 import { templateParts } from "./vault/vault-template.ts";
-import { aboutMeFileOf, readHomePlace } from "./vault/about-me.ts";
 import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
 import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
 import { vaultPlacesPromptLine, type MissingVaultPlace, type VaultPlacesResult } from "../shared/vault-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
-import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
+import { Location } from "./location/location.ts";
 import type { DeviceLogin } from "./vault/github-browser-login.ts";
 import { GitHubConnection } from "./vault/github-connection.ts";
 import type { ToolPlaces } from "./tool-versions.ts";
@@ -194,42 +189,6 @@ export interface VaultStructureView {
   readonly summary: string;
   /** False on a satellite: only the hub upgrades the vault. */
   readonly canUpgrade: boolean;
-}
-
-/** Where the person is, for scripts such as a weather forecast. */
-export interface CurrentPlace {
-  readonly latitude: number;
-  readonly longitude: number;
-  /** The radius of the error, in meters; null when the phone does not say, and for the home place. */
-  readonly accuracy: number | null;
-  /** A phone's recent location, or the home place of `Life/About me.md`. */
-  readonly source: LocationSource | "home";
-  /** When the phone sent it; null for the home place. */
-  readonly at: string | null;
-}
-
-/** The vault structure warning (#773, #801): its key is a stored name, which an older Eva reads too. */
-const vaultStructureKey = "vault_structure";
-
-/** The warning that the vault lacks a place that Eva needs (#1183). A stored name, as above. */
-const vaultPlacesKey = "vault_places";
-
-/** A location older than this says little about where the person is now, so the home place wins. */
-const locationFreshMs = 24 * 60 * 60_000;
-
-/** A point this close to the home place is at home: a house, its garden and a phone's drift. */
-const homeRadiusMeters = 250;
-
-/** What Eva sends to the devices: an alert, or a chat's notice with its own title and page. */
-interface PushedAlertInput extends Alert {
-  readonly title?: string;
-  /** The page that a tap opens. Without it, the device picks the page from the key. */
-  readonly url?: string;
-}
-
-/** An alert as a device reads it after a push. The number lets the device show each alert once. */
-export interface PushedAlert extends PushedAlertInput {
-  readonly seq: number;
 }
 
 export interface EvaOptions {
@@ -327,11 +286,6 @@ export interface LastTurnStatus extends TurnUsage {
   readonly costUsd: number | null;
 }
 
-/** The notification center reads the history through this. */
-export interface NotificationsView {
-  readonly entries: readonly HistoryEntry[];
-}
-
 export interface EvaStatus {
   readonly version: string;
   readonly vaultPath: string | null;
@@ -377,16 +331,9 @@ const turnTimeoutMs = 2 * 60 * 60_000;
 const turnCapMs = 12 * 60 * 60_000;
 /** The runner of Eva's work checks each minute whether its interval passed. */
 const evaWorkTickMs = 60_000;
-/**
- * How many alerts a device can read after a push: the newest is the one it shows. The chats push
- * too, and each device reads only its own, so the list keeps more than one device needs.
- */
-const recentAlertCount = 30;
 /** A cold start of an engine and one short answer. */
 const modelCallTimeoutMs = 90_000;
 const backgroundTickMs = 60_000;
-/** The problem of a calendar pass of the Things that failed (#1414). */
-const thingCalendarProblemKey = "things_calendar";
 /** The one notice that Eva cannot write the events of the Things. */
 const thingCalendarOffKey = "things_calendar_off";
 /** The news that Eva changed a Thing to match its edited event (#1438). The Thing's id follows, so each news stays. */
@@ -462,9 +409,6 @@ export class Eva {
   readonly vault: VaultUpkeep;
   /** The steps of a vault upgrade (#773). Null when no vault is configured. */
   private readonly vaultUpgrade: VaultUpgrade | null;
-  private readonly locations: LocationKeeper;
-  /** True while a location write waits in the sync queue. */
-  private locationWriteQueued = false;
   /** The settings as changed since the start, for Eva's own reads and saves. */
   private readonly live: LiveSettings;
   /** The work on projects: chats, clones and repository setup. */
@@ -504,20 +448,15 @@ export class Eva {
   /** A slow git step can outlast a timer period; this flag keeps the tick from running twice at once. */
   private backgroundTicking: boolean;
   private readonly alerts: AlertCenter;
+  /** The open problems and the notification history. */
+  readonly problems: Problems;
   /** Eva's alerts as notifications on the person's devices. */
-  private readonly webPush: WebPush;
-  /**
-   * The newest alerts, newest first, which a device's service worker reads after a push. Each one
-   * keeps the devices that got it, so a device reads only its own.
-   */
-  private readonly recentAlerts: { readonly alert: PushedAlert; readonly endpoints: ReadonlySet<string> }[];
-  /** The number of the last alert that went to the devices. */
-  private pushedCount: number;
-  /** The keys of the problems that this hub relays now, by report file. */
-  private relayed = new Map<string, ReadonlySet<string>>();
-  /** True after the first read of the machine reports has dropped the stale relayed hidden marks. */
-  private hiddenMarksChecked: boolean;
-  private reportNameTaken = false;
+  readonly push: PushAlerts;
+  /** The alerts about the engines. */
+  readonly engineAlerts: EngineAlerts;
+  private readonly relay: MachineRelay;
+  /** The place of the person, from the phone and from the vault. */
+  readonly location: Location;
 
   constructor(options: EvaOptions) {
     this.options = options;
@@ -563,19 +502,50 @@ export class Eva {
     });
     this.redactor = redactor;
     this.unsentTexts = new UnsentTextStore(options.paths.unsentTexts, redactor);
-    this.locations = new LocationKeeper({ vaultPath, oldFilePath: options.paths.location, now: options.now });
-    this.webPush = new WebPush({
+    this.location = new Location({
+      vaultPath,
+      paths: options.paths,
+      now: options.now,
+      isHub: () => this.role() === "hub",
+      exclusive: (work) => this.vault.exclusive(work),
+      vaultTurnRunning: (except) => this.vaultTurnRunning(except),
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      inBackground: this.inBackground,
+    });
+    this.push = new PushAlerts({
       paths: options.paths,
       now: options.now,
       ...(options.pushSender === undefined ? {} : { send: options.pushSender }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
+      isHub: () => this.role() === "hub",
+      deviceIdOf: (token) => this.deviceLogins.list(token).find((each) => each.current)?.id ?? null,
     });
-    this.recentAlerts = [];
-    this.hiddenMarksChecked = false;
-    this.pushedCount = 0;
+    this.problems = new Problems({
+      alerts: this.alerts,
+      readStructureWarning: () => this.readVaultStructureWarning(),
+      readPlainHistory: (key) => this.plainHistory.read(key),
+    });
+    this.engineAlerts = new EngineAlerts({
+      alerts: this.alerts,
+      sessions: { list: () => this.sessions.list() },
+      startEngines: options.config.engines,
+      startSecrets: options.secrets,
+      engineNames: options.engines.map((engine) => engine.name),
+      ...(options.locateEngine === undefined ? {} : { locateEngine: options.locateEngine }),
+      platform: options.toolPlaces?.platform ?? process.platform,
+    });
+    this.relay = new MachineRelay({
+      alerts: this.alerts,
+      vaultPath,
+      machine: this.machine,
+      isHub: () => this.role() === "hub",
+      now: options.now,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
     // Only the hub pushes, as only the hub runs Telegram: it relays the problems of the other
     // machines, so a device that also subscribed on a satellite would get each one twice.
-    this.alerts.onAlert((alert) => (this.role() === "hub" ? this.pushAlert(alert, "alerts") : undefined));
+    this.alerts.onAlert((alert) => (this.role() === "hub" ? this.push.send(alert, "alerts") : undefined));
     const vaultSecrets =
       vaultPath === null
         ? null
@@ -607,7 +577,7 @@ export class Eva {
             // The open branch held these back. Only the hub runs the vault migrations: a drop also runs on a satellite.
             afterBranch: () => {
               if (this.role() === "hub" && this.runVaultMigrations()?.kind === "done") this.alignTemplate();
-              this.inBackground("The location write", () => this.writeLocationIfDue());
+              this.inBackground("The location write", () => this.location.writeIfDue());
             },
           });
     this.vault = new VaultUpkeep({
@@ -628,7 +598,7 @@ export class Eva {
         if (this.role() === "hub") void this.widgets?.syncFormats();
         // A full disk or a reserved file name must not stop the sync step.
         try {
-          this.exchangeMachineReports();
+          this.relay.exchange();
         } catch (error) {
           options.logger?.log("warn", "The machine report failed.", {
             reason: error instanceof Error ? error.message : String(error),
@@ -652,7 +622,7 @@ export class Eva {
     this.deviceLogins = new DeviceLogins({ path: options.paths.devices, now: options.now });
     // A removed device must not see the start of a reply on its lock screen.
     this.deviceLogins.onForget(() => {
-      this.webPush.keepDevices(new Set(this.deviceLogins.list(null).map((device) => device.id)));
+      this.push.keepDevices(new Set(this.deviceLogins.list(null).map((device) => device.id)));
     });
     this.encryption = new VaultEncryption({
       vaultPath: () => this.options.config.vaultPath,
@@ -808,7 +778,7 @@ export class Eva {
         assistant: new AssistantPreparer({
           vaultPath: vaultPath ?? "",
           vaultSync,
-          beforeEndSnapshot: (sessionId) => this.writeLocationIfDue(sessionId),
+          beforeEndSnapshot: (sessionId) => this.location.writeIfDue(sessionId),
           basePrompt: options.basePrompt,
           evaCore,
           vaultStructureLine: () => this.takeVaultStructureLine(),
@@ -997,7 +967,7 @@ export class Eva {
             }),
             projects: () => this.projects.list(),
             baseWidgets: options.baseWidgets ?? baseWidgets,
-            location: () => this.locations.newest(),
+            location: () => this.location.newest(),
             calendar: new GoogleCalendar(googleFeed),
             tasks: new GoogleTasks(googleFeed),
             exclusive: (work) => this.vault.exclusive(work),
@@ -1145,7 +1115,7 @@ export class Eva {
     this.sessions.subscribe((event) => {
       if (event.kind === "turn_failed")
         options.logger?.log("warn", "A turn failed.", { sessionId: event.sessionId, reason: event.reason });
-      if (event.kind === "turn_failed" || event.kind === "turn_finished") this.reportEngineLogin(event);
+      if (event.kind === "turn_failed" || event.kind === "turn_finished") this.engineAlerts.reportLogin(event);
       if (event.kind === "session_deleted") {
         this.unsentTexts.remove(event.sessionId);
         // After the delete of one branch, its forks still name the snapshots of the turns that they took.
@@ -1168,7 +1138,7 @@ export class Eva {
     const chatNotifications = new ChatNotifications({
       chatOf: (sessionId) => this.sessions.list().find((session) => session.id === sessionId) ?? null,
       onNotification: (notification) => {
-        void this.pushAlert(
+        void this.push.send(
           {
             key: notification.key,
             level: "news",
@@ -1307,11 +1277,11 @@ export class Eva {
       this.noticeRoleChange();
       this.housekeeping.runIfDue();
       // Apart from the tick: it waits for the sync queue, which a slow push can hold for minutes.
-      this.inBackground("The location write", () => this.writeLocationIfDue());
+      this.inBackground("The location write", () => this.location.writeIfDue());
       // On every computer, not only the hub: each one has its own copies and approvals (#693).
       const widgets = this.widgets;
       if (widgets !== null) this.inBackground("The widget update check", () => widgets.checkUpdates());
-      this.noticeDefaultEngine();
+      this.engineAlerts.noticeDefault();
       // The engine update starts first, so Eva's own update sees it and waits. It runs apart:
       // its download can take minutes, and the next ticks must still fetch the vault.
       this.engineUpdates.tick();
@@ -1485,251 +1455,6 @@ export class Eva {
     setTimeout(() => {
       this.options.restartForUpdate?.();
     }, restartDelayMs);
-  }
-
-  /** Calls the listener with each alert. Returns an unsubscribe. */
-  onAlert(listener: (alert: Alert) => Promise<void> | void): () => void {
-    return this.alerts.onAlert(listener);
-  }
-
-  /**
-   * Keeps a location from the phone, with the time when the phone took it. True when Eva kept it:
-   * she drops an older point, and keeps a live stream at most once a minute. Only the hub keeps it,
-   * because only the hub runs Eva's work and Telegram. The write to the vault follows when it
-   * is due.
-   */
-  saveLocation(input: LocationInput, source: LocationSource, takenAt: Date, shared: boolean): boolean {
-    if (this.role() !== "hub") {
-      throw new EvaError("setting_forbidden", "Only the hub computer keeps your location. Open its page to send it.");
-    }
-    const kept = this.locations.keep(input, source, takenAt, shared);
-    if (kept) this.inBackground("The location write", () => this.writeLocationIfDue());
-    return kept;
-  }
-
-  /**
-   * Where the person is: the phone's location from the last 24 hours, or else the home place of
-   * `Life/About me.md`. Null when Eva knows neither. The hub can know a newer point than the note.
-   */
-  currentPlace(): CurrentPlace | null {
-    const last = this.locations.newest();
-    if (last !== null && this.options.now().getTime() - Date.parse(last.at) < locationFreshMs) {
-      const { latitude, longitude, accuracy, source, at } = last;
-      return { latitude, longitude, accuracy, source, at };
-    }
-    const vaultPath = this.options.config.vaultPath;
-    const home = vaultPath === null ? null : readHomePlace(vaultPath);
-    return home === null ? null : { latitude: home.lat, longitude: home.lon, accuracy: null, source: "home", at: null };
-  }
-
-  /**
-   * True when the phone's recent point is near the home place of `Life/About me.md`, false when it
-   * is far. Null with no recent point or no home place. Eva asks no outside service for a place name,
-   * so this is the only "where" that the Status card of Settings can show (#1251).
-   */
-  nearHome(): boolean | null {
-    const place = this.currentPlace();
-    const vaultPath = this.options.config.vaultPath;
-    const home = place === null || place.source === "home" || vaultPath === null ? null : readHomePlace(vaultPath);
-    if (place === null || home === null) return null;
-    const moved = distanceMeters(place, { latitude: home.lat, longitude: home.lon });
-    // A blurry point, such as one from a cell tower, cannot say that the person left.
-    return moved <= Math.max(homeRadiusMeters, place.accuracy ?? 0);
-  }
-
-  /**
-   * Writes the hub's newest point into `Life/About me.md` when it is due, between two sync steps
-   * and never during an Assistant turn. The next sync carries the change. `endingTurn` is the chat
-   * whose turn ends now: Eva writes before its snapshot, so an undo of that turn stays whole.
-   */
-  private async writeLocationIfDue(endingTurn?: string): Promise<void> {
-    if (this.role() !== "hub") {
-      // Only the hub writes, so a former hub has no location problem any more.
-      this.alerts.report("last_location", null);
-      return;
-    }
-    if (!this.locations.hasWork) return;
-    // The upgrade branch holds only the upgrade and the notes of other chats: the point waits for its end (#773).
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath !== null && upgradeIsOpen(vaultPath)) return;
-    // One job in the sync queue is enough. The end of a turn still queues its own, before its snapshot.
-    const queues = endingTurn === undefined;
-    if (queues && this.locationWriteQueued) return;
-    if (queues) this.locationWriteQueued = true;
-    try {
-      await this.vault.exclusive(() => {
-        // From here on, a new point needs a new job.
-        if (queues) this.locationWriteQueued = false;
-        if (this.vaultTurnRunning(endingTurn)) return;
-        // A vault upgrade can start while the job waits in the queue.
-        if (vaultPath !== null && upgradeIsOpen(vaultPath)) return;
-        const problem = lastLocationProblem(
-          this.locations.writeIfDue(),
-          vaultPath === null ? undefined : aboutMeFileOf(vaultPath),
-        );
-        if (problem !== "keep") this.alerts.report("last_location", problem);
-      });
-    } catch (error) {
-      // A locked note or a full disk must not stop the background tick or the end of a turn.
-      const reason = error instanceof Error ? error.message : String(error);
-      this.options.logger?.log("warn", "Eva could not save the location in the vault.", { reason });
-      this.alerts.report(
-        "last_location",
-        lastLocationWriteProblem(reason, vaultPath === null ? undefined : aboutMeFileOf(vaultPath)),
-      );
-    } finally {
-      if (queues) this.locationWriteQueued = false;
-    }
-  }
-
-  /** The public key that a device needs to subscribe, and whether this machine sends the alerts. */
-  pushKey(): { readonly publicKey: string; readonly isHub: boolean } {
-    return { publicKey: this.webPush.publicKey(), isHub: this.role() === "hub" };
-  }
-
-  pushDevices(): PushDevice[] {
-    return this.webPush.devices();
-  }
-
-  /** `deviceToken` is the caller's device login, or null for a login with the token. */
-  subscribePush(subscription: PushSubscriptionInput, label: string, deviceToken: string | null): void {
-    const device = deviceToken === null ? undefined : this.deviceLogins.list(deviceToken).find((each) => each.current);
-    this.webPush.subscribe(subscription, label, device?.id ?? null);
-  }
-
-  unsubscribePush(endpoint: string): boolean {
-    return this.webPush.unsubscribe(endpoint);
-  }
-
-  /** False when the device has no subscription. */
-  setPushKinds(endpoint: string, kinds: readonly NotificationKind[]): boolean {
-    return this.webPush.setKinds(endpoint, kinds);
-  }
-
-  /**
-   * A page of a device is in view, with the chats that it shows, or went out of view. Eva sends
-   * that device no alert while one of its pages is in view, and no chat's answer while one of its
-   * pages shows that chat. `chats` null: a page from before #614, which holds back every chat's push.
-   * `endpoint` null: the device gets no notifications. `active`: the person used the page a short
-   * time ago, so Eva sends no device a notification of a chat that the page shows (#1136).
-   * False when Eva keeps no claim: the address has no subscription, or too many pages claim.
-   */
-  markPushInView(
-    endpoint: string | null,
-    pageId: string,
-    inView: boolean,
-    chats: readonly string[] | null = [],
-    active = false,
-  ): boolean {
-    return this.webPush.markInView(endpoint, pageId, inView, chats, active);
-  }
-
-  /** Sends a test notification to the devices only, not to Telegram. */
-  async testPush(): Promise<void> {
-    await this.pushAlert(
-      {
-        key: "push_test",
-        level: "news",
-        message: "This is a test notification from Eva.",
-        at: this.options.now().toISOString(),
-      },
-      null,
-    );
-  }
-
-  /**
-   * The newest alerts, newest first: a device shows the first one after a push. With an endpoint,
-   * only the alerts that went to that device.
-   */
-  recentNotifications(endpoint: string | null = null): readonly PushedAlert[] {
-    return this.recentAlerts
-      .filter((entry) => endpoint === null || entry.endpoints.has(endpoint))
-      .map((entry) => entry.alert);
-  }
-
-  /**
-   * `kind` null is a test: it goes to every device. `sessionId`: the chat whose page in view holds
-   * the alert back, or null for any page in view. `readChat`: the chat of the alert, which goes to
-   * no device while the person reads that chat on any device.
-   */
-  private async pushAlert(
-    alert: PushedAlertInput,
-    kind: NotificationKind | null,
-    sessionId: string | null = null,
-    readChat: string | null = null,
-  ): Promise<void> {
-    const endpoints = this.webPush.recipients(kind, sessionId, readChat);
-    // An entry for nobody would push the entries of the other devices out of the short list.
-    if (kind !== null && endpoints.length === 0) return;
-    this.pushedCount += 1;
-    // The entry goes in the list first: a device reads the list as soon as the push wakes it.
-    this.recentAlerts.unshift({ alert: { ...alert, seq: this.pushedCount }, endpoints: new Set(endpoints) });
-    this.recentAlerts.splice(recentAlertCount);
-    await this.webPush.notify(endpoints);
-  }
-
-  /** A turn end of an engine tells whether its login works. Another failure says nothing about it. */
-  private reportEngineLogin(event: Extract<SessionEvent, { kind: "turn_failed" | "turn_finished" }>): void {
-    if (event.kind === "turn_failed" && event.loginExpired !== true) return;
-    // A chat that was deleted meanwhile no longer names its engine.
-    const engine = this.sessions.list().find((session) => session.id === event.sessionId)?.engine;
-    if (engine === undefined) return;
-    // The running engines got their provider at start.
-    const providerInUse =
-      engine === "claude-code" &&
-      claudeProviderVariables(
-        this.options.config.engines.claudeCode.provider,
-        this.options.secrets.claudeProviderKey,
-      ) !== null;
-    this.alerts.report(
-      `engine_login:${engine}`,
-      event.kind === "turn_failed" ? engineLoginProblem(engine, providerInUse) : null,
-    );
-  }
-
-  /** A front end reports a problem that only it can see, such as a Telegram poll that fails. */
-  reportProblem(key: string, problem: AlertProblem | null): void {
-    this.alerts.report(key, problem);
-  }
-
-  /**
-   * The person dismissed an open problem. It stays listed, but the visor stops counting it,
-   * until it rises to an error or clears. False when no such problem is open.
-   */
-  hideProblem(key: string): boolean {
-    if (key === vaultStructureKey) return this.readVaultStructureWarning();
-    if (this.plainHistory.read(key)) {
-      // Read means closed: a restart opens only an unread notice again.
-      this.alerts.hide(key);
-      this.alerts.dismiss(key);
-      return true;
-    }
-    return this.alerts.hide(key);
-  }
-
-  /**
-   * The person snoozed an open problem until a time, such as tomorrow morning (#1315). Unlike a
-   * dismiss, a snooze closes no notice: the notice comes back at that time.
-   */
-  snoozeProblem(key: string, until: string): "snoozed" | "not_open" | "past_time" {
-    return this.alerts.snooze(key, until);
-  }
-
-  /** The person brought back a snoozed or dismissed problem (#1315). */
-  showProblem(key: string): boolean {
-    return this.alerts.show(key);
-  }
-
-  /** The notification history, oldest first. */
-  notifications(): NotificationsView {
-    return { entries: this.alerts.historyEntries() };
-  }
-
-  /** A read is no fix, so "all" leaves the open problems as they are (#1315). */
-  markNotificationsRead(choice: { readonly seqs: readonly number[] } | { readonly all: true }): NotificationsView {
-    if ("all" in choice) this.alerts.markAllRead();
-    else this.alerts.markRead(choice.seqs);
-    return this.notifications();
   }
 
   /**
@@ -1969,29 +1694,6 @@ export class Eva {
     const vaultPath = this.options.config.vaultPath;
     if (alignment === null || vaultPath === null || !existsSync(vaultPath)) return;
     this.alerts.report("template_alignment", this.role() === "hub" ? alignmentProblem(alignment.list()) : null);
-  }
-
-  /**
-   * Raises an alert while the default engine has no program, so a failed chat has a reason on the
-   * phone. Call it after the Telegram bot starts. Chats read the engines at start, so the start value counts.
-   */
-  noticeDefaultEngine(): void {
-    const engine = this.options.config.engines.default;
-    const state = this.options.engines.some((loaded) => loaded.name === engine)
-      ? "loaded"
-      : (this.options.locateEngine?.(engine) ?? null) === null
-        ? "missing"
-        : "installed";
-    this.alerts.report(
-      "default_engine",
-      engineMissingProblem(engine, state, this.options.toolPlaces?.platform ?? process.platform),
-    );
-    this.alerts.report("default_engine_restart", engineRestartProblem(engine, state));
-  }
-
-  /** The start found the marker of a run that never stopped cleanly. */
-  reportUncleanExit(): void {
-    this.alerts.notify("unclean_exit", "warn", uncleanExitMessage);
   }
 
   /** The last warnings and errors of Eva's own log, at most 100. */
@@ -2488,110 +2190,6 @@ export class Eva {
         reason: String(error),
       });
     });
-  }
-
-  /**
-   * Writes this machine's open problems to the vault, and the next save pushes them. Only the hub
-   * runs Telegram, so the hub raises the problems of the other machines (#126).
-   */
-  private exchangeMachineReports(): void {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null) return;
-    // The role reads hub.json now, because this hook runs before the tick notices a role change.
-    const isHub = this.role() === "hub";
-    if (!isHub) {
-      // The new hub sends these problems, so a "resolved" line from here would be false.
-      for (const keys of this.relayed.values()) for (const key of keys) this.alerts.dismiss(key);
-      this.relayed = new Map();
-      // A satellite runs no Thing of Eva, so nothing would clear their problems of its time as hub.
-      for (const alert of this.alerts.openAlerts())
-        if (alert.key.startsWith("eva_work:")) this.alerts.dismiss(alert.key);
-      // A satellite runs no calendar pass, so nothing would close its questions and its problem.
-      for (const alert of this.alerts.openAlerts())
-        if (alert.key.startsWith(calendarQuestionPrefix) || alert.key === thingCalendarProblemKey)
-          this.alerts.dismiss(alert.key);
-    }
-    const problems = this.alerts
-      .openAlerts()
-      // A sync problem would travel through the sync that it breaks, so it arrives only after it clears.
-      .filter((alert) => alert.key !== "vault_sync" && !alert.key.startsWith("machine:"))
-      // The hub warns about the vault structure itself, so a relay of it would come twice (#801).
-      .filter((alert) => alert.key !== vaultStructureKey)
-      // Every machine sees the same vault and warns about its places itself (#1183).
-      .filter((alert) => alert.key !== vaultPlacesKey)
-      // The hub sends the reminders, so it must know which notice the person hid here.
-      .map((alert) => {
-        if (!this.alerts.isHidden(alert.key)) return alert;
-        const hiddenUntil = this.alerts.snoozedUntil(alert.key);
-        return { ...alert, hidden: true as const, ...(hiddenUntil === undefined ? {} : { hiddenUntil }) };
-      });
-    const now = this.options.now();
-    const written = writeMachineReport(vaultPath, { machine: this.machine, version: evaVersion, problems }, now);
-    if (written === "no_vault") return;
-    this.noticeReportName(written === "name_taken");
-
-    if (!isHub) {
-      this.forgetStaleRelayedMarks();
-      return;
-    }
-    const relayed = new Map<string, ReadonlySet<string>>();
-    for (const { file, report } of readMachineReports(vaultPath)) {
-      if (report === null) {
-        // A broken file, such as one in a sync conflict, keeps its problems until it reads again.
-        const kept = this.relayed.get(file);
-        if (kept !== undefined) relayed.set(file, kept);
-        continue;
-      }
-      if (report.machine === this.machine) continue;
-      const ageMs = report.reportedAt === undefined ? null : now.getTime() - Date.parse(report.reportedAt);
-      const keys = new Set<string>();
-      for (const problem of report.problems) {
-        const key = `machine:${report.machine}:${problem.key}`;
-        keys.add(key);
-        // The person hid it on that machine, so the hub sends no alert for it either.
-        this.alerts.relayMark(
-          key,
-          problem.hidden === true
-            ? { level: problem.level, ...(problem.hiddenUntil === undefined ? {} : { until: problem.hiddenUntil }) }
-            : null,
-        );
-        this.alerts.report(
-          key,
-          relayedProblem(report.machine, this.machine, machineReportFile(report.machine), problem, ageMs),
-        );
-      }
-      relayed.set(file, keys);
-    }
-    for (const [file, keys] of this.relayed)
-      for (const key of keys) {
-        if (relayed.get(file)?.has(key) === true) continue;
-        // Windows sends its gap as news now, so "The shell stays out of the vault" would be false (#825).
-        if (key.endsWith(":shell_wall")) this.alerts.dismiss(key);
-        // A read notice about plain versions is no fix: the remote still holds them, so "resolved" would be false (#1110).
-        else if (key.includes(":vault_plain_history:")) this.alerts.dismiss(key);
-        else this.alerts.report(key, null);
-      }
-    this.relayed = relayed;
-    this.forgetStaleRelayedMarks();
-  }
-
-  /**
-   * Once, after the first read of the machine reports. A relayed problem that cleared while Eva
-   * was off never reports "resolved" here, so its saved mark would silence its next failure.
-   */
-  private forgetStaleRelayedMarks(): void {
-    if (this.hiddenMarksChecked) return;
-    this.hiddenMarksChecked = true;
-    this.alerts.forgetHiddenUnlessOpen((key) => key.startsWith("machine:"));
-  }
-
-  /** Logs once when another machine's report holds the file of this machine's name. */
-  private noticeReportName(taken: boolean): void {
-    if (taken && !this.reportNameTaken)
-      this.options.logger?.log("warn", "Another machine's report uses the file of this machine's name.", {
-        file: machineReportFile(this.machine),
-      });
-    this.reportNameTaken = taken;
   }
 
   /**

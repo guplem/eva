@@ -119,7 +119,7 @@ export class TelegramBot {
     this.poll = new PollHealth({
       clock,
       report: (problem) => {
-        eva.reportProblem(pollProblemKey, problem);
+        eva.problems.report(pollProblemKey, problem);
       },
       describeError: (error) => this.describeError(error),
       ...logger,
@@ -167,7 +167,7 @@ export class TelegramBot {
       void this.parts.events.onEvent(event);
     });
     this.unsubscribeEvaWork = eva.onEvaWork((event) => evaWork.onEvent(event));
-    this.unsubscribeAlerts = eva.onAlert((alert) => this.parts.alerts.send(alert));
+    this.unsubscribeAlerts = eva.problems.onAlert((alert) => this.parts.alerts.send(alert));
     // The paired chat confirms each new browser of the web UI.
     this.detachDeviceApprover = eva.deviceLogins.attachApprover({
       name: "Telegram",
@@ -371,8 +371,8 @@ export class TelegramBot {
     this.unsubscribeEvaWork();
     this.unsubscribeAlerts();
     // A bot that stops (another machine became the hub) has no poll problem any more.
-    this.options.eva.reportProblem(pollProblemKey, null);
-    this.options.eva.reportProblem(blockedProblemKey, null);
+    this.options.eva.problems.report(pollProblemKey, null);
+    this.options.eva.problems.report(blockedProblemKey, null);
     this.detachDeviceApprover();
     this.parts.typing.stopAll();
     this.parts.drafts.stop();
@@ -396,7 +396,7 @@ export class TelegramBot {
     if (message.chat.id !== this.paired.chat() || !this.paired.isAllowedSender(message.from?.id)) return false;
     // The time of the move, not of its arrival: a backlog after a restart must not look new.
     const sentAt = message.edit_date ?? message.date;
-    this.options.eva.saveLocation(
+    this.options.eva.location.save(
       { latitude: location.latitude, longitude: location.longitude, accuracy: location.horizontal_accuracy ?? null },
       "telegram",
       sentAt === undefined ? new Date() : new Date(sentAt * 1000),
@@ -540,7 +540,7 @@ export class TelegramBot {
         this.moveChat(from, to);
       },
       reachable: (chatId, problem) => {
-        if (chatId === this.paired.chat()) this.options.eva.reportProblem(blockedProblemKey, problem);
+        if (chatId === this.paired.chat()) this.options.eva.problems.report(blockedProblemKey, problem);
       },
     };
   }

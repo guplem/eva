@@ -2476,8 +2476,8 @@ describe("alerts, logs and restart", () => {
 
   test("each alert goes to the main chat of the allowed chat, and its end too", async () => {
     const bot = createBot();
-    eva.reportProblem("vault_sync", problem);
-    eva.reportProblem("vault_sync", null);
+    eva.problems.report("vault_sync", problem);
+    eva.problems.report("vault_sync", null);
     await settle(bot, () => telegram.sentTexts().length >= 2);
     expect(telegram.sentTexts()).toEqual([`Problem: ${problem.message}`, `Resolved: ${problem.resolvedMessage}`]);
     expect(telegram.callsTo("sendMessage")[0]?.params["message_thread_id"]).toBeUndefined();
@@ -2529,7 +2529,7 @@ describe("alerts, logs and restart", () => {
 
   test("the question about a deleted calendar event has its three answers as buttons (#1438)", async () => {
     const bot = createBot();
-    eva.reportProblem("thing_calendar:dentist", {
+    eva.problems.report("thing_calendar:dentist", {
       level: "warn",
       message: "Someone changed the event.",
       resolvedMessage: "Agree again.",
@@ -2551,11 +2551,11 @@ describe("alerts, logs and restart", () => {
 
   test("before pairing, an alert goes nowhere; after a stop, the bot sends no more alerts", async () => {
     const unpaired = createBot(null);
-    eva.reportProblem("vault_sync", problem);
+    eva.problems.report("vault_sync", problem);
     await unpaired.stop();
     const stopped = createBot();
     await stopped.stop();
-    eva.reportProblem("vault_sync", null);
+    eva.problems.report("vault_sync", null);
     await Bun.sleep(20);
     expect(telegram.sentTexts()).toEqual([]);
   });
@@ -2567,7 +2567,7 @@ describe("alerts, logs and restart", () => {
     expect(telegram.sentTexts()[0]).toStartWith("All good\nEva ");
     // A phone sees the version of Claude Code and the other tools too.
     expect(telegram.sentTexts()[0]).toMatch(/\nTools: /);
-    eva.reportProblem("vault_sync", problem);
+    eva.problems.report("vault_sync", problem);
     telegram.sendText(owner, "/status");
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("1 problem\n")));
     expect(telegram.sentTexts().find((text) => text.startsWith("1 problem\n"))).toContain(`• ${problem.message}`);
@@ -3041,11 +3041,11 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendMessageWith(owner, { location: { latitude: 37.77, longitude: -122.42, live_period: 3600 } });
     await settle(bot, () => telegram.sentTexts().length === 1);
     expect(telegram.sentTexts()[0]).toContain("while you share it");
-    expect(eva.currentPlace()).toMatchObject({ latitude: 37.77, longitude: -122.42, source: "telegram" });
+    expect(eva.location.currentPlace()).toMatchObject({ latitude: 37.77, longitude: -122.42, source: "telegram" });
     // Eva keeps one point every 15 minutes, so the next move counts only after that.
     clock = new Date(clock.getTime() + 16 * 60_000);
     telegram.editMessageWith(owner, { location: { latitude: 37.78, longitude: -122.41, horizontal_accuracy: 12 } });
-    await settle(bot, () => eva.currentPlace()?.latitude === 37.78);
+    await settle(bot, () => eva.location.currentPlace()?.latitude === 37.78);
     expect(telegram.sentTexts()).toHaveLength(1);
     expect(engine.requests).toEqual([]);
   });
@@ -3058,7 +3058,7 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendMessageWith(owner, { location: { latitude: 40.4, longitude: -3.7 } });
     await settle(bot, () => telegram.sentTexts().length === 3);
     expect(telegram.sentTexts()[1]).toBe("Eva cannot read places yet.");
-    expect(eva.currentPlace()).toMatchObject({ latitude: 40.4, source: "telegram" });
+    expect(eva.location.currentPlace()).toMatchObject({ latitude: 40.4, source: "telegram" });
   });
 
   test("a location from a stranger never counts as the person's", async () => {
@@ -3069,7 +3069,7 @@ describe("files (lessons 72, 74, 124)", () => {
     telegram.sendText(9999, "hi");
     await settle(bot, () => telegram.sentTexts().length === 1);
     expect(telegram.sentTexts()[0]).toContain("This bot is private");
-    expect(eva.currentPlace()).toBeNull();
+    expect(eva.location.currentPlace()).toBeNull();
   });
 
   test("a failed download gets a sentence", async () => {

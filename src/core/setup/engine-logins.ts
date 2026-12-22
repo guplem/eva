@@ -91,6 +91,7 @@ export class EngineLogins {
     return this.piLogins().models(this.piLoginPlace());
   }
 
+  /** Removes the saved login of one pi provider. */
   async logOutOfPi(provider: string): Promise<void> {
     await this.piLogins().logout(this.piLoginPlace(), provider);
   }

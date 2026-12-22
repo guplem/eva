@@ -76,6 +76,7 @@ export class Setup {
     });
   }
 
+  /** The Setup section now: the saved state, the progress list, and what waits for a restart. */
   async state(): Promise<EvaSetupState> {
     const { secrets: saved, config: savedConfig } = this.options.live.saved();
     // The engines, git and Telegram read the tokens at start, so a token saved since then waits for a restart.

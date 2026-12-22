@@ -14,128 +14,50 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
-  type RefObject,
 } from "react";
-import {
-  effortLevels,
-  modelAliases,
-  takesEffort,
-  type EffortLevel,
-  type EngineName,
-  type ModelAlias,
-} from "../../../../shared/engine-port.ts";
 import { chatKind } from "../../../../shared/chat-kind.ts";
-import { api, type ChatBlocker, type ComposerMenuItems, type SessionRecord } from "../api/api.ts";
-import type { NoteWait } from "../../../../core/voice/note-wait.ts";
+import { api, type ChatBlocker } from "../api/api.ts";
 import { messageWithFiles, pastedFiles } from "./attachments.ts";
 import { markdownLink } from "./pasted-link.ts";
-import { pendingFiles, type OfferedFile } from "./pending-files.ts";
-import {
-  answeredModel,
-  engineLock,
-  composerPlaceholder,
-  effortLabel,
-  effortName,
-  engineLabel,
-  modelLabel,
-  modelNote,
-  newMessageId,
-  restoredText,
-  sendsOnEnter,
-} from "../sessions/conversation-parts.ts";
+import { pendingFiles } from "./pending-files.ts";
+import { composerPlaceholder, restoredText, sendsOnEnter } from "../sessions/conversation-parts.ts";
 import { ColumnDivider } from "../ui/ColumnDivider.tsx";
-import { composerHeightRange, heightShare, readComposerHeight, saveComposerHeight } from "./composer-height.ts";
-import { autoTextHeight, foldsToOneRow, plusMenuHeight } from "./composer-layout.ts";
-import { menuMargin } from "../ui/menu-place.ts";
+import { composerHeightRange } from "./composer-height.ts";
+import { autoTextHeight, foldsToOneRow } from "./composer-layout.ts";
 import { playCue } from "../ui/cues.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
-import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
-import { Segmented } from "../ui/Segmented.tsx";
+import { ProgressBar } from "../ui/Loading.tsx";
 import { RawEditor } from "../text/RawEditor.tsx";
 import { useMentionPicker } from "./MentionPicker.tsx";
-import { MenuButton, MenuItems, useContextMenu, type MenuItem } from "../ui/Menu.tsx";
+import { MenuButton, useContextMenu, type MenuItem } from "../ui/Menu.tsx";
 import { fillsSuggestion, readRepliesWhileTyping, shownReplies, suggestionHint } from "./suggested-replies.ts";
 import { composerMenuItems, insertedText } from "./menu-text.ts";
 import { setupBlock } from "../new-chat/new-chat.ts";
 import { prepareSendMorph, startSendMorph } from "./send-morph-player.ts";
-import { UnsentTexts } from "./unsent-texts.ts";
-import { clearTextSource, onTextSource, takeFocusAsk, textSourceOf } from "./text-sources.ts";
+import { useTextSource } from "./text-source-hook.ts";
 import { settingsHash } from "../settings/settings-routes.ts";
-import { recordingTime, recordingType, timeLeft, withHeardText } from "../voice/voice-notes.ts";
+import { recordingTime, timeLeft, withHeardText } from "../voice/voice-notes.ts";
 import { forgetSent, noteSent } from "../voice/read-aloud-settings.ts";
 import { unlockSpeech } from "../voice/ReadAloud.tsx";
 import { goTo } from "../ui/back-layers.ts";
-import { useBackLayer } from "../ui/back-layer-hook.ts";
 import { readSendKeys } from "./send-key.ts";
 import { isTextField } from "../ui/keyboard-watch.ts";
 import { isTouchScreen, keepFocus } from "../ui/touch-focus.ts";
-import { useExitFadeRef } from "../ui/exit-fade.ts";
-
-/**
- * What the composer shows of a chat. A new chat has no record until its first message, so it has
- * no id and no clone yet, and takes no file of a clone.
- */
-type ComposerChat = Pick<SessionRecord, "engine" | "modelAlias" | "effort" | "mode" | "parentId" | "turns"> &
-  Partial<Pick<SessionRecord, "firstMessageDraft" | "id" | "clone">>;
-
-/**
- * The id of this tab, so it skips its own changes when Eva sends them back. The tab keeps it across
- * a reload: Eva lets a tab write over its own newest text. A page on a plain http address has no
- * `crypto.randomUUID`, and the id needs no strength.
- */
-const pageWriter = ((): string => {
-  const key = "eva-unsent-writer";
-  try {
-    const kept = window.sessionStorage.getItem(key);
-    if (kept !== null) return kept;
-  } catch {
-    // A blocked storage gives each load a new id.
-  }
-  const made = `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  try {
-    window.sessionStorage.setItem(key, made);
-  } catch {
-    // The id still serves this load.
-  }
-  return made;
-})();
-
-/** The unsent text of each chat, by its draft key. Eva keeps it too, so every device shows it (issue 652). */
-export const unsentTexts = new UnsentTexts(() => window.sessionStorage, {
-  remote: {
-    list: () => api.unsentTexts(),
-    save: (key, text, keepEmpty, base) => api.saveUnsentText(key, text, keepEmpty, pageWriter, base),
-  },
-  timers: {
-    set: (run, ms) => setTimeout(run, ms),
-    clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-  },
-  writer: pageWriter,
-});
-
-/** How the chip changes the engine of a chat that has no turn yet, and the model and effort of any chat. */
-export interface ChatChoices {
-  readonly setEngine: (engine: EngineName) => Promise<unknown>;
-  readonly setModel: (model: ModelAlias) => Promise<unknown>;
-  readonly setEffort: (effort: EffortLevel) => Promise<unknown>;
-}
-
-/** The choices of a chat that has a record: the server keeps them. */
-export function storedChoices(sessionId: string): ChatChoices {
-  return {
-    setEngine: (engine) => api.setEngine(sessionId, engine),
-    setModel: (model) => api.setModel(sessionId, model),
-    setEffort: (effort) => api.setEffort(sessionId, effort),
-  };
-}
+import type { ComposerChat, ChatChoices } from "./chat-choices.ts";
+import { unsentTexts } from "./page-unsent-texts.ts";
+import { useUnsentText } from "./unsent-text-hook.ts";
+import { EngineChip } from "./EngineChip.tsx";
+import { useAttachments } from "./attachment-hook.ts";
+import { useVoiceNote } from "./voice-note-hook.ts";
+import { isPhoneSized, useVisibleHeight, useLineHeight, useComposerHeight } from "./composer-size-hooks.ts";
+import { useComposerMenu } from "./composer-menu-hook.ts";
 
 interface ComposerProps {
   readonly session: ComposerChat;
@@ -178,26 +100,7 @@ export function Composer({
 }: ComposerProps): ReactElement {
   // A chat that goes on from a summary starts with it, so the person reads it before it goes (issue 522).
   const summary = session.turns.length === 0 ? (session.firstMessageDraft ?? null) : null;
-  const [text, setTypedText] = useState(
-    () => (draftKey === undefined ? undefined : unsentTexts.find(draftKey)) ?? summary ?? "",
-  );
-  // A send awaits the core, so its failure reads the text typed since then here, not from its closure.
-  const typed = useRef(text);
-  /** Where the person last put the cursor, or null when they did not, as in a draft that came back. */
-  const caret = useRef<{ start: number; end: number } | null>(null);
-  /** True once the person typed or tapped in the box since Eva last set its text. */
-  const touched = useRef(false);
-  const setText = (value: string): void => {
-    // A cleared summary stays cleared: without the entry, the box would start with the summary again.
-    if (draftKey !== undefined) unsentTexts.set(draftKey, value, summary !== null);
-    // The text of a widget is gone once the person sends it or clears it, and so is its source.
-    if (draftKey !== undefined && value.trim() === "") clearTextSource(draftKey);
-    typed.current = value;
-    setTypedText(value);
-    // A new text makes the old cursor wrong, until the person types or taps again.
-    caret.current = null;
-    touched.current = false;
-  };
+  const { text, typed, caret, touched, setText } = useUnsentText(draftKey, summary);
   /**
    * Puts the message of a failed send back. A chat's box can mount again during the send, so the
    * stored draft of the chat is newer than this box's text.
@@ -207,22 +110,6 @@ export function Composer({
     // Undo would bring back a text from before the restored message.
     setUndoText(null);
   };
-  // A failed send of a box that is gone restores its text to the store, so this box follows the store.
-  useEffect(() => {
-    if (draftKey === undefined) return;
-    const follow = (): void => {
-      const stored = unsentTexts.find(draftKey) ?? summary ?? "";
-      // The store also tells the box of its own changes. Only another text makes the cursor wrong.
-      if (stored !== typed.current) {
-        caret.current = null;
-        touched.current = false;
-      }
-      typed.current = stored;
-      setTypedText(stored);
-    };
-    follow();
-    return unsentTexts.subscribe(draftKey, follow);
-  }, [draftKey, summary]);
   const [sending, setSending] = useState(false);
   const [dropping, setDropping] = useState(false);
   // A chat in a clone keeps its files in the clone, so the core needs the chat with each upload (#706).
@@ -363,24 +250,7 @@ export function Composer({
   const lineId = useId();
   const hintId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  // Who wrote the text that Eva put in the box, such as a widget (#696). A fill also asks for the focus.
-  const [source, setSource] = useState(() => (draftKey === undefined ? null : textSourceOf(draftKey)));
-  useEffect(() => {
-    if (draftKey === undefined) return undefined;
-    const follow = (): void => {
-      setSource(textSourceOf(draftKey));
-      if (!takeFocusAsk(draftKey)) return;
-      // After the render of the new text, so the cursor goes to its end.
-      requestAnimationFrame(() => {
-        const field = box.current;
-        if (field === null) return;
-        field.focus({ preventScroll: true });
-        field.setSelectionRange(field.value.length, field.value.length);
-      });
-    };
-    follow();
-    return onTextSource(draftKey, follow);
-  }, [draftKey]);
+  const source = useTextSource(draftKey, box);
   const height = useComposerHeight(box, text);
   const visibleHeight = useVisibleHeight();
   // A short screen, such as a phone with its keyboard up, gets one row, and the + button opens the settings (#943).
@@ -855,594 +725,9 @@ export function Composer({
   );
 }
 
-/** The engines of the last read, so a menu that opens again shows its Engine choice at once and does not jump. */
-let knownEngines: readonly EngineName[] = [];
-
-/**
- * The engine, model and effort of the chat. A chat with no turn picks the engine here. Afterwards
- * the menu says why it is fixed: a phone has no hover, so a tooltip alone would not reach it. The
- * model changes between turns, with a note on the cost. The effort changes at any time.
- */
-function EngineChip({
-  session,
-  choices,
-  running,
-  onChanged,
-  trigger = "chip",
-  actions = [],
-  onOpenChange,
-}: {
-  readonly session: ComposerChat;
-  readonly choices: ChatChoices;
-  readonly running: boolean;
-  readonly onChanged: () => Promise<void>;
-  /** "plus" opens the same menu from the + button of a folded box, with the other settings of the row (#943). */
-  readonly trigger?: "chip" | "plus";
-  /** The other settings of the row, such as Attach a file and the text actions, above the engine. */
-  readonly actions?: readonly MenuItem[];
-  readonly onOpenChange?: (open: boolean) => void;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
-  useBackLayer(open, () => setOpen(false));
-  const tell = useRef(onOpenChange);
-  tell.current = onOpenChange;
-  useEffect(() => {
-    tell.current?.(open);
-    // A menu that unmounts open, such as on a send, must not leave the box folded.
-    return () => tell.current?.(false);
-  }, [open]);
-  const [found, setFound] = useState<readonly EngineName[]>(knownEngines);
-  const [savingCount, setSaving] = useState(0);
-  const saving = savingCount > 0;
-  const root = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuRef = useExitFadeRef(menu);
-  const [menuHeight, setMenuHeight] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!open || trigger !== "plus") return;
-    const measure = (): void => {
-      // The lower edge of the menu, not the + button: a folded box puts the menu above its row of files.
-      const edge = menu.current;
-      if (edge === null) return;
-      const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
-      const roomAbove = edge.getBoundingClientRect().bottom - clipTop(edge) - menuMargin;
-      setMenuHeight(plusMenuHeight({ visibleHeight, roomAbove }));
-    };
-    measure();
-    // A phone keyboard that opens or closes moves the box, so the room changes.
-    const viewport = window.visualViewport ?? window;
-    viewport.addEventListener("resize", measure);
-    return () => viewport.removeEventListener("resize", measure);
-  }, [open, trigger]);
-  const showError = useShowError();
-  const lock = engineLock(session, running);
-  const note = modelNote(session, running);
-
-  // A locked chat needs the list too: the menu shows every engine turned off, with the reason (#1314).
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    api
-      .setupState()
-      .then((state) => {
-        knownEngines = state.engines;
-        if (current) setFound(state.engines);
-      })
-      // The menu still offers the chat's own engine.
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    const onPointer = (event: PointerEvent): void => {
-      if (!(event.target instanceof Node) || root.current?.contains(event.target) !== true) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [open]);
-
-  // Saves that overlap can end in any order, so each save waits for the one before it. The queue
-  // lives here, not in the menu: the menu can close and open again during a save.
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const choose = (change: () => Promise<unknown>): Promise<boolean> => {
-    setSaving((count) => count + 1);
-    const saved = queue.current.then(async () => {
-      try {
-        await change();
-        await onChanged();
-        return true;
-      } catch (caught) {
-        showError(caught);
-        return false;
-      } finally {
-        setSaving((count) => count - 1);
-      }
-    });
-    queue.current = saved;
-    return saved;
-  };
-
-  // The newest effort that the person picked. The slider shows it until the chat's record shows
-  // it too, so a save that ends, or a refresh that comes late, never pulls the slider back.
-  const [picked, setPicked] = useState<EffortLevel | null>(null);
-  const effortSaves = useRef(0);
-  // An effort that waits for the save before it. Keys pressed meanwhile change only this level.
-  const nextEffort = useRef<EffortLevel | null>(null);
-  const pickEffort = (effort: EffortLevel): void => {
-    setPicked(effort);
-    const queued = nextEffort.current !== null;
-    nextEffort.current = effort;
-    if (queued) return;
-    effortSaves.current += 1;
-    void choose(() => {
-      const next = nextEffort.current ?? effort;
-      nextEffort.current = null;
-      return choices.setEffort(next);
-    }).then((done) => {
-      effortSaves.current -= 1;
-      // A failed save leaves the chat's level as it was, and the slider shows it again.
-      if (!done && effortSaves.current === 0) setPicked(null);
-    });
-  };
-  useEffect(() => {
-    if (effortSaves.current === 0) setPicked(null);
-  }, [session.effort]);
-
-  const engines = found.includes(session.engine) ? found : [session.engine, ...found];
-  // A model with no effort level, such as Claude Code's Haiku, offers none (#550).
-  const effortShown = takesEffort(session.engine, session.modelAlias);
-  return (
-    <div className="chip-picker" ref={root}>
-      {trigger === "plus" ? (
-        <button
-          className="icon-button composer-plus"
-          aria-label="Attach and settings"
-          data-tooltip="Attach, text actions, engine, model and effort"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          // The tap keeps the focus in the text, so a phone keyboard stays open.
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => setOpen((isOpen) => !isOpen)}
-        >
-          <Icon name="plus" />
-        </button>
-      ) : (
-        <button
-          className="chip"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          data-tooltip={
-            lock === null
-              ? "Pick the engine, the model and the effort"
-              : running
-                ? "Pick the effort"
-                : "Pick the model and the effort"
-          }
-          onClick={() => setOpen((isOpen) => !isOpen)}
-        >
-          <Icon name="bolt" />
-          <span className="chip-engine">{engineLabel(session.engine)} · </span>
-          {modelLabel(session.modelAlias, answeredModel(session.turns, session.modelAlias))}
-          {effortShown && <span className="chip-effort">· {effortLabel(session.effort)}</span>}
-          <Icon name="down" />
-        </button>
-      )}
-      {open && (
-        <div
-          className={trigger === "plus" ? "chip-menu composer-menu" : "chip-menu"}
-          ref={menuRef}
-          style={trigger === "plus" && menuHeight !== null ? { maxHeight: menuHeight } : undefined}
-          role="dialog"
-          aria-label={trigger === "plus" ? "Attach and settings" : "Engine, model and effort"}
-          onPointerDown={(event) => {
-            // A tap on a button keeps the focus in the text, so a phone keyboard stays open. The slider still drags.
-            if (trigger === "plus" && event.target instanceof Element && event.target.closest("button") !== null)
-              event.preventDefault();
-          }}
-        >
-          {actions.length > 0 && (
-            <>
-              <div className="menu composer-actions" role="group" aria-label="Actions">
-                <MenuItems items={actions} divided onChosen={() => setOpen(false)} />
-              </div>
-              <hr className="menu-divider" />
-            </>
-          )}
-          {/* A locked engine still shows its choice, turned off, with the reason under it. One engine is no choice (#1314). */}
-          {engines.length > 1 && (
-            <div className="chip-section">
-              <span className="chip-group-name">Engine</span>
-              <Segmented
-                label="Engine"
-                value={session.engine}
-                choices={engines.map((engine) => ({ value: engine, label: engineLabel(engine) }))}
-                disabled={saving || lock !== null}
-                onChange={(engine) => void choose(() => choices.setEngine(engine))}
-              />
-              {lock !== null && <p>{lock}</p>}
-            </div>
-          )}
-          <div className="chip-section">
-            <span className="chip-group-name">Model</span>
-            <Segmented
-              label="Model"
-              value={session.modelAlias}
-              choices={modelAliases.map((model) => ({ value: model, label: modelLabel(model) }))}
-              disabled={saving || running}
-              onChange={(model) => void choose(() => choices.setModel(model))}
-            />
-            {note !== null && <p>{note}</p>}
-          </div>
-          {effortShown && <EffortSlider effort={picked ?? session.effort} busy={saving} onPick={pickEffort} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The top of the nearest part of the page that cuts what passes its edge, such as the scrolling chat. */
-function clipTop(element: HTMLElement): number {
-  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
-    if (getComputedStyle(parent).overflow !== "visible") return Math.max(0, parent.getBoundingClientRect().top);
-  }
-  return 0;
-}
-
-/**
- * The effort levels have an order, so one slider shows them. The name follows each move, but the
- * chat takes the level only on the native `change` event: on release, or on each key press. So a
- * drag sends one request, not one for each stop.
- */
-function EffortSlider({
-  effort,
-  busy,
-  onPick,
-}: {
-  readonly effort: EffortLevel;
-  readonly busy: boolean;
-  readonly onPick: (effort: EffortLevel) => void;
-}): ReactElement {
-  // The level under the finger during a drag, before the chat takes it.
-  const [dragged, setDragged] = useState<EffortLevel | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const pick = useRef(onPick);
-  pick.current = onPick;
-
-  useEffect(() => {
-    const slider = input.current;
-    if (slider === null) return;
-    const onChange = (): void => {
-      const picked = effortLevels[slider.valueAsNumber];
-      setDragged(null);
-      if (picked !== undefined) pick.current(picked);
-    };
-    slider.addEventListener("change", onChange);
-    return () => slider.removeEventListener("change", onChange);
-  }, []);
-
-  const shown = dragged ?? effort;
-  const index = effortLevels.indexOf(shown);
-  return (
-    <div className="chip-group" role="group" aria-label="Effort" aria-busy={busy}>
-      <span className="chip-group-name">Effort</span>
-      {/* The slider is never disabled while it saves: a disabled slider drops the drag and the focus. */}
-      <input
-        ref={input}
-        className="range-slider"
-        type="range"
-        min={0}
-        max={effortLevels.length - 1}
-        step={1}
-        value={index}
-        aria-label="Effort"
-        aria-valuetext={effortName(shown)}
-        style={{ "--share": index / (effortLevels.length - 1) } as CSSProperties}
-        onChange={(event) => setDragged(effortLevels[event.target.valueAsNumber] ?? null)}
-      />
-      {/* The slider already gives its name to a screen reader. */}
-      <span className="effort-name" aria-hidden="true">
-        {busy && <ButtonSpinner />}
-        {effortName(shown)}
-      </span>
-    </div>
-  );
-}
-
-interface Attachment {
-  readonly key: number;
-  readonly name: string;
-  /** The line for the agent, or null while the upload runs. */
-  readonly note: string | null;
-}
-
-interface Attachments {
-  readonly attachments: readonly Attachment[];
-  /** Uploads each new file at once. A failed upload leaves the list and shows its error. An uploaded file goes in as it is. */
-  readonly add: (picked: readonly OfferedFile[]) => void;
-  readonly remove: (key: number) => void;
-  readonly set: (attachments: readonly Attachment[]) => void;
-}
-
-function useAttachments(sessionId: string | null): Attachments {
-  const [attachments, setAttachments] = useState<readonly Attachment[]>([]);
-  const nextKey = useRef(0);
-  const showError = useShowError();
-
-  const remove = (key: number): void => setAttachments((current) => current.filter((item) => item.key !== key));
-
-  const add = (picked: readonly OfferedFile[]): void => {
-    for (const file of picked) {
-      const key = nextKey.current;
-      nextKey.current += 1;
-      if (!(file instanceof File)) {
-        setAttachments((current) => [...current, { key, name: file.name, note: file.note }]);
-        continue;
-      }
-      setAttachments((current) => [...current, { key, name: file.name, note: null }]);
-      api.attachFile(file, sessionId).then(
-        // A file that the person removed during its upload stays removed.
-        ({ note }) => setAttachments((current) => current.map((item) => (item.key === key ? { ...item, note } : item))),
-        (caught: unknown) => {
-          remove(key);
-          showError(caught);
-        },
-      );
-    }
-  };
-
-  return { attachments, add, remove, set: setAttachments };
-}
-
-type VoiceState =
-  | { readonly phase: "idle" }
-  | { readonly phase: "recording"; readonly elapsedMs: number }
-  | { readonly phase: "transcribing"; readonly noteId: string; readonly wait: NoteWait | null };
-
-interface VoiceNote {
-  readonly state: VoiceState;
-  /** False on a page that cannot reach the microphone, such as one over plain HTTP. */
-  readonly isSupported: boolean;
-  readonly start: () => Promise<void>;
-  /** Stops the recording and hands what Eva heard to the box. */
-  readonly finish: () => void;
-  readonly cancel: () => void;
-}
-
-/** The time between two reads of the progress of a voice note, as for a model download. */
-const voiceNotePollMs = 1_000;
-
-/** Records a voice note in the browser, and hands Eva's text to `deliver`. */
-function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
-  const [state, setState] = useState<VoiceState>({ phase: "idle" });
-  const recorder = useRef<MediaRecorder | null>(null);
-  const keep = useRef(false);
-  const isGone = useRef(false);
-  const showError = useShowError();
-  // A browser gives the microphone only to a secure page: HTTPS, or this computer itself.
-  const isSupported = window.isSecureContext && typeof MediaRecorder !== "undefined";
-
-  // The microphone light must go off when the person leaves the chat.
-  useEffect(() => {
-    isGone.current = false;
-    return () => {
-      isGone.current = true;
-      keep.current = false;
-      recorder.current?.stop();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (state.phase !== "recording") return;
-    const startedAt = Date.now();
-    const timer = setInterval(() => setState({ phase: "recording", elapsedMs: Date.now() - startedAt }), 1_000);
-    return () => clearInterval(timer);
-  }, [state.phase]);
-
-  // whisper runs on Eva's computer, so the page reads how far the note is each second (#1303).
-  const noteId = state.phase === "transcribing" ? state.noteId : null;
-  useEffect(() => {
-    if (noteId === null) return;
-    let current = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // One read at a time, as for a model download: a slow answer never comes after a newer one.
-    const readLater = (): void => {
-      timer = setTimeout(() => {
-        void api
-          .voiceNoteWait(noteId)
-          .then(
-            ({ wait }) => {
-              if (!current) return;
-              // Eva forgets the note a moment before its text arrives: the bar keeps its last state.
-              setState((now) =>
-                now.phase === "transcribing" && now.noteId === noteId ? { ...now, wait: wait ?? now.wait } : now,
-              );
-            },
-            // A failed read keeps the last progress: the text still comes.
-            () => undefined,
-          )
-          .finally(() => {
-            if (current) readLater();
-          });
-      }, voiceNotePollMs);
-    };
-    readLater();
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [noteId]);
-
-  const transcribe = async (audio: Blob): Promise<void> => {
-    // A page on plain http has no `crypto.randomUUID`, and the id needs no strength.
-    const noteId = newMessageId();
-    setState({ phase: "transcribing", noteId, wait: null });
-    try {
-      const { text } = await api.transcribe(audio, noteId);
-      if (text === "") throw new Error("Eva heard no speech in the voice note.");
-      deliver(text);
-    } catch (caught) {
-      showError(caught);
-    } finally {
-      setState({ phase: "idle" });
-    }
-  };
-
-  const start = async (): Promise<void> => {
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      showError(new Error("The browser does not let Eva use the microphone. Allow it in the site settings."));
-      return;
-    }
-    // The person can leave the chat while the browser asks for the microphone (#1072).
-    if (isGone.current) {
-      for (const track of stream.getTracks()) track.stop();
-      return;
-    }
-    const type = recordingType((candidate) => MediaRecorder.isTypeSupported(candidate));
-    const started = new MediaRecorder(stream, type === null ? undefined : { mimeType: type });
-    const chunks: Blob[] = [];
-    started.addEventListener("dataavailable", (event) => chunks.push(event.data));
-    started.addEventListener("stop", () => {
-      for (const track of stream.getTracks()) track.stop();
-      recorder.current = null;
-      if (keep.current) void transcribe(new Blob(chunks, { type: started.mimeType }));
-      else setState({ phase: "idle" });
-    });
-    recorder.current = started;
-    keep.current = false;
-    started.start();
-    setState({ phase: "recording", elapsedMs: 0 });
-  };
-
-  const stop = (send: boolean): void => {
-    keep.current = send;
-    recorder.current?.stop();
-  };
-
-  return { state, isSupported, start, finish: () => stop(true), cancel: () => stop(false) };
-}
-
-/** True on a screen whose short side is a phone's, so a tablet keeps the settings row. */
-function isPhoneSized(): boolean {
-  return Math.min(window.screen.width, window.screen.height) < 600;
-}
-
-/** The height of the part of the page that the person sees. A phone keyboard makes it lower. */
-function useVisibleHeight(): number {
-  // A pinch zoom also makes the visible part smaller, so the scale gives back the window's own height.
-  const read = (): number => {
-    const view = window.visualViewport;
-    return view === null ? window.innerHeight : view.height * view.scale;
-  };
-  const [height, setHeight] = useState(read);
-  useEffect(() => {
-    const follow = (): void => setHeight(read());
-    window.visualViewport?.addEventListener("resize", follow);
-    window.addEventListener("resize", follow);
-    return () => {
-      window.visualViewport?.removeEventListener("resize", follow);
-      window.removeEventListener("resize", follow);
-    };
-  }, []);
-  return height;
-}
-
-/** The height of one line of the text, so the box grows in whole lines. NaN until the box is on the page. */
-function useLineHeight(box: RefObject<HTMLTextAreaElement | null>, changes: readonly unknown[]): number {
-  const [line, setLine] = useState(Number.NaN);
-  useEffect(() => {
-    const element = box.current;
-    if (element !== null) setLine(Number.parseFloat(getComputedStyle(element).lineHeight));
-  }, [box, ...changes]);
-  return line;
-}
-
-const noMenuItems: ComposerMenuItems = { textActions: [], savedPrompts: [] };
 const noSuggestions: readonly string[] = [];
 
-/** The vault's text actions and saved prompts. Without a vault, or on a failed read, the menu has none. */
-function useComposerMenu(): ComposerMenuItems {
-  const [items, setItems] = useState<ComposerMenuItems>(noMenuItems);
-  useEffect(() => {
-    let current = true;
-    api
-      .composerMenu()
-      .then((loaded) => {
-        if (current) setItems(loaded);
-      })
-      // The box works without the menu, so a failed read only hides the button.
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, []);
-  return items;
-}
-
-/** A box at least this tall shows the handle, even when its text does not scroll. */
-const tallText = 96;
 /** The handle never makes the text shorter than two lines. */
 const shortestText = 48;
 /** The share of the visible window that the large editor's text takes. */
 const editorShare = 0.6;
-
-/**
- * The tallest height of the text, as a share of the window, and whether the handle shows (issue 660). A box with a
- * line or two has nothing to resize, so the handle shows only when the text scrolls or the box is tall.
- */
-function useComposerHeight(
-  box: RefObject<HTMLTextAreaElement | null>,
-  text: string,
-): {
-  readonly share: number | null;
-  readonly tall: boolean;
-  /** True when the text does not fit and scrolls, so the box offers the large editor. */
-  readonly overflows: boolean;
-  readonly onHeight: (height: number | null) => void;
-  readonly sizeFrom: (grow: boolean) => number;
-} {
-  const [share, setShare] = useState(readComposerHeight);
-  const [tall, setTall] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const element = box.current;
-    if (element === null) return;
-    const measure = (): void => {
-      const scrolls = element.scrollHeight > element.clientHeight + 1;
-      setOverflows(scrolls);
-      setTall(scrolls || element.clientHeight >= tallText);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [box, text, share]);
-  const onHeight = (height: number | null): void => {
-    const next = height === null ? null : heightShare(height, window.innerHeight);
-    saveComposerHeight(next);
-    // A drag writes pixels on the box. An unchanged share renders nothing, so the box would keep them and stop following
-    // the window.
-    if (next !== null) box.current?.style.setProperty("--composer-height", `${String(next * 100)}dvh`);
-    setShare(next);
-  };
-  /** A box that is shorter than its limit grows from the limit, so a drag up never lowers the limit. */
-  const sizeFrom = (grow: boolean): number => {
-    const element = box.current;
-    if (element === null) return 0;
-    const shown = element.getBoundingClientRect().height;
-    return grow ? Math.max(shown, Number.parseFloat(getComputedStyle(element).maxHeight) || shown) : shown;
-  };
-  return { share, tall, overflows, onHeight, sizeFrom };
-}

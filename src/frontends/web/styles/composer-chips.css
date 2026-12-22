@@ -61,7 +61,7 @@
   bottom: calc(100% + 8px);
   left: 0;
   z-index: 5;
-  /* A short grow from the chip below it (#1317). The measure in Composer.tsx reads the lower edge, which the grow does not move. */
+  /* A short grow from the chip below it (#1317). The measure in EngineChip.tsx reads the lower edge, which the grow does not move. */
   animation: menu-in var(--dur-fast) var(--ease-out);
   transform-origin: bottom left;
   width: max-content;

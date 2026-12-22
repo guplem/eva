@@ -60,7 +60,11 @@ export interface VaultConflictsOptions {
   readonly remote: VaultRemote;
 }
 
-/** The notes that conflict with the remote: the list with both versions, and the person's pick for each one. */
+/**
+ * Owns what the person sees and answers about a conflict: the list of the notes with the text of both versions, and the
+ * step after an answer. `VaultMerge` keeps the pick of a conflict in commits. A conflict in the files of the vault,
+ * with no commit yet, is resolved here at once.
+ */
 export class VaultConflicts {
   private readonly options: VaultConflictsOptions;
   private readonly git: VaultGit;

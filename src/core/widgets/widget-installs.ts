@@ -18,6 +18,7 @@ export class WidgetInstalls {
     this.installing = new Map();
   }
 
+  /** True while the copy of the widget switches: its files can then be a mix of two commits, so none of them may be served. */
   isInstalling(id: string): boolean {
     return this.installing.has(id);
   }

@@ -15,7 +15,10 @@ export interface SessionWriterOptions {
   readonly onSessionChange?: (() => void) | undefined;
 }
 
-/** Writes the session file and the list of Needs of one owner. */
+/**
+ * Owns every write of the session file and of the list of Needs of one owner, and tells `onSessionChange` after each
+ * one. `ThingsSession` holds the rules of the session.
+ */
 export class SessionWriter {
   private readonly options: SessionWriterOptions;
   private readonly reader: ThingsReader;

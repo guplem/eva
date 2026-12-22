@@ -27,7 +27,10 @@ export interface ThingWriterOptions {
   readonly onChange?: ((entry: ThingEntry) => void) | undefined;
 }
 
-/** Checks and writes the files of the Things: their fields, their ids, their moves and their erasure. */
+/**
+ * Owns every change of a Thing file: the checks before a write, the new ids and the Things that depend on them, the
+ * moves, and the erasure after 30 days. `SessionWriter` writes the session and the Needs.
+ */
 export class ThingWriter {
   private readonly options: ThingWriterOptions;
   private readonly reader: ThingsReader;

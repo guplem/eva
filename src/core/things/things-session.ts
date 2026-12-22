@@ -74,7 +74,10 @@ export interface ThingsSessionOptions {
   readonly writer: ThingWriter;
 }
 
-/** The session of one owner: its length, its settings, the Needs that are not met, and the pick of the active Thing. */
+/**
+ * Owns the rules of the session of one owner: its start and end, its settings, the Needs that are not met, and the pick
+ * of the active Thing. `SessionWriter` writes the files.
+ */
 export class ThingsSession {
   private readonly options: ThingsSessionOptions;
   private readonly reader: ThingsReader;

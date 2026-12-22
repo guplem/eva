@@ -1,8 +1,3 @@
-/**
- * The working files of a vault upgrade (#773): the inventory, the report and the list of the
- * git-ignored moves. They live in the vault's scratch folder, and Eva keeps a copy on this computer.
- * The git-ignored files are in no commit, so only these files can bring them back.
- */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -36,7 +31,11 @@ export interface VaultUpgradeFilesOptions {
   readonly git: (arguments_: readonly string[], what: string) => Promise<GitResult>;
 }
 
-/** Writes the inventory of an upgrade, keeps the working files, and moves the git-ignored files back. */
+/**
+ * Owns the working files of a vault upgrade (#773): the inventory, the report and the list of the git-ignored moves.
+ * They live in the vault's scratch folder, and Eva keeps a copy on this computer. The git-ignored files are in no
+ * commit, so only these files can bring them back.
+ */
 export class VaultUpgradeFiles {
   private readonly options: VaultUpgradeFilesOptions;
 

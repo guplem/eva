@@ -31,7 +31,10 @@ export interface VaultMergeOptions {
   readonly now: () => Date;
 }
 
-/** Merges the remote into the vault with the person's pick for each note that conflicts. It owns the picks. */
+/**
+ * Owns the person's picks for the notes that conflict in commits, in memory only, and the merge that uses them. The
+ * merge waits until each note has a pick. A pick ends when either side of its note changes.
+ */
 export class VaultMerge {
   private readonly options: VaultMergeOptions;
   private readonly git: VaultGit;

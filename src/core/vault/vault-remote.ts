@@ -17,7 +17,10 @@ export interface VaultRemoteOptions {
   readonly now: () => Date;
 }
 
-/** Brings the remote's commits into the vault, and pushes the vault's commits. */
+/**
+ * Owns the exchange with the remote: the fetch and the rebase that bring its commits in, the push with its retries, and
+ * the changes that git keeps in a stash during a rebase. A rebase that conflicts goes to `VaultMerge`.
+ */
 export class VaultRemote {
   private readonly options: VaultRemoteOptions;
   private readonly git: VaultGit;

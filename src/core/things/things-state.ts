@@ -35,7 +35,10 @@ export interface ThingsReaderOptions {
   readonly caseFolders?: (() => readonly string[]) | undefined;
 }
 
-/** Reads the files of one owner into a `ThingsState`. It keeps nothing between two reads, and never writes. */
+/**
+ * Owns every read of the Thing files, the Needs and the session of one owner, and joins them into one `ThingsState`.
+ * It keeps nothing between two reads, so each read sees the files as they are now. It never writes.
+ */
 export class ThingsReader {
   private readonly options: ThingsReaderOptions;
 

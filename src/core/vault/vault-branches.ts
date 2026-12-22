@@ -15,7 +15,10 @@ export interface VaultBranchesOptions {
   readonly logger?: Logger | undefined;
 }
 
-/** Which branch Eva syncs, whether the vault is on it now, and what the branch holds beyond the remote's. */
+/**
+ * Owns the answer to which branch Eva syncs, and the check that the vault is on it: another branch, the branch of an
+ * upgrade or a rebase that a crash left stops the step. It also tells what the branch holds that the remote does not.
+ */
 export class VaultBranches {
   private readonly options: VaultBranchesOptions;
   private readonly git: VaultGit;

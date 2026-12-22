@@ -1,4 +1,3 @@
-/** Save, places, remove and pin of the pages of the chats (#1130), with the pins of the chats that follow them. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Favorite } from "../files/vault-favorites.ts";
@@ -18,6 +17,7 @@ export interface PageKeeperOptions {
   readonly favorites: () => Favorite[];
 }
 
+/** Save, places, remove and pin of the pages of the chats (#1130), with the pins of the chats that follow them. */
 export class PageKeeper {
   private readonly options: PageKeeperOptions;
 

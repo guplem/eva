@@ -3,7 +3,7 @@ import { api, ApiError, type BrowsedPath } from "../api/api.ts";
 import { goTo } from "../ui/back-layers.ts";
 import { copyText } from "../ui/CopyButton.tsx";
 import { FileBar } from "./FileBar.tsx";
-import { DownloadWait, useDownload, type FetchFile } from "../ui/DownloadButton.tsx";
+import { DownloadWait, useDownload, type FetchFile } from "./DownloadButton.tsx";
 import { viewOf } from "../text/code-view.ts";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";

@@ -11,7 +11,7 @@ import { api, type BrowsedPath, type Favorite } from "../api/api.ts";
 import { goTo } from "../ui/back-layers.ts";
 import { readAppearance } from "../ui/appearance.ts";
 import { copyText } from "../ui/CopyButton.tsx";
-import { useDownload } from "../ui/DownloadButton.tsx";
+import { useDownload } from "./DownloadButton.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { fileAddressOf, filePathOf, isUnder, parentOf, pathCrumbs } from "../text/file-paths.ts";
 import { shownMediaOf } from "./file-kinds.ts";

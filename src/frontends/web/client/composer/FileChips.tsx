@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { downloadAddress, thumbnailAddress } from "../api/byte-requests.ts";
 import { goTo } from "../ui/back-layers.ts";
-import { DownloadButton, DownloadWait, useDownload } from "../ui/DownloadButton.tsx";
+import { DownloadButton, DownloadWait, useDownload } from "../files/DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "../sessions/conversation-parts.ts";
 import { FileIcon } from "../files/FileIcon.tsx";
 import { fileAddressOf } from "../text/file-paths.ts";

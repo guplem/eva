@@ -236,6 +236,8 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 
 ## Where to look in the code
 
+The code has four layers: `src/shared/`, `src/core/`, `src/engines/` and `src/frontends/`. Inside a layer, each feature has its own folder or files, with the same name in each layer. For example, the widgets are in `src/core/widgets/`, `src/frontends/api/routes/widgets.ts`, `src/frontends/web/client/widgets/` and `src/frontends/web/styles/widgets.css`. A file of the Telegram bot is `src/frontends/telegram/telegram-<subject>.ts`. The tests are at the same paths in `test/unit/`.
+
 | To understand                                                 | Read                                                                                                                                  |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | How the parts join                                            | `src/main.ts`, `src/core/eva.ts`, `eva-options.ts`                                                                                    |
@@ -260,4 +262,4 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | Voice notes, read aloud on Eva's computer, and their models   | `src/core/voice/`, `src/frontends/web/client/voice/read-aloud-local.ts`                                                               |
 | What the previous version learned                             | [docs/lessons-from-v1.md](../lessons-from-v1.md)                                                                                      |
 
-Many folders have their own `AGENTS.md` with the rules of that part. Code comments cite a lesson as "lesson N", and an issue as "#N".
+Many folders have their own `AGENTS.md` with the rules of that part. The checks refuse a source file of more than 800 lines, but for a few named ones, a test file of more than 1,000 lines, and an import that crosses the border of a module in the wrong direction. Code comments cite a lesson as "lesson N", and an issue as "#N".

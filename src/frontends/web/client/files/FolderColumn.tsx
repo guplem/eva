@@ -2,7 +2,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import type { BrowsedPath, FileEntry } from "../api/api.ts";
 import { ColumnDivider } from "../ui/ColumnDivider.tsx";
-import { DownloadButton } from "../ui/DownloadButton.tsx";
+import { DownloadButton } from "./DownloadButton.tsx";
 import { childPath, fileAddressOf, sizeWords } from "../text/file-paths.ts";
 import { shownMediaOf } from "./file-kinds.ts";
 import { FileIcon } from "./FileIcon.tsx";

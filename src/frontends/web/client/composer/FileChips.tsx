@@ -5,7 +5,7 @@
  * The arrow keys and two buttons move between the images of the message (#1356).
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { downloadAddress, thumbnailAddress } from "../api/api.ts";
+import { downloadAddress, thumbnailAddress } from "../api/byte-requests.ts";
 import { goTo } from "../ui/back-layers.ts";
 import { DownloadButton, DownloadWait, useDownload } from "../ui/DownloadButton.tsx";
 import { isPreviewedImage, type ChatFile } from "../sessions/conversation-parts.ts";

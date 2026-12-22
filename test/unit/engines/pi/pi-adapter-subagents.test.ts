@@ -16,7 +16,7 @@ import {
   backgroundStartedNote,
   Slots,
   subagentPreamble,
-} from "../../../../src/engines/pi/pi-adapter.ts";
+} from "../../../../src/engines/pi/pi-subagents.ts";
 import type { PiProcess } from "../../../../src/engines/pi/pi-process.ts";
 import evaSubagents, {
   subagentTitle as subagentToolTitle,

@@ -441,6 +441,7 @@ export class Eva {
   readonly github: GitHubConnection;
   /** The settings and the secrets, as the front ends read and change them. */
   readonly settings: EvaSettings;
+  /** The versions and the installs of the tools, for the Updates page. */
   readonly tools: Tools;
   /** Voice notes and read aloud, with their models. */
   readonly voice: Voice;

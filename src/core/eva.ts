@@ -5,12 +5,10 @@
 import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort, SessionMode } from "../shared/engine-port.ts";
-import { chatKind } from "../shared/chat-kind.ts";
+import type { EngineName, EnginePort } from "../shared/engine-port.ts";
 import { worksInClones } from "../shared/project-types.ts";
 import type { EnvironmentMap } from "../shared/environment.ts";
-import { EvaError, isEvaError } from "../shared/errors.ts";
-import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
+import { EvaError } from "../shared/errors.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
@@ -24,14 +22,13 @@ import { readHiddenProblems, writeHiddenProblems } from "./alerts/hidden-problem
 import { readNotificationHistory, writeNotificationHistory } from "./alerts/notification-history.ts";
 import { EngineAlerts } from "./alerts/engine-alerts.ts";
 import { MachineRelay } from "./alerts/machine-relay.ts";
-import { thingCalendarProblemKey, vaultPlacesKey, vaultStructureKey } from "./alerts/problem-keys.ts";
+import { vaultPlacesKey, vaultStructureKey } from "./alerts/problem-keys.ts";
 import { Problems } from "./alerts/problems.ts";
 import { PushAlerts } from "./alerts/push-alerts.ts";
 import type { PushSender } from "./alerts/web-push.ts";
 import {
   machineAheadMessage,
   migrationFailedMessage,
-  evaWorkProblem,
   vaultAheadProblem,
   newSecretDefaultsNews,
   vaultSecretsProblems,
@@ -64,56 +61,30 @@ import type { VaultSyncPort } from "./modes/vault-turns.ts";
 import { ProjectPreparer } from "./modes/project-mode.ts";
 import { CloneOriginStore, readOriginUrl, TrustStore } from "./projects/clones.ts";
 import { TrustedRepositories } from "./projects/trusted-repositories.ts";
-import { checkMentions, withBaseNames } from "./projects/clone-files.ts";
-import {
-  ProjectWork,
-  type BranchResult,
-  type ForkFiles,
-  type NewChatInput,
-  type RetryChoice,
-} from "./projects/project-work.ts";
+import { ProjectWork } from "./projects/project-work.ts";
 import { receivedFolder } from "./files/vault-files.ts";
 import { GoogleConnection } from "./google/google-connection.ts";
 import { EngineLogins } from "./setup/engine-logins.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
-import { ThingsService } from "./things/things-service.ts";
-import { ownerFolders, type ThingsOwner } from "./things/thing-scan.ts";
-import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things/things-changed.ts";
 import { standardPrompts } from "./things/standard-prompts.ts";
-import { EvaWorkRunner, type EvaWorkListener, type ScheduledChatStarter } from "./things/eva-work-runner.ts";
-import { ThingCalendar, type CalendarAnswer } from "./things/thing-calendar.ts";
-import {
-  applyThingChange,
-  redactThingCard,
-  redactThingDetails,
-  thingDetails,
-  thingList,
-  thingSearchList,
-  type ThingChange,
-  type ThingDetails,
-  type ThingListAnswer,
-  type ThingSearchAnswer,
-} from "./things/thing-requests.ts";
-import {
-  applySessionChange,
-  redactSessionCard,
-  sessionCard,
-  type SessionCard,
-  type SessionChange,
-} from "./things/session-requests.ts";
+import { EvaWork } from "./things/eva-work.ts";
+import { ThingCalendarKeeper } from "./things/thing-calendar-keeper.ts";
+import { Things } from "./things/things.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
 import type { GithubWrite } from "./projects/repository-fixes.ts";
 import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
-import { StepExplainer } from "./sessions/step-explainer.ts";
+import { Chats } from "./sessions/chats.ts";
+import { Explanations } from "./sessions/explanations.ts";
+import { ScheduledChats } from "./sessions/scheduled-chats.ts";
 import { AssistantRules } from "./modes/assistant-rules.ts";
-import { SessionManager, type AnswerTimeouts, type ChatDefaults } from "./sessions/session-manager.ts";
-import { answersToUndo, refsStillNamed } from "./sessions/retry-undo.ts";
-import { ModelCalls, type ModelCallResult } from "./model-calls/model-calls.ts";
+import { SessionManager, type AnswerTimeouts } from "./sessions/session-manager.ts";
+import { refsStillNamed } from "./sessions/retry-undo.ts";
+import { ModelCalls } from "./model-calls/model-calls.ts";
 import { ComposerMenu } from "./composer-menu/composer-menu.ts";
-import { SessionStore, type SessionRecord } from "./sessions/session-store.ts";
+import { SessionStore } from "./sessions/session-store.ts";
 import { StepDetailsStore } from "./sessions/step-details-store.ts";
 import { UnsentTextStore } from "./sessions/unsent-texts.ts";
 import { VaultSync, type VaultSyncState } from "./vault/vault-sync.ts";
@@ -135,7 +106,6 @@ import { VaultKeys } from "./vault/vault-keys.ts";
 import { VaultSecrets } from "./vault/vault-secrets.ts";
 import { filesFreedBy } from "./vault/encrypted-files.ts";
 import { SecretMatcher } from "./vault/secret-files.ts";
-import type { UndoPreview } from "./vault/vault-snapshots.ts";
 import { alignmentProblem, TemplateAlignment, templateHistory, type TemplatePart } from "./vault/template-alignment.ts";
 import { templateParts } from "./vault/vault-template.ts";
 import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
@@ -176,7 +146,7 @@ import { PageKeeper } from "./pages/page-keeper.ts";
 import { Life } from "./life/life.ts";
 import { PersonalFacts } from "./vault/personal-facts.ts";
 import { Projects } from "./projects/projects.ts";
-import { holdsFiles, requireVault } from "./vault/vault-presence.ts";
+import { holdsFiles } from "./vault/vault-presence.ts";
 import { effectiveTimeZone } from "./settings/time-zone.ts";
 
 /** The Vault structure card (#773). */
@@ -320,11 +290,6 @@ export interface EvaStatus {
   readonly lifePlaces: LifePlaces;
 }
 
-/** True for a vault path in the folder of Eva's own work (#1417). */
-function isEvaWorkPath(path: string): boolean {
-  return path.replaceAll("\\", "/").toLowerCase().startsWith(`${ownerFolders.eva.toLowerCase()}/`);
-}
-
 /** A turn may run long (a big refactor), but never for ever. */
 const turnTimeoutMs = 2 * 60 * 60_000;
 /** A running chat pauses the vault sync and the updates, so even a wait for the person ends (#938). */
@@ -334,12 +299,6 @@ const evaWorkTickMs = 60_000;
 /** A cold start of an engine and one short answer. */
 const modelCallTimeoutMs = 90_000;
 const backgroundTickMs = 60_000;
-/** The one notice that Eva cannot write the events of the Things. */
-const thingCalendarOffKey = "things_calendar_off";
-/** The news that Eva changed a Thing to match its edited event (#1438). The Thing's id follows, so each news stays. */
-const thingCalendarChangePrefix = "thing_calendar_change:";
-const thingCalendarOffMessage =
-  'A Thing with less than a day between its start and its finish gets a Google Calendar event with an alert, but Eva cannot write to your calendar. Turn on Calendar with "Read and change" in Settings > Connections > Google. Until then, Eva sends her own alert at the start of each such Thing.';
 /** The front end that asked for a restart answers first, then Eva stops. */
 const restartDelayMs = 500;
 export const maxLogEntries = 100;
@@ -414,10 +373,10 @@ export class Eva {
   /** The work on projects: chats, clones and repository setup. */
   readonly projectWork: ProjectWork;
   private readonly searchIndex: SearchIndex;
-  private readonly chatSummaries: ChatSummarizer;
-  private readonly stepExplainer: StepExplainer;
-  /** One explanation for each waiting request, so a second device or a reload asks no new model call. */
-  private readonly approvalExplanations: Map<string, Promise<ModelCallResult>>;
+  /** What the person does with a chat: start, fork, retry, name it, and allow its requests. */
+  readonly chats: Chats;
+  /** The plain-words explanations of the steps and of the requests that wait for permission. */
+  readonly explanations: Explanations;
   /** The Test buttons of the page, with their last results. */
   readonly checks: ConnectionChecks;
   /** What the setup still needs, and the vault step of the page. */
@@ -428,19 +387,12 @@ export class Eva {
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   /** Ticks the runner of Eva's work, which also runs the calendar pass of the Things. */
   private evaWorkTimer: ReturnType<typeof setInterval> | null = null;
-  /** The runner of Eva's own Things (#1415). Null with no vault. */
-  private readonly evaWork: EvaWorkRunner | null;
-  /** Eva's own Things, in `.eva/Things/` (#1417). Null with no vault. */
-  private readonly evaThings: ThingsService | null;
-  /** The person's Things, for the calendar events of #1414. Null with no vault. */
-  private readonly personThings: ThingsService | null;
-  /** The Google Calendar events of the narrow Things. Null with no vault. */
-  private readonly thingCalendar: ThingCalendar | null;
-  /** The open pages that read the Things again after a change (#1426). */
-  private readonly thingsListeners = new Set<(event: ThingsChangedEvent) => void>();
-  private thingsNoticePending = false;
-  /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
-  private lastThingStartCheck: Date;
+  /** The Things of the person and of Eva, for the front ends. */
+  readonly things: Things;
+  /** The Google Calendar events of the narrow Things (#1414). */
+  readonly thingCalendar: ThingCalendarKeeper;
+  /** The runs of Eva's own Things (#1415). */
+  readonly evaWork: EvaWork;
   private readonly machine: string;
   private lastRole: MachineRole;
   private readonly roleListeners = new Set<(role: MachineRole) => void>();
@@ -508,7 +460,7 @@ export class Eva {
       now: options.now,
       isHub: () => this.role() === "hub",
       exclusive: (work) => this.vault.exclusive(work),
-      vaultTurnRunning: (except) => this.vaultTurnRunning(except),
+      vaultTurnRunning: (except) => this.chats.vaultTurnRunning(except),
       alerts: this.alerts,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
       inBackground: this.inBackground,
@@ -585,7 +537,7 @@ export class Eva {
       now: options.now,
       // The start value, as the sweep timer reads it: a change of the setting waits for a restart.
       syncEnabled: () => options.config.sync.enabled,
-      vaultTurnRunning: () => this.vaultTurnRunning(),
+      vaultTurnRunning: () => this.chats.vaultTurnRunning(),
       reportProblem: (problem) => {
         this.alerts.report("vault_sync", problem);
       },
@@ -722,12 +674,7 @@ export class Eva {
           });
     this.chatNames = chatNamer;
     this.composerMenu = vaultPath === null ? null : new ComposerMenu({ vaultPath, modelCalls: this.modelCalls });
-    this.chatSummaries = new ChatSummarizer({
-      modelCalls: this.modelCalls,
-      ...(options.logger === undefined ? {} : { logger: options.logger }),
-    });
-    this.approvalExplanations = new Map();
-    this.stepExplainer = new StepExplainer({
+    const chatSummaries = new ChatSummarizer({
       modelCalls: this.modelCalls,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
@@ -766,7 +713,7 @@ export class Eva {
     this.sessions = new SessionManager({
       ...(chatNamer === null ? {} : { chatNaming: chatNamer }),
       engines: options.engines,
-      chatDefaults: (mode) => this.chatDefaults(mode),
+      chatDefaults: (mode) => this.chats.defaults(mode),
       outwardActionLevels: () => this.live.config.outwardActions,
       store: new SessionStore(options.paths.sessions, {
         now: options.now,
@@ -844,7 +791,7 @@ export class Eva {
     this.projectWork = new ProjectWork({
       sessions: this.sessions,
       engineEnvironment: agentEnvironment,
-      summarizer: this.chatSummaries,
+      summarizer: chatSummaries,
       projects: () => this.projects.list(),
       defaultEngine: options.config.engines.default,
       runner: options.runner,
@@ -856,6 +803,23 @@ export class Eva {
       toolCacheRoot: toolCacheRoot(options.paths),
       ...(options.githubRequest === undefined ? {} : { githubRequest: options.githubRequest }),
       ...(options.githubWrite === undefined ? {} : { githubWrite: options.githubWrite }),
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.chats = new Chats({
+      sessions: this.sessions,
+      projectWork: this.projectWork,
+      vaultPath,
+      defaultEngine: options.config.engines.default,
+      live: this.live,
+      namer: chatNamer,
+      summarizer: chatSummaries,
+      vault: this.vault,
+      updateSettings: (patch) => this.settings.update(patch),
+    });
+    this.explanations = new Explanations({
+      sessions: this.sessions,
+      modelCalls: this.modelCalls,
+      redact: (text) => redactor.redact(text),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     this.searchIndex = new SearchIndex({
@@ -888,70 +852,34 @@ export class Eva {
 
     // The widget feeds of Google read the login and the settings at each call, so a change applies at once.
     const googleFeed = { inputs: () => this.google.inputs(), now: options.now };
-    this.lastThingStartCheck = options.now();
     const timeZone = (): string => effectiveTimeZone(this.live.config.timeZone);
-    this.personThings =
-      vaultPath === null
-        ? null
-        : new ThingsService({
-            vaultPath,
-            owner: "person",
-            clock: { now: options.now },
-            timeZone,
-            // Only the hub writes the events, so one machine writes the `calendar` key (#1414).
-            onChange: (entry) => {
-              const calendar = this.thingCalendar;
-              if (calendar !== null && this.role() === "hub")
-                this.inBackground("The calendar event of a Thing", () => calendar.changed(entry));
-              this.noticeThings();
-            },
-            onSessionChange: () => {
-              this.noticeThings();
-            },
-          });
-    this.thingCalendar =
-      vaultPath === null || this.personThings === null
-        ? null
-        : new ThingCalendar({
-            vaultPath,
-            things: this.personThings,
-            port: new GoogleThingCalendar(googleFeed),
-            timeZone,
-            now: options.now,
-            write: (work) => this.writeThingCalendar(vaultPath, work),
-            alerts: {
-              ask: (key, message) => {
-                this.alerts.report(key, {
-                  level: "warn",
-                  message,
-                  resolvedMessage: "The Thing and its calendar event agree again.",
-                });
-              },
-              // An answer is no "resolved" problem: the person knows it already.
-              close: (key) => {
-                this.alerts.dismiss(key);
-              },
-              failure: (message) => {
-                this.alerts.report(
-                  thingCalendarProblemKey,
-                  message === null
-                    ? null
-                    : {
-                        level: "warn",
-                        message,
-                        resolvedMessage: "Eva updates the calendar events of the Things again.",
-                      },
-                );
-              },
-              calendarOff: () => {
-                this.alerts.notifyOnce(thingCalendarOffKey, "news", thingCalendarOffMessage);
-              },
-              // A change that Eva made from an edited event: news, not a problem to fix (#1438).
-              notice: (thingId, message) => {
-                this.alerts.notify(thingCalendarChangePrefix + thingId, "news", message);
-              },
-            },
-          });
+    this.things = new Things({
+      vaultPath,
+      now: options.now,
+      timeZone,
+      redact: (text) => redactor.redact(text),
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      exclusive: (work) => this.vault.exclusive(work),
+      personChanged: (entry) => {
+        this.thingCalendar.changed(entry);
+      },
+      reported: (report) => {
+        this.thingCalendar.reported(report);
+      },
+    });
+    this.thingCalendar = new ThingCalendarKeeper({
+      vaultPath,
+      things: this.things.person,
+      port: new GoogleThingCalendar(googleFeed),
+      timeZone,
+      now: options.now,
+      isHub: () => this.role() === "hub",
+      exclusive: (work) => this.vault.exclusive(work),
+      vaultTurnRunning: () => this.chats.vaultTurnRunning(),
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      inBackground: this.inBackground,
+    });
     this.pages = vaultPath === null ? null : new ChatPages({ vaultPath, now: options.now });
     this.widgets =
       vaultPath === null
@@ -981,7 +909,7 @@ export class Eva {
               },
               log: (reason) => options.logger?.log("warn", "Eva could not write the data formats.", { reason }),
               // With sync off, Eva takes no snapshot, so a write during a turn changes no undo.
-              vaultBusy: () => options.config.sync.enabled && this.vaultTurnRunning(),
+              vaultBusy: () => options.config.sync.enabled && this.chats.vaultTurnRunning(),
             },
             previewGrants: new PreviewGrants(options.paths.widgetPreviews),
             updates: {
@@ -1041,7 +969,7 @@ export class Eva {
     });
     this.housekeeping = new Housekeeping({
       now: options.now,
-      vaultTurnRunning: () => this.vaultTurnRunning(),
+      vaultTurnRunning: () => this.chats.vaultTurnRunning(),
       ...(options.removeOldLogs === undefined ? {} : { removeOldLogs: options.removeOldLogs }),
       vaultPath,
       cacheRoot: toolCacheRoot(options.paths),
@@ -1153,88 +1081,33 @@ export class Eva {
         );
       },
     });
-    /** The scheduled runs that are going on, and whether the person wrote in their chat meanwhile. */
-    const scheduledRuns = new Map<string, boolean>();
+    const scheduledChats = new ScheduledChats({
+      sessions: this.sessions,
+      createAssistant: (input) => this.chats.createAssistant(input),
+      chatDefaults: (mode) => this.chats.defaults(mode),
+      notifications: chatNotifications,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
     this.sessions.subscribe((event) => {
       chatNotifications.handle(event);
-      // Someone who writes during a run waits for its answer, so the run is never quiet (#687).
-      if (event.kind === "message_received" && event.origin !== "schedule" && event.origin !== "eva")
-        if (scheduledRuns.has(event.sessionId)) scheduledRuns.set(event.sessionId, true);
+      scheduledChats.noteMessage(event);
     });
     this.sessions.onIdle((sessionId, state) => {
       chatNotifications.idle(sessionId, state);
     });
 
-    // Each run of Eva's work with a prompt gets a fresh chat (#1415).
-    const scheduledChats: ScheduledChatStarter = {
-      createChat: (name, model) =>
-        this.createAssistantSession({
-          source: "schedule",
-          ...(model === undefined ? {} : { model }),
-          title: name,
-        }).id,
-      send: (sessionId, prompt) => {
-        scheduledRuns.set(sessionId, false);
-        chatNotifications.holdRun(sessionId);
-        return this.sessions.sendWithResult(sessionId, prompt, "schedule");
-      },
-      answerOf: (sessionId) => ({
-        // A scheduled run has a fresh chat, so each of its turns belongs to the run.
-        text: this.sessions
-          .get(sessionId)
-          .turns.map((turn) => turn.answerText)
-          .join("\n\n"),
-        personWrote: scheduledRuns.get(sessionId) === true,
-      }),
-      endRun: (sessionId, deliver) => {
-        scheduledRuns.delete(sessionId);
-        chatNotifications.endRun(sessionId, deliver);
-        if (deliver) {
-          this.useChatDefaults(sessionId);
-          return;
-        }
-        // A quiet run leaves nothing behind. A chat that cannot go stays, and still sends nothing.
-        try {
-          this.sessions.delete(sessionId);
-        } catch (error) {
-          options.logger?.log("warn", "Eva could not delete the chat of a quiet scheduled run.", {
-            sessionId,
-            reason: error instanceof Error ? error.message : String(error),
-          });
-        }
-      },
-    };
-    this.evaThings =
-      vaultPath === null
-        ? null
-        : new ThingsService({
-            vaultPath,
-            owner: "eva",
-            clock: { now: options.now },
-            timeZone,
-            onChange: () => {
-              this.noticeThings();
-            },
-          });
-    const evaThings = this.evaThings;
-    this.evaWork =
-      vaultPath === null || evaThings === null
-        ? null
-        : new EvaWorkRunner({
-            things: evaThings,
-            chats: scheduledChats,
-            clock: { now: options.now },
-            isHub: () => this.role() === "hub",
-            // A vault upgrade owns the vault until it ends.
-            enabled: () => !upgradeIsOpen(vaultPath),
-            write: (work) => this.writeEvaWork(vaultPath, work),
-            intervalMinutes: () => this.live.config.evaWork.intervalMinutes,
-            calendarPass: () => this.thingCalendarPass(),
-            report: (thingId, name, failure) => {
-              this.alerts.report(`eva_work:${thingId}`, failure === null ? null : evaWorkProblem(name, failure));
-            },
-            ...(options.logger === undefined ? {} : { logger: options.logger }),
-          });
+    this.evaWork = new EvaWork({
+      vaultPath,
+      things: this.things.ofEva,
+      chats: scheduledChats,
+      now: options.now,
+      isHub: () => this.role() === "hub",
+      exclusive: (work) => this.vault.exclusive(work),
+      intervalMinutes: () => this.live.config.evaWork.intervalMinutes,
+      calendarPass: () => this.thingCalendar.pass(),
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
 
     // A broken claim at start may hide another hub; a satellite never starts a second Telegram bot.
     this.lastRole = machineRole(options.config.vaultPath, this.machine, "satellite");
@@ -1251,7 +1124,7 @@ export class Eva {
       this.inBackground("The vault fetch and the update check", () => this.backgroundTick());
     }, backgroundTickMs);
     const evaWork = this.evaWork;
-    if (this.evaWorkTimer === null && evaWork !== null) {
+    if (this.evaWorkTimer === null && evaWork.active) {
       this.evaWorkTimer = setInterval(() => {
         this.inBackground("The round of Eva's work", () => evaWork.tick());
       }, evaWorkTickMs);
@@ -1268,7 +1141,7 @@ export class Eva {
     // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
     this.alerts.wakeSnoozed();
     // Before the guard too: a slow fetch must not make an alert at a start come minutes late.
-    this.alertThingStarts();
+    this.thingCalendar.alertStarts();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;
     try {
@@ -1290,130 +1163,6 @@ export class Eva {
     } finally {
       this.backgroundTicking = false;
     }
-  }
-
-  /**
-   * The calendar pass of the Things, on the hub (#1414). Each round of Eva's work runs it (#1415), never inside
-   * `vault.exclusive`: each write of the pass waits for it.
-   */
-  async thingCalendarPass(): Promise<void> {
-    if (this.role() === "hub") await this.thingCalendar?.pass();
-  }
-
-  /**
-   * A change that `eva things` made in its own process (#1426). Eva syncs each changed Thing with its calendar event
-   * at once, as for a change of her own, and tells each open page. A path that is no Thing changes nothing: the
-   * periodic pass still sees every file.
-   */
-  thingsChanged(report: ThingsReport): void {
-    this.noticeThings();
-    const calendar = this.thingCalendar;
-    const things = this.personThings;
-    if (calendar === null || things === null || this.role() !== "hub") return;
-    // The command must not wait for Google, so the sync goes on after the answer.
-    this.inBackground("The calendar events of the Things that eva things changed", () =>
-      this.syncReportedThings(calendar, things, report),
-    );
-  }
-
-  /** One file that Eva cannot read or sync must not stop the others. */
-  private async syncReportedThings(
-    calendar: ThingCalendar,
-    things: ThingsService,
-    report: ThingsReport,
-  ): Promise<void> {
-    for (const path of report.paths) {
-      // A Thing of Eva has no calendar event: the pages already heard of it.
-      if (isEvaWorkPath(path)) continue;
-      try {
-        await calendar.changed(things.get(path));
-      } catch (error) {
-        if (isEvaError(error) && error.code === "thing_not_found") continue;
-        this.options.logger?.log("error", "The calendar event of a Thing failed.", {
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-  }
-
-  /** Each open page hears of every change of the Things, from any front end or from `eva things` (#1426). */
-  onThingsChanged(listener: (event: ThingsChangedEvent) => void): () => void {
-    this.thingsListeners.add(listener);
-    return () => {
-      this.thingsListeners.delete(listener);
-    };
-  }
-
-  /**
-   * One operation can write a Thing, the Needs and the session: the pages get one event for them all. A listener runs
-   * after the write, so it never breaks it.
-   */
-  private noticeThings(): void {
-    if (this.thingsNoticePending) return;
-    this.thingsNoticePending = true;
-    queueMicrotask(() => {
-      this.thingsNoticePending = false;
-      for (const listener of this.thingsListeners) {
-        try {
-          listener(thingsChangedEvent);
-        } catch (error) {
-          this.options.logger?.log("warn", "A page did not get the change of the Things.", {
-            reason: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-    });
-  }
-
-  /** The person's answer to the question about a calendar event that someone edited (#1414). Only the hub asks. */
-  async answerThingCalendar(thingId: string, answer: CalendarAnswer): Promise<void> {
-    if (this.role() === "hub") await this.thingCalendar?.answer(thingId, answer);
-  }
-
-  /**
-   * Eva's own alert at the start of each narrow Thing, when she cannot write calendar events (#1414). It runs each
-   * minute on the hub.
-   */
-  private alertThingStarts(): void {
-    const calendar = this.thingCalendar;
-    // Before the first pass, Eva does not know yet whether the calendar alerts: the window waits for it.
-    if (calendar?.canWrite === null) return;
-    const from = this.lastThingStartCheck;
-    const to = this.options.now();
-    this.lastThingStartCheck = to;
-    if (calendar?.canWrite !== false || this.role() !== "hub") return;
-    try {
-      for (const { thing } of calendar.startsBetween(from, to))
-        this.alerts.notify(`thing_start:${thing.id ?? ""}`, "news", `"${thing.name ?? ""}" starts now.`);
-    } catch (error) {
-      // A Thing that Eva cannot read must not stop the rest of the tick.
-      this.options.logger?.log("warn", "Eva could not check the starts of the Things.", {
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  /**
-   * Runs a write of the calendar sync between two sync steps. It waits, with null, during a turn or a vault upgrade:
-   * the next pass writes it. Only the hub writes.
-   */
-  private async writeThingCalendar<Result>(
-    vaultPath: string,
-    work: () => Result,
-  ): Promise<{ readonly done: Result } | null> {
-    if (this.role() !== "hub" || upgradeIsOpen(vaultPath)) return null;
-    return this.vault.exclusive(() => (this.vaultTurnRunning() || upgradeIsOpen(vaultPath) ? null : { done: work() }));
-  }
-
-  /**
-   * Runs a write of Eva's work under the vault lock (#1415). A vault upgrade can open during a round: the write then
-   * throws, and the Thing waits for the next round.
-   */
-  private writeEvaWork<Result>(vaultPath: string, work: () => Result): Promise<Result> {
-    return this.vault.exclusive(() => {
-      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now.");
-      return work();
-    });
   }
 
   /** "hub" when this machine runs Telegram and Eva's work. */
@@ -1552,14 +1301,14 @@ export class Eva {
     };
     refuseOnUpgrade();
     // The pull first: another computer may have created a place already.
-    if (!this.vaultTurnRunning()) await this.vault.pull();
+    if (!this.chats.vaultTurnRunning()) await this.vault.pull();
     const result = await this.vault.exclusive(() => {
       refuseOnUpgrade();
       // The name of the GitHub account, when Eva knows it, as the issue asks. The about-me skill fills the rest.
       const name = loadGitHubAccount(this.options.paths)?.name ?? unnamedOwner;
       return createVaultPlaces(vaultPath, readLifePlaces(vaultPath), name);
     });
-    if (result.created.length > 0 && !this.vaultTurnRunning()) await this.vault.save();
+    if (result.created.length > 0 && !this.chats.vaultTurnRunning()) await this.vault.save();
     this.noticeVaultPlaces();
     return { ...result, missing: this.missingVaultPlaces() ?? [] };
   }
@@ -1720,7 +1469,7 @@ export class Eva {
   private workRuns(): boolean {
     return (
       this.engineUpdates.phase === "updating" ||
-      this.evaWork?.isRunningThing() === true ||
+      this.evaWork.isRunningThing() ||
       this.sessions.list().some((session) => this.sessions.isActive(session.id))
     );
   }
@@ -1770,316 +1519,6 @@ export class Eva {
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
     };
-  }
-
-  /** The model and effort from Settings for a new chat of a mode, read at each call (#1261). */
-  chatDefaults(mode: SessionMode): ChatDefaults {
-    const engines = this.live.config.engines;
-    return mode === "project"
-      ? { model: engines.projectDefaultModel, effort: engines.projectDefaultEffort }
-      : { model: engines.defaultModel, effort: engines.defaultEffort };
-  }
-
-  /**
-   * A run of Eva's work ended. The model of the Thing fits its cheap check, but the person's reply is a
-   * real conversation, so it gets the model and effort of a new chat (#1260).
-   */
-  private useChatDefaults(sessionId: string): void {
-    try {
-      const defaults = this.chatDefaults(this.sessions.get(sessionId).mode);
-      if (this.sessions.get(sessionId).modelAlias !== defaults.model) this.sessions.setModel(sessionId, defaults.model);
-      this.sessions.setEffort(sessionId, defaults.effort);
-    } catch (error) {
-      // The chat is gone, or the person's reply already runs: it keeps the model it has.
-      this.options.logger?.log("warn", "Eva could not give a scheduled chat the default model.", {
-        sessionId,
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  createAssistantSession(input: NewChatInput): SessionRecord {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null)
-      throw new EvaError("vault_not_found", "Eva needs your vault. Finish the setup in Settings, on Eva's page.");
-    return this.sessions.createSession({
-      mode: "assistant",
-      engine: input.engine ?? this.options.config.engines.default,
-      ...(input.model === undefined ? {} : { model: input.model }),
-      ...(input.effort === undefined ? {} : { effort: input.effort }),
-      startFolder: vaultPath,
-      source: input.source,
-      ...(input.telegramTopicId === undefined ? {} : { telegramTopicId: input.telegramTopicId }),
-      ...(input.title === undefined ? {} : { title: input.title }),
-    });
-  }
-
-  /** What the undo before a retry of this turn would do now (#525). A Project chat has nothing to undo. */
-  retryUndoPreview(sessionId: string, turnIndex: number): Promise<UndoPreview> {
-    this.sessions.get(sessionId);
-    return this.vault.undoPreview(answersToUndo(this.sessions.list(), sessionId, turnIndex));
-  }
-
-  /**
-   * Runs a turn again on a new branch. With `undo`, Eva first restores the files that the answers
-   * from this turn on changed. A failed undo refuses the retry, so the person sees why.
-   */
-  async retryTurn(sessionId: string, turnIndex: number, undo: boolean): Promise<SessionRecord> {
-    const answers = undo ? answersToUndo(this.sessions.list(), sessionId, turnIndex) : [];
-    if (answers.length > 0) await this.vault.undo(answers);
-    return this.sessions.retry(sessionId, turnIndex);
-  }
-
-  /**
-   * A plain-words explanation of one step (issue 963). The page sends the step, because a live step is
-   * not stored yet. The text goes through the redactor again before it reaches a model.
-   */
-  async explainStep(
-    sessionId: string,
-    step: { readonly kind: "command" | "tool"; readonly input: string; readonly output?: string | undefined },
-  ): Promise<ModelCallResult> {
-    const chat = this.sessions.get(sessionId);
-    const lastText = chat.turns.at(-1)?.userText;
-    return this.stepExplainer.explain({
-      engine: chat.engine,
-      model: chat.modelAlias,
-      kind: step.kind,
-      input: this.redactor.redact(step.input),
-      ...(step.output === undefined ? {} : { output: this.redactor.redact(step.output) }),
-      ...(lastText === undefined ? {} : { chatText: this.redactor.redact(lastText) }),
-    });
-  }
-
-  /**
-   * A plain-words explanation of a request that waits for permission (#1324). The core reads the
-   * request itself, so the page sends only its id. A failed answer is not kept, so Try again asks anew.
-   */
-  explainApproval(requestId: string): Promise<ModelCallResult> {
-    const waiting = this.sessions.pendingApprovals();
-    for (const id of this.approvalExplanations.keys()) {
-      if (!waiting.some((approval) => approval.requestId === id)) this.approvalExplanations.delete(id);
-    }
-    const kept = this.approvalExplanations.get(requestId);
-    if (kept !== undefined) return kept;
-    const approval = waiting.find((candidate) => candidate.requestId === requestId);
-    if (approval === undefined) throw new EvaError("approval_invalid", "This request has an answer already.");
-    if (approval.questions !== undefined || !approvalExplains(approval.toolName, approval.summary)) {
-      throw new EvaError("approval_invalid", "This request runs no step to explain.");
-    }
-    const chat = this.sessions.get(approval.sessionId);
-    const lastText = chat.turns.at(-1)?.userText;
-    const result = this.stepExplainer.explain({
-      engine: chat.engine,
-      model: chat.modelAlias,
-      kind: toolCategory(approval.toolName),
-      input: approval.summary,
-      waiting: true,
-      ...(lastText === undefined ? {} : { chatText: this.redactor.redact(lastText) }),
-    });
-    this.approvalExplanations.set(requestId, result);
-    void result.then((answer) => {
-      if (!answer.ok && this.approvalExplanations.get(requestId) === result)
-        this.approvalExplanations.delete(requestId);
-    });
-    return result;
-  }
-
-  /**
-   * Opens a new chat that goes on from a summary of another chat (issue 522). An Assistant chat
-   * goes on in the vault, and a Project chat in a clone that the usual choice picks. A failed
-   * summary still opens the chat, with no draft, and gives the reason.
-   */
-  async continueFromSummary(
-    sessionId: string,
-    source: SessionRecord["source"],
-  ): Promise<{ readonly session: SessionRecord; readonly summaryFailure: string | null }> {
-    const old = this.sessions.get(sessionId);
-    // A specialist folder is no repository: git there would read the vault (#703).
-    const gitState = chatKind(old) === "project" ? await this.projectWork.gitState(old.startFolder) : null;
-    const summary = await this.chatSummaries.summarize({
-      engine: old.engine,
-      model: old.modelAlias,
-      // A chat in a clone must never learn a vault folder from its own summary (#706).
-      turns: this.sessions
-        .branchTurns(old.id)
-        .map((turn) => (old.clone === null ? turn : { ...turn, userText: withBaseNames(turn.userText) })),
-      gitState,
-    });
-    // The summary takes long, and the person may delete the old chat meanwhile: then no new chat opens.
-    this.sessions.get(old.id);
-    const input = { source, model: old.modelAlias, effort: old.effort, engine: old.engine };
-    let created: SessionRecord;
-    if (old.mode === "assistant") created = this.createAssistantSession(input);
-    else if (old.projectId === null) throw new EvaError("project_not_found", "This Project chat names no project.");
-    else created = await this.projectWork.createSession({ ...input, projectId: old.projectId });
-    return {
-      session: this.sessions.continueFrom(created.id, old.id, summary.ok ? summary.text : null),
-      summaryFailure: summary.ok ? null : summary.reason,
-    };
-  }
-
-  /**
-   * Names a chat or one fork from the turns of a branch, by the chat name settings (#996, #1288).
-   * "chat" renames the whole chat, and "fork" names the branch itself. The person asked for it, so a
-   * Telegram topic follows it, and it removes the lock that a rename by hand set.
-   */
-  async renameAutomatically(branchId: string, target: "chat" | "fork"): Promise<SessionRecord> {
-    const namer = this.chatNames;
-    if (namer === null) throw new EvaError("vault_not_found", "Eva needs a vault to name a chat.");
-    const branch = this.sessions.get(branchId);
-    const named = target === "fork" ? branch : this.sessions.chatOf(branch.id);
-    const result = await namer.nameFromChat({
-      engine: branch.engine,
-      model: branch.modelAlias,
-      turns: this.sessions.branchTurns(branch.id),
-      currentName: target === "fork" ? branch.forkName : named.title,
-      earlierNames: named.autoNames,
-    });
-    if (!result.ok) throw new EvaError("engine_failed", result.reason);
-    // The call takes a while, and the person may delete the chat meanwhile: then get throws.
-    return target === "fork"
-      ? this.sessions.nameForkAutomatically(branch.id, result.text)
-      : this.sessions.renameAutomatically(named.id, result.text);
-  }
-
-  /**
-   * A fork of a chat at one answer. A fork of a Project chat can run in a new clone, with the files of
-   * that answer or a clean clone (issue 523). The notice says why a fork lost its history, or is null.
-   */
-  forkChat(sessionId: string, atMessageId: string, files?: ForkFiles): Promise<BranchResult> {
-    return this.projectWork.fork(sessionId, atMessageId, files);
-  }
-
-  /**
-   * A retry of a turn. A retry of a Project chat can undo the turn's files, or run in a new clone (issue 523).
-   * A specialist works in the vault, so its undo goes through the vault, as for an Assistant chat (#703).
-   */
-  async retryChat(sessionId: string, turnIndex: number, files?: RetryChoice): Promise<BranchResult> {
-    if (files === "undo" && chatKind(this.sessions.get(sessionId)) === "specialist")
-      return { session: await this.retryTurn(sessionId, turnIndex, true), notice: null };
-    return this.projectWork.retry(sessionId, turnIndex, files);
-  }
-
-  /**
-   * The Things below a folder, for a page of the web app (#1412). The owner `eva` lists Eva's own work, in
-   * `.eva/Things/` (#1417).
-   */
-  thingList(folder: string, includeFinished: boolean, owner: ThingsOwner = "person"): ThingListAnswer {
-    const answer = thingList(this.things(owner), { folder, includeFinished });
-    const redact = (text: string): string => this.redactor.redact(text);
-    return {
-      things: answer.things.map((thing) => redactThingCard(thing, redact)),
-      // A reason can quote a value of the file, such as a wrong date.
-      broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
-    };
-  }
-
-  /** Every Thing of the person, also a finished and a deleted one, for the page that searches them all (#1440). */
-  thingSearch(): ThingSearchAnswer {
-    const answer = thingSearchList(this.things("person"));
-    const redact = (text: string): string => this.redactor.redact(text);
-    return {
-      things: answer.things.map((thing) => ({
-        ...thing,
-        ...redactThingCard(thing, redact),
-        place: redact(thing.place),
-      })),
-      broken: answer.broken.map((broken) => ({ ...broken, reason: redact(broken.reason) })),
-      places: answer.places.map((place) => ({ ...place, label: redact(place.label) })),
-      ownFolder: answer.ownFolder,
-      needs: answer.needs.map(redact),
-    };
-  }
-
-  /** The view of one Thing, by id or vault path, with what its form offers (#1412). */
-  thingDetails(reference: string, owner: ThingsOwner = "person"): ThingDetails {
-    return redactThingDetails(thingDetails(this.things(owner), reference), (text) => this.redactor.redact(text));
-  }
-
-  /**
-   * Runs one change of a Thing from the web app, under the vault lock, and answers the new view (#1412). The
-   * `onChange` of `personThings` then syncs its calendar event. The owner `eva` changes Eva's own work (#1417).
-   */
-  async changeThing(change: ThingChange & { readonly owner?: ThingsOwner | undefined }): Promise<ThingDetails> {
-    const owner = change.owner ?? "person";
-    const things = this.things(owner);
-    const vaultPath = requireVault(this.options.config.vaultPath);
-    const entry = await this.vault.exclusive(() => {
-      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
-      return applyThingChange(things, change, (text) => this.redactor.redact(text));
-    });
-    // A change of only the fields of Eva's work writes outside data, which tells no page by itself.
-    if (owner === "eva") this.noticeThings();
-    return this.thingDetails(entry.path, owner);
-  }
-
-  /**
-   * Hears each run of Eva's work (#1417): a front end opens the place of a Thing when it starts, and shows the answer
-   * when it ends with something to tell. Returns the function that stops it.
-   */
-  onEvaWork(listener: EvaWorkListener): () => void {
-    return this.evaWork?.subscribe(listener) ?? ((): void => undefined);
-  }
-
-  /** The Things session for the home page: the active Thing, the time left and what comes next (#1413). */
-  thingSession(): SessionCard {
-    return redactSessionCard(sessionCard(this.things()), (text) => this.redactor.redact(text));
-  }
-
-  /**
-   * Runs one change of the session from the home page, under the vault lock, as `changeThing` does (#1413). A chat
-   * that runs `eva things` writes the same file, so both see the same session.
-   */
-  async changeThingSession(change: SessionChange): Promise<SessionCard> {
-    const things = this.things();
-    const vaultPath = requireVault(this.options.config.vaultPath);
-    await this.vault.exclusive(() => {
-      if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
-      applySessionChange(things, change, (text) => this.redactor.redact(text));
-    });
-    return this.thingSession();
-  }
-
-  private things(owner: ThingsOwner = "person"): ThingsService {
-    requireVault(this.options.config.vaultPath);
-    const things = owner === "eva" ? this.evaThings : this.personThings;
-    if (things === null) throw new EvaError("vault_not_found", "Eva needs your vault.");
-    return things;
-  }
-
-  /**
-   * Throws the first problem of a file that a message to a Project chat mentions, such as a gone
-   * file, so the message is not sent and the person hears why (#706, #753).
-   */
-  checkMessage(sessionId: string, text: string): void {
-    const chat = this.sessions.get(sessionId);
-    if (chatKind(chat) !== "assistant") checkMentions(requireVault(this.options.config.vaultPath), text);
-  }
-
-  /**
-   * The "Do not ask again" answer: sets each category of the request to Allow, then allows the
-   * request and every other waiting request that the save now covers. The save comes first, so a
-   * failed save leaves the question open. A request that
-   * is gone is ignored, as any late answer is.
-   */
-  allowApprovalAlways(requestId: string): void {
-    const pending = this.sessions.pendingApprovals().find((approval) => approval.requestId === requestId);
-    if (pending === undefined) return;
-    const categories = pending.categories ?? [];
-    if (categories.length === 0) {
-      throw new EvaError("approval_invalid", "This approval has no action to allow for good.");
-    }
-    this.settings.update({ outwardActions: Object.fromEntries(categories.map((category) => [category, "allow"])) });
-    this.sessions.answerApproval(requestId, "allow");
-    // Subagents ask in parallel: the other requests of this action would otherwise stay open
-    // though the person said not to ask again.
-    const levels = this.live.config.outwardActions;
-    for (const other of this.sessions.pendingApprovals()) {
-      const otherCategories = other.categories ?? [];
-      if (otherCategories.length > 0 && otherCategories.every((category) => levels[category] === "allow")) {
-        this.sessions.answerApproval(other.requestId, "allow");
-      }
-    }
   }
 
   /**
@@ -2190,16 +1629,6 @@ export class Eva {
         reason: String(error),
       });
     });
-  }
-
-  /**
-   * An Assistant chat and a specialist chat both work in the vault (#703). `except` is a chat whose
-   * turn ends now, so it no longer counts.
-   */
-  private vaultTurnRunning(except?: string): boolean {
-    return this.sessions
-      .list()
-      .some((session) => chatKind(session) !== "project" && session.id !== except && this.sessions.isBusy(session.id));
   }
 }
 

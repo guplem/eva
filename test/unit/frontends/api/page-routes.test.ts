@@ -246,14 +246,14 @@ describe("Save, Remove and Pin (#1130)", () => {
     expect((await call("/api/pages/save", { path: ".eva/scratch/steps.html", folder: "Notes" })).status).toBe(409);
     expect((await call("/api/pages/save", { path: ".eva/scratch/steps.html", folder: "Nowhere" })).status).toBe(404);
     // Pin of a page in a chosen folder pins that file, and makes no copy.
-    const chat = eva.createAssistantSession({ source: "web" });
+    const chat = eva.chats.createAssistant({ source: "web" });
     const pinned = await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
     expect(await pinned.json()).toMatchObject({ pinnedPage: "Notes/chart.html" });
     expect(existsSync(join(vault, ".eva", "pages", "chart.html"))).toBe(false);
   });
 
   test("a pin follows its page when a later save moves it to another folder (#1379)", async () => {
-    const chat = eva.createAssistantSession({ source: "web" });
+    const chat = eva.chats.createAssistant({ source: "web" });
     await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
     expect(eva.sessions.get(chat.id).pinnedPage).toBe(".eva/pages/chart.html");
     // Eva writes a new version, and the person saves it with the notes.
@@ -300,19 +300,19 @@ describe("Save, Remove and Pin (#1130)", () => {
 
   test("a pin stays on a file that the person changed, when the new version goes elsewhere (#1379)", async () => {
     await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Notes" });
-    const first = eva.createAssistantSession({ source: "web" });
+    const first = eva.chats.createAssistant({ source: "web" });
     await call(`/api/sessions/${first.id}/pin`, { path: "Notes/chart.html" });
     writeFileSync(join(vault, "Notes", "chart.html"), "<p>my own edit</p>");
     // Save no longer replaces the changed file, so the new version goes to Eva's folder.
     writeFileSync(join(vault, ".eva", "scratch", "chart.html"), chart);
-    const second = eva.createAssistantSession({ source: "web" });
+    const second = eva.chats.createAssistant({ source: "web" });
     await call(`/api/sessions/${second.id}/pin`, { path: ".eva/scratch/chart.html" });
     expect(eva.sessions.get(second.id).pinnedPage).toBe(".eva/pages/chart.html");
     expect(eva.sessions.get(first.id).pinnedPage).toBe("Notes/chart.html");
   });
 
   test("pin saves the page, and remove unpins and deletes it", async () => {
-    const chat = eva.createAssistantSession({ source: "web" });
+    const chat = eva.chats.createAssistant({ source: "web" });
     const pinned = await call(`/api/sessions/${chat.id}/pin`, { path: ".eva/scratch/chart.html" });
     expect(await pinned.json()).toMatchObject({ pinnedPage: ".eva/pages/chart.html" });
     expect(eva.sessions.get(chat.id).pinnedPage).toBe(".eva/pages/chart.html");
@@ -350,7 +350,7 @@ describe("Save, Remove and Pin (#1130)", () => {
   test.skipIf(process.platform === "win32")(
     "Pin never saves, or deletes, a note that a link in the scratch folder names",
     async () => {
-      const chat = eva.createAssistantSession({ source: "web" });
+      const chat = eva.chats.createAssistant({ source: "web" });
       writeFileSync(join(vault, "Notes", "important.html"), chart);
       writeFileSync(join(vault, "Notes", "b.html"), chart);
       symlinkSync(join(vault, "Notes"), join(vault, ".eva", "scratch", "sub"));

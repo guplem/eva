@@ -173,7 +173,7 @@ describe("clone reuse (issue 521)", () => {
     sandbox.write(vault, "Notes/plan.md", "Use the blue button.\n");
     const engine = readingEngine();
     const instance = start(engine);
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     const work = await instance.projectWork.start({
       projectId,
       request: "Build the page in @file:Notes/plan.md.",
@@ -306,12 +306,12 @@ describe("specialists (#703)", () => {
     const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "first");
     const messageId = instance.sessions.get(chat.id).turns[0]!.lastMessageId!;
-    const fork = await instance.forkChat(chat.id, messageId, "clean-clone").catch((error: unknown) => error);
+    const fork = await instance.chats.fork(chat.id, messageId, "clean-clone").catch((error: unknown) => error);
     expect(isEvaError(fork, "project_invalid")).toBe(true);
-    const retry = await instance.retryChat(chat.id, 0, "new-clone").catch((error: unknown) => error);
+    const retry = await instance.chats.retry(chat.id, 0, "new-clone").catch((error: unknown) => error);
     expect(isEvaError(retry, "project_invalid")).toBe(true);
     // A fork in the same place is a branch of the chat, as for an Assistant chat.
-    expect((await instance.forkChat(chat.id, messageId)).session).toMatchObject({ clone: null, parentId: chat.id });
+    expect((await instance.chats.fork(chat.id, messageId)).session).toMatchObject({ clone: null, parentId: chat.id });
     // Every other way to a clone or a repository is refused too, such as a cached page's New clone.
     const steps: (() => Promise<unknown>)[] = [
       () => instance.projectWork.newClone(coachId),
@@ -349,10 +349,10 @@ describe("specialists (#703)", () => {
     const instance = start(engine, { sync: syncOn });
     const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "Write a plan.");
-    expect(await instance.retryUndoPreview(chat.id, 0)).toMatchObject({ restore: [`Projects/${coachId}/plan.md`] });
+    expect(await instance.chats.undoPreview(chat.id, 0)).toMatchObject({ restore: [`Projects/${coachId}/plan.md`] });
     // A file that the chat did not change stays.
     sandbox.write(vault, "Notes/other.md", "Kept.\n");
-    await instance.retryChat(chat.id, 0, "undo");
+    await instance.chats.retry(chat.id, 0, "undo");
     await instance.idle();
     expect(existsSync(join(coachFolder(), "plan.md"))).toBe(false);
     expect(readFileSync(join(vault, "Notes", "other.md"), "utf8")).toBe("Kept.\n");
@@ -365,7 +365,7 @@ describe("specialists (#703)", () => {
     const instance = start(engine);
     const old = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(old.id, "Plan my week.");
-    const { session } = await instance.continueFromSummary(old.id, "web");
+    const { session } = await instance.chats.continueFromSummary(old.id, "web");
     expect(session).toMatchObject({ clone: null, startFolder: coachFolder(), continuedFrom: old.id });
     const call = engine.requests.find((request) => request.mode === "model-call");
     expect(call?.prompt).not.toContain("<git-state>");
@@ -376,7 +376,7 @@ describe("specialists (#703)", () => {
       FakeEngine.answer(request, request.mode === "project" ? "The week is planned." : "Noted."),
     );
     const instance = start(engine);
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     const work = await instance.projectWork.start({
       projectId: coachId,
       request: "Plan the week.",
@@ -398,7 +398,7 @@ describe("specialists (#703)", () => {
     sandbox.write(vault, `Projects/${coachId}/log.md`, "Ran 5 km.\n");
     const engine = readingEngine();
     const instance = start(engine, { sync: syncOn });
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     await instance.projectWork.start({
       projectId: coachId,
       request: `Plan the week from @file:Notes/plan.md and @file:Projects/${coachId}/log.md.`,
@@ -417,7 +417,7 @@ describe("specialists (#703)", () => {
     sandbox.write(vault, "Notes/keys.txt", "The key is ghp_0123456789abcdefghijklmnopqrstuvwxyzAB.\n");
     const engine = readingEngine();
     const instance = start(engine);
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     await instance.projectWork.start({
       projectId: coachId,
       request: "Use @file:Notes/keys.txt.",
@@ -432,7 +432,7 @@ describe("specialists (#703)", () => {
     const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     const caught = (() => {
       try {
-        instance.checkMessage(chat.id, "Read @file:Notes/gone.md");
+        instance.chats.checkMessage(chat.id, "Read @file:Notes/gone.md");
         return null;
       } catch (error) {
         return error;
@@ -492,7 +492,7 @@ describe("specialists (#703)", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine);
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     const turn = instance.sessions.send(asking.id, "plan it");
     await waitFor(() => engine.requests.length === 1);
     // The Assistant runs `eva work` inside its own turn, which goes on after the command returns.
@@ -607,7 +607,7 @@ describe("general projects (#768)", () => {
       .then(() => instance.projectWork.newClone(houseId))
       .catch((error: unknown) => error);
     expect(isEvaError(clone, "project_invalid")).toBe(true);
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     const work = await instance.projectWork.start({
       projectId: houseId,
       request: "Plan.",

@@ -38,7 +38,7 @@ describe("Eva", () => {
     sandbox.write(vault, ".eva/Things/Lunch.thing.md", "---\nid: lunch\n---\n\nLunch ideas?\n");
     const instance = start(engine);
     const events: EvaWorkEvent[] = [];
-    instance.onEvaWork((event) => {
+    instance.evaWork.onRun((event) => {
       events.push(event);
     });
     instance.startBackgroundWork();
@@ -76,7 +76,7 @@ describe("Eva", () => {
     sandbox.write(vault, ".eva/Things/Reply.thing.md", "---\nid: reply\n---\n\nAny reply?\n");
     const instance = start(engine);
     const kinds: string[] = [];
-    instance.onEvaWork((event) => {
+    instance.evaWork.onRun((event) => {
       kinds.push(event.kind);
     });
     instance.startBackgroundWork();
@@ -88,9 +88,9 @@ describe("Eva", () => {
 
   test("with no vault, Eva's work hears nothing", () => {
     const instance = start(new FakeEngine(), { vaultPath: null });
-    const stop = instance.onEvaWork(() => undefined);
+    const stop = instance.evaWork.onRun(() => undefined);
     stop();
-    expect(() => instance.thingList(".eva/Things", false, "eva")).toThrow();
+    expect(() => instance.things.list(".eva/Things", false, "eva")).toThrow();
   });
 
   test("an Assistant chat runs at the vault root and saves what the turn wrote", async () => {
@@ -100,7 +100,7 @@ describe("Eva", () => {
     });
     mkdirSync(join(vault, "Methods"));
     const instance = start(engine, { sync: syncOn });
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "Store a note.");
 
     expect(engine.requests[0]?.startFolder).toBe(vault);
@@ -124,7 +124,7 @@ describe("Eva", () => {
     );
     const engine = new FakeEngine();
     const instance = start(engine, { projectRoots: [extraRoot] });
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "What should I cook?");
     const prompt = engine.requests[0]?.appendSystemPrompt ?? "";
     expect(prompt).toContain(
@@ -142,24 +142,24 @@ describe("Eva", () => {
       return FakeEngine.answer(request, "Done.");
     });
     const instance = start(engine, { sync: syncOn });
-    const session = instance.createAssistantSession({ source: "web" });
+    const session = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(session.id, "Write a plan.");
     await instance.sessions.send(session.id, "Change the plan.");
 
-    expect(await instance.retryUndoPreview(session.id, 1)).toEqual({
+    expect(await instance.chats.undoPreview(session.id, 1)).toEqual({
       restore: ["Plan.md"],
       changed: [],
       notKept: [],
       answers: 1,
     });
-    expect(await instance.retryUndoPreview(session.id, 0)).toEqual({
+    expect(await instance.chats.undoPreview(session.id, 0)).toEqual({
       restore: ["Plan.md"],
       changed: [],
       notKept: [],
       answers: 2,
     });
 
-    const branch = await instance.retryTurn(session.id, 0, true);
+    const branch = await instance.chats.retryTurn(session.id, 0, true);
     await instance.idle();
     expect(existsSync(join(vault, "Plan.md"))).toBe(false);
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).not.toContain("Plan.md");
@@ -177,9 +177,9 @@ describe("Eva", () => {
       return FakeEngine.answer(request, "Done.");
     });
     const instance = start(engine, { sync: syncOn });
-    const session = instance.createAssistantSession({ source: "web" });
+    const session = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(session.id, "Write a plan.");
-    await instance.retryTurn(session.id, 0, false);
+    await instance.chats.retryTurn(session.id, 0, false);
     await instance.idle();
     expect(readFileSync(join(vault, "Plan.md"), "utf-8")).toBe("Plan.\n");
   });
@@ -196,7 +196,7 @@ describe("Eva", () => {
     sandbox.git(other, "commit", "-q", "-m", "remote note");
     sandbox.git(other, "push", "-q", "origin", "main");
     const instance = start(engine, { sync: syncOff });
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "Store a note.");
 
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).not.toContain("Methods/New.md");
@@ -217,7 +217,7 @@ describe("Eva", () => {
     mkdirSync(join(vault, "Methods"));
     const instance = start(engine, { sync: syncOn });
     expect(instance.settings.update({ sync: { enabled: false } }).restartNeeded).toBe(true);
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "Store a note.");
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).toContain("Methods/New.md");
   });
@@ -238,7 +238,7 @@ describe("Eva", () => {
   test("the engine gets an allowlisted environment with the Claude token, and no other secret (lesson 96)", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "hi");
     const environment = engine.requests[0]?.environment ?? {};
     expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("oauth-token-value-for-tests");
@@ -256,7 +256,7 @@ describe("Eva", () => {
       { engines: { ...defaultConfig.engines, claudeCode: { ...defaultConfig.engines.claudeCode, provider } } },
       { secrets: { claudeOauthToken: "oauth-token-value-for-tests", claudeProviderKey: "provider-key-for-tests" } },
     );
-    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hi");
+    await instance.sessions.send(instance.chats.createAssistant({ source: "cli" }).id, "hi");
     const environment = engine.requests[0]?.environment ?? {};
     expect(environment["ANTHROPIC_AUTH_TOKEN"]).toBe("provider-key-for-tests");
     expect(environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
@@ -265,7 +265,7 @@ describe("Eva", () => {
   test("each instance gets its own Claude, pi and gh config folders (lesson 111)", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);
-    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hi");
+    await instance.sessions.send(instance.chats.createAssistant({ source: "cli" }).id, "hi");
     expect(engine.requests[0]?.environment["CLAUDE_CONFIG_DIR"]).toBe(join(home, "engines", "claude"));
     expect(engine.requests[0]?.environment["PI_CODING_AGENT_DIR"]).toBe(join(home, "engines", "pi-agent"));
     expect(engine.requests[0]?.environment["GH_CONFIG_DIR"]).toBe(join(home, "engines", "gh"));
@@ -274,7 +274,7 @@ describe("Eva", () => {
   test("the agent's git gets the instance's own global config, so a push uses the instance's gh login", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);
-    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hi");
+    await instance.sessions.send(instance.chats.createAssistant({ source: "cli" }).id, "hi");
     const gitConfig = join(home, "engines", "git", "gitconfig");
     expect(engine.requests[0]?.environment["GIT_CONFIG_GLOBAL"]).toBe(gitConfig);
     expect(readFileSync(gitConfig, "utf-8")).toContain("helper = !gh auth git-credential");
@@ -405,15 +405,15 @@ describe("Eva", () => {
       request: "Fix the login bug.",
       reportToSessionId: null,
     });
-    const assistantChat = instance.createAssistantSession({ source: "web" });
+    const assistantChat = instance.chats.createAssistant({ source: "web" });
     expect(projectChat).toMatchObject({ modelAlias: "opus", effort: "high" });
     expect(instance.sessions.get(work.id)).toMatchObject({ modelAlias: "opus", effort: "high" });
     expect(assistantChat).toMatchObject({ modelAlias: "sonnet", effort: "low" });
     // The next new chat reads the change, so it needs no restart.
     const change = { defaultModel: "haiku", projectDefaultModel: "sonnet", projectDefaultEffort: "max" };
     expect(instance.settings.update({ engines: change }).restartNeeded).toBe(false);
-    expect(instance.createAssistantSession({ source: "web" }).modelAlias).toBe("haiku");
-    expect(instance.chatDefaults("project")).toEqual({ model: "sonnet", effort: "max" });
+    expect(instance.chats.createAssistant({ source: "web" }).modelAlias).toBe("haiku");
+    expect(instance.chats.defaults("project")).toEqual({ model: "sonnet", effort: "max" });
     await instance.idle();
   });
 
@@ -429,7 +429,7 @@ describe("Eva", () => {
     const instance = start(engine);
     const events: SessionEvent[] = [];
     instance.sessions.subscribe((event) => events.push(event));
-    const assistantChat = instance.createAssistantSession({ source: "telegram" });
+    const assistantChat = instance.chats.createAssistant({ source: "telegram" });
     const work = await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix the login bug.",
@@ -495,7 +495,7 @@ describe("Eva", () => {
     instance.sessions.subscribe((event) => {
       if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
     });
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     const work = await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
@@ -524,7 +524,7 @@ describe("Eva", () => {
     instance.sessions.subscribe((event) => {
       if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
     });
-    const asking = instance.createAssistantSession({ source: "web" });
+    const asking = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(asking.id, "Hello.");
     const fork = instance.sessions.fork(asking.id, instance.sessions.get(asking.id).turns[0]!.lastMessageId!);
     await instance.projectWork.start({
@@ -1033,7 +1033,7 @@ describe("Eva", () => {
     instance.sessions.subscribe((event) => {
       if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
     });
-    const assistantChat = instance.createAssistantSession({ source: "telegram" });
+    const assistantChat = instance.chats.createAssistant({ source: "telegram" });
     await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
@@ -1058,7 +1058,7 @@ describe("Eva", () => {
       request.mode === "project" ? [{ kind: "turn_failed", reason: "no login" }] : FakeEngine.answer(request, "ok"),
     );
     const instance = start(engine);
-    const assistantChat = instance.createAssistantSession({ source: "cli" });
+    const assistantChat = instance.chats.createAssistant({ source: "cli" });
     await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
@@ -1092,7 +1092,7 @@ describe("Eva", () => {
     );
     await eva.vault.sweep();
     expect(environments.some((environment) => environment["EVA_GITHUB_TOKEN"] === "github-token-for-tests")).toBe(true);
-    const session = eva.createAssistantSession({ source: "cli" });
+    const session = eva.chats.createAssistant({ source: "cli" });
     await eva.sessions.send(session.id, "hi");
     expect(engine.requests[0]?.environment["EVA_GITHUB_TOKEN"]).toBeUndefined();
   });
@@ -1116,7 +1116,7 @@ describe("Eva", () => {
         gatherMs: 5,
       }),
     );
-    const session = eva.createAssistantSession({ source: "cli" });
+    const session = eva.chats.createAssistant({ source: "cli" });
     await eva.sessions.send(session.id, "hi");
     const google = engine.requests[0]?.mcpServers["google"];
     expect(google?.environment["GOOGLE_OAUTH_CLIENT_ID"]).toBe("123456789012-clientid.apps.googleusercontent.com");
@@ -1140,7 +1140,7 @@ describe("Eva", () => {
         evaCommand: ["/opt/bun", "/opt/eva/src/main.ts"],
       }),
     );
-    const session = eva.createAssistantSession({ source: "cli" });
+    const session = eva.chats.createAssistant({ source: "cli" });
     await eva.sessions.send(session.id, "hi");
     const environment = engine.requests[0]?.environment ?? {};
     expect(environment["EVA_HOME"]).toBe(home);

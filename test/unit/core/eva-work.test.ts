@@ -78,11 +78,11 @@ describe("the Things of Eva from a front end (#1417)", () => {
     writeEvaThing("startDate: 2099-01-01\n");
     const instance = start(new FakeEngine());
     const heard: ThingsChangedEvent[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
-    expect(instance.thingList(".eva/Things", false, "eva").things.map((thing) => thing.evaWork)).toEqual([
+    instance.things.onChanged((event) => heard.push(event));
+    expect(instance.things.list(".eva/Things", false, "eva").things.map((thing) => thing.evaWork)).toEqual([
       { model: "haiku", enabled: true, text: null, file: null, standard: null, standardEdited: false },
     ]);
-    const changed = await instance.changeThing({
+    const changed = await instance.things.change({
       owner: "eva",
       action: "edit",
       reference: "mail",
@@ -96,18 +96,18 @@ describe("the Things of Eva from a front end (#1417)", () => {
       standard: null,
       standardEdited: false,
     });
-    expect(instance.thingDetails("mail", "eva").thing.evaWork?.enabled).toBe(false);
+    expect(instance.things.details("mail", "eva").thing.evaWork?.enabled).toBe(false);
     await waitFor(() => heard.length > 0);
     // The person's Things never hold Eva's work.
-    expect(() => instance.thingDetails("mail")).toThrow();
+    expect(() => instance.things.details("mail")).toThrow();
   });
 
   test("a change of Eva's work by eva things tells each page", async () => {
     writeEvaThing("startDate: 2099-01-01\n");
     const instance = start(new FakeEngine());
     const heard: ThingsChangedEvent[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
-    instance.thingsChanged({ paths: [thingPath] });
+    instance.things.onChanged((event) => heard.push(event));
+    instance.things.reportChanged({ paths: [thingPath] });
     await waitFor(() => heard.length === 1);
   });
 });

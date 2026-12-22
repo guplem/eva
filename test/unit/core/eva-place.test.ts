@@ -116,7 +116,7 @@ describe("the person's place (#371)", () => {
     // With sync on, Eva takes the snapshots of the turn.
     const instance = start(engine, { sync: defaultConfig.sync });
     sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     try {
       // The sync and the snapshot run git before the engine gets the turn, and git is slow on Windows (#1218).

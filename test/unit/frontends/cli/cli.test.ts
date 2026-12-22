@@ -2043,7 +2043,7 @@ repos:
     expect(before).toContain("Last turn: none since start");
     // The versions of Claude Code and the other tools show too, as on the Updates page.
     expect(before).toMatch(/\nTools: /);
-    const session = eva.createAssistantSession({ source: "cli" });
+    const session = eva.chats.createAssistant({ source: "cli" });
     await eva.sessions.send(session.id, "hi");
     // The cache counts show in every status, so a broken prompt cache is visible (lesson 120).
     expect(await describeStatus({ baseUrl: api.url, token: "chat-token" })).toContain(

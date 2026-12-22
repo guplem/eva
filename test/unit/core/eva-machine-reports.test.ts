@@ -56,7 +56,7 @@ describe("machine reports (#126)", () => {
     );
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     instance.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(readReport("example-pc")).toMatchObject({
       machine: "example-pc",
       problems: [{ key: "vault_ahead", level: "warn" }],
@@ -69,7 +69,7 @@ describe("machine reports (#126)", () => {
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     instance.reportProblem("vault_sync", { level: "error", message: "The sync failed.", resolvedMessage: "Ok." });
     instance.reportProblem("telegram", { level: "warn", message: "Telegram fails.", resolvedMessage: "Ok." });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(readReport("example-pc")).toMatchObject({ problems: [{ key: "telegram" }] });
   });
 
@@ -79,7 +79,7 @@ describe("machine reports (#126)", () => {
     instance.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });
     instance.reportProblem("telegram", { level: "warn", message: "Telegram fails.", resolvedMessage: "Ok." });
     expect(instance.status().problemDetails.map((problem) => problem.key)).toContain("vault_structure");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(readReport("example-pc")).toMatchObject({ problems: [{ key: "telegram" }] });
   });
 
@@ -93,7 +93,7 @@ describe("machine reports (#126)", () => {
     );
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["machine:laptop:vault_ahead", "warn"]]);
     expect(alerts[0]?.message.startsWith("On laptop: Update Eva on laptop. ")).toBe(true);
     expect(alerts[0]?.message).toContain(".eva/machines/laptop.json");
@@ -101,7 +101,7 @@ describe("machine reports (#126)", () => {
     // The hub's own report never carries the problems that it relays.
     expect(readReport("example-pc")).toMatchObject({ problems: [] });
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([
       ["machine:laptop:vault_ahead", "warn"],
       ["machine:laptop:vault_ahead", "resolved"],
@@ -115,9 +115,9 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([wall]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["machine:laptop:shell_wall", "warn"]]);
     expect(instance.status().problems).toEqual([]);
   });
@@ -128,7 +128,7 @@ describe("machine reports (#126)", () => {
     instance.reportProblem("telegram", { level: "warn", message: "Telegram fails.", resolvedMessage: "Ok." });
     instance.reportProblem("update", { level: "warn", message: "No update check.", resolvedMessage: "Ok." });
     instance.hideProblem("update");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(readReport("example-pc")).toEqual({
       machine: "example-pc",
       version: expect.any(String) as string,
@@ -145,12 +145,12 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.hidden).toBe(true);
     setClock(new Date(clock.getTime() + 25 * 60 * 60_000));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn"]);
   });
 
@@ -160,7 +160,7 @@ describe("machine reports (#126)", () => {
     satellite.reportProblem("update", { level: "warn", message: "No update check.", resolvedMessage: "Ok." });
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
     satellite.snoozeProblem("update", until);
-    await satellite.syncVault();
+    await satellite.vault.syncNow();
     expect((readReport("example-pc") as { problems: unknown[] }).problems[0]).toMatchObject({
       hidden: true,
       hiddenUntil: until,
@@ -173,12 +173,12 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true, hiddenUntil: until }]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts).toEqual([]);
     expect(instance.status().problemDetails[0]).toMatchObject({ hidden: true, snoozedUntil: until });
     // The person brought it back on the laptop.
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.hidden).toBe(false);
   });
 
@@ -186,9 +186,9 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     instance.hideProblem("machine:laptop:vault_ahead");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.hidden).toBe(true);
   });
 
@@ -196,9 +196,9 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.showProblem("machine:laptop:vault_ahead")).toBe(true);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.hidden).toBe(false);
   });
 
@@ -206,10 +206,10 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
     expect(instance.snoozeProblem("machine:laptop:vault_ahead", until)).toBe("snoozed");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.snoozedUntil).toBe(until);
   });
 
@@ -217,11 +217,11 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
     const first = start(new FakeEngine(), { machineName: "example-pc" });
-    await first.syncVault();
+    await first.vault.syncNow();
     first.stop();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const second = start(new FakeEngine(), { machineName: "example-pc" });
-    await second.syncVault();
+    await second.vault.syncNow();
     expect(second.status().problemDetails[0]?.hidden).toBe(false);
   });
 
@@ -229,11 +229,11 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const first = start(new FakeEngine(), { machineName: "example-pc" });
-    await first.syncVault();
+    await first.vault.syncNow();
     first.hideProblem("machine:laptop:vault_ahead");
     first.stop();
     const second = start(new FakeEngine(), { machineName: "example-pc" });
-    await second.syncVault();
+    await second.vault.syncNow();
     expect(second.status().problemDetails[0]?.hidden).toBe(true);
   });
 
@@ -241,11 +241,11 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.hidden).toBe(true);
   });
 
@@ -257,10 +257,10 @@ describe("machine reports (#126)", () => {
       JSON.stringify({ machine: "laptop", version: "0.1.0", reportedAt: clock.toISOString(), problems: [ahead] }),
     );
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.message).not.toContain("last reported");
     setClock(new Date(clock.getTime() + 3 * 24 * 60 * 60_000));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(instance.status().problemDetails[0]?.message).toContain(
       "laptop last reported 3 days ago, so the problem may already be fixed.",
     );
@@ -271,7 +271,7 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([{ ...ahead, hidden: true }]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts).toEqual([]);
     expect(instance.status().problemDetails[0]?.hidden).toBe(true);
   });
@@ -280,15 +280,15 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const first = start(new FakeEngine(), { machineName: "example-pc" });
-    await first.syncVault();
+    await first.vault.syncNow();
     expect(first.hideProblem("machine:laptop:vault_ahead")).toBe(true);
     first.stop();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([]));
     const second = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(second);
-    await second.syncVault();
+    await second.vault.syncNow();
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
-    await second.syncVault();
+    await second.vault.syncNow();
     expect(alerts.map((alert) => alert.key)).toEqual(["machine:laptop:vault_ahead"]);
     expect(second.status().problemDetails[0]?.hidden).toBe(false);
   });
@@ -297,12 +297,12 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/hub.json", hubClaim("example-pc"));
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const first = start(new FakeEngine(), { machineName: "example-pc" });
-    await first.syncVault();
+    await first.vault.syncNow();
     first.hideProblem("machine:laptop:vault_ahead");
     first.stop();
     const second = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(second);
-    await second.syncVault();
+    await second.vault.syncNow();
     expect(alerts).toEqual([]);
     expect(second.status().problemDetails[0]?.hidden).toBe(true);
   });
@@ -312,9 +312,9 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     rmSync(join(vault, ".eva", "machines", "laptop.json"));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
   });
 
@@ -326,7 +326,7 @@ describe("machine reports (#126)", () => {
       message: "Eva's work failed.",
       resolvedMessage: "Ok.",
     });
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(readReport("example-pc")).toMatchObject({ problems: [] });
     expect(instance.status().problems).toEqual([]);
   });
@@ -336,9 +336,9 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     writeFileSync(join(vault, ".eva", "machines", "laptop.json"), "<<<<<<< ours\n");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn"]);
     expect(instance.status().problems).toHaveLength(1);
   });
@@ -348,10 +348,10 @@ describe("machine reports (#126)", () => {
     sandbox.write(vault, ".eva/machines/laptop.json", laptopReport([ahead]));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     const alerts = collectAlerts(instance);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts).toHaveLength(1);
     sandbox.write(vault, ".eva/hub.json", hubClaim("other-pc"));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn"]);
     expect(instance.status().problems).toEqual([]);
   });

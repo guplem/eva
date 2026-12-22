@@ -97,7 +97,7 @@ export class TelegramCommands {
         return;
       case "sync":
         this.options.background.runApart(chatId, topicId, "Syncing…", async () =>
-          describeSync(await this.options.eva.syncVault()),
+          describeSync(await this.options.eva.vault.syncNow()),
         );
         return;
       case "conflicts":

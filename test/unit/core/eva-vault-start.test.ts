@@ -392,7 +392,7 @@ describe("migrations (#119)", () => {
       ".eva/settings/text-actions/Polish.md",
       templateParts[".eva/settings/text-actions/Polish.md"] ?? "",
     );
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
   });
 
@@ -520,10 +520,10 @@ describe("migrations (#119)", () => {
     expect(alerts[0]?.message).toContain("example-pc");
     expect(alerts[0]?.message).toContain("9.0.0");
     expect(instance.status().problems).toEqual([alerts[0]?.message ?? ""]);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts).toHaveLength(1);
     rmSync(join(vault, ".eva", "migrations.json"));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
   });
 
@@ -641,7 +641,7 @@ describe("vault places (#1183)", () => {
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     instance.reportStartMigrations(startMigrations);
     expect(placesWarnings(instance)).toHaveLength(1);
-    await instance.syncVault();
+    await instance.vault.syncNow();
     const report = JSON.parse(readFileSync(join(vault, ".eva", "machines", "example-pc.json"), "utf-8")) as {
       problems: { key: string }[];
     };
@@ -672,7 +672,7 @@ describe("vault places (#1183)", () => {
     expect(placesWarnings(instance)).toEqual([]);
     sandbox.git(vault, "rm", "-q", "-r", "Projects");
     sandbox.git(vault, "commit", "-q", "-m", "another computer removed Projects");
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(placesWarnings(instance)[0]?.message).toContain("Projects/");
   });
 

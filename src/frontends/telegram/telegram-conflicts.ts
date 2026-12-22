@@ -35,7 +35,7 @@ export class TelegramConflicts {
 
   /** /conflicts: one message per conflicted note, each with the three picks. */
   async list(chatId: number, topicId: number | null): Promise<void> {
-    const { state, conflicts } = await this.eva.vaultConflicts();
+    const { state, conflicts } = await this.eva.vault.conflicts();
     if (conflicts.length === 0) {
       await this.sender.send(
         chatId,
@@ -79,7 +79,7 @@ export class TelegramConflicts {
       await this.sender.send(chatId, topicId, "That note has no conflict anymore. Send /conflicts to see the list.");
       return;
     }
-    const result = await this.eva.resolveVaultConflict(path, choice);
+    const result = await this.eva.vault.resolve(path, choice);
     await this.sender.send(chatId, topicId, describePick(path, choice, result));
   }
 }

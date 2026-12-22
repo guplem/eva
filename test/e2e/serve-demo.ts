@@ -715,7 +715,7 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   }
   // Like `eva work` in the shell of the turn: the Project chat becomes a task of this answer (#571).
   if (request.mode === "assistant" && lastLine.includes("give work")) {
-    await eva.startProjectWork({
+    await eva.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix the login bug.",
       reportToSessionId: request.environment["EVA_SESSION_ID"] ?? null,

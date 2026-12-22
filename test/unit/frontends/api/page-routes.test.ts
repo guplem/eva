@@ -271,8 +271,8 @@ describe("Save, Remove and Pin (#1130)", () => {
     mkdirSync(join(vault, project), { recursive: true });
     writeFileSync(join(vault, project, "AGENTS.md"), "---\nstatus: active\n---\n# Example app\n");
     mkdirSync(join(vault, "Health"));
-    eva.setFavoriteFile("Health", true);
-    eva.setFavoriteFile("Notes/plan.md", true);
+    eva.files.setFavorite("Health", true);
+    eva.files.setFavorite("Notes/plan.md", true);
     await call("/api/pages/save", { path: ".eva/scratch/chart.html", folder: "Notes" });
     writeFileSync(join(vault, ".eva", "scratch", "steps.html"), chart);
     const chat = eva.sessions.createSession({

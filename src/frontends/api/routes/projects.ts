@@ -85,7 +85,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     // Read the filter words here: the CLI sends its words as they are.
     const query = parseProjectQuery(url.searchParams.get("text") ?? "");
     return json(
-      eva.projects({
+      eva.projects.list({
         ...query,
         ...(status === undefined ? {} : { status }),
         ...(tag === null ? {} : { tag }),
@@ -93,7 +93,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     );
   }
   if (method === "POST" && url.pathname === "/api/projects")
-    return json(await eva.createProject(newProjectSchema.parse(await request.json())), 201);
+    return json(await eva.projects.create(newProjectSchema.parse(await request.json())), 201);
   if (
     method === "POST" &&
     parts[0] === "api" &&
@@ -102,7 +102,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts[3] === "work"
   ) {
     const { request: work, reportToSessionId } = projectWorkSchema.parse(await request.json());
-    const session = await eva.startProjectWork({
+    const session = await eva.projectWork.start({
       projectId: decodeURIComponent(parts[2]),
       request: work,
       reportToSessionId: reportToSessionId ?? null,
@@ -116,7 +116,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts[2] !== undefined &&
     parts[3] === "setup"
   ) {
-    return json(await eva.repositorySetup(decodeURIComponent(parts[2])));
+    return json(await eva.projectWork.repositorySetup(decodeURIComponent(parts[2])));
   }
   if (
     method === "PUT" &&
@@ -128,7 +128,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts.length === 5
   ) {
     const { repository, type } = repositoryTypeSchema.parse(await request.json());
-    return json(eva.setRepositoryType(decodeURIComponent(parts[2]), repository, type));
+    return json(eva.projectWork.setRepositoryType(decodeURIComponent(parts[2]), repository, type));
   }
   if (
     method === "POST" &&
@@ -140,14 +140,14 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts.length === 5
   ) {
     const { repository, items } = repositoryFixSchema.parse(await request.json());
-    return json(await eva.fixRepository(decodeURIComponent(parts[2]), repository, items));
+    return json(await eva.projectWork.fixRepository(decodeURIComponent(parts[2]), repository, items));
   }
   if (parts[0] === "api" && parts[1] === "projects" && parts[2] !== undefined && parts[3] === "file") {
     const projectId = decodeURIComponent(parts[2]);
-    if (method === "GET") return json(eva.projectFile(projectId));
+    if (method === "GET") return json(eva.projectWork.projectFile(projectId));
     if (method === "PUT") {
       const { version, text } = projectFileSchema.parse(await request.json());
-      return json(eva.saveProjectFile(projectId, version, text));
+      return json(eva.projectWork.saveProjectFile(projectId, version, text));
     }
   }
   if (
@@ -160,7 +160,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     const { version, status, inUse, ...details } = projectDetailsSchema.parse(await request.json());
     const sent = readSentStatus(status, inUse);
     return json(
-      eva.saveProjectDetails(decodeURIComponent(parts[2]), version, {
+      eva.projectWork.saveProjectDetails(decodeURIComponent(parts[2]), version, {
         ...details,
         status: sent.status,
         ...(sent.inUse === undefined ? {} : { inUse: sent.inUse }),
@@ -177,26 +177,26 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
   ) {
     const projectId = decodeURIComponent(parts[2]);
     // A clone name is always `clone-<n>`, so it never equals "fetch" or "pull".
-    if (parts.length === 5 && parts[4] === "fetch") return json(await eva.fetchClones(projectId));
-    if (parts.length === 5 && parts[4] === "pull") return json(await eva.pullClones(projectId));
+    if (parts.length === 5 && parts[4] === "fetch") return json(await eva.projectWork.fetchClones(projectId));
+    if (parts.length === 5 && parts[4] === "pull") return json(await eva.projectWork.pullClones(projectId));
     const cloneName = decodeURIComponent(parts[4]);
     // Each repository of a clone has its own pull and push: `clones/<clone>/repos/<repository>/pull`.
     const repositoryName = parts[5] === "repos" && parts[6] !== undefined ? decodeURIComponent(parts[6]) : null;
     if (repositoryName !== null && parts.length === 8 && parts[7] === "pull") {
-      await eva.pullClone(projectId, cloneName, repositoryName);
+      await eva.projectWork.pullClone(projectId, cloneName, repositoryName);
       return json({ ok: true });
     }
     if (repositoryName !== null && parts.length === 8 && parts[7] === "push") {
       const { note } = pushSchema.parse(await request.json());
-      return json(await eva.pushClone(projectId, cloneName, repositoryName, note ?? ""));
+      return json(await eva.projectWork.pushClone(projectId, cloneName, repositoryName, note ?? ""));
     }
   }
   if (parts[0] === "api" && parts[1] === "projects" && parts[2] !== undefined && parts[3] === "clones") {
     const projectId = decodeURIComponent(parts[2]);
-    if (method === "GET") return json(await eva.clones(projectId));
-    if (method === "POST") return json(await eva.newClone(projectId), 201);
+    if (method === "GET") return json(await eva.projectWork.clones(projectId));
+    if (method === "POST") return json(await eva.projectWork.newClone(projectId), 201);
     if (method === "DELETE" && parts[4] !== undefined && parts.length === 5)
-      return json(await eva.deleteClone(projectId, decodeURIComponent(parts[4])));
+      return json(await eva.projectWork.deleteClone(projectId, decodeURIComponent(parts[4])));
   }
   return null;
 }

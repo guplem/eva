@@ -1,0 +1,320 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field.grow {
+  flex: 1 1 14em;
+}
+
+.field-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* A field and its buttons on one row; on a phone, the buttons go below. */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.inline-form > input {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+
+/* The vault password of an encrypted file: the label, the field and its hint, one under another. */
+.unlock-form {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Each default secret pattern, with its switch at the right. */
+.secret-patterns {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.secret-patterns > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The two lists of the Navigation card: side by side when the card is wide enough. */
+.nav-choice-forms {
+  display: grid;
+  /* min() keeps one column on a narrow phone, where 240 px and the gutters leave no room. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-4);
+}
+
+.nav-choice-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each row is as tall as a finger, so the switch is easy to press on a phone. */
+.nav-choice-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.nav-choice-entry > .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
+.nav-choice-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-choice-entry > .toggle[role="switch"] {
+  height: 44px;
+}
+
+/* A small word, but a target as tall as a finger. */
+.nav-choice-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* Two arrows, or an empty space of the same width, so the Open links stay in one column. */
+.nav-choice-move {
+  display: inline-flex;
+  flex: none;
+  width: 72px;
+}
+
+/* A phone row has no room for two arrows of 44 px. 36 px is still well above the smallest target that WCAG allows. */
+.nav-choice-move > .icon-button {
+  width: 36px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+}
+
+.nav-choice-move > .icon-button:disabled {
+  opacity: 0.3;
+}
+
+.nav-choice-refusal {
+  color: var(--warn-ink);
+}
+
+.secret-password-changes {
+  margin-top: var(--space-3);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The buttons that act, under a line, so a person tells them apart from the settings above. */
+.card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.check-row .check-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.check-wait {
+  flex-basis: 100%;
+}
+
+.check-result {
+  flex-basis: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+  font-size: var(--text-sm);
+}
+
+.check-result.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.check-result.failed {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.secret-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.secret-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* The numbered steps of a guide: big round numbers, so a person sees where they are. */
+.guide-steps {
+  list-style: none;
+  counter-reset: guide;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.guide-steps > li {
+  counter-increment: guide;
+  position: relative;
+  padding-left: 40px;
+  min-height: 28px;
+  line-height: 1.5;
+}
+
+/* A block inside a step, such as a command or a field, sits below the step's text. */
+.guide-steps > li > :is(div, ul, label, section) {
+  margin-top: var(--space-2);
+}
+
+.guide-steps > li::before {
+  content: counter(guide);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  color: var(--soft-ink);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.guide-steps h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.command-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.command-line code {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-md);
+}
+
+.code-block {
+  display: block;
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* A fact with its own button, such as a tool's Install: the button stays on the line of the fact. */
+.facts dd.fact-with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The name of the fact centres on its button. */
+.facts dt:has(+ dd.fact-with-action) {
+  align-self: center;
+}
+
+/* A pill of the full touch target dwarfs small text, such as a fact or a filter. The pill stays small,
+   and an invisible margin keeps the tap target. */
+@media (max-width: 760px) {
+  .facts dd.fact-with-action button.small,
+  .filter-chip {
+    position: relative;
+    min-height: 30px;
+  }
+
+  .facts dd.fact-with-action button.small::after,
+  .filter-chip::after {
+    content: "";
+    position: absolute;
+    /* The margin starts inside the border. So it centres on the pill, and the border and the pill's height do not
+       change the tap target (#777). */
+    inset: calc(50% - var(--touch-target) / 2) 0;
+  }
+
+  /* A pill, the space around it in its row and the row gap are as tall as the tap target. So the margins of
+     two such rows meet, but do not overlap, as the filters do. A row that wraps keeps the space under its pill. */
+  .facts dd.fact-with-action {
+    padding-block: max(0px, calc((var(--touch-target) - 30px - var(--space-2)) / 2));
+  }
+}
+
+.save-bar {
+  display: flex;
+  justify-content: flex-end;
+}

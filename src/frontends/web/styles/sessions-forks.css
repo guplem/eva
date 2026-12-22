@@ -22,3 +22,37 @@
 .chat-fork .chat-item-title {
   font-size: 12.5px;
 }
+
+/*
+ * A part that is hidden, not closed, so its form keeps the typed values. Its children stay in
+ * the layout of its parent, such as the gap of a column.
+ */
+.kept-open {
+  display: contents;
+}
+
+.kept-open[hidden] {
+  display: none;
+}
+
+/* One text action or saved prompt on the Personalize page. Closed, it is one line; open, it is a small form. */
+.composer-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.composer-menu-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.composer-menu-item.open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}

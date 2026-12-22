@@ -1,4 +1,3 @@
-/* The files that an answer sends. Each button names its file, also on a phone. */
 /*
  * A page of an answer (#1129): the full width of the bubble and a fixed height. An answer with a
  * page takes the widest bubble, so a short text above it never makes the page narrow.

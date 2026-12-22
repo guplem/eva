@@ -100,7 +100,7 @@ export function applyAppearance(appearance: Appearance): void {
   root.setAttribute("data-file-name-cut", appearance.fileNameCut);
   root.setAttribute("data-files-view", appearance.filesView);
   for (const [name, value] of Object.entries(seedVariables(appearance.seed))) root.style.setProperty(name, value);
-  // The eyes take only the hue and the chroma: `.mk.project-eyes` in styles/visor-motion.css sets their lightness, as for the seed.
+  // The eyes take only the hue and the chroma: `.mk.project-eyes` in styles/visor-face.css sets their lightness, as for the seed.
   const projectEyes = seedVariables(appearance.projectEyes);
   root.style.setProperty("--project-eye-h", projectEyes["--h"]);
   root.style.setProperty("--project-eye-c", projectEyes["--c"]);

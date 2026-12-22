@@ -276,3 +276,57 @@
   min-height: var(--composer-editor-height);
   max-height: none;
 }
+
+/* The send morph (#943): a copy of the box flies to the new bubble. It takes no click. */
+.send-morph {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.send-morph-box,
+.send-morph-shade,
+.send-morph-bubble,
+.composer.send-morph-holder {
+  position: absolute;
+  inset: 0;
+}
+
+.send-morph-box {
+  overflow: hidden;
+}
+
+/* The holder only gives the chips their look. The composer's padding and fade would paint a band across the copy. */
+.composer.send-morph-holder {
+  margin: 0;
+  padding: 0;
+  border-image: none;
+}
+
+.composer.send-morph-holder::before {
+  content: none;
+}
+
+/* The copy lives in a closed shadow root, so these rules name no ancestor. They outweigh the usual box and bubble. */
+.composer-box.send-morph-copy,
+.message.user.send-morph-words {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  max-width: none;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+.composer-row .grow {
+  flex: 1;
+}
+
+.composer-row > .icon-button {
+  padding: 2px 4px;
+  color: var(--muted);
+}

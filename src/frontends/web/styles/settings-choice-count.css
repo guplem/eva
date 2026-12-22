@@ -1,6 +1,0 @@
-/* The count of a chip, such as how many shown Things fit a filter (#1440). */
-.choice-count {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}

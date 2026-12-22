@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readSheet } from "../../../../../support/web-sheets.ts";
 import { toastVisibleMs } from "../../../../../../src/frontends/web/client/ui/toast-timing.ts";
 
-const toastStyles = readSheet("toast.css");
+const toastStyles = readSheet("ui-toast.css");
 
 describe("the time a toast stays", () => {
   test("a short note stays a few seconds", () => {

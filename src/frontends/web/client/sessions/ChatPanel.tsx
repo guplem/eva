@@ -346,7 +346,7 @@ export function useChatPanelShown(): readonly [boolean, () => void] {
 
 type PanelMotion = "open" | "opening" | "closing" | "gone";
 
-/** The widths that show the column. Keep it in step with the media rule in `styles/chat-details.css`. */
+/** The widths that show the column. Keep it in step with the media rule in `styles/sessions-details.css`. */
 const columnShown = "(min-width: 761px)";
 
 /**

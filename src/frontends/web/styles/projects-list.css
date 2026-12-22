@@ -144,3 +144,59 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* The title takes the room that the buttons leave, so the header keeps one row.
+   The subtitle sits beside the title, so the chat keeps the height of a second line. */
+.chat-header {
+  padding-block: var(--space-2);
+}
+
+.chat-header .header-text {
+  flex: 1 1 0;
+}
+
+/* A phone keeps the subtitle under the title, in the centre. */
+@media (min-width: 761px) {
+  .chat-header .header-text {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .chat-header .header-text h1 {
+    flex: 0 1 auto;
+  }
+
+  .chat-header .sub {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-header .crumbs {
+    flex-wrap: nowrap;
+  }
+}
+
+.chat-header h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A phone opens the chat details from the title, so the title is a button that looks like text. */
+.chat-title-button {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-input);
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

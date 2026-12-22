@@ -101,3 +101,160 @@ button:disabled,
   opacity: 0.5;
   cursor: default;
 }
+
+/* A save button (SaveButton.tsx). Both faces share one grid cell, so the width never jumps. */
+button.save-button {
+  display: inline-grid;
+  place-items: center;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.save-button-label,
+.save-button-done {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.save-button-done {
+  visibility: hidden;
+}
+
+button.save-button.done {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* A save often disables its button, as nothing is left to save: the check stays clear. */
+button.save-button.done:disabled {
+  opacity: 1;
+}
+
+/* Opacity, not visibility: a hidden label would take the name of the button from a screen reader. */
+.save-button.done .save-button-label {
+  opacity: 0;
+}
+
+.save-button.done .save-button-done {
+  visibility: visible;
+  animation: save-done-in var(--dur-medium) var(--ease-out);
+}
+
+/* The check draws itself, as a pen would. */
+.save-button.done .save-button-done path {
+  stroke-dasharray: 24;
+  animation: save-check-draw var(--dur-slow) var(--ease-out) var(--dur-press) backwards;
+}
+
+@keyframes save-done-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes save-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.save-button {
+    transition: none;
+  }
+
+  .save-button.done .save-button-done,
+  .save-button.done .save-button-done path {
+    animation: none;
+  }
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: 8px 10px;
+}
+
+/* Without base-select, the browser draws the open list in system colours.
+   A browser without it keeps its own list, which still works. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  select::picker-icon {
+    color: var(--muted);
+    transition: rotate var(--dur-fast) var(--ease-out);
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  ::picker(select) {
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-input);
+    box-shadow: var(--shadow);
+  }
+
+  option {
+    padding: var(--space-2) 10px;
+    border-radius: calc(var(--radius-input) - var(--space-1));
+    cursor: pointer;
+  }
+
+  option:focus-visible {
+    background: var(--chip);
+    outline: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    option:hover {
+      background: var(--chip);
+      outline: none;
+    }
+  }
+
+  option:checked {
+    background: var(--soft);
+    color: var(--soft-ink);
+    font-weight: 600;
+  }
+
+  option::checkmark {
+    color: var(--accent-ink);
+  }
+}
+
+/* A phone browser zooms into a field whose text is smaller than 16 px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

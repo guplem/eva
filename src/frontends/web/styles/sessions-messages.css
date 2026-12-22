@@ -1,3 +1,12 @@
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Bubbles */
 /* The visor sits at the bottom, next to the bubble's tail, as a speaker sits below a comic bubble. */
 .msg {

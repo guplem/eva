@@ -182,3 +182,123 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+/* ==========================================================================
+   Settings: the home page
+   ========================================================================== */
+.hero h2 {
+  font-size: var(--text-xl);
+  margin: 0 0 var(--space-1);
+}
+
+.section-grid,
+.search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.section-card {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .section-card:hover:not(:disabled) {
+    background: var(--panel);
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
+  }
+}
+
+.section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-input);
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.section-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.section-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.section-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.chevron {
+  align-self: center;
+  color: var(--muted);
+}
+
+/* The list of setting homes is long, so it scrolls and the Close button stays on the screen. */
+.setting-homes {
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: var(--space-1);
+}
+
+.setting-homes .search-results {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+/* In the dialog, the rows are flat and compact: cards on a card would make the list four screens long. */
+.setting-homes .section-card {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--chip);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .setting-homes .section-card:hover:not(:disabled) {
+    background: var(--chip);
+    box-shadow: none;
+  }
+}
+
+.setting-homes .section-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.setting-homes .section-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.setting-homes h3:first-child {
+  margin-top: 0;
+}

@@ -1,17 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { outsideAddress } from "./demo-pages.ts";
+import { logIn } from "./support/login.ts";
 
 /**
  * The pages of a chat answer in a real browser (#1129): the frame in the bubble, its script, full
  * screen, the note of a page that is gone, and a network that stays shut.
  */
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /** Sends one message in a new chat. Each demo message holds words that no button name holds. */
 async function ask(page: Page, text: string): Promise<void> {

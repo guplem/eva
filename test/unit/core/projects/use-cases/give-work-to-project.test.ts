@@ -7,7 +7,7 @@ import type { SessionEvent } from "../../../../../src/shared/events.ts";
 import { FakeEngine } from "../../../../support/fake-engine.ts";
 import { createGitSandbox, gitHookTimeoutMs, type GitSandbox } from "../../../../support/git-sandbox.ts";
 import { folderId, projectParts, softwareId, type ProjectParts } from "../../../../support/project-parts.ts";
-import { plainPreparer } from "../../../../support/session-parts.ts";
+import { failureOf, plainPreparer } from "../../../../support/session-parts.ts";
 
 let sandbox: GitSandbox;
 let parts: ProjectParts;
@@ -79,6 +79,15 @@ describe("Eva gives work to a project", () => {
     expect(parts.use.isReserved(clone)).toBe(true);
     await Promise.all(parts.background);
     expect(parts.use.isReserved(clone)).toBe(false);
+  });
+
+  test("a chat that Eva cannot create gives its clone back", async () => {
+    parts.sessions.createSession = () => {
+      throw new Error("The disk is full.");
+    };
+    expect(await failureOf(give())).toBe("The disk is full.");
+    const clones = listClones(parts.projectPath);
+    expect(clones.map((clone) => parts.use.isReserved(clone))).toEqual([false]);
   });
 
   test("a general project works in its own folder, with no clone", async () => {

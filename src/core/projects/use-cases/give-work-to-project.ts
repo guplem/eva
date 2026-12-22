@@ -76,15 +76,21 @@ export class GiveWorkToProject {
   private openChat(project: Project, clone: Clone | null, input: ProjectWorkInput): SessionRecord {
     const reportsTo = input.reportToSessionId === null ? {} : { reportsTo: input.reportToSessionId };
     if (clone === null) return openFolderChat(this.options, project, { source: "cli", ...reportsTo });
-    return this.options.sessions.createSession({
-      mode: "project",
-      engine: this.options.defaultEngine,
-      startFolder: clone.path,
-      source: "cli",
-      projectId: project.id,
-      clone: clone.name,
-      ...reportsTo,
-    });
+    try {
+      return this.options.sessions.createSession({
+        mode: "project",
+        engine: this.options.defaultEngine,
+        startFolder: clone.path,
+        source: "cli",
+        projectId: project.id,
+        clone: clone.name,
+        ...reportsTo,
+      });
+    } catch (error) {
+      // No work starts, so nothing else gives the clone back. It would stay taken until Eva restarts.
+      this.use.release(clone);
+      throw error;
+    }
   }
 
   private announce(project: Project, chat: SessionRecord, input: ProjectWorkInput): void {

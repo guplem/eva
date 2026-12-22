@@ -86,6 +86,9 @@ test("the Thing view adds a Thing, edits a field, completes, deletes and restore
   const save = form.getByRole("button", { name: "Save" });
   await expect(save).toBeEnabled();
   await save.click();
+  // Save is also off while the save runs. Cancel goes off only when the form has nothing left to save, and before that
+  // Raw asks about the unsaved change.
+  await expect(form.getByRole("button", { name: "Cancel" })).toBeDisabled();
   // The form loads the saved Thing again, with nothing left to save.
   await expect(save).toBeDisabled();
   // Eva tells each page of the save. This page must not take it for a change elsewhere (#1426).

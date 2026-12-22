@@ -51,13 +51,13 @@ import {
   windowsStartNowCommand,
 } from "../../../../src/frontends/cli/service.ts";
 import type { UpdateStatus } from "../../../../src/core/updates/updater.ts";
+import { runSetup } from "../../../../src/frontends/cli/setup.ts";
+import { firstFreePort } from "../../../../src/frontends/cli/setup-port.ts";
 import {
-  firstFreePort,
-  runSetup,
   setupEnvironmentNames,
   type SetupOptions,
   type SetupQuestion,
-} from "../../../../src/frontends/cli/setup.ts";
+} from "../../../../src/frontends/cli/setup-questions.ts";
 import { EvaError, isEvaError } from "../../../../src/shared/errors.ts";
 import { readVaultKey } from "../../../../src/core/vault/secret-state.ts";
 import { unlockVaultKey } from "../../../../src/core/vault/vault-crypto.ts";

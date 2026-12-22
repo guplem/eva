@@ -1,7 +1,8 @@
 /**
  * The Life pages (#911): one page for each kind of entity in the vault's `Life/` folder. The list
  * shows a card for each entity, with a body fitted to its kind. An entity opens its own page with
- * its facts, its text and the files beside it. `life-pages.ts` holds every rule. This file only draws.
+ * its facts, its text and the files beside it. The rules are in `life-pages.ts` (the lists),
+ * `life-cards.ts` (the cards) and `life-details.ts` (the entity page). This file only draws.
  */
 import { useEffect, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { api, ApiError, type LifeEntity, type LifeEntityDetail } from "../api/api.ts";
@@ -13,23 +14,17 @@ import { FactList } from "../projects/FactList.tsx";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon, type IconName } from "../ui/icons.tsx";
 import {
-  bodyWithoutTitle,
   caseSteps,
   lifeCardOf,
   lifeCardPill,
-  lifeCounts,
-  lifeFacts,
-  lifeGroups,
-  lifeHeader,
-  lifeHiddenMatches,
-  lifePages,
-  matchesLifeSearch,
   type CaseStep,
-  type DayState,
   type LifeCard,
   type LifeCardBody,
   type LifePill,
-} from "./life-pages.ts";
+} from "./life-cards.ts";
+import type { DayState } from "./life-days.ts";
+import { bodyWithoutTitle, lifeFacts, lifeHeader } from "./life-details.ts";
+import { lifeCounts, lifeGroups, lifeHiddenMatches, lifePages, matchesLifeSearch } from "./life-pages.ts";
 import { FactsSkeleton } from "../ui/Loading.tsx";
 import { LifeListSkeleton } from "./LifeSkeleton.tsx";
 import { BackButton } from "../app/MainNav.tsx";

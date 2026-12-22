@@ -44,4 +44,18 @@ describe("/link with phone access off", () => {
     // A second tap during the restart restarts nothing more.
     expect(restarts).toEqual(["restart"]);
   });
+
+  test("a second tap while the first message is on its way restarts nothing more", async () => {
+    const restarts: string[] = [];
+    startEva(undefined, { restartForUpdate: () => restarts.push("restart") }, serveOff);
+    const bot = createBot();
+    telegram.sendDelayMs = 100;
+    telegram.pressButton(owner, "t:serve");
+    telegram.pressButton(owner, "t:serve");
+    await settle(bot, () => restarts.length > 0 && telegram.sentTexts().length >= 2);
+    await Bun.sleep(600);
+    expect(telegram.sentTexts()[0]).toContain("Phone access is on.");
+    expect(telegram.sentTexts()[1]).toBe("Eva restarts already.");
+    expect(restarts).toEqual(["restart"]);
+  });
 });

@@ -1,6 +1,6 @@
 # Vault sync
 
-- `VaultSync` runs one operation at a time, in a queue. The files beside it have no queue, so only `VaultSync` calls them.
+- `VaultSync` runs one operation at a time, in a queue. Its parts, such as `VaultCommits` and `VaultRemote`, have no queue, so only `VaultSync` calls them.
 - Write a file of Eva's own, such as the last location, inside `exclusive`. A pull or a save moves and merges files, so a write during one can get lost.
 - Inside `exclusive`, never wait for another operation of the queue, such as `save` or `exclusive`: the queue then waits for itself for ever. `runGit` has no queue, so it is safe there.
 - Never let sync enter `Projects/*/repos/`.

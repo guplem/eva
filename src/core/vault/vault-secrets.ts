@@ -35,7 +35,8 @@ import {
   keyFingerprint,
   type VaultKeyFile,
 } from "./vault-crypto.ts";
-import type { PrepareFile, WithheldReason } from "./vault-sync.ts";
+import type { PrepareFile } from "./vault-commit-rules.ts";
+import type { WithheldReason } from "./vault-sync-state.ts";
 
 /** Base64 adds about a third, and the commit limit is 50 MB: a bigger file stays out. */
 export const maxEncryptedBytes = 25 * 1024 * 1024;

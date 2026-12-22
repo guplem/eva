@@ -6,7 +6,7 @@ import { moveAssistantPersonality } from "../../../../src/core/migrations/assist
 import { vaultMigrationRecordPath } from "../../../../src/core/migrations/migration-runner.ts";
 import type { TurnOutcome } from "../../../../src/core/sessions/session-manager.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
-import type { VaultSyncState } from "../../../../src/core/vault/vault-sync.ts";
+import type { VaultSyncState } from "../../../../src/core/vault/vault-sync-state.ts";
 import { createGitSandbox, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";
 
 const okState: VaultSyncState = {

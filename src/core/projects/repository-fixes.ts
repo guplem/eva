@@ -15,7 +15,7 @@ import {
   textField,
   type GithubAnswer,
 } from "./repository-facts.ts";
-import type { DirectFix } from "./repository-setup.ts";
+import type { DirectFix } from "./setup-report.ts";
 
 export type GithubMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

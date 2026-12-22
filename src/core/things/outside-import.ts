@@ -11,7 +11,9 @@ import { DayTime, DayTimeFrame, WeekSchedule, WeeklySchedule } from "./engine/sc
 import { Dependency } from "./engine/thing.ts";
 import { microsecondsPerMinute, type Duration, type ZonedDate } from "./engine/zoned-date.ts";
 import { parseFileDate, parseImportance } from "./thing-values.ts";
-import type { PickPreview, SessionImport, ThingChanges, ThingsService } from "./things-service.ts";
+import type { ThingsService } from "./things-service.ts";
+import type { PickPreview, SessionImport } from "./things-session.ts";
+import type { ThingChanges } from "./thing-writer.ts";
 
 export interface OutsideImportInput {
   /** The JSON of `things list --state all --json`. */

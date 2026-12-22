@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readRepositoryFacts, type GithubAnswer } from "../../../../src/core/projects/repository-facts.ts";
 import type { GithubWrite } from "../../../../src/core/projects/repository-fixes.ts";
-import type { SetupItem, SetupReport } from "../../../../src/core/projects/repository-setup.ts";
+import type { SetupItem, SetupReport } from "../../../../src/core/projects/setup-report.ts";
 import { repositoryTypeOf } from "../../../../src/core/projects/repository-types.ts";
 import {
   describeWidgetRequest,

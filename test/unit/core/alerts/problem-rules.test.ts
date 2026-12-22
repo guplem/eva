@@ -19,7 +19,7 @@ import {
   vaultSyncProblem,
 } from "../../../../src/core/alerts/problem-rules.ts";
 import type { UpdateStatus } from "../../../../src/core/updates/updater.ts";
-import type { VaultSyncState } from "../../../../src/core/vault/vault-sync.ts";
+import type { VaultSyncState } from "../../../../src/core/vault/vault-sync-state.ts";
 
 function syncState(status: VaultSyncState["status"], lastError: string | null = null): VaultSyncState {
   return { status, lastCommitAt: null, lastPushAt: null, lastError, withheldFiles: [] };

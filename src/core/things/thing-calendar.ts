@@ -15,7 +15,8 @@ import type { Thing } from "./engine/thing.ts";
 import { ZonedDate } from "./engine/zoned-date.ts";
 import { dateToFileText } from "./thing-values.ts";
 import type { ThingEntry } from "./thing-scan.ts";
-import type { ThingChanges, ThingsService } from "./things-service.ts";
+import type { ThingsService } from "./things-service.ts";
+import type { ThingChanges } from "./thing-writer.ts";
 
 /** The header key of the event of a Thing. */
 export const calendarKey = "calendar";

@@ -1,7 +1,8 @@
 /** /conflicts and its buttons: a version pick for each vault note that conflicts, from the phone. */
 import type { Eva } from "../../core/eva.ts";
 import { OfferStore } from "../../core/files/vault-files.ts";
-import type { ConflictChoice, ConflictResolution } from "../../core/vault/vault-sync.ts";
+import type { ConflictChoice } from "../../core/vault/vault-merge.ts";
+import type { ConflictResolution } from "../../core/vault/vault-conflicts.ts";
 import { describeSync } from "../cli/client.ts";
 import type { TelegramSender } from "./telegram-sender.ts";
 

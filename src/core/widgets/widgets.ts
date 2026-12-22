@@ -43,9 +43,6 @@ import { removeWidgetState } from "./widget-state.ts";
 import { WidgetUpdateChecks, type WidgetUpdateSeams, type WidgetUpdateView } from "./widget-update-checks.ts";
 import { checkValues } from "./widget-values.ts";
 
-export type { WidgetFrame } from "./widget-frames.ts";
-export type { WidgetReview } from "./widget-reviews.ts";
-
 export interface WidgetsOptions {
   readonly vaultPath: string;
   readonly approvals: WidgetApprovals;

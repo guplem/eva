@@ -16,7 +16,8 @@ import {
   type ThingTarget,
 } from "./thing-requests.ts";
 import { dateToFileText } from "./thing-values.ts";
-import type { SessionSettings, ThingsService } from "./things-service.ts";
+import type { ThingsService } from "./things-service.ts";
+import type { SessionSettings } from "./things-session.ts";
 
 /** How many ready Things the session sheet lists, as the old widget's larger sizes do. */
 export const readyLimit = 5;

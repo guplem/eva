@@ -28,13 +28,9 @@ import {
   type ThingStateFilter,
   type ThingView,
 } from "../../core/things/thing-view.ts";
-import {
-  ThingsService,
-  type Pick,
-  type SessionView,
-  type ThingChanges,
-  type ThingsOverview,
-} from "../../core/things/things-service.ts";
+import { ThingsService, type ThingsOverview } from "../../core/things/things-service.ts";
+import type { Pick, SessionView } from "../../core/things/things-session.ts";
+import type { ThingChanges } from "../../core/things/thing-writer.ts";
 import type { EvaWorkFields } from "../../core/things/eva-work-runner.ts";
 import {
   evaWorkChanges,

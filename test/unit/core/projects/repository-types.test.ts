@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { RepositoryFacts, SetupReport } from "../../../../src/core/projects/repository-setup.ts";
+import type { RepositoryFacts, SetupReport } from "../../../../src/core/projects/setup-report.ts";
 import { repositoryCatalog } from "../../../../src/core/projects/repository-catalog.ts";
 import { repositoryTypeOf, repositoryTypes } from "../../../../src/core/projects/repository-types.ts";
 import { evaRepository } from "../../../../src/shared/version.ts";

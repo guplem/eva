@@ -31,10 +31,6 @@ import {
 } from "./things-session.ts";
 import { requireText, ThingsReader } from "./things-state.ts";
 
-export { fileNameOf } from "./thing-paths.ts";
-export type { ThingChanges } from "./thing-writer.ts";
-export type { Pick, PickPreview, SessionImport, SessionSettings, SessionView } from "./things-session.ts";
-
 /** Eva's own work has no session end. A long span lets the duration of a Thing never hold it back. */
 const readyWindow = duration({ days: 365 });
 

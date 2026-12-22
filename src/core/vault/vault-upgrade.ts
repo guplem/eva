@@ -23,7 +23,8 @@ import {
   vaultStructurePath,
   writeVaultStructure,
 } from "./vault-structure.ts";
-import type { GitResult, VaultSync } from "./vault-sync.ts";
+import type { VaultSync } from "./vault-sync.ts";
+import type { GitResult } from "./vault-git.ts";
 import { ignoredMovesPath, upgradeFolder, VaultUpgradeFiles } from "./vault-upgrade-files.ts";
 
 export type UpgradeAction = "start" | "finish" | "drop" | "undo";

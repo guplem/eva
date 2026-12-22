@@ -21,7 +21,7 @@ import { discoverProjects } from "../../../../src/core/projects/project-catalog.
 import { CloneOriginStore, TrustStore } from "../../../../src/core/projects/clones.ts";
 import type { PrepareAnswer, TurnOutcome } from "../../../../src/core/sessions/session-manager.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
-import type { VaultSyncState } from "../../../../src/core/vault/vault-sync.ts";
+import type { VaultSyncState } from "../../../../src/core/vault/vault-sync-state.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import type { ProcessResult, ProcessRunner, ProcessRunOptions } from "../../../../src/shared/process-runner.ts";
 import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";

@@ -22,17 +22,6 @@ import { VaultSnapshotStore } from "./vault-snapshot-store.ts";
 import type { UndoAnswer, UndoPreview } from "./vault-snapshots.ts";
 import { SyncState, type VaultSyncState } from "./vault-sync-state.ts";
 
-export {
-  isCloneFolderFile,
-  maxCommittedFileBytes,
-  maxScannedFileBytes,
-  type PrepareFile,
-} from "./vault-commit-rules.ts";
-export type { ConflictResolution, VaultConflict, VaultConflictReport } from "./vault-conflicts.ts";
-export type { GitResult } from "./vault-git.ts";
-export type { ConflictChoice } from "./vault-merge.ts";
-export type { VaultSyncState, VaultSyncStatus, WithheldFile, WithheldReason } from "./vault-sync-state.ts";
-
 export interface VaultSyncOptions extends VaultGitOptions {
   readonly now: () => Date;
   /** Hides secrets in `lastError`: git names the remote, and a remote address can hold a token. */

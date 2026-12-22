@@ -21,8 +21,6 @@ import {
   type SetupSection,
 } from "./setup-report.ts";
 
-export type { RepositoryFacts, SetupItem, SetupReport, SetupSection } from "./setup-report.ts";
-
 const harnessOnlyRuleFiles = [
   ".cursorrules",
   ".windsurfrules",

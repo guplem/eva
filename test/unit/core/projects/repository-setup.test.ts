@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  missesFacts,
-  setupReport,
-  vibeCodedSections,
-  type RepositoryFacts,
-  type SetupItem,
-  type SetupReport,
-} from "../../../../src/core/projects/repository-setup.ts";
+import { missesFacts, setupReport, vibeCodedSections } from "../../../../src/core/projects/repository-setup.ts";
+import type { RepositoryFacts, SetupItem, SetupReport } from "../../../../src/core/projects/setup-report.ts";
 
 /** The reference: every item is green. */
 const reference: RepositoryFacts = {

@@ -59,7 +59,7 @@ import type { NewProjectInput, NewProjectResult } from "../../../../core/project
 import type { AssistantRulesFile, AssistantRulesView, RestoredRules } from "../../../../core/modes/assistant-rules.ts";
 import type { TemplatePart } from "../../../../core/vault/template-alignment.ts";
 import type { ComposerMenuItems, SavedPrompt, TextAction } from "../../../../core/composer-menu/composer-menu.ts";
-import type { SetupItem, SetupReport, SetupSection } from "../../../../core/projects/repository-setup.ts";
+import type { SetupItem, SetupReport, SetupSection } from "../../../../core/projects/setup-report.ts";
 import type { PendingApproval, TaskSnapshot, TurnSnapshot } from "../../../../core/sessions/session-manager.ts";
 import type { SessionRecord } from "../../../../core/sessions/session-store.ts";
 import type { UnsentTextAnswer, UnsentTextEvent, UnsentTexts } from "../../../../core/sessions/unsent-texts.ts";
@@ -68,18 +68,16 @@ import type { EngineUpdateStatus } from "../../../../core/updates/engine-update.
 import type { ChangelogEntry } from "../../../../core/updates/release-policy.ts";
 import type { UpdateStatus } from "../../../../core/updates/updater.ts";
 import type { PiLoginMethod, PiLoginState, PiModel, PiProvider } from "../../../../shared/pi-login.ts";
-import type {
-  ConflictChoice,
-  ConflictResolution,
-  VaultConflict,
-  VaultConflictReport,
-  VaultSyncState,
-} from "../../../../core/vault/vault-sync.ts";
+import type { ConflictChoice } from "../../../../core/vault/vault-merge.ts";
+import type { ConflictResolution, VaultConflict, VaultConflictReport } from "../../../../core/vault/vault-conflicts.ts";
+import type { VaultSyncState } from "../../../../core/vault/vault-sync-state.ts";
 import type { UndoPreview } from "../../../../core/vault/vault-snapshots.ts";
 import type { VaultSecretsStatus } from "../../../../core/vault/vault-encryption.ts";
 import type { WidgetInputValue } from "../../../../core/widgets/widget-list.ts";
 import type { DefaultPlace } from "../../../../core/widgets/widget-defaults.ts";
-import type { WidgetFrame, WidgetItem, WidgetReview } from "../../../../core/widgets/widgets.ts";
+import type { WidgetItem } from "../../../../core/widgets/widgets.ts";
+import type { WidgetFrame } from "../../../../core/widgets/widget-frames.ts";
+import type { WidgetReview } from "../../../../core/widgets/widget-reviews.ts";
 import type { PageFrame } from "../../../../core/pages/chat-pages.ts";
 import type { PagePlaces } from "../../../../core/pages/page-places.ts";
 import type { LayoutChange } from "../../../../core/widgets/widget-layout.ts";

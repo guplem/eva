@@ -6,7 +6,7 @@ import type { EngineName } from "../../shared/engine-port.ts";
 import { engineInstallSteps, engineProgramNames } from "../engine-install/engine-install.ts";
 import type { EngineUpdateResult } from "../updates/engine-update.ts";
 import type { UpdateStatus } from "../updates/updater.ts";
-import type { VaultSyncState, WithheldFile } from "../vault/vault-sync.ts";
+import type { VaultSyncState, WithheldFile } from "../vault/vault-sync-state.ts";
 import type { MissingVaultPlace, VaultPlaceKey } from "../../shared/vault-places.ts";
 import type { AlertProblem, OpenAlert } from "./alert-center.ts";
 import type { VaultAhead } from "../migrations/migrations.ts";

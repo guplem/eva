@@ -3,6 +3,8 @@ import tseslint from "typescript-eslint";
 
 /** The most lines of a source file. An agent loads a whole file, so blank lines and comments count too. */
 const maxFileLines = 800;
+/** A test file holds many whole cases, so it gets some more room. */
+const maxTestFileLines = 1000;
 
 /** The files that stay longer. Each one has its own limit, so it cannot grow without notice. */
 const longFiles = {
@@ -62,6 +64,11 @@ export default tseslint.config(
     files: ["src/**/*.{ts,tsx}"],
     plugins: { eva: { rules: { "file-length": fileLengthRule } } },
     rules: { "eva/file-length": ["error", maxFileLines] },
+  },
+  {
+    files: ["test/**/*.{ts,tsx}"],
+    plugins: { eva: { rules: { "file-length": fileLengthRule } } },
+    rules: { "eva/file-length": ["error", maxTestFileLines] },
   },
   ...Object.entries(longFiles).map(([file, limit]) => ({
     files: [file],

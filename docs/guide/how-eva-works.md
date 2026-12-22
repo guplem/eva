@@ -262,4 +262,4 @@ The code has four layers: `src/shared/`, `src/core/`, `src/engines/` and `src/fr
 | Voice notes, read aloud on Eva's computer, and their models   | `src/core/voice/`, `src/frontends/web/client/voice/read-aloud-local.ts`                                                               |
 | What the previous version learned                             | [docs/lessons-from-v1.md](../lessons-from-v1.md)                                                                                      |
 
-Many folders have their own `AGENTS.md` with the rules of that part. The checks refuse a source file of more than 800 lines, but for a few named ones, and an import that crosses the border of a module in the wrong direction. Code comments cite a lesson as "lesson N", and an issue as "#N".
+Many folders have their own `AGENTS.md` with the rules of that part. The checks refuse a source file of more than 800 lines, but for a few named ones, a test file of more than 1,000 lines, and an import that crosses the border of a module in the wrong direction. Code comments cite a lesson as "lesson N", and an issue as "#N".

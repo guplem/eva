@@ -16,4 +16,4 @@
 - To run `bun run test:e2e` in two checkouts at once, set `EVA_E2E_PORT=auto` and `EVA_E2E_GALLERY_PORT=auto` in each.
 - The e2e tests share one demo server, and each chat title shows as a button in the list. `getByRole` matches part of a name, with any case. So a message such as "send the file" makes a later `{ name: "Send" }` find two buttons. Give a new demo message words that no button name holds.
 - In a browser test, wait for the state after the work, not for a sign that also shows during it. Save is off while a save runs, so wait until Cancel is off too. A live answer still moves, and keeps the browser's own menu, so wait until the answer is done.
-- Browser tests live in `test/e2e/<module>[-subject].spec.ts`, with the module names of `src/`. Keep each file under about 1,000 lines. A helper that several files use lives in `test/e2e/support/<subject>.ts`, once.
+- Browser tests live in `test/e2e/<module>[-subject].spec.ts`, with the module names of `src/`. A helper that several files use lives in `test/e2e/support/<subject>.ts`, once.

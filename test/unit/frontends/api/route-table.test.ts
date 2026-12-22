@@ -59,6 +59,7 @@ const parts = [
   "github",
   "settings",
   "engineLogins",
+  "trust",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -241,9 +242,9 @@ const rows: readonly Row[] = [
   ["GET", "/api/settings", none, 200, "settings.public"],
   ["PUT", "/api/settings", {}, 200, "settings.update"],
   ["GET", "/api/settings/setup", none, 200, "setupState"],
-  ["GET", "/api/trust", none, 200, "trust"],
+  ["GET", "/api/trust", none, 200, "trust.overview"],
   ["GET", "/api/permissions", none, 200, "settings.permissions"],
-  ["DELETE", "/api/trust/answers", { url: "a" }, 200, "forgetTrustAnswer"],
+  ["DELETE", "/api/trust/answers", { url: "a" }, 200, "trust.forget"],
   ["PUT", "/api/secrets/githubToken", { value: "" }, 200, "settings.saveSecret"],
   ["DELETE", "/api/secrets/githubToken", none, 200, "settings.saveSecret"],
   ["PUT", "/api/secrets/localApiToken", { value: "" }, 404, ""],

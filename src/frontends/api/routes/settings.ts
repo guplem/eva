@@ -21,10 +21,10 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
   if (method === "PUT" && url.pathname === "/api/settings") {
     return json(eva.settings.update(settingsPatchSchema.parse(await request.json())));
   }
-  if (method === "GET" && url.pathname === "/api/trust") return json(eva.trust());
+  if (method === "GET" && url.pathname === "/api/trust") return json(eva.trust.overview());
   if (method === "GET" && url.pathname === "/api/permissions") return json(eva.settings.permissions());
   if (method === "DELETE" && url.pathname === "/api/trust/answers") {
-    return json(eva.forgetTrustAnswer(trustAnswerSchema.parse(await request.json()).url));
+    return json(eva.trust.forget(trustAnswerSchema.parse(await request.json()).url));
   }
   if (parts[0] === "api" && parts[1] === "secrets" && parts.length === 3) {
     const name = pageSecretNames.find((candidate) => candidate === parts[2]);

@@ -74,7 +74,8 @@ import { EvaCore } from "./modes/eva-core.ts";
 import { SpecialistPreparer } from "./modes/specialist-mode.ts";
 import type { VaultSyncPort } from "./modes/vault-turns.ts";
 import { ProjectPreparer } from "./modes/project-mode.ts";
-import { CloneOriginStore, readOriginUrl, TrustStore, type TrustAnswer } from "./projects/clones.ts";
+import { CloneOriginStore, readOriginUrl, TrustStore } from "./projects/clones.ts";
+import { TrustedRepositories } from "./projects/trusted-repositories.ts";
 import { checkMentions, withBaseNames } from "./projects/clone-files.ts";
 import {
   ProjectWork,
@@ -393,16 +394,6 @@ export interface EvaSetupState extends SetupState {
   readonly uvMissing: boolean;
 }
 
-/** Whose repositories Eva trusts, for the Trusted repositories section. */
-export interface TrustOverview {
-  /** The login of this Eva's GitHub account, or null when Eva has no record of it. */
-  readonly githubAccount: string | null;
-  /** True when a GitHub token is saved. A token from before Eva kept the account has no record until a Test. */
-  readonly githubLoggedIn: boolean;
-  readonly owners: readonly string[];
-  readonly answers: readonly TrustAnswer[];
-}
-
 /** A turn may run long (a big refactor), but never for ever. */
 const turnTimeoutMs = 2 * 60 * 60_000;
 /** A running chat pauses the vault sync and the updates, so even a wait for the person ends (#938). */
@@ -506,7 +497,8 @@ export class Eva {
   /** One explanation for each waiting request, so a second device or a reload asks no new model call. */
   private readonly approvalExplanations: Map<string, Promise<ModelCallResult>>;
   private readonly vaultSetup: VaultSetup;
-  private readonly trustStore: TrustStore;
+  /** Whose repositories Eva trusts, and the person's saved answers. */
+  readonly trust: TrustedRepositories;
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   /** Ticks the runner of Eva's work, which also runs the calendar pass of the Things. */
@@ -762,7 +754,8 @@ export class Eva {
       changedFiles: (before, after) => this.vault.changedFiles(before, after),
     };
     const cloneOrigins = new CloneOriginStore(options.paths.cloneOrigins);
-    this.trustStore = new TrustStore(options.paths.trust);
+    const trustStore = new TrustStore(options.paths.trust);
+    this.trust = new TrustedRepositories({ store: trustStore, paths: options.paths, live: this.live });
     this.modelCalls = new ModelCalls({
       engines: options.engines,
       environment: agentEnvironment,
@@ -863,9 +856,9 @@ export class Eva {
           ...(options.logger === undefined ? {} : { logger: options.logger }),
         }),
         project: new ProjectPreparer({
-          trustStore: this.trustStore,
+          trustStore,
           cloneOrigins,
-          trustedOwners: () => this.trustedOwners(),
+          trustedOwners: () => this.trust.owners(),
           environment: agentEnvironment,
           readRemote: (folder) => readOriginUrl(folder, options.runner, ownGitEnvironment),
           snapshots: { runner: options.runner, environment: ownGitEnvironment },
@@ -2399,30 +2392,6 @@ export class Eva {
         this.sessions.answerApproval(other.requestId, "allow");
       }
     }
-  }
-
-  /** Whose repositories Eva trusts, and the person's saved answers, for Settings. */
-  trust(): TrustOverview {
-    return {
-      githubAccount: loadGitHubAccount(this.options.paths)?.login ?? null,
-      githubLoggedIn: this.live.secrets.githubToken !== undefined,
-      owners: this.live.config.trust.trustedRepositoryOwners,
-      answers: this.trustStore.answers(),
-    };
-  }
-
-  /** Removes a saved answer, so the next project chat on that repository asks again. */
-  forgetTrustAnswer(url: string): TrustOverview {
-    this.trustStore.forget(url);
-    return this.trust();
-  }
-
-  /** The owners in the settings, and the account of this Eva's GitHub login: she trusts her own work. */
-  private trustedOwners(): readonly string[] {
-    const login = loadGitHubAccount(this.options.paths)?.login;
-    // From memory, not the file: only a save through Eva changes whom she trusts while she runs.
-    const owners = this.live.config.trust.trustedRepositoryOwners;
-    return login === undefined ? owners : [...owners, login];
   }
 
   async setupState(): Promise<EvaSetupState> {

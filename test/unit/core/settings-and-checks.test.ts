@@ -945,13 +945,13 @@ describe("live settings, the vault fetch and updates", () => {
   });
 
   test("the trusted owners apply at once, and the overview adds Eva's own GitHub account", () => {
-    expect(eva.trust()).toEqual({ githubAccount: null, githubLoggedIn: false, owners: [], answers: [] });
+    expect(eva.trust.overview()).toEqual({ githubAccount: null, githubLoggedIn: false, owners: [], answers: [] });
     expect(eva.settings.update({ trust: { trustedRepositoryOwners: ["example-org"] } })).toEqual({
       saved: true,
       restartNeeded: false,
     });
     saveGitHubAccount(homePaths(home), { id: 1234, login: "example-user", name: null });
-    expect(eva.trust()).toMatchObject({ githubAccount: "example-user", owners: ["example-org"], answers: [] });
+    expect(eva.trust.overview()).toMatchObject({ githubAccount: "example-user", owners: ["example-org"], answers: [] });
   });
 
   test("a saved trust answer shows without its token, and a removal makes Eva ask again", () => {
@@ -971,8 +971,10 @@ describe("live settings, the vault fetch and updates", () => {
       basePrompt: "Base.",
     });
     try {
-      expect(instance.trust().answers).toEqual([{ url: "https://github.com/stranger/app.git", decision: "untrusted" }]);
-      expect(instance.forgetTrustAnswer("https://github.com/stranger/app.git").answers).toEqual([]);
+      expect(instance.trust.overview().answers).toEqual([
+        { url: "https://github.com/stranger/app.git", decision: "untrusted" },
+      ]);
+      expect(instance.trust.forget("https://github.com/stranger/app.git").answers).toEqual([]);
       expect(readFileSync(homePaths(home).trust, "utf8")).not.toContain("stranger");
     } finally {
       instance.stop();
@@ -1768,7 +1770,7 @@ describe("the commit identity of an Eva", () => {
   test("a token from before Eva kept the account shows as a login whose account is not read yet", () => {
     const instance = instanceWith({ githubToken: "an-old-token" });
     try {
-      expect(instance.trust()).toMatchObject({ githubAccount: null, githubLoggedIn: true });
+      expect(instance.trust.overview()).toMatchObject({ githubAccount: null, githubLoggedIn: true });
     } finally {
       instance.stop();
     }

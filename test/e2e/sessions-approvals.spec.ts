@@ -20,11 +20,11 @@ test("an approval shows as a card in its chat, and Allow once answers the turn",
   await expect(page.getByRole("button", { name: "1 background task running" })).toBeVisible();
   // While the turn runs, Send becomes Stop at the same place, and the working line counts the time.
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await expect(page.locator(".working")).toContainText(/Working · \d+ s/);
   // Eva queues a message sent during a turn, so typed text brings Send back.
   await composer.fill("one more");
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   await composer.fill("");
   // On a phone, the person must see which chat waits for a decision.
   const listed = page.locator(".sidebar .list-item[aria-current='true']");
@@ -57,7 +57,7 @@ test("an approval shows as a card in its chat, and Allow once answers the turn",
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   // The demo machine has no voice notes, so the empty box offers to set them up in place of Send.
-  await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up voice notes" })).toBeVisible();
 });
 

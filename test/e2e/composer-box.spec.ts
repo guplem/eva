@@ -200,7 +200,7 @@ test("Settings turns every send key off, and then only the send button sends (#1
   await box.press("Control+Enter");
   await box.press("Enter");
   await expect(page.locator(".message.user")).toHaveCount(0);
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.locator(".message.user").first()).toContainText("Only the button");
 });
 

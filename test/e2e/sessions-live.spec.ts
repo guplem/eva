@@ -258,7 +258,7 @@ test("an approval and a task from while the connection was down still show after
   await logIn(page);
   await newChat(page);
   await page.getByLabel("Message").first().fill("please approve this");
-  await page.getByRole("button", { name: "Send" }).first().click();
+  await page.getByRole("button", { name: "Send", exact: true }).first().click();
   await expect
     .poll(async () => ((await (await page.request.get("/api/approvals")).json()) as unknown[]).length)
     .toBeGreaterThan(0);
@@ -292,7 +292,7 @@ test("a long chat follows the newest message, unless the person scrolled up", as
   await newChat(page);
   const composer = page.getByLabel("Message").first();
   await composer.fill(Array.from({ length: 60 }, (_, line) => `line ${String(line)}`).join("\n"));
-  await page.getByRole("button", { name: "Send" }).first().click();
+  await page.getByRole("button", { name: "Send", exact: true }).first().click();
   const answer = page.locator(".message.answer").first();
   await expect(answer).toContainText("line 59");
   await expect(answer).toBeInViewport();
@@ -318,7 +318,7 @@ test("a long chat follows the newest message, unless the person scrolled up", as
     );
   expect(await branches.evaluate((element) => element.scrollTop)).toBeLessThan(nearTop);
   await composer.fill("one more");
-  await page.getByRole("button", { name: "Send" }).first().click();
+  await page.getByRole("button", { name: "Send", exact: true }).first().click();
   await expect(page.locator(".message.answer").nth(1)).toContainText("one more");
   expect(await branches.evaluate((element) => element.scrollTop)).toBeLessThan(nearTop);
 });

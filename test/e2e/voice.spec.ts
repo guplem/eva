@@ -58,7 +58,7 @@ test("a voice note puts what Eva heard in the box, and the person sends it as te
   expect(audioType).toMatch(/^audio\//);
   await expect(page.locator(".message.user")).toHaveCount(0);
   await composer.fill("Hello from my fixed voice");
-  await page.getByRole("button", { name: "Send" }).first().click();
+  await page.getByRole("button", { name: "Send", exact: true }).first().click();
   await expect(page.locator(".message.user", { hasText: "Hello from my fixed voice" })).toBeVisible();
   await expect(page.locator(".message.answer").first()).toContainText("Hello from my fixed voice");
   await expect(page.locator(".message.user audio")).toHaveCount(0);

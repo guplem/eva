@@ -55,6 +55,7 @@ const parts = [
   "projects",
   "projectWork",
   "vault",
+  "google",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -274,9 +275,9 @@ const rows: readonly Row[] = [
   ],
   ["DELETE", "/api/composer-menu/saved-prompts", { name: "a" }, 200, "composerMenu.removePrompt composerMenu.list"],
   // logins
-  ["POST", "/api/google/login", none, 200, "startGoogleLogin", "long"],
-  ["DELETE", "/api/google/login", none, 200, "logOutOfGoogle", "long"],
-  ["POST", "/api/google/login/finish", { address: "a" }, 200, "finishGoogleLogin", "long"],
+  ["POST", "/api/google/login", none, 200, "google.startLogin", "long"],
+  ["DELETE", "/api/google/login", none, 200, "google.logOut", "long"],
+  ["POST", "/api/google/login/finish", { address: "a" }, 200, "google.finishLogin", "long"],
   ["POST", "/api/github/login", none, 200, "startGitHubLogin", "long"],
   ["POST", "/api/github/login/finish", none, 200, "finishGitHubLogin", "long"],
   // engines

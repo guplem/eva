@@ -60,6 +60,8 @@ const parts = [
   "settings",
   "engineLogins",
   "trust",
+  "checks",
+  "setup",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -129,7 +131,7 @@ const rows: readonly Row[] = [
   ["GET", "/api/computers", none, 200, "computers"],
   ["GET", "/api/logs", none, 200, "recentLogs"],
   ["POST", "/api/restart", none, 202, "restart"],
-  ["POST", "/api/checks/vault", none, 200, "runCheck", "long"],
+  ["POST", "/api/checks/vault", none, 200, "checks.run", "long"],
   ["POST", "/api/checks/other", none, 404, "", "long"],
   // updates
   ["GET", "/api/versions", none, 200, "tools.versions"],
@@ -241,7 +243,7 @@ const rows: readonly Row[] = [
   // settings
   ["GET", "/api/settings", none, 200, "settings.public"],
   ["PUT", "/api/settings", {}, 200, "settings.update"],
-  ["GET", "/api/settings/setup", none, 200, "setupState"],
+  ["GET", "/api/settings/setup", none, 200, "setup.state"],
   ["GET", "/api/trust", none, 200, "trust.overview"],
   ["GET", "/api/permissions", none, 200, "settings.permissions"],
   ["DELETE", "/api/trust/answers", { url: "a" }, 200, "trust.forget"],
@@ -342,10 +344,17 @@ const rows: readonly Row[] = [
   ["POST", "/api/vault/upgrade", { action: "start" }, 200, "upgradeVault", "long"],
   ["GET", "/api/vault/places", none, 200, "missingVaultPlaces", "long"],
   ["POST", "/api/vault/places", none, 200, "createVaultPlaces", "long"],
-  ["GET", "/api/vault/repositories", none, 200, "vaultRepositories", "long"],
-  ["POST", "/api/vault/clone", { repository: "a" }, 200, "cloneVault", "long"],
-  ["POST", "/api/vault/create", { name: "", language: "", topics: [], repository: "" }, 200, "createVault", "long"],
-  ["POST", "/api/vault/push", { repository: "a" }, 200, "pushVault", "long"],
+  ["GET", "/api/vault/repositories", none, 200, "setup.repositories", "long"],
+  ["POST", "/api/vault/clone", { repository: "a" }, 200, "setup.cloneVault", "long"],
+  [
+    "POST",
+    "/api/vault/create",
+    { name: "", language: "", topics: [], repository: "" },
+    200,
+    "setup.createVault",
+    "long",
+  ],
+  ["POST", "/api/vault/push", { repository: "a" }, 200, "setup.pushVault", "long"],
   ["GET", "/api/vault/conflicts", none, 200, "vault.conflicts", "long"],
   ["POST", "/api/vault/conflicts", { path: "a", choice: "mine" }, 200, "vault.resolve", "long"],
   ["GET", "/api/about-me", none, 200, "facts.read"],

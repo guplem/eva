@@ -299,7 +299,7 @@ describe("Eva", () => {
         basePrompt: "Base.",
       }),
     );
-    await eva.runCheck("github");
+    await eva.checks.run("github");
     expect(ghEnvironments[0]?.["GH_CONFIG_DIR"]).toBe(join(home, "engines", "gh"));
     // Only gh needs its folder; git and the Google tools get no engine folder.
     expect(ghEnvironments[0]?.["CLAUDE_CONFIG_DIR"]).toBeUndefined();

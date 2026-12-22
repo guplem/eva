@@ -17,7 +17,7 @@ const restoreRulesSchema = z.object({ version: z.string().min(1).max(100), backu
 
 async function route({ request, url, method, parts, eva }: RouteContext): Promise<Response | null> {
   if (method === "GET" && url.pathname === "/api/settings") return json(eva.settings.public());
-  if (method === "GET" && url.pathname === "/api/settings/setup") return json(await eva.setupState());
+  if (method === "GET" && url.pathname === "/api/settings/setup") return json(await eva.setup.state());
   if (method === "PUT" && url.pathname === "/api/settings") {
     return json(eva.settings.update(settingsPatchSchema.parse(await request.json())));
   }

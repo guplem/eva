@@ -41,13 +41,13 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
     if (method === "GET") return json({ missing: eva.missingVaultPlaces() ?? [] });
     if (method === "POST") return json(await eva.createVaultPlaces());
   }
-  if (method === "GET" && url.pathname === "/api/vault/repositories") return json(await eva.vaultRepositories());
+  if (method === "GET" && url.pathname === "/api/vault/repositories") return json(await eva.setup.repositories());
   if (method === "POST" && url.pathname === "/api/vault/clone")
-    return json(await eva.cloneVault(vaultCloneSchema.parse(await request.json()).repository));
+    return json(await eva.setup.cloneVault(vaultCloneSchema.parse(await request.json()).repository));
   if (method === "POST" && url.pathname === "/api/vault/create")
-    return json(await eva.createVault(newVaultSchema.parse(await request.json())));
+    return json(await eva.setup.createVault(newVaultSchema.parse(await request.json())));
   if (method === "POST" && url.pathname === "/api/vault/push")
-    return json(await eva.pushVault(vaultPushSchema.parse(await request.json()).repository));
+    return json(await eva.setup.pushVault(vaultPushSchema.parse(await request.json()).repository));
   if (url.pathname === "/api/vault/conflicts") {
     if (method === "GET") return json(await eva.vault.conflicts());
     if (method === "POST") {

@@ -72,7 +72,7 @@ test("a saved token starts the bot at once, and the card shows the pairing code 
     saved: true,
     restartNeeded: false,
   });
-  const code = (await eva.setupState()).telegram.pairingCode;
+  const code = (await eva.setup.state()).telegram.pairingCode;
   expect(code).toMatch(/^EVA-[0-9A-F]{8}$/);
   telegram.sendText(4242, code ?? "");
   await waitFor(() => logs.includes("Telegram paired."));
@@ -87,14 +87,14 @@ test("a removed token stops the bot and forgets the chat, so a new token gives a
   startHub();
   await eva.settings.saveSecret("telegramBotToken", telegram.token);
   await waitFor(() => telegram.callsTo("getUpdates").length > 0);
-  expect((await eva.setupState()).telegram).toEqual({ paired: true, pairingCode: null });
+  expect((await eva.setup.state()).telegram).toEqual({ paired: true, pairingCode: null });
   expect(await eva.settings.saveSecret("telegramBotToken", null)).toEqual({ saved: true, restartNeeded: false });
   expect(loadSettings(paths).config.telegram).toMatchObject({ allowedChatId: null, allowedUserId: null });
   const polls = telegram.callsTo("getUpdates").length;
   await Bun.sleep(50);
   expect(telegram.callsTo("getUpdates")).toHaveLength(polls);
   await eva.settings.saveSecret("telegramBotToken", telegram.token);
-  expect((await eva.setupState()).telegram.pairingCode).toBe(readFileSync(paths.telegramPairingCode, "utf-8"));
+  expect((await eva.setup.state()).telegram.pairingCode).toBe(readFileSync(paths.telegramPairingCode, "utf-8"));
 });
 
 test("a changed token restarts the bot, which makes a new pairing code", async () => {

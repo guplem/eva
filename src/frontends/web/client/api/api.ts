@@ -8,14 +8,9 @@ import type {
   LatestToolVersion,
   ToolInstallResult,
 } from "../../../../core/engine-install/tools.ts";
-import type {
-  EvaSetupState,
-  EvaStatus,
-  CurrentPlace,
-  NotificationsView,
-  VaultStructureView,
-} from "../../../../core/eva.ts";
+import type { EvaStatus, CurrentPlace, NotificationsView, VaultStructureView } from "../../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../../core/setup/progress.ts";
+import type { EvaSetupState } from "../../../../core/setup/setup.ts";
 import type { PersonalFactsView } from "../../../../core/vault/personal-facts.ts";
 import type { MissingVaultPlace, VaultPlacesResult } from "../../../../shared/vault-places.ts";
 import type { TrustOverview } from "../../../../core/projects/trusted-repositories.ts";

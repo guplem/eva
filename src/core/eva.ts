@@ -2,16 +2,15 @@
  * One Eva instance: the core that every front end talks to. It joins the vault sync, the
  * projects, the sessions, the settings and the two modes, and runs the background work.
  */
-import { googleClientIdProblem } from "./google/google-client.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort, McpServerSpec, SessionMode } from "../shared/engine-port.ts";
+import type { EngineName, EnginePort, SessionMode } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
 import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
-import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } from "../shared/environment.ts";
+import type { EnvironmentMap } from "../shared/environment.ts";
 import { EvaError, isEvaError } from "../shared/errors.ts";
 import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
@@ -103,11 +102,8 @@ import {
   type RetryChoice,
 } from "./projects/project-work.ts";
 import { receivedFolder } from "./files/vault-files.ts";
-import { googleMcpServer } from "./google/google-mcp.ts";
-import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
+import { GoogleConnection } from "./google/google-connection.ts";
 import { ClaudeLogin } from "./setup/claude-login.ts";
-import { googleScopes } from "./google/google-scopes.ts";
-import { googleStep } from "./google/google-steps.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
@@ -499,7 +495,8 @@ export class Eva {
   readonly widgets: Widgets | null;
   /** The pages that answers show (#1129). Null when no vault is configured. */
   readonly pages: ChatPages | null;
-  private readonly googleLogin: GoogleLogin;
+  /** The person's Google account: its login, and the inputs of the calls to Google. */
+  readonly google: GoogleConnection;
   private readonly claudeLogin: ClaudeLogin;
   private readonly githubLogin: GitHubBrowserLogin;
   /** The gh logins and logouts, one after the other. */
@@ -737,8 +734,14 @@ export class Eva {
       notice: (key, problem, send) => this.alerts.notice(key, problem, send),
     });
     this.checkResults = new Map();
-    this.googleLogin = new GoogleLogin({
-      credentialsFolder: googleCredentialsFolder(options.paths),
+    // Before the session manager, which reads the Google tools while it starts.
+    this.google = new GoogleConnection({
+      paths: options.paths,
+      startGoogle: options.config.google,
+      startSecrets: options.secrets,
+      vaultPath,
+      processEnvironment: options.processEnvironment,
+      live: this.settings,
       now: options.now,
       ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
     });
@@ -823,12 +826,7 @@ export class Eva {
       now: options.now,
       githubToken: () => this.settings.secrets.githubToken,
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
-      driveInputs: () => ({
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(options.paths),
-        ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
-      }),
+      driveInputs: () => this.google.inputs(),
       setUpRepository: (projectId, url) => this.projectWork.setUpRepository(projectId, url),
       startChat: async (projectId) => (await this.projectWork.createSession({ projectId, source: "web" })).id,
     });
@@ -858,7 +856,7 @@ export class Eva {
           now: options.now,
           timeZone: options.config.timeZone ?? "UTC",
           todayTimeZone: options.config.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-          mcpServers: this.assistantMcpServers(),
+          mcpServers: this.google.mcpServers(),
           // From memory: a save on the Settings page reaches the next new chat with no restart. With no
           // time zone set, the chat says the zone it uses: the computer's, as for today's date.
           formatSettings: () =>
@@ -959,15 +957,7 @@ export class Eva {
     this.facts = new PersonalFacts({ vaultPath, runner: options.runner, gitEnvironment: ownGitEnvironment });
 
     // The widget feeds of Google read the login and the settings at each call, so a change applies at once.
-    const googleFeed = {
-      inputs: () => ({
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(options.paths),
-        ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
-      }),
-      now: options.now,
-    };
+    const googleFeed = { inputs: () => this.google.inputs(), now: options.now };
     this.lastThingStartCheck = options.now();
     const timeZone = (): string => effectiveTimeZone(this.settings.config.timeZone);
     this.personThings =
@@ -2717,13 +2707,7 @@ export class Eva {
       telegramToken: secrets.telegramBotToken ?? null,
       githubToken: secrets.githubToken ?? null,
       ...(this.options.githubApiBaseUrl === undefined ? {} : { githubBaseUrl: this.options.githubApiBaseUrl }),
-      google: {
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(this.options.paths),
-        readServices: true,
-        ...(this.options.googleBaseUrl === undefined ? {} : { baseUrl: this.options.googleBaseUrl }),
-      },
+      google: { ...this.google.inputs(), readServices: true },
     });
     // A token from before Eva kept the account has no record, and Eva never reads it at start. The read
     // checks the token itself: the Test can fail on the agents' gh alone (#244).
@@ -2732,54 +2716,11 @@ export class Eva {
       await this.refreshGitHubAccount(token);
     // The Test reads the saved settings, but chats keep the Google settings of the start.
     const shown =
-      name === "google" && result.ok && this.googleRestartNeeded()
+      name === "google" && result.ok && this.google.restartNeeded()
         ? { ok: true, detail: `${result.detail} Press Restart Eva so that chats use these Google settings.` }
         : result;
     this.checkResults.set(name, { ...shown, at: this.options.now().toISOString() });
     return shown;
-  }
-
-  /** The address of Google's consent page, for the scopes of the saved Google settings. */
-  startGoogleLogin(): { url: string } {
-    const client = this.googleClient();
-    if (client === null)
-      throw new EvaError(
-        "google_failed",
-        `Save the OAuth client id and secret first (step ${String(googleStep.client)}).`,
-      );
-    // Google refuses a wrong client id on its own page, where Eva never sees why (#323).
-    const idProblem = googleClientIdProblem(client.clientId);
-    if (idProblem !== null) throw new EvaError("google_failed", idProblem);
-    return this.googleLogin.start(client.clientId, googleScopes(this.settings.config.google));
-  }
-
-  /**
-   * Finishes the Google login with the address that the person pasted. The login decides the
-   * account, so `google.email` follows it: `workspace-mcp` reads only the login of that email.
-   */
-  async finishGoogleLogin(pasted: string): Promise<{ email: string; restartNeeded: boolean }> {
-    const client = this.googleClient();
-    if (client === null)
-      throw new EvaError(
-        "google_failed",
-        `Save the OAuth client id and secret first (step ${String(googleStep.client)}).`,
-      );
-    const { email } = await this.googleLogin.finish(pasted, client);
-    if (this.settings.config.google.email !== email) this.settings.update({ google: { email } });
-    return { email, restartNeeded: this.googleRestartNeeded() };
-  }
-
-  /**
-   * Deletes the saved Google login and clears the account. The OAuth client stays, so a new
-   * login needs no new setup. Chats got the account at start, so they keep it until a restart.
-   */
-  async logOutOfGoogle(): Promise<{ restartNeeded: boolean }> {
-    const email = this.settings.config.google.email;
-    if (email !== null) {
-      await this.googleLogin.forget(email);
-      this.settings.update({ google: { email: null } });
-    }
-    return { restartNeeded: this.googleRestartNeeded() };
   }
 
   /** The address of Claude's login page, from `claude setup-token`. */
@@ -2858,13 +2799,6 @@ export class Eva {
   async finishGitHubLogin(): Promise<{ restartNeeded: true }> {
     await this.githubLogin.finish();
     return { restartNeeded: true };
-  }
-
-  private googleClient(): { clientId: string; clientSecret: string } | null {
-    const { googleOauthClientId, googleOauthClientSecret } = this.settings.secrets;
-    return googleOauthClientId === undefined || googleOauthClientSecret === undefined
-      ? null
-      : { clientId: googleOauthClientId, clientSecret: googleOauthClientSecret };
   }
 
   /**
@@ -3089,33 +3023,6 @@ export class Eva {
     return this.sessions
       .list()
       .some((session) => chatKind(session) !== "project" && session.id !== except && this.sessions.isBusy(session.id));
-  }
-
-  /**
-   * True when the saved Google settings differ from the ones that chats got at start.
-   * `workspace-mcp` reads the login file at each call, but its flags and account come from the start.
-   */
-  private googleRestartNeeded(): boolean {
-    const started = this.googleServer(this.options.config.google, this.options.secrets);
-    const saved = this.googleServer(this.settings.config.google, this.settings.secrets);
-    return JSON.stringify(started) !== JSON.stringify(saved);
-  }
-
-  private assistantMcpServers(): Record<string, McpServerSpec> {
-    const google = this.googleServer(this.options.config.google, this.options.secrets);
-    return google === null ? {} : { google };
-  }
-
-  private googleServer(config: EvaConfig["google"], secrets: EvaSecrets): McpServerSpec | null {
-    return googleMcpServer({
-      config,
-      secrets,
-      credentialsFolder: googleCredentialsFolder(this.options.paths),
-      // Use the start value, so that a change of the vault path waits for a restart, as the chats do.
-      vaultPath: this.options.config.vaultPath,
-      // The agent's engine starts this server, so it gets no GitHub token (lesson 96).
-      environment: buildChildEnvironment(this.options.processEnvironment, baseEnvironmentAllowlist),
-    });
   }
 }
 

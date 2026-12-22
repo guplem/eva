@@ -1148,9 +1148,9 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      const { url } = withGoogle.startGoogleLogin();
+      const { url } = withGoogle.google.startLogin();
       const state = new URL(url).searchParams.get("state") ?? "";
-      expect(await withGoogle.finishGoogleLogin(`http://127.0.0.1/eva-google-login?state=${state}&code=c`)).toEqual({
+      expect(await withGoogle.google.finishLogin(`http://127.0.0.1/eva-google-login?state=${state}&code=c`)).toEqual({
         email: "person@example.com",
         restartNeeded: true,
       });
@@ -1184,8 +1184,8 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      started.startGoogleLogin();
-      expect(await started.finishGoogleLogin("the-code")).toEqual({
+      started.google.startLogin();
+      expect(await started.google.finishLogin("the-code")).toEqual({
         email: "person@example.com",
         restartNeeded: false,
       });
@@ -1194,8 +1194,11 @@ describe("the Google setup", () => {
         ...defaultConfig.google,
         access: { ...defaultConfig.google.access, calendar: "full" },
       }).join(" ");
-      started.startGoogleLogin();
-      expect(await started.finishGoogleLogin("the-code")).toEqual({ email: "person@example.com", restartNeeded: true });
+      started.google.startLogin();
+      expect(await started.google.finishLogin("the-code")).toEqual({
+        email: "person@example.com",
+        restartNeeded: true,
+      });
     } finally {
       started.stop();
       google.stop();
@@ -1220,16 +1223,16 @@ describe("the Google setup", () => {
       googleBaseUrl: google.url,
     });
     try {
-      withGoogle.startGoogleLogin();
-      await withGoogle.finishGoogleLogin("the-code");
+      withGoogle.google.startLogin();
+      await withGoogle.google.finishLogin("the-code");
       const folder = googleCredentialsFolder(homePaths(home));
       expect(readGoogleCredential(folder, "person@example.com")).not.toBeNull();
       // Chats got the account at start, so they keep it until a restart.
-      expect(await withGoogle.logOutOfGoogle()).toEqual({ restartNeeded: true });
+      expect(await withGoogle.google.logOut()).toEqual({ restartNeeded: true });
       expect(readGoogleCredential(folder, "person@example.com")).toBeNull();
       expect(loadSettings(homePaths(home)).config.google.email).toBeNull();
       // A second log out finds nothing to delete, and still works.
-      expect(await withGoogle.logOutOfGoogle()).toEqual({ restartNeeded: true });
+      expect(await withGoogle.google.logOut()).toEqual({ restartNeeded: true });
     } finally {
       withGoogle.stop();
       google.stop();
@@ -1237,7 +1240,7 @@ describe("the Google setup", () => {
   });
 
   test("the login waits for an OAuth client", () => {
-    expect(() => eva.startGoogleLogin()).toThrow("step 3");
+    expect(() => eva.google.startLogin()).toThrow("step 3");
   });
 });
 

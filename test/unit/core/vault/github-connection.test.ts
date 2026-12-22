@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,6 +65,26 @@ describe("GitHubConnection", () => {
     expect(await github.startLogin()).toEqual({ code: "ABCD-1234", url: "https://github.com/login/device" });
     expect(await github.finishLogin()).toEqual({ restartNeeded: true });
     expect(saved).toEqual(["example-token"]);
+  });
+
+  test("the default browser login asks GitHub for the code of Eva's OAuth App", async () => {
+    // The device flow has no address option here, so the test answers in place of GitHub.
+    const asked: string[] = [];
+    const fetching = spyOn(globalThis, "fetch").mockImplementation(((url: string | URL | Request) => {
+      asked.push(url instanceof Request ? url.url : String(url));
+      return Promise.resolve(
+        Response.json({ device_code: "example-device", user_code: "ABCD-1234", expires_in: 900, interval: 5 }),
+      );
+    }) as typeof fetch);
+    const { github, saved } = make(noProgram);
+    try {
+      expect(await github.startLogin()).toEqual({ code: "ABCD-1234", url: "https://github.com/login/device" });
+      expect(asked).toEqual(["https://github.com/login/device/code"]);
+      expect(saved).toEqual([]);
+    } finally {
+      github.stop();
+      fetching.mockRestore();
+    }
   });
 
   test("a stop ends the login that waits, and saves no token", async () => {

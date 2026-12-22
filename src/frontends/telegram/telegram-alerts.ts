@@ -118,7 +118,7 @@ export class TelegramAlerts {
   /** A button of the question about a deleted calendar event (#1438). */
   answerCalendar(chatId: number, query: ButtonPress, thingId: string, answer: CalendarAnswer): void {
     this.options.background.runApart(chatId, topicOf(query.message), calendarAnswerWork[answer], async () => {
-      await this.options.eva.answerThingCalendar(thingId, answer);
+      await this.options.eva.thingCalendar.answer(thingId, answer);
       // Only after the answer: an answer that must wait for a turn keeps its buttons for a second tap.
       await removeButtonsOf(this.options.sender, query);
       return "Done.";

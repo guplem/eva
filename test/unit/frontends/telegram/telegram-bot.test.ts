@@ -1017,7 +1017,7 @@ describe("/chats: every chat of the instance (#9)", () => {
   }
 
   async function webChat(text: string): Promise<string> {
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     await eva.sessions.send(session.id, text);
     return session.id;
   }
@@ -1027,7 +1027,7 @@ describe("/chats: every chat of the instance (#9)", () => {
     clock = new Date("2026-10-14T11:00:00Z");
     const newer = await webChat("Write the letter");
     eva.sessions.fork(newer, eva.sessions.get(newer).turns[0]!.lastMessageId!);
-    eva.createAssistantSession({ source: "schedule", title: "Morning summary" });
+    eva.chats.createAssistant({ source: "schedule", title: "Morning summary" });
     const bot = createBot();
     telegram.sendText(owner, "/chats");
     await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Pick a chat")));
@@ -1237,7 +1237,7 @@ describe("/chats: every chat of the instance (#9)", () => {
       await new Promise<void>((resolve) => request.signal.addEventListener("abort", () => resolve()));
       yield { kind: "turn_failed", reason: "The turn was stopped." };
     });
-    const other = eva.createAssistantSession({ source: "web" });
+    const other = eva.chats.createAssistant({ source: "web" });
     const bot = createBot();
     telegram.sendText(owner, "long work");
     await settle(bot, () => engine.requests.length === 1);
@@ -1319,7 +1319,7 @@ describe("/chats: every chat of the instance (#9)", () => {
       await held;
       yield* FakeEngine.answer(request, "done at last");
     });
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     void eva.sessions.send(session.id, "long work", "api");
     const bot = createBot();
     await settle(bot, () => engine.requests.length === 1);
@@ -1342,7 +1342,7 @@ describe("/chats while a turn runs (#9)", () => {
       await held;
       yield* FakeEngine.answer(request, "done at last");
     });
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     void eva.sessions.send(session.id, "long work", "api");
     const bot = createBot();
     await settle(bot, () => engine.requests.length === 1);
@@ -1370,7 +1370,7 @@ describe("/chats while a turn runs (#9)", () => {
       yield { kind: "text" as const, text: "Part two.", messageId: "m2" };
       if (end !== undefined) yield end;
     });
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     void eva.sessions.send(session.id, "long work", "api");
     const bot = createBot();
     await firstBlockSent;
@@ -1563,7 +1563,7 @@ describe("usage limits (issue #67)", () => {
   test("a warning in a chat outside Telegram leaves the warning free for the phone", async () => {
     createEva(engineWith(() => warning));
     const bot = createBot();
-    const web = eva.createAssistantSession({ source: "web" });
+    const web = eva.chats.createAssistant({ source: "web" });
     await eva.sessions.send(web.id, "from the web");
     telegram.sendText(owner, "first");
     await settle(bot, () => shownTexts().includes("You used 86% of your 5-hour usage limit. It resets at 12:00."));
@@ -1849,7 +1849,7 @@ describe("approvals and commands", () => {
       expect(String(edit?.["text"])).toBe(shown);
       expect(JSON.stringify(edit?.["reply_markup"])).toContain(`a:${requestId}:always"`);
       // The web app asks for the same request, and gets the kept answer with no new model call.
-      expect(await eva.explainApproval(requestId)).toEqual({ ok: true, text: "It sends your commits." });
+      expect(await eva.explanations.approval(requestId)).toEqual({ ok: true, text: "It sends your commits." });
       expect(explanationCalls).toBe(1);
       telegram.pressButton(owner, `a:${requestId}:deny`);
       await settle(bot, () => telegram.callsTo("editMessageText").length === 2);
@@ -1921,7 +1921,7 @@ describe("approvals and commands", () => {
       await settle(bot, () => telegram.callsTo("editMessageText").length === 1);
       release();
       // The kept answer: the bot has it now, so a missing edit is a skipped edit.
-      expect((await eva.explainApproval(requestId)).ok).toBe(true);
+      expect((await eva.explanations.approval(requestId)).ok).toBe(true);
       await bot.pollOnce();
       // The confirm step stays on the screen.
       expect(telegram.callsTo("editMessageText")).toHaveLength(1);
@@ -2358,7 +2358,7 @@ describe("approvals and commands", () => {
       },
     );
     const bot = createBot();
-    const session = eva.createAssistantSession({ source: "cli" });
+    const session = eva.chats.createAssistant({ source: "cli" });
     const turn = eva.sessions.send(session.id, "work");
     for (let round = 0; round < 400 && engine.requests.length === 0; round += 1) await Bun.sleep(5);
     telegram.sendText(owner, "/update");
@@ -2456,7 +2456,7 @@ describe("stop and approvals from elsewhere", () => {
       yield* FakeEngine.answer(request, answer);
     });
     const bot = createBot();
-    const webChat = eva.createAssistantSession({ source: "web", title: "Release notes" });
+    const webChat = eva.chats.createAssistant({ source: "web", title: "Release notes" });
     void eva.sessions.send(webChat.id, "push");
     await settle(bot, () => telegram.sentTexts().some((text) => text.includes("(in “Release notes”)")));
     const markup = JSON.stringify(telegram.callsTo("sendMessage").at(-1)?.params["reply_markup"]);
@@ -3260,7 +3260,7 @@ describe("suggested replies (#1128)", () => {
       await (count === 1 ? first : second);
       yield* FakeEngine.answer(request, count === 1 ? question : "Second.");
     });
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     void eva.sessions.send(session.id, "one", "api");
     const bot = createBot();
     await settle(bot, () => engine.requests.length === 1);
@@ -3301,7 +3301,7 @@ describe("suggested replies (#1128)", () => {
       yield { kind: "text" as const, text: `Part two. ${question}`, messageId: "m2" };
       if (end !== undefined) yield end;
     });
-    const session = eva.createAssistantSession({ source: "web" });
+    const session = eva.chats.createAssistant({ source: "web" });
     void eva.sessions.send(session.id, "long work", "api");
     const bot = createBot();
     await firstBlockSent;

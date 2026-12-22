@@ -6,6 +6,7 @@ import type { Eva } from "../../core/eva.ts";
 import { button } from "./telegram-buttons.ts";
 import type { EvaWorkEvent } from "../../core/things/eva-work-runner.ts";
 import type { ThingCard } from "../../core/things/thing-requests.ts";
+import type { Things } from "../../core/things/things.ts";
 import { EvaError } from "../../shared/errors.ts";
 import { TelegramError, type TelegramApi } from "./telegram-api.ts";
 import { isMessageNotModified } from "./telegram-cards.ts";
@@ -98,7 +99,7 @@ export class TelegramEvaWork {
       return;
     }
     try {
-      await this.options.eva.changeThing({ action: "delete", reference: thing.id, owner: "eva" });
+      await this.options.eva.things.change({ action: "delete", reference: thing.id, owner: "eva" });
     } catch {
       await this.replace(chatId, topicId, messageId, `No work ${thingId} exists.`);
       return;
@@ -109,7 +110,7 @@ export class TelegramEvaWork {
   /** Eva's Things that are not finished. Only a missing vault is an expected answer. */
   private read(): ReadResult {
     try {
-      return { kind: "ok", answer: this.options.eva.thingList(".eva/Things", false, "eva") };
+      return { kind: "ok", answer: this.options.eva.things.list(".eva/Things", false, "eva") };
     } catch (error) {
       return error instanceof EvaError && error.code === "vault_not_found" ? { kind: "no_vault" } : { kind: "failed" };
     }
@@ -239,7 +240,7 @@ export class TelegramEvaWork {
 }
 
 type ReadResult =
-  | { readonly kind: "ok"; readonly answer: ReturnType<Eva["thingList"]> }
+  | { readonly kind: "ok"; readonly answer: ReturnType<Things["list"]> }
   | { readonly kind: "no_vault" }
   | { readonly kind: "failed" };
 

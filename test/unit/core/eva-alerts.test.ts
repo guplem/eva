@@ -55,7 +55,7 @@ describe("Eva alerts", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine);
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     const result = await instance.vault.resolve("Notes/plan.md", "mine");
@@ -73,7 +73,7 @@ describe("Eva alerts", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine);
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     const busy = await instance.vault.syncNow();
@@ -396,7 +396,7 @@ describe("Eva alerts", () => {
     );
     const instance = start(engine);
     const alerts = collectAlerts(instance);
-    const chat = instance.createAssistantSession({ source: "cli" });
+    const chat = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(chat.id, "hello");
     await instance.idle();
     expect(instance.status().problemDetails).toEqual([
@@ -428,7 +428,7 @@ describe("Eva alerts", () => {
       { engines: { ...defaultConfig.engines, claudeCode: { ...defaultConfig.engines.claudeCode, provider } } },
       { secrets: { claudeProviderKey: "provider-key-for-tests" } },
     );
-    await instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "hello");
+    await instance.sessions.send(instance.chats.createAssistant({ source: "cli" }).id, "hello");
     await instance.idle();
     const problem = instance.status().problemDetails.find((detail) => detail.key === "engine_login:claude-code");
     expect(problem?.message).toContain("provider refused its API key");
@@ -438,7 +438,7 @@ describe("Eva alerts", () => {
   test("a turn that fails for another reason leaves the login problem alone", async () => {
     const engine = new FakeEngine(() => [{ kind: "turn_failed", reason: "The network is down." }]);
     const instance = start(engine);
-    const chat = instance.createAssistantSession({ source: "cli" });
+    const chat = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(chat.id, "hello");
     await instance.idle();
     expect(instance.status().problemDetails).toEqual([]);

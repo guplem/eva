@@ -131,6 +131,7 @@ export function wantsEvent(thing: Thing, now: ZonedDate): boolean {
  */
 export type CalendarAnswer = "restore" | "complete" | "clear" | "apply";
 
+/** Syncs the Things with their events in Google Calendar. `ThingCalendarKeeper` decides when. */
 export class ThingCalendar {
   private readonly options: ThingCalendarOptions;
   /** One sync at a time: a pass and the sync of one Thing must not write the same key at once. */

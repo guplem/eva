@@ -73,7 +73,7 @@ const events = (): Record<string, unknown>[] => [...fake.calendarEvents.values()
 describe("on the hub", () => {
   test("a pass gives a narrow Thing an event in Eva's calendar", async () => {
     const instance = startWithGoogle();
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     expect(fake.createdCalendars).toEqual([{ summary: "Eva", timeZone: "Europe/Madrid" }]);
     expect(events().map((event) => event["summary"])).toEqual(["Dentist"]);
     expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("calendar:\n  eventId:");
@@ -82,11 +82,11 @@ describe("on the hub", () => {
   test("an edited event moves the Thing, with one notice and no question (#1438)", async () => {
     const instance = startWithGoogle();
     const alerts = collect(instance);
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     const [event] = events();
     if (event === undefined) throw new Error("No event.");
     Object.assign(event, { start: { dateTime: "2026-10-15T11:00:00+02:00" }, etag: '"edited"' });
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["thing_calendar_change:dentist", "news"]]);
     expect(readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf-8")).toContain("2026-10-15T11:00:00+02:00");
   });
@@ -94,12 +94,12 @@ describe("on the hub", () => {
   test("a deleted event asks, and the answer creates it again", async () => {
     const instance = startWithGoogle();
     const alerts = collect(instance);
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     for (const list of fake.calendarEvents.values()) list.length = 0;
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     expect(alerts.map((alert) => alert.key)).toEqual(["thing_calendar:dentist"]);
     expect(instance.status().problemDetails.map((problem) => problem.key)).toContain("thing_calendar:dentist");
-    await instance.answerThingCalendar("dentist", "restore");
+    await instance.thingCalendar.answer("dentist", "restore");
     expect(events().map((created) => created["summary"])).toEqual(["Dentist"]);
     expect(instance.status().problemDetails.map((problem) => problem.key)).not.toContain("thing_calendar:dentist");
   });
@@ -108,15 +108,15 @@ describe("on the hub", () => {
 test("a satellite writes no event", async () => {
   sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
   const instance = startWithGoogle();
-  await instance.thingCalendarPass();
+  await instance.thingCalendar.pass();
   expect(events()).toEqual([]);
 });
 
 test("with a calendar that Eva may only read, she tells once and alerts at the start herself", async () => {
   const instance = startWithGoogle({ ...google, access: { ...google.access, calendar: "readonly" } });
   const alerts = collect(instance);
-  await instance.thingCalendarPass();
-  await instance.thingCalendarPass();
+  await instance.thingCalendar.pass();
+  await instance.thingCalendar.pass();
   expect(alerts.filter((alert) => alert.key === "things_calendar_off")).toHaveLength(1);
   setClock(new Date("2026-10-15T08:00:30Z"));
   await instance.backgroundTick();
@@ -133,12 +133,12 @@ describe("a change that another process reports (#1426)", () => {
 
   test("gets its calendar event at once, and each page hears of it", async () => {
     const instance = startWithGoogle();
-    await instance.thingCalendarPass();
+    await instance.thingCalendar.pass();
     const heard: unknown[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
+    instance.things.onChanged((event) => heard.push(event));
     // `eva things` writes the file in its own process, then tells Eva.
     sandbox.write(vault, "Life/Things/Call.thing.md", call);
-    instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"] });
+    instance.things.reportChanged({ paths: ["Life/Things/Call.thing.md"] });
     await until(() => heard.length > 0);
     await until(() => events().length === 2);
     expect(events().map((event) => event["summary"])).toEqual(["Dentist", "Call"]);
@@ -148,8 +148,8 @@ describe("a change that another process reports (#1426)", () => {
   test("an unknown path changes nothing and fails nothing, and a session change still reaches the pages", async () => {
     const instance = startWithGoogle();
     const heard: unknown[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
-    instance.thingsChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"] });
+    instance.things.onChanged((event) => heard.push(event));
+    instance.things.reportChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"] });
     await until(() => heard.length > 0);
     expect(events()).toEqual([]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
@@ -159,9 +159,9 @@ describe("a change that another process reports (#1426)", () => {
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     const instance = startWithGoogle();
     const heard: unknown[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
+    instance.things.onChanged((event) => heard.push(event));
     sandbox.write(vault, "Life/Things/Call.thing.md", call);
-    instance.thingsChanged({ paths: ["Life/Things/Call.thing.md"] });
+    instance.things.reportChanged({ paths: ["Life/Things/Call.thing.md"] });
     await until(() => heard.length > 0);
     expect(events()).toEqual([]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
@@ -170,13 +170,13 @@ describe("a change that another process reports (#1426)", () => {
   test("a change through Eva herself reaches the pages too", async () => {
     const instance = startWithGoogle();
     const heard: unknown[] = [];
-    instance.onThingsChanged((event) => heard.push(event));
-    await instance.changeThing({ action: "create", name: "Paint", folder: "Life/Things", form: {} });
+    instance.things.onChanged((event) => heard.push(event));
+    await instance.things.change({ action: "create", name: "Paint", folder: "Life/Things", form: {} });
     await until(() => heard.length > 0);
     // One change sends one event, also when it writes more than one file.
     expect(heard).toEqual([{ kind: "things_changed" }]);
     heard.length = 0;
-    await instance.changeThingSession({ action: "start", until: "23:59", unmetNeeds: [] });
+    await instance.things.changeSession({ action: "start", until: "23:59", unmetNeeds: [] });
     await until(() => heard.length > 0);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });

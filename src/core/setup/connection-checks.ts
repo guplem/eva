@@ -4,7 +4,6 @@ import { runCheck, type CheckName, type CheckResult } from "../checks.ts";
 import type { GoogleDriveInputs } from "../google/google-drive.ts";
 import { engineEnvironment, gitEnvironment, type InstanceFacts } from "../instance/child-environments.ts";
 import { loadGitHubAccount } from "../instance/commit-identity.ts";
-import type { HomePaths } from "../settings/home.ts";
 import type { LiveSettings } from "../settings/live-settings.ts";
 import type { CheckRecord } from "./progress.ts";
 
@@ -14,7 +13,6 @@ export interface ConnectionChecksOptions {
   readonly engines: readonly EnginePort[];
   readonly runner: ProcessRunner;
   readonly live: LiveSettings;
-  readonly paths: HomePaths;
   readonly redact: (text: string) => string;
   readonly now: () => Date;
   readonly googleInputs: () => GoogleDriveInputs;
@@ -61,7 +59,7 @@ export class ConnectionChecks {
     // A token from before Eva kept the account has no record, and Eva never reads it at start. The read
     // checks the token itself: the Test can fail on the agents' gh alone (#244).
     const token = secrets.githubToken;
-    if (name === "github" && token !== undefined && loadGitHubAccount(this.options.paths) === null)
+    if (name === "github" && token !== undefined && loadGitHubAccount(this.options.facts.paths) === null)
       await this.options.refreshGitHubAccount(token);
     // The Test reads the saved settings, but chats keep the Google settings of the start.
     const shown =

@@ -33,7 +33,6 @@ function make(secrets: EvaSecrets = {}): { checks: ConnectionChecks; refreshed: 
       readVaultRemote: () => Promise.resolve(null),
       engines: [],
     }),
-    paths,
     redact: (text) => text,
     now: () => new Date("2026-10-14T10:30:00Z"),
     googleInputs: () => ({ config: defaultConfig.google, client: null, credentialsFolder: home }),

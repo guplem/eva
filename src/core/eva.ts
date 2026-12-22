@@ -691,7 +691,6 @@ export class Eva {
       piLogin: options.piLogin ?? null,
       startTerminal: options.startTerminal ?? systemTerminalProcessStarter,
       claudeProgram: () => options.claudeExecutable ?? this.tools.programOf("claude"),
-      cwd: options.paths.root,
       facts: this.instanceFacts,
       live: this.live,
       alerts: this.alerts,
@@ -1033,7 +1032,6 @@ export class Eva {
       engines: options.engines,
       runner: options.runner,
       live: this.live,
-      paths: options.paths,
       redact,
       now: options.now,
       googleInputs: () => this.google.inputs(),
@@ -1042,7 +1040,6 @@ export class Eva {
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
     });
     this.setup = new Setup({
-      paths: options.paths,
       startConfig: options.config,
       startSecrets: options.secrets,
       live: this.live,

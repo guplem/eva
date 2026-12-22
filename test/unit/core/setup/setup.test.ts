@@ -37,7 +37,6 @@ function make(
     engines: [],
   });
   const setup = new Setup({
-    paths,
     startConfig,
     startSecrets: secrets,
     live,

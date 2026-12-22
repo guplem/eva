@@ -20,8 +20,6 @@ export interface EngineLoginsOptions {
   readonly startTerminal: TerminalProcessStarter;
   /** The claude program now, or null: an install since the start counts. */
   readonly claudeProgram: () => string | null;
-  /** Where the logins run. */
-  readonly cwd: string;
   readonly facts: InstanceFacts;
   readonly live: LiveSettings;
   readonly alerts: AlertCenter;
@@ -38,7 +36,7 @@ export class EngineLogins {
     this.claudeLogin = new ClaudeLogin({
       start: options.startTerminal,
       program: options.claudeProgram,
-      cwd: options.cwd,
+      cwd: options.facts.paths.root,
       environment: () => engineToolEnvironment(options.facts),
     });
   }
@@ -104,7 +102,7 @@ export class EngineLogins {
   }
 
   private piLoginPlace(): { cwd: string; environment: Record<string, string> } {
-    return { cwd: this.options.cwd, environment: engineToolEnvironment(this.options.facts) };
+    return { cwd: this.options.facts.paths.root, environment: engineToolEnvironment(this.options.facts) };
   }
 
   /**

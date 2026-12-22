@@ -58,7 +58,6 @@ function make(overrides: Partial<EngineLoginsOptions> = {}): { logins: EngineLog
       throw new Error("no terminal");
     },
     claudeProgram: () => null,
-    cwd: home,
     facts: { paths, processEnvironment: {} },
     live: new LiveSettings({
       paths,

@@ -1,8 +1,7 @@
 import type { EnvironmentMap } from "../../shared/environment.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
-import { findGh, ghTooOld, installGh } from "../engine-install/engine-install.ts";
-import type { VoiceInstallInputs } from "../engine-install/voice-install.ts";
+import { findGh, ghTooOld, installGh, type EngineInstallInputs } from "../engine-install/engine-install.ts";
 import { refreshGitHubAccount, saveGitHubAccount } from "../instance/commit-identity.ts";
 import { engineFolders, type HomePaths } from "../settings/home.ts";
 import type { LiveSettings } from "../settings/live-settings.ts";
@@ -16,7 +15,7 @@ export interface GitHubConnectionOptions {
   readonly runner: ProcessRunner;
   /** The environment Eva started with. Child processes only get its allowlisted part. */
   readonly processEnvironment: EnvironmentMap;
-  readonly installInputs: () => VoiceInstallInputs;
+  readonly installInputs: () => EngineInstallInputs;
   /** Saves the token of the browser login, as a pasted one. The save then calls `tokenSaved`. */
   readonly saveToken: (token: string) => Promise<unknown>;
   /** The browser login of the page. Default: the device flow with Eva's OAuth App. Null: none. */

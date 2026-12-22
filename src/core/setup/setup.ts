@@ -6,7 +6,7 @@ import type { CheckName } from "../checks.ts";
 import { gitEnvironment, type InstanceFacts } from "../instance/child-environments.ts";
 import { commitIdentity } from "../instance/commit-identity.ts";
 import type { RemoteAccess } from "../remote-access/remote-access.ts";
-import { engineFolders, loadConfig, type EvaConfig, type EvaSecrets, type HomePaths } from "../settings/home.ts";
+import { engineFolders, loadConfig, type EvaConfig, type EvaSecrets } from "../settings/home.ts";
 import { pageSecretNames, type LiveSettings, type SetupState } from "../settings/live-settings.ts";
 import { withMachineDefaults } from "../settings/machine-defaults.ts";
 import type { GitHubRepository } from "../vault/github-repositories.ts";
@@ -29,7 +29,6 @@ export interface EvaSetupState extends SetupState {
 }
 
 export interface SetupOptions {
-  readonly paths: HomePaths;
   /** The settings at the start. */
   readonly startConfig: EvaConfig;
   /** The secrets at the start. */
@@ -62,14 +61,14 @@ export class Setup {
   constructor(options: SetupOptions) {
     this.options = options;
     this.vaultSetup = new VaultSetup({
-      paths: options.paths,
+      paths: options.facts.paths,
       runner: options.runner,
       savedVaultPath: () => this.savedVaultPath(),
       // From the files, so a token that the page or `eva setup` saved since the start works at once,
       // and a new vault's first commit carries that token's account.
       gitEnvironment: () => {
         const saved = this.options.live.saved();
-        const identity = commitIdentity(options.paths, saved.config);
+        const identity = commitIdentity(options.facts.paths, saved.config);
         return gitEnvironment({ ...this.options.facts, commitIdentity: identity }, saved.secrets);
       },
       githubToken: () => this.options.live.saved().secrets.githubToken,
@@ -138,7 +137,7 @@ export class Setup {
    * settings file: a broken one there must not hide a vault that the page just cloned.
    */
   private savedVaultPath(): string | null {
-    const paths = this.options.paths;
+    const paths = this.options.facts.paths;
     if (!existsSync(paths.config)) return this.options.live.config.vaultPath;
     try {
       return withMachineDefaults(loadConfig(paths), { homeRoot: paths.root, exists: existsSync }).vaultPath;
@@ -180,7 +179,7 @@ export class Setup {
     const vaultPath = this.savedVaultPath();
     // A saved but empty folder holds no vault yet, as after a failed clone: the step offers it again.
     const vaultReady = vaultPath !== null && holdsFiles(vaultPath);
-    const folders = engineFolders(this.options.paths);
+    const folders = engineFolders(this.options.facts.paths);
     const found = new Set([...this.options.engineNames, ...newEngines]);
     const loggedIn = {
       "claude-code": claudeCodeLoggedIn(secrets, provider, folders.claude),

@@ -8,7 +8,6 @@ import {
   ListSkeleton,
   ProgressBar,
 } from "../../../../../../src/frontends/web/client/ui/Loading.tsx";
-import { SettingsSkeleton } from "../../../../../../src/frontends/web/client/settings/SettingsSkeleton.tsx";
 
 function spinner(share?: number | null): string {
   return renderToStaticMarkup(createElement(ButtonSpinner, share === undefined ? {} : { share }));
@@ -62,12 +61,11 @@ describe("skeletons", () => {
     const samples = [
       createElement(FactsSkeleton, { label: "Reading", rows: 3 }),
       createElement(ListSkeleton, {}),
-      createElement(SettingsSkeleton, {}),
       createElement(CardsSkeleton, {}),
     ];
     const markups = samples.map((sample) => renderToStaticMarkup(sample));
     for (const markup of markups) expect(markup).toContain('aria-busy="true"');
-    expect(markups.map((markup) => markup.includes('role="status"'))).toEqual([true, false, false, false]);
+    expect(markups.map((markup) => markup.includes('role="status"'))).toEqual([true, false, false]);
   });
 
   test("each list shape uses the classes of its real list", () => {

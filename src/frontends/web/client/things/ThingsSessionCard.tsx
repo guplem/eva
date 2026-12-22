@@ -10,7 +10,7 @@ import type { ThingDetails } from "../../../../core/things/thing-requests.ts";
 import { api, ApiError } from "../api/api.ts";
 import { goTo } from "../ui/back-layers.ts";
 import { Dialog } from "../ui/Dialog.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { thingsAddressOf } from "../app/navigation.ts";
@@ -34,7 +34,9 @@ import {
   unmetOf,
   type MinimumChoice,
 } from "./thing-session.ts";
-import { ActionButton, RejectDialog, type Problem, type ThingChangeBody } from "./ThingView.tsx";
+import { ActionButton } from "./ActionButton.tsx";
+import { RejectDialog } from "./RejectDialog.tsx";
+import type { Problem, ThingChangeBody } from "./thing-change.ts";
 import { onThingsChanged } from "./things-changes.ts";
 
 type Run = (name: string, change: SessionChange) => Promise<boolean>;

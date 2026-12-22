@@ -579,3 +579,8 @@ export function explanationRows(input: string | undefined): number {
   const lines = (input ?? "").split("\n").length;
   return Math.min(10, Math.max(4, lines));
 }
+
+/** "3 commands": a count with its noun. */
+export function counted(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}

@@ -34,7 +34,9 @@ import {
   unmetOf,
   type MinimumChoice,
 } from "./thing-session.ts";
-import { ActionButton, RejectDialog, type Problem, type ThingChangeBody } from "./ThingView.tsx";
+import { ActionButton } from "./ActionButton.tsx";
+import { RejectDialog } from "./RejectDialog.tsx";
+import type { Problem, ThingChangeBody } from "./thing-change.ts";
 import { onThingsChanged } from "./things-changes.ts";
 
 type Run = (name: string, change: SessionChange) => Promise<boolean>;

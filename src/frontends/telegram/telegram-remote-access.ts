@@ -111,7 +111,7 @@ export class TelegramRemoteAccess {
       await this.options.sender.send(chatId, topicId, "Eva restarts already.");
       return;
     }
-    this.options.eva.updateSettings({ remoteAccess: { tailscaleServe: true } });
+    this.options.eva.settings.update({ remoteAccess: { tailscaleServe: true } });
     await this.options.sender.send(
       chatId,
       topicId,

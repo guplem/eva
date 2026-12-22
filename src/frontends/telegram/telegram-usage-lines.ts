@@ -43,9 +43,9 @@ export class TelegramUsageLines {
     const held = this.usageLines.get(event.sessionId) ?? [];
     if (key !== null && (this.shownUsageWarnings.has(key) || held.some((line) => line.key === key))) return;
     // A server clock is often UTC, so the reset time uses the person's time zone setting.
-    const timeZone = this.options.eva.publicSettings().config.timeZone ?? undefined;
+    const timeZone = this.options.eva.settings.public().config.timeZone ?? undefined;
     const now = this.options.clock.now();
-    const clock = this.options.eva.displayFormat().clock;
+    const clock = this.options.eva.settings.displayFormat().clock;
     const text = describeUsageLimit(event, now, timeZone, clock);
     const html = usageLimitHtml(event, now, timeZone, clock);
     this.usageLines.set(event.sessionId, [...held, { key, text, html }]);

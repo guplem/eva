@@ -2,29 +2,20 @@
  * One Eva instance: the core that every front end talks to. It joins the vault sync, the
  * projects, the sessions, the settings and the two modes, and runs the background work.
  */
-import { googleClientIdProblem } from "./google/google-client.ts";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort, McpServerSpec, SessionMode } from "../shared/engine-port.ts";
-import type { EnginePermissions } from "../shared/permissions.ts";
-import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
+import type { EngineName, EnginePort, SessionMode } from "../shared/engine-port.ts";
+import { claudeProviderVariables } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
 import { worksInClones } from "../shared/project-types.ts";
-import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } from "../shared/environment.ts";
+import type { EnvironmentMap } from "../shared/environment.ts";
 import { EvaError, isEvaError } from "../shared/errors.ts";
 import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
-import {
-  idlePiLogin,
-  type PiLoginMethod,
-  type PiLogins,
-  type PiLoginState,
-  type PiModel,
-  type PiProvider,
-} from "../shared/pi-login.ts";
+import type { PiLogins } from "../shared/pi-login.ts";
 import type { SessionEvent, TurnUsage } from "../shared/events.ts";
 import { Redactor } from "../shared/redaction.ts";
 import { evaVersion } from "../shared/version.ts";
@@ -52,17 +43,10 @@ import {
 import { machineReportFile, readMachineReports, writeMachineReport } from "./alerts/machine-reports.ts";
 import { runMigrations, type MigrationRun, type MigrationStore } from "./migrations/migration-runner.ts";
 import { migrations, vaultAhead, type StartMigrations } from "./migrations/migrations.ts";
-import { runCheck, type CheckName, type CheckResult } from "./checks.ts";
 import { DeviceLogins } from "./remote-access/device-logins.ts";
-import { engineFolders, loadConfig, type EvaConfig, type EvaSecrets, type HomePaths } from "./settings/home.ts";
-import { withMachineDefaults } from "./settings/machine-defaults.ts";
-import {
-  LiveSettings,
-  pageSecretNames,
-  type PageSecretName,
-  type PublicSettings,
-  type SetupState,
-} from "./settings/live-settings.ts";
+import type { EvaConfig, EvaSecrets, HomePaths } from "./settings/home.ts";
+import { EvaSettings, type StatusFormat } from "./settings/eva-settings.ts";
+import { LiveSettings } from "./settings/live-settings.ts";
 import {
   engineEnvironment,
   engineToolEnvironment,
@@ -70,21 +54,10 @@ import {
   toolCacheRoot,
   type InstanceFacts,
 } from "./instance/child-environments.ts";
-import {
-  commitIdentity,
-  refreshGitHubAccount,
-  saveGitHubAccount,
-  loadGitHubAccount,
-} from "./instance/commit-identity.ts";
-import { claudeCodeLoggedIn, githubCliAccount, piLoginState } from "./setup/logins.ts";
-import {
-  chatBlocker,
-  missingSteps,
-  setupProgress,
-  type ChatBlocker,
-  type CheckRecord,
-  type ProgressStep,
-} from "./setup/progress.ts";
+import { commitIdentity, loadGitHubAccount } from "./instance/commit-identity.ts";
+import { ConnectionChecks } from "./setup/connection-checks.ts";
+import { missingSteps, type ChatBlocker } from "./setup/progress.ts";
+import { Setup } from "./setup/setup.ts";
 import { listComputers, type ComputerSummary } from "./instance/computers.ts";
 import { claimHub, claimHubIfUnclaimed, machineRole, readHubClaim, type MachineRole } from "./instance/hub.ts";
 import type { RemoteAccess, RemoteAccessControl } from "./remote-access/remote-access.ts";
@@ -93,7 +66,8 @@ import { EvaCore } from "./modes/eva-core.ts";
 import { SpecialistPreparer } from "./modes/specialist-mode.ts";
 import type { VaultSyncPort } from "./modes/vault-turns.ts";
 import { ProjectPreparer } from "./modes/project-mode.ts";
-import { CloneOriginStore, readOriginUrl, TrustStore, type TrustAnswer } from "./projects/clones.ts";
+import { CloneOriginStore, readOriginUrl, TrustStore } from "./projects/clones.ts";
+import { TrustedRepositories } from "./projects/trusted-repositories.ts";
 import { checkMentions, withBaseNames } from "./projects/clone-files.ts";
 import {
   ProjectWork,
@@ -103,11 +77,8 @@ import {
   type RetryChoice,
 } from "./projects/project-work.ts";
 import { receivedFolder } from "./files/vault-files.ts";
-import { googleMcpServer } from "./google/google-mcp.ts";
-import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
-import { ClaudeLogin } from "./setup/claude-login.ts";
-import { googleScopes } from "./google/google-scopes.ts";
-import { googleStep } from "./google/google-steps.ts";
+import { GoogleConnection } from "./google/google-connection.ts";
+import { EngineLogins } from "./setup/engine-logins.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
@@ -177,16 +148,11 @@ import { readLifePlaces } from "./settings/life-places.ts";
 import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
 import { vaultPlacesPromptLine, type MissingVaultPlace, type VaultPlacesResult } from "../shared/vault-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
-import type { DisplayFormat, Units } from "../shared/time-format.ts";
 import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource } from "./location/last-location.ts";
-import { GitHubBrowserLogin, type DeviceLogin } from "./vault/github-browser-login.ts";
-import { logInGitHubCli, logOutGitHubCli } from "./vault/github-cli-login.ts";
-import { githubClientId, githubDeviceLogin } from "./vault/github-login.ts";
-import type { GitHubRepository } from "./vault/github-repositories.ts";
-import { VaultSetup, type NewVaultAnswers, type VaultSetupResult } from "./vault/vault-setup.ts";
+import type { DeviceLogin } from "./vault/github-browser-login.ts";
+import { GitHubConnection } from "./vault/github-connection.ts";
 import type { ToolPlaces } from "./tool-versions.ts";
 import type { LatestVersionSources } from "./tool-latest.ts";
-import { findGh, ghTooOld, installGh } from "./engine-install/engine-install.ts";
 import { InstallLock } from "./engine-install/install-lock.ts";
 import { Tools } from "./engine-install/tools.ts";
 import type { VoiceInstallInputs, VoiceProgramPlaces } from "./engine-install/voice-install.ts";
@@ -215,7 +181,7 @@ import { PageKeeper } from "./pages/page-keeper.ts";
 import { Life } from "./life/life.ts";
 import { PersonalFacts } from "./vault/personal-facts.ts";
 import { Projects } from "./projects/projects.ts";
-import { requireVault } from "./vault/vault-presence.ts";
+import { holdsFiles, requireVault } from "./vault/vault-presence.ts";
 import { effectiveTimeZone } from "./settings/time-zone.ts";
 
 /** The Vault structure card (#773). */
@@ -400,41 +366,9 @@ export interface EvaStatus {
   readonly lifePlaces: LifePlaces;
 }
 
-/** The effective formats, so the Settings page shows a value that is still only in About me. */
-export interface StatusFormat extends DisplayFormat {
-  readonly units: Units | null;
-  readonly language: string | null;
-}
-
 /** True for a vault path in the folder of Eva's own work (#1417). */
 function isEvaWorkPath(path: string): boolean {
   return path.replaceAll("\\", "/").toLowerCase().startsWith(`${ownerFolders.eva.toLowerCase()}/`);
-}
-
-/** The Setup section: the settings' state, and the progress list. */
-export interface EvaSetupState extends SetupState {
-  readonly progress: readonly ProgressStep[];
-  /** True when the files hold a token or a vault folder that Eva does not use yet, such as one that `eva setup` saved. */
-  readonly restartNeeded: boolean;
-  /** True for a new vault with a commit and no remote: the vault step offers its push. */
-  readonly vaultNeedsPush: boolean;
-  /** The engines whose program the page installed since the start. They run after a restart. */
-  readonly installedEngines: readonly EngineName[];
-  /** True when a Google account is set but no chat can run uv, which starts the Google tools. */
-  readonly uvMissing: boolean;
-}
-
-/** Each engine's permissions, with its name. */
-export type PermissionsOverview = readonly (EnginePermissions & { readonly engine: EngineName })[];
-
-/** Whose repositories Eva trusts, for the Trusted repositories section. */
-export interface TrustOverview {
-  /** The login of this Eva's GitHub account, or null when Eva has no record of it. */
-  readonly githubAccount: string | null;
-  /** True when a GitHub token is saved. A token from before Eva kept the account has no record until a Test. */
-  readonly githubLoggedIn: boolean;
-  readonly owners: readonly string[];
-  readonly answers: readonly TrustAnswer[];
 }
 
 /** A turn may run long (a big refactor), but never for ever. */
@@ -499,11 +433,14 @@ export class Eva {
   readonly widgets: Widgets | null;
   /** The pages that answers show (#1129). Null when no vault is configured. */
   readonly pages: ChatPages | null;
-  private readonly googleLogin: GoogleLogin;
-  private readonly claudeLogin: ClaudeLogin;
-  private readonly githubLogin: GitHubBrowserLogin;
-  /** The gh logins and logouts, one after the other. */
-  private githubCliChanges: Promise<void>;
+  /** The person's Google account: its login, and the inputs of the calls to Google. */
+  readonly google: GoogleConnection;
+  /** The logins of the engines from the page: Claude's, and the ones of pi's providers. */
+  readonly engineLogins: EngineLogins;
+  /** The person's GitHub account: its login, and the login of the agents' gh. */
+  readonly github: GitHubConnection;
+  /** The settings and the secrets, as the front ends read and change them. */
+  readonly settings: EvaSettings;
   /** The versions and the installs of the tools, for the Updates page. */
   readonly tools: Tools;
   /** Voice notes and read aloud, with their models. */
@@ -520,8 +457,6 @@ export class Eva {
   private readonly inBackground: InBackground;
   private readonly options: EvaOptions;
   private readonly redactor: Redactor;
-  /** The last result of each Test since the start. A restart clears them: the tokens may have changed. */
-  private readonly checkResults: Map<CheckName, CheckRecord>;
   private readonly instanceFacts: InstanceFacts;
   /** The vault sync and its upkeep. */
   readonly vault: VaultUpkeep;
@@ -530,7 +465,8 @@ export class Eva {
   private readonly locations: LocationKeeper;
   /** True while a location write waits in the sync queue. */
   private locationWriteQueued = false;
-  private readonly settings: LiveSettings;
+  /** The settings as changed since the start, for Eva's own reads and saves. */
+  private readonly live: LiveSettings;
   /** The work on projects: chats, clones and repository setup. */
   readonly projectWork: ProjectWork;
   private readonly searchIndex: SearchIndex;
@@ -538,8 +474,12 @@ export class Eva {
   private readonly stepExplainer: StepExplainer;
   /** One explanation for each waiting request, so a second device or a reload asks no new model call. */
   private readonly approvalExplanations: Map<string, Promise<ModelCallResult>>;
-  private readonly vaultSetup: VaultSetup;
-  private readonly trustStore: TrustStore;
+  /** The Test buttons of the page, with their last results. */
+  readonly checks: ConnectionChecks;
+  /** What the setup still needs, and the vault step of the page. */
+  readonly setup: Setup;
+  /** Whose repositories Eva trusts, and the person's saved answers. */
+  readonly trust: TrustedRepositories;
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   /** Ticks the runner of Eva's work, which also runs the calendar pass of the Things. */
@@ -560,8 +500,6 @@ export class Eva {
   private readonly machine: string;
   private lastRole: MachineRole;
   private readonly roleListeners = new Set<(role: MachineRole) => void>();
-  /** Each listener runs at a save of the Telegram bot token, and the save waits for it. */
-  private readonly telegramTokenListeners = new Set<() => Promise<void>>();
   private lastTurn: LastTurnStatus | null = null;
   /** A slow git step can outlast a timer period; this flag keeps the tick from running twice at once. */
   private backgroundTicking: boolean;
@@ -702,7 +640,7 @@ export class Eva {
       },
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
-    this.settings = new LiveSettings({
+    this.live = new LiveSettings({
       paths: options.paths,
       config: options.config,
       secrets: options.secrets,
@@ -738,24 +676,48 @@ export class Eva {
       plainOnRemote: (paths) => this.vault.plainOnRemote(paths),
       notice: (key, problem, send) => this.alerts.notice(key, problem, send),
     });
-    this.checkResults = new Map();
-    this.googleLogin = new GoogleLogin({
-      credentialsFolder: googleCredentialsFolder(options.paths),
+    // Before the session manager, which reads the Google tools while it starts.
+    this.google = new GoogleConnection({
+      paths: options.paths,
+      startGoogle: options.config.google,
+      startSecrets: options.secrets,
+      vaultPath,
+      processEnvironment: options.processEnvironment,
+      live: this.live,
       now: options.now,
       ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
     });
-    this.claudeLogin = new ClaudeLogin({
-      start: options.startTerminal ?? systemTerminalProcessStarter,
-      program: () => options.claudeExecutable ?? this.tools.programOf("claude"),
-      cwd: options.paths.root,
-      environment: () => engineToolEnvironment(this.instanceFacts),
+    this.engineLogins = new EngineLogins({
+      piLogin: options.piLogin ?? null,
+      startTerminal: options.startTerminal ?? systemTerminalProcessStarter,
+      claudeProgram: () => options.claudeExecutable ?? this.tools.programOf("claude"),
+      facts: this.instanceFacts,
+      live: this.live,
+      alerts: this.alerts,
+      redact: (text) => redactor.redact(text),
     });
-    this.githubCliChanges = Promise.resolve();
-    this.githubLogin = new GitHubBrowserLogin({
-      login: options.githubBrowserLogin === undefined ? defaultGitHubLogin(options.now) : options.githubBrowserLogin,
-      sleep: (ms) => Bun.sleep(ms),
-      save: async (token) => {
-        await this.saveSecret("githubToken", token);
+    // The browser login saves its token as a pasted one, and each save of a token comes back to `tokenSaved`.
+    this.github = new GitHubConnection({
+      paths: options.paths,
+      live: this.live,
+      runner: options.runner,
+      processEnvironment: options.processEnvironment,
+      installInputs: () => this.tools.installInputs(),
+      saveToken: (token) => this.settings.saveSecret("githubToken", token),
+      ...(options.githubBrowserLogin === undefined ? {} : { browserLogin: options.githubBrowserLogin }),
+      ...(options.githubApiBaseUrl === undefined ? {} : { apiBaseUrl: options.githubApiBaseUrl }),
+      now: options.now,
+      redact: (text) => redactor.redact(text),
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.settings = new EvaSettings({
+      live: this.live,
+      vaultPath,
+      engines: options.engines,
+      facts: this.instanceFacts,
+      githubTokenSaved: (before) => this.github.tokenSaved(before),
+      lifePlacesSaved: () => {
+        this.noticeVaultPlaces();
       },
     });
     const agentEnvironment = engineEnvironment(
@@ -771,7 +733,8 @@ export class Eva {
       changedFiles: (before, after) => this.vault.changedFiles(before, after),
     };
     const cloneOrigins = new CloneOriginStore(options.paths.cloneOrigins);
-    this.trustStore = new TrustStore(options.paths.trust);
+    const trustStore = new TrustStore(options.paths.trust);
+    this.trust = new TrustedRepositories({ store: trustStore, paths: options.paths, live: this.live });
     this.modelCalls = new ModelCalls({
       engines: options.engines,
       environment: agentEnvironment,
@@ -784,7 +747,7 @@ export class Eva {
         : new ChatNamer({
             vaultPath,
             modelCalls: this.modelCalls,
-            settings: () => this.settings.config.chatNames,
+            settings: () => this.live.config.chatNames,
             ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
     this.chatNames = chatNamer;
@@ -823,14 +786,9 @@ export class Eva {
       projectRoots: options.config.projectRoots,
       timeZone: options.config.timeZone,
       now: options.now,
-      githubToken: () => this.settings.secrets.githubToken,
+      githubToken: () => this.live.secrets.githubToken,
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
-      driveInputs: () => ({
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(options.paths),
-        ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
-      }),
+      driveInputs: () => this.google.inputs(),
       setUpRepository: (projectId, url) => this.projectWork.setUpRepository(projectId, url),
       startChat: async (projectId) => (await this.projectWork.createSession({ projectId, source: "web" })).id,
     });
@@ -839,7 +797,7 @@ export class Eva {
       ...(chatNamer === null ? {} : { chatNaming: chatNamer }),
       engines: options.engines,
       chatDefaults: (mode) => this.chatDefaults(mode),
-      outwardActionLevels: () => this.settings.config.outwardActions,
+      outwardActionLevels: () => this.live.config.outwardActions,
       store: new SessionStore(options.paths.sessions, {
         now: options.now,
         ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -860,16 +818,16 @@ export class Eva {
           now: options.now,
           timeZone: options.config.timeZone ?? "UTC",
           todayTimeZone: options.config.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-          mcpServers: this.assistantMcpServers(),
+          mcpServers: this.google.mcpServers(),
           // From memory: a save on the Settings page reaches the next new chat with no restart. With no
           // time zone set, the chat says the zone it uses: the computer's, as for today's date.
           formatSettings: () =>
             formatSettingsOf(
-              { ...this.settings.config, timeZone: effectiveTimeZone(this.settings.config.timeZone) },
+              { ...this.live.config, timeZone: effectiveTimeZone(this.live.config.timeZone) },
               vaultPath,
             ),
           // From memory, as the format block: a change reaches the next new chat, and a denied call tells the model at once.
-          outwardActionLevels: () => this.settings.config.outwardActions,
+          outwardActionLevels: () => this.live.config.outwardActions,
           projects: () => this.projects.list(),
           // Read at each call: the widgets exist only after the session manager.
           widgetLines: () => this.widgets?.formats.promptLines() ?? [],
@@ -877,9 +835,9 @@ export class Eva {
           ...(options.logger === undefined ? {} : { logger: options.logger }),
         }),
         project: new ProjectPreparer({
-          trustStore: this.trustStore,
+          trustStore,
           cloneOrigins,
-          trustedOwners: () => this.trustedOwners(),
+          trustedOwners: () => this.trust.owners(),
           environment: agentEnvironment,
           readRemote: (folder) => readOriginUrl(folder, options.runner, ownGitEnvironment),
           snapshots: { runner: options.runner, environment: ownGitEnvironment },
@@ -909,7 +867,7 @@ export class Eva {
       newId: () => crypto.randomUUID(),
       redactor,
       gatherMs: options.gatherMs ?? 1_000,
-      answerTimeouts: () => answerTimeoutsOf(this.settings.config),
+      answerTimeouts: () => answerTimeoutsOf(this.live.config),
       turnTimeoutMs,
       turnCapMs,
     });
@@ -959,17 +917,9 @@ export class Eva {
     this.facts = new PersonalFacts({ vaultPath, runner: options.runner, gitEnvironment: ownGitEnvironment });
 
     // The widget feeds of Google read the login and the settings at each call, so a change applies at once.
-    const googleFeed = {
-      inputs: () => ({
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(options.paths),
-        ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
-      }),
-      now: options.now,
-    };
+    const googleFeed = { inputs: () => this.google.inputs(), now: options.now };
     this.lastThingStartCheck = options.now();
-    const timeZone = (): string => effectiveTimeZone(this.settings.config.timeZone);
+    const timeZone = (): string => effectiveTimeZone(this.live.config.timeZone);
     this.personThings =
       vaultPath === null
         ? null
@@ -1067,7 +1017,7 @@ export class Eva {
             updates: {
               state: new WidgetUpdates(options.paths.widgetUpdates),
               // Read at each check, so a new interval applies with no restart.
-              ownMinutes: () => this.settings.config.widgets.checkIntervalMinutes,
+              ownMinutes: () => this.live.config.widgets.checkIntervalMinutes,
               report: (key, problem) => this.alerts.report(key, problem),
               dismiss: (key) => this.alerts.dismiss(key),
               github: options.githubRequest ?? ghApiRequest(options.runner, ownGitEnvironment),
@@ -1075,22 +1025,35 @@ export class Eva {
             },
           });
 
-    this.vaultSetup = new VaultSetup({
-      paths: options.paths,
+    const redact = (text: string): string => redactor.redact(text);
+    this.checks = new ConnectionChecks({
+      vaultPath,
+      facts: this.instanceFacts,
+      engines: options.engines,
       runner: options.runner,
-      savedVaultPath: () => this.savedVaultPath(),
-      // From the files, so a token that the page or `eva setup` saved since the start works at once,
-      // and a new vault's first commit carries that token's account.
-      gitEnvironment: () => {
-        const saved = this.settings.saved();
-        const identity = commitIdentity(options.paths, saved.config);
-        return gitEnvironment({ ...this.instanceFacts, commitIdentity: identity }, saved.secrets);
-      },
-      githubToken: () => this.settings.saved().secrets.githubToken,
+      live: this.live,
+      redact,
+      now: options.now,
+      googleInputs: () => this.google.inputs(),
+      googleRestartNeeded: () => this.google.restartNeeded(),
+      refreshGitHubAccount: (token) => this.github.refreshAccount(token),
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
     });
-
-    const redact = (text: string): string => redactor.redact(text);
+    this.setup = new Setup({
+      startConfig: options.config,
+      startSecrets: options.secrets,
+      live: this.live,
+      facts: this.instanceFacts,
+      runner: options.runner,
+      engineNames: options.engines.map((engine) => engine.name),
+      newEngines: () => this.tools.newEngines(),
+      uvRuns: () => this.tools.uvRuns(),
+      remoteAccess: () => this.phoneAccess.current(),
+      deviceCount: () => this.deviceLogins.count(),
+      checkResults: () => this.checks.results(),
+      redact,
+      ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
+    });
     this.phoneAccess = new PhoneAccess({
       control: options.remoteAccess ?? null,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -1139,7 +1102,7 @@ export class Eva {
     this.voice = new Voice({
       paths: options.paths,
       startVoice: options.config.voice,
-      live: this.settings,
+      live: this.live,
       runner: options.runner,
       gitEnvironment: ownGitEnvironment,
       processEnvironment: options.processEnvironment,
@@ -1153,7 +1116,7 @@ export class Eva {
     });
     this.updates = new Updates({
       channel: options.updateChannel ?? null,
-      live: this.settings,
+      live: this.live,
       requiredVersion: () => this.vaultNeeds(),
       // A waiting engine update runs first: the restart would lose it, as it lives in memory.
       // A restart during a tool install leaves the tool half installed (#565).
@@ -1295,7 +1258,7 @@ export class Eva {
             // A vault upgrade owns the vault until it ends.
             enabled: () => !upgradeIsOpen(vaultPath),
             write: (work) => this.writeEvaWork(vaultPath, work),
-            intervalMinutes: () => this.settings.config.evaWork.intervalMinutes,
+            intervalMinutes: () => this.live.config.evaWork.intervalMinutes,
             calendarPass: () => this.thingCalendarPass(),
             report: (thingId, name, failure) => {
               this.alerts.report(`eva_work:${thingId}`, failure === null ? null : evaWorkProblem(name, failure));
@@ -1340,7 +1303,7 @@ export class Eva {
     this.backgroundTicking = true;
     try {
       // The interval applies at once; sync.enabled waits for a restart, as the sweep and the turn sync do.
-      await this.vault.pullIfDue({ ...this.settings.config.sync, enabled: this.options.config.sync.enabled });
+      await this.vault.pullIfDue({ ...this.live.config.sync, enabled: this.options.config.sync.enabled });
       this.noticeRoleChange();
       this.housekeeping.runIfDue();
       // Apart from the tick: it waits for the sync queue, which a slow push can hold for minutes.
@@ -1486,17 +1449,6 @@ export class Eva {
   /** "hub" when this machine runs Telegram and Eva's work. */
   role(): MachineRole {
     return machineRole(this.options.config.vaultPath, this.machine, this.lastRole);
-  }
-
-  /**
-   * Calls the listener when the person saves, changes or removes the Telegram bot token, so the
-   * bot follows with no restart. Returns an unsubscribe.
-   */
-  onTelegramTokenChange(listener: () => Promise<void>): () => void {
-    this.telegramTokenListeners.add(listener);
-    return () => {
-      this.telegramTokenListeners.delete(listener);
-    };
   }
 
   /** Calls the listener when this machine becomes the hub or stops being it. Returns an unsubscribe. */
@@ -2072,9 +2024,8 @@ export class Eva {
   }
 
   stop(): void {
-    this.claudeLogin.stop();
-    this.options.piLogin?.stop();
-    this.githubLogin.stop();
+    this.engineLogins.stop();
+    this.github.stop();
     if (this.sweepTimer !== null) clearInterval(this.sweepTimer);
     if (this.backgroundTimer !== null) clearInterval(this.backgroundTimer);
     this.sweepTimer = null;
@@ -2090,7 +2041,7 @@ export class Eva {
 
   status(): EvaStatus {
     const sessions = this.sessions.list();
-    const progress = this.setupProgress();
+    const progress = this.setup.progress();
     return {
       version: evaVersion,
       vaultPath: this.options.config.vaultPath,
@@ -2111,23 +2062,17 @@ export class Eva {
       problems: this.alerts.openProblems(),
       problemDetails: this.alerts.problemDetails(),
       setupMissing: missingSteps(progress),
-      chatBlocker: this.chatBlocker(progress),
+      chatBlocker: this.setup.chatBlocker(progress),
       voiceNotes: this.voice.notesOn(),
-      format: this.displayFormat(),
+      format: this.settings.displayFormat(),
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
     };
   }
 
-  /** The person's clock, week start, units and answer language, with the old About me fields while the hub has not moved them. */
-  displayFormat(): StatusFormat {
-    const { clock, weekStart, units, language } = formatSettingsOf(this.settings.config, this.options.config.vaultPath);
-    return { clock, weekStart, units, language };
-  }
-
   /** The model and effort from Settings for a new chat of a mode, read at each call (#1261). */
   chatDefaults(mode: SessionMode): ChatDefaults {
-    const engines = this.settings.config.engines;
+    const engines = this.live.config.engines;
     return mode === "project"
       ? { model: engines.projectDefaultModel, effort: engines.projectDefaultEffort }
       : { model: engines.defaultModel, effort: engines.defaultEffort };
@@ -2409,18 +2354,6 @@ export class Eva {
     if (chatKind(chat) !== "assistant") checkMentions(requireVault(this.options.config.vaultPath), text);
   }
 
-  publicSettings(): PublicSettings {
-    return this.settings.publicSettings();
-  }
-
-  /** Checks and saves a settings change; see `LiveSettings.update`. */
-  updateSettings(patch: Readonly<Record<string, unknown>>): { saved: true; restartNeeded: boolean } {
-    const saved = this.settings.update(patch);
-    // Another location for a place can complete the vault (#1182, #1183).
-    if ("lifePlaces" in patch) this.noticeVaultPlaces();
-    return saved;
-  }
-
   /**
    * The "Do not ask again" answer: sets each category of the request to Allow, then allows the
    * request and every other waiting request that the save now covers. The save comes first, so a
@@ -2434,433 +2367,17 @@ export class Eva {
     if (categories.length === 0) {
       throw new EvaError("approval_invalid", "This approval has no action to allow for good.");
     }
-    this.updateSettings({ outwardActions: Object.fromEntries(categories.map((category) => [category, "allow"])) });
+    this.settings.update({ outwardActions: Object.fromEntries(categories.map((category) => [category, "allow"])) });
     this.sessions.answerApproval(requestId, "allow");
     // Subagents ask in parallel: the other requests of this action would otherwise stay open
     // though the person said not to ask again.
-    const levels = this.settings.config.outwardActions;
+    const levels = this.live.config.outwardActions;
     for (const other of this.sessions.pendingApprovals()) {
       const otherCategories = other.categories ?? [];
       if (otherCategories.length > 0 && otherCategories.every((category) => levels[category] === "allow")) {
         this.sessions.answerApproval(other.requestId, "allow");
       }
     }
-  }
-
-  /** Whose repositories Eva trusts, and the person's saved answers, for Settings. */
-  trust(): TrustOverview {
-    return {
-      githubAccount: loadGitHubAccount(this.options.paths)?.login ?? null,
-      githubLoggedIn: this.settings.secrets.githubToken !== undefined,
-      owners: this.settings.config.trust.trustedRepositoryOwners,
-      answers: this.trustStore.answers(),
-    };
-  }
-
-  /**
-   * What each engine may do, and the person's own rules, for Settings. The engines read the
-   * config folder of their own runs, which holds no token.
-   */
-  permissions(): PermissionsOverview {
-    const context = {
-      vaultFolder: this.options.config.vaultPath,
-      environment: engineToolEnvironment(this.instanceFacts),
-      outwardActionLevels: this.settings.config.outwardActions,
-    };
-    return this.options.engines.flatMap((engine) =>
-      engine.describePermissions === undefined ? [] : [{ engine: engine.name, ...engine.describePermissions(context) }],
-    );
-  }
-
-  /** Removes a saved answer, so the next project chat on that repository asks again. */
-  forgetTrustAnswer(url: string): TrustOverview {
-    this.trustStore.forget(url);
-    return this.trust();
-  }
-
-  /** The owners in the settings, and the account of this Eva's GitHub login: she trusts her own work. */
-  private trustedOwners(): readonly string[] {
-    const login = loadGitHubAccount(this.options.paths)?.login;
-    // From memory, not the file: only a save through Eva changes whom she trusts while she runs.
-    const owners = this.settings.config.trust.trustedRepositoryOwners;
-    return login === undefined ? owners : [...owners, login];
-  }
-
-  async setupState(): Promise<EvaSetupState> {
-    const { secrets: saved, config: savedConfig } = this.settings.saved();
-    // The engines, git and Telegram read the tokens at start, so a token saved since then waits for a restart.
-    // The engines read the Claude Code provider at start too.
-    // The vault folder too: sync, Eva's work and the Assistant read it at start.
-    // An engine program that the page installed starts with the next Eva.
-    const restartNeeded =
-      pageSecretNames.some((name) => saved[name] !== this.options.secrets[name]) ||
-      JSON.stringify(savedConfig.engines.claudeCode.provider) !==
-        JSON.stringify(this.options.config.engines.claudeCode.provider) ||
-      this.savedVaultPath() !== this.options.config.vaultPath ||
-      this.tools.newEngines().length > 0;
-    const google = this.settings.saved().config.google.email !== null;
-    return {
-      ...(await this.settings.setupState()),
-      installedEngines: this.tools.newEngines(),
-      progress: this.setupProgress(),
-      restartNeeded,
-      vaultNeedsPush: await this.vaultSetup.needsPush(),
-      // Only a Google account needs uv, so Eva asks for it only then.
-      uvMissing: google && !(await this.tools.uvRuns()),
-    };
-  }
-
-  /** The person's GitHub repositories, for the vault step; see `VaultSetup`. */
-  vaultRepositories(): Promise<GitHubRepository[]> {
-    return this.vaultSetup.repositories();
-  }
-
-  /** Clones the vault that the person picked on the page; a restart starts to use it. */
-  async cloneVault(repository: string): Promise<VaultSetupResult> {
-    return this.redactSetup(await this.vaultSetup.clone(repository));
-  }
-
-  /** Starts a new vault from the template, and pushes it to a new private repository. */
-  async createVault(answers: NewVaultAnswers): Promise<VaultSetupResult> {
-    return this.redactSetup(await this.vaultSetup.create(answers));
-  }
-
-  /** Pushes a new local vault to a new private repository, or to an empty one. */
-  async pushVault(repository: string): Promise<VaultSetupResult> {
-    return this.redactSetup(await this.vaultSetup.push(repository));
-  }
-
-  /** A result is no error, so it skips the API's redaction; git's text may name a typed address with a token. */
-  private redactSetup(result: VaultSetupResult): VaultSetupResult {
-    const redact = (text: string | null): string | null => (text === null ? null : this.redactor.redact(text));
-    return {
-      folder: result.folder,
-      repository: redact(result.repository),
-      problem: redact(result.problem),
-      // Paths of the vault, with no secret in them (#1183).
-      ...(result.missingPlaces === undefined ? {} : { missingPlaces: result.missingPlaces }),
-    };
-  }
-
-  /**
-   * The vault folder in `config.json` now, with the machine default. It skips the vault's own
-   * settings file: a broken one there must not hide a vault that the page just cloned.
-   */
-  private savedVaultPath(): string | null {
-    const paths = this.options.paths;
-    if (!existsSync(paths.config)) return this.settings.config.vaultPath;
-    try {
-      return withMachineDefaults(loadConfig(paths), { homeRoot: paths.root, exists: existsSync }).vaultPath;
-    } catch {
-      return this.settings.config.vaultPath;
-    }
-  }
-
-  /** Each setup step, from the files as they are now: `eva setup` may have saved a step meanwhile. */
-  setupProgress(): ProgressStep[] {
-    const { config, secrets } = this.settings.saved();
-    return this.progressWith(secrets, config.engines.claudeCode.provider, this.tools.newEngines());
-  }
-
-  /**
-   * The step that stops every chat. The engines read the Claude token at start, so the running
-   * login decides. A token that only the files hold, or a new engine program, needs a restart first.
-   */
-  private chatBlocker(progress: readonly ProgressStep[]): ChatBlocker | null {
-    // The running engines got their provider at start too.
-    const running = chatBlocker(
-      this.progressWith(this.options.secrets, this.options.config.engines.claudeCode.provider, []),
-    );
-    if (running !== "engine") return running;
-    return chatBlocker(progress) === "engine" ? "engine" : "restart";
-  }
-
-  private progressWith(
-    secrets: EvaSecrets,
-    provider: ClaudeProvider | null,
-    newEngines: readonly EngineName[],
-  ): ProgressStep[] {
-    const { config } = this.settings.saved();
-    const secretsSet = {
-      claudeOauthToken: secrets.claudeOauthToken !== undefined,
-      githubToken: secrets.githubToken !== undefined,
-      telegramBotToken: secrets.telegramBotToken !== undefined,
-    };
-    const vaultPath = this.savedVaultPath();
-    // A saved but empty folder holds no vault yet, as after a failed clone: the step offers it again.
-    const vaultReady = vaultPath !== null && holdsFiles(vaultPath);
-    const folders = engineFolders(this.options.paths);
-    const found = new Set([...this.options.engines.map((engine) => engine.name), ...newEngines]);
-    const loggedIn = {
-      "claude-code": claudeCodeLoggedIn(secrets, provider, folders.claude),
-      pi: piLoginState(folders.piAgent) === "ok",
-    };
-    return setupProgress({
-      engines: (["claude-code", "pi"] as const).map((name) => ({
-        name,
-        found: found.has(name),
-        loggedIn: loggedIn[name],
-      })),
-      defaultEngine: config.engines.default,
-      vaultPath: vaultReady ? vaultPath : null,
-      githubToken: secretsSet.githubToken,
-      githubCli: githubCliAccount(folders.gh) !== null,
-      remoteAccess: this.phoneAccess.current(),
-      devices: this.deviceLogins.count(),
-      telegram: {
-        token: secretsSet.telegramBotToken,
-        paired: config.telegram.allowedChatId !== null,
-        dismissed: config.telegram.setupDismissed,
-      },
-      google: config.google.email !== null,
-      checks: Object.fromEntries(this.checkResults),
-    });
-  }
-
-  /**
-   * Saves or removes one secret of the settings page; see `LiveSettings.saveSecret`. A GitHub token
-   * also waits for its account, so a restart right after the save still has the commit identity.
-   * It also logs the agents' gh in or out: one login serves Eva and her agents (#244).
-   * The Telegram bot follows its token at once, so that save needs no restart.
-   */
-  async saveSecret(name: PageSecretName, value: string | null): Promise<{ saved: true; restartNeeded: boolean }> {
-    const before = this.settings.secrets.githubToken;
-    const result = this.settings.saveSecret(name, value);
-    if (name === "telegramBotToken") {
-      // Disconnect also forgets the chat: the person can then pair another chat from the phone.
-      if (value === null) this.settings.update({ telegram: { allowedChatId: null, allowedUserId: null } });
-      for (const listener of [...this.telegramTokenListeners]) await listener();
-      return { saved: true, restartNeeded: false };
-    }
-    if (name !== "githubToken") return result;
-    const token = this.settings.secrets.githubToken;
-    if (token === undefined) saveGitHubAccount(this.options.paths, null);
-    else if (!(await this.refreshGitHubAccount(token, token !== before)))
-      this.options.logger?.log("warn", "Eva could not read the GitHub account, so commits keep git's own name.");
-    await this.updateGitHubCli(token);
-    return result;
-  }
-
-  /**
-   * Logs the agents' gh in with the saved token, or out when none is saved. One change runs at a
-   * time, and only the token that is still saved reaches gh: a quick second save wins. The vault
-   * works with the token alone, so a gh problem never fails the save. The GitHub step shows it.
-   */
-  private updateGitHubCli(token: string | undefined): Promise<void> {
-    const run = async (): Promise<void> => {
-      if (this.settings.secrets.githubToken !== token) return;
-      const gh = {
-        ghFolder: engineFolders(this.options.paths).gh,
-        runner: this.options.runner,
-        environment: this.options.processEnvironment,
-      };
-      const problem =
-        token === undefined
-          ? logOutGitHubCli(gh.ghFolder)
-          : ((await this.ghReadyForLogin()) ?? (await logInGitHubCli({ ...gh, token })));
-      if (problem !== null)
-        this.options.logger?.log(
-          "warn",
-          `Eva could not log ${token === undefined ? "out" : "in"} the agents' gh. ${this.redactor.redact(problem)}`,
-        );
-    };
-    // A change that failed must not stop the ones after it.
-    const next = this.githubCliChanges.then(run, run);
-    this.githubCliChanges = next.catch(() => undefined);
-    return next;
-  }
-
-  /**
-   * A machine with no gh, or one too old for the login, gets the latest one first. So the person
-   * fixes a missing gh from the phone with one press of Log in. Returns why it failed, or null.
-   */
-  private async ghReadyForLogin(): Promise<string | null> {
-    const inputs = this.tools.installInputs();
-    const found = await findGh(inputs);
-    if (found !== null && !ghTooOld(found.version)) return null;
-    try {
-      await installGh(inputs);
-      return null;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  }
-
-  /** The account gives the commit name and email from the next start on. */
-  private refreshGitHubAccount(token: string, replacesToken = false): Promise<boolean> {
-    return refreshGitHubAccount(this.options.paths, token, {
-      ...(this.options.githubApiBaseUrl === undefined ? {} : { baseUrl: this.options.githubApiBaseUrl }),
-      replacesToken,
-      isCurrent: () => this.settings.secrets.githubToken === token,
-    });
-  }
-
-  async runCheck(name: CheckName): Promise<CheckResult> {
-    const secrets = this.settings.secrets;
-    const result = await runCheck(name, {
-      vaultPath: this.options.config.vaultPath,
-      runner: this.options.runner,
-      environment: gitEnvironment(this.instanceFacts, secrets),
-      engines: this.options.engines,
-      // A real turn needs the engine's login, as a chat has it; never the GitHub token (lesson 96).
-      engineEnvironment: engineEnvironment(
-        this.instanceFacts,
-        secrets,
-        this.settings.config.engines.claudeCode.provider,
-      ),
-      model: this.settings.config.engines.defaultModel,
-      redact: (text) => this.redactor.redact(text),
-      telegramToken: secrets.telegramBotToken ?? null,
-      githubToken: secrets.githubToken ?? null,
-      ...(this.options.githubApiBaseUrl === undefined ? {} : { githubBaseUrl: this.options.githubApiBaseUrl }),
-      google: {
-        config: this.settings.config.google,
-        client: this.googleClient(),
-        credentialsFolder: googleCredentialsFolder(this.options.paths),
-        readServices: true,
-        ...(this.options.googleBaseUrl === undefined ? {} : { baseUrl: this.options.googleBaseUrl }),
-      },
-    });
-    // A token from before Eva kept the account has no record, and Eva never reads it at start. The read
-    // checks the token itself: the Test can fail on the agents' gh alone (#244).
-    const token = secrets.githubToken;
-    if (name === "github" && token !== undefined && loadGitHubAccount(this.options.paths) === null)
-      await this.refreshGitHubAccount(token);
-    // The Test reads the saved settings, but chats keep the Google settings of the start.
-    const shown =
-      name === "google" && result.ok && this.googleRestartNeeded()
-        ? { ok: true, detail: `${result.detail} Press Restart Eva so that chats use these Google settings.` }
-        : result;
-    this.checkResults.set(name, { ...shown, at: this.options.now().toISOString() });
-    return shown;
-  }
-
-  /** The address of Google's consent page, for the scopes of the saved Google settings. */
-  startGoogleLogin(): { url: string } {
-    const client = this.googleClient();
-    if (client === null)
-      throw new EvaError(
-        "google_failed",
-        `Save the OAuth client id and secret first (step ${String(googleStep.client)}).`,
-      );
-    // Google refuses a wrong client id on its own page, where Eva never sees why (#323).
-    const idProblem = googleClientIdProblem(client.clientId);
-    if (idProblem !== null) throw new EvaError("google_failed", idProblem);
-    return this.googleLogin.start(client.clientId, googleScopes(this.settings.config.google));
-  }
-
-  /**
-   * Finishes the Google login with the address that the person pasted. The login decides the
-   * account, so `google.email` follows it: `workspace-mcp` reads only the login of that email.
-   */
-  async finishGoogleLogin(pasted: string): Promise<{ email: string; restartNeeded: boolean }> {
-    const client = this.googleClient();
-    if (client === null)
-      throw new EvaError(
-        "google_failed",
-        `Save the OAuth client id and secret first (step ${String(googleStep.client)}).`,
-      );
-    const { email } = await this.googleLogin.finish(pasted, client);
-    if (this.settings.config.google.email !== email) this.settings.update({ google: { email } });
-    return { email, restartNeeded: this.googleRestartNeeded() };
-  }
-
-  /**
-   * Deletes the saved Google login and clears the account. The OAuth client stays, so a new
-   * login needs no new setup. Chats got the account at start, so they keep it until a restart.
-   */
-  async logOutOfGoogle(): Promise<{ restartNeeded: boolean }> {
-    const email = this.settings.config.google.email;
-    if (email !== null) {
-      await this.googleLogin.forget(email);
-      this.settings.update({ google: { email: null } });
-    }
-    return { restartNeeded: this.googleRestartNeeded() };
-  }
-
-  /** The address of Claude's login page, from `claude setup-token`. */
-  startClaudeLogin(): Promise<{ url: string }> {
-    return this.claudeLogin.start();
-  }
-
-  /**
-   * Types the code from Claude's page and saves the token, the same as a pasted token. The
-   * engines read the token at start, so it needs a restart.
-   */
-  async finishClaudeLogin(code: string): Promise<{ restartNeeded: true }> {
-    const { token } = await this.claudeLogin.finish(code);
-    return { restartNeeded: this.settings.saveSecret("claudeOauthToken", token).restartNeeded };
-  }
-
-  /** pi's providers that the page can log in to, with their login state (#811). */
-  piProviders(): Promise<PiProvider[]> {
-    return this.piLogins().providers(this.piLoginPlace());
-  }
-
-  /** Starts pi's login of one provider. pi reads its logins at each turn, so a login needs no restart. */
-  async startPiLogin(provider: string, method: PiLoginMethod): Promise<PiLoginState> {
-    return this.afterPiLogin(await this.piLogins().start(this.piLoginPlace(), provider, method));
-  }
-
-  /** Passes the person's answer to the question of pi's login. */
-  async answerPiLogin(text: string): Promise<PiLoginState> {
-    return this.afterPiLogin(await this.piLogins().answer(text));
-  }
-
-  /** The state of pi's login, which the page reads while the provider confirms a device code. */
-  piLoginState(): PiLoginState {
-    return this.afterPiLogin(this.options.piLogin?.state() ?? idlePiLogin);
-  }
-
-  stopPiLogin(): void {
-    this.options.piLogin?.stop();
-  }
-
-  /** The models of pi's logins, for the tier fields of the pi card. */
-  piModels(): Promise<PiModel[]> {
-    return this.piLogins().models(this.piLoginPlace());
-  }
-
-  async logOutOfPi(provider: string): Promise<void> {
-    await this.piLogins().logout(this.piLoginPlace(), provider);
-  }
-
-  private piLogins(): PiLogins {
-    const logins = this.options.piLogin ?? null;
-    if (logins === null) throw new EvaError("pi_login_failed", "This Eva cannot run the pi login.");
-    return logins;
-  }
-
-  private piLoginPlace(): { cwd: string; environment: Record<string, string> } {
-    return { cwd: this.options.paths.root, environment: engineToolEnvironment(this.instanceFacts) };
-  }
-
-  /**
-   * A login that worked ends the alert of an expired pi login at once, before the next chat. pi's
-   * own lines leave the core redacted: a provider's error can repeat the key that it refused.
-   */
-  private afterPiLogin(state: PiLoginState): PiLoginState {
-    if (state.status === "done") this.alerts.report("engine_login:pi", null);
-    const redact = (text: string | null): string | null => (text === null ? null : this.redactor.redact(text));
-    return { ...state, error: redact(state.error), progress: redact(state.progress) };
-  }
-
-  /** Starts the GitHub browser login, or gives the code of the login that waits. */
-  startGitHubLogin(): Promise<{ code: string; url: string }> {
-    return this.githubLogin.start();
-  }
-
-  /** Waits until the person confirms the code and the token is saved. Git reads it at start. */
-  async finishGitHubLogin(): Promise<{ restartNeeded: true }> {
-    await this.githubLogin.finish();
-    return { restartNeeded: true };
-  }
-
-  private googleClient(): { clientId: string; clientSecret: string } | null {
-    const { googleOauthClientId, googleOauthClientSecret } = this.settings.secrets;
-    return googleOauthClientId === undefined || googleOauthClientSecret === undefined
-      ? null
-      : { clientId: googleOauthClientId, clientSecret: googleOauthClientSecret };
   }
 
   /**
@@ -3086,49 +2603,6 @@ export class Eva {
       .list()
       .some((session) => chatKind(session) !== "project" && session.id !== except && this.sessions.isBusy(session.id));
   }
-
-  /**
-   * True when the saved Google settings differ from the ones that chats got at start.
-   * `workspace-mcp` reads the login file at each call, but its flags and account come from the start.
-   */
-  private googleRestartNeeded(): boolean {
-    const started = this.googleServer(this.options.config.google, this.options.secrets);
-    const saved = this.googleServer(this.settings.config.google, this.settings.secrets);
-    return JSON.stringify(started) !== JSON.stringify(saved);
-  }
-
-  private assistantMcpServers(): Record<string, McpServerSpec> {
-    const google = this.googleServer(this.options.config.google, this.options.secrets);
-    return google === null ? {} : { google };
-  }
-
-  private googleServer(config: EvaConfig["google"], secrets: EvaSecrets): McpServerSpec | null {
-    return googleMcpServer({
-      config,
-      secrets,
-      credentialsFolder: googleCredentialsFolder(this.options.paths),
-      // Use the start value, so that a change of the vault path waits for a restart, as the chats do.
-      vaultPath: this.options.config.vaultPath,
-      // The agent's engine starts this server, so it gets no GitHub token (lesson 96).
-      environment: buildChildEnvironment(this.options.processEnvironment, baseEnvironmentAllowlist),
-    });
-  }
-}
-
-/** A file in place of the folder, or a folder that Eva cannot read, holds no vault. */
-function holdsFiles(folder: string): boolean {
-  try {
-    return readdirSync(folder).length > 0;
-  } catch {
-    return false;
-  }
-}
-
-/** The device flow of `eva setup`, with Eva's OAuth App, or null while she has none. */
-function defaultGitHubLogin(now: () => Date): DeviceLogin | null {
-  const clientId = githubClientId;
-  if (clientId === null) return null;
-  return (show, sleep) => githubDeviceLogin({ clientId, show, sleep, clock: { now } });
 }
 
 /** The time that a permission and a question wait for the person, from the minutes of the settings. */

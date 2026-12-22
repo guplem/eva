@@ -68,8 +68,11 @@ async function waitFor(until: () => boolean): Promise<void> {
 test("a saved token starts the bot at once, and the card shows the pairing code with no restart", async () => {
   startHub();
   await Bun.sleep(0);
-  expect(await eva.saveSecret("telegramBotToken", telegram.token)).toEqual({ saved: true, restartNeeded: false });
-  const code = (await eva.setupState()).telegram.pairingCode;
+  expect(await eva.settings.saveSecret("telegramBotToken", telegram.token)).toEqual({
+    saved: true,
+    restartNeeded: false,
+  });
+  const code = (await eva.setup.state()).telegram.pairingCode;
   expect(code).toMatch(/^EVA-[0-9A-F]{8}$/);
   telegram.sendText(4242, code ?? "");
   await waitFor(() => logs.includes("Telegram paired."));
@@ -82,30 +85,30 @@ test("a removed token stops the bot and forgets the chat, so a new token gives a
     telegram: { allowedChatId: 4242, allowedUserId: 4242, setupDismissed: false, classicMessages: false },
   });
   startHub();
-  await eva.saveSecret("telegramBotToken", telegram.token);
+  await eva.settings.saveSecret("telegramBotToken", telegram.token);
   await waitFor(() => telegram.callsTo("getUpdates").length > 0);
-  expect((await eva.setupState()).telegram).toEqual({ paired: true, pairingCode: null });
-  expect(await eva.saveSecret("telegramBotToken", null)).toEqual({ saved: true, restartNeeded: false });
+  expect((await eva.setup.state()).telegram).toEqual({ paired: true, pairingCode: null });
+  expect(await eva.settings.saveSecret("telegramBotToken", null)).toEqual({ saved: true, restartNeeded: false });
   expect(loadSettings(paths).config.telegram).toMatchObject({ allowedChatId: null, allowedUserId: null });
   const polls = telegram.callsTo("getUpdates").length;
   await Bun.sleep(50);
   expect(telegram.callsTo("getUpdates")).toHaveLength(polls);
-  await eva.saveSecret("telegramBotToken", telegram.token);
-  expect((await eva.setupState()).telegram.pairingCode).toBe(readFileSync(paths.telegramPairingCode, "utf-8"));
+  await eva.settings.saveSecret("telegramBotToken", telegram.token);
+  expect((await eva.setup.state()).telegram.pairingCode).toBe(readFileSync(paths.telegramPairingCode, "utf-8"));
 });
 
 test("a changed token restarts the bot, which makes a new pairing code", async () => {
   startHub();
-  await eva.saveSecret("telegramBotToken", telegram.token);
+  await eva.settings.saveSecret("telegramBotToken", telegram.token);
   const first = readFileSync(paths.telegramPairingCode, "utf-8");
-  await eva.saveSecret("telegramBotToken", `${telegram.token}-new`);
+  await eva.settings.saveSecret("telegramBotToken", `${telegram.token}-new`);
   expect(readFileSync(paths.telegramPairingCode, "utf-8")).not.toBe(first);
   expect(existsSync(paths.telegramPairingCode)).toBe(true);
 });
 
 test("another secret still asks for a restart", async () => {
   startHub();
-  expect(await eva.saveSecret("claudeProviderKey", "sk-test-provider-key")).toEqual({
+  expect(await eva.settings.saveSecret("claudeProviderKey", "sk-test-provider-key")).toEqual({
     saved: true,
     restartNeeded: true,
   });

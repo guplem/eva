@@ -64,7 +64,7 @@ test("a start that throws is logged and reported, and the next good start clears
   });
   expect(logs.some((log) => log.level === "error" && log.message.includes("Telegram bot"))).toBe(true);
   fail = false;
-  await eva.saveSecret("telegramBotToken", "123456:another-token");
+  await eva.settings.saveSecret("telegramBotToken", "123456:another-token");
   await waitFor(() => startProblem() === undefined);
   expect(startProblem()).toBeUndefined();
 });

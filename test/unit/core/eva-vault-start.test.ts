@@ -630,7 +630,7 @@ describe("vault places (#1183)", () => {
     const instance = start(new FakeEngine());
     instance.reportStartMigrations(startMigrations);
     expect(placesWarnings(instance)).toHaveLength(1);
-    instance.updateSettings({ lifePlaces: { cases: "Admin/Cases" } });
+    instance.settings.update({ lifePlaces: { cases: "Admin/Cases" } });
     expect(placesWarnings(instance)).toEqual([]);
   });
 

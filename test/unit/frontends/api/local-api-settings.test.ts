@@ -165,7 +165,7 @@ describe("web routes", () => {
     const settings = await json<{ secretsSet: Record<string, boolean> }>(await call("/api/settings"));
     expect(settings.secretsSet["githubToken"]).toBe(true);
     expect((await call("/api/secrets/githubToken", { method: "DELETE" })).status).toBe(200);
-    expect(eva.publicSettings().secretsSet.githubToken).toBe(false);
+    expect(eva.settings.public().secretsSet.githubToken).toBe(false);
     expect((await call("/api/secrets/localApiToken", { method: "PUT", body: { value: "x" } })).status).toBe(404);
     expect((await call("/api/secrets/githubToken", { method: "PUT", body: {} })).status).toBe(400);
     expect((await call("/api/secrets/githubToken", { method: "PUT", body: { value: " " } })).status).toBe(400);

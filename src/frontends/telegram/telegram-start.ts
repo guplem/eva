@@ -53,7 +53,7 @@ export function startTelegram(options: TelegramStartOptions): TelegramBot | null
     // Eva checks the model at each note, so a model chosen in Settings works with no restart.
     transcribe: options.eva.voice.transcribe,
     // Read at each answer, so a change in Settings needs no restart.
-    classicMessages: () => options.eva.publicSettings().config.telegram.classicMessages,
+    classicMessages: () => options.eva.settings.public().config.telegram.classicMessages,
   });
   // The loop catches its own errors, so a rejection here is a bug: the phone is cut off, and only the page can say so.
   bot.run().catch((error: unknown) => {
@@ -104,7 +104,7 @@ export class HubTelegram {
     this.unsubscribeRole = eva.onRoleChange((role) => {
       void this.queue(() => this.follow(role));
     });
-    this.unsubscribeToken = eva.onTelegramTokenChange(() =>
+    this.unsubscribeToken = eva.settings.onTelegramTokenChange(() =>
       this.queue(async () => {
         await this.halt();
         await this.follow(this.eva.role());

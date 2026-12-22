@@ -16,21 +16,22 @@ const assistantRulesSchema = z.object({ version: z.string().min(1).max(100), tex
 const restoreRulesSchema = z.object({ version: z.string().min(1).max(100), backup: z.boolean() });
 
 async function route({ request, url, method, parts, eva }: RouteContext): Promise<Response | null> {
-  if (method === "GET" && url.pathname === "/api/settings") return json(eva.publicSettings());
-  if (method === "GET" && url.pathname === "/api/settings/setup") return json(await eva.setupState());
+  if (method === "GET" && url.pathname === "/api/settings") return json(eva.settings.public());
+  if (method === "GET" && url.pathname === "/api/settings/setup") return json(await eva.setup.state());
   if (method === "PUT" && url.pathname === "/api/settings") {
-    return json(eva.updateSettings(settingsPatchSchema.parse(await request.json())));
+    return json(eva.settings.update(settingsPatchSchema.parse(await request.json())));
   }
-  if (method === "GET" && url.pathname === "/api/trust") return json(eva.trust());
-  if (method === "GET" && url.pathname === "/api/permissions") return json(eva.permissions());
+  if (method === "GET" && url.pathname === "/api/trust") return json(eva.trust.overview());
+  if (method === "GET" && url.pathname === "/api/permissions") return json(eva.settings.permissions());
   if (method === "DELETE" && url.pathname === "/api/trust/answers") {
-    return json(eva.forgetTrustAnswer(trustAnswerSchema.parse(await request.json()).url));
+    return json(eva.trust.forget(trustAnswerSchema.parse(await request.json()).url));
   }
   if (parts[0] === "api" && parts[1] === "secrets" && parts.length === 3) {
     const name = pageSecretNames.find((candidate) => candidate === parts[2]);
     if (name === undefined) return json({ error: "The page cannot change this secret." }, 404);
-    if (method === "PUT") return json(await eva.saveSecret(name, secretSchema.parse(await request.json()).value));
-    if (method === "DELETE") return json(await eva.saveSecret(name, null));
+    if (method === "PUT")
+      return json(await eva.settings.saveSecret(name, secretSchema.parse(await request.json()).value));
+    if (method === "DELETE") return json(await eva.settings.saveSecret(name, null));
   }
   if (url.pathname === "/api/chat-names") return chatNamesRoute(request, method, eva);
   if (parts[0] === "api" && parts[1] === "assistant-rules" && parts.length <= 3) {

@@ -245,6 +245,7 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | The hub and the satellites                                  | `src/core/instance/hub.ts`                                        |
 | The settings                                                | `src/core/settings/home.ts`                                       |
 | The local API and its guards                                | `src/frontends/api/local-api.ts`                                  |
+| The routes of the local API, one file for each module       | `src/frontends/api/routes/`                                       |
 | The updates                                                 | `src/core/updates/`                                               |
 | The widgets                                                 | `src/core/widgets/`, [docs/widgets.md](../widgets.md)             |
 | The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`        |

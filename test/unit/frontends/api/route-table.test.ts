@@ -1,0 +1,421 @@
+/**
+ * Every route behind the login: which core call it reaches, its status code, and whether it turns
+ * off the idle limit. Each module has its own route file, so this table also proves that no module
+ * takes a route of another one. The other files of this folder test what the routes answer.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import type { Eva } from "../../../../src/core/eva.ts";
+import { startLocalApi, type LocalApi } from "../../../../src/frontends/api/local-api.ts";
+
+type Fetch = (request: Request, server: { timeout: (request: Request, seconds: number) => void }) => Promise<Response>;
+
+const token = "route-table-token";
+const file = { name: "a.txt", bytes: new Uint8Array([1]), zip: false };
+/** The answers that a route reads. Every other call answers an empty object. */
+const answers: Readonly<Record<string, unknown>> = {
+  "deviceLogins.attachApprover": () => undefined,
+  "deviceLogins.onForget": () => undefined,
+  "sessions.list": [],
+  "sessions.get": { id: "s1", mode: "assistant", turns: [] },
+  "sessions.knowsClientId": false,
+  explainStep: { ok: true, text: "" },
+  explainApproval: { ok: true, text: "" },
+  "composerMenu.runTextAction": { ok: true, text: "" },
+  "deviceLogins.list": [],
+  "deviceLogins.waitingFor": [],
+  lifeEntities: [],
+  viewFile: file,
+  downloadFile: file,
+  fileThumbnail: file,
+  speakText: new Uint8Array([1]),
+  "encryption.readFile": { kind: "text", text: "", version: "v" },
+  chatDefaults: { model: "opus", effort: "high" },
+};
+const parts = [
+  "sessions",
+  "deviceLogins",
+  "encryption",
+  "composerMenu",
+  "assistantRules",
+  "chatNames",
+  "unsentTexts",
+  "voiceModels",
+  "speechVoices",
+  "widgets",
+  "pages",
+];
+let calls: string[] = [];
+let longRequests = 0;
+
+function recorder(prefix: string): unknown {
+  return new Proxy(
+    {},
+    {
+      get: (_target, name) => {
+        const path = `${prefix}${String(name)}`;
+        if (prefix === "" && parts.includes(path)) return recorder(`${path}.`);
+        return () => {
+          calls.push(path);
+          return answers[path] ?? {};
+        };
+      },
+    },
+  );
+}
+
+let handle: Fetch;
+let api: LocalApi;
+
+beforeAll(() => {
+  const serve = spyOn(Bun, "serve").mockImplementation(((options: { fetch: Fetch }) => {
+    handle = options.fetch;
+    return { port: 1, stop: () => Promise.resolve() };
+  }) as unknown as typeof Bun.serve);
+  try {
+    const eva = recorder("") as Eva;
+    api = startLocalApi({ eva, port: 0, token, extraHosts: [], allowedTailscaleIdentities: [] });
+  } finally {
+    serve.mockRestore();
+  }
+});
+afterAll(() => api.stop());
+beforeEach(() => {
+  calls = [];
+  longRequests = 0;
+});
+
+async function ask(method: string, path: string, body?: unknown): Promise<Response> {
+  const request = new Request(`http://127.0.0.1${path}`, {
+    method,
+    headers: { host: "127.0.0.1", authorization: `Bearer ${token}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return handle(request, {
+    timeout: (_request, seconds) => {
+      expect(seconds).toBe(0);
+      longRequests++;
+    },
+  });
+}
+
+const project = { name: "a", description: "", status: "active", tags: [], drive: false };
+const theme = { scheme: "dark" };
+const change = { reference: "a", form: {} };
+
+/** Method, path, body, status, core calls in order. `long`: the route turns off the idle limit. */
+type Row = readonly [method: string, path: string, body: unknown, status: number, calls: string, long?: "long"];
+const none = undefined;
+const rows: readonly Row[] = [
+  // instance
+  ["GET", "/api/status", none, 200, "status"],
+  ["POST", "/api/hub", none, 200, "becomeHub"],
+  ["GET", "/api/computers", none, 200, "computers"],
+  ["GET", "/api/logs", none, 200, "recentLogs"],
+  ["POST", "/api/restart", none, 202, "restart"],
+  ["POST", "/api/checks/vault", none, 200, "runCheck", "long"],
+  ["POST", "/api/checks/other", none, 404, "", "long"],
+  // updates
+  ["GET", "/api/versions", none, 200, "versions"],
+  ["GET", "/api/versions/latest", none, 200, "latestToolVersions"],
+  ["GET", "/api/update", none, 200, "updateStatus", "long"],
+  ["POST", "/api/update", none, 200, "updateNow", "long"],
+  ["POST", "/api/update/check", none, 200, "checkForUpdate"],
+  ["POST", "/api/update/check", { ifStale: true }, 200, "checkForUpdateIfStale"],
+  ["GET", "/api/update/changelog", none, 200, "changelog"],
+  ["GET", "/api/update/engine", none, 200, "engineUpdateStatus"],
+  ["POST", "/api/update/engine", none, 200, "updateEngine"],
+  // sessions
+  ["GET", "/api/sessions", none, 200, "sessions.list"],
+  ["POST", "/api/sessions", { mode: "assistant" }, 201, "createAssistantSession", "long"],
+  ["POST", "/api/sessions", { mode: "project", projectId: "p" }, 201, "createProjectSession", "long"],
+  ["GET", "/api/sessions/s1", none, 200, "sessions.get sessions.isTurnRunning"],
+  ["DELETE", "/api/sessions/s1", none, 200, "sessions.delete"],
+  ["GET", "/api/sessions/s1/steps/t1", none, 200, "sessions.stepDetail"],
+  ["GET", "/api/sessions/s1/context", none, 200, "sessions.context"],
+  ["GET", "/api/sessions/s1/retry-undo?turnIndex=0", none, 200, "retryUndoPreview"],
+  ["DELETE", "/api/sessions/s1/messages/m1", none, 200, "sessions.get sessions.withdraw"],
+  ["POST", "/api/sessions/s1/messages", { text: "a" }, 202, "checkMessage sessions.send"],
+  ["POST", "/api/sessions/s1/fork", { atMessageId: "m" }, 201, "forkChat", "long"],
+  ["POST", "/api/sessions/s1/explain-step", { kind: "tool", input: "" }, 200, "explainStep", "long"],
+  ["POST", "/api/sessions/s1/summary-chat", none, 201, "continueFromSummary", "long"],
+  ["POST", "/api/sessions/s1/stop", none, 200, "sessions.get sessions.stop"],
+  ["POST", "/api/sessions/s1/retry", { turnIndex: 0 }, 200, "retryTurn", "long"],
+  ["POST", "/api/sessions/s1/retry", { turnIndex: 0, files: "keep" }, 200, "retryChat", "long"],
+  ["POST", "/api/sessions/s1/rename", { title: "a" }, 200, "sessions.rename"],
+  ["POST", "/api/sessions/s1/auto-rename", { target: "chat" }, 200, "renameAutomatically", "long"],
+  ["POST", "/api/sessions/s1/fork-name", { name: "a" }, 200, "sessions.nameFork"],
+  ["POST", "/api/sessions/s1/delete-branch", none, 200, "sessions.deleteBranch"],
+  ["POST", "/api/sessions/s1/pin", { path: null }, 200, "pinPage"],
+  ["POST", "/api/sessions/s1/seen", { turnCount: 0 }, 200, "sessions.markSeen"],
+  ["POST", "/api/sessions/s1/unread", none, 200, "sessions.markUnread"],
+  ["POST", "/api/sessions/s1/archive", { archived: true }, 200, "sessions.setArchived"],
+  ["POST", "/api/sessions/s1/model", { model: "opus" }, 200, "sessions.setModel"],
+  ["POST", "/api/sessions/s1/effort", { effort: "default" }, 200, "sessions.get chatDefaults sessions.setEffort"],
+  ["POST", "/api/sessions/s1/engine", { engine: "pi" }, 200, "sessions.setEngine"],
+  ["GET", "/api/approvals", none, 200, "sessions.pendingApprovals"],
+  ["POST", "/api/approvals/a1", { answer: "allow" }, 204, "sessions.answerApproval"],
+  ["POST", "/api/approvals/a1", { answer: "always" }, 204, "allowApprovalAlways"],
+  ["POST", "/api/approvals/a1/explain", none, 200, "explainApproval", "long"],
+  ["GET", "/api/tasks", none, 200, "sessions.backgroundTasks"],
+  ["GET", "/api/turns", none, 200, "sessions.runningTurns"],
+  ["GET", "/api/unsent-texts", none, 200, "unsentTexts.list"],
+  [
+    "PUT",
+    "/api/unsent-texts/new-chat",
+    { text: "", keepEmpty: false, writer: "w", base: null },
+    200,
+    "unsentTexts.set",
+  ],
+  // projects
+  ["GET", "/api/projects", none, 200, "projects"],
+  ["POST", "/api/projects", project, 201, "createProject", "long"],
+  ["POST", "/api/projects/p/work", { request: "a" }, 202, "startProjectWork", "long"],
+  ["GET", "/api/projects/p/setup", none, 200, "repositorySetup"],
+  ["PUT", "/api/projects/p/setup/type", { repository: "a", type: "standard" }, 200, "setRepositoryType"],
+  ["POST", "/api/projects/p/setup/fix", { repository: "a", items: null }, 200, "fixRepository", "long"],
+  ["GET", "/api/projects/p/file", none, 200, "projectFile"],
+  ["PUT", "/api/projects/p/file", { version: "v", text: "" }, 200, "saveProjectFile"],
+  [
+    "PUT",
+    "/api/projects/p/details",
+    { version: "v", title: "", status: null, tags: [], repos: [] },
+    200,
+    "saveProjectDetails",
+  ],
+  ["GET", "/api/projects/p/clones", none, 200, "clones"],
+  ["POST", "/api/projects/p/clones", none, 201, "newClone", "long"],
+  ["DELETE", "/api/projects/p/clones/clone-0", none, 200, "deleteClone"],
+  ["POST", "/api/projects/p/clones/fetch", none, 200, "fetchClones", "long"],
+  ["POST", "/api/projects/p/clones/pull", none, 200, "pullClones", "long"],
+  ["POST", "/api/projects/p/clones/clone-0/repos/r/pull", none, 200, "pullClone", "long"],
+  ["POST", "/api/projects/p/clones/clone-0/repos/r/push", {}, 200, "pushClone", "long"],
+  // voice
+  ["POST", "/api/transcribe", none, 200, "transcribeVoiceNote"],
+  ["GET", "/api/transcribe/progress?note=n", none, 200, "voiceNoteWait"],
+  ["POST", "/api/voice-notes/install", none, 200, "installVoiceNotes", "long"],
+  ["GET", "/api/voice-models", none, 200, "voiceModels.list"],
+  ["POST", "/api/voice-models/small", none, 200, "voiceModels.choose"],
+  ["DELETE", "/api/voice-models/small", none, 200, "voiceModels.remove"],
+  ["POST", "/api/speech", { text: "a" }, 200, "speakText", "long"],
+  ["POST", "/api/speech/install", none, 200, "installReadAloud", "long"],
+  ["GET", "/api/speech-voices", none, 200, "speechVoices.list"],
+  ["POST", "/api/speech-voices/v", none, 200, "speechVoices.choose"],
+  ["DELETE", "/api/speech-voices/v", none, 200, "speechVoices.remove"],
+  // files
+  ["POST", "/api/files/received?name=a.txt", none, 201, "receiveFile"],
+  ["GET", "/api/files", none, 200, "browseFiles"],
+  ["PUT", "/api/files", { path: "a", version: "v", text: "" }, 200, "saveFile"],
+  ["GET", "/api/files/search", none, 200, "searchFiles"],
+  ["GET", "/api/files/backlinks", none, 200, "fileBacklinks"],
+  ["POST", "/api/files/existing", { paths: [] }, 200, "existingFiles"],
+  ["GET", "/vault/a.txt", none, 200, "viewFile"],
+  ["GET", "/api/files/download", none, 200, "downloadFile"],
+  ["GET", "/api/files/thumbnail", none, 200, "fileThumbnail"],
+  ["GET", "/api/files/favorites", none, 200, "favoriteFiles"],
+  ["PUT", "/api/files/favorites", { path: "a", favorite: true }, 200, "setFavoriteFile"],
+  ["POST", "/api/files/rename", { path: "a", name: "b" }, 200, "renameFile"],
+  ["POST", "/api/files/new", { folder: "", name: "b", kind: "file" }, 201, "createFile"],
+  ["POST", "/api/files/delete", { path: "a" }, 200, "deleteFile"],
+  ["POST", "/api/files/duplicate", { path: "a" }, 201, "duplicateFile"],
+  // life
+  ["GET", "/api/life/objects", none, 200, "lifeEntities"],
+  ["GET", "/api/life/objects/a", none, 200, "lifeEntity"],
+  ["GET", "/api/life/other", none, 404, ""],
+  // settings
+  ["GET", "/api/settings", none, 200, "publicSettings"],
+  ["PUT", "/api/settings", {}, 200, "updateSettings"],
+  ["GET", "/api/settings/setup", none, 200, "setupState"],
+  ["GET", "/api/trust", none, 200, "trust"],
+  ["GET", "/api/permissions", none, 200, "permissions"],
+  ["DELETE", "/api/trust/answers", { url: "a" }, 200, "forgetTrustAnswer"],
+  ["PUT", "/api/secrets/githubToken", { value: "" }, 200, "saveSecret"],
+  ["DELETE", "/api/secrets/githubToken", none, 200, "saveSecret"],
+  ["PUT", "/api/secrets/localApiToken", { value: "" }, 404, ""],
+  ["GET", "/api/chat-names", none, 200, "chatNames.rules chatNames.enabled"],
+  ["PUT", "/api/chat-names", { rules: "" }, 200, "chatNames.saveRules chatNames.rules chatNames.enabled"],
+  ["GET", "/api/assistant-rules", none, 200, "assistantRules.read"],
+  ["PUT", "/api/assistant-rules", { version: "v", text: "" }, 200, "assistantRules.save"],
+  ["POST", "/api/assistant-rules/restore", { version: "v", backup: true }, 200, "assistantRules.restoreDefault"],
+  // composer menu
+  ["GET", "/api/composer-menu", none, 200, "composerMenu.list"],
+  [
+    "PUT",
+    "/api/composer-menu/text-actions",
+    { name: "a", model: "opus", prompt: "" },
+    200,
+    "composerMenu.saveTextAction composerMenu.list",
+  ],
+  ["DELETE", "/api/composer-menu/text-actions", { name: "a" }, 200, "composerMenu.removeTextAction composerMenu.list"],
+  [
+    "POST",
+    "/api/composer-menu/text-actions/run",
+    { name: "a", engine: "pi", text: "" },
+    200,
+    "composerMenu.runTextAction",
+  ],
+  [
+    "PUT",
+    "/api/composer-menu/saved-prompts",
+    { name: "a", text: "" },
+    200,
+    "composerMenu.savePrompt composerMenu.list",
+  ],
+  ["DELETE", "/api/composer-menu/saved-prompts", { name: "a" }, 200, "composerMenu.removePrompt composerMenu.list"],
+  // logins
+  ["POST", "/api/google/login", none, 200, "startGoogleLogin", "long"],
+  ["DELETE", "/api/google/login", none, 200, "logOutOfGoogle", "long"],
+  ["POST", "/api/google/login/finish", { address: "a" }, 200, "finishGoogleLogin", "long"],
+  ["POST", "/api/github/login", none, 200, "startGitHubLogin", "long"],
+  ["POST", "/api/github/login/finish", none, 200, "finishGitHubLogin", "long"],
+  // engines
+  ["POST", "/api/engines/claude-code/login", none, 200, "startClaudeLogin"],
+  ["POST", "/api/engines/claude-code/login/finish", { code: "a" }, 200, "finishClaudeLogin"],
+  ["GET", "/api/engines/pi/models", none, 200, "piModels"],
+  ["GET", "/api/engines/pi/providers", none, 200, "piProviders"],
+  ["DELETE", "/api/engines/pi/providers/a", none, 200, "logOutOfPi"],
+  ["GET", "/api/engines/pi/login", none, 200, "piLoginState"],
+  ["POST", "/api/engines/pi/login", { provider: "a", method: "oauth" }, 200, "startPiLogin"],
+  ["DELETE", "/api/engines/pi/login", none, 200, "stopPiLogin piLoginState"],
+  ["POST", "/api/engines/pi/login/answer", { text: "" }, 200, "answerPiLogin"],
+  ["POST", "/api/tools/install", { program: "gh" }, 200, "installTool", "long"],
+  // devices
+  ["GET", "/api/devices", none, 200, "deviceLogins.list"],
+  ["DELETE", "/api/devices", none, 200, "deviceLogins.forgetAll"],
+  ["DELETE", "/api/devices/d1", none, 204, "deviceLogins.forgetById"],
+  ["POST", "/api/devices/allow", { code: "a" }, 200, "deviceLogins.allowByCode"],
+  ["POST", "/api/devices/link", none, 201, "deviceLogins.createLoginLink"],
+  ["GET", "/api/devices/requests", none, 200, "deviceLogins.waitingFor"],
+  ["POST", "/api/devices/requests/r1", { answer: "allow" }, 204, "deviceLogins.answerAs"],
+  ["DELETE", "/api/devices/requests", none, 404, ""],
+  ["POST", "/api/remote-access/install", none, 200, "installTailscale"],
+  ["POST", "/api/remote-access/sign-in", none, 200, "signInToTailscale"],
+  ["POST", "/api/remote-access/other", none, 404, ""],
+  // things
+  ["GET", "/api/things?folder=a", none, 200, "thingList"],
+  ["GET", "/api/things/all", none, 200, "thingSearch"],
+  ["GET", "/api/things/thing?ref=a", none, 200, "thingDetails"],
+  ["POST", "/api/things/change", { action: "edit", ...change }, 200, "changeThing"],
+  ["GET", "/api/things/session", none, 200, "thingSession"],
+  ["POST", "/api/things/session", { action: "next" }, 200, "changeThingSession"],
+  ["POST", "/api/things/changed", { paths: [] }, 202, "thingsChanged"],
+  ["POST", "/api/things/calendar-answer", { thingId: "t", answer: "clear" }, 200, "answerThingCalendar status"],
+  // alerts
+  ["POST", "/api/problems/hide", { key: "a" }, 200, "hideProblem status"],
+  ["POST", "/api/problems/hide", { key: "a", until: "2026-10-14T10:30:00Z" }, 200, "snoozeProblem status"],
+  ["POST", "/api/problems/show", { key: "a" }, 200, "showProblem status"],
+  ["GET", "/api/notifications", none, 200, "notifications"],
+  ["POST", "/api/notifications/read", { all: true }, 200, "markNotificationsRead"],
+  ["GET", "/api/notifications/recent", none, 200, "recentNotifications"],
+  ["POST", "/api/notifications/recent", { endpoint: "e" }, 200, "recentNotifications"],
+  ["GET", "/api/push", none, 200, "pushKey pushDevices"],
+  [
+    "POST",
+    "/api/push/devices",
+    { subscription: { endpoint: "e", keys: { p256dh: "k", auth: "a" } }, label: "l" },
+    200,
+    "subscribePush pushDevices",
+  ],
+  ["PATCH", "/api/push/devices", { endpoint: "e", kinds: [] }, 200, "setPushKinds pushDevices"],
+  ["DELETE", "/api/push/devices", { endpoint: "e" }, 200, "unsubscribePush pushDevices"],
+  ["POST", "/api/push/in-view", { pageId: "p", inView: true }, 204, "markPushInView"],
+  ["POST", "/api/push/test", none, 204, "testPush"],
+  // vault
+  ["POST", "/api/vault/sync", none, 200, "syncVault", "long"],
+  ["GET", "/api/vault/structure", none, 200, "vaultStructure", "long"],
+  ["POST", "/api/vault/upgrade", { action: "start" }, 200, "upgradeVault", "long"],
+  ["GET", "/api/vault/places", none, 200, "missingVaultPlaces", "long"],
+  ["POST", "/api/vault/places", none, 200, "createVaultPlaces", "long"],
+  ["GET", "/api/vault/repositories", none, 200, "vaultRepositories", "long"],
+  ["POST", "/api/vault/clone", { repository: "a" }, 200, "cloneVault", "long"],
+  ["POST", "/api/vault/create", { name: "", language: "", topics: [], repository: "" }, 200, "createVault", "long"],
+  ["POST", "/api/vault/push", { repository: "a" }, 200, "pushVault", "long"],
+  ["GET", "/api/vault/conflicts", none, 200, "vaultConflicts", "long"],
+  ["POST", "/api/vault/conflicts", { path: "a", choice: "mine" }, 200, "resolveVaultConflict", "long"],
+  ["GET", "/api/about-me", none, 200, "personalFacts"],
+  ["GET", "/api/template-parts", none, 200, "templateParts"],
+  ["POST", "/api/template-parts", { path: "a", choice: "new" }, 200, "templateParts chooseTemplateVersion"],
+  // vault encryption
+  ["GET", "/api/vault/secrets", none, 200, "encryption.status", "long"],
+  ["POST", "/api/vault/secrets/password", { password: "a" }, 200, "encryption.setPassword encryption.status", "long"],
+  ["POST", "/api/vault/secrets/unlock", { password: "a" }, 200, "encryption.unlock", "long"],
+  ["POST", "/api/vault/secrets/lock", none, 200, "encryption.lock encryption.status", "long"],
+  [
+    "PUT",
+    "/api/vault/secrets/patterns",
+    { added: [], off: [] },
+    200,
+    "encryption.setPatterns encryption.status",
+    "long",
+  ],
+  ["POST", "/api/vault/secrets/confirm", { patterns: [], files: [] }, 200, "encryption.confirmRemovals", "long"],
+  [
+    "POST",
+    "/api/vault/secrets/change-password",
+    { password: "a" },
+    200,
+    "encryption.changePassword encryption.status",
+    "long",
+  ],
+  ["POST", "/api/vault/secrets/new-key", { password: "a" }, 200, "encryption.changePassword encryption.status", "long"],
+  ["GET", "/api/vault/secrets/plain-history", none, 200, "plainHistoryOf", "long"],
+  ["POST", "/api/vault/secrets/encrypt-file", { path: "a" }, 200, "encryptVaultFile", "long"],
+  ["POST", "/api/vault/secrets/decrypt-file", { path: "a" }, 200, "decryptVaultFile", "long"],
+  ["POST", "/api/vault/secrets/accept-key", none, 200, "encryption.acceptKey encryption.status", "long"],
+  ["GET", "/api/files/encrypted", none, 200, "encryption.readFile"],
+  ["PUT", "/api/files/encrypted", { path: "a", text: "", version: "v" }, 200, "encryption.saveFile"],
+  // location
+  ["GET", "/api/location", none, 200, "currentPlace role nearHome"],
+  ["POST", "/api/location", { latitude: 1, longitude: 1, takenAt: 1 }, 200, "saveLocation"],
+  // pages
+  ["POST", "/api/pages/frame", { path: "a", ...theme }, 200, "pages.frame"],
+  ["POST", "/api/pages/loaded", { token: "t" }, 200, "pages.loaded"],
+  ["POST", "/api/pages/release", { tokens: [] }, 204, "pages.release"],
+  ["POST", "/api/pages/save", { path: "a" }, 200, "savePage"],
+  ["POST", "/api/pages/places", { path: "a" }, 200, "pagePlaces"],
+  ["POST", "/api/pages/remove", { path: "a" }, 200, "removePage"],
+  // widgets
+  ["GET", "/api/widgets", none, 200, "widgets.list"],
+  ["POST", "/api/widgets", { repository: "a" }, 201, "widgets.add"],
+  ["POST", "/api/widgets/check", none, 200, "widgets.reviewAll"],
+  ["POST", "/api/widgets/updates", none, 200, "widgets.checkUpdates widgets.list"],
+  ["PUT", "/api/widgets/layout", {}, 200, "widgets.saveLayout"],
+  ["POST", "/api/widgets/frames", theme, 200, "widgets.frames"],
+  ["POST", "/api/widgets/frames/release", { tokens: [] }, 204, "widgets.release"],
+  ["POST", "/api/widgets/places", { paths: [] }, 200, "widgets.defaultPlaces"],
+  ["POST", "/api/widgets/folders", { path: "a" }, 201, "widgets.createFolder"],
+  [
+    "POST",
+    "/api/widgets/preview",
+    { project: "p", clone: "c", repository: "r", mode: "mine", ...theme },
+    200,
+    "widgets.preview",
+  ],
+  [
+    "POST",
+    "/api/widgets/preview/approve",
+    { project: "p", clone: "c", repository: "r", digest: "d", values: {}, ...theme },
+    200,
+    "widgets.approvePreview",
+  ],
+  ["DELETE", "/api/widgets/o/n", none, 200, "widgets.remove"],
+  ["GET", "/api/widgets/o/n/review", none, 200, "widgets.review"],
+  ["POST", "/api/widgets/o/n/approve", { commit: "c", values: {} }, 200, "widgets.approve"],
+  ["POST", "/api/widgets/o/n/refuse", none, 200, "widgets.refuseUpdate"],
+  ["PUT", "/api/widgets/o/n/enabled", { enabled: true }, 200, "widgets.setEnabled"],
+  // no route
+  ["GET", "/api/other", none, 404, ""],
+  ["GET", "/other/summary-chat", none, 404, "", "long"],
+];
+
+describe("each route behind the login", () => {
+  test.each(
+    rows.map((row) => [`${row[0]} ${row[1]}${row[2] === undefined ? "" : ` ${JSON.stringify(row[2])}`}`, row] as const),
+  )("%s", async (_name, [method, path, body, status, expected, long]) => {
+    const answer = await ask(method, path, body);
+    expect({ status: answer.status, calls: calls.join(" "), long: longRequests }).toEqual({
+      status,
+      calls: expected,
+      long: long === undefined ? 0 : 1,
+    });
+  });
+});

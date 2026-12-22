@@ -44,7 +44,7 @@ describe("Eva", () => {
   test("the idle sweep saves a change made outside a turn", async () => {
     const instance = start(new FakeEngine());
     sandbox.write(vault, "Life/Diary/2026-10-14.md", "Written by hand.\n");
-    await instance.sweep();
+    await instance.vault.sweep();
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).toContain("Life/Diary/2026-10-14.md");
   });
 
@@ -82,11 +82,11 @@ describe("Eva", () => {
       }),
     );
     sandbox.write(vault, "Notes/keys.md", "token ghp_" + "a".repeat(36) + "\n");
-    await eva.sweep();
+    await eva.vault.sweep();
     expect(lines.join("\n")).toContain("held back files");
     sandbox.git(vault, "remote", "set-url", "origin", join(home, "missing.git"));
     sandbox.write(vault, "Notes/other.md", "more\n");
-    await eva.sweep();
+    await eva.vault.sweep();
     expect(lines.join("\n")).toContain('warn Vault sync failed. {"status":"offline"');
   });
 
@@ -167,8 +167,8 @@ describe("Eva", () => {
   test("a second idle sweep never starts while one runs", async () => {
     const instance = start(new FakeEngine());
     sandbox.write(vault, "Notes/local.md", "local\n");
-    const first = instance.sweep();
-    expect(await instance.sweep()).toBe("skipped");
+    const first = instance.vault.sweep();
+    expect(await instance.vault.sweep()).toBe("skipped");
     expect(await first).toBe("ok");
   });
 
@@ -781,7 +781,7 @@ describe("Eva", () => {
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     sandbox.write(vault, "half.md", "half written\n");
-    expect(await instance.sweep()).toBe("skipped");
+    expect(await instance.vault.sweep()).toBe("skipped");
     release();
     await turn;
   });

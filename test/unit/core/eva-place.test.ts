@@ -62,7 +62,7 @@ describe("the person's place (#371)", () => {
         `lastLocation: { latitude: 40.4, longitude: -3.7, accuracy: null, at: "${clock.toISOString()}", source: telegram }\n` +
         "---\n\n# About Alex\n",
     );
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(sandbox.git(sandbox.remote, "show", "main:Life/About me.md")).toContain("lastLocation");
   });
 

@@ -61,8 +61,8 @@ afterEach(() => {
 
 describe("clones of a project", () => {
   test("each repository of a clone shows its branch, and no pull request when gh finds none", async () => {
-    await eva.newClone("2025-03-02-1015-example-app");
-    const clones = await eva.clones("2025-03-02-1015-example-app");
+    await eva.projectWork.newClone("2025-03-02-1015-example-app");
+    const clones = await eva.projectWork.clones("2025-03-02-1015-example-app");
     expect(clones).toHaveLength(1);
     expect(clones[0]?.name).toBe("clone-0");
     expect(clones[0]?.repositories).toMatchObject([{ name: "remote", branch: "main", pullRequest: null }]);
@@ -97,7 +97,7 @@ describe("repository setup", () => {
         return github(path, raw, fields);
       },
     });
-    const reports = await withGithub.repositorySetup("2025-04-01-0900-other-app");
+    const reports = await withGithub.projectWork.repositorySetup("2025-04-01-0900-other-app");
     withGithub.stop();
     expect(reports.map((report) => report.slug)).toEqual(["owner/other-app", null]);
     // The report keeps the address of the project file, so a Fix finds the repository again.
@@ -107,7 +107,7 @@ describe("repository setup", () => {
     expect(security.find((entry) => entry.label === "Dependabot alerts")?.light).toBe("green");
     expect(reports[1]?.problem).toBe("Only a repository on GitHub has a setup report.");
     expect(asked).toContain("repos/guplem/eva");
-    expect(String(await withGithub.repositorySetup("missing").catch((error: unknown) => error))).toContain(
+    expect(String(await withGithub.projectWork.repositorySetup("missing").catch((error: unknown) => error))).toContain(
       "No project",
     );
   });
@@ -130,7 +130,7 @@ describe("repository setup", () => {
         basePrompt: "Base.",
         githubRequest: github,
       });
-      const reports = await instance.repositorySetup("2025-04-01-0900-other-app");
+      const reports = await instance.projectWork.repositorySetup("2025-04-01-0900-other-app");
       instance.stop();
       return reports[0];
     };
@@ -177,17 +177,17 @@ describe("repository setup", () => {
       },
     });
     try {
-      expect(await instance.repositorySetup(projectId)).toEqual([
+      expect(await instance.projectWork.repositorySetup(projectId)).toEqual([
         { repositoryUrl: url, slug: "owner/other-app", type: null, sections: [], allFixes: null, problem: null },
       ]);
       // Only a look for a widget manifest, so Eva can propose a type.
       expect(asked).toEqual(["repos/owner/other-app/contents/eva-widget.json"]);
 
-      instance.setRepositoryType(projectId, url, "standard");
-      expect(instance.projects().find((project) => project.id === projectId)?.frontMatter.repoTypes).toEqual({
+      instance.projectWork.setRepositoryType(projectId, url, "standard");
+      expect(instance.projects.list().find((project) => project.id === projectId)?.frontMatter.repoTypes).toEqual({
         [url]: "standard",
       });
-      const [report] = await instance.repositorySetup(projectId);
+      const [report] = await instance.projectWork.repositorySetup(projectId);
       expect(report?.type).toBe("standard");
       expect(report?.sections.map((section) => section.title)).toEqual(["Security"]);
       expect(asked).not.toContain("repos/guplem/eva");
@@ -216,7 +216,7 @@ describe("repository setup", () => {
       githubRequest: fakeGithub({ "owner/other-app": { files: { "eva-widget.json": "{}" }, labels: [] } }),
     });
     try {
-      const [report] = await instance.repositorySetup(projectId);
+      const [report] = await instance.projectWork.repositorySetup(projectId);
       expect(report).toMatchObject({ type: null, proposedType: "widget", sections: [] });
     } finally {
       instance.stop();
@@ -259,7 +259,7 @@ describe("repository setup", () => {
     });
     try {
       write("standard");
-      expect(await instance.fixRepository(projectId, url, null)).toEqual({
+      expect(await instance.projectWork.fixRepository(projectId, url, null)).toEqual({
         fixed: ["Dependabot alerts"],
         problems: [],
         notes: [],
@@ -269,14 +269,14 @@ describe("repository setup", () => {
 
       write("vibe-coded");
       calls.length = 0;
-      const single = await instance.fixRepository(projectId, url, ["Auto-merge"]);
+      const single = await instance.projectWork.fixRepository(projectId, url, ["Auto-merge"]);
       expect(single.problems).toEqual(["Auto-merge: GitHub refused it (HTTP 403): No"]);
       expect(single.chatRequest).toContain("allow_auto_merge=true");
       expect(single.chatRequest).toContain("GitHub refused them:\n\n- Auto-merge: GitHub refused it (HTTP 403): No");
-      const all = await instance.fixRepository(projectId, url, null);
+      const all = await instance.projectWork.fixRepository(projectId, url, null);
       expect(all.fixed).toContain("Dependabot alerts");
       expect(all.chatRequest).toContain("AGENTS.md");
-      const unknown = await instance.fixRepository(projectId, "https://github.com/owner/none", null).then(
+      const unknown = await instance.projectWork.fixRepository(projectId, "https://github.com/owner/none", null).then(
         () => "",
         (error: unknown) => (error instanceof Error ? error.message : ""),
       );
@@ -313,7 +313,7 @@ describe("repository setup", () => {
       githubWrite: fakeGithubWrite({ requiredChecks: true }),
     });
     try {
-      const all = await instance.fixRepository(projectId, url, null);
+      const all = await instance.projectWork.fixRepository(projectId, url, null);
       const note =
         "Skill write-commit: Eva opened the pull request https://github.com/owner/other-app/pull/1. It merges by itself when CI passes.";
       expect(all.notes).toEqual([note]);
@@ -342,7 +342,7 @@ describe("repository setup", () => {
       now: () => new Date(),
       basePrompt: "Base.",
     });
-    const reports = await withoutGh.repositorySetup("2025-04-01-0900-other-app");
+    const reports = await withoutGh.projectWork.repositorySetup("2025-04-01-0900-other-app");
     withoutGh.stop();
     expect(reports[0]?.problem).toContain("press Log in with GitHub");
     expect(reports[0]?.sections).toEqual([]);
@@ -1028,7 +1028,7 @@ describe("live settings, the vault fetch and updates", () => {
     sandbox.git(other, "push", "-q", "origin", "main");
     await eva.backgroundTick();
     expect(existsSync(join(vault, "Notes", "second.md"))).toBe(false);
-    expect(await eva.syncVault()).toMatchObject({ status: "ok" });
+    expect(await eva.vault.syncNow()).toMatchObject({ status: "ok" });
     expect(existsSync(join(vault, "Notes", "second.md"))).toBe(true);
   });
 
@@ -1072,7 +1072,7 @@ describe("live settings, the vault fetch and updates", () => {
       restartForUpdate: () => steps.push("restart"),
     });
     expect(await updating.updates.check()).toMatchObject({ available: true, phase: "idle" });
-    expect(await updating.syncVault()).toMatchObject({ status: "skipped" });
+    expect(await updating.vault.syncNow()).toMatchObject({ status: "skipped" });
     expect((await updating.updates.updateNow())?.phase).toBe("restarting");
     expect(steps).toEqual(["apply", "restart"]);
     updating.stop();

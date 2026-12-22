@@ -204,7 +204,7 @@ describe("Eva", () => {
     // The old "ok" of the pull at start is not the whole truth, so the status says that sync is off (#215).
     expect(instance.status().vaultAutoSync).toBe(false);
     // A request from the person still syncs: the setting stops only the automatic steps.
-    expect((await instance.syncVault()).status).toBe("ok");
+    expect((await instance.vault.syncNow()).status).toBe("ok");
     expect(sandbox.git(sandbox.remote, "ls-tree", "-r", "--name-only", "main")).toContain("Methods/New.md");
     expect(existsSync(join(vault, "Remote.md"))).toBe(true);
   });
@@ -313,7 +313,7 @@ describe("Eva", () => {
     );
     const engine = new FakeEngine();
     const instance = start(engine, { trust: { trustedRepositoryOwners: [] } });
-    const session = await instance.createProjectSession({
+    const session = await instance.projectWork.createSession({
       projectId: "2025-03-02-1015-example-app",
       source: "cli",
     });
@@ -339,7 +339,7 @@ describe("Eva", () => {
     instance.sessions.subscribe((event) => {
       if (event.kind === "approval_needed") questions.push(event.summary);
     });
-    const session = await instance.createProjectSession({
+    const session = await instance.projectWork.createSession({
       projectId: "2025-03-02-1015-example-app",
       source: "cli",
     });
@@ -358,7 +358,7 @@ describe("Eva", () => {
       `---\ncreated: 2025-03-02T10:15\nstatus: active\nrepos:\n  - ${sandbox.remote}\n  - ${link}\n---\n# Example app\n`,
     );
     const instance = start(new FakeEngine());
-    const clone = await instance.newClone("2025-03-02-1015-example-app");
+    const clone = await instance.projectWork.newClone("2025-03-02-1015-example-app");
     expect(clone.repositories.map((repository) => repository.name)).toEqual(["remote"]);
   });
 
@@ -373,8 +373,8 @@ describe("Eva", () => {
     // A clone made by hand, or by Eva before she kept records.
     sandbox.git(repos, "clone", "-q", sandbox.remote, join("clone-0", "remote"));
     const instance = start(new FakeEngine());
-    expect((await instance.newClone("2025-03-02-1015-example-app")).name).toBe("clone-1");
-    const session = await instance.createProjectSession({
+    expect((await instance.projectWork.newClone("2025-03-02-1015-example-app")).name).toBe("clone-1");
+    const session = await instance.projectWork.createSession({
       projectId: "2025-03-02-1015-example-app",
       source: "cli",
     });
@@ -396,11 +396,11 @@ describe("Eva", () => {
         projectDefaultEffort: "high",
       },
     });
-    const projectChat = await instance.createProjectSession({
+    const projectChat = await instance.projectWork.createSession({
       projectId: "2025-03-02-1015-example-app",
       source: "web",
     });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix the login bug.",
       reportToSessionId: null,
@@ -430,7 +430,7 @@ describe("Eva", () => {
     const events: SessionEvent[] = [];
     instance.sessions.subscribe((event) => events.push(event));
     const assistantChat = instance.createAssistantSession({ source: "telegram" });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix the login bug.",
       reportToSessionId: assistantChat.id,
@@ -469,8 +469,8 @@ describe("Eva", () => {
         resultCut: false,
       },
     ]);
-    const missing = await instance
-      .startProjectWork({ projectId: "missing", request: "x", reportToSessionId: null })
+    const missing = await instance.projectWork
+      .start({ projectId: "missing", request: "x", reportToSessionId: null })
       .then(
         () => null,
         (error: unknown) => error,
@@ -496,7 +496,7 @@ describe("Eva", () => {
       if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
     });
     const asking = instance.createAssistantSession({ source: "web" });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
       reportToSessionId: asking.id,
@@ -527,7 +527,7 @@ describe("Eva", () => {
     const asking = instance.createAssistantSession({ source: "web" });
     await instance.sessions.send(asking.id, "Hello.");
     const fork = instance.sessions.fork(asking.id, instance.sessions.get(asking.id).turns[0]!.lastMessageId!);
-    await instance.startProjectWork({
+    await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
       reportToSessionId: asking.id,
@@ -547,12 +547,12 @@ describe("Eva", () => {
     );
     const instance = start(finishingEngine());
     const input = { projectId: "2025-03-02-1015-example-app", request: "Fix it.", reportToSessionId: null };
-    const works = await Promise.all([instance.startProjectWork(input), instance.startProjectWork(input)]);
+    const works = await Promise.all([instance.projectWork.start(input), instance.projectWork.start(input)]);
     expect(works.map((work) => work.clone).sort()).toEqual(["clone-0", "clone-1"]);
     // A work from a terminal reports to no chat: the person asked for it.
     expect(works.map((work) => work.reportsTo)).toEqual([null, null]);
     await instance.idle();
-    const third = await instance.startProjectWork(input);
+    const third = await instance.projectWork.start(input);
     expect(third.clone).toBe("clone-0");
   });
 
@@ -564,8 +564,8 @@ describe("Eva", () => {
     );
     const instance = start(new FakeEngine());
     const clones = await Promise.all([
-      instance.newClone("2025-03-02-1015-example-app"),
-      instance.newClone("2025-03-02-1015-example-app"),
+      instance.projectWork.newClone("2025-03-02-1015-example-app"),
+      instance.projectWork.newClone("2025-03-02-1015-example-app"),
     ]);
     expect(clones.map((clone) => clone.name).sort()).toEqual(["clone-0", "clone-1"]);
   });
@@ -578,11 +578,11 @@ describe("Eva", () => {
       `---\ncreated: 2025-03-02T10:15\nstatus: active\nrepos:\n  - ${sandbox.remote}\n---\n# Example app\n`,
     );
     const instance = start(new FakeEngine());
-    const chat = await instance.createProjectSession({ projectId, source: "cli" });
+    const chat = await instance.projectWork.createSession({ projectId, source: "cli" });
     await instance.sessions.send(chat.id, "hello");
     const fork = instance.sessions.fork(chat.id, instance.sessions.get(chat.id).turns[0]?.lastMessageId ?? "");
-    await instance.newClone(projectId);
-    const other = await instance.createProjectSession({
+    await instance.projectWork.newClone(projectId);
+    const other = await instance.projectWork.createSession({
       projectId,
       cloneName: "clone-1",
       source: "cli",
@@ -595,7 +595,7 @@ describe("Eva", () => {
     const keptCache = prepare(other.startFolder);
     expect(existsSync(goneCache)).toBe(true);
 
-    expect(await instance.deleteClone(projectId, "clone-0")).toEqual({ deletedChats: [chat.id, fork.id] });
+    expect(await instance.projectWork.deleteClone(projectId, "clone-0")).toEqual({ deletedChats: [chat.id, fork.id] });
     expect(existsSync(chat.startFolder)).toBe(false);
     // The clone's package cache goes with it, and the other clone keeps its own (#1159).
     expect(existsSync(goneCache)).toBe(false);
@@ -604,8 +604,8 @@ describe("Eva", () => {
     await emptyToolCacheTrash(cacheRoot);
     expect(readdirSync(join(cacheRoot, ".removing"))).toEqual([]);
     expect(instance.sessions.list().map((session) => session.id)).toEqual([other.id]);
-    expect((await instance.clones(projectId)).map((clone) => clone.name)).toEqual(["clone-1"]);
-    expect((await instance.newClone(projectId)).name).toBe("clone-0");
+    expect((await instance.projectWork.clones(projectId)).map((clone) => clone.name)).toEqual(["clone-1"]);
+    expect((await instance.projectWork.newClone(projectId)).name).toBe("clone-0");
   });
 
   test("a new clone, a turn in a clone and a deleted clone each sync the Windows Search rules (#942)", async () => {
@@ -627,14 +627,14 @@ describe("Eva", () => {
         },
       },
     );
-    await instance.newClone(projectId);
+    await instance.projectWork.newClone(projectId);
     await settle();
     expect(syncs).toBe(1);
-    const chat = await instance.createProjectSession({ projectId, cloneName: "clone-0", source: "cli" });
+    const chat = await instance.projectWork.createSession({ projectId, cloneName: "clone-0", source: "cli" });
     await instance.sessions.send(chat.id, "hello");
     await settle();
     expect(syncs).toBe(2);
-    await instance.deleteClone(projectId, "clone-0");
+    await instance.projectWork.deleteClone(projectId, "clone-0");
     await settle();
     expect(syncs).toBe(3);
   });
@@ -652,20 +652,26 @@ describe("Eva", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine);
-    const chat = await instance.createProjectSession({ projectId, source: "cli" });
+    const chat = await instance.projectWork.createSession({ projectId, source: "cli" });
     const running = instance.sessions.send(chat.id, "long task");
     await waitFor(() => engine.requests.length >= 1);
-    expect(await instance.deleteClone(projectId, "clone-0").catch((caught: unknown) => caught)).toMatchObject({
+    expect(
+      await instance.projectWork.deleteClone(projectId, "clone-0").catch((caught: unknown) => caught),
+    ).toMatchObject({
       code: "session_busy",
     });
     expect(existsSync(chat.startFolder)).toBe(true);
     expect(instance.sessions.list().map((session) => session.id)).toEqual([chat.id]);
     release();
     await running;
-    expect(await instance.deleteClone(projectId, "clone-9").catch((caught: unknown) => caught)).toMatchObject({
+    expect(
+      await instance.projectWork.deleteClone(projectId, "clone-9").catch((caught: unknown) => caught),
+    ).toMatchObject({
       code: "project_not_found",
     });
-    expect(await instance.deleteClone(projectId, "../clone-0").catch((caught: unknown) => caught)).toMatchObject({
+    expect(
+      await instance.projectWork.deleteClone(projectId, "../clone-0").catch((caught: unknown) => caught),
+    ).toMatchObject({
       code: "project_not_found",
     });
   });
@@ -689,10 +695,12 @@ describe("Eva", () => {
       },
     };
     const instance = start(new FakeEngine(), {}, { runner });
-    const clone = await instance.newClone(projectId);
-    const pulling = instance.pullClone(projectId, clone.name, "remote");
+    const clone = await instance.projectWork.newClone(projectId);
+    const pulling = instance.projectWork.pullClone(projectId, clone.name, "remote");
     await waitFor(() => pullStarted);
-    expect(await instance.deleteClone(projectId, clone.name).catch((caught: unknown) => caught)).toMatchObject({
+    expect(
+      await instance.projectWork.deleteClone(projectId, clone.name).catch((caught: unknown) => caught),
+    ).toMatchObject({
       code: "session_busy",
     });
     expect(existsSync(clone.path)).toBe(true);
@@ -708,23 +716,23 @@ describe("Eva", () => {
       "---\ncreated: 2025-03-02T10:15\nstatus: active\n---\n# Example app\n",
     );
     const instance = start(new FakeEngine());
-    const read = instance.projectFile(projectId);
+    const read = instance.projectWork.projectFile(projectId);
     expect(read.text).toBe("---\ncreated: 2025-03-02T10:15\nstatus: active\n---\n# Example app\n");
 
-    const saved = instance.saveProjectDetails(projectId, read.version, {
+    const saved = instance.projectWork.saveProjectDetails(projectId, read.version, {
       title: "Better app",
       status: "paused",
       tags: ["work"],
       repos: [],
     });
     expect(saved.text).toBe("---\ncreated: 2025-03-02T10:15\nstatus: paused\ntags:\n  - work\n---\n# Better app\n");
-    expect(instance.projects()[0]).toMatchObject({ title: "Better app", frontMatter: { status: "paused" } });
+    expect(instance.projects.list()[0]).toMatchObject({ title: "Better app", frontMatter: { status: "paused" } });
 
-    const written = instance.saveProjectFile(projectId, saved.version, `${saved.text}\nMore notes.\n`);
+    const written = instance.projectWork.saveProjectFile(projectId, saved.version, `${saved.text}\nMore notes.\n`);
     expect(readFileSync(join(vault, "Projects", projectId, "AGENTS.md"), "utf-8")).toEndWith("More notes.\n");
     expect(written.version).not.toBe(saved.version);
 
-    await instance.sweep();
+    await instance.vault.sweep();
     expect(sandbox.git(sandbox.remote, "show", `main:Projects/${projectId}/AGENTS.md`)).toContain("More notes.");
   });
 
@@ -760,7 +768,7 @@ describe("Eva", () => {
         },
       );
 
-      const result = await instance.createProject({
+      const result = await instance.projects.create({
         name: "Example App",
         description: "A small app.",
         status: "paused",
@@ -775,7 +783,7 @@ describe("Eva", () => {
       expect(result.github).toEqual({ url: "https://github.com/you/example-app" });
       expect(result.drive).toEqual({ problem: expect.stringContaining("Read and change") as string });
       expect(created).toEqual([{ name: "example-app", description: "A small app.", private: false, auto_init: true }]);
-      expect(instance.projects()[0]).toMatchObject({
+      expect(instance.projects.list()[0]).toMatchObject({
         id: "2026-10-14-1230-example-app",
         frontMatter: {
           created: "2026-10-14T12:30+02:00",
@@ -795,7 +803,7 @@ describe("Eva", () => {
   test("a new project's GitHub step without a GitHub login says how to fix it", async () => {
     const instance = start(new FakeEngine());
 
-    const result = await instance.createProject({
+    const result = await instance.projects.create({
       name: "Example App",
       description: "",
       status: "active",
@@ -848,7 +856,7 @@ describe("Eva", () => {
         },
       );
 
-      const result = await instance.createProject({
+      const result = await instance.projects.create({
         name: "Example App",
         description: "",
         status: "active",
@@ -921,7 +929,7 @@ describe("Eva", () => {
         },
       );
 
-      const result = await instance.createProject({
+      const result = await instance.projects.create({
         name: "Example Widget",
         description: "",
         status: "active",
@@ -958,7 +966,7 @@ describe("Eva", () => {
     const path = join(vault, "Projects", projectId, "AGENTS.md");
     sandbox.write(vault, `Projects/${projectId}/AGENTS.md`, "---\nstatus: active\n---\n# Example app\n");
     const instance = start(new FakeEngine());
-    const { version } = instance.projectFile(projectId);
+    const { version } = instance.projectWork.projectFile(projectId);
     writeFileSync(path, "---\nstatus: idea\n---\n# Changed elsewhere\n");
     const details = { title: "Mine", status: "closed" as const, tags: [], repos: [] };
 
@@ -970,14 +978,16 @@ describe("Eva", () => {
         return (error as { code?: string }).code;
       }
     };
-    expect(codeOf(() => instance.saveProjectDetails(projectId, version, details))).toBe("project_changed");
-    expect(codeOf(() => instance.saveProjectFile(projectId, version, "---\nstatus: idea\n---\n"))).toBe(
+    expect(codeOf(() => instance.projectWork.saveProjectDetails(projectId, version, details))).toBe("project_changed");
+    expect(codeOf(() => instance.projectWork.saveProjectFile(projectId, version, "---\nstatus: idea\n---\n"))).toBe(
       "project_changed",
     );
-    const fresh = instance.projectFile(projectId).version;
-    expect(codeOf(() => instance.saveProjectFile(projectId, fresh, "no front matter\n"))).toBe("project_invalid");
+    const fresh = instance.projectWork.projectFile(projectId).version;
+    expect(codeOf(() => instance.projectWork.saveProjectFile(projectId, fresh, "no front matter\n"))).toBe(
+      "project_invalid",
+    );
     expect(readFileSync(path, "utf-8")).toBe("---\nstatus: idea\n---\n# Changed elsewhere\n");
-    expect(codeOf(() => instance.projectFile("2025-01-01-0000-missing"))).toBe("project_not_found");
+    expect(codeOf(() => instance.projectWork.projectFile("2025-01-01-0000-missing"))).toBe("project_not_found");
   });
 
   test("a whole-file save from a browser keeps the file's Windows line endings", () => {
@@ -985,8 +995,8 @@ describe("Eva", () => {
     const path = join(vault, "Projects", projectId, "AGENTS.md");
     sandbox.write(vault, `Projects/${projectId}/AGENTS.md`, "---\r\nstatus: active\r\n---\r\n# Example app\r\n");
     const instance = start(new FakeEngine());
-    const { version } = instance.projectFile(projectId);
-    instance.saveProjectFile(projectId, version, "---\nstatus: idea\n---\n# Example app\n");
+    const { version } = instance.projectWork.projectFile(projectId);
+    instance.projectWork.saveProjectFile(projectId, version, "---\nstatus: idea\n---\n# Example app\n");
     expect(readFileSync(path, "utf-8")).toBe("---\r\nstatus: idea\r\n---\r\n# Example app\r\n");
   });
 
@@ -1024,7 +1034,7 @@ describe("Eva", () => {
       if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
     });
     const assistantChat = instance.createAssistantSession({ source: "telegram" });
-    await instance.startProjectWork({
+    await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
       reportToSessionId: assistantChat.id,
@@ -1049,7 +1059,7 @@ describe("Eva", () => {
     );
     const instance = start(engine);
     const assistantChat = instance.createAssistantSession({ source: "cli" });
-    await instance.startProjectWork({
+    await instance.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
       request: "Fix it.",
       reportToSessionId: assistantChat.id,
@@ -1080,7 +1090,7 @@ describe("Eva", () => {
         gatherMs: 5,
       }),
     );
-    await eva.sweep();
+    await eva.vault.sweep();
     expect(environments.some((environment) => environment["EVA_GITHUB_TOKEN"] === "github-token-for-tests")).toBe(true);
     const session = eva.createAssistantSession({ source: "cli" });
     await eva.sessions.send(session.id, "hi");
@@ -1145,8 +1155,8 @@ describe("Eva", () => {
 
   test("an unknown project is an EvaError", async () => {
     const instance = start(new FakeEngine());
-    const error: unknown = await instance
-      .createProjectSession({ projectId: "2020-01-01-0000-missing", source: "cli" })
+    const error: unknown = await instance.projectWork
+      .createSession({ projectId: "2020-01-01-0000-missing", source: "cli" })
       .catch((caught: unknown) => caught);
     expect((error as Error).message).toContain("2020-01-01-0000-missing");
   });
@@ -1158,7 +1168,7 @@ describe("Eva", () => {
       "---\ncreated: 2025-03-02T10:15\nstatus: active\n---\n# Example app\n",
     );
     const instance = start(new FakeEngine());
-    expect(instance.projects({ text: "example" }).map((project) => project.id)).toEqual([
+    expect(instance.projects.list({ text: "example" }).map((project) => project.id)).toEqual([
       "2025-03-02-1015-example-app",
     ]);
   });

@@ -13,12 +13,12 @@ import type {
   EvaStatus,
   CurrentPlace,
   NotificationsView,
-  PersonalFactsView,
   PermissionsOverview,
   TrustOverview,
   VaultStructureView,
 } from "../../../../core/eva.ts";
 import type { ChatBlocker, ProgressStep } from "../../../../core/setup/progress.ts";
+import type { PersonalFactsView } from "../../../../core/vault/personal-facts.ts";
 import type { MissingVaultPlace, VaultPlacesResult } from "../../../../shared/vault-places.ts";
 import type { PageSecretName, PublicSettings } from "../../../../core/settings/live-settings.ts";
 import type { SpeechVoiceAnswer, SpeechVoicesState } from "../../../../core/voice/speech-voice-chooser.ts";

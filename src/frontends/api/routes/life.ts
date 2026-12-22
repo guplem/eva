@@ -10,8 +10,8 @@ function route({ url, method, parts, eva }: RouteContext): Response | null {
     const kind = currentLifeKindName(asked);
     if (!isLifeKind(kind)) return json({ error: "No such kind of entity." }, 404);
     const named = <Entity extends { readonly kind: string }>(entity: Entity): Entity => ({ ...entity, kind: asked });
-    if (parts[3] === undefined) return json(eva.lifeEntities(kind).map(named));
-    const entity = eva.lifeEntity(kind, decodeURIComponent(parts[3]));
+    if (parts[3] === undefined) return json(eva.life.entities(kind).map(named));
+    const entity = eva.life.entity(kind, decodeURIComponent(parts[3]));
     return entity === null ? json({ error: "No such entity." }, 404) : json(named(entity));
   }
   return null;

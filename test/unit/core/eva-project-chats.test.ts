@@ -59,7 +59,7 @@ describe("clone reuse (issue 521)", () => {
   const projectFile = (repositories: readonly string[]): string =>
     `---\ncreated: 2025-03-02T10:15\nstatus: active\nrepos:\n${repositories.map((url) => `  - ${url}\n`).join("")}---\n`;
   const newChat = (instance: Eva): Promise<SessionRecord> =>
-    instance.createProjectSession({ projectId, source: "cli" });
+    instance.projectWork.createSession({ projectId, source: "cli" });
 
   beforeEach(() => {
     sandbox.write(vault, `Projects/${projectId}/AGENTS.md`, projectFile([sandbox.remote]));
@@ -78,7 +78,7 @@ describe("clone reuse (issue 521)", () => {
     for (const repository of ["remote", "example-api"])
       // Git on Windows can turn the line ends of a clone into CRLF, so the test compares the lines only.
       expect(readFileSync(join(folder, repository, "AGENTS.md"), "utf8").split(/\r?\n/)[0]).toBe("# Vault");
-    const [clone] = await instance.clones(projectId);
+    const [clone] = await instance.projectWork.clones(projectId);
     expect(clone?.repositories.map((repository) => [repository.name, repository.branch])).toEqual([
       ["example-api", "main"],
       ["remote", "main"],
@@ -174,7 +174,7 @@ describe("clone reuse (issue 521)", () => {
     const engine = readingEngine();
     const instance = start(engine);
     const asking = instance.createAssistantSession({ source: "web" });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId,
       request: "Build the page in @file:Notes/plan.md.",
       reportToSessionId: asking.id,
@@ -198,8 +198,8 @@ describe("clone reuse (issue 521)", () => {
     const instance = start(finishingEngine());
     const first = await newChat(instance);
     const named = (): Promise<unknown> =>
-      instance
-        .createProjectSession({ projectId, cloneName: "clone-0", source: "cli" })
+      instance.projectWork
+        .createSession({ projectId, cloneName: "clone-0", source: "cli" })
         .catch((caught: unknown) => caught);
     expect(await named()).toMatchObject({ code: "session_busy" });
     await instance.sessions.send(first.id, "fix it");
@@ -231,7 +231,7 @@ describe("specialists (#703)", () => {
       return FakeEngine.answer(request, "Noted.");
     });
     const instance = start(engine, { sync: syncOn });
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     expect(chat).toMatchObject({ mode: "project", clone: null, startFolder: coachFolder(), projectId: coachId });
     await instance.sessions.send(chat.id, "I trained legs.");
     expect(engine.requests[0]).toMatchObject({
@@ -251,7 +251,7 @@ describe("specialists (#703)", () => {
   test("the socket filter runs only after the start check says this computer allows it (#760)", async () => {
     const engine = new FakeEngine((request) => FakeEngine.answer(request, "Noted."));
     const instance = start(engine, {}, { nestedSandbox: () => Promise.resolve(true) });
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "Before the check.");
     instance.reportStartMigrations({
       machine: { kind: "done", applied: [], later: [] },
@@ -273,7 +273,7 @@ describe("specialists (#703)", () => {
         toolPlaces: { platform: "linux", userHome: "/srv/person", standalone: true },
       },
     );
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     // Before the check, a command goes in the sandbox: where none can start, it fails and runs nothing.
     await instance.sessions.send(chat.id, "Before the check.");
     instance.reportStartMigrations({
@@ -292,18 +292,18 @@ describe("specialists (#703)", () => {
       {},
       { toolPlaces: { platform: "win32", userHome: "/srv/person", standalone: true } },
     );
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "Before the check.");
     expect(engine.requests.map((request) => request.fileWall?.shellSandbox)).toEqual([false]);
   });
 
   test("a specialist has no clones: a named clone, a fork or a retry in a new clone are refused", async () => {
     const instance = start(new FakeEngine());
-    const named = await instance
-      .createProjectSession({ projectId: coachId, source: "web", cloneName: "clone-0" })
+    const named = await instance.projectWork
+      .createSession({ projectId: coachId, source: "web", cloneName: "clone-0" })
       .catch((error: unknown) => error);
     expect(isEvaError(named, "project_invalid")).toBe(true);
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "first");
     const messageId = instance.sessions.get(chat.id).turns[0]!.lastMessageId!;
     const fork = await instance.forkChat(chat.id, messageId, "clean-clone").catch((error: unknown) => error);
@@ -314,9 +314,9 @@ describe("specialists (#703)", () => {
     expect((await instance.forkChat(chat.id, messageId)).session).toMatchObject({ clone: null, parentId: chat.id });
     // Every other way to a clone or a repository is refused too, such as a cached page's New clone.
     const steps: (() => Promise<unknown>)[] = [
-      () => instance.newClone(coachId),
-      () => instance.repositorySetup(coachId),
-      () => instance.fixRepository(coachId, sandbox.remote, null),
+      () => instance.projectWork.newClone(coachId),
+      () => instance.projectWork.repositorySetup(coachId),
+      () => instance.projectWork.fixRepository(coachId, sandbox.remote, null),
     ];
     for (const step of steps) {
       const caught = await Promise.resolve()
@@ -335,8 +335,8 @@ describe("specialists (#703)", () => {
       "---\ncreated: 2026-01-01T00:00\nstatus: active\ntype: specialist\n---\n# Outside\n",
     );
     const instance = start(new FakeEngine(), { projectRoots: [extra] });
-    const caught = await instance
-      .createProjectSession({ projectId: "2026-01-01-0000-outside", source: "web" })
+    const caught = await instance.projectWork
+      .createSession({ projectId: "2026-01-01-0000-outside", source: "web" })
       .catch((error: unknown) => error);
     expect(isEvaError(caught, "project_invalid")).toBe(true);
   });
@@ -347,7 +347,7 @@ describe("specialists (#703)", () => {
       return FakeEngine.answer(request, "Done.");
     });
     const instance = start(engine, { sync: syncOn });
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(chat.id, "Write a plan.");
     expect(await instance.retryUndoPreview(chat.id, 0)).toMatchObject({ restore: [`Projects/${coachId}/plan.md`] });
     // A file that the chat did not change stays.
@@ -363,7 +363,7 @@ describe("specialists (#703)", () => {
       FakeEngine.answer(request, request.mode === "model-call" ? "Goal: plan the week." : "ok"),
     );
     const instance = start(engine);
-    const old = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const old = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     await instance.sessions.send(old.id, "Plan my week.");
     const { session } = await instance.continueFromSummary(old.id, "web");
     expect(session).toMatchObject({ clone: null, startFolder: coachFolder(), continuedFrom: old.id });
@@ -377,7 +377,7 @@ describe("specialists (#703)", () => {
     );
     const instance = start(engine);
     const asking = instance.createAssistantSession({ source: "web" });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: coachId,
       request: "Plan the week.",
       reportToSessionId: asking.id,
@@ -399,7 +399,7 @@ describe("specialists (#703)", () => {
     const engine = readingEngine();
     const instance = start(engine, { sync: syncOn });
     const asking = instance.createAssistantSession({ source: "web" });
-    await instance.startProjectWork({
+    await instance.projectWork.start({
       projectId: coachId,
       request: `Plan the week from @file:Notes/plan.md and @file:Projects/${coachId}/log.md.`,
       reportToSessionId: asking.id,
@@ -418,7 +418,7 @@ describe("specialists (#703)", () => {
     const engine = readingEngine();
     const instance = start(engine);
     const asking = instance.createAssistantSession({ source: "web" });
-    await instance.startProjectWork({
+    await instance.projectWork.start({
       projectId: coachId,
       request: "Use @file:Notes/keys.txt.",
       reportToSessionId: asking.id,
@@ -429,7 +429,7 @@ describe("specialists (#703)", () => {
 
   test("a message to a specialist chat that names a gone file is refused before it is sent (#753)", async () => {
     const instance = start(new FakeEngine());
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     const caught = (() => {
       try {
         instance.checkMessage(chat.id, "Read @file:Notes/gone.md");
@@ -444,16 +444,23 @@ describe("specialists (#703)", () => {
   test("the type changes only while the project has no chat and no clone, so no chat changes its kind", async () => {
     const instance = start(new FakeEngine());
     const details = { title: "Coach", status: "active" as const, tags: [], repos: [] };
-    const asSoftware = instance.saveProjectDetails(coachId, instance.projectFile(coachId).version, {
-      ...details,
-      type: "software",
-    });
+    const asSoftware = instance.projectWork.saveProjectDetails(
+      coachId,
+      instance.projectWork.projectFile(coachId).version,
+      {
+        ...details,
+        type: "software",
+      },
+    );
     expect(asSoftware.details?.type).toBe("software");
-    const back = instance.saveProjectDetails(coachId, asSoftware.version, { ...details, type: "specialist" });
-    await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const back = instance.projectWork.saveProjectDetails(coachId, asSoftware.version, {
+      ...details,
+      type: "specialist",
+    });
+    await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     const caught = (() => {
       try {
-        return instance.saveProjectDetails(coachId, back.version, { ...details, type: "software" });
+        return instance.projectWork.saveProjectDetails(coachId, back.version, { ...details, type: "software" });
       } catch (error) {
         return error;
       }
@@ -461,13 +468,13 @@ describe("specialists (#703)", () => {
     expect(isEvaError(caught, "project_invalid")).toBe(true);
     // The whole-file editor follows the same rule.
     const edited = back.text.replace("type: specialist\n", "type: software\n");
-    expect(() => instance.saveProjectFile(coachId, back.version, edited)).toThrow("has chats");
+    expect(() => instance.projectWork.saveProjectFile(coachId, back.version, edited)).toThrow("has chats");
   });
 
   test("a type changed by hand stops a specialist chat, so it never runs at the root of a software project", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     writeFileSync(
       join(coachFolder(), "AGENTS.md"),
       "---\ncreated: 2025-03-02T10:15\nstatus: active\ntype: software\n---\n# Coach\n",
@@ -489,7 +496,7 @@ describe("specialists (#703)", () => {
     const turn = instance.sessions.send(asking.id, "plan it");
     await waitFor(() => engine.requests.length === 1);
     // The Assistant runs `eva work` inside its own turn, which goes on after the command returns.
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: coachId,
       request: "Plan the week.",
       reportToSessionId: asking.id,
@@ -507,7 +514,7 @@ describe("specialists (#703)", () => {
 
   test("a new specialist from the form gets its first chat in its folder", async () => {
     const instance = start(new FakeEngine());
-    const result = await instance.createProject({
+    const result = await instance.projects.create({
       name: "Trainer",
       description: "",
       status: "active",
@@ -528,8 +535,8 @@ describe("specialists (#703)", () => {
   test("a specialist chat gets a sent file in its project's received folder, open to it read-only (#768)", async () => {
     const engine = new FakeEngine();
     const instance = start(engine);
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
-    const { path, note } = instance.receiveFile("plan.pdf", new Uint8Array([1, 2, 3]), chat.id);
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
+    const { path, note } = instance.files.receive("plan.pdf", new Uint8Array([1, 2, 3]), chat.id);
     expect(path).toMatch(new RegExp(`^\\.eva/scratch/received/${coachId}/plan-[0-9a-f]{12}\\.pdf$`));
     // The file is outside the chat's folder, so the note gives its full path and says what to do with it.
     expect(note).toBe(
@@ -546,16 +553,16 @@ describe("specialists (#703)", () => {
     const saved = join(vault, path);
     expect(wallRefusesPath(wall, saved, coachFolder(), { reads: true })).toBe(false);
     expect(wallRefusesPath(wall, saved, coachFolder())).toBe(true);
-    const assistantFile = instance.receiveFile("bank.pdf", new Uint8Array([9]), null).path;
+    const assistantFile = instance.files.receive("bank.pdf", new Uint8Array([9]), null).path;
     expect(wallRefusesPath(wall, join(vault, assistantFile), coachFolder(), { reads: true })).toBe(true);
   });
 
   test("a chat whose project is gone takes no file (#768)", async () => {
     const instance = start(new FakeEngine());
-    const chat = await instance.createProjectSession({ projectId: coachId, source: "web" });
+    const chat = await instance.projectWork.createSession({ projectId: coachId, source: "web" });
     rmSync(coachFolder(), { recursive: true, force: true });
     const caught = await Promise.resolve()
-      .then(() => instance.receiveFile("plan.pdf", new Uint8Array([1, 2, 3]), chat.id))
+      .then(() => instance.files.receive("plan.pdf", new Uint8Array([1, 2, 3]), chat.id))
       .catch((error: unknown) => error);
     expect(isEvaError(caught, "project_not_found")).toBe(true);
     expect(existsSync(join(vault, ".eva", "scratch", "received"))).toBe(false);
@@ -580,8 +587,8 @@ describe("general projects (#768)", () => {
       return FakeEngine.answer(request, "Noted.");
     });
     const instance = start(engine, { sync: syncOn });
-    expect(instance.projects().find((project) => project.id === houseId)?.frontMatter.type).toBe("general");
-    const chat = await instance.createProjectSession({ projectId: houseId, source: "web" });
+    expect(instance.projects.list().find((project) => project.id === houseId)?.frontMatter.type).toBe("general");
+    const chat = await instance.projectWork.createSession({ projectId: houseId, source: "web" });
     expect(chat).toMatchObject({ mode: "project", clone: null, startFolder: houseFolder(), projectId: houseId });
     await instance.sessions.send(chat.id, "Plan the walls.");
     expect(engine.requests[0]).toMatchObject({
@@ -597,11 +604,11 @@ describe("general projects (#768)", () => {
     const engine = new FakeEngine((request) => FakeEngine.answer(request, "Done."));
     const instance = start(engine);
     const clone = await Promise.resolve()
-      .then(() => instance.newClone(houseId))
+      .then(() => instance.projectWork.newClone(houseId))
       .catch((error: unknown) => error);
     expect(isEvaError(clone, "project_invalid")).toBe(true);
     const asking = instance.createAssistantSession({ source: "web" });
-    const work = await instance.startProjectWork({
+    const work = await instance.projectWork.start({
       projectId: houseId,
       request: "Plan.",
       reportToSessionId: asking.id,
@@ -616,23 +623,30 @@ describe("general projects (#768)", () => {
 
   test("general and specialist switch while the project has chats, and a repository keeps it general", async () => {
     const instance = start(new FakeEngine());
-    await instance.createProjectSession({ projectId: houseId, source: "web" });
+    await instance.projectWork.createSession({ projectId: houseId, source: "web" });
     const details = { title: "House", status: "active" as const, tags: [], repos: [] };
-    const specialist = instance.saveProjectDetails(houseId, instance.projectFile(houseId).version, {
-      ...details,
-      type: "specialist",
-    });
+    const specialist = instance.projectWork.saveProjectDetails(
+      houseId,
+      instance.projectWork.projectFile(houseId).version,
+      {
+        ...details,
+        type: "specialist",
+      },
+    );
     expect(specialist.details?.type).toBe("specialist");
-    const general = instance.saveProjectDetails(houseId, specialist.version, { ...details, type: "general" });
+    const general = instance.projectWork.saveProjectDetails(houseId, specialist.version, {
+      ...details,
+      type: "general",
+    });
     expect(general.details?.type).toBe("general");
-    const withRepo = instance.saveProjectDetails(houseId, general.version, {
+    const withRepo = instance.projectWork.saveProjectDetails(houseId, general.version, {
       ...details,
       repos: ["https://github.com/example/example-app"],
     });
     expect(withRepo.details?.type).toBe("general");
     const caught = (() => {
       try {
-        return instance.saveProjectDetails(houseId, withRepo.version, { ...details, type: "software" });
+        return instance.projectWork.saveProjectDetails(houseId, withRepo.version, { ...details, type: "software" });
       } catch (error) {
         return error;
       }
@@ -642,20 +656,20 @@ describe("general projects (#768)", () => {
 
   test("a raw save that adds repos to a general project with no type key says how to keep it general", async () => {
     const instance = start(new FakeEngine());
-    await instance.createProjectSession({ projectId: houseId, source: "web" });
-    const file = instance.projectFile(houseId);
+    await instance.projectWork.createSession({ projectId: houseId, source: "web" });
+    const file = instance.projectWork.projectFile(houseId);
     const edited = file.text.replace(
       "status: active\n",
       "status: active\nrepos:\n  - https://github.com/example/example-app\n",
     );
-    expect(() => instance.saveProjectFile(houseId, file.version, edited)).toThrow(
+    expect(() => instance.projectWork.saveProjectFile(houseId, file.version, edited)).toThrow(
       "Its repos make it a software project. To keep it general, write `type: general`.",
     );
   });
 
   test("a new general project from the form opens no chat and has no specialist line", async () => {
     const instance = start(new FakeEngine());
-    const result = await instance.createProject({
+    const result = await instance.projects.create({
       name: "Model",
       description: "A scale model.",
       status: "active",

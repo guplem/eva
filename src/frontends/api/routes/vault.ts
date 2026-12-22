@@ -26,7 +26,7 @@ const vaultUpgradeSchema = z.object({ action: z.enum(["start", "finish", "drop",
 const templateChoiceSchema = z.object({ path: z.string().min(1).max(500), choice: z.enum(["new", "mine"]) });
 
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
-  if (method === "POST" && url.pathname === "/api/vault/sync") return json(await eva.syncVault());
+  if (method === "POST" && url.pathname === "/api/vault/sync") return json(await eva.vault.syncNow());
   if (method === "GET" && url.pathname === "/api/vault/structure") {
     const structure = eva.vaultStructure();
     return structure === null ? json({ error: "No vault is configured." }, 409) : json(structure);
@@ -49,14 +49,14 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
   if (method === "POST" && url.pathname === "/api/vault/push")
     return json(await eva.pushVault(vaultPushSchema.parse(await request.json()).repository));
   if (url.pathname === "/api/vault/conflicts") {
-    if (method === "GET") return json(await eva.vaultConflicts());
+    if (method === "GET") return json(await eva.vault.conflicts());
     if (method === "POST") {
       const { path, choice } = conflictPickSchema.parse(await request.json());
-      return json(await eva.resolveVaultConflict(path, choice));
+      return json(await eva.vault.resolve(path, choice));
     }
   }
   if (method === "GET" && url.pathname === "/api/about-me") {
-    const facts = await eva.personalFacts();
+    const facts = await eva.facts.read();
     return facts === null ? json({ error: "No vault is configured." }, 409) : json(facts);
   }
   if (url.pathname === "/api/template-parts") return templatePartsRoute(request, method, eva);

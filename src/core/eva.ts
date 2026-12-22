@@ -15,7 +15,6 @@ import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } 
 import { EvaError, isEvaError } from "../shared/errors.ts";
 import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
-import { backgroundRunner, type InBackground } from "../shared/background.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
 import {
@@ -28,7 +27,6 @@ import {
 } from "../shared/pi-login.ts";
 import type { SessionEvent, TurnUsage } from "../shared/events.ts";
 import { Redactor } from "../shared/redaction.ts";
-import type { LifeKind } from "../shared/life-kinds.ts";
 import { evaVersion } from "../shared/version.ts";
 import { AlertCenter, type Alert, type AlertProblem, type ProblemDetail } from "./alerts/alert-center.ts";
 import { ChatNotifications, holdingChat, type NotificationKind } from "./alerts/chat-notifications.ts";
@@ -95,62 +93,21 @@ import { EvaCore } from "./modes/eva-core.ts";
 import { SpecialistPreparer } from "./modes/specialist-mode.ts";
 import type { VaultSyncPort } from "./modes/vault-turns.ts";
 import { ProjectPreparer } from "./modes/project-mode.ts";
-import {
-  CloneOriginStore,
-  readOriginUrl,
-  TrustStore,
-  type Clone,
-  type CloneDetails,
-  type TrustAnswer,
-} from "./projects/clones.ts";
-import { checkMentions, saveInClone, withBaseNames } from "./projects/clone-files.ts";
+import { CloneOriginStore, readOriginUrl, TrustStore, type TrustAnswer } from "./projects/clones.ts";
+import { checkMentions, withBaseNames } from "./projects/clone-files.ts";
 import {
   ProjectWork,
   type BranchResult,
-  type CloneFetch,
   type ForkFiles,
   type NewChatInput,
-  type NewProjectChatInput,
-  type ProjectWorkInput,
-  type RepositoryFixResult,
   type RetryChoice,
 } from "./projects/project-work.ts";
-import { dropFavorites, moveFavorites, readFavorites, setFavorite, type Favorite } from "./files/vault-favorites.ts";
-import {
-  browseVault,
-  decryptMoveOf,
-  encryptMoveOf,
-  existingVaultPaths,
-  normalizedPath,
-  renameVaultEntry,
-  createVaultEntry,
-  deleteVaultEntry,
-  duplicateVaultFile,
-  saveVaultFile,
-  type BrowsedPath,
-} from "./files/file-browser.ts";
-import { downloadVaultPath, viewVaultFile, type VaultDownload } from "./files/file-download.ts";
-import { thumbnailOf } from "./files/file-thumbnail.ts";
-import { findBacklinks, type BacklinksResult } from "./files/vault-backlinks.ts";
-import { searchVault, type SearchResult } from "./files/vault-search.ts";
-import { receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
-import { receivedFileNote } from "../shared/received-files.ts";
+import { receivedFolder } from "./files/vault-files.ts";
 import { googleMcpServer } from "./google/google-mcp.ts";
 import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
 import { ClaudeLogin } from "./setup/claude-login.ts";
 import { googleScopes } from "./google/google-scopes.ts";
 import { googleStep } from "./google/google-steps.ts";
-import { discoverProjects, searchProjects, type Project, type ProjectQuery } from "./projects/project-catalog.ts";
-import {
-  discoverLifeEntities,
-  readLifeEntity,
-  redactLifeEntity,
-  type LifeEntity,
-  type LifeEntityDetail,
-} from "./life/life-catalog.ts";
-import { createProject, type NewProjectInput, type NewProjectResult } from "./projects/new-project.ts";
-import { projectCreatedAt } from "./projects/project-id.ts";
-import { createDriveFolder } from "./google/google-drive.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
@@ -181,28 +138,19 @@ import {
 import { GoogleTasks } from "./google/google-tasks.ts";
 import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
 import type { GithubWrite } from "./projects/repository-fixes.ts";
-import type { SetupReport } from "./projects/repository-setup.ts";
-import type { RepositoryTypeName } from "./projects/repository-types.ts";
-import type { ProjectDetails, ProjectFile } from "./projects/project-file.ts";
 import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
 import { StepExplainer } from "./sessions/step-explainer.ts";
 import { AssistantRules } from "./modes/assistant-rules.ts";
-import { assertPinnable, SessionManager, type AnswerTimeouts, type ChatDefaults } from "./sessions/session-manager.ts";
+import { SessionManager, type AnswerTimeouts, type ChatDefaults } from "./sessions/session-manager.ts";
 import { answersToUndo, refsStillNamed } from "./sessions/retry-undo.ts";
 import { ModelCalls, type ModelCallResult } from "./model-calls/model-calls.ts";
 import { ComposerMenu } from "./composer-menu/composer-menu.ts";
 import { SessionStore, type SessionRecord } from "./sessions/session-store.ts";
 import { StepDetailsStore } from "./sessions/step-details-store.ts";
 import { UnsentTextStore } from "./sessions/unsent-texts.ts";
-import {
-  type ConflictChoice,
-  type ConflictResolution,
-  VaultSync,
-  type VaultConflictReport,
-  type VaultSyncState,
-} from "./vault/vault-sync.ts";
-import { VaultUpkeep, type SyncNowState } from "./vault/vault-upkeep.ts";
+import { VaultSync, type VaultSyncState } from "./vault/vault-sync.ts";
+import { VaultUpkeep } from "./vault/vault-upkeep.ts";
 import { VaultUpgrade, type UpgradeAction } from "./vault/vault-upgrade.ts";
 import {
   newestStructureVersion,
@@ -223,14 +171,7 @@ import { SecretMatcher } from "./vault/secret-files.ts";
 import type { UndoPreview } from "./vault/vault-snapshots.ts";
 import { alignmentProblem, TemplateAlignment, templateHistory, type TemplatePart } from "./vault/template-alignment.ts";
 import { templateParts } from "./vault/vault-template.ts";
-import {
-  aboutMeFileOf,
-  firstCommitDay,
-  installedOn,
-  readAboutMe,
-  readHomePlace,
-  type AboutMe,
-} from "./vault/about-me.ts";
+import { aboutMeFileOf, readHomePlace } from "./vault/about-me.ts";
 import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
 import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
@@ -241,7 +182,7 @@ import { distanceMeters, LocationKeeper, type LocationInput, type LocationSource
 import { GitHubBrowserLogin, type DeviceLogin } from "./vault/github-browser-login.ts";
 import { logInGitHubCli, logOutGitHubCli } from "./vault/github-cli-login.ts";
 import { githubClientId, githubDeviceLogin } from "./vault/github-login.ts";
-import { createGitHubRepository, type GitHubRepository } from "./vault/github-repositories.ts";
+import type { GitHubRepository } from "./vault/github-repositories.ts";
 import { VaultSetup, type NewVaultAnswers, type VaultSetupResult } from "./vault/vault-setup.ts";
 import type { ToolPlaces } from "./tool-versions.ts";
 import type { LatestVersionSources } from "./tool-latest.ts";
@@ -261,14 +202,21 @@ import { WidgetApprovals } from "./widgets/widget-approvals.ts";
 import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
 import { Widgets } from "./widgets/widgets.ts";
-import { ChatPages, savedPathOf } from "./pages/chat-pages.ts";
-import { olderVersionPath, pagePlaces, type PagePlaces } from "./pages/page-places.ts";
-import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
+import { ChatPages } from "./pages/chat-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
 import { ShellWalls } from "./shell-sandbox/shell-walls.ts";
 import type { ShellWallGap } from "./shell-wall.ts";
-import { searchIndexProblem, SearchIndexSync, type VaultSearchIndex } from "./files/windows-search.ts";
+import type { VaultSearchIndex } from "./files/windows-search.ts";
+import { backgroundRunner, type InBackground } from "../shared/background.ts";
+import { Files } from "./files/files.ts";
+import { SearchIndex } from "./files/search-index.ts";
+import { PageKeeper } from "./pages/page-keeper.ts";
+import { Life } from "./life/life.ts";
+import { PersonalFacts } from "./vault/personal-facts.ts";
+import { Projects } from "./projects/projects.ts";
+import { requireVault } from "./vault/vault-presence.ts";
+import { effectiveTimeZone } from "./settings/time-zone.ts";
 
 /** The Vault structure card (#773). */
 export interface VaultStructureView {
@@ -280,14 +228,6 @@ export interface VaultStructureView {
   readonly summary: string;
   /** False on a satellite: only the hub upgrades the vault. */
   readonly canUpgrade: boolean;
-}
-
-/** The person's facts as the web page reads them. */
-export interface PersonalFactsView extends Omit<AboutMe, "problems"> {
-  /** The day that Eva started on the vault, as `YYYY-MM-DD`. */
-  readonly installedOn: string | null;
-  /** The facts that Eva still needs, the most useful first. */
-  readonly missing: readonly ("birthDate" | "region")[];
 }
 
 /** Where the person is, for scripts such as a weather forecast. */
@@ -471,19 +411,6 @@ function isEvaWorkPath(path: string): boolean {
   return path.replaceAll("\\", "/").toLowerCase().startsWith(`${ownerFolders.eva.toLowerCase()}/`);
 }
 
-/** The zone that a chat uses: the setting when it is a zone that `Intl` knows, else the computer's. */
-function effectiveTimeZone(setting: string | null): string {
-  if (setting !== null) {
-    try {
-      new Intl.DateTimeFormat("en-GB", { timeZone: setting });
-      return setting;
-    } catch {
-      // A bad zone from another computer falls back below.
-    }
-  }
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
 /** The Setup section: the settings' state, and the progress list. */
 export interface EvaSetupState extends SetupState {
   readonly progress: readonly ProgressStep[];
@@ -538,6 +465,16 @@ export const maxLogEntries = 100;
 
 export class Eva {
   readonly sessions: SessionManager;
+  /** The vault's files for the file explorer and the chats. */
+  readonly files: Files;
+  /** Keeps and pins the pages of the chat answers. */
+  readonly savedPages: PageKeeper;
+  /** The entities of `Life/`. */
+  readonly life: Life;
+  /** The person's facts from `Life/About me.md`. */
+  readonly facts: PersonalFacts;
+  /** The projects of the vault: the list, and the new project. */
+  readonly projects: Projects;
   /** The person's rules for chat names. Null when no vault is configured. */
   readonly chatNames: ChatNamer | null;
   /** The text actions and saved prompts of the message box, or null without a vault. */
@@ -579,26 +516,22 @@ export class Eva {
   readonly phoneAccess: PhoneAccess;
   private readonly shellWalls: ShellWalls;
   private readonly housekeeping: Housekeeping;
+  /** Runs a task that nobody awaits, and logs its failure. */
   private readonly inBackground: InBackground;
   private readonly options: EvaOptions;
   private readonly redactor: Redactor;
   /** The last result of each Test since the start. A restart clears them: the tokens may have changed. */
   private readonly checkResults: Map<CheckName, CheckRecord>;
-  private readonly facts: InstanceFacts;
-  private readonly vault: VaultUpkeep;
+  private readonly instanceFacts: InstanceFacts;
+  readonly vault: VaultUpkeep;
   /** The steps of a vault upgrade (#773). Null when no vault is configured. */
   private readonly vaultUpgrade: VaultUpgrade | null;
   private readonly locations: LocationKeeper;
   /** True while a location write waits in the sync queue. */
   private locationWriteQueued = false;
-  /** The day of the vault's first commit, read once. */
-  private vaultFirstCommit: Promise<string | null> | null;
-  /** The git environment of this instance, for reads of the vault's history. */
-  private readonly gitEnvironmentForReads: Readonly<Record<string, string>>;
   private readonly settings: LiveSettings;
-  private readonly projectWork: ProjectWork;
-  /** Null when this computer has no Windows Search index to keep. */
-  private readonly searchIndex: SearchIndexSync | null;
+  readonly projectWork: ProjectWork;
+  private readonly searchIndex: SearchIndex;
   private readonly chatSummaries: ChatSummarizer;
   private readonly stepExplainer: StepExplainer;
   /** One explanation for each waiting request, so a second device or a reload asks no new model call. */
@@ -648,19 +581,17 @@ export class Eva {
 
   constructor(options: EvaOptions) {
     this.options = options;
-    this.backgroundTicking = false;
     this.inBackground = backgroundRunner(options.logger);
+    this.backgroundTicking = false;
     this.machine = options.config.machineName ?? hostname();
     const vaultPath = options.config.vaultPath;
-    this.facts = {
+    this.instanceFacts = {
       paths: options.paths,
       processEnvironment: options.processEnvironment,
       ...(options.evaCommand === undefined ? {} : { evaCommand: options.evaCommand }),
       commitIdentity: commitIdentity(options.paths, options.config),
     };
-    const ownGitEnvironment = gitEnvironment(this.facts, options.secrets);
-    this.gitEnvironmentForReads = ownGitEnvironment;
-    this.vaultFirstCommit = null;
+    const ownGitEnvironment = gitEnvironment(this.instanceFacts, options.secrets);
 
     const redactor = new Redactor();
     for (const secret of Object.values(options.secrets)) redactor.addSecret(secret);
@@ -815,7 +746,7 @@ export class Eva {
       start: options.startTerminal ?? systemTerminalProcessStarter,
       program: () => options.claudeExecutable ?? this.tools.programOf("claude"),
       cwd: options.paths.root,
-      environment: () => engineToolEnvironment(this.facts),
+      environment: () => engineToolEnvironment(this.instanceFacts),
     });
     this.githubCliChanges = Promise.resolve();
     this.githubLogin = new GitHubBrowserLogin({
@@ -825,7 +756,11 @@ export class Eva {
         await this.saveSecret("githubToken", token);
       },
     });
-    const agentEnvironment = engineEnvironment(this.facts, options.secrets, options.config.engines.claudeCode.provider);
+    const agentEnvironment = engineEnvironment(
+      this.instanceFacts,
+      options.secrets,
+      options.config.engines.claudeCode.provider,
+    );
     // An Assistant chat and a specialist chat both work in the vault (#703).
     const vaultSync: VaultSyncPort = {
       pull: () => this.vault.pull(),
@@ -881,6 +816,22 @@ export class Eva {
             evaVersion,
             now: options.now,
           });
+    this.projects = new Projects({
+      vaultPath,
+      projectRoots: options.config.projectRoots,
+      timeZone: options.config.timeZone,
+      now: options.now,
+      githubToken: () => this.settings.secrets.githubToken,
+      ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
+      driveInputs: () => ({
+        config: this.settings.config.google,
+        client: this.googleClient(),
+        credentialsFolder: googleCredentialsFolder(options.paths),
+        ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
+      }),
+      setUpRepository: (projectId, url) => this.projectWork.setUpRepository(projectId, url),
+      startChat: async (projectId) => (await this.projectWork.createSession({ projectId, source: "web" })).id,
+    });
 
     this.sessions = new SessionManager({
       ...(chatNamer === null ? {} : { chatNaming: chatNamer }),
@@ -917,7 +868,7 @@ export class Eva {
             ),
           // From memory, as the format block: a change reaches the next new chat, and a denied call tells the model at once.
           outwardActionLevels: () => this.settings.config.outwardActions,
-          projects: () => this.projects(),
+          projects: () => this.projects.list(),
           // Read at each call: the widgets exist only after the session manager.
           widgetLines: () => this.widgets?.formats.promptLines() ?? [],
           checkWidgetData: (paths) => this.widgets?.formats.check(paths) ?? [],
@@ -941,7 +892,7 @@ export class Eva {
           environment: agentEnvironment,
           // A project that is gone keeps its chat's refusal to the engine: its folder no longer exists.
           isSpecialist: (projectId) => {
-            const type = this.projects().find((project) => project.id === projectId)?.frontMatter.type;
+            const type = this.projects.list().find((project) => project.id === projectId)?.frontMatter.type;
             return type === undefined || !worksInClones(type);
           },
           wallRoots: () => this.shellWalls.roots(),
@@ -964,7 +915,7 @@ export class Eva {
       sessions: this.sessions,
       engineEnvironment: agentEnvironment,
       summarizer: this.chatSummaries,
-      projects: () => this.projects(),
+      projects: () => this.projects.list(),
       defaultEngine: options.config.engines.default,
       runner: options.runner,
       gitEnvironment: ownGitEnvironment,
@@ -973,35 +924,39 @@ export class Eva {
         this.inBackground(what, task);
       },
       modelCalls: this.modelCalls,
-      onClonesChanged: () => this.requestSearchIndex(),
+      onClonesChanged: () => this.searchIndex.request(),
       toolCacheRoot: toolCacheRoot(options.paths),
       ...(options.githubRequest === undefined ? {} : { githubRequest: options.githubRequest }),
       ...(options.githubWrite === undefined ? {} : { githubWrite: options.githubWrite }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
-    const searchIndex = options.searchIndex;
-    this.searchIndex =
-      searchIndex === undefined || vaultPath === null
-        ? null
-        : new SearchIndexSync(async () => {
-            const result = await searchIndex(vaultPath, { runner: options.runner, environment: ownGitEnvironment });
-            // Each turn asks for a sync, so a sync that changed nothing writes no line.
-            const quiet =
-              result.kind === "synced" &&
-              result.added + result.removed === 0 &&
-              result.cut !== true &&
-              result.skipped === undefined;
-            if (!quiet) {
-              const fine =
-                (result.kind === "synced" && result.cut !== true && result.skipped === undefined) ||
-                result.kind === "unavailable";
-              options.logger?.log(fine ? "info" : "warn", "The Windows Search sync ended.", { ...result });
-            }
-            this.alerts.report("windows_search", searchIndexProblem(result));
-            // A save that hangs can hang the whole search service: another one would only wait too. A
-            // service that is off stays off until the person turns it on, so the next start checks again.
-            return result.kind === "timeout" || result.kind === "unavailable" ? "stop" : undefined;
-          });
+    this.searchIndex = new SearchIndex({
+      vaultPath,
+      ...(options.searchIndex === undefined ? {} : { sync: options.searchIndex }),
+      runner: options.runner,
+      gitEnvironment: ownGitEnvironment,
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      inBackground: this.inBackground,
+    });
+    this.files = new Files({
+      vaultPath,
+      redact: (text) => redactor.redact(text),
+      chatOf: (sessionId) => this.sessions.get(sessionId),
+      projects: () => this.projects.list(),
+      encryption: this.encryption,
+      plainOnRemote: (paths) => this.vault.plainOnRemote(paths),
+      checkPlainHistory: () => this.checkPlainHistory(),
+    });
+    this.savedPages = new PageKeeper({
+      vaultPath,
+      now: options.now,
+      sessions: this.sessions,
+      projects: () => this.projects.list(),
+      favorites: () => this.files.favorites(),
+    });
+    this.life = new Life({ vaultPath, redact: (text) => redactor.redact(text) });
+    this.facts = new PersonalFacts({ vaultPath, runner: options.runner, gitEnvironment: ownGitEnvironment });
 
     // The widget feeds of Google read the login and the settings at each call, so a change applies at once.
     const googleFeed = {
@@ -1090,7 +1045,7 @@ export class Eva {
               environment: ownGitEnvironment,
               ...(options.widgetRemote === undefined ? {} : { remoteOf: options.widgetRemote }),
             }),
-            projects: () => this.projects(),
+            projects: () => this.projects.list(),
             baseWidgets: options.baseWidgets ?? baseWidgets,
             location: () => this.locations.newest(),
             calendar: new GoogleCalendar(googleFeed),
@@ -1129,7 +1084,7 @@ export class Eva {
       gitEnvironment: () => {
         const saved = this.settings.saved();
         const identity = commitIdentity(options.paths, saved.config);
-        return gitEnvironment({ ...this.facts, commitIdentity: identity }, saved.secrets);
+        return gitEnvironment({ ...this.instanceFacts, commitIdentity: identity }, saved.secrets);
       },
       githubToken: () => this.settings.saved().secrets.githubToken,
       ...(options.githubApiBaseUrl === undefined ? {} : { githubApiBaseUrl: options.githubApiBaseUrl }),
@@ -1169,7 +1124,7 @@ export class Eva {
       paths: options.paths,
       runner: options.runner,
       processEnvironment: options.processEnvironment,
-      facts: this.facts,
+      facts: this.instanceFacts,
       claudeExecutable: options.claudeExecutable ?? null,
       piExecutable: options.config.engines.pi.executable,
       engineNames: options.engines.map((engine) => engine.name),
@@ -1217,7 +1172,7 @@ export class Eva {
     this.engineUpdates = new EngineUpdates({
       executable: options.claudeExecutable ?? null,
       runner: options.runner,
-      environment: engineToolEnvironment(this.facts),
+      environment: engineToolEnvironment(this.instanceFacts),
       // A restart would cut `claude update` off, so it waits for Eva's own download. Once the
       // new version is in place, her restart waits for this update instead.
       isIdle: () => !this.workRuns() && !this.updates.downloading(),
@@ -1244,7 +1199,7 @@ export class Eva {
       if (event.kind !== "turn_finished") return;
       // A turn can make a file for the Start menu to skip, such as `node_modules` in a clone or a secret
       // file in the vault. A sync with no change starts no PowerShell, so each turn can ask.
-      this.requestSearchIndex();
+      this.searchIndex.request();
       this.lastTurn = { ...event.usage, at: event.at, costUsd: event.costUsd };
       // The cache counts go in the log too, so a broken prompt cache shows (lesson 120).
       options.logger?.log("info", "A turn finished.", { sessionId: event.sessionId, ...event.usage });
@@ -1360,7 +1315,7 @@ export class Eva {
   startBackgroundWork(): void {
     if (this.sweepTimer === null && this.options.config.sync.enabled) {
       this.sweepTimer = setInterval(() => {
-        this.inBackground("The idle sweep", () => this.sweep());
+        this.inBackground("The idle sweep", () => this.vault.sweep());
       }, this.options.config.sync.sweepSeconds * 1_000);
     }
     this.backgroundTimer ??= setInterval(() => {
@@ -1562,7 +1517,7 @@ export class Eva {
     if (vaultPath !== null && readHubClaim(vaultPath)?.machine !== this.machine) {
       claimHub(vaultPath, this.machine, this.options.now());
       this.options.logger?.log("info", "This machine is now the hub.", { machine: this.machine });
-      await this.syncVault();
+      await this.vault.syncNow();
     }
     this.noticeRoleChange();
     return this.status();
@@ -1571,21 +1526,6 @@ export class Eva {
   /** The computers that run Eva with this vault, the hub first, for the Devices page. */
   computers(): ComputerSummary[] {
     return listComputers(this.options.config.vaultPath, this.machine, evaVersion, this.role());
-  }
-
-  /** "Sync now": brings the remote's changes in, then commits and pushes this machine's changes. */
-  syncVault(): Promise<SyncNowState> {
-    return this.vault.syncNow();
-  }
-
-  /** The vault notes that conflict now, so a phone can pick a version of each. */
-  vaultConflicts(): Promise<VaultConflictReport> {
-    return this.vault.conflicts();
-  }
-
-  /** A pick for one conflicted note; see `VaultUpkeep.resolve`. */
-  resolveVaultConflict(path: string, choice: ConflictChoice): Promise<ConflictResolution> {
-    return this.vault.resolve(path, choice);
   }
 
   /**
@@ -1858,15 +1798,9 @@ export class Eva {
     // A restart lost the open notices about plain versions: the unread ones open again, unsent (#1110).
     this.plainHistory.reopen();
     this.shellWalls.check();
-    this.requestSearchIndex();
+    this.searchIndex.request();
     this.noticeVaultSecrets();
     this.encryptVaultSecrets();
-  }
-
-  /** Syncs the vault's rules in the Windows Search index, in the background (#942). */
-  private requestSearchIndex(): void {
-    const searchIndex = this.searchIndex;
-    if (searchIndex !== null) this.inBackground("The Windows Search sync", () => searchIndex.request());
   }
 
   /**
@@ -1881,29 +1815,6 @@ export class Eva {
           reason: error instanceof Error ? error.message : String(error),
         }),
     );
-  }
-
-  /**
-   * The person's facts that the web page uses, from `Life/About me.md`, and the facts that Eva
-   * still needs. Null when no vault is configured.
-   */
-  async personalFacts(): Promise<PersonalFactsView | null> {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null) return null;
-    // The first commit never changes, so one git call serves every read.
-    this.vaultFirstCommit ??= firstCommitDay(vaultPath, this.options.runner, this.gitEnvironmentForReads);
-    const firstCommit = await this.vaultFirstCommit;
-    const about = readAboutMe(vaultPath);
-    // The most useful fact first: the new chat page asks for one at a time.
-    const missing = (["birthDate", "region"] as const).filter((key) => about[key] === null);
-    return {
-      name: about.name,
-      birthDate: about.birthDate,
-      region: about.region,
-      hemisphere: about.hemisphere,
-      installedOn: installedOn(vaultPath, firstCommit),
-      missing,
-    };
   }
 
   /**
@@ -2176,11 +2087,6 @@ export class Eva {
     this.evaWorkTimer = null;
   }
 
-  /** Saves changes made outside a turn. It never runs during an Assistant turn (lessons 22, 30). */
-  sweep(): Promise<VaultSyncState["status"]> {
-    return this.vault.sweep();
-  }
-
   /** Removes secrets from a text that leaves the core, such as an error message (lesson 95). */
   redact(text: string): string {
     return this.redactor.redact(text);
@@ -2221,12 +2127,6 @@ export class Eva {
   displayFormat(): StatusFormat {
     const { clock, weekStart, units, language } = formatSettingsOf(this.settings.config, this.options.config.vaultPath);
     return { clock, weekStart, units, language };
-  }
-
-  projects(query: ProjectQuery = {}): Project[] {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null) return [];
-    return searchProjects(discoverProjects({ vaultPath, extraRoots: this.options.config.projectRoots }), query);
   }
 
   /** The model and effort from Settings for a new chat of a mode, read at each call (#1261). */
@@ -2285,11 +2185,6 @@ export class Eva {
     const answers = undo ? answersToUndo(this.sessions.list(), sessionId, turnIndex) : [];
     if (answers.length > 0) await this.vault.undo(answers);
     return this.sessions.retry(sessionId, turnIndex);
-  }
-
-  /** A Project chat in the named clone, or in a free clone, or in a new clone. */
-  createProjectSession(input: NewProjectChatInput): Promise<SessionRecord> {
-    return this.projectWork.createSession(input);
   }
 
   /**
@@ -2373,7 +2268,7 @@ export class Eva {
     let created: SessionRecord;
     if (old.mode === "assistant") created = this.createAssistantSession(input);
     else if (old.projectId === null) throw new EvaError("project_not_found", "This Project chat names no project.");
-    else created = await this.createProjectSession({ ...input, projectId: old.projectId });
+    else created = await this.projectWork.createSession({ ...input, projectId: old.projectId });
     return {
       session: this.sessions.continueFrom(created.id, old.id, summary.ok ? summary.text : null),
       summaryFailure: summary.ok ? null : summary.reason,
@@ -2423,74 +2318,6 @@ export class Eva {
   }
 
   /**
-   * Gives work to a project: a Project chat in a free clone runs the request, and its
-   * result goes back to the Assistant chat that asked, as a new message.
-   */
-  startProjectWork(input: ProjectWorkInput): Promise<SessionRecord> {
-    return this.projectWork.start(input);
-  }
-
-  /** The setup report of each repository of a project, judged against Eva's own repository. */
-  repositorySetup(projectId: string): Promise<SetupReport[]> {
-    return this.projectWork.repositorySetup(projectId);
-  }
-
-  /** Runs the direct fixes of a repository's report, and gives the request that a chat must do. */
-  fixRepository(projectId: string, repository: string, items: readonly string[] | null): Promise<RepositoryFixResult> {
-    return this.projectWork.fixRepository(projectId, repository, items);
-  }
-
-  /** Sets the type of one repository of a project, so its setup report shows. */
-  setRepositoryType(projectId: string, repository: string, type: RepositoryTypeName): ProjectFile {
-    return this.projectWork.setRepositoryType(projectId, repository, type);
-  }
-
-  /** The clones of a project, with their branch and pull request. */
-  clones(projectId: string): Promise<CloneDetails[]> {
-    return this.projectWork.clones(projectId);
-  }
-
-  /** Fetches each clone of a project, for the counts of commits to pull. */
-  fetchClones(projectId: string): Promise<CloneFetch> {
-    return this.projectWork.fetchClones(projectId);
-  }
-
-  /** A fast-forward pull of one repository of a clone. */
-  pullClone(projectId: string, cloneName: string, repositoryName: string): Promise<void> {
-    return this.projectWork.pullClone(projectId, cloneName, repositoryName);
-  }
-
-  /** Pulls each clone of a project that is behind its remote. */
-  pullClones(projectId: string): Promise<CloneFetch> {
-    return this.projectWork.pullClones(projectId);
-  }
-
-  /** Commits every change of one repository of a clone and pushes it. An empty note lets a model write the message. */
-  pushClone(
-    projectId: string,
-    cloneName: string,
-    repositoryName: string,
-    note: string,
-  ): Promise<{ readonly message: string }> {
-    return this.projectWork.pushClone(projectId, cloneName, repositoryName, note);
-  }
-
-  /** Clones every repository of a project into its next free clone folder (the "New clone" button). */
-  newClone(projectId: string): Promise<Clone> {
-    return this.projectWork.newClone(projectId);
-  }
-
-  /** Deletes a clone folder and its chats, unless Eva works there now. */
-  deleteClone(projectId: string, cloneName: string): Promise<{ deletedChats: string[] }> {
-    return this.projectWork.deleteClone(projectId, cloneName);
-  }
-
-  /** A vault folder's entries, or a text file, for the file explorer of the web page. */
-  browseFiles(path: string): BrowsedPath {
-    return browseVault(this.browsedVault(), path, (text) => this.redactor.redact(text));
-  }
-
-  /**
    * The Things below a folder, for a page of the web app (#1412). The owner `eva` lists Eva's own work, in
    * `.eva/Things/` (#1417).
    */
@@ -2533,7 +2360,7 @@ export class Eva {
   async changeThing(change: ThingChange & { readonly owner?: ThingsOwner | undefined }): Promise<ThingDetails> {
     const owner = change.owner ?? "person";
     const things = this.things(owner);
-    const vaultPath = this.browsedVault();
+    const vaultPath = requireVault(this.options.config.vaultPath);
     const entry = await this.vault.exclusive(() => {
       if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
       return applyThingChange(things, change, (text) => this.redactor.redact(text));
@@ -2562,7 +2389,7 @@ export class Eva {
    */
   async changeThingSession(change: SessionChange): Promise<SessionCard> {
     const things = this.things();
-    const vaultPath = this.browsedVault();
+    const vaultPath = requireVault(this.options.config.vaultPath);
     await this.vault.exclusive(() => {
       if (upgradeIsOpen(vaultPath)) throw new EvaError("thing_busy", "A vault upgrade runs now. Try again soon.");
       applySessionChange(things, change, (text) => this.redactor.redact(text));
@@ -2571,93 +2398,10 @@ export class Eva {
   }
 
   private things(owner: ThingsOwner = "person"): ThingsService {
-    this.browsedVault();
+    requireVault(this.options.config.vaultPath);
     const things = owner === "eva" ? this.evaThings : this.personThings;
     if (things === null) throw new EvaError("vault_not_found", "Eva needs your vault.");
     return things;
-  }
-
-  /** The paths that the Files page opens, so a chat links only these (#932). */
-  existingFiles(paths: readonly string[]): string[] {
-    return existingVaultPaths(this.browsedVault(), paths);
-  }
-
-  /** The entities of one kind of `Life/`, for its page of the web app (#911). */
-  lifeEntities(kind: LifeKind): LifeEntity[] {
-    return discoverLifeEntities(this.browsedVault(), kind).map((entity) =>
-      redactLifeEntity(entity, (text) => this.redactor.redact(text)),
-    );
-  }
-
-  /** One entity of `Life/` with its text and files, or null when the id names none. */
-  lifeEntity(kind: LifeKind, id: string): LifeEntityDetail | null {
-    const entity = readLifeEntity(this.browsedVault(), kind, id);
-    return entity === null ? null : redactLifeEntity(entity, (text) => this.redactor.redact(text));
-  }
-
-  /**
-   * The vault files and folders whose name holds `query`, and with `contents` the files whose text
-   * holds it. With `shareable`, only what a chat in a clone may be given (#706).
-   */
-  searchFiles(query: string, contents: boolean, shareable = false): SearchResult {
-    return searchVault(this.browsedVault(), query, { contents, shareable }, (text) => this.redactor.redact(text));
-  }
-
-  /** The vault notes that link to the file at `path`, for the links button of the file explorer (#992). */
-  fileBacklinks(path: string): BacklinksResult {
-    return findBacklinks(this.browsedVault(), path, (text) => this.redactor.redact(text));
-  }
-
-  /** A vault file, or a folder as one zip, for the Download button of the file explorer. */
-  downloadFile(path: string): VaultDownload {
-    return downloadVaultPath(this.browsedVault(), path, (text) => this.redactor.redact(text));
-  }
-
-  /** A vault file for a tab of its own (#1371): the checks of a download, and never a folder. */
-  viewFile(path: string): VaultDownload {
-    return viewVaultFile(this.browsedVault(), path, (text) => this.redactor.redact(text));
-  }
-
-  /** A small copy of a vault image for the preview in a chat bubble, with the checks of a download (#1345). */
-  async fileThumbnail(path: string): Promise<VaultDownload> {
-    return thumbnailOf(this.downloadFile(path));
-  }
-
-  /** Replaces the text of a vault file from the file explorer. The idle sweep commits the change. */
-  saveFile(path: string, version: string, text: string): BrowsedPath {
-    return saveVaultFile(this.browsedVault(), path, version, text, (shown) => this.redactor.redact(shown));
-  }
-
-  /**
-   * Keeps a file that the person attached, and answers the note for the agent. A chat in a clone
-   * gets it in the clone, with a path from the clone folder, so it sees no vault path (#706). A
-   * chat in a project folder gets it in its project's received folder, which its wall opens
-   * read-only (#768). The agent copies a file worth keeping into the project folder.
-   */
-  receiveFile(name: string, bytes: Uint8Array, sessionId: string | null = null): { path: string; note: string } {
-    const chat = sessionId === null ? null : this.sessions.get(sessionId);
-    // Eva may have given the clone of a closed chat to another chat (issue 521), so a late file must not land there.
-    if (chat?.closed === true)
-      throw new EvaError("session_closed", "This chat is closed, because Eva reused its clone. Start a new chat.");
-    this.checkFileProject(sessionId);
-    const kind = chat === null ? "assistant" : chatKind(chat);
-    const path =
-      kind === "project" && chat !== null
-        ? saveInClone(chat.startFolder, name, bytes)
-        : saveReceivedFile(this.browsedVault(), name, bytes, kind === "specialist" ? (chat?.projectId ?? null) : null);
-    if (kind === "specialist") return { path, note: receivedFileNote(join(this.browsedVault(), path), true) };
-    return { path, note: receivedFileNote(path) };
-  }
-
-  /**
-   * Throws when the chat runs in a project folder whose project is gone, so a front end can refuse
-   * a file before it downloads it (#768).
-   */
-  checkFileProject(sessionId: string | null): void {
-    const chat = sessionId === null ? null : this.sessions.get(sessionId);
-    if (chat === null || chatKind(chat) !== "specialist") return;
-    if (!this.projects().some((project) => project.id === chat.projectId))
-      throw new EvaError("project_not_found", "The project of this chat is gone, so it takes no file.");
   }
 
   /**
@@ -2666,215 +2410,7 @@ export class Eva {
    */
   checkMessage(sessionId: string, text: string): void {
     const chat = this.sessions.get(sessionId);
-    if (chatKind(chat) !== "assistant") checkMentions(this.browsedVault(), text);
-  }
-
-  /** The favorite files and folders, which the file explorer shows first. */
-  favoriteFiles(): Favorite[] {
-    return readFavorites(this.browsedVault());
-  }
-
-  /** Adds a vault path to the favorites, or removes it. The idle sweep commits the change. */
-  setFavoriteFile(path: string, favorite: boolean): Favorite[] {
-    return setFavorite(this.browsedVault(), path, favorite);
-  }
-
-  /** Renames a vault file or folder from the file explorer, and answers its new path. The idle sweep commits it. */
-  renameFile(path: string, name: string): { path: string } {
-    const vaultPath = this.browsedVault();
-    const renamed = renameVaultEntry(vaultPath, path, name);
-    try {
-      moveFavorites(vaultPath, normalizedPath(path), renamed);
-    } catch {
-      // The rename is done. A favorite that could not follow it shows as missing, and the person can star it again.
-    }
-    return { path: renamed };
-  }
-
-  /** Makes an empty file or folder in a vault folder from the file explorer (#1117). Answers its path. */
-  createFile(folder: string, name: string, kind: "file" | "folder"): { path: string } {
-    return { path: createVaultEntry(this.browsedVault(), folder, name, kind) };
-  }
-
-  /** Deletes a vault file or folder from the file explorer (#1117). The idle sweep commits it. */
-  deleteFile(path: string): { path: string } {
-    const vaultPath = this.browsedVault();
-    deleteVaultEntry(vaultPath, path);
-    try {
-      dropFavorites(vaultPath, normalizedPath(path));
-    } catch {
-      // The delete is done. A favorite that stays shows as missing, and the person can remove it.
-    }
-    return { path: normalizedPath(path) };
-  }
-
-  /** Copies a vault file next to itself from the file explorer (#1117). Answers the path of the copy. */
-  duplicateFile(path: string): { path: string } {
-    return { path: duplicateVaultFile(this.browsedVault(), path) };
-  }
-
-  /**
-   * Keeps the page of a chat answer (#1130). Answers its saved path. The idle sweep commits it. `folder` is the
-   * folder that the person chose (#1379). With none, the page stays with its older version, or goes to `.eva/pages/`.
-   */
-  savePage(path: string, folder?: string): { path: string } {
-    const vaultPath = this.browsedVault();
-    const before = savedPathOf(vaultPath, path);
-    const older = olderVersionPath(vaultPath, path);
-    const saved = savePage(vaultPath, path, folder, this.options.now());
-    // A pin names the saved file, so it follows the page to its new place. A file that the person changed
-    // is their own now: the save did not replace it, and its pins still show it.
-    if (before !== null && before !== saved && (before === older || !existsSync(join(vaultPath, before))))
-      this.sessions.repinEverywhere(before, saved);
-    return { path: saved };
-  }
-
-  /** The folders that the chooser of Save suggests for a page (#1379). `sessionId` names the chat that shows it. */
-  pagePlaces(path: string, sessionId?: string): PagePlaces {
-    const projectId = this.sessions.list().find((session) => session.id === sessionId)?.projectId ?? null;
-    const project =
-      projectId === null ? null : (this.projects().find((candidate) => candidate.id === projectId) ?? null);
-    // A project in an extra root has no folder in the vault, so it is no place for a page.
-    const folder = project?.vaultFolder ?? null;
-    const folders = this.favoriteFiles().filter((favorite) => favorite.kind === "folder");
-    return pagePlaces(
-      this.browsedVault(),
-      path,
-      project === null || folder === null ? null : { path: folder, title: project.title },
-      folders.map((favorite) => ({
-        path: favorite.path,
-        ...(favorite.title === undefined ? {} : { title: favorite.title }),
-      })),
-    );
-  }
-
-  /** Deletes a saved page, and unpins it from each chat, so no column shows a page that is gone (#1130). */
-  removePage(path: string): { path: string } {
-    const removed = removeSavedPage(this.browsedVault(), path);
-    this.sessions.unpinEverywhere(removed);
-    return { path: removed };
-  }
-
-  /** Pins a page beside one branch of a chat, which also saves it, or unpins with null (#1130). */
-  pinPage(sessionId: string, path: string | null): SessionRecord {
-    // Before the save, so a refused pin changes no file.
-    if (path !== null) assertPinnable(this.sessions.get(sessionId));
-    return this.sessions.pinPage(sessionId, path === null ? null : this.savePage(path).path);
-  }
-
-  /**
-   * Encrypts a vault file from the file explorer: it gets the `.eva-secret` end, and Eva encrypts and
-   * saves it at once (#1108). Answers its new path.
-   */
-  async encryptVaultFile(path: string): Promise<{ path: string }> {
-    const vaultPath = this.browsedVault();
-    const move = encryptMoveOf(vaultPath, path);
-    await this.encryption.encryptByRename(move.from, move.to);
-    // With sync off, no sync step follows to check the history of the old name (#1110).
-    this.checkPlainHistory();
-    try {
-      moveFavorites(vaultPath, normalizedPath(path), move.to);
-    } catch {
-      // The file is encrypted. A favorite that could not follow it shows as missing, and the person can star it again.
-    }
-    return { path: move.to };
-  }
-
-  /**
-   * Decrypts a `.eva-secret` file from the file explorer, for an unlocked device: the plain file
-   * takes the name without the end, and Eva saves (#1109). Answers its new path.
-   */
-  async decryptVaultFile(deviceToken: string | null, secret: string | null, path: string): Promise<{ path: string }> {
-    const vaultPath = this.browsedVault();
-    const move = decryptMoveOf(vaultPath, path);
-    await this.encryption.decryptByRename(deviceToken, secret, move.from, move.to);
-    try {
-      moveFavorites(vaultPath, normalizedPath(path), move.to);
-    } catch {
-      // The file is decrypted. A favorite that could not follow it shows as missing, and the person can star it again.
-    }
-    return { path: move.to };
-  }
-
-  /**
-   * Whether the remote history holds a plain version of a file, for the Encrypt question (#1110).
-   * Null when Eva cannot say, such as for a file that Encrypt refuses.
-   */
-  async plainHistoryOf(path: string): Promise<{ plain: boolean | null }> {
-    let from: string;
-    try {
-      from = encryptMoveOf(this.browsedVault(), path).from;
-    } catch {
-      return { plain: null };
-    }
-    const found = await this.vault.plainOnRemote([from]);
-    return { plain: found === null ? null : found.length > 0 };
-  }
-
-  private browsedVault(): string {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null)
-      throw new EvaError("vault_not_found", "Eva needs your vault. Finish the setup in Settings, on Eva's page.");
-    return vaultPath;
-  }
-
-  /** A project's `AGENTS.md` with its version, for the details editor. */
-  projectFile(projectId: string): ProjectFile {
-    return this.projectWork.projectFile(projectId);
-  }
-
-  /** Sets the status, tags, repositories and title. The idle sweep commits the change. */
-  saveProjectDetails(projectId: string, version: string, details: ProjectDetails): ProjectFile {
-    return this.projectWork.saveProjectDetails(projectId, version, details);
-  }
-
-  /** Replaces the whole `AGENTS.md`, with the line endings of the file on disk. */
-  saveProjectFile(projectId: string, version: string, edited: string): ProjectFile {
-    return this.projectWork.saveProjectFile(projectId, version, edited);
-  }
-
-  /**
-   * Creates a project from the form, with a GitHub repository of a type and a Drive folder when
-   * asked. The repository then gets the setup of its type. The idle sweep commits the new files.
-   */
-  createProject(input: NewProjectInput): Promise<NewProjectResult> {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null)
-      throw new EvaError("vault_not_found", "Eva needs your vault. Finish the setup in Settings, on Eva's page.");
-    // The machine's own zone when none is set, as vault setup does: a new project is named in local time.
-    const timeZone = this.options.config.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return createProject(
-      input,
-      { projectsFolder: join(vaultPath, "Projects"), created: projectCreatedAt(this.options.now(), timeZone) },
-      {
-        createRepository: async (name, description, visibility) => {
-          const token = this.settings.secrets.githubToken;
-          if (token === undefined)
-            throw new EvaError("github_failed", "Log in to GitHub in Settings > Connections > GitHub first.");
-          const repository = await createGitHubRepository({
-            token,
-            name,
-            ...(description === "" ? {} : { description }),
-            initialize: true,
-            visibility,
-            ...(this.options.githubApiBaseUrl === undefined ? {} : { baseUrl: this.options.githubApiBaseUrl }),
-          });
-          return repository.cloneUrl.replace(/\.git$/, "");
-        },
-        createDriveFolder: (name) =>
-          createDriveFolder(
-            {
-              config: this.settings.config.google,
-              client: this.googleClient(),
-              credentialsFolder: googleCredentialsFolder(this.options.paths),
-              ...(this.options.googleBaseUrl === undefined ? {} : { baseUrl: this.options.googleBaseUrl }),
-            },
-            name,
-          ),
-        setUpRepository: (projectId, url) => this.projectWork.setUpRepository(projectId, url),
-        startChat: async (projectId) => (await this.createProjectSession({ projectId, source: "web" })).id,
-      },
-    );
+    if (chatKind(chat) !== "assistant") checkMentions(requireVault(this.options.config.vaultPath), text);
   }
 
   publicSettings(): PublicSettings {
@@ -2932,7 +2468,7 @@ export class Eva {
   permissions(): PermissionsOverview {
     const context = {
       vaultFolder: this.options.config.vaultPath,
-      environment: engineToolEnvironment(this.facts),
+      environment: engineToolEnvironment(this.instanceFacts),
       outwardActionLevels: this.settings.config.outwardActions,
     };
     return this.options.engines.flatMap((engine) =>
@@ -3168,10 +2704,14 @@ export class Eva {
     const result = await runCheck(name, {
       vaultPath: this.options.config.vaultPath,
       runner: this.options.runner,
-      environment: gitEnvironment(this.facts, secrets),
+      environment: gitEnvironment(this.instanceFacts, secrets),
       engines: this.options.engines,
       // A real turn needs the engine's login, as a chat has it; never the GitHub token (lesson 96).
-      engineEnvironment: engineEnvironment(this.facts, secrets, this.settings.config.engines.claudeCode.provider),
+      engineEnvironment: engineEnvironment(
+        this.instanceFacts,
+        secrets,
+        this.settings.config.engines.claudeCode.provider,
+      ),
       model: this.settings.config.engines.defaultModel,
       redact: (text) => this.redactor.redact(text),
       telegramToken: secrets.telegramBotToken ?? null,
@@ -3296,7 +2836,7 @@ export class Eva {
   }
 
   private piLoginPlace(): { cwd: string; environment: Record<string, string> } {
-    return { cwd: this.options.paths.root, environment: engineToolEnvironment(this.facts) };
+    return { cwd: this.options.paths.root, environment: engineToolEnvironment(this.instanceFacts) };
   }
 
   /**

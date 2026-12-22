@@ -198,7 +198,7 @@ export class TelegramInbox {
       return;
     }
     try {
-      this.options.eva.checkFileProject(existing);
+      this.options.eva.files.checkReceive(existing);
     } catch (error) {
       await this.options.sender.send(chatId, topicId, `Eva cannot keep the file: ${this.options.describeError(error)}`);
       return;
@@ -229,7 +229,7 @@ export class TelegramInbox {
     if (bytes === null) return null;
     try {
       // A topic with no chat yet gets an Assistant chat when the message goes, so the file goes to .eva/scratch/.
-      return this.options.eva.receiveFile(file.file_name ?? "file", bytes, existing).note;
+      return this.options.eva.files.receive(file.file_name ?? "file", bytes, existing).note;
     } catch (error) {
       await this.options.sender.send(chatId, topicId, `Eva cannot keep the file: ${this.options.describeError(error)}`);
       return null;

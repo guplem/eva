@@ -55,9 +55,11 @@ function make(
 describe("GitHubConnection", () => {
   test("the browser login saves its token through the callback of a pasted one", async () => {
     const { github, saved } = make(noProgram, {
-      browserLogin: (show) => {
+      // As the device flow does: it shows the code, then waits before each poll.
+      browserLogin: async (show, sleep) => {
         show("ABCD-1234", "https://github.com/login/device");
-        return Promise.resolve("example-token");
+        await sleep(1);
+        return "example-token";
       },
     });
     expect(await github.startLogin()).toEqual({ code: "ABCD-1234", url: "https://github.com/login/device" });

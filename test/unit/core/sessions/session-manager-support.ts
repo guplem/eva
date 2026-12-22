@@ -1,11 +1,9 @@
-import { join } from "node:path";
 import { SessionManager, type SessionManagerOptions } from "../../../../src/core/sessions/session-manager.ts";
 import type { TurnPreparer } from "../../../../src/core/sessions/turn-preparer.ts";
-import { SessionStore } from "../../../../src/core/sessions/session-store.ts";
-import { StepDetailsStore } from "../../../../src/core/sessions/step-details-store.ts";
 import type { SessionEvent } from "../../../../src/shared/events.ts";
 import { Redactor } from "../../../../src/shared/redaction.ts";
 import type { FakeEngine } from "../../../support/fake-engine.ts";
+import { plainTurn, sessionOptions } from "../../../support/session-parts.ts";
 
 /** Polls with a deadline, so a regression fails fast instead of holding a turn open. */
 export async function waitUntil(condition: () => boolean): Promise<void> {
@@ -57,19 +55,12 @@ export interface ManagerHost {
 export function createPreparer(afterTurn: () => Promise<string | null>): TurnPreparer {
   return {
     prepare: (session) =>
-      Promise.resolve({
-        startFolder: session.startFolder,
-        projectFolder: null,
-        appendSystemPrompt: session.mode === "assistant" ? "You are Eva." : null,
-        messagePrefix: null,
-        pluginFolders: [],
-        mcpServers: {},
-        trusted: true,
-        harnessMemory: true,
-        folderHooks: true,
-        fileWall: null,
-        environment: { PATH: "/bin" },
-      }),
+      Promise.resolve(
+        plainTurn(session, {
+          appendSystemPrompt: session.mode === "assistant" ? "You are Eva." : null,
+          environment: { PATH: "/bin" },
+        }),
+      ),
     afterTurn,
   };
 }
@@ -80,36 +71,35 @@ export function createSessionManager(
   overrides: ManagerOverrides = {},
 ): SessionManager {
   let nextId = overrides.firstId ?? 0;
-  const manager = new SessionManager({
-    engines: [engine],
-    store: new SessionStore(join(host.folder, "sessions.json"), { now: () => new Date("2026-10-14T12:00:00Z") }),
-    preparers: {
-      assistant: host.preparer,
-      project: overrides.projectPreparer ?? host.preparer,
-      specialist: overrides.specialistPreparer ?? host.preparer,
-    },
-    stepDetails: new StepDetailsStore(join(host.folder, "step-details")),
-    now: () => new Date("2026-10-14T12:00:00Z"),
-    newId: () => {
-      nextId += 1;
-      return `id-${String(nextId)}`;
-    },
-    redactor: overrides.redactor ?? new Redactor(),
-    gatherMs: 5,
-    answerTimeouts: () => ({
-      permissionMs: overrides.permissionTimeoutMs ?? 1_000,
-      questionMs: overrides.questionTimeoutMs ?? null,
+  const manager = new SessionManager(
+    sessionOptions(host.folder, {
+      engines: [engine],
+      preparers: {
+        assistant: host.preparer,
+        project: overrides.projectPreparer ?? host.preparer,
+        specialist: overrides.specialistPreparer ?? host.preparer,
+      },
+      newId: () => {
+        nextId += 1;
+        return `id-${String(nextId)}`;
+      },
+      redactor: overrides.redactor ?? new Redactor(),
+      gatherMs: 5,
+      answerTimeouts: () => ({
+        permissionMs: overrides.permissionTimeoutMs ?? 1_000,
+        questionMs: overrides.questionTimeoutMs ?? null,
+      }),
+      turnTimeoutMs: overrides.turnTimeoutMs ?? 30_000,
+      turnCapMs: overrides.turnCapMs ?? 60_000,
+      ...(overrides.scheduledAnswerMarginMs === undefined
+        ? {}
+        : { scheduledAnswerMarginMs: overrides.scheduledAnswerMarginMs }),
+      ...(overrides.chatNaming === undefined ? {} : { chatNaming: overrides.chatNaming }),
+      ...(overrides.chatDefaults === undefined ? {} : { chatDefaults: overrides.chatDefaults }),
+      ...(overrides.outwardActionLevels === undefined ? {} : { outwardActionLevels: overrides.outwardActionLevels }),
+      logger: { log: (level, message, details) => host.onLog(`${level} ${message} ${JSON.stringify(details)}`) },
     }),
-    turnTimeoutMs: overrides.turnTimeoutMs ?? 30_000,
-    turnCapMs: overrides.turnCapMs ?? 60_000,
-    ...(overrides.scheduledAnswerMarginMs === undefined
-      ? {}
-      : { scheduledAnswerMarginMs: overrides.scheduledAnswerMarginMs }),
-    ...(overrides.chatNaming === undefined ? {} : { chatNaming: overrides.chatNaming }),
-    ...(overrides.chatDefaults === undefined ? {} : { chatDefaults: overrides.chatDefaults }),
-    ...(overrides.outwardActionLevels === undefined ? {} : { outwardActionLevels: overrides.outwardActionLevels }),
-    logger: { log: (level, message, details) => host.onLog(`${level} ${message} ${JSON.stringify(details)}`) },
-  });
+  );
   manager.subscribe(host.onEvent);
   return manager;
 }

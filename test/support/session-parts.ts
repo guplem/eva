@@ -18,7 +18,7 @@ import { SessionRuntimes } from "../../src/core/sessions/session-runtimes.ts";
 import { sessionSchema, SessionStore, type SessionRecord } from "../../src/core/sessions/session-store.ts";
 import { SessionTree } from "../../src/core/sessions/session-tree.ts";
 import { StepDetailsStore } from "../../src/core/sessions/step-details-store.ts";
-import type { TurnPreparer } from "../../src/core/sessions/turn-preparer.ts";
+import type { PreparedTurn, TurnPreparer } from "../../src/core/sessions/turn-preparer.ts";
 import { TurnRecords } from "../../src/core/sessions/turn-records.ts";
 import { TurnRunner } from "../../src/core/sessions/turn-runner.ts";
 import { TurnSnapshots } from "../../src/core/sessions/turn-snapshots.ts";
@@ -66,21 +66,26 @@ export function chatRecord(
   });
 }
 
+/** A prepared turn with no prompt, no tools and no wall, and the given fields on top. */
+export function plainTurn(session: SessionRecord, fields: Partial<PreparedTurn> = {}): PreparedTurn {
+  return {
+    startFolder: session.startFolder,
+    projectFolder: null,
+    appendSystemPrompt: null,
+    messagePrefix: null,
+    pluginFolders: [],
+    mcpServers: {},
+    trusted: true,
+    harnessMemory: true,
+    folderHooks: true,
+    fileWall: null,
+    environment: {},
+    ...fields,
+  };
+}
+
 export const plainPreparer: TurnPreparer = {
-  prepare: (session) =>
-    Promise.resolve({
-      startFolder: session.startFolder,
-      projectFolder: null,
-      appendSystemPrompt: null,
-      messagePrefix: null,
-      pluginFolders: [],
-      mcpServers: {},
-      trusted: true,
-      harnessMemory: true,
-      folderHooks: true,
-      fileWall: null,
-      environment: {},
-    }),
+  prepare: (session) => Promise.resolve(plainTurn(session)),
   afterTurn: () => Promise.resolve(null),
 };
 

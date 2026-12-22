@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { api, ApiError } from "../api/api.ts";
-import { DownloadButton, type FetchFile } from "../ui/DownloadButton.tsx";
+import { DownloadButton, type FetchFile } from "./DownloadButton.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { sizeWords } from "../text/file-paths.ts";
 import { decryptedNameOf } from "./file-kinds.ts";

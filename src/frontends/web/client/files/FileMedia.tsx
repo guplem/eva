@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { api } from "../api/api.ts";
-import { DownloadWait, saveBlob, useDownload } from "../ui/DownloadButton.tsx";
+import { DownloadWait, saveBlob, useDownload } from "./DownloadButton.tsx";
 import { FileBar } from "./FileBar.tsx";
 import type { OpenFileItems } from "./file-actions.ts";
 import type { Media } from "./file-kinds.ts";

@@ -1,8 +1,8 @@
 /** The download of a vault file, or of a folder as one zip, for the file explorer and the chat. */
 import { useRef, useState, type ReactElement } from "react";
 import { api } from "../api/api.ts";
-import { Icon } from "./icons.tsx";
-import { ProgressBar } from "./Loading.tsx";
+import { Icon } from "../ui/icons.tsx";
+import { ProgressBar } from "../ui/Loading.tsx";
 
 interface Download {
   readonly start: () => Promise<void>;

@@ -163,8 +163,7 @@ export class Chats {
   /**
    * The "Do not ask again" answer: sets each category of the request to Allow, then allows the
    * request and every other waiting request that the save now covers. The save comes first, so a
-   * failed save leaves the question open. A request that
-   * is gone is ignored, as any late answer is.
+   * failed save leaves the question open. A request that is gone is ignored, as any late answer is.
    */
   allowApprovalAlways(requestId: string): void {
     const pending = this.options.sessions.pendingApprovals().find((approval) => approval.requestId === requestId);

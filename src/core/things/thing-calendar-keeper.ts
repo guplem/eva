@@ -40,11 +40,14 @@ export interface ThingCalendarKeeperOptions {
   readonly inBackground: InBackground;
 }
 
-/** The Google Calendar events of the narrow Things: when Eva syncs them, and what she tells the person about them. */
+/**
+ * Decides when Eva syncs the calendar events, and what she tells the person about them.
+ * `ThingCalendar` does the sync.
+ */
 export class ThingCalendarKeeper {
   private readonly options: ThingCalendarKeeperOptions;
   /** Null with no vault. */
-  private readonly thingCalendar: ThingCalendar | null;
+  private readonly calendar: ThingCalendar | null;
   /** The end of the last check for the start of a narrow Thing: a start before Eva started sends no alert. */
   private lastThingStartCheck: Date;
 
@@ -52,7 +55,7 @@ export class ThingCalendarKeeper {
     this.options = options;
     this.lastThingStartCheck = options.now();
     const { vaultPath, things, alerts } = options;
-    this.thingCalendar =
+    this.calendar =
       vaultPath === null || things === null
         ? null
         : new ThingCalendar({
@@ -102,19 +105,19 @@ export class ThingCalendarKeeper {
    * `vault.exclusive`: each write of the pass waits for it.
    */
   async pass(): Promise<void> {
-    if (this.options.isHub()) await this.thingCalendar?.pass();
+    if (this.options.isHub()) await this.calendar?.pass();
   }
 
   /** Syncs the event of a Thing that an operation of Eva wrote. The write does not wait for Google. */
   changed(entry: ThingEntry): void {
-    const calendar = this.thingCalendar;
+    const calendar = this.calendar;
     if (calendar !== null && this.options.isHub())
       this.options.inBackground("The calendar event of a Thing", () => calendar.changed(entry));
   }
 
   /** Syncs the events of the Things that `eva things` changed in its own process (#1426). */
   reported(report: ThingsReport): void {
-    const calendar = this.thingCalendar;
+    const calendar = this.calendar;
     const things = this.options.things;
     if (calendar === null || things === null || !this.options.isHub()) return;
     // The command must not wait for Google, so the sync goes on after the answer.
@@ -125,7 +128,7 @@ export class ThingCalendarKeeper {
 
   /** The person's answer to the question about a calendar event that someone edited (#1414). Only the hub asks. */
   async answer(thingId: string, answer: CalendarAnswer): Promise<void> {
-    if (this.options.isHub()) await this.thingCalendar?.answer(thingId, answer);
+    if (this.options.isHub()) await this.calendar?.answer(thingId, answer);
   }
 
   /**
@@ -133,7 +136,7 @@ export class ThingCalendarKeeper {
    * minute on the hub.
    */
   alertStarts(): void {
-    const calendar = this.thingCalendar;
+    const calendar = this.calendar;
     // Before the first pass, Eva does not know yet whether the calendar alerts: the window waits for it.
     if (calendar?.canWrite === null) return;
     const from = this.lastThingStartCheck;

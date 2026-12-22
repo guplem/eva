@@ -135,6 +135,7 @@ interface RunSteps {
   readonly model: ModelAlias | undefined;
 }
 
+/** Runs the rounds of Eva's own Things. `EvaWork` joins it to the vault and the alerts. */
 export class EvaWorkRunner {
   private readonly options: EvaWorkRunnerOptions;
   private readonly listeners: Set<EvaWorkListener>;

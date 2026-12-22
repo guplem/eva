@@ -40,7 +40,10 @@ export interface ThingsOptions {
   readonly reported: (report: ThingsReport) => void;
 }
 
-/** The Things of the person and of Eva, as the front ends read and change them, and the notice of each change. */
+/**
+ * The front door of the Things for the front ends, with the notice of each change.
+ * `ThingsService` reads and writes the files.
+ */
 export class Things {
   private readonly options: ThingsOptions;
   /** The person's Things. Null with no vault. */

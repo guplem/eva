@@ -24,16 +24,19 @@ export interface EvaWorkOptions {
   readonly logger?: Logger;
 }
 
-/** Eva's own work (#1415): her runner, joined to the vault lock, the vault upgrade and the alerts. */
+/**
+ * Joins the runner of Eva's work (#1415) to the vault lock, the vault upgrade and the alerts.
+ * `EvaWorkRunner` runs the rounds.
+ */
 export class EvaWork {
   private readonly options: EvaWorkOptions;
   /** Null with no vault. */
-  private readonly evaWork: EvaWorkRunner | null;
+  private readonly runner: EvaWorkRunner | null;
 
   constructor(options: EvaWorkOptions) {
     this.options = options;
     const { vaultPath, things } = options;
-    this.evaWork =
+    this.runner =
       vaultPath === null || things === null
         ? null
         : new EvaWorkRunner({
@@ -55,17 +58,17 @@ export class EvaWork {
 
   /** False with no vault: then no round ever runs. */
   get active(): boolean {
-    return this.evaWork !== null;
+    return this.runner !== null;
   }
 
   /** Runs a round when the interval passed. */
   tick(): Promise<void> {
-    return this.evaWork?.tick() ?? Promise.resolve();
+    return this.runner?.tick() ?? Promise.resolve();
   }
 
   /** True while a Thing of Eva runs. */
   isRunningThing(): boolean {
-    return this.evaWork?.isRunningThing() === true;
+    return this.runner?.isRunningThing() === true;
   }
 
   /**
@@ -73,7 +76,7 @@ export class EvaWork {
    * when it ends with something to tell. Returns the function that stops it.
    */
   onRun(listener: EvaWorkListener): () => void {
-    return this.evaWork?.subscribe(listener) ?? ((): void => undefined);
+    return this.runner?.subscribe(listener) ?? ((): void => undefined);
   }
 
   /**

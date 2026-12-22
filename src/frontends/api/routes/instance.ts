@@ -12,7 +12,7 @@ const logsQuerySchema = z.object({
 async function route({ url, method, parts, eva }: RouteContext): Promise<Response | null> {
   if (method === "GET" && url.pathname === "/api/status") return json(eva.status());
   if (method === "POST" && url.pathname === "/api/hub") return json(await eva.becomeHub());
-  if (method === "GET" && url.pathname === "/api/computers") return json(eva.computers());
+  if (method === "GET" && url.pathname === "/api/computers") return json(eva.hub.computers());
   if (method === "GET" && url.pathname === "/api/logs") {
     const query = logsQuerySchema.parse({
       level: url.searchParams.get("level") ?? undefined,

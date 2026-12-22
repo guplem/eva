@@ -28,18 +28,18 @@ const templateChoiceSchema = z.object({ path: z.string().min(1).max(500), choice
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
   if (method === "POST" && url.pathname === "/api/vault/sync") return json(await eva.vault.syncNow());
   if (method === "GET" && url.pathname === "/api/vault/structure") {
-    const structure = eva.vaultStructure();
+    const structure = eva.vaultUpgrades.view();
     return structure === null ? json({ error: "No vault is configured." }, 409) : json(structure);
   }
   // The steps of a vault upgrade, which the `vault-upgrade` skill runs with `eva vault-upgrade` (#773).
   if (method === "POST" && url.pathname === "/api/vault/upgrade") {
     const { action } = vaultUpgradeSchema.parse(await request.json());
-    return json({ text: await eva.upgradeVault(action) });
+    return json({ text: await eva.vaultUpgrades.run(action) });
   }
   // The essential places that the vault lacks, and "Create them" (#1183). `eva vault-places create` runs the POST.
   if (url.pathname === "/api/vault/places") {
-    if (method === "GET") return json({ missing: eva.missingVaultPlaces() ?? [] });
-    if (method === "POST") return json(await eva.createVaultPlaces());
+    if (method === "GET") return json({ missing: eva.vaultPlaces.missing() ?? [] });
+    if (method === "POST") return json(await eva.vaultPlaces.create());
   }
   if (method === "GET" && url.pathname === "/api/vault/repositories") return json(await eva.setup.repositories());
   if (method === "POST" && url.pathname === "/api/vault/clone")
@@ -66,11 +66,11 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
 /** The vault's template parts, such as the text actions: their states, and the person's choice for one that differs. */
 async function templatePartsRoute(request: Request, method: string, eva: Eva): Promise<Response> {
   if (method !== "GET" && method !== "POST") return json({ error: "Not found." }, 404);
-  const listed = eva.templateParts();
+  const listed = eva.templateParts.list();
   if (listed === null) return json({ error: "No vault is configured." }, 409);
   if (method === "GET") return json(listed);
   const { path, choice } = templateChoiceSchema.parse(await request.json());
-  return json({ parts: eva.chooseTemplateVersion(path, choice), canChoose: true });
+  return json({ parts: eva.templateParts.choose(path, choice), canChoose: true });
 }
 
 /** A vault sync or pick waits for git's network steps. The routes of `vault-encryption.ts` are below this path too. */

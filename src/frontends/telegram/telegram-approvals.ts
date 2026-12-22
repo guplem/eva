@@ -4,6 +4,7 @@
  * The questions of the model live in `telegram-questions.ts`; this class routes them there.
  */
 import type { Eva } from "../../core/eva.ts";
+import type { Explanations } from "../../core/sessions/explanations.ts";
 import { button } from "./telegram-buttons.ts";
 import type { DeviceLoginRequest } from "../../core/remote-access/device-logins.ts";
 import type { PendingApproval } from "../../core/sessions/session-approvals.ts";
@@ -147,7 +148,7 @@ export class TelegramApprovals {
       // "Allowed" must follow the save. A throw still stops the spinner.
       let saved = false;
       try {
-        this.options.eva.allowApprovalAlways(requestId);
+        this.options.eva.chats.allowApprovalAlways(requestId);
         saved = true;
       } finally {
         await this.answerPress(query, saved ? "Allowed" : null);
@@ -239,9 +240,9 @@ export class TelegramApprovals {
    * request, so the web app and this bot share one model call. A failure leaves the message as it is.
    */
   private async addExplanation(requestId: string): Promise<void> {
-    let result: Awaited<ReturnType<Eva["explainApproval"]>>;
+    let result: Awaited<ReturnType<Explanations["approval"]>>;
     try {
-      result = await this.options.eva.explainApproval(requestId);
+      result = await this.options.eva.explanations.approval(requestId);
     } catch {
       // The request has an answer already.
       return;

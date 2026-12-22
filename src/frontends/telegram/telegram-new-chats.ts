@@ -92,7 +92,7 @@ export class TelegramNewChats {
         "Topics are not available in this chat, so the new chat continues here. The earlier history of this chat is set aside.",
       );
     }
-    const session = this.options.eva.createAssistantSession({
+    const session = this.options.eva.chats.createAssistant({
       source: "telegram",
       ...(topicId === null ? {} : { telegramTopicId: topicId }),
     });

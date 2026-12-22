@@ -56,9 +56,9 @@ describe("vault structure (#773)", () => {
     expect(later.filter((alert) => alert.key === "vault_structure")).toEqual([]);
     expect(structureWarnings(again)).toHaveLength(1);
     const line = `[Vault structure: version ${String(newestStructureVersion)} is available. This vault is at version 2.`;
-    const first = again.createAssistantSession({ source: "web" });
+    const first = again.chats.createAssistant({ source: "web" });
     await again.sessions.send(first.id, "Hello");
-    const second = again.createAssistantSession({ source: "web" });
+    const second = again.chats.createAssistant({ source: "web" });
     await again.sessions.send(second.id, "Hello again");
     const prompts = engine.requests.map((request) => request.appendSystemPrompt ?? "");
     expect(prompts.filter((prompt) => prompt.includes(line))).toHaveLength(1);
@@ -438,7 +438,7 @@ describe("migrations (#119)", () => {
     instance.push.subscribe(desk, "Desk", null);
     instance.push.subscribe(tablet, "Tablet", null);
     instance.push.setKinds(laptop.endpoint, ["alerts"]);
-    const session = instance.createAssistantSession({ source: "web", title: "Weekly report" });
+    const session = instance.chats.createAssistant({ source: "web", title: "Weekly report" });
     instance.push.markInView(desk.endpoint, "desk-tab", true, [session.id]);
     // A page in view on another chat still gets the answer of this one (#614).
     instance.push.markInView(tablet.endpoint, "tablet-tab", true, ["other-chat"]);
@@ -469,7 +469,7 @@ describe("migrations (#119)", () => {
       { pushSender },
     );
     instance.push.subscribe(phone, "Phone", null);
-    const session = instance.createAssistantSession({ source: "web", title: "Weekly report" });
+    const session = instance.chats.createAssistant({ source: "web", title: "Weekly report" });
     // The computer gets no notifications, so its page claims with no push address.
     instance.push.markInView(null, "desk-tab", true, [session.id], true);
     await instance.sessions.send(session.id, "Write the report.", "api");
@@ -586,7 +586,7 @@ describe("vault places (#1183)", () => {
     const instance = start(engine);
     instance.reportStartMigrations(startMigrations);
     expect(placesWarnings(instance)).toEqual([]);
-    const chat = instance.createAssistantSession({ source: "web" });
+    const chat = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(chat.id, "Hello");
     expect(engine.requests[0]?.appendSystemPrompt).not.toContain("[Vault places missing");
   });
@@ -605,9 +605,9 @@ describe("vault places (#1183)", () => {
     expect(placesWarnings(instance)).toHaveLength(1);
     expect(placesWarnings(instance)[0]?.message).toContain("Projects/, Life/Cases/");
     expect(alerts.filter((alert) => alert.key === "vault_places").map((alert) => alert.level)).toEqual(["warn"]);
-    const first = instance.createAssistantSession({ source: "web" });
+    const first = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(first.id, "Hello");
-    const second = instance.createAssistantSession({ source: "web" });
+    const second = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(second.id, "Hello again");
     const line = "[Vault places missing: Projects/, Life/Cases/.";
     expect(engine.requests.filter((request) => (request.appendSystemPrompt ?? "").includes(line))).toHaveLength(2);
@@ -689,7 +689,7 @@ describe("vault places (#1183)", () => {
     });
     const instance = start(engine, { sync: syncOn });
     instance.reportStartMigrations(startMigrations);
-    const chat = instance.createAssistantSession({ source: "web" });
+    const chat = instance.chats.createAssistant({ source: "web" });
     await instance.sessions.send(chat.id, "Create the missing places");
     await waitFor(() => sandbox.git(vault, "status", "--porcelain", "--", "Projects") === "");
     expect(created).toEqual(["Projects/AGENTS.md"]);

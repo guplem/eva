@@ -15,7 +15,11 @@ export interface TemplatePartsOptions {
   readonly logger?: Logger;
 }
 
-/** The template parts of the vault, such as the text actions: who may change them, and the alert of a part that differs. */
+/**
+ * The template parts of the vault, such as the text actions, as the front ends and Eva's background work use them.
+ * `TemplateAlignment` compares and writes the files. This class adds the rule that only the hub writes, and the
+ * alert of a part that differs.
+ */
 export class TemplateParts {
   private readonly options: TemplatePartsOptions;
 

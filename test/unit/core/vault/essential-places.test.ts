@@ -11,6 +11,8 @@ let folder: string;
 let vault: string;
 let turnRuns: boolean;
 let calls: string[];
+/** Runs while the creation waits for the sync queue. */
+let whileWaiting: () => void;
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "eva-essential-places-"));
@@ -18,6 +20,7 @@ beforeEach(() => {
   mkdirSync(join(vault, "Projects"), { recursive: true });
   turnRuns = false;
   calls = [];
+  whileWaiting = () => undefined;
 });
 afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
@@ -32,7 +35,15 @@ function make(vaultPath: string | null = vault): { open: () => string[]; service
   const service = new EssentialPlaces({
     vaultPath,
     paths: homePaths(join(folder, "home")),
-    vault: { pull: step("pull"), save: step("save"), exclusive: (work) => Promise.resolve().then(work) },
+    vault: {
+      pull: step("pull"),
+      save: step("save"),
+      exclusive: (work) =>
+        Promise.resolve().then(() => {
+          whileWaiting();
+          return work();
+        }),
+    },
     vaultTurnRunning: () => turnRuns,
     alerts,
   });
@@ -91,5 +102,15 @@ describe("EssentialPlaces", () => {
     const refused: unknown = await service.create().catch((error: unknown) => error);
     expect(refused).toMatchObject({ code: "vault_upgrade_refused" });
     expect(calls).toEqual([]);
+  });
+
+  test("an upgrade that opens while the creation waits for the sync queue refuses it too", async () => {
+    whileWaiting = openUpgrade;
+    const refused: unknown = await make()
+      .service.create()
+      .catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: "vault_upgrade_refused" });
+    expect(existsSync(join(vault, "Life", "About me.md"))).toBe(false);
+    expect(calls).toEqual(["pull, About me is missing"]);
   });
 });

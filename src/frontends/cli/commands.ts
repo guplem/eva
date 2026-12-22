@@ -58,13 +58,13 @@ import { runNetworkSetup } from "./network-setup.ts";
 import { installService, supervise } from "./service.ts";
 import { thingsUsageText } from "./things-arguments.ts";
 import { runThings } from "./things-command.ts";
+import { runSetup } from "./setup.ts";
 import {
   hiddenSetupQuestions,
-  runSetup,
   setupEnvironmentNames,
   type SetupOptions,
   type SetupQuestion,
-} from "./setup.ts";
+} from "./setup-questions.ts";
 import { doneLine, questionText, stepLines } from "./setup-output.ts";
 import { startAndLetIn, type AccountChoice, type FinishPlace } from "./setup-start.ts";
 

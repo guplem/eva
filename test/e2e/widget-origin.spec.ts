@@ -51,6 +51,7 @@ test("a script of a widget in a tab of its own reaches neither Eva's origin nor 
     api: "open",
     storage: "open",
   });
+  // The origin and the storage prove the `sandbox`. The rule for connections alone also blocks the API.
   expect(await attackFrom(page, file, true)).toEqual({ origin: "null", api: "blocked", storage: "blocked" });
 
   // A browser that says that it opens a page of its own gets no file at all.

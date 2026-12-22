@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { settingsSections } from "../../src/frontends/web/client/settings-routes.ts";
+import { settingsSections } from "../../src/frontends/web/client/settings/settings-routes.ts";
 
 /**
  * A narrow phone, 320 px wide, with long real names in the demo vault: no page scrolls sideways

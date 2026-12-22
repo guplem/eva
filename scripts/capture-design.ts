@@ -15,8 +15,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { e2ePorts } from "../test/e2e/e2e-ports.ts";
-import { specialDayOn } from "../src/frontends/web/client/special-days.ts";
-import { homeAddress } from "../src/frontends/web/client/navigation.ts";
+import { specialDayOn } from "../src/frontends/web/client/visor/special-days.ts";
+import { homeAddress } from "../src/frontends/web/client/app/navigation.ts";
 import {
   deleteChat,
   demoUrl,

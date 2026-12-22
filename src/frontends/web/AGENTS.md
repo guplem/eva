@@ -1,5 +1,28 @@
 # Web front end
 
+## Folders
+
+`client/` holds one folder for each feature. Only `main.tsx` stays at its root. Tests mirror these folders in `test/unit/frontends/web/client/`. Names match the folders of `src/core/` where one exists.
+
+- `ui/`: parts with no feature knowledge: icons, dialogs, menus, toasts, tooltips, back layers, gestures, keyboard, the look (cues, appearance).
+- `text/`: show and edit formatted text, raw text, code and diffs, and the links to vault files inside text.
+- `visor/`: EVE's face, its gaze, and the festive eyes of special days.
+- `api/`: the calls to the core, the event stream and the live state that they feed.
+- `app/`: the shell: App, the main navigation, the last pages and the home page.
+- `sessions/`: the chat view: conversation, answers, approvals, branches, chat list and details.
+- `composer/`: the text box under a chat: mentions, attachments, the outbox, suggested replies.
+- `new-chat/`: the draft and greeting of a new chat, and a share into Eva.
+- `files/`: the Files page: tree, table, viewer, file actions and drafts.
+- `projects/`: Project pages, the Projects home, the new Project form, repository setup.
+- `things/`: the Things pages, forms and Eva's work.
+- `life/`, `location/`: the Life pages and the location card.
+- `pages/`: the frame, the actions and the pinning of a page.
+- `widgets/`: the widget grid, its inputs, layout and the vault picker.
+- `alerts/`: the notification center, push, problems and their reports.
+- `updates/`, `voice/`, `vault/`, `engines/`, `guide/`: the section of Settings of that name, with its words and forms.
+- `devices/`: the logins of a browser, other devices and remote access.
+- `settings/`: Settings itself: routes, search, setup pages, and the sections that no other folder owns.
+
 ## Theme
 
 - Follow the EVE design in `docs/design/eve/README.md`. It owns the colour tokens, the radii, the fonts and the icons.
@@ -8,29 +31,29 @@
 - Take each duration and curve from the `--dur-*` and `--ease-*` tokens in `styles.css`.
 - Animate only to give feedback, to show where a thing comes from, or to bridge a change.
 - Never make a person wait for motion. A thing that comes in starts to show on the first frame, and no motion delays a tap. A switch of chat does not animate.
-- Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/exit-fade.ts`, or `useExitFadeRef` when it also needs a ref object. Its still copy fades out in `--dur-exit` and takes no input (#1317).
+- Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/ui/exit-fade.ts`, or `useExitFadeRef` when it also needs a ref object. Its still copy fades out in `--dur-exit` and takes no input (#1317).
 - Use each state colour for the one meaning that the EVE guide gives it.
 - Show a state with a shape or a word too, never with colour alone.
 - Show one choice of a few with `Segmented`, or with `ChoiceChips` in a form. Keep chips for a choice where several options can be on.
 - Use the shared classes before you add one: `card`, `pill`, `callout`, `field`, `field-hint`, `inline-form`, `button-row`, `guide-steps`, `command-line`. Buttons take `primary`, `ghost`, `danger` or `large`.
 - A box that scrolls cuts the shadows of its cards at its padding. Give it room for `--shadow`: the Files page shows how. `test/e2e/shadows.spec.ts` finds a cut shadow, so add each new page with cards to it.
-- Take each icon from `client/icons.tsx`.
+- Take each icon from `client/ui/icons.tsx`.
 - Turn off a control with `aria-disabled`, not `disabled`, when a press must tell the person that the action cannot run. A press on it then plays the problem sound and vibration.
-- Give each bottom sheet a back layer (`useBackLayer`), or set `data-sheet-drag="off"` on it. A drag down closes a sheet through Back (`client/sheet-drag-watch.ts`).
-- Show each wait with a shared component of `client/Loading.tsx`, never with a sentence alone, such as "Loading…".
+- Give each bottom sheet a back layer (`useBackLayer`), or set `data-sheet-drag="off"` on it. A drag down closes a sheet through Back (`client/ui/sheet-drag-watch.ts`).
+- Show each wait with a shared component of `client/ui/Loading.tsx`, never with a sentence alone, such as "Loading…".
   - Inside a card, show `ProgressBar`. Give it the share of the work when Eva knows it, so it fills and shows the percentage. With no share, two lines of light move across it again and again. Give it a `detail` for a short fact beside the percentage, such as the time left.
   - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content.
   - A button label such as "Testing…" is not enough. While the button waits, put a `ButtonSpinner` before its label, give the button `aria-busy`, and show a `ProgressBar` below it. Give both the same share.
 
 ## Phone keyboard
 
-- A focused text field does not mean that the keyboard is up. The keyboard's own button and Back close it, and the focus stays (#1272). To react to the keyboard, read `:root[data-keyboard="up"]` from `client/keyboard-watch.ts`.
+- A focused text field does not mean that the keyboard is up. The keyboard's own button and Back close it, and the focus stays (#1272). To react to the keyboard, read `:root[data-keyboard="up"]` from `client/ui/keyboard-watch.ts`.
 - An Android keyboard makes the page lower (`interactive-widget=resizes-content` in `index.html`). Do not add a fix that moves content above the keyboard by hand.
 
 ## Settings
 
-- Add a setting to its section's file (`*Section.tsx`) as a `Card` with an `item` id. Add the same id to `searchEntries` in `client/settings-routes.ts`, so the search finds it.
-- Give a place a "?" help link only where the guide says more than the place. Add its topic to `client/help-links.ts`. A card adds its `item` id to `cardHelp`. Another place uses `HelpLink`.
+- Add a setting to its section's file (`*Section.tsx`) as a `Card` with an `item` id. Add the same id to `searchEntries` in `client/settings/settings-routes.ts`, so the search finds it.
+- Give a place a "?" help link only where the guide says more than the place. Add its topic to `client/guide/help-links.ts`. A card adds its `item` id to `cardHelp`. Another place uses `HelpLink`.
 - Put the "?" of a page just after the page title, in a `title-row`, as a card does. Do not put it among the buttons of the page.
 - Write a setup step's guide as numbered `guide-steps` in plain words, for a person who never used a terminal. Give each command a `CommandLine`, so the person copies it.
 

@@ -1,18 +1,18 @@
 import { createRoot } from "react-dom/client";
-import { api } from "./api.ts";
-import { App } from "./App.tsx";
-import { applyAppearance, readAppearance } from "./appearance.ts";
-import { startCues } from "./cues.ts";
-import { watchKeyboard } from "./keyboard-watch.ts";
-import { watchLeaving } from "./leave-guard.ts";
-import { watchLayers } from "./back-layers.ts";
-import { logInWithLink, loginLinkOf } from "./login-link.ts";
-import { watchScrollPills } from "./scroll-pill-watch.ts";
-import { sameSettingsPage } from "./settings-routes.ts";
-import { watchSheetDrags } from "./sheet-drag-watch.ts";
-import { framePolicy } from "./widget-frames.ts";
+import { api } from "./api/api.ts";
+import { App } from "./app/App.tsx";
+import { applyAppearance, readAppearance } from "./ui/appearance.ts";
+import { startCues } from "./ui/cues.ts";
+import { watchKeyboard } from "./ui/keyboard-watch.ts";
+import { watchLeaving } from "./ui/leave-guard.ts";
+import { watchLayers } from "./ui/back-layers.ts";
+import { logInWithLink, loginLinkOf } from "./devices/login-link.ts";
+import { watchScrollPills } from "./ui/scroll-pill-watch.ts";
+import { sameSettingsPage } from "./settings/settings-routes.ts";
+import { watchSheetDrags } from "./ui/sheet-drag-watch.ts";
+import { framePolicy } from "./widgets/widget-frames.ts";
 import { sharedQuery } from "../share-target.ts";
-import { assistantChatAddressOf, newChatPageId } from "./navigation.ts";
+import { assistantChatAddressOf, newChatPageId } from "./app/navigation.ts";
 
 // Before the first render, so the page never flashes the other theme.
 applyAppearance(readAppearance());

@@ -1,5 +1,5 @@
 /*
- * The toasts: client/Toast.tsx. They stack at the bottom of the screen. A toast swaps the page
+ * The toasts: client/ui/Toast.tsx. They stack at the bottom of the screen. A toast swaps the page
  * colours, so it stands out from any page under it.
  */
 .toast-stack {
@@ -125,7 +125,7 @@
   opacity: 0.2;
 }
 
-/* The ring empties. When it ends, the toast closes: client/Toast.tsx listens for the end. */
+/* The ring empties. When it ends, the toast closes: client/ui/Toast.tsx listens for the end. */
 .toast-timer-left {
   stroke-linecap: round;
   stroke-dasharray: 100;

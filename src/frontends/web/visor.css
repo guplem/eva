@@ -27,7 +27,7 @@
   filter: drop-shadow(0 0 0.05em var(--eye)) drop-shadow(0 0 0.14em var(--glow));
 }
 
-/* Not in the reference: the gaze of client/visor-gaze.ts. It uses transform, so it adds to the
+/* Not in the reference: the gaze of client/visor/visor-gaze.ts. It uses transform, so it adds to the
    `translate` of the idle motions instead of stopping them. */
 .mk .eyes {
   transform: translate(var(--gaze-x, 0), var(--gaze-y, 0));
@@ -572,7 +572,7 @@
 }
 
 /*
- * Festive eyes: the eyes of a special day (client/festive-art.ts). They replace the face only in
+ * Festive eyes: the eyes of a special day (client/visor/festive-art.ts). They replace the face only in
  * welcome places. Each day sets its own hue, so the glow follows the day, not the theme.
  */
 .mk.festive {

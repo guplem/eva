@@ -1,6 +1,6 @@
 /**
- * What pi chats may do, in words for Settings. The words follow `decide` and `buildPiArguments`
- * in pi-adapter.ts: change them together.
+ * What pi chats may do, in words for Settings. The words follow `decide` in
+ * pi-dialogs.ts and `buildPiArguments` in pi-adapter.ts: change them together.
  */
 import { outwardActionWordsByLevel } from "../../shared/outward-actions.ts";
 import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";

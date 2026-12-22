@@ -1,3 +1,76 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import {
+  lostHistoryPreamble,
+  modelTierName,
+  type EnginePort,
+  type ModelAlias,
+  type TurnRequest,
+} from "../../shared/engine-port.ts";
+// pi never uses a Claude login (AGENTS.md), and each shell command of pi gets pi's whole environment, in the sandbox too (#759).
+import { withoutClaudeLogin } from "../../shared/claude-provider.ts";
+import type { ContextPart, EngineContextInput } from "../../shared/chat-context.ts";
+import type { EngineEventPayload, TaskState, TurnUsage } from "../../shared/events.ts";
+import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";
+import { writeFileAtomic } from "../../shared/files.ts";
+import { summarizeToolCall, toolCategory } from "../../shared/outward-actions.ts";
+import { toolInputText, toolOutputText } from "../../shared/tool-details.ts";
+import { approvalExtensionSource } from "./pi-approval-extension.ts";
+import { questionExtensionSource } from "./pi-question-extension.ts";
+import { subagentExtensionSource, subagentTitle } from "./pi-subagent-extension.ts";
+import { describePiContext } from "./pi-context.ts";
+import { describePiPermissions } from "./pi-permissions.ts";
+import { contextExtensionSource, projectFolderVariable } from "./pi-context-extension.ts";
+import { mcpExtensionSource, mcpServersFileVariable } from "./pi-mcp-extension.ts";
+import { systemPiProcessStarter, type PiProcess, type PiProcessStarter } from "./pi-process.ts";
+import { lastAnswerEntryId, writeBranchFile } from "./pi-session-files.ts";
+import { shellWallVariable, shellWrapExtensionSource } from "./pi-shell-wrap-extension.ts";
+import { piShellWallConfig } from "./pi-shell-wall.ts";
+import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
+import { wallEnvironmentKey } from "../../shared/sandboxed-command.ts";
+import { contextWindowOf, type PiMessage, addUsage, contextOf } from "./pi-messages.ts";
+import { loginCheckTarget, loginMissing } from "./pi-login-check.ts";
+import { extensionNotice, answerDialog } from "./pi-dialogs.ts";
+
+export interface PiEngineOptions {
+  /** The command that starts pi, such as `["pi"]`. */
+  readonly command: readonly string[];
+  /** Eva's own pi folder in the instance home: session files, prompts and the extension. */
+  readonly workFolder: string;
+  /** The pi model for each of Eva's model names; null for pi's own default. */
+  readonly models: Readonly<Record<ModelAlias, string | null>>;
+  readonly start?: PiProcessStarter;
+  readonly newSessionId?: () => string;
+  readonly now?: () => Date;
+  readonly closeTimeoutMs?: number;
+  /** How long pi has to answer a stop before Eva stops its process. */
+  readonly stopGraceMs?: number;
+  /** Subagents of one turn that run at once (#824). Default: 4. */
+  readonly maxSubagents?: number;
+  /** The wait before a refused round of background results goes again (#843). Default: 1 s. */
+  readonly backgroundRetryMs?: number;
+  /** The longest wait for `pi auth check` after a failed turn. */
+  readonly loginCheckMs?: number;
+  /**
+   * The wrapper that runs each shell command of a walled Project chat in the sandbox (#759): the
+   * command that runs Eva, and the path of the socket filter's helper. Without it, pi's shell has
+   * no wall.
+   */
+  readonly shellSandbox?: { readonly command: readonly string[]; readonly seccompFile: string | null };
+}
+
+type TurnEnd = { readonly kind: "finished" } | { readonly kind: "failed"; readonly reason: string };
+
+const promptRequestId = "eva-prompt";
+const settleRequestId = "eva-settle";
+/** The new round that gives pi the results of its background subagents (#843). */
+const backgroundRequestId = "eva-background";
+/** How often a refused round of background results goes again before the turn fails. */
+const maxBackgroundRetries = 3;
+/** Asks pi for its state after a good turn: pi names the context window there, not in its turn events. */
+const stateRequestId = "eva-state";
+
 /**
  * The pi engine: one `pi --mode rpc` child process per turn,
  * started on the turn's session file. Facts come from captured pi 0.73.1 output
@@ -27,103 +100,6 @@
  * - **Command-line flags only:** RPC commands such as `set_model` and `set_auto_retry` write
  *   the person's global pi settings, so Eva never sends them.
  */
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import {
-  lostHistoryPreamble,
-  modelTierName,
-  type ApprovalAnswer,
-  type EnginePort,
-  type ModelAlias,
-  type TurnRequest,
-} from "../../shared/engine-port.ts";
-// pi never uses a Claude login (AGENTS.md), and each shell command of pi gets pi's whole environment, in the sandbox too (#759).
-import { withoutClaudeLogin } from "../../shared/claude-provider.ts";
-import type { ContextPart, EngineContextInput } from "../../shared/chat-context.ts";
-import { wallRefusesCall } from "../../shared/path-area.ts";
-import type { EngineEventPayload, TaskState, TurnUsage } from "../../shared/events.ts";
-import type { EnginePermissions, PermissionContext } from "../../shared/permissions.ts";
-import { writeFileAtomic } from "../../shared/files.ts";
-import {
-  decideOutwardAction,
-  outwardDenyMessage,
-  summarizeToolCall,
-  toolCategory,
-} from "../../shared/outward-actions.ts";
-import { toolInputText, toolOutputText } from "../../shared/tool-details.ts";
-import { approvalExtensionSource, approvalReasonTitle, approvalTitle } from "./pi-approval-extension.ts";
-import { questionExtensionSource, questionTitle } from "./pi-question-extension.ts";
-import { subagentExtensionSource, subagentTitle } from "./pi-subagent-extension.ts";
-import { askInTextMessage, collectAnswers } from "../../shared/questions.ts";
-import { describePiContext } from "./pi-context.ts";
-import { describePiPermissions } from "./pi-permissions.ts";
-import { contextExtensionSource, contextNoticePrefix, projectFolderVariable } from "./pi-context-extension.ts";
-import { mcpExtensionSource, mcpNoticePrefix, mcpServersFileVariable } from "./pi-mcp-extension.ts";
-import { systemPiProcessStarter, type PiProcess, type PiProcessStarter } from "./pi-process.ts";
-import { lastAnswerEntryId, writeBranchFile } from "./pi-session-files.ts";
-import { shellWallVariable, shellWrapExtensionSource } from "./pi-shell-wrap-extension.ts";
-import { piShellWallConfig } from "./pi-shell-wall.ts";
-import { prepareChatTemporaryFolder, prepareToolCaches } from "../../shared/shell-wall-settings.ts";
-import { wallEnvironmentKey } from "../../shared/sandboxed-command.ts";
-
-export interface PiEngineOptions {
-  /** The command that starts pi, such as `["pi"]`. */
-  readonly command: readonly string[];
-  /** Eva's own pi folder in the instance home: session files, prompts and the extension. */
-  readonly workFolder: string;
-  /** The pi model for each of Eva's model names; null for pi's own default. */
-  readonly models: Readonly<Record<ModelAlias, string | null>>;
-  readonly start?: PiProcessStarter;
-  readonly newSessionId?: () => string;
-  readonly now?: () => Date;
-  readonly closeTimeoutMs?: number;
-  /** How long pi has to answer a stop before Eva stops its process. */
-  readonly stopGraceMs?: number;
-  /** Subagents of one turn that run at once (#824). Default: 4. */
-  readonly maxSubagents?: number;
-  /** The wait before a refused round of background results goes again (#843). Default: 1 s. */
-  readonly backgroundRetryMs?: number;
-  /** The longest wait for `pi auth check` after a failed turn. */
-  readonly loginCheckMs?: number;
-  /**
-   * The wrapper that runs each shell command of a walled Project chat in the sandbox (#759): the
-   * command that runs Eva, and the path of the socket filter's helper. Without it, pi's shell has
-   * no wall.
-   */
-  readonly shellSandbox?: { readonly command: readonly string[]; readonly seccompFile: string | null };
-}
-
-interface PiMessage {
-  readonly role?: string;
-  readonly content?: readonly { readonly type: string; readonly text?: string }[];
-  readonly stopReason?: string;
-  readonly errorMessage?: string;
-  readonly model?: string;
-  /** The provider that answered, such as `openai-codex`: its login is the one to check after a failure. */
-  readonly provider?: string;
-  readonly usage?: {
-    readonly input?: number;
-    readonly output?: number;
-    readonly cacheRead?: number;
-    readonly cacheWrite?: number;
-    readonly cost?: { readonly total?: number };
-  };
-}
-
-type TurnEnd = { readonly kind: "finished" } | { readonly kind: "failed"; readonly reason: string };
-
-const promptRequestId = "eva-prompt";
-const settleRequestId = "eva-settle";
-/** The new round that gives pi the results of its background subagents (#843). */
-const backgroundRequestId = "eva-background";
-/** How often a refused round of background results goes again before the turn fails. */
-const maxBackgroundRetries = 3;
-/** Asks pi for its state after a good turn: pi names the context window there, not in its turn events. */
-const stateRequestId = "eva-state";
-/** Extension dialogs that wait for an answer; Eva answers the ones that are not hers with a cancel. */
-const answeredDialogMethods: readonly string[] = ["confirm", "select", "input", "editor"];
-
 export class PiEngine implements EnginePort {
   readonly name = "pi" as const;
   private readonly options: PiEngineOptions;
@@ -526,8 +502,8 @@ export class PiEngine implements EnginePort {
       yield { kind: "turn_failed", reason: "The turn was stopped." };
     } else if (end === null || end.kind === "failed") {
       // pi's error text differs by provider, so pi's own structured check tells a lost login apart (lesson 36).
-      const target = this.checkTarget(request, provider);
-      const missing = target !== null && (await this.loginMissing(request, target));
+      const target = loginCheckTarget(this.options, request, provider);
+      const missing = target !== null && (await loginMissing(this.options, request, target));
       if (request.signal.aborted) {
         yield { kind: "turn_failed", reason: "The turn was stopped." };
       } else if (missing) {
@@ -636,62 +612,6 @@ export class PiEngine implements EnginePort {
     void work.finally(() => runs.running.delete(work)).catch(() => undefined);
   }
 
-  /**
-   * The target of `pi auth check`: the provider that answered, or the tier's model when pi gave no
-   * answer. Null when there is none, or when the turn needs no check: a model call reports no login.
-   */
-  private checkTarget(request: TurnRequest, provider: string | null): readonly [string, string] | null {
-    if (request.mode === "model-call") return null;
-    const target = provider ?? this.options.models[request.model];
-    // A name that starts with a dash would read as a flag of pi.
-    if (target === null || !/^\w[\w./:-]*$/.test(target)) return null;
-    return provider === null ? ["--model", target] : ["--provider", target];
-  }
-
-  /**
-   * Asks `pi auth check` whether pi has a working login for the provider. True only for pi's
-   * "credentials not configured": a refresh of an expired subscription login fails that way.
-   * Never throws. A check that is slow or stopped counts as a working login.
-   */
-  private async loginMissing(request: TurnRequest, target: readonly [string, string]): Promise<boolean> {
-    let check: PiProcess;
-    try {
-      check = (this.options.start ?? systemPiProcessStarter)(
-        [...this.options.command, "auth", "check", ...target, "--json"],
-        { cwd: request.startFolder, environment: withoutClaudeLogin(request.environment) },
-      );
-    } catch {
-      return false;
-    }
-    const answer = (async (): Promise<boolean> => {
-      for await (const record of check.records) {
-        if (typeof record["status"] === "string")
-          return record["status"] === "not_ready" && record["reason"] === "credentials_not_configured";
-      }
-      return false;
-    })().catch(() => false);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let onAbort = (): void => undefined;
-    // The check may refresh a subscription login over a slow line, so it gets more time than a close.
-    const late = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => {
-        resolve(false);
-      }, this.options.loginCheckMs ?? 20_000);
-      onAbort = () => {
-        resolve(false);
-      };
-      request.signal.addEventListener("abort", onAbort, { once: true });
-    });
-    try {
-      return await Promise.race([answer, late]);
-    } finally {
-      clearTimeout(timer);
-      request.signal.removeEventListener("abort", onAbort);
-      // A grace time, not a kill: pi may still save a new refresh token, and a kill would lose it.
-      await check.close(this.options.closeTimeoutMs ?? 5_000).catch(() => undefined);
-    }
-  }
-
   /** Writes a file in the work folder only when its text changed, and returns its path. */
   private writeIfChanged(relativePath: string, text: string): string {
     const path = join(this.options.workFolder, relativePath);
@@ -768,151 +688,6 @@ function removeSpecs(file: string | null): void {
   } catch {
     // Windows can hold a file for a moment. The file stays in the instance home, next to secrets.json.
   }
-}
-
-/** The text of a problem line from one of Eva's own extensions, or null for any other record. */
-function extensionNotice(record: Record<string, unknown>): string | null {
-  const message = record["message"];
-  if (record["method"] !== "notify" || typeof message !== "string") return null;
-  const prefix = [mcpNoticePrefix, contextNoticePrefix].find((candidate) => message.startsWith(candidate));
-  return prefix === undefined ? null : message.slice(prefix.length);
-}
-
-/**
- * Answers Eva's approval dialog and question form through the person, and cancels any other
- * dialog. Never blocks the stream.
- */
-function answerDialog(pi: PiProcess, request: TurnRequest, record: Record<string, unknown>): void {
-  const id = record["id"];
-  const method = String(record["method"]);
-  if (typeof id !== "string" || !answeredDialogMethods.includes(method)) return;
-  if (method === "editor" && record["title"] === questionTitle) {
-    // A failure in the core must still answer pi: an open dialog holds the turn until a hard stop.
-    void answerForm(request, record["prefill"])
-      .catch(() => ({ refused: askInTextMessage }))
-      .then((reply) => {
-        pi.send({ type: "extension_ui_response", id, value: JSON.stringify(reply) });
-      });
-    return;
-  }
-  if (method === "editor" && record["title"] === approvalReasonTitle) {
-    const call = parseToolCall(record["prefill"]);
-    pi.send({ type: "extension_ui_response", id, value: denyReason(request, call.toolName, call.input) });
-    return;
-  }
-  if (method !== "confirm" || record["title"] !== approvalTitle) {
-    pi.send({ type: "extension_ui_response", id, cancelled: true });
-    return;
-  }
-  const call = parseToolCall(record["message"]);
-  void decide(request, call.toolName, call.input)
-    .catch((): ApprovalAnswer => "deny")
-    .then((answer) => {
-      pi.send({ type: "extension_ui_response", id, confirmed: answer === "allow" });
-    });
-}
-
-/** The reply to the question tool of pi-question-tool.ts: the answers, or why there are none. */
-async function answerForm(
-  request: TurnRequest,
-  prefill: unknown,
-): Promise<{ answers: Readonly<Record<string, string>> } | { refused: string }> {
-  // Only an Assistant chat loads the tool, and nobody waits for a question in a model call.
-  if (request.mode !== "assistant") return { refused: askInTextMessage };
-  let input: unknown;
-  try {
-    input = JSON.parse(String(prefill));
-  } catch {
-    return { refused: askInTextMessage };
-  }
-  if (typeof input !== "object" || input === null) return { refused: askInTextMessage };
-  const collected = await collectAnswers(input as Record<string, unknown>, request.askQuestions);
-  return collected.kind === "answered" ? { answers: collected.answers } : { refused: collected.message };
-}
-
-/** pi's fields that hold a file pattern, by tool. Every path field of every tool is walled. */
-const piPatternFields: Readonly<Record<string, readonly string[]>> = { find: ["pattern"], grep: ["glob"] };
-/** pi's tools that write a file. A write to the folder's own settings could run code at the next turn. */
-const piWriteTools = new Set(["write", "edit"]);
-/** pi's tools that only read. Only they open a read-only folder, so an extension's tool cannot write there (#774). */
-const piReadTools = new Set(["read", "grep", "find", "ls"]);
-
-function decide(request: TurnRequest, toolName: string, input: Record<string, unknown>): Promise<ApprovalAnswer> {
-  // A model call has no tools, and nobody waits for a question.
-  if (request.mode === "model-call") return Promise.resolve("deny");
-  // A Project chat's file tools may not open a closed folder, such as the vault (#711). The shell wall is the
-  // sandbox around each bash command (#759), so a bash call passes here.
-  const wall = request.fileWall;
-  const options = {
-    patternKeys: piPatternFields[toolName] ?? [],
-    write: piWriteTools.has(toolName),
-    reads: piReadTools.has(toolName),
-    lists: toolName === "ls",
-    dropsAt: true,
-  };
-  if (wall !== null && wallRefusesCall(wall, request.startFolder, input, options)) return Promise.resolve("deny");
-  // Project mode is pi exactly as the person runs it, and pi itself asks nothing.
-  if (request.mode === "project") return Promise.resolve("allow");
-  const decision = decideOutwardAction(
-    toolName,
-    input,
-    request.outwardActionLevels(),
-    request.environment["EVA_HOME"] ?? null,
-  );
-  if (decision.level === "deny") return Promise.resolve("deny");
-  if (decision.level === "allow") return Promise.resolve("allow");
-  return request.requestApproval({
-    requestId: "",
-    toolName,
-    summary: summarizeToolCall(toolName, input),
-    ...(decision.categories.length === 0 ? {} : { categories: decision.categories }),
-  });
-}
-
-/**
- * The reason that the model reads after a call on Deny, or an empty text for any other block. The
- * extension asks for it after a `false` answer: a confirm cannot carry it (see pi-approval-extension.ts).
- */
-function denyReason(request: TurnRequest, toolName: string, input: Record<string, unknown>): string {
-  if (request.mode !== "assistant") return "";
-  const decision = decideOutwardAction(
-    toolName,
-    input,
-    request.outwardActionLevels(),
-    request.environment["EVA_HOME"] ?? null,
-  );
-  return decision.level === "deny" ? outwardDenyMessage(decision.categories) : "";
-}
-
-function parseToolCall(message: unknown): { toolName: string; input: Record<string, unknown> } {
-  try {
-    const value = JSON.parse(String(message)) as { toolName?: unknown; input?: unknown };
-    return {
-      toolName: typeof value.toolName === "string" ? value.toolName : "unknown",
-      input: typeof value.input === "object" && value.input !== null ? (value.input as Record<string, unknown>) : {},
-    };
-  } catch {
-    return { toolName: "unknown", input: {} };
-  }
-}
-
-/** Null when the provider reports no usage, so the web app says "Not known" instead of 0 tokens. */
-function contextOf(message: PiMessage): number | null {
-  const total = (message.usage?.input ?? 0) + (message.usage?.cacheRead ?? 0) + (message.usage?.cacheWrite ?? 0);
-  return total > 0 ? total : null;
-}
-
-/** The context window of pi's current model, from a `get_state` answer; null when pi names none. */
-function contextWindowOf(state: unknown): number | null {
-  const window = (state as { model?: { contextWindow?: unknown } } | undefined)?.model?.contextWindow;
-  return typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null;
-}
-
-function addUsage(usage: { -readonly [Key in keyof TurnUsage]: number }, message: PiMessage): void {
-  usage.inputTokens += message.usage?.input ?? 0;
-  usage.outputTokens += message.usage?.output ?? 0;
-  usage.cacheReadTokens += message.usage?.cacheRead ?? 0;
-  usage.cacheWriteTokens += message.usage?.cacheWrite ?? 0;
 }
 
 /**

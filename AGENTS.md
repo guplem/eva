@@ -40,16 +40,12 @@ A change to one of these goals needs the owner.
 
 - **Never write personal data** in a file, commit, issue or PR: no names of private people, employers, machine addresses, tokens or home paths. Use the neutral demo vault and `example-app` style names.
 - **Spawn a child process only through a seam** (`ProcessRunner`; pi's `PiProcessStarter`; `TerminalProcessStarter` for a program that needs a terminal), with an environment from `buildChildEnvironment` and a timeout. A seam is an interface that a test replaces with a fake.
-  Some long children, such as the Windows tray icon, read Eva's newest line from a file. They write each answer as one line on their output. Run such a child through `LineProcessStarter`, with a bounded close instead of a timeout.
-  Only Eva herself, under her supervisor, runs through `LongProcessStarter`. She gets the supervisor's whole environment, and a bounded stop instead of a timeout.
-  Only `eva shell-sandbox` runs a pi Project chat's shell command through `SandboxedCommandStarter`. The wrapped command gets pi's environment, and pi's bash tool stops it instead of a timeout.
+  `src/shared/AGENTS.md` names the seam of each special child.
 - **Write state files atomically, and read them tolerantly** (`src/shared/files.ts`). A bad file never crashes Eva.
 - **Branch on `EvaError` codes,** never on message text.
 - **Redact the text of each event with `Redactor`** before it leaves the core.
 - **Order events by `seq`,** never by `at` (lesson 83).
-- **Import a file in `src/` either as code or `with { type: "text" }`,** never both: the bundler keeps one form, and the executable breaks.
 - **Before you delete a folder, list its git-ignored files** (`git status --ignored -- <folder>`). An ignored file, such as a `.env`, is in no commit, so a delete loses it forever.
-- **Reuse a shared component before you add one.** Solve the same problem with the same pattern on every page. When a shared component does not fit, extend it. Do not add a second component for the same job.
 - **Comment the why, never the what.**
 - **Use one word per concept:** instance, vault, project, clone (never "workspace"), session (a "chat" in text for the person), fork, turn, engine, front end.
 - **A step that only a person can do** becomes a GitHub issue with the `requires-human-intervention` label. Then continue with fakes.
@@ -71,11 +67,18 @@ A change to one of these goals needs the owner.
 ## Architecture
 
 - Layers: `src/shared/` (types, seams), `src/core/`, `src/engines/<engine>/`, `src/frontends/`, and `src/main.ts` (wiring only). `bun run arch` enforces the imports.
+- Inside a layer, the code is grouped by module: one feature, with one name in each layer that has a part of it. For `things`:
+  - `src/core/things/`: the work and the files.
+  - `src/frontends/api/routes/things.ts`: the routes and their schemas.
+  - `src/frontends/web/client/things/` and `src/frontends/web/styles/things*.css`: the pages.
+  - `src/frontends/cli/things-*.ts`: the commands. A file of the Telegram bot is `telegram-<subject>.ts`.
+  - `test/unit/`, at the path of the `src/` file, and `test/e2e/things*.spec.ts`: the tests.
+- Start a feature with these files, not in a file that joins modules, such as `eva.ts`, `local-api.ts`, `telegram-bot.ts` or `App.tsx`. A joining file gets only the lines that connect the feature.
+- Two names differ in the core: `devices` is `remote-access` there, and `engines` is `engine-install` and `setup`.
 - `templates/vault/` is runtime content that each new vault gets, not rules for agents.
 - `templates/widget/` is the runtime content of each new widget repository, with its own checks. Eva's CI runs them. Install its dependencies with `npm ci --ignore-scripts`: its `prepare` script replaces Eva's git hooks with its own.
-- `tools/things-golden/` is a Dart program. It writes the golden cases that prove the Things engine (`src/core/things/engine/`) against its Dart original. CI never runs it.
 - `install/` holds the one-command install scripts. Each release publishes them, and `scripts/smoke-install.sh` and `scripts/smoke-install.ps1` check them in CI. Give a change to them a commit that makes a release (see the `write-commit` skill). Otherwise, no release publishes the change.
-- These folders have their own `AGENTS.md`: `src/core/instance/`, `src/core/migrations/`, `src/core/modes/`, `src/core/remote-access/`, `src/core/settings/`, `src/core/updates/`, `src/core/vault/`, `src/engines/`, `src/frontends/api/`, `src/frontends/web/` and `test/`.
+- These folders have their own `AGENTS.md`: `src/shared/`, `src/core/`, `src/core/instance/`, `src/core/migrations/`, `src/core/modes/`, `src/core/projects/`, `src/core/remote-access/`, `src/core/sessions/`, `src/core/settings/`, `src/core/things/`, `src/core/updates/`, `src/core/vault/`, `src/engines/`, `src/frontends/api/`, `src/frontends/telegram/`, `src/frontends/web/` and `test/`. Read the one of each folder that you change.
 
 ## Windows
 

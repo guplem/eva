@@ -12,7 +12,7 @@
 - `sessions/`: the chat view: conversation, answers, approvals, branches, chat list and details.
 - `composer/`: the text box under a chat: mentions, attachments, the outbox, suggested replies.
 - `new-chat/`: the draft and greeting of a new chat, and a share into Eva.
-- `files/`: the Files page: tree, table, viewer, file actions and drafts. It also holds the image viewer and note conflicts.
+- `files/`: the Files page: tree, table, viewer, file actions and drafts. It also holds the image viewer, the download button and note conflicts.
 - `projects/`: Project pages, the Projects home, the new Project form, repository setup.
 - `things/`: the Things pages, forms and Eva's work.
 - `life/`, `location/`: the Life pages and the location card.
@@ -35,6 +35,7 @@
 - Use each state colour for the one meaning that the EVE guide gives it.
 - Show a state with a shape or a word too, never with colour alone.
 - Show one choice of a few with `Segmented`, or with `ChoiceChips` in a form. Keep chips for a choice where several options can be on.
+- Reuse a shared component before you add one. Solve the same problem with the same pattern on every page. When a shared component does not fit, extend it. Do not add a second component for the same job.
 - Use the shared classes before you add one: `card`, `pill`, `callout`, `field`, `field-hint`, `inline-form`, `button-row`, `guide-steps`, `command-line`. Buttons take `primary`, `ghost`, `danger` or `large`.
 - A box that scrolls cuts the shadows of its cards at its padding. Give it room for `--shadow`: the Files page shows how. `test/e2e/shadows.spec.ts` finds a cut shadow, so add each new page with cards to it.
 - Take each icon from `client/ui/icons.tsx`.

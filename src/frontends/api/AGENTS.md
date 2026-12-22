@@ -4,4 +4,6 @@
 - Check `Host` and `Origin` on every request and every WebSocket upgrade.
 - In `Bun.serve` `routes`, serve a file as a `Response`, never as `Bun.file`: the single executable refuses `Bun.file`.
 - After you change the served files, run `bun run build:executable` and start `dist/eva` once. The CI smoke test does not load the web app.
-- Bun closes a request after `idleTimeout` (255 seconds, the maximum). For a route that waits longer, call `server.timeout(request, 0)`.
+- Bun closes a request after `idleTimeout` (255 seconds, the maximum). For a route that waits longer, answer true in `waitsLong` of its module.
+- Put a new route and its schema in the file of its module in `routes/`. A new module also goes in the list `routeModules` of `local-api.ts`. Add each new route to `test/unit/frontends/api/route-table.test.ts`.
+- A route that answers without the login (`browser-login.ts`, `widget-files.ts`) stays out of `routes/`: `local-api.ts` calls it at its place in the order of the checks.

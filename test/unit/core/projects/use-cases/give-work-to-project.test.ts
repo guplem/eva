@@ -88,7 +88,7 @@ describe("Eva gives work to a project", () => {
     const file = join(parts.projectPath, "..", "..", "..", "sessions.json");
     rmSync(file);
     mkdirSync(file);
-    expect(await failureOf(give())).not.toBe("no error");
+    expect(await failureOf(give())).not.toBe("It did not reject.");
     rmSync(file, { recursive: true });
     expect(parts.sessions.list().map((session) => session.id)).toEqual([asking.id]);
     expect((await give()).clone).toBe("clone-0");

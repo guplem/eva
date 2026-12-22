@@ -1,7 +1,3 @@
-/**
- * The tools that Eva installs and updates from the Updates page: the version of each one on this
- * machine, its newest published version, and its install.
- */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import type { EngineName } from "../../shared/engine-port.ts";
@@ -90,6 +86,10 @@ export interface ToolsOptions {
   readonly voiceNotesOn: () => boolean;
 }
 
+/**
+ * The tools that Eva installs and updates from the Updates page: the version of each one on this
+ * machine, its newest published version, and its install.
+ */
 export class Tools {
   private readonly options: ToolsOptions;
   /**

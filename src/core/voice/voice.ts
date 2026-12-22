@@ -1,6 +1,3 @@
-/**
- * Voice notes to text, and answers read aloud, with the programs and the models of this machine.
- */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } from "../../shared/environment.ts";
@@ -58,6 +55,9 @@ export interface VoiceOptions {
   readonly programPlaces?: VoiceProgramPlaces;
 }
 
+/**
+ * Voice notes to text, and answers read aloud, with the programs and the models of this machine.
+ */
 export class Voice {
   private readonly options: VoiceOptions;
   /** Turns a voice note into text; it fails with `voice_unavailable` until a whisper model is set. */

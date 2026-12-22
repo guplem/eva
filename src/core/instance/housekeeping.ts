@@ -1,4 +1,3 @@
-/** The daily delete of old logs, old scratch files and package caches that no chat uses. */
 import type { InBackground } from "../../shared/background.ts";
 import { cleanScratch } from "../files/vault-files.ts";
 import { emptyToolCacheTrash, sweepToolCaches } from "../tool-caches.ts";
@@ -17,6 +16,7 @@ export interface HousekeepingOptions {
   readonly inBackground: InBackground;
 }
 
+/** The daily delete of old logs, old scratch files and package caches that no chat uses. */
 export class Housekeeping {
   private readonly options: HousekeepingOptions;
   private lastHousekeepingAt: Date | null;

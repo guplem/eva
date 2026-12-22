@@ -1,4 +1,3 @@
-/** Eva's own updates as the person sees them: the status, the install, the changelog and the alerts. */
 import { EvaError } from "../../shared/errors.ts";
 import { readJsonTolerant, writeFileAtomic } from "../../shared/files.ts";
 import type { Logger } from "../../shared/logger.ts";
@@ -34,6 +33,7 @@ export interface UpdatesOptions {
   readonly logger?: Logger;
 }
 
+/** Eva's own updates as the person sees them: the status, the install, the changelog and the alerts. */
 export class Updates {
   private readonly options: UpdatesOptions;
   private readonly updater: Updater | null;

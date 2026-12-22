@@ -1,4 +1,3 @@
-/** Phone access through Tailscale, as the page and Telegram start it and see it. */
 import type { Logger } from "../../shared/logger.ts";
 import type { RemoteAccess, RemoteAccessControl } from "./remote-access.ts";
 
@@ -8,6 +7,7 @@ export interface PhoneAccessOptions {
   readonly logger?: Logger;
 }
 
+/** Phone access through Tailscale, as the page and Telegram start it and see it. */
 export class PhoneAccess {
   private readonly options: PhoneAccessOptions;
 

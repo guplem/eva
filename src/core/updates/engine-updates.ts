@@ -1,4 +1,3 @@
-/** The update of Claude Code as the person sees it: the status, the start of the update and its alert. */
 import type { InBackground } from "../../shared/background.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
@@ -20,6 +19,7 @@ export interface EngineUpdatesOptions {
   readonly logger?: Logger;
 }
 
+/** The update of Claude Code as the person sees it: the status, the start of the update and its alert. */
 export class EngineUpdates {
   private readonly options: EngineUpdatesOptions;
   /** Null when no claude program was found. */

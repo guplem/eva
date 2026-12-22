@@ -1,7 +1,3 @@
-/**
- * The walls around the shell of each Project chat, and the check at the start that says which of
- * them this computer allows.
- */
 import type { WallRoots } from "../../shared/engine-port.ts";
 import type { AlertCenter } from "../alerts/alert-center.ts";
 import { bwrapProfileProblem, shellWallProblem } from "../alerts/problem-rules.ts";
@@ -24,6 +20,10 @@ export interface ShellWallsOptions {
   readonly alerts: AlertCenter;
 }
 
+/**
+ * The walls around the shell of each Project chat, and the check at the start that says which of
+ * them this computer allows.
+ */
 export class ShellWalls {
   private readonly options: ShellWallsOptions;
   /**

@@ -18,37 +18,33 @@ import { Toast } from "../ui/Toast.tsx";
 import { useShownChat, type ChatApprovals } from "../sessions/ApprovalCard.tsx";
 import { chatState, chatTree, rootChats, rootIdOf, unreadChats, type ChatState } from "../sessions/chat-list.ts";
 import { useMarkSeen } from "../sessions/seen-chats.ts";
-import { latestId, type LiveState } from "../api/live-state.ts";
+import type { LiveState } from "../api/live-state.ts";
 import { seenPart, showsLastTurn } from "../sessions/branch-path.ts";
 import { LeaveMarkedChat } from "../sessions/mark-unread.ts";
 import { BranchesButton, useBranchStates, useShownBranch } from "../sessions/Branches.tsx";
 import { Conversation } from "../sessions/Conversation.tsx";
 import { UnpinnedChatPages } from "../pages/PinnedPage.tsx";
 import { useShowError } from "../ui/show-error.ts";
-import { ChatHeader, ChatStatePill, useChatActionRequest } from "../sessions/ChatHeader.tsx";
-import { useContextMenu } from "../ui/Menu.tsx";
+import { ChatHeader, useChatActionRequest } from "../sessions/ChatHeader.tsx";
 import { ChatPanel, tasksOf, useChatPanelShown } from "../sessions/ChatPanel.tsx";
 import { Icon } from "../ui/icons.tsx";
 import { NewProjectDialog } from "./NewProjectDialog.tsx";
 import { startChatAbout } from "../new-chat/NewChatDraft.tsx";
 import { ProjectDetailsEditor } from "./ProjectDetailsEditor.tsx";
-import { ProjectPage, ProjectPills } from "./ProjectPage.tsx";
+import { ProjectPage } from "./ProjectPage.tsx";
 import { NeedsYouCard, ProjectsHome } from "./ProjectsHome.tsx";
 import { ProjectStatsPage } from "./ProjectStats.tsx";
 import { defaultRange, type RangeChoice } from "./projects-home.ts";
 import { RepositorySetup } from "./RepositorySetup.tsx";
 import {
-  countOf,
   defaultListFilter,
   inUseRow,
   listFilterOf,
   matchesListFilter,
-  projectSummary,
   shownTags,
   statusRow,
   tagsByUse,
   toggledChip,
-  type FilterRow,
   type ListFilter,
   type StatusCount,
 } from "./project-format.ts";
@@ -56,11 +52,14 @@ import { projectStatusFilters } from "../../../../shared/project-statuses.ts";
 import { ChatPanelLoading, ChatSkeleton } from "../sessions/ChatSkeleton.tsx";
 import { ListSkeleton } from "../ui/Loading.tsx";
 import { useOpenedTree } from "../sessions/opened-chats.ts";
-import { goTo, goUp, leaveFor, replaceAddress } from "../ui/back-layers.ts";
+import { goTo, goUp } from "../ui/back-layers.ts";
 import { linkedChatIdOf, projectAddressOf, projectRouteOf, type ProjectRoute } from "../app/navigation.ts";
-import { tabLinkProps } from "../ui/new-tab.ts";
 import { chatKind, chatKindName } from "../../../../shared/chat-kind.ts";
-import { worksInClones } from "../../../../shared/project-types.ts";
+import { type LoadedClones, type Page, routeOfPage } from "./shown-page.ts";
+import { useAddressPage } from "./address-page-hook.ts";
+import { usePageChat } from "./page-chat-hook.ts";
+import { FilterRowChips } from "./FilterRowChips.tsx";
+import { ProjectCard } from "./ProjectCard.tsx";
 
 interface ProjectViewProps {
   readonly sessions: readonly ListedSession[];
@@ -89,23 +88,6 @@ const tagWordPattern = /(^|\s)(tag:|#)\S/i;
 
 /** About three rows of tag chips on a phone. */
 const shortTagListLength = 6;
-
-/** What the main column shows. No page means the list is the page on a phone. */
-type Page =
-  | { readonly kind: "project" | "details" | "setup"; readonly project: Project }
-  | {
-      readonly kind: "chat";
-      readonly project: Project;
-      /** Null for a chat of a specialist, which works in its project folder (#703). */
-      readonly clone: CloneDetails | null;
-      readonly chatId: string;
-    };
-
-function routeOfPage(page: Page | null): ProjectRoute {
-  if (page === null) return { kind: "list" };
-  if (page.kind === "chat") return { kind: "chat", projectId: page.project.id, chatId: page.chatId };
-  return { kind: page.kind, projectId: page.project.id };
-}
 
 export function ProjectView({
   sessions,
@@ -145,12 +127,7 @@ export function ProjectView({
   }, []);
   /** The page that a tap asked for. It shows at once when its address arrives, with no read. */
   const opening = useRef<Page | null>(null);
-  /** `failed` when the read failed: the project may have clones that the page cannot show. */
-  const [loaded, setLoaded] = useState<{
-    readonly projectId: string;
-    readonly clones: CloneDetails[];
-    readonly failed?: boolean;
-  } | null>(null);
+  const [loaded, setLoaded] = useState<LoadedClones | null>(null);
   const [listVersion, setListVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -309,81 +286,7 @@ export function ProjectView({
     onNavigate();
   };
 
-  // The reads below see the newest page and clones, with no new run at each change.
-  const pageRef = useRef(page);
-  pageRef.current = page;
-  const loadedRef = useRef(loaded);
-  loadedRef.current = loaded;
-  const sessionsRef = useRef(sessions);
-  sessionsRef.current = sessions;
-
-  // Each new address shows its page. A tap gave the page already. Back, a reload or a link reads it.
-  const routeAddress = projectAddressOf(route);
-  useEffect(() => {
-    const wanted = projectRouteOf(routeAddress);
-    const tapped = opening.current;
-    opening.current = null;
-    if (wanted.kind === "list" || wanted.kind === "stats") {
-      show(null);
-      return undefined;
-    }
-    if (tapped !== null && projectAddressOf(routeOfPage(tapped)) === routeAddress) {
-      // A tap can wait behind an unsaved changes question, and a save meanwhile can change the project.
-      const fresh = pageRef.current?.project;
-      show(fresh?.id === tapped.project.id ? { ...tapped, project: fresh } : tapped);
-      return undefined;
-    }
-    let current = true;
-    // A function, not the variable: after an await, the checker still reads the variable as true.
-    const isCurrent = (): boolean => current;
-    /** The page is gone, such as a deleted chat: the page above shows in its place. */
-    const replace = (above: ProjectRoute): void => {
-      replaceAddress(projectAddressOf(above));
-      setRoute(above);
-    };
-    void (async (): Promise<void> => {
-      try {
-        const known = pageRef.current?.project;
-        const project =
-          known?.id === wanted.projectId
-            ? known
-            : (await api.projects("", "")).find((candidate) => candidate.id === wanted.projectId);
-        if (!isCurrent()) return;
-        if (project === undefined) {
-          showError(new Error("This project is not on this computer any more."));
-          replace({ kind: "list" });
-          return;
-        }
-        if (wanted.kind !== "chat") {
-          show({ kind: wanted.kind, project });
-          return;
-        }
-        const record = sessionsRef.current.find((session) => session.id === wanted.chatId);
-        if (record !== undefined && chatKind(record) === "specialist") {
-          show({ kind: "chat", project, clone: null, chatId: wanted.chatId });
-          return;
-        }
-        const cloneName = record?.clone ?? null;
-        // The cards of the open project know the clone, unless it is new, such as the clone of a fork.
-        const shown = loadedRef.current;
-        const clone =
-          (shown?.projectId === project.id ? shown.clones : []).find((candidate) => candidate.name === cloneName) ??
-          (await api.clones(project.id)).find((candidate) => candidate.name === cloneName);
-        if (!isCurrent()) return;
-        if (clone === undefined) {
-          showError(new Error("This chat or its clone is not on this computer any more."));
-          replace({ kind: "project", projectId: project.id });
-          return;
-        }
-        show({ kind: "chat", project, clone, chatId: wanted.chatId });
-      } catch (caught) {
-        if (isCurrent()) showError(caught);
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, [routeAddress, show, showError]);
+  useAddressPage({ route, setRoute, page, loaded, sessions, opening, show, showError });
 
   // Eva picks the clone, so the cards load again to find it.
   const startChat = async (project: Project): Promise<void> => {
@@ -512,42 +415,9 @@ export function ProjectView({
     }
   };
 
-  // A deleted first branch gives its place to a fork (issue 647). Until the list knows it, the old record answers.
-  const chat =
-    page?.kind === "chat"
-      ? (roots.find((candidate) => candidate.id === latestId(page.chatId, live.heirs)) ??
-        roots.find((candidate) => candidate.id === page.chatId))
-      : undefined;
-  const heirChatId = page?.kind === "chat" && chat !== undefined && chat.id !== page.chatId ? chat.id : null;
+  const chat = usePageChat({ page, roots, heirs: live.heirs, opening, setRoute });
   // A specialist chat has no clone, so its header names no repository (#703).
   const pageRepositories = page?.kind === "chat" ? (page.clone?.repositories ?? []) : [];
-  useEffect(() => {
-    // The address names the fork that took the place, so a reload opens it. The page itself stays.
-    if (heirChatId === null || page?.kind !== "chat") return;
-    const next: Page = { ...page, chatId: heirChatId };
-    opening.current = next;
-    replaceAddress(projectAddressOf(routeOfPage(next)));
-    setRoute(routeOfPage(next));
-  }, [heirChatId, page]);
-  // The open chat is gone, for example deleted: its project page shows again. Only a chat that was
-  // on the page counts: a new chat can be missing from a session list that is late or failed.
-  const [shownChatId, setShownChatId] = useState<string | null>(null);
-  const shownId = chat?.id ?? null;
-  useEffect(() => {
-    if (shownId !== null) setShownChatId(shownId);
-  }, [shownId]);
-  const chatIsGone =
-    page?.kind === "chat" &&
-    chat === undefined &&
-    shownChatId !== null &&
-    [page.chatId, latestId(page.chatId, live.heirs)].includes(shownChatId);
-  const goneProject = chatIsGone ? page.project : null;
-  useEffect(() => {
-    if (goneProject === null) return;
-    const above: Page = { kind: "project", project: goneProject };
-    opening.current = above;
-    leaveFor(projectAddressOf(routeOfPage(above)), () => setRoute(routeOfPage(above)));
-  }, [goneProject]);
 
   const listedTree = chat === undefined ? [] : chatTree(chat, sessions);
   const openedTree = useOpenedTree(listedTree);
@@ -900,101 +770,5 @@ export function ProjectView({
           ))}
       </div>
     </LeaveMarkedChat.Provider>
-  );
-}
-
-/**
- * A row of filter chips that starts with its name (#889). Each chip turns on and off by itself. The
- * group has the name as its label, so a screen reader says it once.
- */
-function FilterRowChips<V extends string>({
-  row,
-  picked,
-  onTap,
-}: {
-  readonly row: FilterRow<V>;
-  readonly picked: readonly V[];
-  readonly onTap: (value: V) => void;
-}): ReactElement {
-  return (
-    <div className="filter-chips" role="group" aria-label={row.name}>
-      <span className="filter-name" aria-hidden="true">
-        {row.name}
-      </span>
-      {row.chips.map((chip) => (
-        <button
-          key={chip.value}
-          className="filter-chip"
-          aria-pressed={picked.includes(chip.value)}
-          onClick={() => onTap(chip.value)}
-        >
-          {chip.text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** A project in the list. Its context menu opens the project's pages at once. */
-function ProjectCard({
-  project,
-  chatCount,
-  unread,
-  isOpen,
-  onOpen,
-  onNewClone,
-}: {
-  readonly project: Project;
-  readonly chatCount: number;
-  readonly unread: boolean;
-  readonly isOpen: boolean;
-  readonly onOpen: (kind: "project" | "details" | "setup") => void;
-  readonly onNewClone: () => void;
-}): ReactElement {
-  const { props, menu } = useContextMenu(
-    [
-      { label: "Open", icon: "briefcase", onChoose: () => onOpen("project") },
-      { label: "Details", icon: "pen", onChoose: () => onOpen("details") },
-      // A general project and a specialist have no repository and no clone (#703, #768).
-      ...(!worksInClones(project.frontMatter.type)
-        ? []
-        : [
-            { label: "Repository setup", icon: "gear" as const, onChoose: () => onOpen("setup") },
-            { label: "New clone", icon: "plus" as const, onChoose: onNewClone },
-          ]),
-    ],
-    `Actions of “${project.title}”`,
-  );
-  return (
-    <>
-      <button
-        className="project-card"
-        aria-current={isOpen}
-        {...tabLinkProps(projectAddressOf({ kind: "project", projectId: project.id }), () => onOpen("project"))}
-        {...props}
-      >
-        <span className="card-row">
-          <b>{project.title}</b>
-          <ProjectPills frontMatter={project.frontMatter} />
-        </span>
-        <span className="card-row muted">
-          <span>{projectSummary(project.clones.length, chatCount, project.frontMatter.type)}</span>
-          {unread && <ChatStatePill state="unread" />}
-          {project.warnings.length > 0 && (
-            <span className="pill warn">{countOf(project.warnings.length, "warning")}</span>
-          )}
-        </span>
-        {project.frontMatter.tags.length > 0 && (
-          <span className="tags">
-            {project.frontMatter.tags.map((candidate) => (
-              <span key={candidate} className="tag">
-                #{candidate}
-              </span>
-            ))}
-          </span>
-        )}
-      </button>
-      {menu}
-    </>
   );
 }

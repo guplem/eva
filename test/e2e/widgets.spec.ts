@@ -1,4 +1,5 @@
 import { expect, test, type Frame, type Locator, type Page } from "@playwright/test";
+import { logIn } from "./support/login.ts";
 
 /**
  * The widgets of the home page in a real browser (#691). The demo server approved, in this order,
@@ -8,13 +9,6 @@ import { expect, test, type Frame, type Locator, type Page } from "@playwright/t
 
 /** The Projects button. A Project chat of another test can add its unread count to the name. */
 const projectsButton = /^Projects(?: \d+ unread chats?)?$/;
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 const habitsInGrid = '.widget-grid iframe[aria-label="Habits"]';
 

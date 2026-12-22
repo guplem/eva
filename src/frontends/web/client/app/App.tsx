@@ -87,7 +87,7 @@ import { SettingsView } from "../settings/SettingsView.tsx";
 import { TooltipLayer } from "../ui/Tooltip.tsx";
 import { UnsavedChangesDialog } from "../ui/UnsavedChangesDialog.tsx";
 import { ImageViewer } from "../composer/FileChips.tsx";
-import { AppSkeleton } from "../ui/Loading.tsx";
+import { AppSkeleton } from "./AppSkeleton.tsx";
 import { chatPanelKeptShown } from "../sessions/ChatPanel.tsx";
 import { SpecialDayProvider } from "../visor/FestiveDay.tsx";
 import { useLocationSharing } from "../location/LocationCard.tsx";

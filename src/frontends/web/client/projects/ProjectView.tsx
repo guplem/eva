@@ -53,7 +53,8 @@ import {
   type StatusCount,
 } from "./project-format.ts";
 import { projectStatusFilters } from "../../../../shared/project-statuses.ts";
-import { ChatPanelLoading, ChatSkeleton, ListSkeleton } from "../ui/Loading.tsx";
+import { ChatPanelLoading, ChatSkeleton } from "../sessions/ChatSkeleton.tsx";
+import { ListSkeleton } from "../ui/Loading.tsx";
 import { useOpenedTree } from "../sessions/opened-chats.ts";
 import { goTo, goUp, leaveFor, replaceAddress } from "../ui/back-layers.ts";
 import { linkedChatIdOf, projectAddressOf, projectRouteOf, type ProjectRoute } from "../app/navigation.ts";

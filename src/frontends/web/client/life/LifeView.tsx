@@ -30,7 +30,8 @@ import {
   type LifeCardBody,
   type LifePill,
 } from "./life-pages.ts";
-import { FactsSkeleton, LifeListSkeleton } from "../ui/Loading.tsx";
+import { FactsSkeleton } from "../ui/Loading.tsx";
+import { LifeListSkeleton } from "./LifeSkeleton.tsx";
 import { BackButton } from "../app/MainNav.tsx";
 import { MarkdownBody } from "../text/MarkdownBody.tsx";
 import { Segmented } from "../ui/Segmented.tsx";

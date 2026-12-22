@@ -1,0 +1,427 @@
+/*
+ * The standard waits: the progress bar inside a card, and the skeletons that copy the content
+ * to come. The EVE design has no wait part, so these use its parts: a pill track in --chip, an
+ * accent fill with the glow of the "now" line of the day timeline, and soft grey shapes.
+ *
+ * A size in px copies the part that a skeleton stands for, such as a chat bubble in
+ * `sessions-messages.css`, so the page does not jump when the content comes.
+ */
+
+/* Progress bar */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.progress-text {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.progress-percent {
+  flex: none;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+
+.progress-track {
+  position: relative;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--glow);
+  /* Motion exception: scaleX() would squeeze the round ends and the glow. The fill moves only when the share changes. */
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+/* An unknown share: two lines of light run across the track, at two speeds, so it never looks stuck. */
+.progress-track.running .progress-fill {
+  display: none;
+}
+
+.progress-track.running::before,
+.progress-track.running::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--glow);
+}
+
+.progress-track.running::before {
+  width: 40%;
+  animation: progress-run-long 1.8s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+}
+
+.progress-track.running::after {
+  width: 18%;
+  /* "backwards" keeps the second line off the track until its turn, so it never stands still at the start. */
+  animation: progress-run-short 1.8s cubic-bezier(0.65, 0.05, 0.36, 1) 0.75s infinite backwards;
+}
+
+/*
+ * Each line runs from 45% of the track before its start to the end of the track. A translate share
+ * is a share of the line itself, so each width needs its own numbers: 45 / 40 and 100 / 40 for the
+ * long line, 45 / 18 and 100 / 18 for the short one.
+ */
+@keyframes progress-run-long {
+  from {
+    transform: translateX(-112.5%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes progress-run-short {
+  from {
+    transform: translateX(-250%);
+  }
+
+  to {
+    transform: translateX(555.6%);
+  }
+}
+
+/* Button spinner: a ring in the colour of the label, one text line high, so the button keeps its height. */
+.button-spinner {
+  width: 1em;
+  height: 1em;
+  margin-right: var(--space-2);
+  vertical-align: -0.15em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.button-spinner-track {
+  opacity: 0.25;
+}
+
+/* The arc starts at the top, as a clock does, and fills clockwise. */
+.button-spinner-arc {
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  /* Motion exception: the ring fills only when the share changes, and it is one text line high. */
+  transition: stroke-dasharray var(--dur-slow) var(--ease-out);
+}
+
+.button-spinner.running {
+  animation: button-spin 0.9s linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A waiting button is disabled, but its spinner must stay clear: the dim look says "not now", not "working". */
+button[aria-busy="true"]:disabled {
+  opacity: 1;
+}
+
+/*
+ * Skeletons. A skeleton uses the elements and classes of its page, so most of its layout comes
+ * from the page CSS. The rules here only make the content grey, and size the parts that stand
+ * for data, such as a line of text.
+ */
+.skeleton-shapes {
+  display: contents;
+}
+
+.skeleton-line,
+.skeleton-block,
+.skeleton .skeleton-visor,
+.skeleton .skeleton-ghost,
+.skeleton .skeleton-ghost:disabled {
+  /* --line shows on the page, on a card and in dark mode. The light passes in --chip. */
+  background: linear-gradient(90deg, var(--line) 30%, var(--chip) 50%, var(--line) 70%) 0 0 / 300% 100%;
+  animation: skeleton-shimmer 1.6s linear infinite;
+}
+
+.skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-pill);
+}
+
+.skeleton-line.title {
+  height: 13px;
+}
+
+/* Motion exception: a shape can be an input, which has no pseudo-element for a moving overlay. */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* A line of text: as high as a text line in the font around it, with a grey bar in the middle. */
+.skeleton-text {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+}
+
+.skeleton-text .skeleton-line {
+  height: max(6px, 0.6em);
+}
+
+/* A grey control or word keeps its size, and hides its content. A disabled control keeps its full colour. */
+.skeleton .skeleton-ghost {
+  color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* A grey word is a pill. A grey control keeps the corners of the real one. */
+.skeleton span.skeleton-ghost {
+  border-radius: var(--radius-pill);
+}
+
+.skeleton .skeleton-ghost * {
+  visibility: hidden;
+}
+
+.skeleton .skeleton-ghost::placeholder {
+  color: transparent;
+}
+
+.skeleton button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+
+.skeleton .skeleton-ghost.icon {
+  display: inline-block;
+  border-radius: 5px;
+}
+
+/* The open chat while its turns load: its parts take their place in the page's own layout. */
+.chat-skeleton,
+.chat-panel-skeleton {
+  display: contents;
+}
+
+/* The facts list of a card, such as the Versions card. The grid, gaps and text size copy `.facts`. */
+.facts-skeleton .skeleton-shapes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+/* Each row is one line of text high, as a fact is, so the card keeps its height when the list comes. */
+.skeleton-fact {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 1lh;
+}
+
+/* A plain list, such as the releases */
+.list-skeleton.plain .skeleton-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skeleton-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 12px;
+}
+
+.skeleton-item .skeleton-line:last-child {
+  grid-column: 1;
+  height: 8px;
+}
+
+.skeleton-item .skeleton-line.time {
+  height: 8px;
+}
+
+/* The project cards and the folder card sit in a column, as the real ones do. */
+.list-skeleton.projects .skeleton-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A chat. An answer is as wide as a short answer. */
+.skeleton .message.answer {
+  width: min(100%, 400px);
+}
+
+/* The bubble of the person is blue, so its lines take the light of the panel. */
+.skeleton .message.user .skeleton-line {
+  background-image: linear-gradient(90deg, var(--panel) 30%, var(--soft) 50%, var(--panel) 70%);
+  opacity: 0.7;
+}
+
+.skeleton .who .skeleton-text {
+  justify-content: flex-end;
+}
+
+/* The message box: one line of text, then the row of the engine and the send button. */
+.skeleton-composer-text {
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+
+.skeleton .composer-icon {
+  width: 20px;
+  height: 20px;
+  margin: 0 4px;
+}
+
+.skeleton .composer-chip {
+  width: 45%;
+  height: 26px;
+}
+
+.skeleton .chat-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A column of cards, such as the settings */
+.cards-skeleton .skeleton-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.skeleton-card .skeleton-block {
+  display: block;
+  height: 44px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-input);
+}
+
+/* The icon of a destination in the navigation */
+.skeleton .nav-glyph {
+  display: grid;
+  border-radius: 6px;
+}
+
+.page-skeleton {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 28px;
+  background: var(--main-gradient);
+}
+
+.page-skeleton .cards-skeleton {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .page-skeleton {
+    padding: 14px;
+  }
+
+  .skeleton .composer-chip {
+    height: 34px;
+  }
+
+  /* On a phone the name of a chat is a button, as high as a finger needs, in the middle. */
+  .skeleton .chat-header h1 {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+
+  .skeleton .chat-header .sub .skeleton-text {
+    justify-content: center;
+  }
+}
+
+/* With reduced motion, nothing moves. The sentence and a still part of the fill still say that Eva works. */
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill {
+    transition: none;
+  }
+
+  .progress-track.running::before {
+    animation: none;
+    left: 0;
+    width: 40%;
+    opacity: 0.6;
+  }
+
+  .progress-track.running::after {
+    display: none;
+  }
+
+  .button-spinner.running {
+    animation: none;
+  }
+
+  .button-spinner-arc {
+    transition: none;
+  }
+
+  /* Each selector matches the strongest shimmer rule above, so it wins. */
+  .skeleton .skeleton-line,
+  .skeleton .skeleton-block,
+  .skeleton .skeleton-visor,
+  .skeleton .skeleton-ghost,
+  .skeleton .skeleton-ghost:disabled {
+    animation: none;
+    background: var(--line);
+  }
+
+  .skeleton .message.user .skeleton-line {
+    background: var(--panel);
+  }
+}
+
+/* A bar in a notice takes the whole row, as its sentence would. */
+.settings-notice > .progress {
+  flex: 1;
+}

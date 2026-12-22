@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { settingsSections } from "../../src/frontends/web/client/settings-routes.ts";
+import { settingsSections } from "../../src/frontends/web/client/settings/settings-routes.ts";
 import { logIn } from "./support/login.ts";
 
 /**

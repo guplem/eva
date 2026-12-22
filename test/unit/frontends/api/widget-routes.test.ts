@@ -2,7 +2,7 @@
  * The widget routes of the local API (#691): the settings list, the grid's tokens, and the files
  * of a sandboxed widget, which come with `Origin: null` and no cookie.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -10,6 +10,7 @@ import { Eva } from "../../../../src/core/eva.ts";
 import { googleCredentialsFolder } from "../../../../src/core/google/google-login.ts";
 import { googleScopes } from "../../../../src/core/google/google-scopes.ts";
 import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
+import { widgetPolicy } from "../../../../src/core/widgets/widget-policy.ts";
 import { startLocalApi, type LocalApi } from "../../../../src/frontends/api/local-api.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
@@ -720,6 +721,43 @@ describe("the widget files", () => {
       expect(logged).toEqual([]);
     } finally {
       google.stop();
+    }
+  });
+});
+
+describe("a widget request that fails in the core", () => {
+  test("answer 500 with the policy when the core fails, and log the reason with no secret", async () => {
+    const src = await approvedSrc();
+    const widgets = eva.widgets;
+    if (widgets === null) throw new Error("The test vault must give Eva her widgets.");
+    const logged: string[] = [];
+    api.stop();
+    api = startLocalApi({
+      eva,
+      port: 0,
+      token,
+      extraHosts: [],
+      allowedTailscaleIdentities: [],
+      logger: { log: (level, message, details) => logged.push(`${level} ${message} ${JSON.stringify(details)}`) },
+    });
+    // Built from parts, so that no secret scan finds a token here.
+    const secret = ["ghp", "a1B2".repeat(9)].join("_");
+    const serve = spyOn(widgets, "serve").mockImplementation(() => {
+      throw new Error(`The disk failed with ${secret}.`);
+    });
+    try {
+      const failed = await frameCall(src);
+      expect(failed.status).toBe(500);
+      expect(await failed.text()).toBe("");
+      expect(failed.headers.get("content-security-policy")).toBe(
+        widgetPolicy(`${api.url}${src.replace(/index\.html$/, "")}`, api.url, ["https://api.example.com"]),
+      );
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toStartWith("error A widget request failed.");
+      expect(logged[0]).toContain("The disk failed with");
+      expect(logged[0]).not.toContain(secret);
+    } finally {
+      serve.mockRestore();
     }
   });
 });

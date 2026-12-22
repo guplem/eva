@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { tellEvaText } from "../../src/frontends/web/client/page-frames.ts";
+import { tellEvaText } from "../../src/frontends/web/client/pages/page-frames.ts";
 import { demoChartPage } from "./demo-pages.ts";
 import { logIn } from "./support/login.ts";
 

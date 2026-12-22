@@ -40,7 +40,7 @@ The person picks a seed colour. The default seed is EVE blue, `#2aa8ff`. The cod
 | `--l`    | Lightness          | The seed lightness, from 0.45 to 0.9.                                            |
 | `--on-l` | Text on the accent | 0.2 (dark text) when the seed lightness is above 0.72. Otherwise 1 (white text). |
 
-`client/appearance.ts` does the conversion (`hexToOklch`) and the limits (`seedVariables`). It also gives the phone's `theme-color` from the seed. `reference.html` has its own copy of `hexToOklch`.
+`client/ui/appearance.ts` does the conversion (`hexToOklch`) and the limits (`seedVariables`). It also gives the phone's `theme-color` from the seed. `reference.html` has its own copy of `hexToOklch`.
 
 ### Tokens
 
@@ -95,7 +95,7 @@ The colours of code have their own fixed tokens too. They show a kind of text an
 | `--syntax-key`     | `oklch(0.46 0.14 255)` | `oklch(0.8 0.1 235)`    | Keys and attributes, in weight 600                     |
 | `--syntax-tag`     | `oklch(0.49 0.18 15)`  | `oklch(0.78 0.13 15)`   | Tags, in weight 600                                    |
 
-`styles.css` gives a name to each shared value of this guide. Use the name, not the value:
+`src/frontends/web/styles/ui-tokens.css` gives a name to each shared value of this guide. Use the name, not the value:
 
 - Shadows: `--shadow`, `--shadow-small`, `--menu-shadow`, `--dialog-shadow`, `--sheet-shadow` and `--send-shadow`. Use `--shadow-small` for a card in a box that scrolls and has little padding.
 - Glows: `--button-glow` and `--send-icon-glow`.
@@ -115,7 +115,7 @@ The Appearance setting offers 15 seeds, and a free colour input:
 | Mint               | `#34d399` | Coral | `#ff6f59` | Indigo   | `#5468ff` |
 | Leaf               | `#4caf50` | Red   | `#e5484d` | Graphite | `#6b7a90` |
 
-The seed is an appearance setting, as the theme is. Store it per browser with them (`client/appearance.ts`).
+The seed is an appearance setting, as the theme is. Store it per browser with them (`client/ui/appearance.ts`).
 
 ## Typography
 
@@ -179,7 +179,7 @@ The visor and the looping waits keep their own timing, which [EVE's expressions]
 
 A grid of four columns: nav rail (76 px), list (300 px), main area (flexible) and inspector (300 px). A page without a list or an inspector drops that column.
 
-- **Nav rail:** EVE's visor at the top, then the entries that the person chose in Settings > Personalize > Navigation (`client/nav-choice.ts`). By default, all of them show: Chats, Files, Projects, Cases, Eva's work, People, Inventory, Pets and Periods. The person can change their order. A computer always shows Settings. It stays at the bottom, outside the part that scrolls. A low window still shows it. A count badge in `--warn` shows on Chats when an approval waits, and on Settings when setup steps are left. With no approval, a count badge in `--accent` shows the unread chats on Chats, and the unread Project chats on Projects. The visor's face shows the one main state, in this order: offline, an approval, a problem, a chat that waits for setup, or chats at work (`client/nav-visor.ts`). A tap on the visor opens the home page and plays a short playful face. A count in `--warn` on the visor shows the problems that need the person: a snoozed or dismissed problem does not count, and changes no face. The count is `--bad` when one of them is an error. Then the crossed face glows red and pulses, except while the center is open. With no count, a small accent dot shows an unread update, a setup step that is left, an unread chat whose entry is hidden, or that Eva does not answer. Offline, a crossed wifi in the warn hue takes the place of the eyes, and a tap plays no playful face.
+- **Nav rail:** EVE's visor at the top, then the entries that the person chose in Settings > Personalize > Navigation (`client/app/nav-choice.ts`). By default, all of them show: Chats, Files, Projects, Cases, Eva's work, People, Inventory, Pets and Periods. The person can change their order. A computer always shows Settings. It stays at the bottom, outside the part that scrolls. A low window still shows it. A count badge in `--warn` shows on Chats when an approval waits, and on Settings when setup steps are left. With no approval, a count badge in `--accent` shows the unread chats on Chats, and the unread Project chats on Projects. The visor's face shows the one main state, in this order: offline, an approval, a problem, a chat that waits for setup, or chats at work (`client/visor/nav-visor.ts`). A tap on the visor opens the home page and plays a short playful face. A count in `--warn` on the visor shows the problems that need the person: a snoozed or dismissed problem does not count, and changes no face. The count is `--bad` when one of them is an error. Then the crossed face glows red and pulses, except while the center is open. With no count, a small accent dot shows an unread update, a setup step that is left, an unread chat whose entry is hidden, or that Eva does not answer. Offline, a crossed wifi in the warn hue takes the place of the eyes, and a tap plays no playful face.
 - **List:** a title with a "New" button, a search field, and items grouped by day ("Today", "This week").
 - **Main area:** a header (title, subtitle, status pill, actions), the content in a column that fills the free width, and the composer. In a chat, an answer takes at most 86 % of the column, and a message of the person at most 72 %.
 - **Inspector:** the details of the selected item, such as the chat details.
@@ -189,7 +189,7 @@ A grid of four columns: nav rail (76 px), list (300 px), main area (flexible) an
 
 From top to bottom: the header (back or menu button, title and subtitle, more button), the content, the composer, and a bottom tab bar with the entries that the person chose, and Eva. By default, the entries are Chats, Files, Projects and Cases. The person picks up to four and their order, and Settings can be one of them. The bar spreads one to five tabs over its width. The Eva tab is the nav visor, with the label "Eva". It always shows, and it opens the home page, which has a bell and a button to Settings. List pages use a large 30 px title.
 
-Dialogs are centred boxes on a computer and bottom sheets on a phone. Their buttons stack at full width in a sheet. `phoneDialogForm` in `client/Dialog.tsx` picks the phone form of every dialog. A sheet follows a drag down. A long drag or a fast flick closes it as the Back button does, and a short drag springs it back (`client/sheet-drag.ts`). Every sheet already opens at the height of its content, so a drag up only stretches it a little.
+Dialogs are centred boxes on a computer and bottom sheets on a phone. Their buttons stack at full width in a sheet. `phoneDialogForm` in `client/ui/Dialog.tsx` picks the phone form of every dialog. A sheet follows a drag down. A long drag or a fast flick closes it as the Back button does, and a short drag springs it back (`client/ui/sheet-drag.ts`). Every sheet already opens at the height of its content, so a drag up only stretches it a little.
 
 ## Components
 
@@ -224,7 +224,7 @@ All of them are in `reference.html`. The class names there are short; pick clear
 | Toggle            | `.tog`                                               | A `<button role="switch">` with `aria-checked`. The knob moves, so the state does not show by colour alone. The code calls it `.toggle`.                                                                                                                                                                                                                                                                                                                                                                                  |
 | Diff              | `.diff`                                              | Added lines on `--ok-bg`, removed lines on `--bad-bg`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-Icons are simple line icons on a 24 px grid, 1.8 px stroke, round caps (`client/icons.tsx`). Eva draws her own icons: they come from no icon library. The design reference page of the web app (Settings, Development) shows each icon with its use. Give each icon one meaning on every page.
+Icons are simple line icons on a 24 px grid, 1.8 px stroke, round caps (`client/ui/icons.tsx`). Eva draws her own icons: they come from no icon library. The design reference page of the web app (Settings, Development) shows each icon with its use. Give each icon one meaning on every page.
 
 The visor has five sizes. A large visor stands alone on a page, so a white shell ring separates it from the background. A small visor sits next to text, so it has no ring.
 
@@ -262,7 +262,7 @@ Only the eyes change. The visor stays round and still. Most faces blink. Happy, 
 | `e-error`    | Error     | Two crosses                                           | None                                                              | Something broke and needs the person.                                                  |
 | `e-sleep`    | Asleep    | Thin lines and a floating "z"                         | The lines breathe                                                 | The hub rests, no work waits. A chat waits for setup.                                  |
 
-`stateFaces` in `client/visor-faces.ts` maps each state to its face, as the "Use" column says. Pages pick a state face there. Only the playful faces, such as a tap on the nav visor and the festive eyes, name a face by hand. Some uses have no page yet, such as the wink for a saved note and the sad face for a failed run of Eva's work.
+`stateFaces` in `client/visor/visor-faces.ts` maps each state to its face, as the "Use" column says. Pages pick a state face there. Only the playful faces, such as a tap on the nav visor and the festive eyes, name a face by hand. Some uses have no page yet, such as the wink for a saved note and the sad face for a failed run of Eva's work.
 
 The login page rotates faces while it waits: searching (5 s), thinking (3 s), happy, wink, surprised, listening and delighted.
 
@@ -270,7 +270,7 @@ With `prefers-reduced-motion`, no face moves and no eye blinks. The waits stand 
 
 ### Festive eyes
 
-Some days are special, such as a holiday or a solstice. On such a day, the welcome places show that day's eyes: the new chat greeting, the login code page, the nav visor at rest and the tab icon. `client/special-days.ts` picks the day, and `client/festive-art.ts` draws its eyes.
+Some days are special, such as a holiday or a solstice. On such a day, the welcome places show that day's eyes: the new chat greeting, the login code page, the nav visor at rest and the tab icon. `client/visor/special-days.ts` picks the day, and `client/visor/festive-art.ts` draws its eyes.
 
 A festive visor has the class `festive`, a motion class `f-*`, and its own hue. On some days, the 76 px and 128 px visors also show a decoration, such as a hat, or a small scene. State faces never change, because they inform. The days are a surprise, so no page lists them. The reference page has no festive eyes.
 
@@ -379,8 +379,8 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/eva-work-thing-computer-light.webp) ![Phone](screenshots/eva-work-thing-phone-light.webp)
 
-- The page has the layout of a Life page: the title, then one column (`client/EvaWorkView.tsx`).
-- The list is the card of the Things of a project (`client/ThingList.tsx`), with "Show completed" and a field to add a Thing. A new Thing of Eva starts off.
+- The page has the layout of a Life page: the title, then one column (`client/things/EvaWorkView.tsx`).
+- The list is the card of the Things of a project (`client/things/ThingList.tsx`), with "Show completed" and a field to add a Thing. A new Thing of Eva starts off.
 - A Thing that is off shows an "Off" pill in place of its state.
 - A Thing opens on its own page, with a back button to the list. The Thing view sits in a card.
 - A Thing of Eva adds a switch beside its state pill, with "On" or "Off" in words. The switch acts at once.
@@ -399,7 +399,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/things-computer-light.webp) ![Phone](screenshots/things-phone-light.webp)
 
-- The page of every Thing has the layout of a Life page: the title with the count, then the tools (`client/ThingsPage.tsx`).
+- The page of every Thing has the layout of a Life page: the title with the count, then the tools (`client/things/ThingsPage.tsx`).
 - The tools are the search field of a Life page and a `Segmented` for the sort. The sort turns off while the person searches.
 - A computer shows the filters in a card beside the list. A phone shows a "Filters" button with the number of chosen filters, and the filters in a sheet.
 - Each section of filters is a `ChoiceChips` with several values. Each chip shows its count after the label, in `--muted`.
@@ -408,7 +408,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ### Life pages
 
-Cases, People, Inventory, Pets and Periods share one page layout (`client/LifeView.tsx`). Their icons are `case`, `people`, `box`, `paw` and `timeline`.
+Cases, People, Inventory, Pets and Periods share one page layout (`client/life/LifeView.tsx`). Their icons are `case`, `people`, `box`, `paw` and `timeline`.
 
 Cases, a case page, People, Inventory, Pets and Periods, on a computer and on a phone:
 

@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Settings: the setup list and a step's page
+   ========================================================================== */
+.setup-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.step-link {
+  width: 100%;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  text-align: left;
+}
+
+.step-link.missing {
+  background: var(--warn-bg);
+}
+
+.step-link.failed {
+  background: var(--bad-bg);
+}
+
+.step-link-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step-link-title {
+  font-weight: 600;
+}
+
+.step-number {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The first step to do shows the main action, as in the EVE capture. The whole row is the button. */
+.step-action {
+  flex: none;
+  align-self: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The accent, as in the EVE capture: the ring shows progress, not one state. */
+.setup-ring-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.setup-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--ring-fill, 0%), var(--chip) 0);
+}
+
+.setup-ring b {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--panel);
+  font-size: var(--text-sm);
+}
+
+.setup-ring-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-lg);
+}
+
+.setup-ring-text .field-hint {
+  font-size: var(--text-sm);
+}

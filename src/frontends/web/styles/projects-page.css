@@ -1,0 +1,236 @@
+/* A row, so the 44 px crumb of a phone keeps the clone and the branch on its centre line. */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+.crumb {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent-ink);
+  font-size: inherit;
+}
+
+.project-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 20px 20px;
+}
+
+.project-page p {
+  margin: 0;
+}
+
+.warning-banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--warn-bg);
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 12px 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.warning-banner > .icon {
+  color: var(--warn);
+}
+
+.warning-banner ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.clone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.project-facts {
+  gap: var(--space-3);
+}
+
+/* The chat panel is narrow, so its values sit at the right edge. Here the card is wide: each value stays by its name. */
+.project-facts .chat-facts dd {
+  justify-self: start;
+  text-align: start;
+}
+
+/* A nested map of the front matter sits under its name, with its values in a lighter weight. */
+.project-facts .chat-facts .chat-facts {
+  font-weight: 500;
+}
+
+/* A long value, such as a goal, keeps the line breaks of the file. */
+.fact-text {
+  white-space: pre-line;
+}
+
+.fact-text a {
+  color: var(--accent-ink);
+}
+
+/* The path of a link chip, after the name of its site. */
+.link-chip-site {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* A quick link looks like the chip of a plain fact, with the link colour, so the person sees it opens. */
+a.link-chip {
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.link-chip:hover {
+    background: var(--soft);
+  }
+}
+
+.clones-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.clones-section h2 {
+  font-size: var(--text-lg);
+  margin: 0;
+}
+
+/* An empty slot, not a clone: a dashed line and no shadow, so it does not read as one more clone. */
+.clone-new {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--line);
+}
+
+.clone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.clone-head,
+.repository-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* One repository of a clone: a quiet line above the next, so each one reads as its own block. */
+.clone-repository {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.round-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--chip);
+}
+
+.clone-chat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border-color: transparent;
+  background: var(--chip);
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.clone-chat-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  /* With no project open, the list is the page: a large title, the chips and one card per project. */
+  .layout.list-home .sidebar,
+  .layout.list-home .sidebar.open {
+    display: flex;
+    position: static;
+    width: auto;
+    background: transparent;
+    border-right: none;
+    /* The list is the page here, not a drawer. */
+    animation: none;
+  }
+
+  .layout.list-home .main {
+    display: none;
+  }
+
+  .layout.list-home .list-title {
+    font-size: 30px;
+  }
+
+  .layout.list-home .project-card {
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+  }
+
+  .project-page {
+    padding: 6px 16px 16px;
+  }
+
+  .clone-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The vault step: each choice is its own block, apart from the next one. */
+.vault-choice {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* The search pill fills the width of its field, not the 300 px of the settings header. */
+.vault-choice .search-field {
+  flex: none;
+}
+
+/* The repositories reuse the rows of the update dialog (updates.css). A long list scrolls, so the button stays near. */
+.repository-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.repository-list .version-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.repository-name {
+  overflow-wrap: anywhere;
+}

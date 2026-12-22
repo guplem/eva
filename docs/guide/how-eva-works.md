@@ -132,6 +132,7 @@ Each instance gives each harness its own config folder (`CLAUDE_CONFIG_DIR` and 
 
 **Telegram** runs only on the hub. The bot talks only to the one Telegram chat that you paired. Each Telegram topic is one Eva chat. The bot keeps its request cards in memory. After a restart, a press on an old card still answers a waiting request, and the press tells the bot which message to edit. The `approval_resolved` event says `stopped` when the person stopped the turn. The bot follows its token: a save on the Settings page starts, restarts or stops it, with no restart of Eva.
 
+- `telegram-bot.ts` reads each update, checks who sent it, and picks its handler. A typed command goes to `telegram-commands.ts`, a pressed button to `telegram-presses.ts`, a chat event to `telegram-events.ts`, and a text, voice note or file to `telegram-inbox.ts`. Each feature has its own file beside them, and `telegram-parts.ts` connects them.
 - At each start, the bot reads itself with `getMe` and sets itself up (`telegram-setup.ts`). It turns on topics in the private chat once for each bot, and sets its description once, only when the bot has none: it reads `getMyDescription` and `getMyShortDescription` first. The bot state file keeps these steps by bot id, so a choice that the owner makes later in BotFather stays. It gives the paired chat the whole command menu, and everyone else only `/start` and `/help`. These calls run apart from the poll loop, so a slow or refused call never holds the first messages.
 - Each new Bot API field falls back to the old path when Telegram refuses it. When Telegram refuses a button color or a copy button by name, the message goes again without them. When that works, these fields stay off for the process. A refused topic color does the same for topics. A refused menu for the paired chat gives everyone the whole menu.
 - The poll loop runs a command and a button at once. A voice note and a file download take time, so they run apart from the loop. Each topic keeps one line of such work, so a later text never overtakes them.
@@ -235,21 +236,21 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 
 ## Where to look in the code
 
-| To understand                                               | Read                                                              |
-| ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| How the parts join                                          | `src/main.ts`, `src/core/eva.ts`                                  |
-| One turn of a chat                                          | `src/core/sessions/session-manager.ts`                            |
-| The modes                                                   | `src/core/modes/`                                                 |
-| What an engine must do                                      | `src/shared/engine-port.ts`, `src/shared/events.ts`               |
-| The vault sync                                              | `src/core/vault/vault-sync.ts`, `vault-upkeep.ts`                 |
-| The hub and the satellites                                  | `src/core/instance/hub.ts`                                        |
-| The settings                                                | `src/core/settings/home.ts`                                       |
-| The local API and its guards                                | `src/frontends/api/local-api.ts`                                  |
-| The updates                                                 | `src/core/updates/`                                               |
-| The widgets                                                 | `src/core/widgets/`, [docs/widgets.md](../widgets.md)             |
-| The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`        |
-| The Thing files, the Needs and the session                  | `src/core/things/`, [docs/things-files.md](../things-files.md)    |
-| Voice notes, read aloud on Eva's computer, and their models | `src/core/voice/`, `src/frontends/web/client/read-aloud-local.ts` |
-| What the previous version learned                           | [docs/lessons-from-v1.md](../lessons-from-v1.md)                  |
+| To understand                                               | Read                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| How the parts join                                          | `src/main.ts`, `src/core/eva.ts`                                        |
+| One turn of a chat                                          | `src/core/sessions/session-manager.ts`                                  |
+| The modes                                                   | `src/core/modes/`                                                       |
+| What an engine must do                                      | `src/shared/engine-port.ts`, `src/shared/events.ts`                     |
+| The vault sync                                              | `src/core/vault/vault-sync.ts`, `vault-upkeep.ts`                       |
+| The hub and the satellites                                  | `src/core/instance/hub.ts`                                              |
+| The settings                                                | `src/core/settings/home.ts`                                             |
+| The local API and its guards                                | `src/frontends/api/local-api.ts`                                        |
+| The updates                                                 | `src/core/updates/`                                                     |
+| The widgets                                                 | `src/core/widgets/`, [docs/widgets.md](../widgets.md)                   |
+| The engine of Things, a copy of the Things app's engine     | `src/core/things/engine/`, `tools/things-golden/README.md`              |
+| The Thing files, the Needs and the session                  | `src/core/things/`, [docs/things-files.md](../things-files.md)          |
+| Voice notes, read aloud on Eva's computer, and their models | `src/core/voice/`, `src/frontends/web/client/voice/read-aloud-local.ts` |
+| What the previous version learned                           | [docs/lessons-from-v1.md](../lessons-from-v1.md)                        |
 
 Many folders have their own `AGENTS.md` with the rules of that part. Code comments cite a lesson as "lesson N", and an issue as "#N".

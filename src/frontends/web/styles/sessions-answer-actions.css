@@ -1,0 +1,189 @@
+/* Actions: ghost buttons, with no menu */
+/* The row moves left by the 12 px side space of a ghost button, so its first icon lines up with the text. */
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  margin-left: -12px;
+}
+
+/* The read aloud bar sits at the bottom of the bubble, under a line, so it reads as part of the answer. */
+.read-aloud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.read-aloud-bar button.ghost {
+  padding-inline: var(--space-2);
+}
+
+/* The place keeps room for a drag. The bar of a short answer still fits on one row. */
+.read-aloud-bar .range-slider {
+  flex: 1 1 72px;
+  min-width: 72px;
+}
+
+@media (pointer: coarse) {
+  .read-aloud-bar button.ghost,
+  .read-aloud-speed {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+.read-aloud-time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.read-aloud-speed {
+  width: auto;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.read-aloud-problem {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--warn-ink);
+}
+
+/* With no problem, the status stays on the page for a screen reader, but takes no row. */
+.read-aloud-problem:empty {
+  position: absolute;
+}
+
+/* The word that the voice says. */
+::highlight(eva-read-aloud) {
+  background-color: var(--soft);
+  color: var(--soft-ink);
+}
+
+/* A message in its Markdown source (#1393). The mono font has the size of code in an answer, and long lines break. */
+.message-raw {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* The Raw text switch shows its state with a fill too, not with the colour of its icon alone. */
+button.ghost.raw-toggle[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+/*
+ * On a touch screen, an invisible area gives a finger a target of 40 px. It moves no button of the row. It reaches
+ * right, where the row has room, and only into the gap at the left, so it takes no tap from Read aloud. The row ends
+ * the card, which cuts what reaches below it, so the area reaches up.
+ */
+@media (pointer: coarse) {
+  .raw-toggle {
+    --raw-toggle-target: calc(var(--touch-target) + var(--space-1));
+    position: relative;
+  }
+
+  .answer-actions .raw-toggle::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: -1px;
+    width: max(100%, var(--raw-toggle-target));
+    height: max(100%, var(--raw-toggle-target));
+  }
+}
+
+/*
+ * A sent message has no row of actions, so its switch sits left of the bubble, at its foot. It takes no room in the
+ * bubble, so the bubble keeps its size. A mouse shows it on a hover, and a touch screen always shows it.
+ */
+.user-raw-toggle {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  margin-right: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-raw-toggle:not([aria-pressed="true"], :focus-visible) {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .msg.me:hover .user-raw-toggle {
+    opacity: 1;
+  }
+}
+
+/* It sits outside the bubble, in the empty room at its side, so it can take the whole target. */
+@media (pointer: coarse) {
+  .user-raw-toggle {
+    position: absolute;
+    justify-content: center;
+    min-width: var(--raw-toggle-target);
+    min-height: var(--raw-toggle-target);
+  }
+}
+
+/* The tasks of an answer are information, so they sit at the right end, apart from the actions. */
+.answer-actions .answer-tasks {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+button.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.ghost:hover {
+    background: var(--chip);
+    color: var(--ink);
+  }
+}
+
+button.ghost .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* A project work result: the Project side reports to the Assistant chat that gave the work. */
+.project-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-report-head + .field-hint,
+.message.answer .project-report-result {
+  margin: var(--space-1) 0 0;
+}
+
+.project-report-actions {
+  margin-top: var(--space-2);
+}
+
+.running-tasks {
+  align-self: flex-start;
+}

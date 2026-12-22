@@ -1,0 +1,260 @@
+/* Eva is an app, not a document. The page never bounces up or down, and a pull never chains to it.
+   The rule holds only the vertical axis. A sideways swipe still goes back, as in any page. */
+html {
+  overscroll-behavior-y: none;
+}
+
+/* A phone browser draws a blue box on each tap. The press rule below gives the feedback instead. */
+body {
+  margin: 0;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* A control never zooms on a double tap, so the browser fires a tap at once instead of waiting for a second one. */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: var(--radius-pill);
+  padding: var(--button-padding);
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+/* One look for every link. The browser's default blue is hard to read in dark mode, and it ignores the seed. */
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+
+/* A link that acts as a row, a chip or a button gets the press of a button. */
+a.button-link,
+a.files-entry,
+a.files-favorite,
+a.files-up,
+a.link-chip {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+button:active:not(:disabled),
+a.button-link:active,
+a.files-entry:active,
+a.files-favorite:active,
+a.files-up:active,
+a.link-chip:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a.button-link,
+  a.files-entry,
+  a.files-favorite,
+  a.files-up,
+  a.link-chip {
+    transition: none;
+  }
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+/* A link that does the work of a button, such as opening Google's login page. */
+a.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+/* The second link of a row, so the row keeps one main action. */
+a.button-link.plain {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+button.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+button:disabled,
+.more-picker > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A save button (SaveButton.tsx). Both faces share one grid cell, so the width never jumps. */
+button.save-button {
+  display: inline-grid;
+  place-items: center;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.save-button-label,
+.save-button-done {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.save-button-done {
+  visibility: hidden;
+}
+
+button.save-button.done {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* A save often disables its button, as nothing is left to save: the check stays clear. */
+button.save-button.done:disabled {
+  opacity: 1;
+}
+
+/* Opacity, not visibility: a hidden label would take the name of the button from a screen reader. */
+.save-button.done .save-button-label {
+  opacity: 0;
+}
+
+.save-button.done .save-button-done {
+  visibility: visible;
+  animation: save-done-in var(--dur-medium) var(--ease-out);
+}
+
+/* The check draws itself, as a pen would. */
+.save-button.done .save-button-done path {
+  stroke-dasharray: 24;
+  animation: save-check-draw var(--dur-slow) var(--ease-out) var(--dur-press) backwards;
+}
+
+@keyframes save-done-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes save-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.save-button {
+    transition: none;
+  }
+
+  .save-button.done .save-button-done,
+  .save-button.done .save-button-done path {
+    animation: none;
+  }
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: 8px 10px;
+}
+
+/* Without base-select, the browser draws the open list in system colours.
+   A browser without it keeps its own list, which still works. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  select::picker-icon {
+    color: var(--muted);
+    transition: rotate var(--dur-fast) var(--ease-out);
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  ::picker(select) {
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-input);
+    box-shadow: var(--shadow);
+  }
+
+  option {
+    padding: var(--space-2) 10px;
+    border-radius: calc(var(--radius-input) - var(--space-1));
+    cursor: pointer;
+  }
+
+  option:focus-visible {
+    background: var(--chip);
+    outline: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    option:hover {
+      background: var(--chip);
+      outline: none;
+    }
+  }
+
+  option:checked {
+    background: var(--soft);
+    color: var(--soft-ink);
+    font-weight: 600;
+  }
+
+  option::checkmark {
+    color: var(--accent-ink);
+  }
+}
+
+/* A phone browser zooms into a field whose text is smaller than 16 px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

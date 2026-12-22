@@ -1,0 +1,206 @@
+/* Composer */
+.composer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  /* The ring and the shadow of a card reach past the column. The wider colour covers them, and the box keeps its width. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding: 10px var(--space-2) max(22px, env(safe-area-inset-bottom));
+  /*
+   * The chat shows faintly through the band, so it does not vanish behind the box. The veil keeps it faint
+   * enough that the chips of the suggested replies stay easy to read (#1234).
+   */
+  --composer-veil: color-mix(in oklch, var(--bg2) 80%, transparent);
+  /*
+   * The band reaches the edges of the chat. A narrower band cut the shadow of a card that scrolled under it,
+   * and showed its sides as two dark lines. A border image paints past the box without a sideways scroll.
+   */
+  --composer-reach: calc(var(--branches-side, var(--space-2)) - var(--space-2));
+  border-image: linear-gradient(var(--composer-veil) 0 0) fill 0 / 0 / 0 var(--composer-reach);
+}
+
+/* The chat scrolls under the composer. It fades out just above it, so a card does not end in a hard cut. */
+.composer::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--space-6);
+  border-image: linear-gradient(transparent, var(--composer-veil)) fill 0 / 0 / 0 var(--composer-reach);
+  pointer-events: none;
+}
+
+.composer-box {
+  position: relative;
+  background: var(--panel);
+  border-radius: var(--radius-composer);
+  box-shadow: var(--shadow);
+  padding: 14px 12px 10px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A file dragged over the box drops into it. */
+.composer-box.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.composer-box textarea {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  resize: none;
+  min-height: 24px;
+  /* The adaptive height of #943 follows the screen. A drag of the handle sets --composer-height instead. */
+  max-height: var(--composer-auto-height, 40vh);
+  field-sizing: content;
+  outline: none;
+}
+
+/* The person dragged the handle to choose the tallest height of the text (issue 660). */
+.composer-box textarea.resized {
+  max-height: var(--composer-height);
+}
+
+/* The handle sits on the top edge of the box, like the grab bar of a sheet, so it covers no text. */
+.row-divider {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  left: calc(50% - var(--touch-target));
+  width: calc(2 * var(--touch-target));
+  /* The handle ends at the top padding of the box, so it covers no text. */
+  height: calc(var(--space-2) + 14px);
+  cursor: row-resize;
+  /* A drag must not scroll the chat or select the text. */
+  user-select: none;
+  touch-action: none;
+}
+
+.row-divider::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--space-2) + 4px);
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.row-divider:active::after,
+.row-divider:focus-visible::after {
+  background: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-divider:hover::after {
+    background: var(--accent);
+  }
+}
+
+.row-divider:focus-visible {
+  outline: none;
+}
+
+/* Forced colours drop the background of the bar, so it needs system colours. */
+@media (forced-colors: active) {
+  .row-divider::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .row-divider:hover::after,
+  .row-divider:active::after,
+  .row-divider:focus-visible::after {
+    background: Highlight;
+  }
+}
+
+/* A finger needs a taller target. It reaches above the box, so it still covers no text. */
+@media (pointer: coarse) {
+  .row-divider {
+    top: calc(14px - var(--touch-target));
+    height: var(--touch-target);
+  }
+
+  .row-divider::after {
+    top: calc(var(--touch-target) - 10px);
+  }
+}
+
+.composer-box textarea::placeholder {
+  color: var(--muted);
+}
+
+.composer-box textarea:disabled {
+  cursor: not-allowed;
+}
+
+/* Why the box is locked, with a link to the missing setup step. */
+.composer-blocked {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* The search of an @ mention floats above the box. .menu gives its look. */
+.mention-menu {
+  position: absolute;
+  bottom: calc(100% - var(--space-2));
+  /* It sits above the box, so it grows upward. */
+  transform-origin: bottom left;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  gap: var(--space-2);
+}
+
+.mention-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.mention-group-name {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mention-empty {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.mention-menu button {
+  padding: var(--space-1) var(--space-2);
+}
+
+.mention-menu button.on {
+  background: var(--chip);
+}
+
+.mention-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mention-title,
+.mention-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-detail {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}

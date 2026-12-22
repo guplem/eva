@@ -6,6 +6,8 @@ import { type OutwardActionCategory, outwardActionWords } from "../../shared/out
 import { describeProjectLines } from "../cli/client.ts";
 import { messageLimit } from "./telegram-sender.ts";
 
+export const closedChatText = "Eva closed this chat to reuse its clone. Start a new chat to go on.";
+
 /** Room for the answer line, such as "Denied (timed out)", under an explained request. */
 const answerRoom = 40;
 

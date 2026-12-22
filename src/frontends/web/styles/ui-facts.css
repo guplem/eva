@@ -1,0 +1,63 @@
+/*
+ * The list of facts: a name, its value and sometimes a button. The save bar ends this sheet.
+ */
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* A fact with its own button, such as a tool's Install: the button stays on the line of the fact. */
+.facts dd.fact-with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The name of the fact centres on its button. */
+.facts dt:has(+ dd.fact-with-action) {
+  align-self: center;
+}
+
+/* A pill of the full touch target dwarfs small text, such as a fact or a filter. The pill stays small,
+   and an invisible margin keeps the tap target. */
+@media (max-width: 760px) {
+  .facts dd.fact-with-action button.small,
+  .filter-chip {
+    position: relative;
+    min-height: 30px;
+  }
+
+  .facts dd.fact-with-action button.small::after,
+  .filter-chip::after {
+    content: "";
+    position: absolute;
+    /* The margin starts inside the border. So it centres on the pill, and the border and the pill's height do not
+       change the tap target (#777). */
+    inset: calc(50% - var(--touch-target) / 2) 0;
+  }
+
+  /* A pill, the space around it in its row and the row gap are as tall as the tap target. So the margins of
+     two such rows meet, but do not overlap, as the filters do. A row that wraps keeps the space under its pill. */
+  .facts dd.fact-with-action {
+    padding-block: max(0px, calc((var(--touch-target) - 30px - var(--space-2)) / 2));
+  }
+}
+
+.save-bar {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -1547,7 +1547,7 @@ describe("usage limits (issue #67)", () => {
 
   test("a warning comes quietly after the answer, which still rings, in the time zone and clock settings (#770)", async () => {
     createEva(engineWith(() => warning));
-    eva.updateSettings({ timeZone: "Asia/Tokyo", clock: "12h" });
+    eva.settings.update({ timeZone: "Asia/Tokyo", clock: "12h" });
     const bot = createBot();
     const line = "You used 86% of your 5-hour usage limit. It resets at 9:00 PM.";
     telegram.sendText(owner, "first");
@@ -2004,7 +2004,7 @@ describe("approvals and commands", () => {
       telegram.pressButton(owner, `a:${requestId}:always-yes`);
       await settle(bot, () => answers.length === 1 && telegram.callsTo("editMessageText").length === 2);
       expect(answers).toEqual(["allow"]);
-      const levels = eva.publicSettings().config.outwardActions;
+      const levels = eva.settings.public().config.outwardActions;
       expect(levels.pushCode).toBe("allow");
       expect(levels.github).toBe("allow");
       expect(levels.sendEmail).toBe("ask");
@@ -2310,7 +2310,7 @@ describe("approvals and commands", () => {
       },
       restartForUpdate: () => undefined,
     });
-    eva.updateSettings({ updates: { install: "patch" } });
+    eva.settings.update({ updates: { install: "patch" } });
     const bot = createBot();
     const sent = (): { text: string; buttons: string }[] =>
       telegram.callsTo("sendMessage").map((call) => ({

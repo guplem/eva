@@ -13,8 +13,8 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
     if (url.pathname === "/api/google/login/finish")
       return json(await eva.google.finishLogin(googleLoginSchema.parse(await request.json()).address));
   }
-  if (method === "POST" && url.pathname === "/api/github/login") return json(await eva.startGitHubLogin());
-  if (method === "POST" && url.pathname === "/api/github/login/finish") return json(await eva.finishGitHubLogin());
+  if (method === "POST" && url.pathname === "/api/github/login") return json(await eva.github.startLogin());
+  if (method === "POST" && url.pathname === "/api/github/login/finish") return json(await eva.github.finishLogin());
   return null;
 }
 

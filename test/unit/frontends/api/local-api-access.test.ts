@@ -335,7 +335,7 @@ describe("device login", () => {
       const saved = await call("/api/settings", { method: "PUT", headers: device, body: change });
       expect(saved.status).toBe(200);
     }
-    expect(eva.publicSettings().config.trust.trustedRepositoryOwners).toEqual(["me"]);
+    expect(eva.settings.public().config.trust.trustedRepositoryOwners).toEqual(["me"]);
   });
 
   test("a device login replaces and removes a token", async () => {
@@ -347,9 +347,9 @@ describe("device login", () => {
       body: { value: "sk-ant-oat-new-token" },
     });
     expect(replaced.status).toBe(200);
-    expect(eva.publicSettings().secretsSet.claudeOauthToken).toBe(true);
+    expect(eva.settings.public().secretsSet.claudeOauthToken).toBe(true);
     expect((await call("/api/secrets/claudeOauthToken", { method: "DELETE", headers: device })).status).toBe(200);
-    expect(eva.publicSettings().secretsSet.claudeOauthToken).toBe(false);
+    expect(eva.settings.public().secretsSet.claudeOauthToken).toBe(false);
   });
 
   test("Log out every device ends every device login, and needs a login itself", async () => {

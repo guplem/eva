@@ -56,6 +56,8 @@ const parts = [
   "projectWork",
   "vault",
   "google",
+  "github",
+  "settings",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -235,14 +237,14 @@ const rows: readonly Row[] = [
   ["GET", "/api/life/objects/a", none, 200, "life.entity"],
   ["GET", "/api/life/other", none, 404, ""],
   // settings
-  ["GET", "/api/settings", none, 200, "publicSettings"],
-  ["PUT", "/api/settings", {}, 200, "updateSettings"],
+  ["GET", "/api/settings", none, 200, "settings.public"],
+  ["PUT", "/api/settings", {}, 200, "settings.update"],
   ["GET", "/api/settings/setup", none, 200, "setupState"],
   ["GET", "/api/trust", none, 200, "trust"],
-  ["GET", "/api/permissions", none, 200, "permissions"],
+  ["GET", "/api/permissions", none, 200, "settings.permissions"],
   ["DELETE", "/api/trust/answers", { url: "a" }, 200, "forgetTrustAnswer"],
-  ["PUT", "/api/secrets/githubToken", { value: "" }, 200, "saveSecret"],
-  ["DELETE", "/api/secrets/githubToken", none, 200, "saveSecret"],
+  ["PUT", "/api/secrets/githubToken", { value: "" }, 200, "settings.saveSecret"],
+  ["DELETE", "/api/secrets/githubToken", none, 200, "settings.saveSecret"],
   ["PUT", "/api/secrets/localApiToken", { value: "" }, 404, ""],
   ["GET", "/api/chat-names", none, 200, "chatNames.rules chatNames.enabled"],
   ["PUT", "/api/chat-names", { rules: "" }, 200, "chatNames.saveRules chatNames.rules chatNames.enabled"],
@@ -278,8 +280,8 @@ const rows: readonly Row[] = [
   ["POST", "/api/google/login", none, 200, "google.startLogin", "long"],
   ["DELETE", "/api/google/login", none, 200, "google.logOut", "long"],
   ["POST", "/api/google/login/finish", { address: "a" }, 200, "google.finishLogin", "long"],
-  ["POST", "/api/github/login", none, 200, "startGitHubLogin", "long"],
-  ["POST", "/api/github/login/finish", none, 200, "finishGitHubLogin", "long"],
+  ["POST", "/api/github/login", none, 200, "github.startLogin", "long"],
+  ["POST", "/api/github/login/finish", none, 200, "github.finishLogin", "long"],
   // engines
   ["POST", "/api/engines/claude-code/login", none, 200, "startClaudeLogin"],
   ["POST", "/api/engines/claude-code/login/finish", { code: "a" }, 200, "finishClaudeLogin"],

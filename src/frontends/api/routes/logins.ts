@@ -1,4 +1,4 @@
-/** Eva's own logins at Google and GitHub. */
+/** Eva's own logins at Google and GitHub. The logins of the engines are in `engines.ts`. */
 import { z } from "zod";
 import { json } from "../json-response.ts";
 import type { RouteContext, RouteModule } from "./route-module.ts";

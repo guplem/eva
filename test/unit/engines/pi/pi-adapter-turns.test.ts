@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { approvalTitle } from "../../../../src/engines/pi/pi-approval-extension.ts";
-import { buildPiArguments } from "../../../../src/engines/pi/pi-adapter.ts";
+import { buildPiArguments } from "../../../../src/engines/pi/pi-arguments.ts";
 import { mcpExtensionSource, mcpServersFileVariable } from "../../../../src/engines/pi/pi-mcp-extension.ts";
 import { lostHistoryPreamble, type TurnRequest } from "../../../../src/shared/engine-port.ts";
 import { FakePi, loadPiFixture } from "../../../support/fake-pi.ts";

@@ -10,9 +10,6 @@ const longFiles = {
   "src/core/eva.ts": 1200,
   // A copy of the Dart original. Its classes refer to each other, and a split makes a circle of imports.
   "src/core/things/engine/thing.ts": 850,
-  // Until #1461 splits them.
-  "src/core/sessions/session-manager.ts": 2400,
-  "src/core/projects/project-work.ts": 1250,
 };
 
 /** ESLint's own `max-lines` cannot say what to do, so this rule replaces it. */

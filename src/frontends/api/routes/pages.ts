@@ -43,14 +43,14 @@ async function route({ request, url, eva }: RouteContext): Promise<Response | nu
   // `.eva/`. Neither gives the page itself new access.
   if (url.pathname === "/api/pages/save") {
     const { path, folder } = pageSaveSchema.parse(await request.json());
-    return json(eva.savePage(path, folder));
+    return json(eva.savedPages.save(path, folder));
   }
   if (url.pathname === "/api/pages/places") {
     const { path, session } = pagePlacesSchema.parse(await request.json());
-    return json(eva.pagePlaces(path, session));
+    return json(eva.savedPages.places(path, session));
   }
   if (url.pathname === "/api/pages/remove")
-    return json(eva.removePage(pagePathSchema.parse(await request.json()).path));
+    return json(eva.savedPages.remove(pagePathSchema.parse(await request.json()).path));
   return null;
 }
 

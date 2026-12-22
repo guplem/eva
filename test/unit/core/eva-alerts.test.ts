@@ -40,10 +40,10 @@ describe("Eva alerts", () => {
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
     sandbox.write(vault, "Notes/plan.md", "mine\n");
-    expect(await instance.sweep()).toBe("conflict");
+    expect(await instance.vault.sweep()).toBe("conflict");
     expect(alerts.at(-1)?.message).toContain("/conflicts");
-    expect((await instance.vaultConflicts()).conflicts.map((conflict) => conflict.path)).toEqual(["Notes/plan.md"]);
-    const result = await instance.resolveVaultConflict("Notes/plan.md", "mine");
+    expect((await instance.vault.conflicts()).conflicts.map((conflict) => conflict.path)).toEqual(["Notes/plan.md"]);
+    const result = await instance.vault.resolve("Notes/plan.md", "mine");
     expect(result.state.status).toBe("ok");
     expect(alerts.at(-1)?.level).toBe("resolved");
   });
@@ -58,7 +58,7 @@ describe("Eva alerts", () => {
     const session = instance.createAssistantSession({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
-    const result = await instance.resolveVaultConflict("Notes/plan.md", "mine");
+    const result = await instance.vault.resolve("Notes/plan.md", "mine");
     expect(result.found).toBe(false);
     expect(result.state.status).toBe("skipped");
     expect(result.state.lastError).toContain("an Assistant or project chat");
@@ -76,13 +76,13 @@ describe("Eva alerts", () => {
     const session = instance.createAssistantSession({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
-    const busy = await instance.syncVault();
+    const busy = await instance.vault.syncNow();
     expect([busy.status, busy.skipReason]).toEqual(["skipped", "assistant_busy"]);
     release();
     await turn;
-    expect((await instance.syncVault()).skipReason).toBeUndefined();
+    expect((await instance.vault.syncNow()).skipReason).toBeUndefined();
     const bare = start(new FakeEngine(), { vaultPath: null });
-    expect((await bare.syncVault()).skipReason).toBe("no_vault");
+    expect((await bare.vault.syncNow()).skipReason).toBe("no_vault");
   });
 
   test("a sync also waits while a specialist chat runs a turn, since it works in the vault (#703)", async () => {
@@ -101,32 +101,32 @@ describe("Eva alerts", () => {
     });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
-    expect((await instance.syncVault()).skipReason).toBe("assistant_busy");
+    expect((await instance.vault.syncNow()).skipReason).toBe("assistant_busy");
     release();
     await turn;
-    expect((await instance.syncVault()).skipReason).toBeUndefined();
+    expect((await instance.vault.syncNow()).skipReason).toBeUndefined();
   });
 
   test("with no vault, there is no conflict to list or resolve", async () => {
     const instance = start(new FakeEngine(), { vaultPath: null });
-    expect((await instance.vaultConflicts()).conflicts).toEqual([]);
-    expect((await instance.resolveVaultConflict("a.md", "mine")).found).toBe(false);
+    expect((await instance.vault.conflicts()).conflicts).toEqual([]);
+    expect((await instance.vault.resolve("a.md", "mine")).found).toBe(false);
   });
 
   test("a vault offline for more than 30 minutes is a problem, and a good sync clears it", async () => {
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
     sandbox.git(vault, "remote", "set-url", "origin", join(home, "missing.git"));
-    expect((await instance.syncVault()).status).toBe("offline");
+    expect((await instance.vault.syncNow()).status).toBe("offline");
     setClock(new Date(clock.getTime() + 20 * 60_000));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts).toEqual([]);
     setClock(new Date(clock.getTime() + 11 * 60_000));
-    await instance.syncVault();
+    await instance.vault.syncNow();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["vault_sync", "warn"]]);
     expect(instance.status().problems).toHaveLength(1);
     sandbox.git(vault, "remote", "set-url", "origin", sandbox.remote);
-    expect((await instance.syncVault()).status).toBe("ok");
+    expect((await instance.vault.syncNow()).status).toBe("ok");
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
     expect(instance.status().problems).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe("Eva alerts", () => {
     const instance = start(new FakeEngine(), {}, { secrets: { githubToken: secret } });
     // Git names the remote in its error, and a remote address can hold a token.
     sandbox.git(vault, "remote", "set-url", "origin", join(home, secret, "missing.git"));
-    const state = await instance.syncVault();
+    const state = await instance.vault.syncNow();
     expect(state.status).toBe("offline");
     expect(state.lastError).toContain("[redacted]");
     expect(state.lastError).not.toContain(secret);

@@ -103,7 +103,7 @@ export class TelegramChats {
       return;
     }
     // Only a Project chat needs the projects, for its label: a read of every project folder.
-    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects() : [];
+    const projects = chats.some((chat) => chat.mode === "project") ? eva.projects.list() : [];
     // The words search the label too, so "/chats project" finds the Project chats.
     const words = search
       .toLowerCase()
@@ -207,7 +207,7 @@ export class TelegramChats {
     const asking = targetOf(this.options.state, event.sessionId, this.options.pairedChat());
     if (asking === null || !this.sessionExists(event.projectSessionId)) return;
     const project =
-      this.options.eva.projects().find((candidate) => candidate.id === event.projectId)?.title ?? event.projectId;
+      this.options.eva.projects.list().find((candidate) => candidate.id === event.projectId)?.title ?? event.projectId;
     const name = titleOf(`${project}: ${event.request}`);
     const opened = await this.openTopicFor(asking.chatId, event.projectSessionId, name);
     // Without a topic, the Project chat lives on the web only: its waiting events go nowhere.

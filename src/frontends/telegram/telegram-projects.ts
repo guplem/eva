@@ -55,7 +55,7 @@ export class TelegramProjects {
       );
       return;
     }
-    const projects = eva.projects(parseProjectQuery(words));
+    const projects = eva.projects.list(parseProjectQuery(words));
     const { text, shown } = fitProjects(projects);
     const buttons = projects.slice(0, Math.min(shown, buttonsPerMessage));
     if (buttons.length === 0) {
@@ -88,10 +88,10 @@ export class TelegramProjects {
     if (this.pressing.has(button)) return;
     this.pressing.add(button);
     try {
-      const title = eva.projects().find((project) => project.id === projectId)?.title ?? projectId;
+      const title = eva.projects.list().find((project) => project.id === projectId)?.title ?? projectId;
       await sender.send(chatId, topicId, `Opening a chat in ${title}…`);
       // A project that works in clones may need a new clone first, which takes a while.
-      const session = await eva.createProjectSession({ projectId, source: "telegram" });
+      const session = await eva.projectWork.createSession({ projectId, source: "telegram" });
       // Its topic takes the chat's title: the project's name says more than "New chat". The chat can still get a name later.
       if (!session.titleByHand) eva.sessions.renameAutomatically(session.id, title);
       await chats.continueChat(chatId, topicId, session.id);

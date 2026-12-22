@@ -33,12 +33,6 @@ import { TurnRunner } from "./turn-runner.ts";
 import { TurnSnapshots } from "./turn-snapshots.ts";
 import { TurnWaits } from "./turn-waits.ts";
 
-// Only for session-manager.test.ts, which another change splits now. Remove this with the imports there.
-export { assertPinnable } from "./session-changes.ts";
-export type { ChatDefaults } from "./session-creation.ts";
-export type { BranchNameRequest, ChatNaming } from "./session-names.ts";
-export type { TurnPreparer } from "./turn-preparer.ts";
-
 export interface SessionManagerOptions {
   /** Names the branches of chats. Without it, a chat keeps the first line of its first message. */
   readonly chatNaming?: ChatNaming;

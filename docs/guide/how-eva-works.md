@@ -246,6 +246,9 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | The vault sync                                                | `src/core/vault/vault-sync.ts`, `vault-upkeep.ts`                                  |
 | The hub and the satellites                                    | `src/core/instance/hub.ts`, `hub-role.ts`                                          |
 | What the vault must hold, its upgrades and its template parts | `src/core/vault/essential-places.ts`, `structure-upgrades.ts`, `template-parts.ts` |
+| The migrations of stored files                                | `src/core/migrations/migrations.ts`, `vault-migrations.ts`                         |
+| The secret files of the vault and their notices               | `src/core/vault/vault-encryption.ts`, `secret-notices.ts`                          |
+| The alerts and their state files                              | `src/core/alerts/alert-center.ts`, `saved-alerts.ts`                               |
 | The settings                                                  | `src/core/settings/home.ts`                                                        |
 | The local API and its guards                                  | `src/frontends/api/local-api.ts`                                                   |
 | The routes of the local API, one file for each module         | `src/frontends/api/routes/`                                                        |

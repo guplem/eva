@@ -242,7 +242,7 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | One turn of a chat                                          | `src/core/sessions/session-manager.ts`                                  |
 | The modes                                                   | `src/core/modes/`                                                       |
 | What an engine must do                                      | `src/shared/engine-port.ts`, `src/shared/events.ts`                     |
-| The vault sync                                              | `src/core/vault/vault-sync.ts`, `vault-upkeep.ts`                       |
+| The vault sync                                              | `src/core/vault/vault-sync.ts`, its parts beside it, `vault-upkeep.ts`  |
 | The hub and the satellites                                  | `src/core/instance/hub.ts`                                              |
 | The settings                                                | `src/core/settings/home.ts`                                             |
 | The local API and its guards                                | `src/frontends/api/local-api.ts`                                        |

@@ -1281,12 +1281,12 @@ describe("the Claude Code login from the page", () => {
       },
     });
     try {
-      expect(await withClaude.startClaudeLogin()).toEqual({ url: address });
+      expect(await withClaude.engineLogins.startClaude()).toEqual({ url: address });
       expect(started[0]?.command).toEqual(["/opt/example/claude", "setup-token"]);
       expect(started[0]?.environment["CLAUDE_CONFIG_DIR"]).toBe(join(home, "engines", "claude"));
       // The old token must not log claude in: the new login may be another account.
       expect(started[0]?.environment["CLAUDE_CODE_OAUTH_TOKEN"]).toBeUndefined();
-      expect(await withClaude.finishClaudeLogin("example-code#example-state")).toEqual({ restartNeeded: true });
+      expect(await withClaude.engineLogins.finishClaude("example-code#example-state")).toEqual({ restartNeeded: true });
       expect(loadSecrets(homePaths(home)).claudeOauthToken).toBe(token);
     } finally {
       withClaude.stop();
@@ -1294,7 +1294,7 @@ describe("the Claude Code login from the page", () => {
   });
 
   test("says so when this machine has no claude program", async () => {
-    const error = await eva.startClaudeLogin().catch((caught: unknown) => caught);
+    const error = await eva.engineLogins.startClaude().catch((caught: unknown) => caught);
     expect(String(error)).toContain("did not find the claude program");
   });
 });
@@ -1352,7 +1352,7 @@ describe("program installs from the page (#242)", () => {
       expect((await instance.setupState()).restartNeeded).toBe(false);
       expect(await engineStep()).toContain("Install Claude Code");
       expect(await engineStep()).not.toContain("eva setup");
-      const before = await instance.startClaudeLogin().catch((caught: unknown) => String(caught));
+      const before = await instance.engineLogins.startClaude().catch((caught: unknown) => String(caught));
       expect(before).toContain("Install Claude Code");
       expect(before).not.toContain("eva setup");
       expect((await instance.tools.install("claude")).ok).toBe(true);
@@ -1363,7 +1363,7 @@ describe("program installs from the page (#242)", () => {
       // The engines start with Eva, so a chat needs a restart.
       expect(after.restartNeeded).toBe(true);
       expect(await engineStep()).toContain("Start the login");
-      await instance.startClaudeLogin().catch(() => undefined);
+      await instance.engineLogins.startClaude().catch(() => undefined);
       // The tool places say Linux, so the program path uses Linux separators, also on Windows.
       expect(started[0]).toEqual([posix.join(home, ".local", "bin", "claude"), "setup-token"]);
       expect(instance.status().chatBlocker).toBe("engine");

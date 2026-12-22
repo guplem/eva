@@ -15,14 +15,7 @@ import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
-import {
-  idlePiLogin,
-  type PiLoginMethod,
-  type PiLogins,
-  type PiLoginState,
-  type PiModel,
-  type PiProvider,
-} from "../shared/pi-login.ts";
+import type { PiLogins } from "../shared/pi-login.ts";
 import type { SessionEvent, TurnUsage } from "../shared/events.ts";
 import { Redactor } from "../shared/redaction.ts";
 import { evaVersion } from "../shared/version.ts";
@@ -92,7 +85,7 @@ import {
 } from "./projects/project-work.ts";
 import { receivedFolder } from "./files/vault-files.ts";
 import { GoogleConnection } from "./google/google-connection.ts";
-import { ClaudeLogin } from "./setup/claude-login.ts";
+import { EngineLogins } from "./setup/engine-logins.ts";
 import { GoogleCalendar } from "./google/google-calendar.ts";
 import { GoogleThingCalendar } from "./google/google-thing-calendar.ts";
 import { ThingsService } from "./things/things-service.ts";
@@ -474,7 +467,8 @@ export class Eva {
   readonly pages: ChatPages | null;
   /** The person's Google account: its login, and the inputs of the calls to Google. */
   readonly google: GoogleConnection;
-  private readonly claudeLogin: ClaudeLogin;
+  /** The logins of the engines from the page: Claude's, and the ones of pi's providers. */
+  readonly engineLogins: EngineLogins;
   /** The person's GitHub account: its login, and the login of the agents' gh. */
   readonly github: GitHubConnection;
   /** The settings and the secrets, as the front ends read and change them. */
@@ -721,11 +715,15 @@ export class Eva {
       now: options.now,
       ...(options.googleBaseUrl === undefined ? {} : { baseUrl: options.googleBaseUrl }),
     });
-    this.claudeLogin = new ClaudeLogin({
-      start: options.startTerminal ?? systemTerminalProcessStarter,
-      program: () => options.claudeExecutable ?? this.tools.programOf("claude"),
+    this.engineLogins = new EngineLogins({
+      piLogin: options.piLogin ?? null,
+      startTerminal: options.startTerminal ?? systemTerminalProcessStarter,
+      claudeProgram: () => options.claudeExecutable ?? this.tools.programOf("claude"),
       cwd: options.paths.root,
-      environment: () => engineToolEnvironment(this.instanceFacts),
+      facts: this.instanceFacts,
+      live: this.live,
+      alerts: this.alerts,
+      redact: (text) => redactor.redact(text),
     });
     // The browser login saves its token as a pasted one, and each save of a token comes back to `tokenSaved`.
     this.github = new GitHubConnection({
@@ -2047,8 +2045,7 @@ export class Eva {
   }
 
   stop(): void {
-    this.claudeLogin.stop();
-    this.options.piLogin?.stop();
+    this.engineLogins.stop();
     this.github.stop();
     if (this.sweepTimer !== null) clearInterval(this.sweepTimer);
     if (this.backgroundTimer !== null) clearInterval(this.backgroundTimer);
@@ -2587,73 +2584,6 @@ export class Eva {
         : result;
     this.checkResults.set(name, { ...shown, at: this.options.now().toISOString() });
     return shown;
-  }
-
-  /** The address of Claude's login page, from `claude setup-token`. */
-  startClaudeLogin(): Promise<{ url: string }> {
-    return this.claudeLogin.start();
-  }
-
-  /**
-   * Types the code from Claude's page and saves the token, the same as a pasted token. The
-   * engines read the token at start, so it needs a restart.
-   */
-  async finishClaudeLogin(code: string): Promise<{ restartNeeded: true }> {
-    const { token } = await this.claudeLogin.finish(code);
-    return { restartNeeded: this.live.saveSecret("claudeOauthToken", token).restartNeeded };
-  }
-
-  /** pi's providers that the page can log in to, with their login state (#811). */
-  piProviders(): Promise<PiProvider[]> {
-    return this.piLogins().providers(this.piLoginPlace());
-  }
-
-  /** Starts pi's login of one provider. pi reads its logins at each turn, so a login needs no restart. */
-  async startPiLogin(provider: string, method: PiLoginMethod): Promise<PiLoginState> {
-    return this.afterPiLogin(await this.piLogins().start(this.piLoginPlace(), provider, method));
-  }
-
-  /** Passes the person's answer to the question of pi's login. */
-  async answerPiLogin(text: string): Promise<PiLoginState> {
-    return this.afterPiLogin(await this.piLogins().answer(text));
-  }
-
-  /** The state of pi's login, which the page reads while the provider confirms a device code. */
-  piLoginState(): PiLoginState {
-    return this.afterPiLogin(this.options.piLogin?.state() ?? idlePiLogin);
-  }
-
-  stopPiLogin(): void {
-    this.options.piLogin?.stop();
-  }
-
-  /** The models of pi's logins, for the tier fields of the pi card. */
-  piModels(): Promise<PiModel[]> {
-    return this.piLogins().models(this.piLoginPlace());
-  }
-
-  async logOutOfPi(provider: string): Promise<void> {
-    await this.piLogins().logout(this.piLoginPlace(), provider);
-  }
-
-  private piLogins(): PiLogins {
-    const logins = this.options.piLogin ?? null;
-    if (logins === null) throw new EvaError("pi_login_failed", "This Eva cannot run the pi login.");
-    return logins;
-  }
-
-  private piLoginPlace(): { cwd: string; environment: Record<string, string> } {
-    return { cwd: this.options.paths.root, environment: engineToolEnvironment(this.instanceFacts) };
-  }
-
-  /**
-   * A login that worked ends the alert of an expired pi login at once, before the next chat. pi's
-   * own lines leave the core redacted: a provider's error can repeat the key that it refused.
-   */
-  private afterPiLogin(state: PiLoginState): PiLoginState {
-    if (state.status === "done") this.alerts.report("engine_login:pi", null);
-    const redact = (text: string | null): string | null => (text === null ? null : this.redactor.redact(text));
-    return { ...state, error: redact(state.error), progress: redact(state.progress) };
   }
 
   /**

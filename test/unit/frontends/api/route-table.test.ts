@@ -58,6 +58,7 @@ const parts = [
   "google",
   "github",
   "settings",
+  "engineLogins",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -283,15 +284,15 @@ const rows: readonly Row[] = [
   ["POST", "/api/github/login", none, 200, "github.startLogin", "long"],
   ["POST", "/api/github/login/finish", none, 200, "github.finishLogin", "long"],
   // engines
-  ["POST", "/api/engines/claude-code/login", none, 200, "startClaudeLogin"],
-  ["POST", "/api/engines/claude-code/login/finish", { code: "a" }, 200, "finishClaudeLogin"],
-  ["GET", "/api/engines/pi/models", none, 200, "piModels"],
-  ["GET", "/api/engines/pi/providers", none, 200, "piProviders"],
-  ["DELETE", "/api/engines/pi/providers/a", none, 200, "logOutOfPi"],
-  ["GET", "/api/engines/pi/login", none, 200, "piLoginState"],
-  ["POST", "/api/engines/pi/login", { provider: "a", method: "oauth" }, 200, "startPiLogin"],
-  ["DELETE", "/api/engines/pi/login", none, 200, "stopPiLogin piLoginState"],
-  ["POST", "/api/engines/pi/login/answer", { text: "" }, 200, "answerPiLogin"],
+  ["POST", "/api/engines/claude-code/login", none, 200, "engineLogins.startClaude"],
+  ["POST", "/api/engines/claude-code/login/finish", { code: "a" }, 200, "engineLogins.finishClaude"],
+  ["GET", "/api/engines/pi/models", none, 200, "engineLogins.piModels"],
+  ["GET", "/api/engines/pi/providers", none, 200, "engineLogins.piProviders"],
+  ["DELETE", "/api/engines/pi/providers/a", none, 200, "engineLogins.logOutOfPi"],
+  ["GET", "/api/engines/pi/login", none, 200, "engineLogins.piState"],
+  ["POST", "/api/engines/pi/login", { provider: "a", method: "oauth" }, 200, "engineLogins.startPi"],
+  ["DELETE", "/api/engines/pi/login", none, 200, "engineLogins.stopPi engineLogins.piState"],
+  ["POST", "/api/engines/pi/login/answer", { text: "" }, 200, "engineLogins.answerPi"],
   ["POST", "/api/tools/install", { program: "gh" }, 200, "tools.install", "long"],
   // devices
   ["GET", "/api/devices", none, 200, "deviceLogins.list"],

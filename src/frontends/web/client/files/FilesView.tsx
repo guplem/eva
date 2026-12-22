@@ -771,7 +771,7 @@ interface ColumnProps {
   readonly startEditing: boolean;
 }
 
-/** The narrowest folder column, as the `min-width` of `.files-pane` in `files.css`. */
+/** The narrowest folder column, as the `min-width` of `.files-pane` in `styles/files.css`. */
 const columnMinWidth = 180;
 
 /** One folder of the path, or the open file. A phone shows only the last column. */

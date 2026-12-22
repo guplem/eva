@@ -1,0 +1,92 @@
+/* The one tooltip of the page: client/ui/Tooltip.tsx places it. Dark, as the toast is, so it reads on every surface. */
+.tooltip {
+  position: fixed;
+  z-index: 40;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--space-1) var(--space-2);
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: tooltip-in var(--dur-fast) var(--ease-out);
+}
+
+.tooltip.below {
+  animation-name: tooltip-in-below;
+}
+
+/* A tooltip of several lines: each line on its own. The first is the title, in bold. */
+.tooltip-line {
+  display: block;
+}
+
+/* The tooltip text is already semibold, so the other lines get lighter, and the title stands out. */
+.tooltip-line:not(:first-child) {
+  font-weight: 500;
+}
+
+/*
+ * A long press shows the tooltip on a phone, so the phone shows no callout and selects no text there.
+ * A link keeps the phone's own menu, which opens or copies it. A vault link of an answer has Eva's menu instead.
+ */
+@media (pointer: coarse) {
+  [data-tooltip]:not(a[href], a[href] *) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /*
+   * A long press on a vault link opens Eva's menu. iOS starts its own text selection on selectable
+   * text when the callout is off, so the link is not selectable. Its menu copies the path instead.
+   */
+  [data-context-menu="a.vault-link"] .vault-link {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+.tooltip.right {
+  animation-name: tooltip-in-right;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes tooltip-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes tooltip-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    animation: none;
+  }
+}
+
+/* After the phone rules, so this one wins. */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.open,
+  .sidebar-backdrop {
+    animation: none;
+  }
+}

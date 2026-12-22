@@ -457,7 +457,7 @@
   }
 }
 
-/* The Needs you card of the phone list. `.card` comes after `.phone-only` in styles.css, so it needs this rule. */
+/* The Needs you card of the phone list. `.card` comes after `.phone-only` in app-phone.css, so it needs this rule. */
 .home-card.phone-only {
   display: none;
 }

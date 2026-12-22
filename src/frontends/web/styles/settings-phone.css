@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Settings on a phone: the cards are the way in, and each page has Back
+   ========================================================================== */
+@media (max-width: 760px) {
+  .settings-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-nav {
+    display: none;
+  }
+
+  /* The side list is gone, so the index wraps at the top of the page. */
+  .page-index-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .page-index-row .page-index-item {
+    width: auto;
+    min-height: var(--touch-target);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--ink);
+  }
+
+  .page-index-row .page-index-item[aria-current="location"] {
+    box-shadow: none;
+    border-color: var(--accent);
+  }
+
+  .back-button {
+    display: inline-flex;
+    min-width: var(--touch-target);
+  }
+
+  .settings-header {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+
+  .settings-header h1 {
+    font-size: var(--text-lg);
+  }
+
+  .settings-header .search-field {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .search-field input {
+    min-height: 42px;
+  }
+
+  .settings-page {
+    padding: var(--space-2) var(--space-4) var(--space-8);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  .step-header {
+    flex-direction: column;
+  }
+
+  .stepper-dot {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+@media (max-width: 760px) {
+  .mode-switch button {
+    padding: 6px 12px;
+  }
+
+  /* The round mark already shows the state, and the row needs its width for the title. */
+  .step-link .pill {
+    display: none;
+  }
+}

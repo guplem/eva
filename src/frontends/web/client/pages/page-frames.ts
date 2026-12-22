@@ -145,7 +145,7 @@ export const chatMinWidth = 480;
  * only on a very wide window. Below it, the details cover the page while the person reads them.
  */
 export const chatComfortWidth = 640;
-/** The width of the chat details inspector. Keep it in step with `chat-details.css`. */
+/** The width of the chat details inspector. Keep it in step with `styles/sessions-details.css`. */
 export const inspectorWidth = 300;
 
 export interface PinnedLayout {

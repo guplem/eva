@@ -5,14 +5,13 @@ import {
   baseEnvironmentAllowlist,
   buildChildEnvironment,
   proxyEnvironmentAllowlist,
-  type EnvironmentMap,
 } from "../../shared/environment.ts";
 import { isEvaError } from "../../shared/errors.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import { evaVersion } from "../../shared/version.ts";
 import { uvRuns } from "../checks.ts";
 import { engineToolEnvironment, type InstanceFacts } from "../instance/child-environments.ts";
-import { engineFolders, type HomePaths } from "../settings/home.ts";
+import { engineFolders } from "../settings/home.ts";
 import {
   claudeUpdateChannel,
   defaultLatestVersionSources,
@@ -22,7 +21,7 @@ import {
   type LatestVersionSources,
 } from "../tool-latest.ts";
 import { readToolVersions, type ToolPlaces, type ToolVersion } from "../tool-versions.ts";
-import { installEngine, installGh, installUv } from "./engine-install.ts";
+import { installEngine, installGh, installUv, type ToolInstallResult } from "./engine-install.ts";
 import type { InstallLock } from "./install-lock.ts";
 import type { VoiceInstallInputs, VoicePart } from "./voice-install.ts";
 
@@ -30,12 +29,6 @@ import type { VoiceInstallInputs, VoicePart } from "./voice-install.ts";
 export type InstallableTool = "claude" | "pi" | "uv" | "gh";
 
 export const installableTools: readonly InstallableTool[] = ["claude", "pi", "uv", "gh"];
-
-/** What an install from the Updates page did, in words for the person. */
-export interface ToolInstallResult {
-  readonly ok: boolean;
-  readonly message: string;
-}
 
 /** The newest published version of a tool that Eva installs. Null: the source did not answer. */
 export interface LatestToolVersion {
@@ -61,10 +54,7 @@ export interface VoiceNotesState {
 const uvAnswerKeepMs = 60_000;
 
 export interface ToolsOptions {
-  readonly paths: HomePaths;
   readonly runner: ProcessRunner;
-  /** The environment Eva started with. Child processes only get its allowlisted part. */
-  readonly processEnvironment: EnvironmentMap;
   readonly facts: InstanceFacts;
   /** The claude program that Eva found at the start, or null. */
   readonly claudeExecutable: string | null;
@@ -147,7 +137,7 @@ export class Tools {
   async latest(): Promise<LatestToolVersion[]> {
     const sources = this.options.latestSources ?? defaultLatestVersionSources;
     const now = this.options.now().getTime();
-    const channel = claudeUpdateChannel(engineFolders(this.options.paths).claude);
+    const channel = claudeUpdateChannel(engineFolders(this.options.facts.paths).claude);
     return Promise.all(
       installableTools.map(async (program) => {
         // A change of the channel gives another version, so each channel keeps its own.
@@ -203,7 +193,7 @@ export class Tools {
   installInputs(): VoiceInstallInputs {
     return {
       runner: this.options.runner,
-      environment: buildChildEnvironment(this.options.processEnvironment, [
+      environment: buildChildEnvironment(this.options.facts.processEnvironment, [
         ...baseEnvironmentAllowlist,
         ...proxyEnvironmentAllowlist,
       ]),

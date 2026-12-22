@@ -37,9 +37,7 @@ function make(overrides: Partial<ToolsOptions> = {}): Tools {
   const paths = homePaths(home);
   const processEnvironment = { PATH: "/bin", HTTPS_PROXY: "http://proxy.example", SECRET: "hidden" };
   return new Tools({
-    paths,
     runner: answering({ exitCode: 0, stdout: "1.2.3\n", stderr: "" }),
-    processEnvironment,
     facts: { paths, processEnvironment },
     claudeExecutable: null,
     piExecutable: null,

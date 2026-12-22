@@ -92,7 +92,7 @@ export function saveAppearance(appearance: Appearance): void {
   }
 }
 
-/** `styles.css` reads these attributes and the seed variables; "system" leaves the theme to the system. */
+/** `styles/ui-tokens.css` reads these attributes and the seed variables; "system" leaves the theme to the system. */
 export function applyAppearance(appearance: Appearance): void {
   const root = document.documentElement;
   if (appearance.theme === "system") root.removeAttribute("data-theme");
@@ -100,7 +100,7 @@ export function applyAppearance(appearance: Appearance): void {
   root.setAttribute("data-file-name-cut", appearance.fileNameCut);
   root.setAttribute("data-files-view", appearance.filesView);
   for (const [name, value] of Object.entries(seedVariables(appearance.seed))) root.style.setProperty(name, value);
-  // The eyes take only the hue and the chroma: `.mk.project-eyes` in visor.css sets their lightness, as for the seed.
+  // The eyes take only the hue and the chroma: `.mk.project-eyes` in styles/visor-face.css sets their lightness, as for the seed.
   const projectEyes = seedVariables(appearance.projectEyes);
   root.style.setProperty("--project-eye-h", projectEyes["--h"]);
   root.style.setProperty("--project-eye-c", projectEyes["--c"]);
@@ -121,7 +121,7 @@ export function seedName(seed: string): string {
 }
 
 /**
- * The seed numbers that every token in `styles.css` uses. The clamps keep each seed readable:
+ * The seed numbers that every token in `styles/ui-tokens.css` uses. The clamps keep each seed readable:
  * a pale or a very dark seed still gives an accent with enough contrast.
  */
 export function seedVariables(seed: string): Record<"--h" | "--c" | "--l" | "--on-l", string> {

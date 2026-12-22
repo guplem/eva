@@ -1,0 +1,153 @@
+.more-picker {
+  position: relative;
+  flex: none;
+}
+
+/* The look of every menu. .more-menu and .context-menu give only its place. */
+.menu {
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  box-shadow: var(--menu-shadow);
+  /* A short grow from the button. menu-place.ts measures the box without the scale. */
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  transform-origin: top left;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: none;
+  border-radius: var(--radius-input);
+  background: transparent;
+  text-align: left;
+}
+
+.menu button:focus-visible {
+  background: var(--chip);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu button:hover {
+    background: var(--chip);
+  }
+}
+
+.menu button.danger {
+  color: var(--bad);
+}
+
+.menu button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A short word at the end of a row, such as why the item is turned off. */
+.menu-hint {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu button[aria-disabled="true"]:hover {
+    background: transparent;
+  }
+}
+
+/* A menu with a height limit scrolls: its items keep their own height. */
+.menu > *,
+.menu [role="group"] > * {
+  flex-shrink: 0;
+}
+
+.menu [role="group"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* A heading can be a long vault path, as in the menu of a vault link: it wraps, so the menu stays narrow. */
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* A line between the parts of a long menu, such as the + menu of the message box. */
+.menu-divider {
+  flex-shrink: 0;
+  align-self: stretch;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A button at the bottom of the page, such as in the message box, opens its menu upward. */
+.more-menu.above {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+.more-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 5;
+  transform-origin: top right;
+}
+
+.more-menu.above {
+  transform-origin: bottom right;
+}
+
+.more-menu.above.from-start {
+  transform-origin: bottom left;
+}
+
+.more-menu.from-start {
+  right: auto;
+  left: 0;
+  transform-origin: top left;
+}
+
+/* At the pointer, over the sidebar and the dialogs. The tooltip stays on top. */
+.context-menu {
+  position: fixed;
+  z-index: 35;
+  /* Two of menuMargin in menu-place.ts. */
+  max-width: calc(100vw - 2 * var(--space-2));
+  /* A long menu, such as the menu of a vault file, scrolls instead of leaving the screen. */
+  max-height: calc(100dvh - 2 * var(--space-2));
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+
+/* A long press opens Eva's menu, so a phone shows no callout and selects no text. A menu of some parts only, such as the vault links of an answer, leaves the rest of the text selectable. */
+[data-context-menu="true"] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

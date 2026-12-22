@@ -10,7 +10,7 @@ import { projectCreatedAt } from "./project-id.ts";
 export interface ProjectsOptions {
   readonly vaultPath: string | null;
   readonly projectRoots: readonly string[];
-  /** The start value of the `timeZone` setting. */
+  /** The start value of the `timeZone` setting. It is not checked, unlike `effectiveTimeZone`. */
   readonly timeZone: string | null;
   readonly now: () => Date;
   readonly githubToken: () => string | undefined;
@@ -22,6 +22,7 @@ export interface ProjectsOptions {
   readonly startChat: (projectId: string) => Promise<string>;
 }
 
+/** The projects of the vault: the list and the new project. */
 export class Projects {
   private readonly options: ProjectsOptions;
 
@@ -29,6 +30,7 @@ export class Projects {
     this.options = options;
   }
 
+  /** The projects that match the query. Empty with no vault. */
   list(query: ProjectQuery = {}): Project[] {
     const vaultPath = this.options.vaultPath;
     if (vaultPath === null) return [];

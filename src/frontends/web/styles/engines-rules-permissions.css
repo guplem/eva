@@ -1,0 +1,150 @@
+/*
+ * The rules and the permissions boxes of the engines. This sheet also holds the check rows, the remote
+ * access list, the sync state and the repository setup report: they kept their place in the cascade.
+ */
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.remote-access ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qr-code {
+  width: 200px;
+  height: 200px;
+  max-width: 100%;
+}
+
+.sync-state li {
+  overflow-wrap: anywhere;
+}
+
+.sync-state ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+/* A long label wraps next to its box, not below it. */
+.check-row > input[type="checkbox"] + span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Markdown inside a card: the card gives the padding. */
+.rules-text {
+  line-height: 1.55;
+}
+
+/* A frame for one set of rules: the person's own, or Eva's built-in rules. */
+.rules-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* The built-in rules are read only, so their frame has the page ground. */
+.rules-box.built-in {
+  background: var(--bg);
+}
+
+/* The frame's title is muted, so it does not read as the first heading of the rules. */
+.rules-box > .field-label {
+  color: var(--muted);
+}
+
+.rules-box > summary {
+  cursor: pointer;
+}
+
+.rules-box > .rules-text > :first-child {
+  margin-top: var(--space-2);
+}
+
+/* What Eva may do: each kind of chat, then three groups. The words carry the meaning, so the icons stay muted. */
+.permissions-box + .permissions-box {
+  margin-top: var(--space-3);
+}
+
+.permission-chat {
+  margin-top: var(--space-3);
+}
+
+.permission-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.permission-group-title .icon {
+  color: var(--muted);
+}
+
+.permission-group ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-6);
+}
+
+.permission-group .field-hint {
+  margin: var(--space-1) 0 0 var(--space-6);
+}
+
+.permission-file {
+  overflow-wrap: anywhere;
+}
+
+.check-row .ok {
+  color: var(--ok);
+}
+
+.check-row .failed {
+  color: var(--bad);
+}
+
+/* The repository setup: each section of a report, with its items as the step rows of Remote access. */
+.fix-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.fix-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  /* On a phone, "Fix all" goes under the repository name, so the name keeps the width. */
+  .card-header:has(> .fix-button) {
+    flex-wrap: wrap;
+  }
+
+  .card-header > .fix-button {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
+.setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.setup-section h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

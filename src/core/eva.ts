@@ -458,6 +458,7 @@ export class Eva {
   private readonly options: EvaOptions;
   private readonly redactor: Redactor;
   private readonly instanceFacts: InstanceFacts;
+  /** The vault sync and its upkeep. */
   readonly vault: VaultUpkeep;
   /** The steps of a vault upgrade (#773). Null when no vault is configured. */
   private readonly vaultUpgrade: VaultUpgrade | null;
@@ -466,6 +467,7 @@ export class Eva {
   private locationWriteQueued = false;
   /** The settings as changed since the start, for Eva's own reads and saves. */
   private readonly live: LiveSettings;
+  /** The work on projects: chats, clones and repository setup. */
   readonly projectWork: ProjectWork;
   private readonly searchIndex: SearchIndex;
   private readonly chatSummaries: ChatSummarizer;
@@ -879,9 +881,7 @@ export class Eva {
       runner: options.runner,
       gitEnvironment: ownGitEnvironment,
       cloneOrigins,
-      inBackground: (what, task) => {
-        this.inBackground(what, task);
-      },
+      inBackground: this.inBackground,
       modelCalls: this.modelCalls,
       onClonesChanged: () => this.searchIndex.request(),
       toolCacheRoot: toolCacheRoot(options.paths),
@@ -1087,9 +1087,7 @@ export class Eva {
     });
     const installLock = new InstallLock();
     this.tools = new Tools({
-      paths: options.paths,
       runner: options.runner,
-      processEnvironment: options.processEnvironment,
       facts: this.instanceFacts,
       claudeExecutable: options.claudeExecutable ?? null,
       piExecutable: options.config.engines.pi.executable,
@@ -1117,8 +1115,6 @@ export class Eva {
       workRuns: () => this.workRuns(),
       installInputs: () => this.tools.installInputs(),
       missingParts: async () => (await this.tools.versions()).voiceNotes.missing,
-      ...(options.toolPlaces === undefined ? {} : { toolPlaces: options.toolPlaces }),
-      ...(options.toolInstall?.arch === undefined ? {} : { arch: options.toolInstall.arch }),
       ...(options.voiceProgramPlaces === undefined ? {} : { programPlaces: options.voiceProgramPlaces }),
     });
     this.updates = new Updates({

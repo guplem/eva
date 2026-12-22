@@ -34,6 +34,12 @@ export interface EngineInstallInputs {
   readonly ghReleaseUrl?: string;
 }
 
+/** What an install from the Updates page did, in words for the person. */
+export interface ToolInstallResult {
+  readonly ok: boolean;
+  readonly message: string;
+}
+
 /** The name that a person knows each engine's program by. */
 export const engineProgramNames: Readonly<Record<EngineName, string>> = { "claude-code": "Claude Code", pi: "pi" };
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { readLinkedSheets } from "../../../../../support/web-sheets.ts";
 import { iconNames } from "../../../../../../src/frontends/web/client/ui/icons.tsx";
 import { visorClassName } from "../../../../../../src/frontends/web/client/visor/visor-faces.ts";
 import {
@@ -13,10 +14,7 @@ import {
 } from "../../../../../../src/frontends/web/client/settings/design-reference.ts";
 
 const webFolder = join(import.meta.dir, "../../../../../../src/frontends/web");
-const styles = readdirSync(webFolder)
-  .filter((name) => name.endsWith(".css"))
-  .map((name) => readFileSync(join(webFolder, name), "utf8"))
-  .join("\n");
+const styles = readLinkedSheets();
 
 describe("the design reference", () => {
   test("every colour that it shows is a token of the stylesheet", () => {

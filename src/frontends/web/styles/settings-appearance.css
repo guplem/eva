@@ -1,0 +1,61 @@
+/*
+ * The colour seed swatches of the Appearance page.
+ */
+
+.seed-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seed-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.1);
+}
+
+.seed-swatch[aria-pressed="true"],
+.seed-custom[data-selected="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--ink);
+}
+
+.seed-custom {
+  display: flex;
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background: var(--chip);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.seed-custom[data-selected="true"] {
+  color: var(--on-accent);
+}
+
+.seed-custom .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.seed-custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seed-custom:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

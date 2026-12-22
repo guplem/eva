@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { noPill, phoneScrollbarQuery } from "../../../../src/frontends/web/client/ui/scroll-pill.ts";
+import { linkedSheetNames, readSheet } from "../../../support/web-sheets.ts";
 
-const web = join(import.meta.dir, "../../../../src/frontends/web");
-const styles = readFileSync(join(web, "styles.css"), "utf8");
+const styles = readSheet("ui-scrollbars.css");
+const tokens = readSheet("ui-tokens.css");
+const pillOwners = new Set(["ui-scrollbars.css", "files.css", "composer-row.css"]);
 const firefoxQuery = "@supports not selector(::-webkit-scrollbar) {";
 const phoneQuery = `@media ${phoneScrollbarQuery} {`;
 
@@ -40,6 +40,10 @@ describe("the pearl scrollbar (issue 741)", () => {
       .replace(block(styles, phoneQuery), "");
     expect(outside).not.toContain("::-webkit-scrollbar");
     expect(outside).not.toContain(firefoxQuery);
+    // The other sheets draw no webkit scrollbar of their own, except the two that hide one box (tested below).
+    for (const file of linkedSheetNames().filter((name) => !pillOwners.has(name))) {
+      expect(readSheet(file), file).not.toContain("::-webkit-scrollbar");
+    }
     const phone = block(styles, phoneQuery);
     expect(phone).toContain("scrollbar-width: none;");
     expect(block(phone, "::-webkit-scrollbar {")).toContain("display: none;");
@@ -51,9 +55,9 @@ describe("the pearl scrollbar (issue 741)", () => {
   });
 
   test("each theme defines the scrollbar tokens", () => {
-    const light = block(styles, ":root {");
-    const dark = block(block(styles, "@media (prefers-color-scheme: dark) {"), ':root:not([data-theme="light"]) {');
-    const picked = block(styles, ':root[data-theme="dark"] {');
+    const light = block(tokens, ":root {");
+    const dark = block(block(tokens, "@media (prefers-color-scheme: dark) {"), ':root:not([data-theme="light"]) {');
+    const picked = block(tokens, ':root[data-theme="dark"] {');
     for (const theme of [light, dark, picked]) {
       expect(theme).toContain("--scrollbar-thumb:");
       expect(theme).toContain("--scrollbar-thumb-hover:");
@@ -68,7 +72,7 @@ describe("the pearl scrollbar (issue 741)", () => {
 
   // Headless Chromium hides every scroll bar, so a browser test cannot see these bars.
   test("the favorites row and the folder path in Files show no scroll bar (#1165)", () => {
-    const files = readFileSync(join(web, "files.css"), "utf8");
+    const files = readSheet("files.css");
     const firefox = block(block(styles, firefoxQuery), ".main-nav-scroll,");
     for (const box of [".files-favorites ul", ".files-trail"]) {
       expect(block(files, `${box}::-webkit-scrollbar {`)).toContain("display: none;");
@@ -78,7 +82,7 @@ describe("the pearl scrollbar (issue 741)", () => {
   });
 
   test("the row of suggested replies shows no scroll bar (#1172)", () => {
-    const conversation = readFileSync(join(web, "conversation.css"), "utf8");
+    const conversation = readSheet("composer-row.css");
     expect(block(conversation, ".composer-replies::-webkit-scrollbar {")).toContain("display: none;");
     expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".composer-replies");
   });
@@ -86,10 +90,8 @@ describe("the pearl scrollbar (issue 741)", () => {
   test("no style sheet sets a standard scrollbar property outside the Firefox and phone queries", () => {
     // Chromium 121 and later ignore every ::-webkit-scrollbar rule on a box with one of these properties.
     // A phone hides every bar, so there no ::-webkit-scrollbar rule matters.
-    for (const file of readdirSync(web).filter((name) => name.endsWith(".css"))) {
-      const css = readFileSync(join(web, file), "utf8")
-        .replace(block(styles, firefoxQuery), "")
-        .replace(block(styles, phoneQuery), "");
+    for (const file of linkedSheetNames()) {
+      const css = readSheet(file).replace(block(styles, firefoxQuery), "").replace(block(styles, phoneQuery), "");
       expect(css, file).not.toMatch(/scrollbar-(width|color)\s*:/);
     }
   });

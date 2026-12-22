@@ -48,8 +48,6 @@ function make(voice: Partial<EvaConfig["voice"]> = {}, overrides: Partial<VoiceO
       homeFolder: home,
     }),
     missingParts: () => Promise.resolve([]),
-    toolPlaces: { platform: "linux", userHome: home },
-    arch: "x64",
     programPlaces: { which: (name) => `/bin/${name}`, exists: () => false },
     ...overrides,
   });

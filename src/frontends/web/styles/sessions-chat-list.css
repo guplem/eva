@@ -1,0 +1,281 @@
+/* The header stays at the top of a long list, so "New" is always in reach. */
+.chat-list-header {
+  position: sticky;
+  /* A sticky top counts from inside the list's 12 px padding. At 0 the header moves down and covers the search field. */
+  top: -12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* The list has a 12 px padding. The header covers it, so it does not move up when it sticks. */
+  margin-top: -12px;
+  padding: 12px 0 4px;
+  background: var(--side);
+}
+
+.sidebar .chat-list-header h2 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+
+.chat-list-header .primary,
+.chat-list-footer .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* Below the list, which scrolls, so the button stays at the foot of the drawer. */
+.chat-list-footer {
+  padding: var(--space-3);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.chat-list-footer .primary {
+  flex: 1;
+}
+
+.chat-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--chip);
+  border-radius: var(--radius-pill);
+  padding: 0 14px;
+  color: var(--muted);
+}
+
+.chat-search:focus-within {
+  outline: 2px solid var(--accent);
+}
+
+/* The pill around the field shows the focus. */
+.chat-search input:focus {
+  outline: none;
+}
+
+.chat-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 9px 0;
+}
+
+.chat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The share sheet's groups look like the Chats list, not like the headings of a dialog (#1391). */
+.chat-group h3,
+.dialog .chat-group h3 {
+  margin: 8px 8px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/*
+ * The chats of the share sheet scroll in their own box, so New chat, the search and Cancel stay in view with many
+ * chats (#1391). The rows have no shadow, so the box needs no room for one.
+ */
+.share-chooser-chats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* The way to the archived chats, at the end of the list, so it never pushes a chat down. */
+.archived-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+
+/* A grid keeps the time and the pill in one column, whatever the length of the title. */
+.chat-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+}
+
+/* Only the text is cut. A cut pill would also cut the glow of its dot. */
+.chat-item-title,
+.chat-item-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-item-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.chat-item-title .icon {
+  margin-right: 4px;
+}
+
+.chat-item-time {
+  align-self: start;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.chat-item-preview {
+  grid-column: 1;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.list-item.chat-item[aria-current="true"] {
+  background: var(--panel);
+  border-color: transparent;
+  /* Smaller than --shadow: the list clips a shadow that is wider than its padding. */
+  box-shadow: var(--shadow-small);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  grid-row: 2;
+  grid-column: 2;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.status-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-pill.working {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.status-pill.working::before {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--glow);
+}
+
+.status-pill.needs-you {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+/* Like "Working", but the dot has no glow: nothing runs, a new answer waits. */
+.status-pill.unread {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.status-pill.unread::before {
+  background: var(--accent);
+}
+
+.chat-item.unread .chat-item-preview {
+  color: var(--ink);
+}
+
+.menu-button {
+  position: relative;
+}
+
+.unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* A request that waits, such as on the Branches button of a phone. */
+.unread-dot.warn {
+  background: var(--warn);
+}
+
+.main {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  background: var(--main-gradient);
+}
+
+.main-header {
+  display: flex;
+  align-items: center;
+  /* A long branch name and the buttons must not push the page wider than a phone. */
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.main-header h1 {
+  font-size: 18px;
+  margin: 0;
+  flex: 1;
+  /* A long title without spaces must not push the pencil and the badge off a phone screen. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons beside the title keep their size, so a long title wraps instead. */
+.main-header > button {
+  flex-shrink: 0;
+}
+
+.badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+}
+
+.usage-limit {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.usage-limit.rejected {
+  color: var(--bad);
+}
+
+.turn-note {
+  font-size: 13px;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}

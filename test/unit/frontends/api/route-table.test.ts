@@ -41,6 +41,7 @@ const parts = [
   "unsentTexts",
   "voiceModels",
   "speechVoices",
+  "phoneAccess",
   "widgets",
   "pages",
 ];
@@ -53,7 +54,7 @@ function recorder(prefix: string): unknown {
     {
       get: (_target, name) => {
         const path = `${prefix}${String(name)}`;
-        if (prefix === "" && parts.includes(path)) return recorder(`${path}.`);
+        if (parts.includes(path)) return recorder(`${path}.`);
         return () => {
           calls.push(path);
           return answers[path] ?? {};
@@ -287,8 +288,8 @@ const rows: readonly Row[] = [
   ["GET", "/api/devices/requests", none, 200, "deviceLogins.waitingFor"],
   ["POST", "/api/devices/requests/r1", { answer: "allow" }, 204, "deviceLogins.answerAs"],
   ["DELETE", "/api/devices/requests", none, 404, ""],
-  ["POST", "/api/remote-access/install", none, 200, "installTailscale"],
-  ["POST", "/api/remote-access/sign-in", none, 200, "signInToTailscale"],
+  ["POST", "/api/remote-access/install", none, 200, "phoneAccess.install"],
+  ["POST", "/api/remote-access/sign-in", none, 200, "phoneAccess.signIn"],
   ["POST", "/api/remote-access/other", none, 404, ""],
   // things
   ["GET", "/api/things?folder=a", none, 200, "thingList"],

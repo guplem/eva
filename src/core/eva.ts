@@ -6,7 +6,7 @@ import { googleClientIdProblem } from "./google/google-client.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort, McpServerSpec, SessionMode, WallRoots } from "../shared/engine-port.ts";
+import type { EngineName, EnginePort, McpServerSpec, SessionMode } from "../shared/engine-port.ts";
 import type { EnginePermissions } from "../shared/permissions.ts";
 import { claudeProviderVariables, type ClaudeProvider } from "../shared/claude-provider.ts";
 import { chatKind } from "../shared/chat-kind.ts";
@@ -21,6 +21,7 @@ import { EvaError, isEvaError } from "../shared/errors.ts";
 import { approvalExplains, toolCategory } from "../shared/outward-actions.ts";
 import { readJsonTolerant, writeFileAtomic } from "../shared/files.ts";
 import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
+import { backgroundRunner, type InBackground } from "../shared/background.ts";
 import type { ProcessRunner } from "../shared/process-runner.ts";
 import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
 import {
@@ -52,8 +53,6 @@ import {
   uncleanExitMessage,
   updateProblem,
   relayedProblem,
-  shellWallProblem,
-  bwrapProfileProblem,
   vaultAheadProblem,
   newSecretDefaultsNews,
   vaultSecretsProblems,
@@ -79,11 +78,9 @@ import {
   engineEnvironment,
   engineToolEnvironment,
   gitEnvironment,
-  projectWallRoots,
   toolCacheRoot,
   type InstanceFacts,
 } from "./instance/child-environments.ts";
-import { emptyToolCacheTrash, sweepToolCaches } from "./tool-caches.ts";
 import {
   commitIdentity,
   refreshGitHubAccount,
@@ -145,7 +142,7 @@ import { downloadVaultPath, viewVaultFile, type VaultDownload } from "./files/fi
 import { thumbnailOf } from "./files/file-thumbnail.ts";
 import { findBacklinks, type BacklinksResult } from "./files/vault-backlinks.ts";
 import { searchVault, type SearchResult } from "./files/vault-search.ts";
-import { cleanScratch, receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
+import { receivedFolder, saveReceivedFile } from "./files/vault-files.ts";
 import { receivedFileNote } from "../shared/received-files.ts";
 import { googleMcpServer } from "./google/google-mcp.ts";
 import { GoogleLogin, googleCredentialsFolder } from "./google/google-login.ts";
@@ -288,6 +285,8 @@ import { changelogEntries, type ChangelogEntry } from "./updates/release-policy.
 import { publishedReleaseNotes } from "./updates/self-update.ts";
 import { isNewerVersion } from "./updates/version-order.ts";
 import { Updater, type UpdateChannel, type UpdateStatus } from "./updates/updater.ts";
+import { Housekeeping } from "./instance/housekeeping.ts";
+import { PhoneAccess } from "./remote-access/phone-access.ts";
 import { baseWidgets, type BaseWidget } from "./widgets/base-widgets.ts";
 import type { WidgetAddress } from "./widgets/widget-address.ts";
 import { WidgetApprovals } from "./widgets/widget-approvals.ts";
@@ -299,7 +298,8 @@ import { olderVersionPath, pagePlaces, type PagePlaces } from "./pages/page-plac
 import { removeSavedPage, savePage } from "./pages/saved-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
-import { shellSandboxPossible, type ShellWallGap } from "./shell-wall.ts";
+import { ShellWalls } from "./shell-sandbox/shell-walls.ts";
+import type { ShellWallGap } from "./shell-wall.ts";
 import { searchIndexProblem, SearchIndexSync, type VaultSearchIndex } from "./files/windows-search.ts";
 
 /** The Vault structure card (#773). */
@@ -595,7 +595,6 @@ const thingCalendarOffKey = "things_calendar_off";
 const thingCalendarChangePrefix = "thing_calendar_change:";
 const thingCalendarOffMessage =
   'A Thing with less than a day between its start and its finish gets a Google Calendar event with an alert, but Eva cannot write to your calendar. Turn on Calendar with "Read and change" in Settings > Connections > Google. Until then, Eva sends her own alert at the start of each such Thing.';
-const housekeepingIntervalMs = 24 * 60 * 60_000;
 /** The front end that asked for a restart answers first, then Eva stops. */
 const restartDelayMs = 500;
 const latestToolKeepMs = 60 * 60_000;
@@ -661,17 +660,11 @@ export class Eva {
   private readonly latestToolCache: Map<string, { readonly lookup: Promise<string | null>; readonly at: number }>;
   /** The changelog, kept as the latest tool versions are, so each dialog open does not use up GitHub's limit. */
   private changelogCache: { readonly lookup: Promise<ChangelogEntry[] | EvaError>; readonly at: number } | null;
-  /**
-   * Whether Claude Code's socket filter runs in a Project chat's sandbox. Off until the start check
-   * says that it can: on a computer that blocks it, the filter breaks every command (#760).
-   */
-  private socketFilter: boolean;
-  /**
-   * Whether pi's shell goes in the sandbox (#759). On until the start check finds no sandbox: a
-   * command before the check goes in the sandbox, and where none can start, it fails and runs
-   * nothing. So no command runs with no wall while the check runs.
-   */
-  private shellSandbox: boolean;
+  /** Phone access through Tailscale. */
+  readonly phoneAccess: PhoneAccess;
+  private readonly shellWalls: ShellWalls;
+  private readonly housekeeping: Housekeeping;
+  private readonly inBackground: InBackground;
   private readonly options: EvaOptions;
   private readonly redactor: Redactor;
   /** The last result of each Test since the start. A restart clears them: the tokens may have changed. */
@@ -725,7 +718,6 @@ export class Eva {
   private lastTurn: LastTurnStatus | null = null;
   /** A slow git step can outlast a timer period; this flag keeps the tick from running twice at once. */
   private backgroundTicking: boolean;
-  private lastHousekeepingAt: Date | null;
   private readonly alerts: AlertCenter;
   /** Eva's alerts as notifications on the person's devices. */
   private readonly webPush: WebPush;
@@ -745,7 +737,7 @@ export class Eva {
   constructor(options: EvaOptions) {
     this.options = options;
     this.backgroundTicking = false;
-    this.lastHousekeepingAt = null;
+    this.inBackground = backgroundRunner(options.logger);
     this.machine = options.config.machineName ?? hostname();
     const vaultPath = options.config.vaultPath;
     this.facts = {
@@ -919,8 +911,6 @@ export class Eva {
     this.installedPrograms = new Map();
     this.uvAnswer = null;
     this.latestToolCache = new Map();
-    this.socketFilter = false;
-    this.shellSandbox = shellSandboxPossible(options.toolPlaces?.platform ?? process.platform);
     this.changelogCache = null;
     this.githubLogin = new GitHubBrowserLogin({
       login: options.githubBrowserLogin === undefined ? defaultGitHubLogin(options.now) : options.githubBrowserLogin,
@@ -1037,7 +1027,7 @@ export class Eva {
           // Read at each restore: the project work exists only after the session manager.
           isSyncing: (folder) => this.projectWork.isSyncingFolder(folder),
           vaultPath: () => this.options.config.vaultPath,
-          wallRoots: () => this.wallRoots(),
+          wallRoots: () => this.shellWalls.roots(),
           ...(options.logger === undefined ? {} : { logger: options.logger }),
         }),
         specialist: new SpecialistPreparer({
@@ -1048,7 +1038,7 @@ export class Eva {
             const type = this.projects().find((project) => project.id === projectId)?.frontMatter.type;
             return type === undefined || !worksInClones(type);
           },
-          wallRoots: () => this.wallRoots(),
+          wallRoots: () => this.shellWalls.roots(),
           vaultPath: () => this.options.config.vaultPath,
           receivedFolder: (projectId) => {
             const vaultPath = this.options.config.vaultPath;
@@ -1291,6 +1281,35 @@ export class Eva {
       temporaryRoot: options.paths.stateFolder,
     });
 
+    this.phoneAccess = new PhoneAccess({
+      control: options.remoteAccess ?? null,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.shellWalls = new ShellWalls({
+      paths: options.paths,
+      vaultPath,
+      projectRoots: options.config.projectRoots,
+      platform: options.toolPlaces?.platform ?? process.platform,
+      hasEngines: options.engines.length > 0,
+      ...(options.shellWallGap === undefined ? {} : { shellWallGap: options.shellWallGap }),
+      ...(options.bwrapProfileLeft === undefined ? {} : { bwrapProfileLeft: options.bwrapProfileLeft }),
+      ...(options.nestedSandbox === undefined ? {} : { nestedSandbox: options.nestedSandbox }),
+      alerts: this.alerts,
+    });
+    this.housekeeping = new Housekeeping({
+      now: options.now,
+      vaultTurnRunning: () => this.vaultTurnRunning(),
+      ...(options.removeOldLogs === undefined ? {} : { removeOldLogs: options.removeOldLogs }),
+      vaultPath,
+      cacheRoot: toolCacheRoot(options.paths),
+      workingFolders: () =>
+        this.sessions
+          .list()
+          .filter((session) => this.sessions.isActive(session.id))
+          .map((session) => session.startFolder),
+      inBackground: this.inBackground,
+    });
+
     this.sessions.subscribe((event) => {
       if (event.kind === "turn_failed")
         options.logger?.log("warn", "A turn failed.", { sessionId: event.sessionId, reason: event.reason });
@@ -1485,7 +1504,7 @@ export class Eva {
       // The interval applies at once; sync.enabled waits for a restart, as the sweep and the turn sync do.
       await this.vault.pullIfDue({ ...this.settings.config.sync, enabled: this.options.config.sync.enabled });
       this.noticeRoleChange();
-      this.cleanUpIfDue();
+      this.housekeeping.runIfDue();
       // Apart from the tick: it waits for the sync queue, which a slow push can hold for minutes.
       this.inBackground("The location write", () => this.writeLocationIfDue());
       // On every computer, not only the hub: each one has its own copies and approvals (#693).
@@ -1747,34 +1766,6 @@ export class Eva {
     // The detail is the output of `claude update`, which a page shows.
     const detail = status.last.detail === null ? null : this.redact(status.last.detail);
     return { ...status, last: { ...status.last, detail } };
-  }
-
-  /**
-   * Starts the Tailscale install and answers at once: a download or an administrator
-   * prompt can outlast an HTTP request. The status shows the outcome. Null: phone access is off.
-   */
-  installTailscale(): RemoteAccess | null {
-    const remoteAccess = this.options.remoteAccess ?? null;
-    if (remoteAccess === null) return null;
-    // A promise that nobody awaits must never end Eva silently (lesson 50).
-    void remoteAccess
-      .install()
-      .then((access) => {
-        // Only the install and start steps carry an install failure; another step's problem is not one.
-        if (access.problem !== null && (access.step === "install" || access.step === "start"))
-          this.options.logger?.log("warn", "Tailscale install failed.", { problem: access.problem });
-      })
-      .catch((error: unknown) => {
-        this.options.logger?.log("error", "Tailscale install failed.", {
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      });
-    return remoteAccess.current();
-  }
-
-  /** Asks Tailscale for a fresh sign-in link. Null: phone access is off. */
-  async signInToTailscale(): Promise<RemoteAccess | null> {
-    return (await this.options.remoteAccess?.signIn()) ?? null;
   }
 
   /**
@@ -2057,21 +2048,7 @@ export class Eva {
     this.noticeVaultPlaces();
     // A restart lost the open notices about plain versions: the unread ones open again, unsent (#1110).
     this.plainHistory.reopen();
-    // Neither sandbox says anything when it cannot start, so Eva looks herself (#711). Each engine
-    // has one now: Claude Code its own, pi the same library around its shell (#759).
-    if (this.options.engines.length > 0) {
-      void (this.options.shellWallGap?.() ?? Promise.resolve(null)).then((gap) => {
-        this.shellSandbox = gap === null;
-        const problem = shellWallProblem(gap);
-        // A gap that no step of the person closes would wait in "Needs you" forever (#825).
-        if (problem !== null && gap?.fixable === false) this.alerts.notifyOnce("shell_wall", "news", problem.message);
-        else this.alerts.report("shell_wall", problem);
-      });
-      this.alerts.report("bwrap_profile_left", bwrapProfileProblem(this.options.bwrapProfileLeft?.() ?? false));
-      void (this.options.nestedSandbox?.() ?? Promise.resolve(false)).then((works) => {
-        this.socketFilter = works;
-      });
-    }
+    this.shellWalls.check();
     this.requestSearchIndex();
     this.noticeVaultSecrets();
     this.encryptVaultSecrets();
@@ -2640,7 +2617,7 @@ export class Eva {
       busySessionIds: sessions.filter((session) => this.sessions.isBusy(session.id)).map((session) => session.id),
       lastTurn: this.lastTurn,
       update: this.updateStatus(),
-      remoteAccess: this.options.remoteAccess?.current() ?? null,
+      remoteAccess: this.phoneAccess.current(),
       localUrl: `http://127.0.0.1:${String(this.options.config.port)}`,
       problems: this.alerts.openProblems(),
       problemDetails: this.alerts.problemDetails(),
@@ -3562,7 +3539,7 @@ export class Eva {
       vaultPath: vaultReady ? vaultPath : null,
       githubToken: secretsSet.githubToken,
       githubCli: githubCliAccount(folders.gh) !== null,
-      remoteAccess: this.options.remoteAccess?.current() ?? null,
+      remoteAccess: this.phoneAccess.current(),
       devices: this.deviceLogins.count(),
       telegram: {
         token: secretsSet.telegramBotToken,
@@ -3817,30 +3794,6 @@ export class Eva {
   }
 
   /**
-   * Removes old logs, scratch files and package caches once a day, with or without vault sync. It waits
-   * for the end of an Assistant turn, so a file never goes away under a running agent (lessons 22, 30).
-   */
-  private cleanUpIfDue(): void {
-    const now = this.options.now();
-    if (this.lastHousekeepingAt !== null && now.getTime() - this.lastHousekeepingAt.getTime() < housekeepingIntervalMs)
-      return;
-    if (this.vaultTurnRunning()) return;
-    this.lastHousekeepingAt = now;
-    this.options.removeOldLogs?.();
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath !== null) cleanScratch(vaultPath, now);
-    // The cache of a chat that works now stays, whatever its age (#1159).
-    const cacheRoot = toolCacheRoot(this.options.paths);
-    const working = this.sessions.list().filter((session) => this.sessions.isActive(session.id));
-    sweepToolCaches(
-      cacheRoot,
-      now,
-      working.map((session) => session.startFolder),
-    );
-    this.inBackground("The package cache delete", () => emptyToolCacheTrash(cacheRoot));
-  }
-
-  /**
    * Claims the hub when a start could not, such as before the network was up (#529). The fetch
    * comes first, so the claim never hides one that another machine pushed. The role stays "hub":
    * a vault with no claim reads as the hub, so the start already ran the vault migrations.
@@ -3916,19 +3869,6 @@ export class Eva {
     const ahead = vaultPath === null ? null : vaultAhead(vaultPath);
     if (ahead === null) return undefined;
     return ahead.version ?? "newest";
-  }
-
-  /**
-   * The walls of each Project chat (#711), with the socket filter that this computer allows (#760),
-   * and whether pi's shell goes in the sandbox (#759).
-   */
-  private wallRoots(): WallRoots {
-    const { paths, config } = this.options;
-    return {
-      ...projectWallRoots(paths, config.vaultPath, config.projectRoots),
-      socketFilter: this.socketFilter,
-      shellSandbox: this.shellSandbox,
-    };
   }
 
   private noticeVaultAhead(): void {
@@ -4075,15 +4015,6 @@ export class Eva {
     return this.sessions
       .list()
       .some((session) => chatKind(session) !== "project" && session.id !== except && this.sessions.isBusy(session.id));
-  }
-
-  /** Runs a task that nobody awaits, and logs its failure instead of losing it (lesson 50). */
-  private inBackground(what: string, task: () => Promise<unknown>): void {
-    task().catch((error: unknown) => {
-      this.options.logger?.log("error", `${what} failed.`, {
-        reason: error instanceof Error ? (error.stack ?? error.message) : String(error),
-      });
-    });
   }
 
   private downloadsOwnUpdate(): boolean {

@@ -230,6 +230,8 @@ test("a vault link of a live answer keeps the browser's menu, and gets Eva's men
     .getByRole("region", { name: "Eva asks for permission" })
     .getByRole("button", { name: "Allow once" })
     .click();
+  // The live answer has no menu of Eva. Its stored answer takes its place when the turn ends.
+  await expect(page.locator(".message.answer.live")).toHaveCount(0);
   const stored = page.locator(".message.answer").first().getByRole("link", { name: "2027-trips.md" });
   await stored.click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Actions of “Journal/2027-trips.md”" })).toBeVisible();

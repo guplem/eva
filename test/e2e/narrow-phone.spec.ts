@@ -277,25 +277,29 @@ test.describe("with a touch screen", () => {
     });
     expect(rows).toBe(1);
     // A square of 40 px from the lower left corner of the switch takes the tap. The button at its left keeps its own.
-    const square = await toggle.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const corners = [
-        [box.left, box.bottom - 39.5],
-        [box.left + 38.5, box.bottom - 39.5],
-        [box.left, box.bottom - 0.5],
-        [box.left + 38.5, box.bottom - 0.5],
-      ];
-      const before = element.previousElementSibling?.getBoundingClientRect();
-      return {
-        corners: corners.map(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest(".raw-toggle") === element),
-        neighbour:
-          before === undefined
-            ? true
-            : document.elementFromPoint(before.right - 1, before.top + before.height / 2)?.closest(".raw-toggle") ===
-              null,
-      };
-    });
-    expect(square).toEqual({ corners: [true, true, true, true], neighbour: true });
+    // The chat still glides down to the new bubble, and until it rests, the lower corners can lie under the box or out of view.
+    const square = (): Promise<{ corners: boolean[]; neighbour: boolean }> =>
+      toggle.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const corners = [
+          [box.left, box.bottom - 39.5],
+          [box.left + 38.5, box.bottom - 39.5],
+          [box.left, box.bottom - 0.5],
+          [box.left + 38.5, box.bottom - 0.5],
+        ];
+        const before = element.previousElementSibling?.getBoundingClientRect();
+        return {
+          corners: corners.map(
+            ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest(".raw-toggle") === element,
+          ),
+          neighbour:
+            before === undefined
+              ? true
+              : document.elementFromPoint(before.right - 1, before.top + before.height / 2)?.closest(".raw-toggle") ===
+                null,
+        };
+      });
+    await expect.poll(square).toEqual({ corners: [true, true, true, true], neighbour: true });
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     // A tap shows no tooltip: it would cover the bubble on a phone.

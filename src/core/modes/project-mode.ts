@@ -31,7 +31,7 @@ import type {
   PreparedTurn,
   TurnOutcome,
   TurnPreparer,
-} from "../sessions/session-manager.ts";
+} from "../sessions/turn-preparer.ts";
 import type { SessionRecord } from "../sessions/session-store.ts";
 
 export interface ProjectPreparerOptions {

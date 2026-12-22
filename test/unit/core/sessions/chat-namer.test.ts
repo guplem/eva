@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelCalls } from "../../../../src/core/model-calls/model-calls.ts";
 import { ChatNamer, chatNameRulesPath, defaultChatNameRules } from "../../../../src/core/sessions/chat-namer.ts";
-import type { BranchNameRequest } from "../../../../src/core/sessions/session-manager.ts";
+import type { BranchNameRequest } from "../../../../src/core/sessions/session-names.ts";
 import { defaultChatNameSettings, type ChatNameSettings } from "../../../../src/shared/chat-names.ts";
 import type { LogLevel } from "../../../../src/shared/logger.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";

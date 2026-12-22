@@ -65,13 +65,8 @@ import { ProjectPreparer } from "./modes/project-mode.ts";
 import { CloneOriginStore, readOriginUrl, TrustStore } from "./projects/clones.ts";
 import { TrustedRepositories } from "./projects/trusted-repositories.ts";
 import { checkMentions, withBaseNames } from "./projects/clone-files.ts";
-import {
-  ProjectWork,
-  type BranchResult,
-  type ForkFiles,
-  type NewChatInput,
-  type RetryChoice,
-} from "./projects/project-work.ts";
+import type { BranchResult, ForkFiles, RetryChoice } from "./projects/project-branches.ts";
+import { ProjectWork, type NewChatInput } from "./projects/project-work.ts";
 import { receivedFolder } from "./files/vault-files.ts";
 import { GoogleConnection } from "./google/google-connection.ts";
 import { EngineLogins } from "./setup/engine-logins.ts";
@@ -109,7 +104,9 @@ import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
 import { StepExplainer } from "./sessions/step-explainer.ts";
 import { AssistantRules } from "./modes/assistant-rules.ts";
-import { SessionManager, type AnswerTimeouts, type ChatDefaults } from "./sessions/session-manager.ts";
+import type { AnswerTimeouts } from "./sessions/session-approvals.ts";
+import type { ChatDefaults } from "./sessions/session-creation.ts";
+import { SessionManager } from "./sessions/session-manager.ts";
 import { answersToUndo, refsStillNamed } from "./sessions/retry-undo.ts";
 import { ModelCalls, type ModelCallResult } from "./model-calls/model-calls.ts";
 import { ComposerMenu } from "./composer-menu/composer-menu.ts";

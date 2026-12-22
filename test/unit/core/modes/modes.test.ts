@@ -19,7 +19,7 @@ import {
 import { SpecialistPreparer } from "../../../../src/core/modes/specialist-mode.ts";
 import { discoverProjects } from "../../../../src/core/projects/project-catalog.ts";
 import { CloneOriginStore, TrustStore } from "../../../../src/core/projects/clones.ts";
-import type { PrepareAnswer, TurnOutcome } from "../../../../src/core/sessions/session-manager.ts";
+import type { PrepareAnswer, TurnOutcome } from "../../../../src/core/sessions/turn-preparer.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
 import type { VaultSyncState } from "../../../../src/core/vault/vault-sync.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";

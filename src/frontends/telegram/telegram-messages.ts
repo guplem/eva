@@ -74,6 +74,9 @@ export interface TelegramUpdate {
   };
 }
 
+/** A pressed button. */
+export type ButtonPress = NonNullable<TelegramUpdate["callback_query"]>;
+
 /**
  * Message contents that Eva cannot read yet: the Telegram field, then its name in the reply.
  * A venue also carries a location, which Eva does not keep: a venue is a place to talk about, not where the person is. A service message (a new topic, a pin) gets no reply.

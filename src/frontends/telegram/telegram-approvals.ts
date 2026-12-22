@@ -10,7 +10,7 @@ import type { PendingApproval } from "../../core/sessions/session-manager.ts";
 import type { SessionEvent } from "../../shared/events.ts";
 import { approvalExplains, type OutwardActionCategory } from "../../shared/outward-actions.ts";
 import { editCard, removeButtons } from "./telegram-cards.ts";
-import type { TelegramUpdate } from "./telegram-messages.ts";
+import type { ButtonPress } from "./telegram-messages.ts";
 import type { TelegramQuestions } from "./telegram-questions.ts";
 import { telegramMessageLimit, type TelegramSender } from "./telegram-sender.ts";
 import {
@@ -27,7 +27,6 @@ const unshownProblemKey = "telegram_request";
 const closedText = "This request is closed.";
 const showAgainData = "w:again";
 
-type ButtonPress = NonNullable<TelegramUpdate["callback_query"]>;
 /** What a card shows: an `approval_needed` event, or a request that waits in the core. */
 export type ApprovalCard = Pick<PendingApproval, "requestId" | "toolName" | "summary" | "questions" | "categories">;
 

@@ -28,6 +28,14 @@ test("a removed Need leaves the unmet Needs too", () => {
   expect(parts.reader.read().session.unmetNeeds).toEqual(["Awake"]);
 });
 
+test("the removal of an unknown Need keeps the others and writes nothing", () => {
+  parts.sessions.addNeeds(["Dry", "Awake"]);
+  const told = parts.told.length;
+  expect(parts.sessions.removeNeed("By phone").map((need) => need.name)).toEqual(["Dry", "Awake"]);
+  expect(parts.reader.readNeeds().map((need) => need.name)).toEqual(["Dry", "Awake"]);
+  expect(parts.told).toHaveLength(told);
+});
+
 test("leaves the active Thing only when it is this Thing", () => {
   parts.put("Life/Things/Call.thing.md", "---\nid: call\n---\n");
   parts.put("Life/Things/Walk.thing.md", "---\nid: walk\n---\n");

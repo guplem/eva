@@ -66,6 +66,18 @@ describe("checkedDefaultBranch", () => {
   });
 });
 
+test("with main and master on the remote and no origin/HEAD, Eva syncs main", async () => {
+  // A second machine that took master would push the notes to another branch (#505).
+  const { branches, git } = create({
+    "symbolic-ref": { exitCode: 1 },
+    "rev-parse --verify -q refs/remotes/origin/main": { stdout: "a\n" },
+    "rev-parse --verify -q refs/remotes/origin/master": { stdout: "b\n" },
+    "rev-parse --abbrev-ref": { stdout: "master\n" },
+  });
+  expect(await branches.mainBranch()).toBe("main");
+  expect(git.calls.map((call) => call.command)).toContain("remote set-head origin --auto");
+});
+
 test("an unreadable count is an unpushed commit, but no unpushed merge", async () => {
   const { branches } = create({ "rev-list": { exitCode: 128 } });
   expect(await branches.hasUnpushedCommits("main")).toBe(true);

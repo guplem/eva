@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  isCloneFolderFile,
   isProjectFileOfEva,
   isScratchFile,
   maxCommittedFileBytes,
@@ -59,4 +60,10 @@ test("Eva's own files of a project are the clones, the mention copies and an emp
   expect(isProjectFileOfEva(vault, "Projects/coach/.bashrc")).toBe(true);
   expect(isProjectFileOfEva(vault, "Projects/demo/.bashrc")).toBe(false);
   expect(isProjectFileOfEva(vault, "Projects/coach/Plan.md")).toBe(false);
+});
+
+test("a path below repos/ is a clone file, but a file with the name repos is the person's own", () => {
+  expect(isCloneFolderFile("Projects/x/repos/clone-1/app/a.md")).toBe(true);
+  expect(isCloneFolderFile("projects/x/Repos/AGENTS.md")).toBe(true);
+  expect(isCloneFolderFile("Projects/x/repos")).toBe(false);
 });

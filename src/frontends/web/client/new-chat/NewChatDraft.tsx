@@ -8,7 +8,7 @@ import type { EffortLevel, EngineName, ModelAlias } from "../../../../shared/eng
 import { api, type ChatBlocker, type ListedSession, type SessionRecord } from "../api/api.ts";
 import { chatSubtitle } from "../sessions/chat-details.ts";
 import { Composer, type ChatChoices } from "../composer/Composer.tsx";
-import { UserMessage } from "../sessions/Conversation.tsx";
+import { UserMessage } from "../sessions/UserMessage.tsx";
 import { newMessageId } from "../sessions/conversation-parts.ts";
 import { useShowError } from "../ui/show-error.ts";
 import { ShowListButton } from "../app/MainNav.tsx";

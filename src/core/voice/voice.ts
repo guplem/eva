@@ -1,10 +1,9 @@
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { baseEnvironmentAllowlist, buildChildEnvironment, type EnvironmentMap } from "../../shared/environment.ts";
 import { EvaError, isEvaError } from "../../shared/errors.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import type { InstallLock } from "../engine-install/install-lock.ts";
-import type { ToolInstallResult } from "../engine-install/tools.ts";
+import type { ToolInstallResult } from "../engine-install/engine-install.ts";
 import {
   installFfmpeg,
   installPiper,
@@ -21,7 +20,6 @@ import {
 import type { EvaConfig, HomePaths } from "../settings/home.ts";
 import type { LiveSettings } from "../settings/live-settings.ts";
 import { defaultVoiceModelPath } from "../settings/machine-defaults.ts";
-import type { ToolPlaces } from "../tool-versions.ts";
 import { noteWait, type NoteFacts, type NoteWait } from "./note-wait.ts";
 import { createSpeaker, type Speak } from "./speaker.ts";
 import { SpeechVoiceChooser } from "./speech-voice-chooser.ts";
@@ -45,12 +43,10 @@ export interface VoiceOptions {
   readonly lock: InstallLock;
   /** True while a chat runs a turn, a Thing of Eva runs, or `claude update` runs. */
   readonly workRuns: () => boolean;
+  /** What an install needs. It also names the platform, the processor and the home folder of the programs. */
   readonly installInputs: () => VoiceInstallInputs;
   /** The parts of voice notes that the machine lacks now. */
   readonly missingParts: () => Promise<readonly VoicePart[]>;
-  readonly toolPlaces?: Pick<ToolPlaces, "platform" | "userHome">;
-  /** The processor. Default: this machine's. */
-  readonly arch?: string;
   /** Where Eva looks for ffmpeg and whisper-cli; a test gives a fake PATH. Default: this machine. */
   readonly programPlaces?: VoiceProgramPlaces;
 }
@@ -93,6 +89,7 @@ export class Voice {
       redact: (text) => options.redact(text),
       missingPrograms: () => this.missingPrograms(),
     });
+    const { platform, arch } = options.installInputs();
     this.speechVoices = new SpeechVoiceChooser({
       homeRoot: options.paths.root,
       chosen: () => options.live.config.speech.voices,
@@ -102,7 +99,7 @@ export class Voice {
       lock: options.lock,
       redact: (text) => options.redact(text),
       piperFound: () => this.piperProgram() !== null,
-      piperBuilt: piperHasBuild(options.toolPlaces?.platform ?? process.platform, options.arch ?? process.arch),
+      piperBuilt: piperHasBuild(platform, arch),
     });
     // Piper reads no secret and reaches no network, so it gets the base environment only.
     this.speak = createSpeaker({
@@ -253,11 +250,8 @@ export class Voice {
    */
   private piperProgram(): string | null {
     const places = this.options.programPlaces ?? { which: (name: string) => Bun.which(name), exists: existsSync };
-    const own = ownVoicePrograms(
-      this.options.toolPlaces?.platform ?? process.platform,
-      this.options.toolPlaces?.userHome ?? homedir(),
-      this.options.processEnvironment,
-    ).piper;
+    const { platform, homeFolder } = this.options.installInputs();
+    const own = ownVoicePrograms(platform, homeFolder, this.options.processEnvironment).piper;
     // Never a bare `piper` from the PATH: on a Linux desktop it is often a mouse settings program.
     const configured = this.options.live.config.speech.piperExecutable;
     if (configured === null) return places.exists(own) ? own : null;

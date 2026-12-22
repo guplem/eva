@@ -1121,9 +1121,7 @@ export class Eva {
     });
     const installLock = new InstallLock();
     this.tools = new Tools({
-      paths: options.paths,
       runner: options.runner,
-      processEnvironment: options.processEnvironment,
       facts: this.instanceFacts,
       claudeExecutable: options.claudeExecutable ?? null,
       piExecutable: options.config.engines.pi.executable,
@@ -1151,8 +1149,6 @@ export class Eva {
       workRuns: () => this.workRuns(),
       installInputs: () => this.tools.installInputs(),
       missingParts: async () => (await this.tools.versions()).voiceNotes.missing,
-      ...(options.toolPlaces === undefined ? {} : { toolPlaces: options.toolPlaces }),
-      ...(options.toolInstall?.arch === undefined ? {} : { arch: options.toolInstall.arch }),
       ...(options.voiceProgramPlaces === undefined ? {} : { programPlaces: options.voiceProgramPlaces }),
     });
     this.updates = new Updates({

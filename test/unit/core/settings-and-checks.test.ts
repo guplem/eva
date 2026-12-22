@@ -1044,10 +1044,10 @@ describe("live settings, the vault fetch and updates", () => {
   });
 
   test("without an update channel, Eva reports no updates", async () => {
-    expect(eva.updateStatus()).toBeNull();
+    expect(eva.updates.status()).toBeNull();
     expect(eva.status().update).toBeNull();
-    expect(await eva.checkForUpdate()).toBeNull();
-    expect(await eva.updateNow()).toBeNull();
+    expect(await eva.updates.check()).toBeNull();
+    expect(await eva.updates.updateNow()).toBeNull();
   });
 
   test("with an update channel, Update now installs and asks for a restart", async () => {
@@ -1071,9 +1071,9 @@ describe("live settings, the vault fetch and updates", () => {
       },
       restartForUpdate: () => steps.push("restart"),
     });
-    expect(await updating.checkForUpdate()).toMatchObject({ available: true, phase: "idle" });
+    expect(await updating.updates.check()).toMatchObject({ available: true, phase: "idle" });
     expect(await updating.vault.syncNow()).toMatchObject({ status: "skipped" });
-    expect((await updating.updateNow())?.phase).toBe("restarting");
+    expect((await updating.updates.updateNow())?.phase).toBe("restarting");
     expect(steps).toEqual(["apply", "restart"]);
     updating.stop();
   });
@@ -1352,7 +1352,7 @@ describe("program installs from the page (#242)", () => {
       const before = await instance.startClaudeLogin().catch((caught: unknown) => String(caught));
       expect(before).toContain("Install Claude Code");
       expect(before).not.toContain("eva setup");
-      expect((await instance.installTool("claude")).ok).toBe(true);
+      expect((await instance.tools.install("claude")).ok).toBe(true);
       const after = await instance.setupState();
       // A new chat offers only the engines that run, so the new program waits for the restart.
       expect(after.engines).toEqual([]);
@@ -1389,7 +1389,7 @@ describe("program installs from the page (#242)", () => {
     });
     try {
       expect((await instance.setupState()).uvMissing).toBe(true);
-      expect(await instance.installTool("uv")).toMatchObject({ ok: true });
+      expect(await instance.tools.install("uv")).toMatchObject({ ok: true });
       const after = await instance.setupState();
       expect(after.uvMissing).toBe(false);
     } finally {
@@ -1405,7 +1405,7 @@ describe("program installs from the page (#242)", () => {
           : systemProcessRunner.run(command, options),
     });
     try {
-      const result = await instance.installTool("claude");
+      const result = await instance.tools.install("claude");
       expect(result.ok).toBe(false);
       expect(result.message).toContain("could not resolve host");
       expect((await instance.setupState()).engines).toEqual([]);

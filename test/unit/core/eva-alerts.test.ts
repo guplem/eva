@@ -160,18 +160,18 @@ describe("Eva alerts", () => {
       },
     );
     const alerts = collectAlerts(instance);
-    await instance.checkForUpdate();
+    await instance.updates.check();
     // One failed check is often a laptop that woke up with no network (#541).
     expect(alerts).toEqual([]);
     setClock(new Date(clock.getTime() + 2 * 60 * 60_000));
-    await instance.checkForUpdate();
+    await instance.updates.check();
     expect(alerts.at(-1)?.message).toStartWith(
       "Eva could not check for updates for 2 hours or more. The last error: no network.",
     );
     failCheck = false;
-    await instance.checkForUpdate();
+    await instance.updates.check();
     expect(alerts.at(-1)?.level).toBe("resolved");
-    await instance.updateNow();
+    await instance.updates.updateNow();
     expect(alerts.at(-1)?.message).toStartWith("Eva could not install the update: bun install failed.");
     setClock(new Date(clock.getTime() + 25 * 60 * 60_000));
     await instance.backgroundTick();
@@ -190,18 +190,18 @@ describe("Eva alerts", () => {
     };
     const first = start(new FakeEngine(), {}, options);
     const alerts = collectAlerts(first);
-    await first.checkForUpdate();
-    await first.checkForUpdate();
+    await first.updates.check();
+    await first.updates.check();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["update_held_back", "news"]]);
     expect(alerts[0]?.message).toContain("1.0.0");
     expect(alerts[0]?.message).toContain("can break");
     first.stop();
     const second = start(new FakeEngine(), {}, options);
     const later = collectAlerts(second);
-    await second.checkForUpdate();
+    await second.updates.check();
     expect(later).toEqual([]);
     releases = [{ version: "1.1.0", notes: "" }, ...releases];
-    await second.checkForUpdate();
+    await second.updates.check();
     expect(later).toHaveLength(1);
     expect(later[0]?.message).toContain("1.1.0");
   });
@@ -228,19 +228,19 @@ describe("Eva alerts", () => {
     });
     setEva(instance);
     const alerts = collectAlerts(instance);
-    instance.updateEngine();
+    instance.engineUpdates.updateNow();
     await waitFor(() => alerts.length >= 1);
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["engine_update", "warn"]]);
     expect(alerts[0]?.message).toStartWith("The Claude Code update failed: Installed with npm.");
     expect(alerts[0]?.message).not.toContain("secret-value-for-tests");
-    expect(instance.engineUpdateStatus()?.last?.detail).not.toContain("secret-value-for-tests");
+    expect(instance.engineUpdates.status()?.last?.detail).not.toContain("secret-value-for-tests");
     // A tick with no waiting update never reports the old failure again, not even a day later.
     setClock(new Date(clock.getTime() + 25 * 60 * 60_000));
     await instance.backgroundTick();
     expect(alerts).toHaveLength(1);
     refuse = false;
     // The answer to a press still carries the old result while the new run starts.
-    expect(instance.updateEngine()?.last?.detail).not.toContain("secret-value-for-tests");
+    expect(instance.engineUpdates.updateNow()?.last?.detail).not.toContain("secret-value-for-tests");
     await waitFor(() => alerts.length >= 2);
     expect(alerts[1]?.level).toBe("resolved");
   });

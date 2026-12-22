@@ -44,6 +44,11 @@ const latestSources = {
 
 export type LatestVersionProgram = keyof typeof latestSources;
 
+/** How long Eva keeps an answer about the newest versions, of the tools and of herself. */
+export const latestToolKeepMs = 60 * 60_000;
+/** A failure, such as GitHub's rate limit, waits too, so each page open does not use up the limit. */
+export const latestToolFailureKeepMs = 10 * 60_000;
+
 /** A slow source must not hold the Versions card for long. */
 const lookupTimeoutMs = 8_000;
 const versionNumber = /^\d+(?:\.\d+)+$/;

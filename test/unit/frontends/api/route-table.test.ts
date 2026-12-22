@@ -27,7 +27,7 @@ const answers: Readonly<Record<string, unknown>> = {
   "files.view": file,
   "files.download": file,
   "files.thumbnail": file,
-  speakText: new Uint8Array([1]),
+  "voice.speakText": new Uint8Array([1]),
   "encryption.readFile": { kind: "text", text: "", version: "v" },
   chatDefaults: { model: "opus", effort: "high" },
 };
@@ -39,8 +39,13 @@ const parts = [
   "assistantRules",
   "chatNames",
   "unsentTexts",
-  "voiceModels",
-  "speechVoices",
+  "tools",
+  "voice",
+  "voice.models",
+  "voice.speechVoices",
+  "updates",
+  "engineUpdates",
+  "phoneAccess",
   "widgets",
   "pages",
   "files",
@@ -60,7 +65,7 @@ function recorder(prefix: string): unknown {
     {
       get: (_target, name) => {
         const path = `${prefix}${String(name)}`;
-        if (prefix === "" && parts.includes(path)) return recorder(`${path}.`);
+        if (parts.includes(path)) return recorder(`${path}.`);
         return () => {
           calls.push(path);
           return answers[path] ?? {};
@@ -122,15 +127,15 @@ const rows: readonly Row[] = [
   ["POST", "/api/checks/vault", none, 200, "runCheck", "long"],
   ["POST", "/api/checks/other", none, 404, "", "long"],
   // updates
-  ["GET", "/api/versions", none, 200, "versions"],
-  ["GET", "/api/versions/latest", none, 200, "latestToolVersions"],
-  ["GET", "/api/update", none, 200, "updateStatus", "long"],
-  ["POST", "/api/update", none, 200, "updateNow", "long"],
-  ["POST", "/api/update/check", none, 200, "checkForUpdate"],
-  ["POST", "/api/update/check", { ifStale: true }, 200, "checkForUpdateIfStale"],
-  ["GET", "/api/update/changelog", none, 200, "changelog"],
-  ["GET", "/api/update/engine", none, 200, "engineUpdateStatus"],
-  ["POST", "/api/update/engine", none, 200, "updateEngine"],
+  ["GET", "/api/versions", none, 200, "tools.versions"],
+  ["GET", "/api/versions/latest", none, 200, "tools.latest"],
+  ["GET", "/api/update", none, 200, "updates.status", "long"],
+  ["POST", "/api/update", none, 200, "updates.updateNow", "long"],
+  ["POST", "/api/update/check", none, 200, "updates.check"],
+  ["POST", "/api/update/check", { ifStale: true }, 200, "updates.checkIfStale"],
+  ["GET", "/api/update/changelog", none, 200, "updates.changelog"],
+  ["GET", "/api/update/engine", none, 200, "engineUpdates.status"],
+  ["POST", "/api/update/engine", none, 200, "engineUpdates.updateNow"],
   // sessions
   ["GET", "/api/sessions", none, 200, "sessions.list"],
   ["POST", "/api/sessions", { mode: "assistant" }, 201, "createAssistantSession", "long"],
@@ -197,17 +202,17 @@ const rows: readonly Row[] = [
   ["POST", "/api/projects/p/clones/clone-0/repos/r/pull", none, 200, "projectWork.pullClone", "long"],
   ["POST", "/api/projects/p/clones/clone-0/repos/r/push", {}, 200, "projectWork.pushClone", "long"],
   // voice
-  ["POST", "/api/transcribe", none, 200, "transcribeVoiceNote"],
-  ["GET", "/api/transcribe/progress?note=n", none, 200, "voiceNoteWait"],
-  ["POST", "/api/voice-notes/install", none, 200, "installVoiceNotes", "long"],
-  ["GET", "/api/voice-models", none, 200, "voiceModels.list"],
-  ["POST", "/api/voice-models/small", none, 200, "voiceModels.choose"],
-  ["DELETE", "/api/voice-models/small", none, 200, "voiceModels.remove"],
-  ["POST", "/api/speech", { text: "a" }, 200, "speakText", "long"],
-  ["POST", "/api/speech/install", none, 200, "installReadAloud", "long"],
-  ["GET", "/api/speech-voices", none, 200, "speechVoices.list"],
-  ["POST", "/api/speech-voices/v", none, 200, "speechVoices.choose"],
-  ["DELETE", "/api/speech-voices/v", none, 200, "speechVoices.remove"],
+  ["POST", "/api/transcribe", none, 200, "voice.transcribeNote"],
+  ["GET", "/api/transcribe/progress?note=n", none, 200, "voice.noteWait"],
+  ["POST", "/api/voice-notes/install", none, 200, "voice.installNotes", "long"],
+  ["GET", "/api/voice-models", none, 200, "voice.models.list"],
+  ["POST", "/api/voice-models/small", none, 200, "voice.models.choose"],
+  ["DELETE", "/api/voice-models/small", none, 200, "voice.models.remove"],
+  ["POST", "/api/speech", { text: "a" }, 200, "voice.speakText", "long"],
+  ["POST", "/api/speech/install", none, 200, "voice.installReadAloud", "long"],
+  ["GET", "/api/speech-voices", none, 200, "voice.speechVoices.list"],
+  ["POST", "/api/speech-voices/v", none, 200, "voice.speechVoices.choose"],
+  ["DELETE", "/api/speech-voices/v", none, 200, "voice.speechVoices.remove"],
   // files
   ["POST", "/api/files/received?name=a.txt", none, 201, "files.receive"],
   ["GET", "/api/files", none, 200, "files.browse"],
@@ -284,7 +289,7 @@ const rows: readonly Row[] = [
   ["POST", "/api/engines/pi/login", { provider: "a", method: "oauth" }, 200, "startPiLogin"],
   ["DELETE", "/api/engines/pi/login", none, 200, "stopPiLogin piLoginState"],
   ["POST", "/api/engines/pi/login/answer", { text: "" }, 200, "answerPiLogin"],
-  ["POST", "/api/tools/install", { program: "gh" }, 200, "installTool", "long"],
+  ["POST", "/api/tools/install", { program: "gh" }, 200, "tools.install", "long"],
   // devices
   ["GET", "/api/devices", none, 200, "deviceLogins.list"],
   ["DELETE", "/api/devices", none, 200, "deviceLogins.forgetAll"],
@@ -294,8 +299,8 @@ const rows: readonly Row[] = [
   ["GET", "/api/devices/requests", none, 200, "deviceLogins.waitingFor"],
   ["POST", "/api/devices/requests/r1", { answer: "allow" }, 204, "deviceLogins.answerAs"],
   ["DELETE", "/api/devices/requests", none, 404, ""],
-  ["POST", "/api/remote-access/install", none, 200, "installTailscale"],
-  ["POST", "/api/remote-access/sign-in", none, 200, "signInToTailscale"],
+  ["POST", "/api/remote-access/install", none, 200, "phoneAccess.install"],
+  ["POST", "/api/remote-access/sign-in", none, 200, "phoneAccess.signIn"],
   ["POST", "/api/remote-access/other", none, 404, ""],
   // things
   ["GET", "/api/things?folder=a", none, 200, "thingList"],

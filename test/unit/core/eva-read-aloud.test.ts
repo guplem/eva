@@ -57,31 +57,33 @@ describe("read aloud on Eva's computer (#1253)", () => {
           },
         },
       );
-      expect(instance.speechVoices.list().piper).toBe(true);
-      expect(isEvaError(await caught(instance.speakText("Hola.", { language: "es" })), "voice_unavailable")).toBe(true);
+      expect(instance.voice.speechVoices.list().piper).toBe(true);
+      expect(isEvaError(await caught(instance.voice.speakText("Hola.", { language: "es" })), "voice_unavailable")).toBe(
+        true,
+      );
 
-      expect(instance.speechVoices.list().download?.id).toBe("es_MX-claude-high");
-      await instance.speechVoices.idle();
+      expect(instance.voice.speechVoices.list().download?.id).toBe("es_MX-claude-high");
+      await instance.voice.speechVoices.idle();
       const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as {
         speech: { voices: Record<string, string> };
       };
       expect(saved.speech.voices).toEqual({ es: "es_MX-claude-high" });
 
-      const audio = await instance.speakText("Hola.", { language: "es-ES" });
+      const audio = await instance.voice.speakText("Hola.", { language: "es-ES" });
       expect(new TextDecoder().decode(audio)).toBe("RIFF Hola.");
       expect(piper.voices[0]).toEndWith("es_MX-claude-high.onnx");
       // The test text of the card names its voice.
-      expect(new TextDecoder().decode(await instance.speakText("Hola.", { voice: "es_MX-claude-high" }))).toBe(
+      expect(new TextDecoder().decode(await instance.voice.speakText("Hola.", { voice: "es_MX-claude-high" }))).toBe(
         "RIFF Hola.",
       );
       // A language with no voice on the machine, and a voice that is not in the list.
-      expect(isEvaError(await caught(instance.speakText("Hello.", { language: "en" })), "voice_unavailable")).toBe(
-        true,
-      );
-      await instance.speechVoices.idle();
-      expect(isEvaError(await caught(instance.speakText("Hola.", { voice: "../../etc" })), "request_failed")).toBe(
-        true,
-      );
+      expect(
+        isEvaError(await caught(instance.voice.speakText("Hello.", { language: "en" })), "voice_unavailable"),
+      ).toBe(true);
+      await instance.voice.speechVoices.idle();
+      expect(
+        isEvaError(await caught(instance.voice.speakText("Hola.", { voice: "../../etc" })), "request_failed"),
+      ).toBe(true);
     } finally {
       await server.stop(true);
     }
@@ -96,14 +98,14 @@ describe("read aloud on Eva's computer (#1253)", () => {
         voiceProgramPlaces: { which: (name) => `/usr/bin/${name}`, exists: (path) => path.startsWith("/usr/bin/") },
       },
     );
-    expect(instance.speechVoices.list().piper).toBe(false);
+    expect(instance.voice.speechVoices.list().piper).toBe(false);
   });
 
   test("with no Piper anywhere, the list says so", () => {
     const instance = start(new FakeEngine(), {
       speech: { piperExecutable: join(home, "gone", "piper"), voices: {} },
     });
-    expect(instance.speechVoices.list().piper).toBe(false);
+    expect(instance.voice.speechVoices.list().piper).toBe(false);
   });
 
   test("the install puts Piper in Eva's own folder, and the list finds it with no restart", async () => {
@@ -136,10 +138,10 @@ describe("read aloud on Eva's computer (#1253)", () => {
           },
         },
       );
-      expect(instance.speechVoices.list().piper).toBe(false);
-      expect((await instance.installReadAloud()).ok).toBe(true);
+      expect(instance.voice.speechVoices.list().piper).toBe(false);
+      expect((await instance.voice.installReadAloud()).ok).toBe(true);
       expect(readFileSync(join(home, ".local", "lib", "piper", "piper"), "utf8")).toBe("pretend program");
-      expect(instance.speechVoices.list().piper).toBe(true);
+      expect(instance.voice.speechVoices.list().piper).toBe(true);
     } finally {
       await server.stop(true);
     }

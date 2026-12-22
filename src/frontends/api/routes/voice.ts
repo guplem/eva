@@ -31,25 +31,25 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
     // The audio stays in memory and in the transcriber's own temporary folder (lesson 123).
     const audio = new Uint8Array(await request.arrayBuffer());
     if (audio.byteLength > maxVoiceNoteBytes) return json({ error: "The voice note is too long." }, 413);
-    return json({ text: await eva.transcribeVoiceNote(audio, voiceNoteId(url)) });
+    return json({ text: await eva.voice.transcribeNote(audio, voiceNoteId(url)) });
   }
   // The page reads how far its note is each second, while the request above waits for the text (#1303).
   if (method === "GET" && url.pathname === "/api/transcribe/progress") {
     const noteId = voiceNoteId(url);
-    return json({ wait: noteId === null ? null : eva.voiceNoteWait(noteId) });
+    return json({ wait: noteId === null ? null : eva.voice.noteWait(noteId) });
   }
-  if (method === "POST" && url.pathname === "/api/voice-notes/install") return json(await eva.installVoiceNotes());
-  if (method === "GET" && url.pathname === "/api/voice-models") return json(eva.voiceModels.list());
+  if (method === "POST" && url.pathname === "/api/voice-notes/install") return json(await eva.voice.installNotes());
+  if (method === "GET" && url.pathname === "/api/voice-models") return json(eva.voice.models.list());
   // A choice only starts a download, and the page reads its share from the list.
   // A model id has only letters, digits and dashes, so it needs no decode.
   const voiceModel = /^\/api\/voice-models\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
-  if (voiceModel !== undefined && method === "POST") return json(eva.voiceModels.choose(voiceModel));
-  if (voiceModel !== undefined && method === "DELETE") return json(eva.voiceModels.remove(voiceModel));
+  if (voiceModel !== undefined && method === "POST") return json(eva.voice.models.choose(voiceModel));
+  if (voiceModel !== undefined && method === "DELETE") return json(eva.voice.models.remove(voiceModel));
   if (method === "POST" && url.pathname === "/api/speech") {
     const part = speechSchema.parse(await request.json());
     if (part.text.length > maxSpokenCharacters) return json({ error: "The part is too long to read." }, 413);
     // The audio stays in memory: no lasting file holds it (lesson 123).
-    const audio = await eva.speakText(
+    const audio = await eva.voice.speakText(
       part.text,
       {
         ...(part.language === undefined ? {} : { language: part.language }),
@@ -60,12 +60,12 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
     );
     return new Response(audio, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
   }
-  if (method === "POST" && url.pathname === "/api/speech/install") return json(await eva.installReadAloud());
-  if (method === "GET" && url.pathname === "/api/speech-voices") return json(eva.speechVoices.list());
+  if (method === "POST" && url.pathname === "/api/speech/install") return json(await eva.voice.installReadAloud());
+  if (method === "GET" && url.pathname === "/api/speech-voices") return json(eva.voice.speechVoices.list());
   // A voice id has only letters, digits, dashes and underscores, so it needs no decode, and is never a path.
   const speechVoice = /^\/api\/speech-voices\/([A-Za-z0-9_-]+)$/.exec(url.pathname)?.[1];
-  if (speechVoice !== undefined && method === "POST") return json(eva.speechVoices.choose(speechVoice));
-  if (speechVoice !== undefined && method === "DELETE") return json(eva.speechVoices.remove(speechVoice));
+  if (speechVoice !== undefined && method === "POST") return json(eva.voice.speechVoices.choose(speechVoice));
+  if (speechVoice !== undefined && method === "DELETE") return json(eva.voice.speechVoices.remove(speechVoice));
   return null;
 }
 

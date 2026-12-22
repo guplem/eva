@@ -188,7 +188,7 @@ describe("migrations (#119)", () => {
         },
       },
     );
-    expect(await instance.checkForUpdate()).toMatchObject({ target: "0.3.0", heldBack: "1.0.0" });
+    expect(await instance.updates.check()).toMatchObject({ target: "0.3.0", heldBack: "1.0.0" });
   });
 
   test("a computer where the shell of a Project chat has no wall says so at start, with why (#711)", async () => {

@@ -14,25 +14,25 @@ const updateSchema = z.object({
 const updateCheckSchema = z.object({ ifStale: z.boolean().optional() });
 
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
-  if (method === "GET" && url.pathname === "/api/versions") return json(await eva.versions());
-  if (method === "GET" && url.pathname === "/api/versions/latest") return json(await eva.latestToolVersions());
+  if (method === "GET" && url.pathname === "/api/versions") return json(await eva.tools.versions());
+  if (method === "GET" && url.pathname === "/api/versions/latest") return json(await eva.tools.latest());
   if (url.pathname === "/api/update/engine") {
-    if (method === "GET") return json(eva.engineUpdateStatus());
+    if (method === "GET") return json(eva.engineUpdates.status());
     if (method === "POST") {
-      const status = eva.updateEngine();
+      const status = eva.engineUpdates.updateNow();
       return status === null ? json({ error: "No claude program was found." }, 409) : json(status);
     }
   }
-  if (method === "GET" && url.pathname === "/api/update/changelog") return json(await eva.changelog());
+  if (method === "GET" && url.pathname === "/api/update/changelog") return json(await eva.updates.changelog());
   if (url.pathname === "/api/update" || url.pathname === "/api/update/check") {
-    if (method === "GET" && url.pathname === "/api/update") return json(eva.updateStatus());
+    if (method === "GET" && url.pathname === "/api/update") return json(eva.updates.status());
     if (method === "POST") {
       const status =
         url.pathname === "/api/update"
-          ? await eva.updateNow(updateSchema.parse(await optionalJson(request)).version)
+          ? await eva.updates.updateNow(updateSchema.parse(await optionalJson(request)).version)
           : updateCheckSchema.parse(await optionalJson(request)).ifStale === true
-            ? await eva.checkForUpdateIfStale()
-            : await eva.checkForUpdate();
+            ? await eva.updates.checkIfStale()
+            : await eva.updates.check();
       return status === null ? json({ error: "This Eva has no update channel." }, 409) : json(status);
     }
   }

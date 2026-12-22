@@ -273,8 +273,15 @@ export class SessionStore {
   }
 
   save(session: SessionRecord): void {
+    const isNew = !this.sessions.has(session.id);
     this.sessions.set(session.id, session);
-    this.write();
+    try {
+      this.write();
+    } catch (error) {
+      // The caller gets no new chat, so none may stay and keep its clone. An old chat keeps its newest turns.
+      if (isNew) this.sessions.delete(session.id);
+      throw error;
+    }
   }
 
   delete(id: string): void {

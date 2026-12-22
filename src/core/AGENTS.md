@@ -9,6 +9,17 @@
 - `config` and `secrets` in the options of `Eva` are the values of the start. `LiveSettings` holds the values of now.
 - Read a live value at each call, not once in a constructor. Use a start value only for a setting that waits for a restart.
 
+## Use cases
+
+- A use case is one operation that a person, an agent or a timer starts. It uses two or more folders of `src/core/`, and the order of its steps matters. Example: `GiveWorkToProject`. A turn of a chat is not one: use cases send turns.
+- Write a use case only for such an operation. Keep each other operation as a method of its class.
+- Put it in `src/core/<module>/use-cases/<verb>-<object>.ts`. Give it one public method, `run`, that reads as the list of its steps.
+- Keep no state between two runs. Shared state, such as the reserved clones, stays in a part that the use case gets.
+- Never call a use case from a use case, also not through a callback or a service. Return what the second one needs, and let the caller run it.
+- Move a step that two use cases need to a part of the module.
+- The check sees only imports. Look for the other calls in the review.
+- Convert an old operation only when you change it for another reason.
+
 ## Files and git
 
 - Resolve a path that comes from a model, a page or a link first. Then check that it is inside its folder (lesson 72).

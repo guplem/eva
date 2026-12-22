@@ -77,6 +77,17 @@ describe("SessionStore", () => {
     expect(corruptCopies()).toEqual([]);
   });
 
+  test("a new session that it cannot write does not stay in the list, and an old one keeps its change", () => {
+    const store = openStore();
+    store.save(session("one"));
+    // A folder in the place of the file refuses each write on every system.
+    rmSync(path);
+    mkdirSync(path);
+    expect(() => store.save(session("two"))).toThrow();
+    expect(() => store.save({ ...session("one"), title: "New title" })).toThrow();
+    expect(store.list().map((record) => record.title)).toEqual(["New title"]);
+  });
+
   test("forgets a deleted session, also after a reload", () => {
     const store = openStore();
     store.save(session("one"));

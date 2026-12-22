@@ -148,6 +148,13 @@ module.exports = {
       to: { path: corePaths(services) },
     },
     {
+      name: "use-cases-stay-apart",
+      comment: "A use case never calls another one. Move the step that both need to a part of the module.",
+      severity: "error",
+      from: { path: "^src/core/[^/]+/use-cases/" },
+      to: { path: "^src/core/[^/]+/use-cases/" },
+    },
+    {
       name: "api-route-modules-stay-apart",
       comment: "The routes of one module never import those of another. Shared code goes beside local-api.ts.",
       severity: "error",

@@ -238,6 +238,8 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 
 The code has four layers: `src/shared/`, `src/core/`, `src/engines/` and `src/frontends/`. Inside a layer, each feature has its own folder or files, with the same name in each layer. For example, the widgets are in `src/core/widgets/`, `src/frontends/api/routes/widgets.ts`, `src/frontends/web/client/widgets/` and `src/frontends/web/styles/widgets.css`. A file of the Telegram bot is `src/frontends/telegram/telegram-<subject>.ts`. The tests are at the same paths in `test/unit/`.
 
+An operation that uses more than one folder of the core, in steps whose order matters, can be a use case. It has a file of its own, such as `src/core/projects/use-cases/give-work-to-project.ts`, and it never calls another use case.
+
 | To understand                                                 | Read                                                                                                                                  |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | How the parts join                                            | `src/main.ts`, `src/core/eva.ts`, `eva-options.ts`                                                                                    |

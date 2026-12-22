@@ -26,7 +26,7 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
       const place = eva.location.currentPlace();
       // The old names stay for one release, for a web app or a script from before #689.
       const withOldNames = place === null ? null : { ...place, lat: place.latitude, lon: place.longitude };
-      return json({ place: withOldNames, isHub: eva.role() === "hub", nearHome: eva.location.nearHome() });
+      return json({ place: withOldNames, isHub: eva.hub.role() === "hub", nearHome: eva.location.nearHome() });
     }
     if (method === "POST") {
       const { takenAt, latitude, longitude, accuracy } = locationSchema.parse(await request.json());

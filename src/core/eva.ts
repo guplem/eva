@@ -2,43 +2,33 @@
  * One Eva instance: the core that every front end talks to. It joins the vault sync, the
  * projects, the sessions, the settings and the two modes, and runs the background work.
  */
-import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { EngineName, EnginePort } from "../shared/engine-port.ts";
 import { worksInClones } from "../shared/project-types.ts";
-import type { EnvironmentMap } from "../shared/environment.ts";
-import { EvaError } from "../shared/errors.ts";
-import { readRecentLogEntries, type LogEntry, type Logger, type RecentLogQuery } from "../shared/logger.ts";
-import type { ProcessRunner } from "../shared/process-runner.ts";
-import { systemTerminalProcessStarter, type TerminalProcessStarter } from "../shared/terminal-process.ts";
-import type { PiLogins } from "../shared/pi-login.ts";
-import type { TurnUsage } from "../shared/events.ts";
+import { readRecentLogEntries, type LogEntry, type RecentLogQuery } from "../shared/logger.ts";
+import { systemTerminalProcessStarter } from "../shared/terminal-process.ts";
 import { Redactor } from "../shared/redaction.ts";
 import { evaVersion } from "../shared/version.ts";
-import { AlertCenter, type ProblemDetail } from "./alerts/alert-center.ts";
+import type { EvaOptions } from "./eva-options.ts";
+import type { EvaStatus, LastTurnStatus } from "./eva-status.ts";
+import { HubRole } from "./instance/hub-role.ts";
+import { VaultMigrations } from "./migrations/vault-migrations.ts";
+import { EssentialPlaces } from "./vault/essential-places.ts";
+import { SecretNotices } from "./vault/secret-notices.ts";
+import { StructureUpgrades } from "./vault/structure-upgrades.ts";
+import { TemplateParts } from "./vault/template-parts.ts";
+import { AlertCenter } from "./alerts/alert-center.ts";
 import { ChatNotifications, holdingChat } from "./alerts/chat-notifications.ts";
 import { readHiddenProblems, writeHiddenProblems } from "./alerts/hidden-problems.ts";
 import { readNotificationHistory, writeNotificationHistory } from "./alerts/notification-history.ts";
 import { EngineAlerts } from "./alerts/engine-alerts.ts";
 import { MachineRelay } from "./alerts/machine-relay.ts";
-import { vaultPlacesKey, vaultStructureKey } from "./alerts/problem-keys.ts";
 import { Problems } from "./alerts/problems.ts";
 import { PushAlerts } from "./alerts/push-alerts.ts";
-import type { PushSender } from "./alerts/web-push.ts";
-import {
-  machineAheadMessage,
-  migrationFailedMessage,
-  vaultAheadProblem,
-  newSecretDefaultsNews,
-  vaultSecretsProblems,
-  vaultPlacesProblem,
-} from "./alerts/problem-rules.ts";
-import { runMigrations, type MigrationRun, type MigrationStore } from "./migrations/migration-runner.ts";
-import { migrations, vaultAhead, type StartMigrations } from "./migrations/migrations.ts";
 import { DeviceLogins } from "./remote-access/device-logins.ts";
-import type { EvaConfig, EvaSecrets, HomePaths } from "./settings/home.ts";
-import { EvaSettings, type StatusFormat } from "./settings/eva-settings.ts";
+import type { StartMigrations } from "./migrations/migrations.ts";
+import type { EvaConfig } from "./settings/home.ts";
+import { EvaSettings } from "./settings/eva-settings.ts";
 import { LiveSettings } from "./settings/live-settings.ts";
 import {
   engineEnvironment,
@@ -47,13 +37,11 @@ import {
   toolCacheRoot,
   type InstanceFacts,
 } from "./instance/child-environments.ts";
-import { commitIdentity, loadGitHubAccount } from "./instance/commit-identity.ts";
+import { commitIdentity } from "./instance/commit-identity.ts";
 import { ConnectionChecks } from "./setup/connection-checks.ts";
-import { missingSteps, type ChatBlocker } from "./setup/progress.ts";
+import { missingSteps } from "./setup/progress.ts";
 import { Setup } from "./setup/setup.ts";
-import { listComputers, type ComputerSummary } from "./instance/computers.ts";
-import { claimHub, claimHubIfUnclaimed, machineRole, readHubClaim, type MachineRole } from "./instance/hub.ts";
-import type { RemoteAccess, RemoteAccessControl } from "./remote-access/remote-access.ts";
+import { readHubClaim } from "./instance/hub.ts";
 import { AssistantPreparer } from "./modes/assistant-mode.ts";
 import { EvaCore } from "./modes/eva-core.ts";
 import { SpecialistPreparer } from "./modes/specialist-mode.ts";
@@ -72,8 +60,7 @@ import { EvaWork } from "./things/eva-work.ts";
 import { ThingCalendarKeeper } from "./things/thing-calendar-keeper.ts";
 import { Things } from "./things/things.ts";
 import { GoogleTasks } from "./google/google-tasks.ts";
-import { ghApiRequest, type GithubRequest } from "./projects/repository-facts.ts";
-import type { GithubWrite } from "./projects/repository-fixes.ts";
+import { ghApiRequest } from "./projects/repository-facts.ts";
 import { ChatNamer } from "./sessions/chat-namer.ts";
 import { ChatSummarizer } from "./sessions/chat-summary.ts";
 import { Chats } from "./sessions/chats.ts";
@@ -87,48 +74,27 @@ import { ComposerMenu } from "./composer-menu/composer-menu.ts";
 import { SessionStore } from "./sessions/session-store.ts";
 import { StepDetailsStore } from "./sessions/step-details-store.ts";
 import { UnsentTextStore } from "./sessions/unsent-texts.ts";
-import { VaultSync, type VaultSyncState } from "./vault/vault-sync.ts";
+import { VaultSync } from "./vault/vault-sync.ts";
 import { VaultUpkeep } from "./vault/vault-upkeep.ts";
-import { VaultUpgrade, type UpgradeAction } from "./vault/vault-upgrade.ts";
-import {
-  newestStructureVersion,
-  pendingSummary,
-  readStructureNotices,
-  readVaultStructure,
-  structureWarning,
-  structurePromptLine,
-  upgradeIsOpen,
-  writeStructureNotices,
-} from "./vault/vault-structure.ts";
+import { VaultUpgrade } from "./vault/vault-upgrade.ts";
 import { VaultEncryption } from "./vault/vault-encryption.ts";
-import { PlainHistoryWatch } from "./vault/plain-history.ts";
 import { VaultKeys } from "./vault/vault-keys.ts";
 import { VaultSecrets } from "./vault/vault-secrets.ts";
-import { filesFreedBy } from "./vault/encrypted-files.ts";
-import { SecretMatcher } from "./vault/secret-files.ts";
-import { alignmentProblem, TemplateAlignment, templateHistory, type TemplatePart } from "./vault/template-alignment.ts";
+import { TemplateAlignment, templateHistory } from "./vault/template-alignment.ts";
 import { templateParts } from "./vault/vault-template.ts";
-import { defaultLifePlaces, type LifePlaces } from "../shared/life-places.ts";
+import { defaultLifePlaces } from "../shared/life-places.ts";
 import { readLifePlaces } from "./settings/life-places.ts";
-import { createVaultPlaces, missingVaultPlaces, unnamedOwner } from "./vault/vault-places.ts";
-import { vaultPlacesPromptLine, type MissingVaultPlace, type VaultPlacesResult } from "../shared/vault-places.ts";
 import { formatSettingsOf } from "./modes/format-block.ts";
 import { Location } from "./location/location.ts";
-import type { DeviceLogin } from "./vault/github-browser-login.ts";
 import { GitHubConnection } from "./vault/github-connection.ts";
-import type { ToolPlaces } from "./tool-versions.ts";
-import type { LatestVersionSources } from "./tool-latest.ts";
 import { InstallLock } from "./engine-install/install-lock.ts";
 import { Tools } from "./engine-install/tools.ts";
-import type { VoiceInstallInputs, VoiceProgramPlaces } from "./engine-install/voice-install.ts";
 import { Voice } from "./voice/voice.ts";
-import type { UpdateChannel, UpdateStatus } from "./updates/updater.ts";
 import { Updates } from "./updates/updates.ts";
 import { EngineUpdates } from "./updates/engine-updates.ts";
 import { Housekeeping } from "./instance/housekeeping.ts";
 import { PhoneAccess } from "./remote-access/phone-access.ts";
-import { baseWidgets, type BaseWidget } from "./widgets/base-widgets.ts";
-import type { WidgetAddress } from "./widgets/widget-address.ts";
+import { baseWidgets } from "./widgets/base-widgets.ts";
 import { WidgetApprovals } from "./widgets/widget-approvals.ts";
 import { WidgetCopies } from "./widgets/widget-copies.ts";
 import { DataFormatRecord, dataFormatEditedMessage } from "./widgets/data-format-writer.ts";
@@ -137,8 +103,6 @@ import { ChatPages } from "./pages/chat-pages.ts";
 import { WidgetUpdates } from "./widgets/widget-updates.ts";
 import { PreviewGrants } from "./widgets/widget-previews.ts";
 import { ShellWalls } from "./shell-sandbox/shell-walls.ts";
-import type { ShellWallGap } from "./shell-wall.ts";
-import type { VaultSearchIndex } from "./files/windows-search.ts";
 import { backgroundRunner, type InBackground } from "../shared/background.ts";
 import { Files } from "./files/files.ts";
 import { SearchIndex } from "./files/search-index.ts";
@@ -146,149 +110,7 @@ import { PageKeeper } from "./pages/page-keeper.ts";
 import { Life } from "./life/life.ts";
 import { PersonalFacts } from "./vault/personal-facts.ts";
 import { Projects } from "./projects/projects.ts";
-import { holdsFiles } from "./vault/vault-presence.ts";
 import { effectiveTimeZone } from "./settings/time-zone.ts";
-
-/** The Vault structure card (#773). */
-export interface VaultStructureView {
-  /** The version that the vault follows: 2 when it has no record. */
-  readonly current: number;
-  /** The newest version that this Eva knows. */
-  readonly available: number;
-  /** What the newer versions change, in one or two sentences each. Empty when the vault is up to date. */
-  readonly summary: string;
-  /** False on a satellite: only the hub upgrades the vault. */
-  readonly canUpgrade: boolean;
-}
-
-export interface EvaOptions {
-  readonly paths: HomePaths;
-  readonly config: EvaConfig;
-  readonly secrets: EvaSecrets;
-  readonly engines: readonly EnginePort[];
-  /** Why the shell of a Project chat has no wall on this computer, or null when it has one (#711). */
-  readonly shellWallGap?: () => Promise<ShellWallGap | null>;
-  /** True when Eva's AppArmor profile for bubblewrap is left over next to the system's own (#903). */
-  readonly bwrapProfileLeft?: () => boolean;
-  /**
-   * Whether a sandbox can start inside the sandbox on this computer, as Claude Code's Unix socket
-   * filter needs (#760). Without it, the filter stays off.
-   */
-  readonly nestedSandbox?: () => Promise<boolean>;
-  /**
-   * Syncs the vault's rules in the Windows Search index, so the Start menu finds its files (#942).
-   * Only Windows sets it.
-   */
-  readonly searchIndex?: VaultSearchIndex;
-  readonly runner: ProcessRunner;
-  /** The environment Eva started with. Child processes only get its allowlisted part. */
-  readonly processEnvironment: EnvironmentMap;
-  readonly now: () => Date;
-  readonly basePrompt: string;
-  readonly gatherMs?: number;
-  /** The claude program, for the engine update. Null: no engine update. */
-  readonly claudeExecutable?: string | null;
-  /** Finds an engine's program on the disk now, so an install after the start ends its alert. Default: none. */
-  readonly locateEngine?: (engine: EngineName) => string | null;
-  /** Sends a web push. Tests pass their own; the default posts to the push service. */
-  readonly pushSender?: PushSender;
-  /** Where background failures and sync problems go (lessons 16, 50). */
-  readonly logger?: Logger;
-  /** Deletes the log files past their retention; the background tick calls it once a day. */
-  readonly removeOldLogs?: () => void;
-  /**
-   * The command that starts this Eva, such as `[bun, main.ts]` or `[eva.exe]`. Eva writes it as an
-   * `eva` script that an agent can run, for `eva work`. Null: no script.
-   */
-  readonly evaCommand?: readonly string[] | null;
-  /** Where Eva's own updates come from. Null: no updates. */
-  readonly updateChannel?: UpdateChannel | null;
-  /** Stops Eva so that she starts again: after an update, and for a restart on request. */
-  readonly restartForUpdate?: () => void;
-  /** Phone access through Tailscale, such as the RemoteAccessWatcher. Null: `tailscaleServe` is off. */
-  readonly remoteAccess?: RemoteAccessControl | null;
-  /** One GET of the GitHub API, for the setup report. Default: `gh api`. */
-  readonly githubRequest?: GithubRequest;
-  /** One call of the GitHub API that changes a repository, for its direct fixes. Default: `gh api`. */
-  readonly githubWrite?: GithubWrite;
-  /** Google's address for the Google login and check; a test points it at a fake server. */
-  readonly googleBaseUrl?: string;
-  /** The GitHub API, which the vault step uses to list and create repositories; a test points it at a fake server. */
-  readonly githubApiBaseUrl?: string;
-  /** The GitHub browser login of the page. Default: the device flow with Eva's OAuth App. Null: none. */
-  readonly githubBrowserLogin?: DeviceLogin | null;
-  /** Starts a program in a pseudo-terminal, for the Claude login. Default: Bun's terminal. */
-  readonly startTerminal?: TerminalProcessStarter;
-  /** pi's login for the web page (#811). Null: no pi login from the page. */
-  readonly piLogin?: PiLogins | null;
-  /** Where the tools live, for their versions. Default: this machine, not the single executable. */
-  readonly toolPlaces?: Pick<ToolPlaces, "platform" | "userHome" | "standalone">;
-  /** The processor and the release downloads of the tool installs; a test points them at a fake. */
-  readonly toolInstall?: Partial<
-    Pick<
-      VoiceInstallInputs,
-      | "arch"
-      | "piReleasesBaseUrl"
-      | "ghReleaseUrl"
-      | "ffmpegReleaseUrl"
-      | "whisperReleaseUrl"
-      | "voiceModelSource"
-      | "voiceModelSha256"
-      | "piperReleaseUrl"
-      | "piperSha256"
-      | "speechVoiceSource"
-      | "speechVoiceSha256"
-    >
-  >;
-  /** Where Eva looks for ffmpeg and whisper-cli; a test gives a fake PATH. Default: this machine. */
-  readonly voiceProgramPlaces?: VoiceProgramPlaces;
-  /** Where Eva reads the latest version of each tool; a test points it at a fake server. */
-  readonly toolLatestSources?: LatestVersionSources;
-  /** The git address of a widget; a test points it at a local remote. Default: its GitHub address. */
-  readonly widgetRemote?: (address: WidgetAddress) => string;
-  /** The widgets that ship with Eva; a test that counts the list gives none. Default: `baseWidgets`. */
-  readonly baseWidgets?: readonly BaseWidget[];
-}
-
-/** The last finished turn's token counts, so a broken prompt cache shows (lesson 120). */
-export interface LastTurnStatus extends TurnUsage {
-  readonly at: string;
-  readonly costUsd: number | null;
-}
-
-export interface EvaStatus {
-  readonly version: string;
-  readonly vaultPath: string | null;
-  readonly role: MachineRole;
-  /** This machine's name, as `.eva/hub.json` names the hub. */
-  readonly machine: string;
-  /** The hub's machine name, or null before any machine claims it. */
-  readonly hub: string | null;
-  readonly vaultSync: VaultSyncState;
-  /** False when `sync.enabled` is off: the vault status then shows the last sync, not the notes that wait here. */
-  readonly vaultAutoSync: boolean;
-  readonly sessionCount: number;
-  readonly busySessionIds: readonly string[];
-  readonly lastTurn: LastTurnStatus | null;
-  readonly update: UpdateStatus | null;
-  readonly remoteAccess: RemoteAccess | null;
-  /** The web UI on this machine only, which needs the token. */
-  readonly localUrl: string;
-  /** One line for each open problem; empty when all is good. */
-  readonly problems: readonly string[];
-  /** The same problems with their keys. */
-  readonly problemDetails: readonly ProblemDetail[];
-  /** How many setup steps still need the person; the Settings page lists them. */
-  readonly setupMissing: number;
-  /** The missing step that stops every chat, or null when a chat can answer. */
-  readonly chatBlocker: ChatBlocker | null;
-  /** True when this machine can turn a voice note into text. */
-  readonly voiceNotes: boolean;
-  /** The clock and the first day of the week that the screens follow, and the units (#770). */
-  readonly format: StatusFormat;
-  /** Where the About me note and the Life kinds live (#1182): the web app links paths and opens widgets by them. */
-  readonly lifePlaces: LifePlaces;
-}
 
 /** A turn may run long (a big refactor), but never for ever. */
 const turnTimeoutMs = 2 * 60 * 60_000;
@@ -323,18 +145,12 @@ export class Eva {
   readonly unsentTexts: UnsentTextStore;
   /** The person's rules for Eva, in `.eva/assistant.md`. Null when no vault is configured. */
   readonly assistantRules: AssistantRules | null;
-  /** The vault's template parts, such as the text actions. Null when no vault is configured. */
-  readonly templateAlignment: TemplateAlignment | null;
   /** One question to a model with one answer, for any feature that needs a short text. */
   readonly modelCalls: ModelCalls;
   /** The web UI's device logins, which the Telegram bot confirms. */
   readonly deviceLogins: DeviceLogins;
   /** The encryption of the vault's secret files (#707): only a device's own request decrypts. */
   readonly encryption: VaultEncryption;
-  /** The notices about files that Eva encrypted while the vault remote still holds them plain (#1110). */
-  private readonly plainHistory: PlainHistoryWatch;
-  /** The vault's secret files on this machine, or null with no vault (#707). */
-  private readonly vaultSecrets: VaultSecrets | null;
   /** The widgets of the home page (#691). Null when no vault is configured. */
   readonly widgets: Widgets | null;
   /** The pages that answers show (#1129). Null when no vault is configured. */
@@ -366,8 +182,6 @@ export class Eva {
   private readonly instanceFacts: InstanceFacts;
   /** The vault sync and its upkeep. */
   readonly vault: VaultUpkeep;
-  /** The steps of a vault upgrade (#773). Null when no vault is configured. */
-  private readonly vaultUpgrade: VaultUpgrade | null;
   /** The settings as changed since the start, for Eva's own reads and saves. */
   private readonly live: LiveSettings;
   /** The work on projects: chats, clones and repository setup. */
@@ -394,8 +208,16 @@ export class Eva {
   /** The runs of Eva's own Things (#1415). */
   readonly evaWork: EvaWork;
   private readonly machine: string;
-  private lastRole: MachineRole;
-  private readonly roleListeners = new Set<(role: MachineRole) => void>();
+  /** Whether this machine is the hub of the vault. */
+  readonly hub: HubRole;
+  private readonly migrations: VaultMigrations;
+  private readonly secretNotices: SecretNotices;
+  /** The template parts of the vault, and the person's choices for them. */
+  readonly templateParts: TemplateParts;
+  /** The places that Eva needs in the vault (#1183). */
+  readonly vaultPlaces: EssentialPlaces;
+  /** The structure version of the vault, and its upgrades (#773). */
+  readonly vaultUpgrades: StructureUpgrades;
   private lastTurn: LastTurnStatus | null = null;
   /** A slow git step can outlast a timer period; this flag keeps the tick from running twice at once. */
   private backgroundTicking: boolean;
@@ -453,12 +275,37 @@ export class Eva {
       },
     });
     this.redactor = redactor;
+    this.hub = new HubRole({
+      vaultPath,
+      machine: this.machine,
+      now: options.now,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      syncNow: () => this.vault.syncNow(),
+      beforeListeners: (role) => {
+        // The start ran only the machine migrations on a satellite, and the new hub runs those of the vault.
+        if (role === "hub") {
+          if (this.migrations.run()?.kind === "done") this.templateParts.align();
+        } else {
+          this.templateParts.clearProblem();
+        }
+        // A satellite shows no warning: only the hub upgrades the vault.
+        this.vaultUpgrades.report();
+      },
+    });
+    this.migrations = new VaultMigrations({
+      paths: options.paths,
+      vaultPath,
+      machine: this.machine,
+      now: options.now,
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
     this.unsentTexts = new UnsentTextStore(options.paths.unsentTexts, redactor);
     this.location = new Location({
       vaultPath,
       paths: options.paths,
       now: options.now,
-      isHub: () => this.role() === "hub",
+      isHub: () => this.hub.role() === "hub",
       exclusive: (work) => this.vault.exclusive(work),
       vaultTurnRunning: (except) => this.chats.vaultTurnRunning(except),
       alerts: this.alerts,
@@ -470,13 +317,13 @@ export class Eva {
       now: options.now,
       ...(options.pushSender === undefined ? {} : { send: options.pushSender }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
-      isHub: () => this.role() === "hub",
+      isHub: () => this.hub.role() === "hub",
       deviceIdOf: (token) => this.deviceLogins.list(token).find((each) => each.current)?.id ?? null,
     });
     this.problems = new Problems({
       alerts: this.alerts,
-      readStructureWarning: () => this.readVaultStructureWarning(),
-      readPlainHistory: (key) => this.plainHistory.read(key),
+      readStructureWarning: () => this.vaultUpgrades.markRead(),
+      readPlainHistory: (key) => this.secretNotices.read(key),
     });
     this.engineAlerts = new EngineAlerts({
       alerts: this.alerts,
@@ -491,18 +338,17 @@ export class Eva {
       alerts: this.alerts,
       vaultPath,
       machine: this.machine,
-      isHub: () => this.role() === "hub",
+      isHub: () => this.hub.role() === "hub",
       now: options.now,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     // Only the hub pushes, as only the hub runs Telegram: it relays the problems of the other
     // machines, so a device that also subscribed on a satellite would get each one twice.
-    this.alerts.onAlert((alert) => (this.role() === "hub" ? this.push.send(alert, "alerts") : undefined));
+    this.alerts.onAlert((alert) => (this.hub.role() === "hub" ? this.push.send(alert, "alerts") : undefined));
     const vaultSecrets =
       vaultPath === null
         ? null
         : new VaultSecrets({ vaultPath, machineStatePath: join(options.paths.stateFolder, "vault-secrets.json") });
-    this.vaultSecrets = vaultSecrets;
     const gitSync =
       vaultPath === null
         ? null
@@ -516,19 +362,19 @@ export class Eva {
             ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
     const evaCore = new EvaCore(options.paths.enginesFolder, options.logger ?? null);
-    this.vaultUpgrade =
+    const vaultUpgrade =
       vaultPath === null || gitSync === null
         ? null
         : new VaultUpgrade({
             vaultPath,
             sync: gitSync,
-            isHub: () => this.role() === "hub",
+            isHub: () => this.hub.role() === "hub",
             syncEnabled: () => options.config.sync.enabled,
             stateFolder: join(options.paths.stateFolder, "vault-upgrade"),
             skillFolder: () => evaCore.skillFolder("vault-upgrade"),
             // The open branch held these back. Only the hub runs the vault migrations: a drop also runs on a satellite.
             afterBranch: () => {
-              if (this.role() === "hub" && this.runVaultMigrations()?.kind === "done") this.alignTemplate();
+              if (this.hub.role() === "hub" && this.migrations.run()?.kind === "done") this.templateParts.align();
               this.inBackground("The location write", () => this.location.writeIfDue());
             },
           });
@@ -542,12 +388,12 @@ export class Eva {
         this.alerts.report("vault_sync", problem);
       },
       afterSync: () => {
-        this.noticeVaultAhead();
-        this.noticeVaultSecrets();
-        this.noticeTemplateParts();
-        this.noticeVaultPlaces();
+        this.migrations.noticeAhead();
+        this.secretNotices.notice();
+        this.templateParts.notice();
+        this.vaultPlaces.notice();
         // A pull can bring a widget list that another computer changed. `syncFormats` never throws.
-        if (this.role() === "hub") void this.widgets?.syncFormats();
+        if (this.hub.role() === "hub") void this.widgets?.syncFormats();
         // A full disk or a reserved file name must not stop the sync step.
         try {
           this.relay.exchange();
@@ -558,7 +404,7 @@ export class Eva {
         }
       },
       afterFetch: () => {
-        this.claimHubAfterFetch();
+        this.hub.claimAfterFetch();
       },
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
@@ -593,10 +439,14 @@ export class Eva {
         save: () => this.vault.save(),
       },
     });
-    this.plainHistory = new PlainHistoryWatch({
+    this.secretNotices = new SecretNotices({
+      vaultPath,
+      secrets: vaultSecrets,
+      encryption: this.encryption,
+      vault: this.vault,
       statePath: options.paths.plainHistoryState,
-      plainOnRemote: (paths) => this.vault.plainOnRemote(paths),
-      notice: (key, problem, send) => this.alerts.notice(key, problem, send),
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
     // Before the session manager, which reads the Google tools while it starts.
     this.google = new GoogleConnection({
@@ -639,7 +489,7 @@ export class Eva {
       facts: this.instanceFacts,
       githubTokenSaved: (before) => this.github.tokenSaved(before),
       lifePlacesSaved: () => {
-        this.noticeVaultPlaces();
+        this.vaultPlaces.notice();
       },
     });
     const agentEnvironment = engineEnvironment(
@@ -687,17 +537,44 @@ export class Eva {
             now: options.now,
             timeZone: options.config.timeZone ?? "UTC",
           });
-    this.templateAlignment =
-      vaultPath === null
-        ? null
-        : new TemplateAlignment({
-            vaultPath,
-            parts: templateParts,
-            history: templateHistory,
-            standards: standardPrompts,
-            evaVersion,
-            now: options.now,
-          });
+    this.templateParts = new TemplateParts({
+      alignment:
+        vaultPath === null
+          ? null
+          : new TemplateAlignment({
+              vaultPath,
+              parts: templateParts,
+              history: templateHistory,
+              standards: standardPrompts,
+              evaVersion,
+              now: options.now,
+            }),
+      vaultPath,
+      isHub: () => this.hub.role() === "hub",
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    });
+    this.vaultPlaces = new EssentialPlaces({
+      vaultPath,
+      paths: options.paths,
+      vault: this.vault,
+      vaultTurnRunning: () => this.chats.vaultTurnRunning(),
+      alerts: this.alerts,
+    });
+    this.vaultUpgrades = new StructureUpgrades({
+      upgrade: vaultUpgrade,
+      vaultPath,
+      stateFile: options.paths.vaultStructureState,
+      isHub: () => this.hub.role() === "hub",
+      alerts: this.alerts,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      reportSyncState: () => {
+        this.vault.reportState();
+      },
+      noticePlaces: () => {
+        this.vaultPlaces.notice();
+      },
+    });
     this.projects = new Projects({
       vaultPath,
       projectRoots: options.config.projectRoots,
@@ -728,8 +605,8 @@ export class Eva {
           beforeEndSnapshot: (sessionId) => this.location.writeIfDue(sessionId),
           basePrompt: options.basePrompt,
           evaCore,
-          vaultStructureLine: () => this.takeVaultStructureLine(),
-          vaultPlacesLine: () => this.vaultPlacesLine(),
+          vaultStructureLine: () => this.vaultUpgrades.takePromptLine(),
+          vaultPlacesLine: () => this.vaultPlaces.promptLine(),
           runner: options.runner,
           environment: agentEnvironment,
           now: options.now,
@@ -838,7 +715,7 @@ export class Eva {
       projects: () => this.projects.list(),
       encryption: this.encryption,
       plainOnRemote: (paths) => this.vault.plainOnRemote(paths),
-      checkPlainHistory: () => this.checkPlainHistory(),
+      checkPlainHistory: () => this.secretNotices.checkPlainHistory(),
     });
     this.savedPages = new PageKeeper({
       vaultPath,
@@ -873,7 +750,7 @@ export class Eva {
       port: new GoogleThingCalendar(googleFeed),
       timeZone,
       now: options.now,
-      isHub: () => this.role() === "hub",
+      isHub: () => this.hub.role() === "hub",
       exclusive: (work) => this.vault.exclusive(work),
       vaultTurnRunning: () => this.chats.vaultTurnRunning(),
       alerts: this.alerts,
@@ -903,7 +780,7 @@ export class Eva {
             now: options.now,
             formats: {
               record: new DataFormatRecord(options.paths.dataFormats),
-              isHub: () => this.role() === "hub",
+              isHub: () => this.hub.role() === "hub",
               notify: (edited) => {
                 this.alerts.notify("data_format_edited", "warn", dataFormatEditedMessage(edited));
               },
@@ -1015,7 +892,7 @@ export class Eva {
     this.updates = new Updates({
       channel: options.updateChannel ?? null,
       live: this.live,
-      requiredVersion: () => this.vaultNeeds(),
+      requiredVersion: () => this.migrations.neededVersion(),
       // A waiting engine update runs first: the restart would lose it, as it lives in memory.
       // A restart during a tool install leaves the tool half installed (#565).
       isIdle: () => !this.workRuns() && !installLock.taken && this.engineUpdates.phase !== "waiting_for_idle",
@@ -1101,16 +978,13 @@ export class Eva {
       things: this.things.ofEva,
       chats: scheduledChats,
       now: options.now,
-      isHub: () => this.role() === "hub",
+      isHub: () => this.hub.role() === "hub",
       exclusive: (work) => this.vault.exclusive(work),
       intervalMinutes: () => this.live.config.evaWork.intervalMinutes,
       calendarPass: () => this.thingCalendar.pass(),
       alerts: this.alerts,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
-
-    // A broken claim at start may hide another hub; a satellite never starts a second Telegram bot.
-    this.lastRole = machineRole(options.config.vaultPath, this.machine, "satellite");
   }
 
   /** Starts the idle sweep, the background tick and the rounds of Eva's work. */
@@ -1147,7 +1021,7 @@ export class Eva {
     try {
       // The interval applies at once; sync.enabled waits for a restart, as the sweep and the turn sync do.
       await this.vault.pullIfDue({ ...this.live.config.sync, enabled: this.options.config.sync.enabled });
-      this.noticeRoleChange();
+      this.hub.noticeChange();
       this.housekeeping.runIfDue();
       // Apart from the tick: it waits for the sync queue, which a slow push can hold for minutes.
       this.inBackground("The location write", () => this.location.writeIfDue());
@@ -1165,34 +1039,10 @@ export class Eva {
     }
   }
 
-  /** "hub" when this machine runs Telegram and Eva's work. */
-  role(): MachineRole {
-    return machineRole(this.options.config.vaultPath, this.machine, this.lastRole);
-  }
-
-  /** Calls the listener when this machine becomes the hub or stops being it. Returns an unsubscribe. */
-  onRoleChange(listener: (role: MachineRole) => void): () => void {
-    this.roleListeners.add(listener);
-    return () => {
-      this.roleListeners.delete(listener);
-    };
-  }
-
-  /** "Make this machine the hub": writes the claim, and pushes it so the old hub sees it at its next fetch. */
+  /** "Make this machine the hub", and the status after it. */
   async becomeHub(): Promise<EvaStatus> {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath !== null && readHubClaim(vaultPath)?.machine !== this.machine) {
-      claimHub(vaultPath, this.machine, this.options.now());
-      this.options.logger?.log("info", "This machine is now the hub.", { machine: this.machine });
-      await this.vault.syncNow();
-    }
-    this.noticeRoleChange();
+    await this.hub.become();
     return this.status();
-  }
-
-  /** The computers that run Eva with this vault, the hub first, for the Devices page. */
-  computers(): ComputerSummary[] {
-    return listComputers(this.options.config.vaultPath, this.machine, evaVersion, this.role());
   }
 
   /**
@@ -1211,238 +1061,18 @@ export class Eva {
    * failure reaches Telegram on the hub.
    */
   reportStartMigrations(result: StartMigrations): void {
-    this.reportMigrationRun("machine", result.machine);
-    if (result.vault !== null) this.reportMigrationRun("vault", result.vault);
-    if (result.vault?.kind === "done") this.alignTemplate();
-    this.noticeVaultAhead();
-    this.reportVaultStructure();
-    this.noticeVaultPlaces();
+    this.migrations.report("machine", result.machine);
+    if (result.vault !== null) this.migrations.report("vault", result.vault);
+    if (result.vault?.kind === "done") this.templateParts.align();
+    this.migrations.noticeAhead();
+    this.vaultUpgrades.report();
+    this.vaultPlaces.notice();
     // A restart lost the open notices about plain versions: the unread ones open again, unsent (#1110).
-    this.plainHistory.reopen();
+    this.secretNotices.reopen();
     this.shellWalls.check();
     this.searchIndex.request();
-    this.noticeVaultSecrets();
-    this.encryptVaultSecrets();
-  }
-
-  /**
-   * Encrypts each plain secret file that a commit already holds, such as one that a new default of
-   * this version matches, or one from before the password (#707). The next save commits them.
-   */
-  private encryptVaultSecrets(): void {
-    void this.vault.encryptSecrets().then(
-      () => this.noticeVaultSecrets(),
-      (error: unknown) =>
-        this.options.logger?.log("warn", "Eva could not encrypt the vault's secret files at start.", {
-          reason: error instanceof Error ? error.message : String(error),
-        }),
-    );
-  }
-
-  /**
-   * The state of each template part of the vault, with no change, and whether this machine takes
-   * the person's choice. Null when no vault is configured.
-   */
-  templateParts(): { readonly parts: TemplatePart[]; readonly canChoose: boolean } | null {
-    const parts = this.templateAlignment?.list();
-    return parts === undefined ? null : { parts, canChoose: this.role() === "hub" };
-  }
-
-  /** The person's choice for a part that differs: this Eva's version, or their own. */
-  chooseTemplateVersion(path: string, choice: "new" | "mine"): TemplatePart[] {
-    const alignment = this.templateAlignment;
-    if (alignment === null) throw new EvaError("vault_not_found", "No vault is configured.");
-    // Only the hub writes the template parts, so two machines never race on one file.
-    if (this.role() !== "hub") {
-      throw new EvaError(
-        "setting_forbidden",
-        "Only the hub computer changes the template parts. Open its page to choose.",
-      );
-    }
-    const parts = choice === "new" ? alignment.useNew(path) : alignment.keepMine(path);
-    this.alerts.report("template_alignment", alignmentProblem(parts));
-    return parts;
-  }
-
-  /**
-   * The essential places that the vault lacks (#1183). Empty with no vault, or before its clone: the
-   * folder is missing or empty. A folder without git is a vault too, and gets the same check.
-   * Null while a vault upgrade is open: the upgrade moves places, so the check waits for its end.
-   */
-  missingVaultPlaces(): MissingVaultPlace[] | null {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null || !holdsFiles(vaultPath)) return [];
-    if (upgradeIsOpen(vaultPath)) return null;
-    return missingVaultPlaces(vaultPath, readLifePlaces(vaultPath));
-  }
-
-  /** Warns while a place is missing, on every machine of the vault. The relay leaves it out. */
-  private noticeVaultPlaces(): void {
-    const missing = this.missingVaultPlaces();
-    if (missing !== null) this.alerts.report(vaultPlacesKey, vaultPlacesProblem(missing));
-  }
-
-  /**
-   * "Create them": writes each missing place, then saves through the vault sync. Any machine of the
-   * vault can do it, so a phone fixes the vault with the hub offline. A running turn saves the files
-   * at its end, as it saves the files that its agent writes: an Assistant chat runs this too.
-   */
-  async createVaultPlaces(): Promise<VaultPlacesResult> {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null || !holdsFiles(vaultPath))
-      throw new EvaError("vault_not_found", "No vault is configured, or its folder is empty.");
-    const refuseOnUpgrade = (): void => {
-      // The upgrade branch must hold only the upgrade and the notes written meanwhile (#773).
-      if (upgradeIsOpen(vaultPath))
-        throw new EvaError(
-          "vault_upgrade_refused",
-          "A vault upgrade is open. Finish or drop it first: it may create these places itself.",
-        );
-    };
-    refuseOnUpgrade();
-    // The pull first: another computer may have created a place already.
-    if (!this.chats.vaultTurnRunning()) await this.vault.pull();
-    const result = await this.vault.exclusive(() => {
-      refuseOnUpgrade();
-      // The name of the GitHub account, when Eva knows it, as the issue asks. The about-me skill fills the rest.
-      const name = loadGitHubAccount(this.options.paths)?.name ?? unnamedOwner;
-      return createVaultPlaces(vaultPath, readLifePlaces(vaultPath), name);
-    });
-    if (result.created.length > 0 && !this.chats.vaultTurnRunning()) await this.vault.save();
-    this.noticeVaultPlaces();
-    return { ...result, missing: this.missingVaultPlaces() ?? [] };
-  }
-
-  /** The line for a new Assistant chat while a place is missing, or null (#1183). */
-  private vaultPlacesLine(): string | null {
-    return vaultPlacesPromptLine(this.missingVaultPlaces() ?? []);
-  }
-
-  /**
-   * The vault's structure version, the newest one that this Eva knows, and what the newer ones
-   * change (#773). Null when no vault is configured.
-   */
-  vaultStructure(): VaultStructureView | null {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null || !existsSync(vaultPath)) return null;
-    const current = readVaultStructure(vaultPath);
-    return {
-      current,
-      available: newestStructureVersion,
-      summary: pendingSummary(current),
-      canUpgrade: this.role() === "hub",
-    };
-  }
-
-  /** Runs one step of a vault upgrade for the `vault-upgrade` skill, and returns its report (#773). */
-  async upgradeVault(action: UpgradeAction): Promise<string> {
-    if (this.vaultUpgrade === null) throw new EvaError("vault_not_found", "No vault is configured.");
-    try {
-      return await this.vaultUpgrade.run(action);
-    } finally {
-      // The status and the sync alert follow the branch at once: paused, or syncing again.
-      this.vault.reportState();
-      // A finish clears the warning, and an undo brings it back (#801).
-      this.reportVaultStructure();
-      this.noticeVaultPlaces();
-    }
-  }
-
-  /**
-   * Warns the hub while a newer vault structure exists, until the person reads the warning of that
-   * version or the vault reaches it (#801). The phone hears it once for each version: the hub's
-   * state file keeps the version, so a restart opens the warning again unsent (#773).
-   */
-  private reportVaultStructure(): void {
-    const view = this.vaultStructure();
-    const path = this.options.paths.vaultStructureState;
-    const notices = readStructureNotices(path);
-    if (view === null || this.role() !== "hub" || view.available <= view.current || notices.read >= view.available) {
-      this.alerts.dismiss(vaultStructureKey);
-      return;
-    }
-    let send = notices.announced < view.available;
-    if (send) {
-      try {
-        writeStructureNotices(path, { ...notices, announced: view.available });
-      } catch (error) {
-        // A phone alert at each start is worse than none: the center still shows the warning, unsent.
-        this.options.logger?.log("warn", "Eva could not record the vault structure notice.", { reason: String(error) });
-        send = false;
-      }
-    }
-    const problem = {
-      level: "warn" as const,
-      message: structureWarning(view.available, view.current),
-      resolvedMessage: "",
-    };
-    this.alerts.notice(vaultStructureKey, problem, send);
-  }
-
-  /** The person read the warning: it goes, and stays gone for this version, as the issue asks (#801). */
-  private readVaultStructureWarning(): boolean {
-    const view = this.vaultStructure();
-    if (view === null || !this.alerts.problemDetails().some((problem) => problem.key === vaultStructureKey))
-      return false;
-    const path = this.options.paths.vaultStructureState;
-    try {
-      writeStructureNotices(path, { ...readStructureNotices(path), read: view.available });
-    } catch (error) {
-      this.options.logger?.log("warn", "Eva could not record that the vault structure warning is read.", {
-        reason: String(error),
-      });
-    }
-    // The hide marks the warning's entries as read; the dismiss closes it.
-    this.alerts.hide(vaultStructureKey);
-    this.alerts.dismiss(vaultStructureKey);
-    return true;
-  }
-
-  /**
-   * The line for the first new Assistant chat on the hub after the alert, once. Null for every other chat:
-   * the Settings card keeps offering the upgrade (#773).
-   */
-  private takeVaultStructureLine(): string | null {
-    const view = this.vaultStructure();
-    if (view === null || this.role() !== "hub" || view.available <= view.current) return null;
-    const path = this.options.paths.vaultStructureState;
-    const notices = readStructureNotices(path);
-    if (notices.announced < view.available || notices.prompted >= notices.announced) return null;
-    try {
-      writeStructureNotices(path, { ...notices, prompted: notices.announced });
-    } catch {
-      return null;
-    }
-    return structurePromptLine(view.available, view.current);
-  }
-
-  /**
-   * Brings the vault's template parts up to date on the hub, after the vault migrations. Only the
-   * hub writes them, so two machines never race on one file. A part that the person changed raises an alert.
-   */
-  private alignTemplate(): void {
-    const alignment = this.templateAlignment;
-    const vaultPath = this.options.config.vaultPath;
-    if (alignment === null || vaultPath === null || !existsSync(vaultPath) || this.role() !== "hub") return;
-    // The upgrade branch must hold only the upgrade's work and the notes written meanwhile (#773).
-    if (upgradeIsOpen(vaultPath)) return;
-    try {
-      this.alerts.report("template_alignment", alignmentProblem(alignment.align()));
-    } catch (caught) {
-      // A vault from a newer Eva refuses the write, and its own alert already says so.
-      this.options.logger?.log("warn", "The template alignment did not run.", { error: String(caught) });
-    }
-  }
-
-  /**
-   * Checks the template parts again after a sync: a pull can bring a choice or a fix that the
-   * person made by hand. Only the hub raises the alert, so it never shows twice.
-   */
-  private noticeTemplateParts(): void {
-    const alignment = this.templateAlignment;
-    const vaultPath = this.options.config.vaultPath;
-    if (alignment === null || vaultPath === null || !existsSync(vaultPath)) return;
-    this.alerts.report("template_alignment", this.role() === "hub" ? alignmentProblem(alignment.list()) : null);
+    this.secretNotices.notice();
+    this.secretNotices.encryptAtStart();
   }
 
   /** The last warnings and errors of Eva's own log, at most 100. */
@@ -1496,7 +1126,7 @@ export class Eva {
     return {
       version: evaVersion,
       vaultPath: this.options.config.vaultPath,
-      role: this.role(),
+      role: this.hub.role(),
       machine: this.machine,
       hub:
         this.options.config.vaultPath === null
@@ -1519,116 +1149,6 @@ export class Eva {
       lifePlaces:
         this.options.config.vaultPath === null ? defaultLifePlaces : readLifePlaces(this.options.config.vaultPath),
     };
-  }
-
-  /**
-   * Claims the hub when a start could not, such as before the network was up (#529). The fetch
-   * comes first, so the claim never hides one that another machine pushed. The role stays "hub":
-   * a vault with no claim reads as the hub, so the start already ran the vault migrations.
-   */
-  private claimHubAfterFetch(): void {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null) return;
-    // A full disk must not stop the sync step.
-    try {
-      if (claimHubIfUnclaimed(vaultPath, this.machine, this.options.now()))
-        this.options.logger?.log("info", "No machine was the hub yet, so this machine claimed it.");
-    } catch (error) {
-      this.options.logger?.log("warn", "The hub claim failed.", {
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  private noticeRoleChange(): void {
-    const role = this.role();
-    if (role === this.lastRole) return;
-    this.lastRole = role;
-    this.options.logger?.log(
-      "info",
-      role === "hub" ? "This machine became the hub." : "Another machine is now the hub.",
-    );
-    // The start ran only the machine migrations on a satellite, and the new hub runs those of the vault.
-    if (role === "hub") {
-      if (this.runVaultMigrations()?.kind === "done") this.alignTemplate();
-    } else {
-      this.alerts.report("template_alignment", null);
-    }
-    // A satellite shows no warning: only the hub upgrades the vault.
-    this.reportVaultStructure();
-    for (const listener of this.roleListeners) listener(role);
-  }
-
-  private runVaultMigrations(): MigrationRun | null {
-    const vaultPath = this.options.config.vaultPath;
-    // A vault folder that is not cloned yet has no hub file, so this machine reads as the hub.
-    // An open vault upgrade holds them until its end (#773).
-    if (vaultPath === null || !existsSync(vaultPath) || upgradeIsOpen(vaultPath)) return null;
-    const run = runMigrations({
-      store: "vault",
-      migrations,
-      paths: this.options.paths,
-      vaultPath,
-      version: evaVersion,
-      now: this.options.now,
-    });
-    this.reportMigrationRun("vault", run);
-    return run;
-  }
-
-  private reportMigrationRun(store: MigrationStore, run: MigrationRun): void {
-    if (run.kind === "done") {
-      if (run.applied.length > 0) this.options.logger?.log("info", "Migrations ran.", { store, applied: run.applied });
-      if (run.later.length > 0)
-        this.options.logger?.log("info", "Migrations wait for a later start.", { store, later: run.later });
-      return;
-    }
-    if (run.kind === "failed") {
-      this.alerts.notify(`migration_failed:${store}`, "error", migrationFailedMessage(store, run.id, run.reason));
-      return;
-    }
-    // noticeVaultAhead raises the alert of a vault that is ahead, and keeps it open until this Eva updates.
-    if (store === "machine") this.alerts.notify("machine_ahead", "warn", machineAheadMessage(evaVersion));
-  }
-
-  /** The version that a vault from a newer Eva needs, "newest" when its record does not say, or undefined. */
-  private vaultNeeds(): string | undefined {
-    const vaultPath = this.options.config.vaultPath;
-    const ahead = vaultPath === null ? null : vaultAhead(vaultPath);
-    if (ahead === null) return undefined;
-    return ahead.version ?? "newest";
-  }
-
-  private noticeVaultAhead(): void {
-    const vaultPath = this.options.config.vaultPath;
-    if (vaultPath === null) return;
-    this.alerts.report("vault_ahead", vaultAheadProblem(vaultAhead(vaultPath), this.machine, evaVersion));
-  }
-
-  /** The problems of the vault's encryption, after each sync step (#707). */
-  private noticeVaultSecrets(): void {
-    if (this.options.config.vaultPath === null) return;
-    const { hasKey, keyChanged } = this.encryption.status(null, null);
-    const problems = vaultSecretsProblems({ hasKey, keyChanged, withheld: this.vault.currentState.withheldFiles });
-    for (const [key, problem] of Object.entries(problems)) this.alerts.report(key, problem);
-    const added = this.vaultSecrets?.takeNewDefaults() ?? [];
-    if (added.length > 0) {
-      // The round that took the new defaults encrypted their files, so each one carries Eva's header now.
-      const files = filesFreedBy(this.options.config.vaultPath, new SecretMatcher(added), new SecretMatcher([]));
-      this.alerts.notify("vault_new_secret_defaults", "news", newSecretDefaultsNews(added, files));
-    }
-    this.checkPlainHistory();
-  }
-
-  /** Warns about each file that Eva encrypted while the vault remote still holds it plain (#1110). */
-  private checkPlainHistory(): void {
-    const encrypted = this.vaultSecrets?.takeNewlyEncrypted() ?? [];
-    this.plainHistory.consider(encrypted, this.encryption.takeOldNames()).catch((error: unknown) => {
-      // The check never stops a sync: the person loses one warning, and the files stay encrypted.
-      this.options.logger?.log("warn", "Eva could not check the vault history for plain versions.", {
-        reason: String(error),
-      });
-    });
   }
 }
 

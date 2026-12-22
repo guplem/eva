@@ -16,7 +16,7 @@ describe("the hub claim after a later fetch (#529)", () => {
     const instance = start(new FakeEngine(), { machineName: "example-pc", sync: syncOn });
     await instance.backgroundTick();
     expect(claimedBy()).toMatchObject({ machine: "example-pc" });
-    expect(instance.role()).toBe("hub");
+    expect(instance.hub.role()).toBe("hub");
   });
 
   test("a claim that another machine pushed wins over a later fetch", async () => {
@@ -28,7 +28,7 @@ describe("the hub claim after a later fetch (#529)", () => {
     const instance = start(new FakeEngine(), { machineName: "example-pc", sync: syncOn });
     await instance.backgroundTick();
     expect(claimedBy()).toMatchObject({ machine: "other-pc" });
-    expect(instance.role()).toBe("satellite");
+    expect(instance.hub.role()).toBe("satellite");
   });
 });
 

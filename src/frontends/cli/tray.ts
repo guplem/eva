@@ -4,7 +4,7 @@
  * vault folder, or to restart or quit her. A PowerShell script draws the icon and its menu. It is
  * only a view: this file decides what it shows, and what each menu choice does.
  */
-import type { EvaStatus } from "../../core/eva.ts";
+import type { EvaStatus } from "../../core/eva-status.ts";
 import type { LineProcess, LineProcessStarter } from "../../shared/line-process.ts";
 import { navVisorState } from "../web/client/visor/nav-visor.ts";
 import { stateFaces, type Face } from "../web/client/visor/visor-faces.ts";

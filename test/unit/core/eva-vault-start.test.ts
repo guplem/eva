@@ -36,7 +36,7 @@ describe("vault structure (#773)", () => {
     instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
-    expect(instance.vaultStructure()).toMatchObject({
+    expect(instance.vaultUpgrades.view()).toMatchObject({
       current: 2,
       available: newestStructureVersion,
       canUpgrade: true,
@@ -73,7 +73,7 @@ describe("vault structure (#773)", () => {
     });
     instance.reportStartMigrations(startMigrations);
     expect(alerts.filter((alert) => alert.key === "vault_structure")).toEqual([]);
-    expect(instance.vaultStructure()).toMatchObject({ current: newestStructureVersion, summary: "" });
+    expect(instance.vaultUpgrades.view()).toMatchObject({ current: newestStructureVersion, summary: "" });
   });
 
   test("a read warning goes, and stays gone for that version after a restart (#801)", () => {
@@ -120,12 +120,12 @@ describe("vault structure (#773)", () => {
     instance.reportStartMigrations(startMigrations);
     // As `eva vault-upgrade finish` records it; a step that fails still looks again.
     sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: newestStructureVersion }));
-    await instance.upgradeVault("finish").catch(() => undefined);
+    await instance.vaultUpgrades.run("finish").catch(() => undefined);
     expect(structureWarnings(instance)).toEqual([]);
     expect(alerts.filter((alert) => alert.key === "vault_structure").map((alert) => alert.level)).toEqual(["warn"]);
     // An undo takes the vault back: the warning that was never read comes back, unsent.
     sandbox.write(vault, ".eva/vault-structure.json", JSON.stringify({ version: 2 }));
-    await instance.upgradeVault("undo").catch(() => undefined);
+    await instance.vaultUpgrades.run("undo").catch(() => undefined);
     expect(structureWarnings(instance)).toHaveLength(1);
     expect(alerts.filter((alert) => alert.key === "vault_structure")).toHaveLength(1);
   });
@@ -147,7 +147,7 @@ describe("vault structure (#773)", () => {
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
     instance.reportStartMigrations(startMigrations);
-    expect(instance.role()).toBe("satellite");
+    expect(instance.hub.role()).toBe("satellite");
     expect(structureWarnings(instance)).toEqual([]);
   });
 });
@@ -338,12 +338,12 @@ describe("migrations (#119)", () => {
       vault: { kind: "done", applied: [], later: [] },
     });
     expect(existsSync(join(vault, ".eva", "settings", "text-actions", "Polish.md"))).toBe(true);
-    expect(instance.templateParts()?.parts.map((part) => [part.name, part.state])).toEqual([
+    expect(instance.templateParts.list()?.parts.map((part) => [part.name, part.state])).toEqual([
       [".eva", "current"],
       ["Summary", "current"],
       ["Polish", "current"],
     ]);
-    expect(instance.templateParts()?.canChoose).toBe(true);
+    expect(instance.templateParts.list()?.canChoose).toBe(true);
     expect(alerts).toEqual([]);
   });
 
@@ -359,7 +359,7 @@ describe("migrations (#119)", () => {
     expect(readFileSync(join(vault, ".eva", "settings", "text-actions", "Polish.md"), "utf-8")).toBe(
       "# My own text action\n",
     );
-    const parts = instance.chooseTemplateVersion(".eva/settings/text-actions/Polish.md", "mine");
+    const parts = instance.templateParts.choose(".eva/settings/text-actions/Polish.md", "mine");
     expect(parts.find((part) => part.name === "Polish")?.state).toBe("kept");
     expect(alerts.map((alert) => alert.level)).toEqual(["warn", "resolved"]);
   });
@@ -374,8 +374,8 @@ describe("migrations (#119)", () => {
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     sandbox.write(vault, ".eva/settings/text-actions/Polish.md", "# My own text action\n");
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    expect(instance.templateParts()?.canChoose).toBe(false);
-    expect(() => instance.chooseTemplateVersion(".eva/settings/text-actions/Polish.md", "new")).toThrow("hub");
+    expect(instance.templateParts.list()?.canChoose).toBe(false);
+    expect(() => instance.templateParts.choose(".eva/settings/text-actions/Polish.md", "new")).toThrow("hub");
   });
 
   test("the alert of a part clears after a sync that brings the person's fix", async () => {
@@ -535,9 +535,9 @@ describe("migrations (#119)", () => {
       JSON.stringify({ trust: { trustedRepositoryOwners: ["example-owner"] } }),
     );
     const instance = start(new FakeEngine(), { machineName: "example-pc" });
-    expect(instance.role()).toBe("satellite");
+    expect(instance.hub.role()).toBe("satellite");
     await instance.becomeHub();
-    expect(instance.role()).toBe("hub");
+    expect(instance.hub.role()).toBe("hub");
     expect(JSON.parse(readFileSync(join(vault, ".eva", "settings", "settings.json"), "utf-8"))).toEqual({});
     expect(existsSync(join(vault, ".eva", "settings.json"))).toBe(false);
     expect(existsSync(join(vault, ".eva", "migrations.json"))).toBe(true);
@@ -555,7 +555,7 @@ describe("migrations (#119)", () => {
       caught = error;
     }
     expect((caught as Error).message).toContain("9.0.0");
-    expect(instance.role()).toBe("satellite");
+    expect(instance.hub.role()).toBe("satellite");
   });
 });
 
@@ -612,7 +612,7 @@ describe("vault places (#1183)", () => {
     const line = "[Vault places missing: Projects/, Life/Cases/.";
     expect(engine.requests.filter((request) => (request.appendSystemPrompt ?? "").includes(line))).toHaveLength(2);
 
-    const result = await instance.createVaultPlaces();
+    const result = await instance.vaultPlaces.create();
     expect(result.created).toEqual(["Projects/AGENTS.md", "Life/Cases/AGENTS.md"]);
     expect(result.missing).toEqual([]);
     expect(existsSync(join(vault, "Life", "Cases", "AGENTS.md"))).toBe(true);
@@ -657,7 +657,7 @@ describe("vault places (#1183)", () => {
     // With sync off, the person commits by hand, as with every other change of Eva.
     const instance = start(new FakeEngine(), { machineName: "example-pc", sync: syncOn });
     instance.reportStartMigrations(startMigrations);
-    const result = await instance.createVaultPlaces();
+    const result = await instance.vaultPlaces.create();
     expect(result.created).toEqual(["Projects/AGENTS.md"]);
     expect(sandbox.git(vault, "status", "--porcelain", "--", "Projects")).toBe("");
     expect(sandbox.git(vault, "log", "--name-only", "--format=", "-1", "--", "Projects")).toContain(
@@ -684,7 +684,7 @@ describe("vault places (#1183)", () => {
     let created: readonly string[] = [];
     // The chat runs `eva vault-places create` while its own turn holds the vault.
     const engine = new FakeEngine(async function* (request) {
-      created = (await instance.createVaultPlaces()).created;
+      created = (await instance.vaultPlaces.create()).created;
       yield* FakeEngine.answer(request, "Created them.");
     });
     const instance = start(engine, { sync: syncOn });
@@ -715,9 +715,9 @@ describe("vault places (#1183)", () => {
     instance.reportStartMigrations(startMigrations);
     sandbox.git(vault, "checkout", "-q", "-b", "upgrade-v99");
     // The upgrade owns the vault: its own steps report the places after it ends.
-    expect(instance.missingVaultPlaces()).toBeNull();
+    expect(instance.vaultPlaces.missing()).toBeNull();
     let code: unknown;
-    await instance.createVaultPlaces().catch((error: unknown) => {
+    await instance.vaultPlaces.create().catch((error: unknown) => {
       code = (error as { code?: unknown }).code;
     });
     expect(code).toBe("vault_upgrade_refused");

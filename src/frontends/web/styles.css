@@ -141,7 +141,7 @@
 
 /*
  * The EVE tokens: docs/design/eve/README.md. Every colour comes from one seed colour.
- * client/appearance.ts sets the seed numbers (--h hue, --c chroma, --l lightness, --on-l) on <html>.
+ * client/ui/appearance.ts sets the seed numbers (--h hue, --c chroma, --l lightness, --on-l) on <html>.
  * The values here are EVE blue, so the page has its colours before the script runs.
  */
 :root {
@@ -443,7 +443,7 @@ samp {
 
 /*
  * A phone hides its own scrollbar: Chrome on Android draws a flat grey strip that looks like a broken border.
- * `client/scroll-pill-watch.ts` draws the pearl pill instead, only while a box scrolls (#1307).
+ * `client/ui/scroll-pill-watch.ts` draws the pearl pill instead, only while a box scrolls (#1307).
  * Keep this query the complement of the one above.
  */
 @media not all and (hover: hover) and (pointer: fine) {
@@ -1717,7 +1717,7 @@ body:has(.app) {
 }
 
 /*
- * The exit fade (#1317, client/exit-fade.ts): a still copy of a closed menu, dialog or toast fades out.
+ * The exit fade (#1317, client/ui/exit-fade.ts): a still copy of a closed menu, dialog or toast fades out.
  * It takes no input, so the next tap never waits. Nothing inside the copy plays its own animation again.
  * The rules win over the animation of each element, so they are important.
  */
@@ -4446,7 +4446,7 @@ a.link-chip {
   overflow-wrap: anywhere;
 }
 
-/* The one tooltip of the page: client/Tooltip.tsx places it. Dark, as the toast is, so it reads on every surface. */
+/* The one tooltip of the page: client/ui/Tooltip.tsx places it. Dark, as the toast is, so it reads on every surface. */
 .tooltip {
   position: fixed;
   z-index: 40;

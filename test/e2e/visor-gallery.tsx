@@ -1,10 +1,10 @@
 /** A test page: each of EVE's faces at each size, the login rotation, and the festive eyes of each special day. */
 import { useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { Visor } from "../../src/frontends/web/client/Visor.tsx";
-import { festiveArt } from "../../src/frontends/web/client/festive-art.ts";
-import type { SpecialDayId } from "../../src/frontends/web/client/special-days.ts";
-import { faces, type Face, type VisorSize } from "../../src/frontends/web/client/visor-faces.ts";
+import { Visor } from "../../src/frontends/web/client/visor/Visor.tsx";
+import { festiveArt } from "../../src/frontends/web/client/visor/festive-art.ts";
+import type { SpecialDayId } from "../../src/frontends/web/client/visor/special-days.ts";
+import { faces, type Face, type VisorSize } from "../../src/frontends/web/client/visor/visor-faces.ts";
 
 const sizes: readonly VisorSize[] = [28, 36, 76, 128];
 

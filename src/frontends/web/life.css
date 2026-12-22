@@ -1,4 +1,4 @@
-/* The Life pages (#911): client/LifeView.tsx. One column on a phone, a grid of cards on a computer. */
+/* The Life pages (#911): client/life/LifeView.tsx. One column on a phone, a grid of cards on a computer. */
 
 .life-page {
   display: flex;

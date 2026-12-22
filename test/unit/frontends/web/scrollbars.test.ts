@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { noPill, phoneScrollbarQuery } from "../../../../src/frontends/web/client/scroll-pill.ts";
+import { noPill, phoneScrollbarQuery } from "../../../../src/frontends/web/client/ui/scroll-pill.ts";
 
 const web = join(import.meta.dir, "../../../../src/frontends/web");
 const styles = readFileSync(join(web, "styles.css"), "utf8");

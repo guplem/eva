@@ -34,7 +34,7 @@ export default tseslint.config(
         {
           selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='title']",
           message:
-            "Use data-tooltip: the browser draws a title in its own box, outside the EVE theme (client/Tooltip.tsx).",
+            "Use data-tooltip: the browser draws a title in its own box, outside the EVE theme (client/ui/Tooltip.tsx).",
         },
       ],
     },

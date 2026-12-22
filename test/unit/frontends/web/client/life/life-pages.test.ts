@@ -1,22 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import type { LifeEntity } from "../../../../../../src/frontends/web/client/api/api.ts";
 import {
-  bodyWithoutTitle,
   caseSteps,
-  dayWords,
   lifeCardOf,
   lifeCardPill,
+  type LifeCardBody,
+  type LifePill,
+} from "../../../../../../src/frontends/web/client/life/life-cards.ts";
+import type { DayState } from "../../../../../../src/frontends/web/client/life/life-days.ts";
+import { lifeFacts, lifeHeader } from "../../../../../../src/frontends/web/client/life/life-details.ts";
+import {
   lifeCounts,
-  lifeFacts,
   lifeGroups,
-  lifeHeader,
   lifeHiddenMatches,
   lifePages,
   matchesLifeFilter,
   matchesLifeSearch,
-  type DayState,
-  type LifeCardBody,
-  type LifePill,
 } from "../../../../../../src/frontends/web/client/life/life-pages.ts";
 import { lifeKinds, type LifeKind } from "../../../../../../src/shared/life-kinds.ts";
 
@@ -80,16 +79,6 @@ describe("lifePages", () => {
     expect(lifePages.cases.defaultFilter).toBe("open");
     expect(lifePages.inventory.defaultFilter).toBe("kept");
     expect(lifePages.people.filters).toEqual([]);
-  });
-});
-
-describe("dayWords", () => {
-  test("reads a day, a month and a year, and keeps any other text", () => {
-    expect(dayWords("2026-06-01")).toBe("1 Jun 2026");
-    expect(dayWords("2024-09")).toBe("Sep 2024");
-    expect(dayWords("2024")).toBe("2024");
-    expect(dayWords("2026-02-30")).toBe("2026-02-30");
-    expect(dayWords("soon")).toBe("soon");
   });
 });
 
@@ -482,14 +471,6 @@ describe("lifeFacts", () => {
       kind: "text",
       parts: [{ text: "Life/Pets/Luna" }],
     });
-  });
-});
-
-describe("bodyWithoutTitle", () => {
-  test("drops a first heading that repeats the title", () => {
-    expect(bodyWithoutTitle("\n# Phone repair\n\n- A line\n", "Phone repair")).toBe("- A line\n");
-    expect(bodyWithoutTitle("# Other\n\nText", "Phone repair")).toBe("# Other\n\nText");
-    expect(bodyWithoutTitle("Text", "Text")).toBe("Text");
   });
 });
 

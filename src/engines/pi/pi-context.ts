@@ -1,6 +1,6 @@
 /**
  * The parts of a chat's context that pi adds, by pi's own rules (pi 1.4): its own prompt, its
- * context files and its skills. The arguments in pi-adapter.ts turn none of them off in a chat.
+ * context files and its skills. The arguments in pi-arguments.ts turn none of them off in a chat.
  */
 import { statSync } from "node:fs";
 import { homedir } from "node:os";

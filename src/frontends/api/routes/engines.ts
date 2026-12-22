@@ -1,6 +1,6 @@
 /** The logins of the engines, pi's models, and the install of a tool. */
 import { z } from "zod";
-import { installableTools } from "../../../core/eva.ts";
+import { installableTools } from "../../../core/engine-install/tools.ts";
 import { json } from "../json-response.ts";
 import type { RouteContext, RouteModule } from "./route-module.ts";
 
@@ -34,7 +34,7 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
   if (method === "POST" && url.pathname === "/api/engines/pi/login/answer")
     return json(await eva.answerPiLogin(piLoginAnswerSchema.parse(await request.json()).text));
   if (method === "POST" && url.pathname === "/api/tools/install")
-    return json(await eva.installTool(toolInstallSchema.parse(await request.json()).program));
+    return json(await eva.tools.install(toolInstallSchema.parse(await request.json()).program));
   return null;
 }
 

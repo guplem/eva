@@ -3,16 +3,18 @@ import type { NotificationKind } from "../../../../core/alerts/chat-notification
 import type { PushDevice } from "../../../../core/alerts/web-push.ts";
 import type { CheckResult } from "../../../../core/checks.ts";
 import type {
-  EvaSetupState,
-  EvaStatus,
   EvaVersions,
   InstallableTool,
-  CurrentPlace,
   LatestToolVersion,
+  ToolInstallResult,
+} from "../../../../core/engine-install/tools.ts";
+import type {
+  EvaSetupState,
+  EvaStatus,
+  CurrentPlace,
   NotificationsView,
   PersonalFactsView,
   PermissionsOverview,
-  ToolInstallResult,
   TrustOverview,
   VaultStructureView,
 } from "../../../../core/eva.ts";

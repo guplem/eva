@@ -14,8 +14,8 @@ const updateSchema = z.object({
 const updateCheckSchema = z.object({ ifStale: z.boolean().optional() });
 
 async function route({ request, url, method, eva }: RouteContext): Promise<Response | null> {
-  if (method === "GET" && url.pathname === "/api/versions") return json(await eva.versions());
-  if (method === "GET" && url.pathname === "/api/versions/latest") return json(await eva.latestToolVersions());
+  if (method === "GET" && url.pathname === "/api/versions") return json(await eva.tools.versions());
+  if (method === "GET" && url.pathname === "/api/versions/latest") return json(await eva.tools.latest());
   if (url.pathname === "/api/update/engine") {
     if (method === "GET") return json(eva.engineUpdates.status());
     if (method === "POST") {

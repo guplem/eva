@@ -77,7 +77,7 @@ export class TelegramCommands {
       case "status":
         // A tool can take seconds to give its version, so the other messages do not wait for it.
         this.options.background.inBackground(chatId, topicId, async () => {
-          const tools = (await this.options.eva.versions()).tools;
+          const tools = (await this.options.eva.tools.versions()).tools;
           // A card can be far up in a topic, or missing: the button sends each one again.
           const waiting = this.options.approvals.statusLine();
           const lines = [

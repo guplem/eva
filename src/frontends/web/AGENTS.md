@@ -47,12 +47,13 @@
 
 ## Style sheets
 
-`styles/` holds every sheet. `index.html` links each one, and the order of the links is the order of the cascade. A sheet name is the module of `client/` that owns its rules, a dash, and a subject: `sessions-chat-list.css`, `ui-tokens.css`.
-
-- Put a new rule in the sheet of the module that owns it. Put a part that many modules share in a `ui-` sheet. Do not add a rule to a sheet of another subject.
-- Add a new sheet when no sheet has the subject. Link it in `index.html` after the sheets that it must follow. A test fails when a sheet is not linked.
-- Keep an at-rule (`@media`, `@keyframes`) whole in one sheet. Do not move a rule across others that can match the same element: the later rule wins.
-- Tests read sheets through `test/support/web-sheets.ts`, in the order of `index.html`.
+- `styles/` holds every sheet. The order of the links in `index.html` is the cascade: a later rule wins on a tie. A new sheet needs a link, and a test fails without it.
+- Name a sheet `<module>[-<subject>].css` with the folder names of `client/`. Start each sheet with a header that says what it holds. Update the header when the content changes.
+- Put a new rule in the sheet of its module. A class that several modules use goes in a `ui-` sheet.
+- Put a phone rule in the `-phone` sheet of its module, or in the `@media` block of its own sheet. Keep an at-rule whole in one sheet.
+- To find a class, search for it in `styles/`.
+- Do not move a rule across others that can match the same element. A rule that stayed out of place for that reason says so in its sheet header.
+- Tests read the sheets through `test/support/web-sheets.ts`.
 
 ## Phone keyboard
 

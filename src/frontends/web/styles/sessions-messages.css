@@ -1,3 +1,10 @@
+/*
+ * The conversation in the EVE style: bubbles, the folded steps, the working line, the actions
+ * and the composer. The section "A conversation at work" of docs/design/eve/reference.html
+ * is the model (classes .msg, .bub, .steps, .stl, .working, .cmp, .box and .send).
+ * `.visually-hidden` comes first: it kept its place in the cascade.
+ */
+
 .visually-hidden {
   position: absolute;
   width: 1px;

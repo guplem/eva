@@ -1,3 +1,8 @@
+/*
+ * The forks of a chat. `.kept-open` and the composer menu item of Settings end this sheet:
+ * they kept their place in the cascade.
+ */
+
 .chat-forks-toggle {
   display: flex;
   gap: 4px;

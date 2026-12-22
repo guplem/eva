@@ -1,3 +1,8 @@
+/*
+ * Buttons, cards, pills, the switch, status icons and callouts: parts that many modules share.
+ * `.project-file` comes first: that rule kept its place in the cascade.
+ */
+
 /* The whole AGENTS.md: monospace, so YAML indents line up. */
 .project-file {
   width: 100%;

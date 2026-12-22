@@ -1,3 +1,7 @@
+/*
+ * The Projects list: the title row, the filter chips and the project cards.
+ */
+
 /* The title and the "New project" button share one row. */
 .list-title-row {
   display: flex;
@@ -104,99 +108,4 @@
   font-size: 14px;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.header-text {
-  /* On a phone, the title keeps a row of its own, and the buttons go to the next row. A chat header keeps one row. */
-  flex: 1 1 12em;
-  min-width: 0;
-}
-
-.header-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-/* The status pill and the In use pill of a project stay together (#859). */
-.project-pills {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-/* The hint of a check box goes under its word. */
-.card-fields .check-row .field-hint {
-  display: block;
-}
-
-/* A long project name wraps, so the person reads all of it. A word with no break point breaks too. */
-.header-title h1 {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.main-header .sub {
-  font-size: 12px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-/* The title takes the room that the buttons leave, so the header keeps one row.
-   The subtitle sits beside the title, so the chat keeps the height of a second line. */
-.chat-header {
-  padding-block: var(--space-2);
-}
-
-.chat-header .header-text {
-  flex: 1 1 0;
-}
-
-/* A phone keeps the subtitle under the title, in the centre. */
-@media (min-width: 761px) {
-  .chat-header .header-text {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-  }
-
-  .chat-header .header-text h1 {
-    flex: 0 1 auto;
-  }
-
-  .chat-header .sub {
-    flex: 1 1 0;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .chat-header .crumbs {
-    flex-wrap: nowrap;
-  }
-}
-
-.chat-header h1 {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* A phone opens the chat details from the title, so the title is a button that looks like text. */
-.chat-title-button {
-  display: block;
-  width: 100%;
-  border: none;
-  border-radius: var(--radius-input);
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

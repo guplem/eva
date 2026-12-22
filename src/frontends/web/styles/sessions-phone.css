@@ -1,3 +1,8 @@
+/*
+ * The phone rules of the conversation, for the branches, the messages, the new chat, the composer and the
+ * steps. One media query stays whole, so they share one sheet.
+ */
+
 @media (max-width: 760px) {
   .branches {
     --branches-side: 14px;

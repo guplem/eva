@@ -25,6 +25,8 @@ let heard: Alert[];
 let logs: string[];
 let background: Promise<unknown>[];
 let failing: boolean;
+/** Runs while a write waits for the vault lock. */
+let whileWaiting: () => void;
 
 beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "eva-thing-calendar-"));
@@ -38,6 +40,7 @@ beforeEach(() => {
   logs = [];
   background = [];
   failing = false;
+  whileWaiting = () => undefined;
 });
 afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
@@ -90,7 +93,11 @@ function make(vaultPath: string | null = vault): { keeper: ThingCalendarKeeper; 
     timeZone: () => "UTC",
     now: () => clock,
     isHub: () => hub,
-    exclusive: (work) => Promise.resolve().then(work),
+    exclusive: async (work) => {
+      await Promise.resolve();
+      whileWaiting();
+      return work();
+    },
     vaultTurnRunning: () => turnRuns,
     alerts,
     logger: { log: (level, message) => logs.push(`${level} ${message}`) },
@@ -129,6 +136,17 @@ describe("ThingCalendarKeeper", () => {
     put(".git/HEAD", "ref: refs/heads/main\n");
     await keeper.pass();
     expect(fileOf(dentistPath)).toContain("event-dentist");
+  });
+
+  test("a write does not run when a vault upgrade opens while it waits for the lock", async () => {
+    const { keeper } = make();
+    whileWaiting = () => {
+      // The event exists, so this is the write of its link: an earlier write must not stop at the first check.
+      if (events.size > 0) put(".git/HEAD", "ref: refs/heads/upgrade-v3\n");
+    };
+    await keeper.pass();
+    expect(events.size).toBe(1);
+    expect(fileOf(dentistPath)).toBe(dentist);
   });
 
   test("a changed Thing syncs apart from its write", async () => {

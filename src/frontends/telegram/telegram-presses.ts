@@ -60,6 +60,27 @@ export class TelegramPresses {
     this.options = options;
   }
 
+  /**
+   * The kinds of buttons, and the file that builds each one:
+   * - `a` Allow or Deny: `telegram-texts.ts`, and `telegram-approvals.ts` for the second question
+   * - `c` a version of a note that conflicts: `telegram-conflicts.ts`
+   * - `d` Delete a chat: `telegram-chats.ts`
+   * - `f` a file that Eva offers: `telegram-files.ts`
+   * - `h` a main action of /help: `telegram-help.ts`
+   * - `j` a project: `telegram-projects.ts`
+   * - `k` a deleted calendar event: `telegram-alerts.ts`
+   * - `l` the login of a device: `telegram-approvals.ts`
+   * - `m` the model of a chat: `telegram-new-chats.ts`
+   * - `o` a chat of /chats: `telegram-chats.ts`
+   * - `p` a suggested reply: `telegram-replies.ts`
+   * - `q` an answer to a question of the model: `telegram-questions.ts`
+   * - `r` Restart: `telegram-restart.ts`
+   * - `s` Eva's work: `telegram-eva-work.ts`
+   * - `t` a step of the Tailscale setup: `telegram-remote-access.ts`
+   * - `u` an update: `telegram-updates.ts`
+   * - `v` the vault: `telegram-alerts.ts`
+   * - `w` Show them again: `telegram-approvals.ts`
+   */
   async handle(query: ButtonPress): Promise<void> {
     const chatId = query.message?.chat.id;
     const isAllowed =

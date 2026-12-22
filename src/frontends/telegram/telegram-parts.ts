@@ -83,10 +83,13 @@ export function buildTelegramParts(options: TelegramPartsOptions): TelegramParts
   const { api, eva, state, saveState, paired, commands, clock, sleep, describeError, username } = options;
   const logger = options.logger === undefined ? {} : { logger: options.logger };
   const typingIntervalMs = options.typingIntervalMs ?? 4_000;
+  // Some functions here name a part from further down, such as `chats` or `events`: the parts need each
+  // other in a circle. That is safe, because these functions run only after every part exists.
   const pairedChat = (): number | null => paired.chat();
   const sessionExists = (sessionId: string): boolean => chats.sessionExists(sessionId);
   const stopped = (): boolean => options.stopSignal().aborted;
 
+  // How the bot sends, and how it shows that Eva works.
   const sender = new TelegramSender({
     api: watchedApi(api, options.chatWatch),
     sleep,
@@ -121,8 +124,11 @@ export function buildTelegramParts(options: TelegramPartsOptions): TelegramParts
     titleOf: (sessionId) => eva.sessions.list().find((session) => session.id === sessionId)?.title ?? null,
   });
 
+  // The order of the sends, and the work apart from the poll loop.
   const outbox = new TelegramOutbox(sender);
   const background = new TelegramBackground({ sender, describeError });
+
+  // One part for each feature.
   const files = new TelegramFiles({
     api,
     sender,
@@ -200,6 +206,8 @@ export function buildTelegramParts(options: TelegramPartsOptions): TelegramParts
   const projects = new TelegramProjects({ eva, sender, chats });
   const newChats = new TelegramNewChats({ eva, sender, state, saveState, forwarder, describeError, username });
   const alerts = new TelegramAlerts({ eva, sender, background, newChats, forwarder, pairedChat });
+
+  // The routers: each one takes what comes in and gives it to the parts above.
   const inbox = new TelegramInbox({
     eva,
     sender,

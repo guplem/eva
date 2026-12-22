@@ -1,4 +1,9 @@
-/** Runs a typed command, or the help button of one. The list of the commands is in `telegram-bot.ts`. */
+/**
+ * Runs a typed command, or the help button of one. A new command changes two places: the menu list
+ * `commands` in `telegram-bot.ts`, and the switch here. A command that the menu must not show, such as
+ * `/schedules`, goes in the extra names of the `parseText` call in `telegram-bot.ts` instead of the list.
+ * A command with a button under /help also goes in `telegram-help.ts`.
+ */
 import { maxLogEntries, type Eva } from "../../core/eva.ts";
 import { describeLogEntries, describeStatusLines, describeSync, describeToolVersions } from "../cli/client.ts";
 import type { TelegramApprovals } from "./telegram-approvals.ts";

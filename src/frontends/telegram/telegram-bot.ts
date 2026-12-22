@@ -20,7 +20,7 @@ import {
   type TelegramMessage,
   type TelegramUpdate,
 } from "./telegram-messages.ts";
-import { buildTelegramParts, type TelegramParts } from "./telegram-parts.ts";
+import { buildTelegramWiring, type TelegramWiring } from "./telegram-wiring.ts";
 import { TelegramPairedChat } from "./telegram-paired-chat.ts";
 import { pairedText, TelegramPairing } from "./telegram-pairing.ts";
 import { isWebhookConflict, PollHealth, sleepUntilAborted, within, type TelegramPollState } from "./telegram-poll.ts";
@@ -93,7 +93,7 @@ export class TelegramBot {
   private readonly paired: TelegramPairedChat;
   private readonly pairing: TelegramPairing;
   private readonly poll: PollHealth;
-  private readonly parts: TelegramParts;
+  private readonly wiring: TelegramWiring;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeEvaWork: () => void;
   private readonly unsubscribeAlerts: () => void;
@@ -140,7 +140,7 @@ export class TelegramBot {
       onPaired: options.onPaired,
     });
     this.pairing = new TelegramPairing(clock);
-    this.parts = buildTelegramParts({
+    this.wiring = buildTelegramWiring({
       api: options.api,
       eva,
       statePath: options.statePath,
@@ -162,12 +162,12 @@ export class TelegramBot {
       username: () => this.username,
       failedPress: (query, error) => this.failedUpdate({ update_id: 0, callback_query: query }, error),
     });
-    const { approvals, evaWork } = this.parts;
+    const { approvals, evaWork } = this.wiring;
     this.unsubscribe = eva.sessions.subscribe((event) => {
-      void this.parts.events.onEvent(event);
+      void this.wiring.events.onEvent(event);
     });
     this.unsubscribeEvaWork = eva.evaWork.onRun((event) => evaWork.onEvent(event));
-    this.unsubscribeAlerts = eva.problems.onAlert((alert) => this.parts.alerts.send(alert));
+    this.unsubscribeAlerts = eva.problems.onAlert((alert) => this.wiring.alerts.send(alert));
     // The paired chat confirms each new browser of the web UI.
     this.detachDeviceApprover = eva.deviceLogins.attachApprover({
       name: "Telegram",
@@ -185,7 +185,7 @@ export class TelegramBot {
 
   async registerCommands(): Promise<void> {
     // It runs once at the start: a menu that gives up stays missing until the next start.
-    await registerMenus(this.parts.sender, commands, this.paired.chat());
+    await registerMenus(this.wiring.sender, commands, this.paired.chat());
   }
 
   /**
@@ -209,7 +209,7 @@ export class TelegramBot {
     if (me === null) return;
     try {
       await setUpBot(me, {
-        sender: this.parts.sender,
+        sender: this.wiring.sender,
         state: this.state,
         saveState: () => {
           this.saveState();
@@ -236,7 +236,7 @@ export class TelegramBot {
     this.stopping = new AbortController();
     void this.setUpApart();
     // A webhook that another tool left on the bot blocks every poll. The updates that wait stay.
-    await this.parts.sender.quietCall("deleteWebhook", {}, sendPolicy);
+    await this.wiring.sender.quietCall("deleteWebhook", {}, sendPolicy);
     while (this.isRunning()) {
       let waitMs: number;
       try {
@@ -275,7 +275,7 @@ export class TelegramBot {
       this.username = me.username ?? null;
       return me;
     } catch (error) {
-      this.parts.sender.logFailedCall("getMe", error);
+      this.wiring.sender.logFailedCall("getMe", error);
       return null;
     }
   }
@@ -292,7 +292,7 @@ export class TelegramBot {
     } catch (error) {
       // A long poll can answer after a stop: a stopped bot reports no problem.
       if (this.isStopped()) return 0;
-      if (isWebhookConflict(error)) await this.parts.sender.quietCall("deleteWebhook", {}, noRetryPolicy);
+      if (isWebhookConflict(error)) await this.wiring.sender.quietCall("deleteWebhook", {}, noRetryPolicy);
       return this.poll.failed(error);
     }
     if (this.isStopped()) return 0;
@@ -348,7 +348,7 @@ export class TelegramBot {
     const message = update.message ?? update.callback_query?.message;
     const senderId = update.message === undefined ? update.callback_query?.from?.id : update.message.from?.id;
     if (message?.chat.id !== this.paired.chat() || !this.paired.isAllowedSender(senderId)) return;
-    await this.parts.sender.quietCall(
+    await this.wiring.sender.quietCall(
       "sendMessage",
       {
         chat_id: message.chat.id,
@@ -374,8 +374,8 @@ export class TelegramBot {
     this.options.eva.problems.report(pollProblemKey, null);
     this.options.eva.problems.report(blockedProblemKey, null);
     this.detachDeviceApprover();
-    this.parts.typing.stopAll();
-    this.parts.drafts.stop();
+    this.wiring.typing.stopAll();
+    this.wiring.drafts.stop();
     // The loop can wait for a long poll or a slow send. A restart must not wait for it.
     await within(this.loop ?? Promise.resolve(), stopWaitMs);
     try {
@@ -407,11 +407,11 @@ export class TelegramBot {
 
   private async handle(update: TelegramUpdate): Promise<void> {
     if (update.stopped_message_generation !== undefined) {
-      await this.parts.stop.stopTapped(update.stopped_message_generation);
+      await this.wiring.stop.stopTapped(update.stopped_message_generation);
       return;
     }
     if (update.callback_query !== undefined) {
-      await this.parts.presses.handle(update.callback_query);
+      await this.wiring.presses.handle(update.callback_query);
       return;
     }
     if (update.edited_message !== undefined) {
@@ -429,7 +429,7 @@ export class TelegramBot {
     const chatId = message.chat.id;
     // A location from anyone else gets no reply, as any other message with no text.
     if (message.location !== undefined && !("venue" in message) && this.keepLocation(message, true)) {
-      await this.parts.sender.send(chatId, topicOf(message), locationThanks(message));
+      await this.wiring.sender.send(chatId, topicOf(message), locationThanks(message));
       return;
     }
     const topicId = topicOf(message);
@@ -441,28 +441,28 @@ export class TelegramBot {
     if (this.paired.chat() === null) {
       const answer = this.pairing.answer(chatId, text, this.options.pairingCode);
       if (answer.kind === "paired") await this.pair(chatId, message.from?.id ?? null);
-      else if (answer.kind === "reply") await this.parts.sender.send(chatId, null, answer.text);
+      else if (answer.kind === "reply") await this.wiring.sender.send(chatId, null, answer.text);
       return;
     }
     if (chatId !== this.paired.chat() || !this.paired.isAllowedSender(message.from?.id)) {
       const inPairedChat = chatId === this.paired.chat();
       const reply = this.pairing.strangerReply(chatId, message.from?.id ?? null, inPairedChat);
-      if (reply !== null) await this.parts.sender.send(chatId, inPairedChat ? topicId : null, reply);
+      if (reply !== null) await this.wiring.sender.send(chatId, inPairedChat ? topicId : null, reply);
       return;
     }
     const failed = (error: unknown): Promise<void> => this.failedUpdate(update, error);
     if (message.voice !== undefined) {
-      this.parts.inbox.receiveVoice(chatId, topicId, message, message.voice, failed);
+      this.wiring.inbox.receiveVoice(chatId, topicId, message, message.voice, failed);
       return;
     }
     // Before the text: a sticker or a video can carry a caption, and the person must learn that Eva missed the rest.
     if (unreadable !== null) {
       const lost = text.length === 0 ? "" : " Your message was not sent.";
-      await this.parts.sender.send(chatId, topicId, `Eva cannot read ${unreadable} yet.${lost}`);
+      await this.wiring.sender.send(chatId, topicId, `Eva cannot read ${unreadable} yet.${lost}`);
       return;
     }
     if (file !== null) {
-      this.parts.inbox.receiveFiles(chatId, topicId, message, failed);
+      this.wiring.inbox.receiveFiles(chatId, topicId, message, failed);
       return;
     }
     const parsed = parseText(
@@ -472,16 +472,16 @@ export class TelegramBot {
     );
     if (parsed.kind === "other_bot") return;
     if (parsed.kind === "unknown") {
-      await this.parts.sender.send(chatId, topicId, unknownCommandText(parsed.word));
+      await this.wiring.sender.send(chatId, topicId, unknownCommandText(parsed.word));
       return;
     }
     if (parsed.kind === "command") {
-      await this.parts.commands.handle(chatId, topicId, parsed.name, parsed.rest, parsed.after);
+      await this.wiring.commands.handle(chatId, topicId, parsed.name, parsed.rest, parsed.after);
       return;
     }
     const repliedTo = message.reply_to_message?.message_id;
-    if (repliedTo !== undefined && (await this.parts.questions.reply(chatId, repliedTo, text))) return;
-    await this.parts.inbox.receiveText(chatId, topicId, message, text, failed);
+    if (repliedTo !== undefined && (await this.wiring.questions.reply(chatId, repliedTo, text))) return;
+    await this.wiring.inbox.receiveText(chatId, topicId, message, text, failed);
   }
 
   /** A failure apart from the poll loop still reaches the phone as a sentence. */
@@ -501,7 +501,7 @@ export class TelegramBot {
       const oldest = this.answeredEdits.values().next().value;
       if (oldest !== undefined) this.answeredEdits.delete(oldest);
     }
-    await this.parts.sender.send(message.chat.id, topicOf(message), editText);
+    await this.wiring.sender.send(message.chat.id, topicOf(message), editText);
   }
 
   /** An error for the chat: a Telegram URL holds the bot token, and a tool's message can hold any secret (lesson 95). */
@@ -519,12 +519,12 @@ export class TelegramBot {
    */
   private async pair(chatId: number, userId: number | null): Promise<void> {
     this.paired.pair(chatId, userId);
-    await this.parts.sender.send(chatId, null, pairedText, helpKeyboard());
+    await this.wiring.sender.send(chatId, null, pairedText, helpKeyboard());
     // Apart from the poll loop: a 429 on the menu must not hold the first messages.
     void this.registerCommands();
     for (const problem of this.options.eva.status().problemDetails) {
       if (problem.hidden) continue;
-      await this.parts.alerts.send({
+      await this.wiring.alerts.send({
         key: problem.key,
         level: problem.level,
         message: problem.message,

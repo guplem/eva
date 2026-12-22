@@ -4,7 +4,7 @@ import { homePaths } from "../../../../src/core/settings/home.ts";
 import type { ProcessRunner } from "../../../../src/shared/process-runner.ts";
 
 /** Every program answers at once. */
-const okRunner: ProcessRunner = { run: () => Promise.resolve({ exitCode: 0, stdout: "", stderr: "" }) };
+export const okRunner: ProcessRunner = { run: () => Promise.resolve({ exitCode: 0, stdout: "", stderr: "" }) };
 
 /** Setup in `home` that writes to `lines`. No test reaches the network: each address is a closed port. */
 export function setupOptions(home: string, lines: string[], given: Partial<SetupOptions> = {}): SetupOptions {

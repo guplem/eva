@@ -30,14 +30,17 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function make(vaultPath: string | null = vault): { alerts: AlertCenter; location: Location } {
+function make(
+  vaultPath: string | null = vault,
+  exclusive: <Result>(work: () => Result) => Promise<Result> = (work) => Promise.resolve().then(work),
+): { alerts: AlertCenter; location: Location } {
   const alerts = new AlertCenter({ now: () => clock });
   const location = new Location({
     vaultPath,
     paths: homePaths(join(root, "home")),
     now: () => clock,
     isHub: () => hub,
-    exclusive: (work) => Promise.resolve().then(work),
+    exclusive,
     vaultTurnRunning: () => turnRunning,
     alerts,
     inBackground: (what) => background.push(what),
@@ -46,6 +49,16 @@ function make(vaultPath: string | null = vault): { alerts: AlertCenter; location
 }
 
 describe("Location", () => {
+  test("a job of the sync queue that fails becomes a problem and is logged, and the next write can queue", async () => {
+    const failing = (): Promise<never> => Promise.reject(new Error("disk full"));
+    const { alerts, location } = make(vault, failing);
+    location.save(madrid, "web", clock, true);
+    await location.writeIfDue();
+    expect(alerts.openAlerts().map((alert) => alert.key)).toEqual(["last_location"]);
+    await location.writeIfDue();
+    expect(alerts.openAlerts()).toHaveLength(1);
+  });
+
   test("only the hub keeps a point, and a kept point queues the write", () => {
     const { location } = make();
     expect(location.save(madrid, "web", clock, true)).toBe(true);

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { logIn } from "./support/login.ts";
 
 /**
  * The Life pages (#911): a page for the cases, people, inventory, pets and periods of the demo vault
@@ -9,13 +10,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /** Opens a Life page by its address, as a link or a typed address does. */
 async function open(page: Page, address: string, title: string): Promise<void> {

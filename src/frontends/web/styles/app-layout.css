@@ -1,0 +1,52 @@
+/* The list (300 px), the main area, and the inspector, as in the EVE layout. */
+.layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) auto;
+  min-height: 0;
+  position: relative;
+}
+
+.sidebar {
+  box-shadow: inset -1px 0 0 var(--line);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--side);
+}
+
+.sidebar h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+
+/* The list inside scrolls and holds the padding, so a new chat can scroll the list to its top. */
+.sidebar.has-list {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 0;
+  gap: 0;
+}
+
+.sidebar-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A flex child with hidden overflow can shrink to nothing, so a long list would cut each chat.
+   On a phone, the touch-target minimum of a button replaces its content height, so a project card would shrink too. */
+.sidebar > *,
+.sidebar-list > * {
+  flex-shrink: 0;
+}

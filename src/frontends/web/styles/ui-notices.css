@@ -1,0 +1,51 @@
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  border-radius: 18px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  background: var(--warn-bg);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.notice > .icon {
+  flex: none;
+  color: var(--warn);
+}
+
+.notice.bad {
+  background: var(--bad-bg);
+}
+
+.notice.bad > .icon {
+  color: var(--bad);
+}
+
+.notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice > button {
+  flex: none;
+  font-size: var(--text-sm);
+}
+
+/* A thumb on a phone needs more than the bare icon to hit. */
+.notice > .icon-button {
+  padding: var(--space-2);
+}
+
+.problem-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.conflict-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}

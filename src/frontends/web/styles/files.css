@@ -124,7 +124,7 @@
   overflow-x: auto;
 }
 
-/* Firefox reads its own rule in the pearl scrollbar rules of styles.css. */
+/* Firefox reads its own rule in the pearl scrollbar rules of ui-scrollbars.css. */
 .files-favorites ul::-webkit-scrollbar {
   display: none;
 }

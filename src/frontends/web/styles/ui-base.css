@@ -1,0 +1,103 @@
+/* Eva is an app, not a document. The page never bounces up or down, and a pull never chains to it.
+   The rule holds only the vertical axis. A sideways swipe still goes back, as in any page. */
+html {
+  overscroll-behavior-y: none;
+}
+
+/* A phone browser draws a blue box on each tap. The press rule below gives the feedback instead. */
+body {
+  margin: 0;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* A control never zooms on a double tap, so the browser fires a tap at once instead of waiting for a second one. */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: var(--radius-pill);
+  padding: var(--button-padding);
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+/* One look for every link. The browser's default blue is hard to read in dark mode, and it ignores the seed. */
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+
+/* A link that acts as a row, a chip or a button gets the press of a button. */
+a.button-link,
+a.files-entry,
+a.files-favorite,
+a.files-up,
+a.link-chip {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+button:active:not(:disabled),
+a.button-link:active,
+a.files-entry:active,
+a.files-favorite:active,
+a.files-up:active,
+a.link-chip:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a.button-link,
+  a.files-entry,
+  a.files-favorite,
+  a.files-up,
+  a.link-chip {
+    transition: none;
+  }
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+/* A link that does the work of a button, such as opening Google's login page. */
+a.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+/* The second link of a row, so the row keeps one main action. */
+a.button-link.plain {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+button.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+button:disabled,
+.more-picker > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -28,7 +28,7 @@ import {
 
 /** Each browser keeps its own width, as for a column of the Files page: a view choice, not a setting. */
 const widthKey = "eva-pinned-page-width";
-/** The width of the chat list beside a chat on a computer. Keep it in step with `.layout` in `styles.css`. */
+/** The width of the chat list beside a chat on a computer. Keep it in step with `.layout` in `styles/app-layout.css`. */
 const listWidth = 300;
 /** The widths of a phone: the pinned page is always the bar there. Keep it in step with the phone rules. */
 const phoneQuery = "(max-width: 760px)";

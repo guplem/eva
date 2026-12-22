@@ -1,0 +1,142 @@
+.chip {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dialog h3 {
+  font-size: 13px;
+  margin: 12px 0 8px;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 24px;
+  text-align: center;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 20;
+}
+
+.dialog {
+  background: var(--panel);
+  border-radius: var(--radius-dialog);
+  padding: 20px;
+  max-width: 480px;
+  width: 100%;
+  /* Long content, such as the output of a step, scrolls and never pushes the buttons off the screen. */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A dialog fades in with its scrim and grows a little, so it does not flash onto the page. */
+.dialog-backdrop {
+  animation: fade-in var(--dur-fast) var(--ease-out);
+}
+
+.dialog {
+  animation: dialog-in var(--dur-medium) var(--ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop,
+  .dialog {
+    animation: none;
+  }
+}
+
+/* A dialog to read a file or long output in: the narrow box would wrap each line. */
+.dialog.wide {
+  max-width: 960px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+
+/*
+ * The bottom sheet: the form of every dialog on a phone, when `phoneDialogForm` in Dialog.tsx picks it.
+ * The selector wins over the box rules of each dialog, so each dialog only adds its own content rules.
+ */
+@media (max-width: 760px) {
+  .dialog-backdrop.phone-sheet {
+    align-items: flex-end;
+    padding: 0;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+
+  .dialog-backdrop.phone-sheet > [role="dialog"] {
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding: var(--space-3) var(--space-5) max(var(--space-6), env(safe-area-inset-bottom));
+    box-shadow: var(--sheet-shadow);
+    animation: sheet-in var(--dur-medium) var(--ease-out);
+  }
+
+  /* The grab handle says that the sheet came up from the bottom. */
+  .dialog-backdrop.phone-sheet > [role="dialog"]::before {
+    content: "";
+    flex: none;
+    width: 40px;
+    height: 5px;
+    border-radius: 9px;
+    background: var(--line);
+    align-self: center;
+  }
+
+  /* A sheet follows the finger at once, then glides to its place or away (`sheet-drag-watch.ts`). */
+  .dialog-backdrop.phone-sheet > [role="dialog"].sheet-dragging {
+    user-select: none;
+  }
+
+  .dialog-backdrop.phone-sheet > [role="dialog"].sheet-settling {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  /* The buttons of a sheet stack at full width. */
+  .phone-sheet .message-actions {
+    margin-top: 0;
+  }
+
+  .phone-sheet .message-actions button {
+    width: 100%;
+  }
+
+  .phone-sheet .button-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}

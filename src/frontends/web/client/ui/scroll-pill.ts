@@ -1,13 +1,13 @@
 /**
  * The place of the pearl scrollbar pill that a phone draws itself (#1307). The sizes match the pearl
- * scrollbar of the desktop in `styles.css`: a 6 px pill, 4 px from the edge, and a track that keeps
+ * scrollbar of the desktop in `styles/ui-scrollbars.css`: a 6 px pill, 4 px from the edge, and a track that keeps
  * 16 px clear of each end of the box, so the pill never touches a round corner.
  */
 
-/** The complement of the desktop query of the pearl scrollbar in `styles.css`. */
+/** The complement of the desktop query of the pearl scrollbar in `styles/ui-scrollbars.css`. */
 export const phoneScrollbarQuery = "not all and (hover: hover) and (pointer: fine)";
 
-/** The boxes that hide their scrollbar on the desktop too. A test keeps it in step with the Firefox rules of `styles.css`. */
+/** The boxes that hide their scrollbar on the desktop too. A test keeps it in step with the Firefox rules of `styles/ui-scrollbars.css`. */
 export const noPill = ".main-nav-scroll, .files-favorites ul, .files-trail, .composer-replies";
 
 const thickness = 6;

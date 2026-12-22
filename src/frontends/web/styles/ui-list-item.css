@@ -1,0 +1,21 @@
+.list-item {
+  text-align: left;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: var(--radius-input);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-item[aria-current="true"] {
+  background: var(--chip);
+  border-color: var(--line);
+}
+
+.list-item .muted {
+  color: var(--muted);
+  font-size: 12px;
+}

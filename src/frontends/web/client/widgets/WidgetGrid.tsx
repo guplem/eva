@@ -241,7 +241,7 @@ export function WidgetGrid({
 
 /**
  * The narrowest panel that keeps the computer layout. Below it a column is under about 160 px. It is
- * also the width at which the header slot leaves the greeting row (`widgets.css`).
+ * also the width at which the header slot leaves the greeting row (`styles/widgets.css`).
  */
 const computerGridMinPx = 680;
 

@@ -1,0 +1,47 @@
+/* The shared .pill of Settings gives the shape; the dot needs room beside the text. */
+.pill.dot {
+  gap: 6px;
+}
+
+/* The dot gives the state a shape, so colour is never the only signal. */
+.pill.dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pill.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.pill.warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.pill.idle {
+  background: var(--chip);
+  color: var(--muted);
+}
+
+/* The `.st.live` of the reference, such as "In use" beside the green "Active". The dot has no glow,
+   as on "Unread": a glow means that something runs now. */
+.pill.live {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.pill.live.dot::before {
+  background: var(--accent);
+  /* devices.css gives the "This one" pill of a device a glowing dot, and its rule reaches every live pill. */
+  box-shadow: none;
+}
+
+/* A voice or a model in use is on the computer and ready, so its dot is green (#1276). A project in use keeps the
+   accent dot: green there would read as its "Active" status. */
+.pill.live.dot.ready::before {
+  background: var(--ok);
+}

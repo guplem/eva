@@ -1,0 +1,143 @@
+@media (max-width: 760px) {
+  .branches {
+    --branches-side: 14px;
+    padding: 14px var(--branches-side) 0;
+  }
+
+  .branch {
+    min-width: calc(100vw - 28px);
+  }
+
+  /* A phone opens the map from the chat header, so the chat keeps the whole width. */
+  .branch-map-column {
+    display: none;
+  }
+
+  .branch-switch {
+    padding-left: 0;
+  }
+
+  .branch-switcher {
+    flex: 1;
+  }
+
+  .branch-switcher-name {
+    flex: 1;
+  }
+
+  .branch-switcher .icon-button {
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  /* The reference hides the visor on a phone, so the cards get the whole width. */
+  .msg > .mk {
+    display: none;
+  }
+
+  .message.answer {
+    max-width: 100%;
+  }
+
+  /* A phone button is tall for the finger. Its empty lower half fills the card's padding, but never goes past the card.
+     Narrow sides keep the four actions on one row, so each answer is one button row shorter. */
+  .answer-actions {
+    gap: 2px;
+    margin-left: -4px;
+    margin-bottom: calc(-1 * var(--bubble-padding-block));
+  }
+
+  .answer-actions button.ghost {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  /* The actions reach into the padding of the card, so the bar under them starts after it. */
+  .answer-actions + .read-aloud-bar {
+    margin-top: calc(var(--bubble-padding-block) + var(--space-2));
+  }
+
+  /* The tasks button shows only its number. Its words stay for a screen reader. */
+  .answer-tasks-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .message.user,
+  .message.scheduled-prompt {
+    max-width: 85%;
+  }
+
+  .new-chat {
+    padding: var(--space-4) 2px;
+  }
+
+  .new-chat .mk.xl {
+    font-size: 76px;
+  }
+
+  .new-chat h2,
+  .new-chat.day-panel h2 {
+    font-size: 26px;
+  }
+
+  .new-chat.day-panel {
+    padding: 0 0 var(--space-4);
+  }
+
+  .composer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .composer-box {
+    border-radius: var(--radius-bubble);
+  }
+
+  /* The phone shows only the model, as in the reference. The menu shows the effort. */
+  .chip-engine,
+  .chip-effort {
+    display: none;
+  }
+
+  /* The chip starts mid-row, so its menu takes the width of the message box and stays on the screen. */
+  .chip-picker {
+    position: static;
+  }
+
+  .chip-menu {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+  }
+
+  .send {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .composer .chip {
+    min-height: var(--touch-target);
+    padding: 4px 14px;
+  }
+
+  .range-slider {
+    height: 44px;
+  }
+
+  /*
+   * Each step opens its dialog. A full 44 px row spreads the list far apart, so the rows stay compact,
+   * but they touch: a tap between two steps lands on one of them.
+   */
+  .step-list {
+    gap: 0;
+  }
+
+  .step-row {
+    min-height: 32px;
+  }
+}

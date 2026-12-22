@@ -1,0 +1,33 @@
+/* An icon sits beside the words of its button. */
+:where(.settings-shell) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* A quiet button: no fill until the pointer is on it. */
+button.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+button.large {
+  padding: 10px 18px;
+  font-size: var(--text-md);
+}
+
+/* A button that reads as a link, for a way out of a guided step. */
+button.link-button {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: var(--accent-ink);
+  padding: 4px 0;
+  text-decoration: underline;
+}
+
+/* The design has only a "back" chevron, so "next" is the same drawing, turned. */
+.icon.flip {
+  transform: scaleX(-1);
+}

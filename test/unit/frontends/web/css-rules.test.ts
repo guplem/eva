@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { linkedSheetNames, readSheet, sheetFolder } from "../../../support/web-sheets.ts";
+import { readdirSync } from "node:fs";
 
 /**
  * Rules for every style sheet of the web app (issue 675). A rule that breaks one of them needs a
  * comment just before it that starts with "Motion exception:" and gives the reason.
  */
 
-const webFolder = join(import.meta.dir, "../../../../src/frontends/web");
 const exceptionMark = "Motion exception:";
 
 interface Declaration {
@@ -110,9 +109,7 @@ function excepted(block: Block, declaration?: Declaration): boolean {
   return comments.some((comment) => comment.includes(exceptionMark));
 }
 
-const sheets = readdirSync(webFolder)
-  .filter((name) => name.endsWith(".css"))
-  .map((name) => ({ name, root: parse(readFileSync(join(webFolder, name), "utf8")) }));
+const sheets = linkedSheetNames().map((name) => ({ name, root: parse(readSheet(name)) }));
 
 function* rules(): Generator<{ readonly sheet: string; readonly block: Block }> {
   for (const { name, root } of sheets) {
@@ -147,7 +144,12 @@ const rawCurve = /(^|[\s,])(ease|ease-in|ease-out|ease-in-out)(?=$|[\s,])|cubic-
 
 describe("the style sheets of the web app", () => {
   test("found the style sheets", () => {
-    expect(sheets.map((sheet) => sheet.name)).toContain("styles.css");
+    expect(sheets.map((sheet) => sheet.name)).toContain("ui-base.css");
+  });
+
+  test("index.html links every style sheet of the folder, and only those", () => {
+    const files = readdirSync(sheetFolder).filter((name) => name.endsWith(".css"));
+    expect([...linkedSheetNames()].sort()).toEqual(files.sort());
   });
 
   test("a hover style needs a pointer that can hover, so a tap on a phone never leaves it on", () => {
@@ -191,7 +193,7 @@ describe("the style sheets of the web app", () => {
   });
 
   test("each motion token in use is defined", () => {
-    const text = sheets.map(({ name }) => readFileSync(join(webFolder, name), "utf8")).join("\n");
+    const text = sheets.map(({ name }) => readSheet(name)).join("\n");
     const used = new Set([...text.matchAll(/var\((--(?:dur|ease)-[\w-]+)\)/g)].map((match) => match[1] ?? ""));
     expect(used.size).toBeGreaterThan(3);
     for (const token of used) expect(text, token).toContain(`${token}:`);
@@ -201,7 +203,7 @@ describe("the style sheets of the web app", () => {
     const raw: string[] = [];
     for (const { sheet, block } of rules()) {
       // The visor and the looping waits keep the timing that the EVE guide gives them.
-      if (sheet === "visor.css") continue;
+      if (sheet.startsWith("visor-")) continue;
       for (const declaration of block.declarations) {
         if (!timingProperty.test(declaration.property) || declaration.value.includes("infinite")) continue;
         if (excepted(block, declaration)) continue;
@@ -230,7 +232,7 @@ describe("the style sheets of the web app", () => {
   test("the page itself does not bounce or chain its scroll up or down", () => {
     for (const root of ["html", "body"]) {
       const page = [...rules()].filter(
-        ({ sheet, block }) => sheet === "styles.css" && splitList(block.prelude).includes(root),
+        ({ sheet, block }) => sheet === "ui-base.css" && splitList(block.prelude).includes(root),
       );
       const values = page
         .flatMap(({ block }) => block.declarations)
@@ -245,7 +247,7 @@ describe("the style sheets of the web app", () => {
   test("a tap on a control fires at once, with no wait for a double tap", () => {
     const controls = [...rules()].filter(({ sheet, block }) => {
       const selectors = splitList(block.prelude);
-      return sheet === "styles.css" && ["button", "a", '[role="button"]'].every((s) => selectors.includes(s));
+      return sheet === "ui-base.css" && ["button", "a", '[role="button"]'].every((s) => selectors.includes(s));
     });
     const values = controls.flatMap(({ block }) => block.declarations).filter((d) => d.property === "touch-action");
     expect(values.map((declaration) => declaration.value)).toContain("manipulation");

@@ -1,7 +1,7 @@
 /**
  * The pearl scrollbar of a phone (#1307). Chrome on Android draws a flat grey strip at the edge of a
  * box, which looks like a broken border, and a page cannot style it. So the phone hides it in
- * `styles.css`, and this file draws the pearl pill instead. The pill shows only while a box scrolls,
+ * `styles/ui-scrollbars.css`, and this file draws the pearl pill instead. The pill shows only while a box scrolls,
  * as on Android and iOS: the cut content already shows that the box scrolls. It is only a sign, so a
  * finger cannot drag it. `scroll-pill.ts` decides its place.
  */

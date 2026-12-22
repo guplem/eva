@@ -26,9 +26,9 @@
 ## Theme
 
 - Follow the EVE design in `docs/design/eve/README.md`. It owns the colour tokens, the radii, the fonts and the icons.
-- Take every colour from the EVE tokens at the top of `styles.css`, such as `--panel`, `--ink`, `--accent` and `--ok`. Write no raw colour in a component rule.
-- Take each space and text size from the `--space-*` and `--text-*` scale in `styles.css`.
-- Take each duration and curve from the `--dur-*` and `--ease-*` tokens in `styles.css`.
+- Take every colour from the EVE tokens at the top of `styles/ui-tokens.css`, such as `--panel`, `--ink`, `--accent` and `--ok`. Write no raw colour in a component rule.
+- Take each space and text size from the `--space-*` and `--text-*` scale in `styles/ui-tokens.css`.
+- Take each duration and curve from the `--dur-*` and `--ease-*` tokens in `styles/ui-tokens.css`.
 - Animate only to give feedback, to show where a thing comes from, or to bridge a change.
 - Never make a person wait for motion. A thing that comes in starts to show on the first frame, and no motion delays a tap. A switch of chat does not animate.
 - Give the root of each new menu, dialog or toast `ref={exitFade}` from `client/ui/exit-fade.ts`, or `useExitFadeRef` when it also needs a ref object. Its still copy fades out in `--dur-exit` and takes no input (#1317).
@@ -44,6 +44,15 @@
   - Inside a card, show `ProgressBar`. Give it the share of the work when Eva knows it, so it fills and shows the percentage. With no share, two lines of light move across it again and again. Give it a `detail` for a short fact beside the percentage, such as the time left.
   - For content that fills a large area, such as a chat or a list, show a skeleton with the shape of that content.
   - A button label such as "Testing…" is not enough. While the button waits, put a `ButtonSpinner` before its label, give the button `aria-busy`, and show a `ProgressBar` below it. Give both the same share.
+
+## Style sheets
+
+`styles/` holds every sheet. `index.html` links each one, and the order of the links is the order of the cascade. A sheet name is the module of `client/` that owns its rules, a dash, and a subject: `sessions-chat-list.css`, `ui-tokens.css`.
+
+- Put a new rule in the sheet of the module that owns it. Put a part that many modules share in a `ui-` sheet. Do not add a rule to a sheet of another subject.
+- Add a new sheet when no sheet has the subject. Link it in `index.html` after the sheets that it must follow. A test fails when a sheet is not linked.
+- Keep an at-rule (`@media`, `@keyframes`) whole in one sheet. Do not move a rule across others that can match the same element: the later rule wins.
+- Tests read sheets through `test/support/web-sheets.ts`, in the order of `index.html`.
 
 ## Phone keyboard
 

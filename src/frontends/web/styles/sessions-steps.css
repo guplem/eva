@@ -1,0 +1,181 @@
+/* Folded steps */
+.step-fold {
+  margin-bottom: 10px;
+}
+
+.steps-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: var(--chip);
+  border-radius: var(--radius-input);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+}
+
+.steps-line .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.steps-line > span {
+  display: inline-flex;
+  flex: none;
+}
+
+.steps-line > .steps-last {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  font: 400 11.5px var(--mono);
+}
+
+/* The pill names the action in the interface font. The mono text names its target, such as a file. */
+.step-pill {
+  font-family: var(--font);
+  background: var(--panel);
+  color: var(--accent-ink);
+}
+
+.steps-last .step-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps-arrow .icon {
+  transition: rotate var(--dur-fast) var(--ease-out);
+}
+
+.steps-arrow.open .icon {
+  rotate: 180deg;
+}
+
+.steps-line .failed {
+  color: var(--bad);
+}
+
+.step-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.step-list > li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  font: 400 11.5px/1.5 var(--mono);
+  color: var(--ink);
+}
+
+/* Each step is a button that opens its dialog, so it fills its line. */
+.step-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step-row:hover .step-text {
+    text-decoration: underline;
+  }
+}
+
+.step-list .step-row .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-ink);
+}
+
+.step-list .step-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A message is the agent's prose, not a target such as a file, so it takes the interface font. */
+.step-message {
+  font-family: var(--font);
+}
+
+/* An earlier message shows whole, so the person reads it where it came in the turn. */
+.step-list > li.step-whole-message {
+  display: block;
+  margin: 2px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  font: 500 var(--text-sm) / 1.5 var(--font);
+}
+
+.step-message-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 11px var(--mono);
+  color: var(--accent-ink);
+}
+
+.step-list .step-message-head .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.step-message-body {
+  overflow-wrap: anywhere;
+}
+
+/* The link reads as the interface, not as one more command. */
+.step-list > li.step-filter {
+  justify-content: flex-end;
+  font: 600 var(--text-sm) var(--font);
+}
+
+.step-filter .link-button {
+  padding: 2px 0;
+  text-decoration: none;
+}
+
+.step-list > li.failed,
+.step-list > li.failed .icon {
+  color: var(--bad);
+}
+
+.step-list > li.muted {
+  color: var(--muted);
+}
+
+/* Working */
+.working {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}

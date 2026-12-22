@@ -1,0 +1,42 @@
+/* The choices of a retry or a fork of a Project chat (issue 523): one button for each, with a line under its name. */
+.branch-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.branch-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  text-align: left;
+}
+
+.branch-choice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.branch-choice-detail {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* A chat from another clone names the chat that it came from above its first message. */
+.forked-from {
+  margin: 0 0 var(--space-2);
+}
+
+/* The files of the question before a retry (#525). A long list scrolls, so the buttons stay in view. */
+.undo-files ul {
+  max-height: 10rem;
+  overflow-y: auto;
+  /* A short list inside a dialog: at its end, the scroll goes on to the dialog. */
+  overscroll-behavior: auto;
+  margin-block: var(--space-1) var(--space-3);
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}

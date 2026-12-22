@@ -30,7 +30,7 @@ export function DesignReference(): ReactElement {
       <AppearanceCard />
       <Card
         title="Colours"
-        description="Every colour is a token in styles.css. Write var(--token) in a rule, never a raw colour."
+        description="Every colour is a token in styles/ui-tokens.css. Write var(--token) in a rule, never a raw colour."
       >
         {colourGroups.map((group) => (
           <section key={group.title} className="design-group" aria-label={group.title}>

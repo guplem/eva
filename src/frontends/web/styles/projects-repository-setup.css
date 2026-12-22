@@ -1,0 +1,36 @@
+/* The repository setup: each section of a report, with its items as the step rows of Remote access. */
+.fix-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.fix-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  /* On a phone, "Fix all" goes under the repository name, so the name keeps the width. */
+  .card-header:has(> .fix-button) {
+    flex-wrap: wrap;
+  }
+
+  .card-header > .fix-button {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+
+.setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.setup-section h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

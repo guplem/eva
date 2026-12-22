@@ -1,0 +1,251 @@
+/*
+ * Festive eyes: the eyes of a special day (client/visor/festive-art.ts). They replace the face only in
+ * welcome places. Each day sets its own hue, so the glow follows the day, not the theme.
+ */
+.mk.festive {
+  --eye: oklch(0.87 min(var(--festive-chroma), 0.13) var(--festive-hue));
+  --glow: oklch(0.74 var(--festive-chroma) var(--festive-hue));
+}
+
+.mk.festive .eyes {
+  gap: 0.14em;
+  color: var(--eye);
+}
+
+.mk.festive .eyes svg {
+  display: block;
+  width: 0.3em;
+  height: 0.3em;
+  overflow: visible;
+}
+
+.mk.festive .cut {
+  fill: var(--visor2);
+}
+
+.mk.festive .cut-line {
+  stroke: var(--visor2);
+}
+
+.mk.festive .tint {
+  fill: var(--glow);
+}
+
+.mk.festive .shell-line {
+  stroke: var(--shell);
+}
+
+.festive-scene,
+.festive-decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.festive-scene {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.festive-decoration svg {
+  position: absolute;
+  overflow: visible;
+}
+
+.f-beat .eyes svg {
+  animation: festive-beat 1.4s ease-in-out infinite;
+}
+
+.f-pop .eyes svg {
+  animation: festive-pop 1.8s ease-out infinite;
+}
+
+.f-spin .eyes svg {
+  animation: festive-spin 6s linear infinite;
+}
+
+.f-sun .eyes svg {
+  animation: festive-spin 14s linear infinite;
+}
+
+.f-spin .eyes svg:last-child {
+  animation-direction: reverse;
+}
+
+.f-twinkle .eyes svg {
+  animation: festive-twinkle 1.6s ease-in-out infinite;
+}
+
+.f-flicker .eyes svg {
+  transform-origin: 50% 90%;
+  animation: festive-flicker 0.5s ease-in-out infinite;
+}
+
+.f-wobble .eyes svg,
+.f-jordi .eyes svg:first-child {
+  transform-origin: 50% 90%;
+  animation: festive-wobble 1.2s ease-in-out infinite;
+}
+
+.f-sway .eyes svg {
+  transform-origin: 50% 10%;
+  animation: festive-sway 2.4s ease-in-out infinite;
+}
+
+.f-chill .eyes svg {
+  transform-origin: 50% 85%;
+  animation: festive-sway 4.5s ease-in-out infinite;
+}
+
+.f-bloom .eyes svg {
+  animation: festive-bloom 3s ease-in-out infinite;
+}
+
+.f-slit .eyes svg {
+  animation: festive-slit 4s ease-in-out infinite;
+}
+
+/* A slow, shallow glow: a fast or deep one makes the moons flicker. */
+.f-moon .eyes svg {
+  --glow-low: 0.88;
+  animation: festive-glow 8s ease-in-out infinite;
+}
+
+.f-beat .eyes svg:last-child,
+.f-pop .eyes svg:last-child,
+.f-twinkle .eyes svg:last-child,
+.f-wobble .eyes svg:last-child,
+.f-sway .eyes svg:last-child,
+.f-chill .eyes svg:last-child {
+  animation-delay: 0.4s;
+}
+
+.f-flicker .eyes svg:last-child {
+  animation-duration: 0.43s;
+}
+
+.f-bounce .eyes {
+  animation: festive-bounce 1.6s ease-in-out infinite;
+}
+
+.f-look .eyes {
+  animation: festive-look 4s ease-in-out infinite;
+}
+
+.f-candle .eyes {
+  animation: festive-candle 3.2s infinite;
+}
+
+.f-jump .eyes {
+  animation: festive-jump 1.4s ease-out infinite;
+}
+
+.f-tremble .eyes {
+  animation: festive-tremble 0.18s linear infinite;
+}
+
+.f-tilt {
+  animation: festive-tilt 3.2s ease-in-out infinite;
+}
+
+.f-jordi .page {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: festive-flip 2.8s ease-in-out infinite;
+}
+
+.f-code .caret {
+  animation: festive-caret 1s steps(1) infinite;
+}
+
+.f-steam .steam {
+  animation: festive-steam 1.8s ease-out infinite;
+}
+
+.f-flake,
+.f-star,
+.f-confetti,
+.f-puff,
+.f-meteor {
+  position: absolute;
+  top: 0;
+}
+
+.f-flake,
+.f-star {
+  width: 0.05em;
+  height: 0.05em;
+  border-radius: 50%;
+  background: oklch(0.95 0.03 var(--festive-hue));
+}
+
+.f-flake {
+  animation: festive-fall linear infinite;
+}
+
+.f-star {
+  animation: festive-glow ease-in-out infinite;
+}
+
+.f-fade {
+  --glow-low: 0;
+}
+
+/* At least one pixel: the smallest stars would vanish on the 76 px visor. */
+.f-sky {
+  width: max(1px, var(--size));
+  height: max(1px, var(--size));
+  animation: none;
+}
+
+.f-sky.f-fade {
+  animation: festive-glow ease-in-out infinite;
+}
+
+.f-confetti {
+  width: 0.05em;
+  height: 0.025em;
+  animation: festive-drift linear infinite;
+}
+
+.f-meteor {
+  width: 0.22em;
+  height: 0.02em;
+  border-radius: 99px;
+  background: linear-gradient(90deg, oklch(0.97 0.03 var(--festive-hue)), transparent);
+  rotate: -33deg;
+  animation: festive-streak 2.6s ease-out infinite;
+}
+
+/*
+ * A shooting star now and then: most of the cycle, the sky stays empty. It falls to the right, head
+ * first. The rotate property turns the frame of its transform, so it moves along its own length.
+ */
+.f-shoot {
+  width: 0.26em;
+  background: linear-gradient(90deg, transparent, oklch(0.97 0.03 var(--festive-hue)));
+  rotate: 25deg;
+  opacity: 0;
+  animation: festive-shoot 9s ease-out 2s infinite;
+}
+
+.f-puff {
+  top: auto;
+  bottom: 0.1em;
+  width: 0.1em;
+  height: 0.1em;
+  border-radius: 50%;
+  background: oklch(0.9 0.02 var(--festive-hue));
+  filter: blur(0.02em);
+  animation: festive-puff 3.6s ease-out infinite;
+}
+
+.f-bee {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 0.14em;
+  height: 0.1em;
+  margin: -0.05em -0.07em;
+  animation: festive-orbit 4s linear infinite;
+}

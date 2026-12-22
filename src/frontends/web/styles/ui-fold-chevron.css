@@ -1,0 +1,20 @@
+/* ==========================================================================
+   A folded part: a flex summary loses the marker of the browser, so an arrow at its end says that the part opens.
+   ========================================================================== */
+
+.fold-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+details[open] > summary > .fold-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-chevron {
+    transition: none;
+  }
+}

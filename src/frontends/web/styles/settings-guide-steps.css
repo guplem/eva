@@ -1,0 +1,68 @@
+/* The numbered steps of a guide: big round numbers, so a person sees where they are. */
+.guide-steps {
+  list-style: none;
+  counter-reset: guide;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.guide-steps > li {
+  counter-increment: guide;
+  position: relative;
+  padding-left: 40px;
+  min-height: 28px;
+  line-height: 1.5;
+}
+
+/* A block inside a step, such as a command or a field, sits below the step's text. */
+.guide-steps > li > :is(div, ul, label, section) {
+  margin-top: var(--space-2);
+}
+
+.guide-steps > li::before {
+  content: counter(guide);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  color: var(--soft-ink);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.guide-steps h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.command-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.command-line code {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-md);
+}
+
+.code-block {
+  display: block;
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+  overflow-wrap: anywhere;
+}

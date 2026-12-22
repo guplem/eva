@@ -1,0 +1,278 @@
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The line of the text. A folded box (#943) puts the + button and Send in it too. */
+.composer-line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.composer-line textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The field of the text, beside the + button and Send. */
+.composer-field {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+/*
+ * The text shows its Markdown in colour (#1393). The fill of a code block and the bar of a quote reach past the text
+ * on each side. So the text gets room for them in its padding, and the margin keeps each glyph where it was.
+ */
+.composer-text {
+  margin-inline: calc(-1 * var(--space-2));
+}
+
+.composer-box .composer-text > textarea {
+  padding-inline: var(--space-2);
+}
+
+/*
+ * On a computer, the box has little padding at its right side, so the fill of a code block stops nearer to the text
+ * there. On a phone, the buttons beside the text give room on both sides, so the fill reaches as far on each side.
+ */
+@media (min-width: 761px) {
+  .composer-text .raw-editor-layer :is(.raw-code, .raw-fence, .raw-front-matter) {
+    margin-inline-end: calc(-1 * var(--space-1));
+    padding-inline-end: var(--space-1);
+  }
+}
+
+/*
+ * The suggested replies (#1166): a row of chips above the box. The row scrolls sideways when the chips do not fit.
+ * A scroll bar showed as soon as a chat opened (#1172), so the row has none. A mouse scrolls it with Shift and the
+ * wheel, and Tab moves along the chips.
+ * The negative margin and the padding keep the shadow of a chip uncut by the scroll.
+ */
+.composer-replies {
+  --replies-fade: var(--space-8);
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  padding: var(--space-2);
+  /* An edge fades only while more chips wait past it. The mask reads only the alpha of --ink. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ink) var(--replies-fade-start),
+    var(--ink) calc(100% - var(--replies-fade-end)),
+    transparent
+  );
+}
+
+/* Firefox reads its own rule in the pearl scrollbar rules of ui-scrollbars.css. */
+.composer-replies::-webkit-scrollbar {
+  display: none;
+}
+
+@property --replies-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --replies-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The scroll moves each fade. A row with nothing to scroll has no timeline, so it keeps both edges sharp. */
+@supports (animation-timeline: scroll()) {
+  .composer-replies {
+    animation:
+      replies-fade-start linear both,
+      replies-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range:
+      0 var(--replies-fade),
+      calc(100% - var(--replies-fade)) 100%;
+  }
+}
+
+@keyframes replies-fade-start {
+  from {
+    --replies-fade-start: 0px;
+  }
+
+  to {
+    --replies-fade-start: var(--replies-fade);
+  }
+}
+
+@keyframes replies-fade-end {
+  from {
+    --replies-fade-end: var(--replies-fade);
+  }
+
+  to {
+    --replies-fade-end: 0px;
+  }
+}
+
+/* A long reply wraps inside its chip, so it never shows cut (#1127). */
+.composer .chip.composer-reply {
+  flex: none;
+  max-width: min(320px, 85%);
+  /* Smaller than the text of the box, so the replies stay a hint and not the main thing (#1172). */
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* Not --shadow: the row would need 36 px of room above and below for it (#1172). */
+  box-shadow: var(--shadow-small);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .composer .chip.composer-reply:hover {
+    background: var(--soft);
+  }
+}
+
+/* On a computer, the first reply holds the key that puts it in the box. */
+.composer .chip.composer-reply.first {
+  padding-inline-end: var(--space-2);
+  border-color: color-mix(in oklch, var(--accent) 35%, var(--line));
+  background: var(--soft);
+}
+
+.composer-reply kbd {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--panel);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* A finger needs a tall target, also on a wide tablet. It has no Tab key, so the first chip looks like the others. */
+@media (pointer: coarse) {
+  /* The chips stand alone in their row, so 32 px stays far above the 24 px of WCAG 2.2 AA (#1172). */
+  .composer .chip.composer-reply {
+    min-height: 32px;
+  }
+
+  .composer-reply kbd {
+    display: none;
+  }
+
+  .composer .chip.composer-reply.first {
+    padding-inline-end: var(--space-3);
+    border-color: var(--line);
+    background: var(--panel);
+  }
+}
+
+/* A short screen gets one row: the + button, the text and Send. */
+.composer-box.folded {
+  padding: var(--space-1);
+  gap: var(--space-1);
+}
+
+.composer-box.folded textarea {
+  margin-block: var(--space-2);
+}
+
+.composer-box.folded > .composer-files,
+.composer-box.folded > .composer-row {
+  padding: 0 var(--space-2) var(--space-1);
+}
+
+/* The + menu opens above the whole box, not only above the button. */
+.composer-box.folded .chip-picker {
+  position: static;
+}
+
+/* The + button matches Send, so the row stays balanced around the text. */
+.composer-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+@media (pointer: coarse) {
+  .composer-plus {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+/* The + menu holds many settings, so it scrolls before it passes the top of a window that a keyboard made low. */
+.chip-menu.composer-menu {
+  max-height: calc(var(--composer-visible-height, 100dvh) * 0.7);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The settings of the row take the look of a menu inside the + menu. */
+.chip-menu .composer-actions {
+  min-width: 0;
+  /* The line under the actions keeps the small space of the lines between them, not the gap of the menu. */
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(var(--space-1) - var(--chip-menu-gap));
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+/* The headings of the text actions and the saved prompts look like the Engine and Model labels below them (#1314). */
+.chip-menu .composer-actions .menu-group {
+  /* 12px is the side padding of a menu item (--button-padding), so the heading starts in the column of its items. */
+  padding: var(--space-3) 12px var(--space-1);
+}
+
+/* The labels, the controls and the notes start in the column of the item names above them. */
+.chip-menu.composer-menu > .chip-section,
+.chip-menu.composer-menu > .chip-group {
+  padding-inline: var(--space-1);
+}
+
+/* A text too long for the box offers the large editor from the top corner. */
+.composer-expand {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  color: var(--muted);
+}
+
+/* In a folded box the button sits above Send, beside the text, so only the full box makes room for it. */
+.composer-box:not(.folded):has(> .composer-expand) textarea {
+  padding-inline-end: calc(var(--space-8) + var(--space-2));
+}
+
+/* In a folded box the expand button sits above Send in one column. The text stays tall enough to hold both. */
+.composer-box.folded:has(> .composer-expand) textarea {
+  min-height: calc(2 * var(--touch-target));
+}
+
+.composer-box.expanded textarea {
+  height: var(--composer-editor-height);
+  min-height: var(--composer-editor-height);
+  max-height: none;
+}

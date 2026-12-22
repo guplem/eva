@@ -1,0 +1,51 @@
+/*
+ * The on/off switch of the EVE design (`.tog`): a `<button role="switch">` with `aria-checked`.
+ * The knob moves, so the state shows by shape too. The pseudo-elements draw it, so the button
+ * can take a finger's touch-target height on a phone. The role in the selector wins over a page's button style.
+ */
+.toggle[role="switch"] {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.toggle[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 13px);
+  left: 1px;
+  width: 42px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+}
+
+.toggle[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: var(--knob-shadow);
+}
+
+.toggle[role="switch"][aria-checked="true"]::before {
+  background: var(--accent);
+}
+
+.toggle[role="switch"][aria-checked="true"]::after {
+  left: 20px;
+}
+
+.toggle[role="switch"]:disabled,
+.toggle[role="switch"][aria-disabled="true"] {
+  opacity: 0.6;
+}

@@ -1,0 +1,129 @@
+/* New chat: the section "New chat" of the reference (hello, .sug). */
+.new-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+.new-chat h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.new-chat p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+/* The greeting line that opens the notification center (#1315): the text of the line, with an
+   underline and a chevron, so it reads as a way in. */
+.new-chat .greeting-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The day panel (#972): the home page with widgets. The greeting takes one row, and the widget grid the rest. */
+.new-chat.day-panel {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-5);
+  padding: var(--space-2) 0 var(--space-4);
+  text-align: left;
+}
+
+.day-greeting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.day-greeting-text {
+  /* The greeting takes its whole line first: the header slot shrinks, then drops below it (#1007).
+     A basis of 0 gave a long greeting, such as "Good afternoon.", only the minimum, so it wrapped. */
+  flex: 1 1 auto;
+  min-width: 16rem;
+}
+
+.new-chat.day-panel h2 {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+/* The message suggestions (#1231): one column of short rows on each screen, so five fit above the message box. */
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 480px;
+}
+
+/* The phone path to the editor, so it takes a whole touch target. */
+.suggestions-edit {
+  min-height: var(--touch-target);
+}
+
+.suggestions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.suggestion.card {
+  flex-direction: row;
+  align-items: center;
+  min-height: var(--touch-target);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 600;
+  /* The press of a button, not the slow ring of a card flash: a hover ring changes at once. */
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .suggestion.card:hover {
+    box-shadow:
+      var(--shadow),
+      0 0 0 2px var(--soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestion.card {
+    transition: none;
+  }
+}
+
+.suggestion .icon {
+  flex: none;
+  color: var(--accent-ink);
+}
+
+.suggestion small {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-xs);
+}

@@ -1,0 +1,55 @@
+.main {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  background: var(--main-gradient);
+}
+
+.main-header {
+  display: flex;
+  align-items: center;
+  /* A long branch name and the buttons must not push the page wider than a phone. */
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.main-header h1 {
+  font-size: 18px;
+  margin: 0;
+  flex: 1;
+  /* A long title without spaces must not push the pencil and the badge off a phone screen. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons beside the title keep their size, so a long title wraps instead. */
+.main-header > button {
+  flex-shrink: 0;
+}
+
+.badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+}
+
+.usage-limit {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.usage-limit.rejected {
+  color: var(--bad);
+}
+
+.turn-note {
+  font-size: 13px;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}

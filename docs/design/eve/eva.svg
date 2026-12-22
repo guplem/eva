@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -22 160 160" width="160" height="160">
-  <!-- EVE's visor with the shell ring. The eyes search and blink, as the e-scan face of visor.css. -->
+  <!-- EVE's visor with the shell ring. The eyes search and blink, as the e-scan face of styles/visor-face.css. -->
   <style>
     .look { animation: look 6s ease-in-out infinite; }
     .eye { transform-box: fill-box; transform-origin: center; animation: blink 6s infinite; }

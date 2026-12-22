@@ -1,0 +1,201 @@
+/* Behind the app, the document has nothing to scroll: a fixed body gives it no height, and clips each stray part.
+   Without this, a part that reaches below the screen for a moment lets a swipe move the whole app away (#1378).
+   The login page has no app shell, so it still scrolls with the document. */
+body:has(.app) {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* 100dvh follows the visible height when the phone browser shows or hides its address bar. */
+/* A computer: the nav rail, then the content. A phone: the content, then the tab bar. */
+.app {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* The safe-area insets keep the content clear of the notch when Eva runs from the home screen. */
+.app-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 0;
+}
+
+.app-body > .layout,
+.app-body > .main {
+  flex: 1;
+  min-height: 0;
+}
+
+.main-nav {
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: max(18px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  box-shadow: inset -1px 0 0 var(--line);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* Only the entries between the visor and Settings scroll, so a low window still shows Settings (#911).
+   The pearl scrollbar hides here: see its rules. The padding keeps the focus ring whole. */
+.main-nav-scroll {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.main-nav-visor {
+  display: grid;
+  /* The padding of the part that scrolls adds the rest of the space under the visor. */
+  margin-bottom: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+}
+
+/* The count and the dot sit on the visor, as the badges sit on the other buttons (#566). */
+.main-nav-visor .nav-icon {
+  display: grid;
+  position: relative;
+}
+
+.main-nav-visor[aria-current="page"] .mk {
+  box-shadow: 0 0 0 3px var(--soft);
+}
+
+.main-nav-visor .nav-badge {
+  top: -4px;
+  right: -8px;
+}
+
+/* An unread chat is news, not a wait: it takes the accent, as the unread dot of the chat list does. */
+.nav-badge.news {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.nav-badge.bad {
+  background: var(--bad);
+  color: var(--bad-bg);
+}
+
+.nav-dot {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--side);
+}
+
+/* The bell and the phone's gear sit at the right of the home page's header (#761). */
+.home-buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* The home page puts its button to the widget layout before the bell (#985). */
+.home-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.home-actions .home-buttons {
+  margin-left: 0;
+}
+
+/* The bell holds the count and the dot of the visor. The gear holds the count of the Settings badge. */
+.home-bell,
+.home-gear {
+  position: relative;
+}
+
+.home-bell .nav-badge,
+.home-gear .nav-badge {
+  top: -6px;
+  right: -2px;
+  left: auto;
+}
+
+.home-bell .nav-dot {
+  top: -2px;
+  right: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.nav-button {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border: none;
+  border-radius: var(--radius-rail);
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.nav-button .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-button[aria-current="page"] {
+  background: var(--soft);
+  color: var(--accent-ink);
+}
+
+/* The rail shows only the icon. The name stays for a screen reader, and the title shows it on hover.
+   Without top and left, a hidden label deep in a scrolled panel makes the whole page taller, so the page scrolls too. */
+.nav-label,
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nav-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--warn);
+  color: var(--on-warn);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}

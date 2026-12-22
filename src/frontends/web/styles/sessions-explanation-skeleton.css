@@ -1,0 +1,19 @@
+/* The placeholder of the explanation: grey lines of different widths, as many as the input has lines. */
+.explanation-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.explanation-skeleton .skeleton-line:nth-child(3n + 1) {
+  width: 92%;
+}
+
+.explanation-skeleton .skeleton-line:nth-child(3n + 2) {
+  width: 76%;
+}
+
+.explanation-skeleton .skeleton-line:nth-child(3n) {
+  width: 58%;
+}

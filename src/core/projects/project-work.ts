@@ -62,13 +62,8 @@ import {
 } from "./project-file.ts";
 import { ghApiRequest, readRepositoryFacts, type GithubRequest } from "./repository-facts.ts";
 import { ghApiWrite, runDirectFixes, type GithubWrite } from "./repository-fixes.ts";
-import {
-  chatRequest,
-  missesFacts,
-  unreadableReport,
-  type RepositoryFacts,
-  type SetupReport,
-} from "./repository-setup.ts";
+import { chatRequest, missesFacts, unreadableReport } from "./repository-setup.ts";
+import type { RepositoryFacts, SetupReport } from "./setup-report.ts";
 import { repositoryTypeOf, type RepositoryTypeName } from "./repository-types.ts";
 import { manifestPath } from "../widgets/widget-contract.ts";
 import { emptyToolCacheTrash, removeToolCache } from "../tool-caches.ts";

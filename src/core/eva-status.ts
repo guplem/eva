@@ -6,7 +6,7 @@ import type { RemoteAccess } from "./remote-access/remote-access.ts";
 import type { StatusFormat } from "./settings/eva-settings.ts";
 import type { ChatBlocker } from "./setup/progress.ts";
 import type { UpdateStatus } from "./updates/updater.ts";
-import type { VaultSyncState } from "./vault/vault-sync.ts";
+import type { VaultSyncState } from "./vault/vault-sync-state.ts";
 
 /** The last finished turn's token counts, so a broken prompt cache shows (lesson 120). */
 export interface LastTurnStatus extends TurnUsage {

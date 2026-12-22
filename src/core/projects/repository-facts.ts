@@ -7,7 +7,7 @@ import { parse as parseYaml } from "yaml";
 import { EvaError, isEvaError } from "../../shared/errors.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import { manifestPath } from "../widgets/widget-contract.ts";
-import type { HookFacts, RepositoryFacts, WorkflowFacts } from "./repository-setup.ts";
+import type { HookFacts, RepositoryFacts, WorkflowFacts } from "./setup-report.ts";
 
 export interface GithubAnswer {
   readonly status: number;

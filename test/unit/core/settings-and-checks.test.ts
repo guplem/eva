@@ -19,7 +19,7 @@ import { fakeGh } from "../../support/fake-gh.ts";
 import { ghInstallRunner, serveGhRelease } from "../../support/fake-gh-release.ts";
 import { fakeGithub, fakeGithubWrite } from "../../support/fake-github.ts";
 import type { GithubRequest } from "../../../src/core/projects/repository-facts.ts";
-import type { SetupReport } from "../../../src/core/projects/repository-setup.ts";
+import type { SetupReport } from "../../../src/core/projects/setup-report.ts";
 import { FakeTelegram } from "../../support/fake-telegram.ts";
 import { fakeGoogle } from "../../support/fake-google.ts";
 import { googleScopes } from "../../../src/core/google/google-scopes.ts";

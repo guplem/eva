@@ -40,7 +40,7 @@ import {
 } from "./vault-crypto.ts";
 import type { VaultKeys } from "./vault-keys.ts";
 import { maxEncryptedBytes, type VaultSecrets } from "./vault-secrets.ts";
-import { maxScannedFileBytes } from "./vault-sync.ts";
+import { maxScannedFileBytes } from "./vault-commit-rules.ts";
 
 /** The steps of the vault sync that a change needs. */
 export interface VaultSteps {

@@ -19,7 +19,8 @@ import { dateToFileText, parseFileDate, parseFileDuration, parseImportance } fro
 import { placeLabel } from "./place-label.ts";
 import { daysBetween, viewThing, type ThingCompletion, type ThingView } from "./thing-view.ts";
 import type { BrokenThingFile, ThingEntry } from "./thing-scan.ts";
-import type { ThingChanges, ThingsOverview, ThingsService } from "./things-service.ts";
+import type { ThingsOverview, ThingsService } from "./things-service.ts";
+import type { ThingChanges } from "./thing-writer.ts";
 
 /** A Thing in a list or a view: its view, with the time left in the session and the fields of Eva's work. */
 export interface ThingCard extends ThingView {

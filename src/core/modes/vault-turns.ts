@@ -4,7 +4,7 @@
  * what changed between the two snapshots (#525).
  */
 import type { SessionRecord } from "../sessions/session-store.ts";
-import type { VaultSyncState } from "../vault/vault-sync.ts";
+import type { VaultSyncState } from "../vault/vault-sync-state.ts";
 import { turnSnapshotRef } from "../vault/vault-snapshots.ts";
 
 export interface VaultSyncPort {

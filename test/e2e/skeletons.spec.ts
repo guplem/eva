@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { logIn } from "./support/login.ts";
 
 /**
  * A skeleton must have the shape of the page that comes, or the page jumps when it loads.
@@ -19,13 +20,6 @@ interface Part {
   readonly copies: string;
   readonly edges: readonly Edge[];
   readonly box: Record<Edge, number>;
-}
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
 /** The named parts of the skeleton on the page, in the order of the page. */

@@ -1,18 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { tellEvaText } from "../../src/frontends/web/client/pages/page-frames.ts";
 import { demoChartPage } from "./demo-pages.ts";
+import { logIn } from "./support/login.ts";
 
 /**
  * Save and Pin of a page of a chat (#1130) in a real browser. Each test sketches a page with a name
  * of its own: a saved page outlives its test, and the tests share one demo server.
  */
-
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel(/Token/).fill("e2e-demo-token");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
 
 /** Sends one message in a new chat, and waits for the page of the answer. */
 async function sketch(page: Page, name: string): Promise<void> {

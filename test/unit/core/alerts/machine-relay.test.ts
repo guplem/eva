@@ -63,6 +63,28 @@ describe("MachineRelay", () => {
     expect(alerts.openAlerts()).toEqual([]);
   });
 
+  test("a problem that the person hid or snoozed on another machine is hidden on the hub too", () => {
+    const until = "2026-10-18T09:00:00Z";
+    writeMachineReport(
+      vault,
+      {
+        machine: "laptop",
+        version: "1",
+        problems: [
+          { key: "hidden", ...problem, hidden: true },
+          { key: "snoozed", ...problem, hidden: true, hiddenUntil: until },
+          { key: "shown", ...problem },
+        ],
+      },
+      now,
+    );
+    const { alerts, relay } = make();
+    relay.exchange();
+    expect(alerts.isHidden("machine:laptop:hidden")).toBe(true);
+    expect(alerts.isHidden("machine:laptop:snoozed")).toBe(true);
+    expect(alerts.isHidden("machine:laptop:shown")).toBe(false);
+  });
+
   test("a satellite dismisses what it relayed, and the problems of a thing that only the hub runs", () => {
     writeMachineReport(vault, { machine: "laptop", version: "1", problems: [{ key: "telegram", ...problem }] }, now);
     const { alerts, relay } = make();

@@ -31,9 +31,12 @@ export interface TelegramRemoteAccessOptions {
 
 export class TelegramRemoteAccess {
   private readonly options: TelegramRemoteAccessOptions;
+  /** True while the first tap sends its message: Eva asks for the restart only after it. */
+  private turningOn: boolean;
 
   constructor(options: TelegramRemoteAccessOptions) {
     this.options = options;
+    this.turningOn = false;
   }
 
   /** The address, or the setup steps with a button for each step that Eva can do. */
@@ -107,17 +110,22 @@ export class TelegramRemoteAccess {
       await this.show(chatId, topicId, access);
       return;
     }
-    if (this.options.restarting()) {
+    if (this.turningOn || this.options.restarting()) {
       await this.options.sender.send(chatId, topicId, "Eva restarts already.");
       return;
     }
-    this.options.eva.settings.update({ remoteAccess: { tailscaleServe: true } });
-    await this.options.sender.send(
-      chatId,
-      topicId,
-      "Phone access is on. Eva restarts now to start it. Send /link in a minute for the next step.",
-    );
-    this.options.restart();
+    this.turningOn = true;
+    try {
+      this.options.eva.settings.update({ remoteAccess: { tailscaleServe: true } });
+      await this.options.sender.send(
+        chatId,
+        topicId,
+        "Phone access is on. Eva restarts now to start it. Send /link in a minute for the next step.",
+      );
+      this.options.restart();
+    } finally {
+      this.turningOn = false;
+    }
   }
 
   /** Waits until the install ends, reading the status as the web page does. */

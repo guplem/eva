@@ -65,6 +65,16 @@ describe("EngineUpdates", () => {
     expect(alerts.openProblems()).toHaveLength(1);
   });
 
+  test("a tick that runs nothing does not report the old failure again", async () => {
+    const { updates, alerts } = harness();
+    updates.updateNow();
+    await finished(updates);
+    alerts.dismiss("engine_update");
+    updates.tick();
+    await Bun.sleep(1);
+    expect(alerts.openProblems()).toEqual([]);
+  });
+
   test("an update that waits runs at a tick when Eva is idle", async () => {
     const { updates, alerts, setIdle } = harness();
     setIdle(false);

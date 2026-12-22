@@ -39,7 +39,7 @@ import { TelegramUpdates } from "./telegram-updates.ts";
 import { TelegramUsageLines } from "./telegram-usage-lines.ts";
 
 /** The functions run later than the build of the parts, so each one gives the bot's value of that moment. */
-export interface TelegramPartsOptions {
+export interface TelegramWiringOptions {
   readonly api: TelegramApi;
   readonly eva: Eva;
   readonly statePath: string;
@@ -64,7 +64,7 @@ export interface TelegramPartsOptions {
 }
 
 /** The parts that the bot itself calls. */
-export interface TelegramParts {
+export interface TelegramWiring {
   readonly sender: TelegramSender;
   readonly drafts: TelegramDrafts;
   readonly typing: TelegramTyping;
@@ -79,7 +79,7 @@ export interface TelegramParts {
   readonly presses: TelegramPresses;
 }
 
-export function buildTelegramParts(options: TelegramPartsOptions): TelegramParts {
+export function buildTelegramWiring(options: TelegramWiringOptions): TelegramWiring {
   const { api, eva, state, saveState, paired, commands, clock, sleep, describeError, username } = options;
   const logger = options.logger === undefined ? {} : { logger: options.logger };
   const typingIntervalMs = options.typingIntervalMs ?? 4_000;

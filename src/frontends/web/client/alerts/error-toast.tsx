@@ -2,25 +2,17 @@
  * One shared way to show a failed action (a send, a retry, a fork, a new chat, an approval answer):
  * a toast at the bottom of the screen. On a phone the network drops often, so no action may fail in silence.
  */
-import { createContext, useCallback, useContext, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "../api/api.ts";
 import { playCue } from "../ui/cues.ts";
 import { errorFix, fixButtonShown, type ErrorFix } from "./error-fixes.ts";
+import { ShowErrorContext } from "../ui/show-error.ts";
 import { Toast } from "../ui/Toast.tsx";
 import { goTo } from "../ui/back-layers.ts";
 
 interface ErrorMessage {
   readonly message: string;
   readonly fix: ErrorFix | null;
-}
-
-type ShowError = (caught: unknown) => void;
-
-const ShowErrorContext = createContext<ShowError>(() => undefined);
-
-/** The function that shows a failed action to the person. */
-export function useShowError(): ShowError {
-  return useContext(ShowErrorContext);
 }
 
 export function ErrorToastProvider({ children }: { readonly children: ReactNode }): ReactElement {

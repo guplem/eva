@@ -1,0 +1,48 @@
+import type { ReactElement } from "react";
+import { Icon } from "../ui/icons.tsx";
+import { inUseRow, statusRow } from "./project-format.ts";
+import { copies } from "../ui/skeleton-parts.tsx";
+import { ListSkeleton } from "../ui/Loading.tsx";
+
+/** The project list: its title, the Statistics and New project buttons, the search and the status filters. */
+export function ProjectListSkeleton(): ReactElement {
+  return (
+    <div className="sidebar">
+      <div className="list-title-row" {...copies(".list-title-row", "left top right")}>
+        <h2 className="list-title">Projects</h2>
+        <div className="list-title-actions">
+          <button className="icon-button skeleton-ghost" disabled {...copies(".list-title-actions .icon-button")}>
+            <Icon name="chart" />
+          </button>
+          <button className="primary skeleton-ghost" disabled {...copies(".list-title-actions .primary")}>
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+      <input
+        className="project-search skeleton-ghost"
+        disabled
+        placeholder="Search projects"
+        {...copies(".project-search")}
+      />
+      {[statusRow, inUseRow].map((row, rowIndex) => (
+        <div key={row.name} className="filter-chips">
+          <span className="filter-name" aria-hidden="true">
+            {row.name}
+          </span>
+          {row.chips.map((chip, index) => (
+            <button
+              key={chip.value}
+              className="filter-chip skeleton-ghost"
+              disabled
+              {...(rowIndex === 0 && index === 0 ? copies(".filter-chip") : {})}
+            >
+              {chip.text}
+            </button>
+          ))}
+        </div>
+      ))}
+      <ListSkeleton shape="projects" rows={3} />
+    </div>
+  );
+}

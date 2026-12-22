@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import { api } from "../api/api.ts";
 import { canMarkUnread, type UnseenFacts } from "./branch-path.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 
 /**

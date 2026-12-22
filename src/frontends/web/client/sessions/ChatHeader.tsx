@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement, type React
 import { api, type ChatFacts } from "../api/api.ts";
 import { chatStateLabels, type ChatState } from "./chat-list.ts";
 import { ChatInfoSheet, chatPanelId, type ChatProps } from "./ChatPanel.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ProgressBar } from "../ui/Loading.tsx";
 import { Toast } from "../ui/Toast.tsx";

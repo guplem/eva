@@ -27,7 +27,7 @@ import {
   taskStatus,
 } from "./chat-details.ts";
 import { effortName } from "./conversation-parts.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
 import type { LiveState } from "../api/live-state.ts";
 

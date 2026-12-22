@@ -3,6 +3,7 @@
  * reports to an Assistant chat, the setup report of a project's repositories, and the edits of
  * its `AGENTS.md`.
  */
+import type { InBackground } from "../../shared/background.ts";
 import type { EffortLevel, EngineName, ModelAlias } from "../../shared/engine-port.ts";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -122,7 +123,7 @@ export interface ProjectWorkOptions {
   readonly gitEnvironment: Record<string, string>;
   readonly cloneOrigins: CloneOriginStore;
   /** Runs a task that nobody awaits, and logs its failure (lesson 50). */
-  readonly inBackground: (what: string, task: () => Promise<unknown>) => void;
+  readonly inBackground: InBackground;
   /** One GET of the GitHub API, for the setup report. Default: `gh api`. */
   readonly githubRequest?: GithubRequest;
   /** One call of the GitHub API that changes a repository, for its direct fixes. Default: `gh api`. */

@@ -16,6 +16,7 @@ export interface PersonalFactsOptions {
   readonly gitEnvironment: Readonly<Record<string, string>>;
 }
 
+/** The person's facts from `Life/About me.md`, for the web page. */
 export class PersonalFacts {
   private readonly options: PersonalFactsOptions;
   /** The day of the vault's first commit, read once. */

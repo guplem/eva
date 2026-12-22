@@ -1,4 +1,3 @@
-/** The vault's files for the file explorer, the chats and the front ends: browse, change, favorites, receive, encrypt. */
 import { join } from "node:path";
 import { chatKind } from "../../shared/chat-kind.ts";
 import { EvaError } from "../../shared/errors.ts";
@@ -40,6 +39,7 @@ export interface FilesOptions {
   readonly checkPlainHistory: () => void;
 }
 
+/** The vault's files for the file explorer, the chats and the front ends: browse, change, favorites, receive, encrypt. */
 export class Files {
   private readonly options: FilesOptions;
 

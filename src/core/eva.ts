@@ -615,6 +615,7 @@ export class Eva {
   /** The last result of each Test since the start. A restart clears them: the tokens may have changed. */
   private readonly checkResults: Map<CheckName, CheckRecord>;
   private readonly instanceFacts: InstanceFacts;
+  /** The vault sync and its upkeep. */
   readonly vault: VaultUpkeep;
   /** The steps of a vault upgrade (#773). Null when no vault is configured. */
   private readonly vaultUpgrade: VaultUpgrade | null;
@@ -622,6 +623,7 @@ export class Eva {
   /** True while a location write waits in the sync queue. */
   private locationWriteQueued = false;
   private readonly settings: LiveSettings;
+  /** The work on projects: chats, clones and repository setup. */
   readonly projectWork: ProjectWork;
   private readonly searchIndex: SearchIndex;
   /** Runs a task that nobody awaits, and logs its failure. */
@@ -1027,9 +1029,7 @@ export class Eva {
       runner: options.runner,
       gitEnvironment: ownGitEnvironment,
       cloneOrigins,
-      inBackground: (what, task) => {
-        this.inBackground(what, task);
-      },
+      inBackground: this.inBackground,
       modelCalls: this.modelCalls,
       onClonesChanged: () => this.searchIndex.request(),
       toolCacheRoot: toolCacheRoot(options.paths),

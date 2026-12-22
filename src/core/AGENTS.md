@@ -11,12 +11,14 @@
 
 ## Use cases
 
-- A use case is one operation of Eva that crosses modules, in steps whose order matters, such as `GiveWorkToProject`.
-- Write one for such an operation, and for no other. A method of a service is enough for a read, a small change or a step in one module.
-- Put it in `use-cases/<verb>-<object>.ts` in the folder of its module. Give it one public method, `run`, that reads as the list of its steps.
-- A use case keeps no state between two runs. Shared state, such as the reserved clones, stays in a part that it gets.
-- When two use cases need the same step, move the step to a part of the module. Do not pass one use case to another as a callback either.
-- Do not convert an old operation only to follow this rule. Do it when you change that operation anyway.
+- A use case is one operation that a person, an agent or a timer starts. It uses two or more folders of `src/core/`, and the order of its steps matters. Example: `GiveWorkToProject`. A turn of a chat is not one: use cases send turns.
+- Write a use case only for such an operation. Keep each other operation as a method of its class.
+- Put it in `src/core/<module>/use-cases/<verb>-<object>.ts`. Give it one public method, `run`, that reads as the list of its steps.
+- Keep no state between two runs. Shared state, such as the reserved clones, stays in a part that the use case gets.
+- Never call a use case from a use case, also not through a callback or a service. Return what the second one needs, and let the caller run it.
+- Move a step that two use cases need to a part of the module.
+- The check sees only imports. Look for the other calls in the review.
+- Convert an old operation only when you change it for another reason.
 
 ## Files and git
 

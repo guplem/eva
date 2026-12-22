@@ -14,3 +14,4 @@
 - The CI splits the e2e tests into shards by single test, and each shard has its own demo server. So a test must not need data that an earlier test made.
 - To run `bun run test:e2e` in two checkouts at once, set `EVA_E2E_PORT=auto` and `EVA_E2E_GALLERY_PORT=auto` in each.
 - The e2e tests share one demo server, and each chat title shows as a button in the list. `getByRole` matches part of a name, with any case. So a message such as "send the file" makes a later `{ name: "Send" }` find two buttons. Give a new demo message words that no button name holds.
+- Browser tests live in `test/e2e/<module>[-subject].spec.ts`, with the module names of `src/`. Keep each file under about 1,000 lines. A helper that several files use lives in `test/e2e/support/<subject>.ts`, once.

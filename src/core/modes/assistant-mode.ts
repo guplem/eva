@@ -12,7 +12,7 @@ import type { Logger } from "../../shared/logger.ts";
 import type { ProcessRunner } from "../../shared/process-runner.ts";
 import type { ContextPart } from "../../shared/chat-context.ts";
 import type { Project } from "../projects/project-catalog.ts";
-import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/session-manager.ts";
+import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/turn-preparer.ts";
 import type { SessionRecord } from "../sessions/session-store.ts";
 import { migrationApplied, vaultMigrationRecordPath } from "../migrations/migration-runner.ts";
 import { aboutMeFileOf, aboutMeProblemNote, readAboutMe } from "../vault/about-me.ts";

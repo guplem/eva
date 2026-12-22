@@ -239,7 +239,8 @@ Each problem has a stable key. Eva tells you when a problem starts, once a day w
 | To understand                                                 | Read                                                                                                                                  |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | How the parts join                                            | `src/main.ts`, `src/core/eva.ts`, `eva-options.ts`                                                                                    |
-| One turn of a chat                                            | `src/core/sessions/session-manager.ts`                                                                                                |
+| The chats, and one turn of a chat                             | `src/core/sessions/session-manager.ts`, with `turn-runner.ts` and its other parts beside it                                           |
+| The Project chats, their clones and the repository setup      | `src/core/projects/project-work.ts`, with `clone-pool.ts` and its other parts beside it                                               |
 | What the status of Eva holds                                  | `src/core/eva-status.ts`                                                                                                              |
 | The modes                                                     | `src/core/modes/`                                                                                                                     |
 | What an engine must do                                        | `src/shared/engine-port.ts`, `src/shared/events.ts`                                                                                   |

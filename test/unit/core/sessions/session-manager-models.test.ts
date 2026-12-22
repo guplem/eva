@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionManager } from "../../../../src/core/sessions/session-manager.ts";
-import { type ChatDefaults } from "../../../../src/core/sessions/session-manager.ts";
+import type { ChatDefaults } from "../../../../src/core/sessions/session-creation.ts";
 import type { SessionEvent } from "../../../../src/shared/events.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import { Redactor } from "../../../../src/shared/redaction.ts";

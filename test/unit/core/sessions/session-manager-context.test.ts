@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionManager } from "../../../../src/core/sessions/session-manager.ts";
-import { type TurnPreparer } from "../../../../src/core/sessions/session-manager.ts";
+import type { TurnPreparer } from "../../../../src/core/sessions/turn-preparer.ts";
 import type { SessionEvent } from "../../../../src/shared/events.ts";
 import { maxDetailLength } from "../../../../src/shared/tool-details.ts";
 import { Redactor } from "../../../../src/shared/redaction.ts";

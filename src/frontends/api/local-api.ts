@@ -203,7 +203,7 @@ export function startLocalApi(options: LocalApiOptions): LocalApi {
         if (socket.data.isPage) {
           pages.add(socket);
           // Each page reads its Things again after a change, from any front end or from `eva things` (#1426).
-          socket.data.unsubscribe.push(options.eva.onThingsChanged((event) => socket.send(JSON.stringify(event))));
+          socket.data.unsubscribe.push(options.eva.things.onChanged((event) => socket.send(JSON.stringify(event))));
         }
         socket.data.unsubscribe.push(
           options.eva.sessions.subscribe((event: SessionEvent) => {

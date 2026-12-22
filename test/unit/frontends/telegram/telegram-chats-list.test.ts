@@ -16,7 +16,7 @@ useTelegramTestbed();
 
 describe("/chats", () => {
   test("a list cut at 10 chats says how many more exist, and how to search", async () => {
-    for (let index = 0; index < 15; index += 1) eva.createAssistantSession({ source: "web" });
+    for (let index = 0; index < 15; index += 1) eva.chats.createAssistant({ source: "web" });
     const bot = createBot();
     telegram.sendText(owner, "/chats");
     await settle(bot, () => telegram.sentTexts().length > 0);
@@ -26,9 +26,9 @@ describe("/chats", () => {
   });
 
   test("words after /chats search the titles", async () => {
-    eva.createAssistantSession({ source: "web", title: "Gym plan" });
-    eva.createAssistantSession({ source: "web", title: "Trip to Rome" });
-    eva.createAssistantSession({ source: "web", title: "Gym shoes" });
+    eva.chats.createAssistant({ source: "web", title: "Gym plan" });
+    eva.chats.createAssistant({ source: "web", title: "Trip to Rome" });
+    eva.chats.createAssistant({ source: "web", title: "Gym shoes" });
     const bot = createBot();
     telegram.sendText(owner, "/chats GYM");
     await settle(bot, () => telegram.sentTexts().length > 0);
@@ -45,8 +45,8 @@ describe("/chats", () => {
 
   test("a chat that works is marked in the list", async () => {
     startEva(untilStopped);
-    const working = eva.createAssistantSession({ source: "web", title: "Long work" });
-    eva.createAssistantSession({ source: "web", title: "Quiet" });
+    const working = eva.chats.createAssistant({ source: "web", title: "Long work" });
+    eva.chats.createAssistant({ source: "web", title: "Quiet" });
     void eva.sessions.send(working.id, "work long");
     const bot = createBot();
     await settle(bot, () => engine.requests.length === 1);
@@ -58,7 +58,7 @@ describe("/chats", () => {
 
   test("a group where the bot may not open topics keeps its main chat when a chat is picked", async () => {
     const group = -1001;
-    const web = eva.createAssistantSession({ source: "web", title: "From the web" });
+    const web = eva.chats.createAssistant({ source: "web", title: "From the web" });
     const bot = createBot(group);
     telegram.failNext("createForumTopic", 400, "Bad Request: not enough rights to create a topic");
     telegram.pressButton(group, `o:${web.id}`);

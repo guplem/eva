@@ -100,7 +100,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     if (input.mode === "assistant") {
       const effort = input.effort === undefined ? {} : { effort: input.effort };
       const model = input.model === undefined ? {} : { model: input.model };
-      return json(eva.createAssistantSession({ source: "web", ...model, ...effort, ...engine }), 201);
+      return json(eva.chats.createAssistant({ source: "web", ...model, ...effort, ...engine }), 201);
     }
     if (input.projectId === undefined) return json({ error: "A Project chat needs a projectId." }, 400);
     const session = await eva.projectWork.createSession({
@@ -143,7 +143,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts[4] === undefined
   ) {
     const turnIndex = z.string().regex(/^\d+$/).transform(Number).parse(url.searchParams.get("turnIndex"));
-    return json(await eva.retryUndoPreview(decodeURIComponent(parts[2]), turnIndex));
+    return json(await eva.chats.undoPreview(decodeURIComponent(parts[2]), turnIndex));
   }
   if (
     method === "DELETE" &&
@@ -176,20 +176,20 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
       // can have moved a file that it names since. When a turn shows it already, the page drops its copy.
       const known = id !== undefined && eva.sessions.knowsClientId(sessionId, id);
       // Before the 202: a gone or refused file must stop the message, and the person must hear why.
-      if (!known) eva.checkMessage(sessionId, text);
+      if (!known) eva.chats.checkMessage(sessionId, text);
       const repeat = known && eva.sessions.startedClientId(sessionId, id);
       void eva.sessions.send(sessionId, text, "api", id === undefined ? {} : { clientId: id });
       return json({ accepted: true, repeat }, 202);
     }
     if (action === "fork") {
       const { atMessageId, files } = forkSchema.parse(await request.json());
-      return json(await eva.forkChat(sessionId, atMessageId, files), 201);
+      return json(await eva.chats.fork(sessionId, atMessageId, files), 201);
     }
     if (action === "explain-step") {
-      const result = await eva.explainStep(sessionId, explainStepSchema.parse(await request.json()));
+      const result = await eva.explanations.step(sessionId, explainStepSchema.parse(await request.json()));
       return result.ok ? json({ text: result.text }) : json({ error: result.reason }, 502);
     }
-    if (action === "summary-chat") return json(await eva.continueFromSummary(sessionId, "web"), 201);
+    if (action === "summary-chat") return json(await eva.chats.continueFromSummary(sessionId, "web"), 201);
     if (action === "stop") {
       eva.sessions.get(sessionId);
       return json({ stopped: eva.sessions.stop(sessionId) });
@@ -198,8 +198,8 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
       const { turnIndex, undo, files } = retrySchema.parse(await request.json());
       return json(
         files === undefined
-          ? { session: await eva.retryTurn(sessionId, turnIndex, undo), notice: null }
-          : await eva.retryChat(sessionId, turnIndex, files),
+          ? { session: await eva.chats.retryTurn(sessionId, turnIndex, undo), notice: null }
+          : await eva.chats.retry(sessionId, turnIndex, files),
       );
     }
     if (action === "rename") {
@@ -208,7 +208,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     }
     if (action === "auto-rename") {
       const { target } = autoRenameSchema.parse(await request.json());
-      return json(await eva.renameAutomatically(sessionId, target));
+      return json(await eva.chats.renameAutomatically(sessionId, target));
     }
     if (action === "fork-name") {
       const { name } = forkNameSchema.parse(await request.json());
@@ -227,12 +227,14 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     }
     if (action === "model") {
       const { model } = z.object({ model: modelSchema }).parse(await request.json());
-      return json(eva.sessions.setModel(sessionId, model ?? eva.chatDefaults(eva.sessions.get(sessionId).mode).model));
+      return json(
+        eva.sessions.setModel(sessionId, model ?? eva.chats.defaults(eva.sessions.get(sessionId).mode).model),
+      );
     }
     if (action === "effort") {
       const { effort } = z.object({ effort: effortSchema }).parse(await request.json());
       return json(
-        eva.sessions.setEffort(sessionId, effort ?? eva.chatDefaults(eva.sessions.get(sessionId).mode).effort),
+        eva.sessions.setEffort(sessionId, effort ?? eva.chats.defaults(eva.sessions.get(sessionId).mode).effort),
       );
     }
     if (action === "engine") {
@@ -255,7 +257,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     parts[3] === "explain" &&
     parts.length === 4
   ) {
-    const result = await eva.explainApproval(decodeURIComponent(parts[2] ?? ""));
+    const result = await eva.explanations.approval(decodeURIComponent(parts[2] ?? ""));
     return result.ok ? json({ text: result.text }) : json({ error: result.reason }, 502);
   }
   if (method === "POST" && parts[0] === "api" && parts[1] === "approvals" && parts[2] !== undefined) {
@@ -263,7 +265,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     const requestId = decodeURIComponent(parts[2]);
     if (answer === "always") {
       if (answers !== undefined) throw new EvaError("approval_invalid", "Do not ask again takes no answers.");
-      eva.allowApprovalAlways(requestId);
+      eva.chats.allowApprovalAlways(requestId);
       return new Response(null, { status: 204 });
     }
     // zod gives an absent text as undefined, and the core type has no undefined value.

@@ -166,7 +166,7 @@ export class TelegramBot {
     this.unsubscribe = eva.sessions.subscribe((event) => {
       void this.parts.events.onEvent(event);
     });
-    this.unsubscribeEvaWork = eva.onEvaWork((event) => evaWork.onEvent(event));
+    this.unsubscribeEvaWork = eva.evaWork.onRun((event) => evaWork.onEvent(event));
     this.unsubscribeAlerts = eva.problems.onAlert((alert) => this.parts.alerts.send(alert));
     // The paired chat confirms each new browser of the web UI.
     this.detachDeviceApprover = eva.deviceLogins.attachApprover({

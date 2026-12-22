@@ -98,9 +98,9 @@ describe("the pairing code", () => {
 
   test("a problem that started before the pairing reaches the chat once it is paired", async () => {
     const bot = createBot();
-    eva.reportProblem("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
-    eva.reportProblem("other", { level: "warn", message: "A hidden one.", resolvedMessage: "Fixed." });
-    eva.hideProblem("other");
+    eva.problems.report("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
+    eva.problems.report("other", { level: "warn", message: "A hidden one.", resolvedMessage: "Fixed." });
+    eva.problems.hide("other");
     telegram.sendText(owner, code);
     await bot.pollOnce();
     expect(telegram.sentTexts().slice(1)).toEqual(["Problem: The vault sync failed."]);

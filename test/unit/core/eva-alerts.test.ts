@@ -25,7 +25,7 @@ useEvaTestbed();
 describe("Eva alerts", () => {
   function collectAlerts(instance: Eva): Alert[] {
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     return alerts;
@@ -290,7 +290,7 @@ describe("Eva alerts", () => {
 
   test("a front end reports its own problem, and the status carries it", () => {
     const instance = start(new FakeEngine());
-    instance.reportProblem("telegram_poll", {
+    instance.problems.report("telegram_poll", {
       level: "error",
       message: "Another program polls the bot.",
       resolvedMessage: "Telegram works again.",
@@ -306,7 +306,7 @@ describe("Eva alerts", () => {
         since: expect.any(String) as string,
       },
     ]);
-    instance.reportProblem("telegram_poll", null);
+    instance.problems.report("telegram_poll", null);
     expect(instance.status().problems).toEqual([]);
     expect(instance.status().problemDetails).toEqual([]);
   });
@@ -314,14 +314,14 @@ describe("Eva alerts", () => {
   test("a hidden problem stays hidden after a restart, and only an open problem can be hidden (#541)", () => {
     const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
     const first = start(new FakeEngine());
-    first.reportProblem("telegram_poll", problem);
-    expect(first.hideProblem("telegram_poll")).toBe(true);
+    first.problems.report("telegram_poll", problem);
+    expect(first.problems.hide("telegram_poll")).toBe(true);
     expect(first.status().problemDetails[0]?.hidden).toBe(true);
-    expect(first.hideProblem("vault_sync")).toBe(false);
+    expect(first.problems.hide("vault_sync")).toBe(false);
     first.stop();
     const second = start(new FakeEngine());
     const alerts = collectAlerts(second);
-    second.reportProblem("telegram_poll", problem);
+    second.problems.report("telegram_poll", problem);
     expect(alerts).toEqual([]);
     expect(second.status().problemDetails).toEqual([
       {
@@ -337,27 +337,27 @@ describe("Eva alerts", () => {
   test("the notification history survives a restart, and the person marks entries as read (#566)", () => {
     const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
     const first = start(new FakeEngine());
-    first.reportProblem("telegram_poll", problem);
-    first.reportProblem("telegram_poll", null);
+    first.problems.report("telegram_poll", problem);
+    first.problems.report("telegram_poll", null);
     expect(first.status().problemDetails).toEqual([]);
-    first.reportProblem("vault_sync", problem);
+    first.problems.report("vault_sync", problem);
     const startedAt = first.status().problemDetails[0]?.since;
     first.stop();
     const second = start(new FakeEngine());
-    second.reportProblem("vault_sync", problem);
+    second.problems.report("vault_sync", problem);
     expect(second.status().problemDetails[0]?.since).toBe(startedAt);
-    const entries = second.notifications().entries;
+    const entries = second.problems.history().entries;
     expect(entries.map((entry) => `${entry.key}:${entry.level}`)).toEqual([
       "telegram_poll:warn",
       "telegram_poll:resolved",
       "vault_sync:warn",
     ]);
-    expect(second.markNotificationsRead({ seqs: [entries[0]?.seq ?? 0] }).entries.map((entry) => entry.read)).toEqual([
+    expect(second.problems.markRead({ seqs: [entries[0]?.seq ?? 0] }).entries.map((entry) => entry.read)).toEqual([
       true,
       false,
       false,
     ]);
-    const all = second.markNotificationsRead({ all: true });
+    const all = second.problems.markRead({ all: true });
     expect(all.entries.every((entry) => entry.read)).toBe(true);
     // A read is no fix: the open problem still needs the person (#1315).
     expect(second.status().problemDetails[0]?.hidden).toBe(false);
@@ -367,11 +367,11 @@ describe("Eva alerts", () => {
     const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
-    instance.reportProblem("telegram_poll", problem);
+    instance.problems.report("telegram_poll", problem);
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
-    expect(instance.snoozeProblem("telegram_poll", until)).toBe("snoozed");
+    expect(instance.problems.snooze("telegram_poll", until)).toBe("snoozed");
     expect(instance.status().problemDetails[0]).toMatchObject({ hidden: true, snoozedUntil: until });
-    expect(instance.snoozeProblem("vault_sync", until)).toBe("not_open");
+    expect(instance.problems.snooze("vault_sync", until)).toBe("not_open");
     setClock(new Date(clock.getTime() + 2 * 60 * 60_000));
     await instance.backgroundTick();
     expect(instance.status().problemDetails[0]?.hidden).toBe(false);
@@ -381,11 +381,11 @@ describe("Eva alerts", () => {
   test("a problem that the person dismissed comes back with Bring back (#1315)", () => {
     const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
     const instance = start(new FakeEngine());
-    instance.reportProblem("telegram_poll", problem);
-    instance.hideProblem("telegram_poll");
-    expect(instance.showProblem("telegram_poll")).toBe(true);
+    instance.problems.report("telegram_poll", problem);
+    instance.problems.hide("telegram_poll");
+    expect(instance.problems.show("telegram_poll")).toBe(true);
     expect(instance.status().problemDetails[0]?.hidden).toBe(false);
-    expect(instance.showProblem("vault_sync")).toBe(false);
+    expect(instance.problems.show("vault_sync")).toBe(false);
   });
 
   test("an expired engine login is a problem with its own key until a turn of that engine works", async () => {
@@ -452,7 +452,7 @@ describe("Eva alerts", () => {
       { locateEngine: (engine) => (engine === "pi" ? piProgram : null) },
     );
     const alerts = collectAlerts(instance);
-    instance.noticeDefaultEngine();
+    instance.engineAlerts.noticeDefault();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["default_engine", "error"]]);
     expect(instance.status().problems[0]).toStartWith("Eva finds no pi program, so chats fail.");
 
@@ -471,7 +471,7 @@ describe("Eva alerts", () => {
   test("a loaded default engine raises no alert", () => {
     const instance = start(new FakeEngine(), {}, { locateEngine: () => null });
     const alerts = collectAlerts(instance);
-    instance.noticeDefaultEngine();
+    instance.engineAlerts.noticeDefault();
     expect(alerts).toEqual([]);
     expect(instance.status().problems).toEqual([]);
   });
@@ -479,7 +479,7 @@ describe("Eva alerts", () => {
   test("a start after an unclean exit sends one alert that stays out of the problems", () => {
     const instance = start(new FakeEngine());
     const alerts = collectAlerts(instance);
-    instance.reportUncleanExit();
+    instance.problems.reportUncleanExit();
     expect(alerts.map((alert) => [alert.key, alert.level])).toEqual([["unclean_exit", "warn"]]);
     expect(instance.status().problems).toEqual([]);
   });

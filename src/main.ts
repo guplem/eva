@@ -339,9 +339,9 @@ async function serve(paths: HomePaths): Promise<number> {
     logger,
   );
   // After the bot starts, so that the alert reaches Telegram too.
-  if (startedAfterUncleanExit) eva.reportUncleanExit();
+  if (startedAfterUncleanExit) eva.problems.reportUncleanExit();
   eva.reportStartMigrations(migrations);
-  eva.noticeDefaultEngine();
+  eva.engineAlerts.noticeDefault();
   const stopEva = stopSequence({
     stopParts: async () => {
       remoteAccess?.stop();

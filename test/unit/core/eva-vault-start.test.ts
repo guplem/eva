@@ -33,7 +33,7 @@ describe("vault structure (#773)", () => {
     const engine = new FakeEngine();
     const instance = start(engine);
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     expect(instance.vaultStructure()).toMatchObject({
@@ -49,7 +49,7 @@ describe("vault structure (#773)", () => {
     // A restart reads the hub's memory, so the alert does not come again; the warning stays (#801).
     const again = start(engine);
     const later: Alert[] = [];
-    again.onAlert((alert) => {
+    again.problems.onAlert((alert) => {
       later.push(alert);
     });
     again.reportStartMigrations(startMigrations);
@@ -68,7 +68,7 @@ describe("vault structure (#773)", () => {
     useNewestStructure();
     const instance = start(new FakeEngine());
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     instance.reportStartMigrations(startMigrations);
@@ -81,9 +81,9 @@ describe("vault structure (#773)", () => {
     const instance = start(engine);
     instance.reportStartMigrations(startMigrations);
     expect(structureWarnings(instance)).toMatchObject([{ level: "warn", hidden: false }]);
-    expect(instance.hideProblem("vault_structure")).toBe(true);
+    expect(instance.problems.hide("vault_structure")).toBe(true);
     expect(structureWarnings(instance)).toEqual([]);
-    expect(instance.notifications().entries.filter((entry) => entry.key === "vault_structure")).toMatchObject([
+    expect(instance.problems.history().entries.filter((entry) => entry.key === "vault_structure")).toMatchObject([
       { level: "warn", read: true },
     ]);
     const again = start(engine);
@@ -94,9 +94,9 @@ describe("vault structure (#773)", () => {
   test("marking all as read reads the warning's entry, and the warning stays until a dismiss (#1315)", () => {
     const instance = start(new FakeEngine());
     instance.reportStartMigrations(startMigrations);
-    instance.markNotificationsRead({ all: true });
+    instance.problems.markRead({ all: true });
     expect(structureWarnings(instance)).toMatchObject([{ level: "warn", hidden: false }]);
-    expect(instance.notifications().entries.every((entry) => entry.read)).toBe(true);
+    expect(instance.problems.history().entries.every((entry) => entry.read)).toBe(true);
   });
 
   test("a snooze hides the warning but does not close it, so it comes back after a restart (#1315)", () => {
@@ -104,7 +104,7 @@ describe("vault structure (#773)", () => {
     const instance = start(engine);
     instance.reportStartMigrations(startMigrations);
     const until = new Date(clock.getTime() + 60 * 60_000).toISOString();
-    expect(instance.snoozeProblem("vault_structure", until)).toBe("snoozed");
+    expect(instance.problems.snooze("vault_structure", until)).toBe("snoozed");
     expect(structureWarnings(instance)).toMatchObject([{ hidden: true }]);
     const again = start(engine);
     again.reportStartMigrations(startMigrations);
@@ -114,7 +114,7 @@ describe("vault structure (#773)", () => {
   test("the warning clears when the vault reaches the newest structure, with no resolved alert (#801)", async () => {
     const instance = start(new FakeEngine());
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     instance.reportStartMigrations(startMigrations);
@@ -135,7 +135,7 @@ describe("vault structure (#773)", () => {
     mkdirSync(homePaths(home).vaultStructureState, { recursive: true });
     const instance = start(new FakeEngine());
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     instance.reportStartMigrations(startMigrations);
@@ -155,7 +155,7 @@ describe("vault structure (#773)", () => {
 describe("migrations (#119)", () => {
   function collectAlerts(instance: Eva): Alert[] {
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     return alerts;
@@ -404,17 +404,17 @@ describe("migrations (#119)", () => {
     };
     const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/a", keys: { p256dh: "k", auth: "a" } };
     const hub = start(new FakeEngine(), { machineName: "example-pc" }, { pushSender });
-    hub.subscribePush(subscription, "Phone", null);
-    hub.reportProblem("example", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
+    hub.push.subscribe(subscription, "Phone", null);
+    hub.problems.report("example", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
     await Bun.sleep(10);
     expect(pushed).toHaveLength(1);
 
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     const satellite = start(new FakeEngine(), { machineName: "example-pc" }, { pushSender });
-    satellite.reportProblem("other", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
+    satellite.problems.report("other", { level: "warn", message: "Broke.", resolvedMessage: "Fixed." });
     await Bun.sleep(10);
     expect(pushed).toHaveLength(1);
-    expect(satellite.pushKey().isHub).toBe(false);
+    expect(satellite.push.key().isHub).toBe(false);
   });
 
   test("a finished turn goes to each device that picked replies and shows no page of the chat, also on a satellite", async () => {
@@ -433,20 +433,20 @@ describe("migrations (#119)", () => {
       { machineName: "example-pc", sync: syncOff },
       { pushSender },
     );
-    instance.subscribePush(phone, "Phone", null);
-    instance.subscribePush(laptop, "Laptop", null);
-    instance.subscribePush(desk, "Desk", null);
-    instance.subscribePush(tablet, "Tablet", null);
-    instance.setPushKinds(laptop.endpoint, ["alerts"]);
+    instance.push.subscribe(phone, "Phone", null);
+    instance.push.subscribe(laptop, "Laptop", null);
+    instance.push.subscribe(desk, "Desk", null);
+    instance.push.subscribe(tablet, "Tablet", null);
+    instance.push.setKinds(laptop.endpoint, ["alerts"]);
     const session = instance.createAssistantSession({ source: "web", title: "Weekly report" });
-    instance.markPushInView(desk.endpoint, "desk-tab", true, [session.id]);
+    instance.push.markInView(desk.endpoint, "desk-tab", true, [session.id]);
     // A page in view on another chat still gets the answer of this one (#614).
-    instance.markPushInView(tablet.endpoint, "tablet-tab", true, ["other-chat"]);
+    instance.push.markInView(tablet.endpoint, "tablet-tab", true, ["other-chat"]);
     await instance.sessions.send(session.id, "Write the report.", "api");
     await Bun.sleep(10);
     expect(pushed).toEqual([phone.endpoint, tablet.endpoint]);
-    expect(instance.recentNotifications(laptop.endpoint)).toEqual([]);
-    expect(instance.recentNotifications(phone.endpoint)).toMatchObject([
+    expect(instance.push.recent(laptop.endpoint)).toEqual([]);
+    expect(instance.push.recent(phone.endpoint)).toMatchObject([
       {
         key: `chat:${session.id}`,
         title: "Weekly report",
@@ -468,15 +468,15 @@ describe("migrations (#119)", () => {
       { machineName: "example-pc", sync: syncOff },
       { pushSender },
     );
-    instance.subscribePush(phone, "Phone", null);
+    instance.push.subscribe(phone, "Phone", null);
     const session = instance.createAssistantSession({ source: "web", title: "Weekly report" });
     // The computer gets no notifications, so its page claims with no push address.
-    instance.markPushInView(null, "desk-tab", true, [session.id], true);
+    instance.push.markInView(null, "desk-tab", true, [session.id], true);
     await instance.sessions.send(session.id, "Write the report.", "api");
     await Bun.sleep(10);
     expect(pushed).toEqual([]);
     // The person left the computer: the page is still in front, but nobody reads it.
-    instance.markPushInView(null, "desk-tab", true, [session.id], false);
+    instance.push.markInView(null, "desk-tab", true, [session.id], false);
     await instance.sessions.send(session.id, "Write it again.", "api");
     await Bun.sleep(10);
     expect(pushed).toEqual([phone.endpoint]);
@@ -489,13 +489,13 @@ describe("migrations (#119)", () => {
     instance.deviceLogins.answer(request.id, "allow");
     const state = instance.deviceLogins.check(request.id, "owner");
     const token = state.state === "allowed" ? state.token : "";
-    instance.subscribePush(
+    instance.push.subscribe(
       { endpoint: "https://fcm.googleapis.com/fcm/send/a", keys: { p256dh: "k", auth: "a" } },
       "Phone",
       token,
     );
     instance.deviceLogins.forget(token);
-    expect(instance.pushDevices()).toEqual([]);
+    expect(instance.push.devices()).toEqual([]);
   });
 
   test("a machine record from a newer Eva sends an alert, and a satellite reports no vault run", () => {
@@ -598,7 +598,7 @@ describe("vault places (#1183)", () => {
     const engine = new FakeEngine();
     const instance = start(engine);
     const alerts: Alert[] = [];
-    instance.onAlert((alert) => {
+    instance.problems.onAlert((alert) => {
       alerts.push(alert);
     });
     instance.reportStartMigrations(startMigrations);

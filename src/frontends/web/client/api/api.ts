@@ -1,10 +1,12 @@
 /** The web UI's client of the local API. The login cookie carries the token or a device token. */
 import type { NotificationKind } from "../../../../core/alerts/chat-notifications.ts";
+import type { NotificationsView } from "../../../../core/alerts/problems.ts";
 import type { PushDevice } from "../../../../core/alerts/web-push.ts";
 import type { CheckResult } from "../../../../core/checks.ts";
 import type { ToolInstallResult } from "../../../../core/engine-install/engine-install.ts";
 import type { EvaVersions, InstallableTool, LatestToolVersion } from "../../../../core/engine-install/tools.ts";
-import type { EvaStatus, CurrentPlace, NotificationsView, VaultStructureView } from "../../../../core/eva.ts";
+import type { EvaStatus, VaultStructureView } from "../../../../core/eva.ts";
+import type { CurrentPlace } from "../../../../core/location/location.ts";
 import type { ChatBlocker, ProgressStep } from "../../../../core/setup/progress.ts";
 import type { EvaSetupState } from "../../../../core/setup/setup.ts";
 import type { PersonalFactsView } from "../../../../core/vault/personal-facts.ts";

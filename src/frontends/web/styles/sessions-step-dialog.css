@@ -1,0 +1,152 @@
+/* The special suggestion asks for a fact that Eva still needs, so it stands out above the others. */
+.suggestion.fact-question {
+  width: 100%;
+  max-width: 480px;
+  box-shadow:
+    var(--shadow),
+    0 0 0 2px var(--accent);
+}
+
+/* The step dialog: the step's pill and state, its text, then its input and output, each in a fold. */
+.step-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.step-dialog-text {
+  margin: 0;
+  font: 400 var(--text-sm) / 1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.step-detail summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+/* A long output scrolls inside its fold, so the close button stays in reach. */
+.step-detail pre {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  max-height: 50dvh;
+  overflow: auto;
+  /* A box inside the chat: at its end, the scroll goes on to the chat. */
+  overscroll-behavior: auto;
+  border-radius: var(--radius-input);
+  background: var(--chip);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.step-detail p {
+  margin: var(--space-2) 0 0;
+}
+
+/* The input of a tool, one field at a time: the name of the field, then its whole value. */
+.step-fields {
+  margin: 0;
+}
+
+.step-fields dt {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.step-fields dd {
+  margin: 0;
+}
+
+.step-fields pre {
+  margin-top: var(--space-1);
+  max-height: 30dvh;
+}
+
+/*
+ * Tabs (#963): an accent line under the shown tab, on a rule under the whole row (#1324). Every
+ * panel shares one cell, so the box keeps the height of the tallest panel.
+ */
+.tab-list {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  margin-bottom: -1px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 600 var(--text-md) / 1.4 inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--ink);
+  }
+}
+
+.tab .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/*
+ * Buttons at the right end of the row of tabs, such as Edit (#995). On a narrow screen they wrap
+ * to a line above the tabs, so the tabs stay on the rule, next to their panel.
+ */
+.tab-row {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.tab-row > .tab-list {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+  padding-bottom: var(--space-2);
+}
+
+.tab-panels {
+  display: grid;
+}
+
+.tab-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.tab-panel.hidden {
+  visibility: hidden;
+  /* It keeps its height in the shared cell, so the box never changes size. */
+  overflow: hidden;
+}

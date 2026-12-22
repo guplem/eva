@@ -11,7 +11,7 @@ export const tableRowStep = 200;
 
 /**
  * With "Wrap long lines", a cell or a column name of more than 40 letters breaks into lines.
- * Keep it in step with `.files-table.wrap .long` in `files.css`.
+ * Keep it in step with `.files-table.wrap .long` in `styles/files.css`.
  */
 const longCell = 40;
 

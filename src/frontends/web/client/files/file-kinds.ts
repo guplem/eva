@@ -3,7 +3,7 @@
  * ends of its name, so a long name can lose its start, its middle or its end.
  */
 
-/** Each tone is a `--type-*` token in `styles.css`. "plain" is the quiet colour of other files. */
+/** Each tone is a `--type-*` token in `styles/ui-tokens.css`. "plain" is the quiet colour of other files. */
 export type FileTone = "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "violet" | "pink" | "plain";
 
 export interface FileBadge {

@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readLinkedSheets } from "../../../../../support/web-sheets.ts";
 
-const styles = readFileSync(join(import.meta.dir, "../../../../../../src/frontends/web/styles.css"), "utf8");
+const styles = readLinkedSheets();
 
 describe("the tap feedback on a phone", () => {
   test("the browser draws no blue box on a tap", () => {

@@ -1,0 +1,264 @@
+.menu-button,
+.sidebar-backdrop,
+.phone-only {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* On a phone the two versions of a note stack. */
+  .conflict-versions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The header button rule sets a display too, so this one needs the same weight. */
+  .wide-only,
+  .chat-list-header .wide-only {
+    display: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-body {
+    flex: 1;
+    padding-left: env(safe-area-inset-left);
+  }
+
+  /* The tab bar: the same destinations, under the content, in reach of a thumb. */
+  .main-nav {
+    order: 1;
+    flex: none;
+    display: grid;
+    /* The person chooses 1 to 5 tabs, so each new tab takes a column and they share the whole width (#911).
+       minmax(0, 1fr): a wide tab, such as one with a large font, shrinks instead of widening the bar. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 8px max(6px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+    background: color-mix(in oklch, var(--side) 90%, transparent);
+    box-shadow: inset 0 1px 0 var(--line);
+    overflow: visible;
+  }
+
+  /*
+   * While the keyboard is up, the tab bar only takes room from the text. A focused field alone is no proof: the keyboard
+   * closes with its own button or Back, and the focus stays (#1272). `keyboard-watch.ts` sets the mark.
+   */
+  @media (pointer: coarse) {
+    /*
+     * A tap on Send blurs the text first. A tab bar that came back at once would push Send away from the finger.
+     * A transition cannot start from display: none, so the bar leaves the flow with position and visibility.
+     * Motion exception: this is a wait, not a motion.
+     */
+    .main-nav {
+      transition:
+        position 0s 250ms allow-discrete,
+        visibility 0s 250ms allow-discrete;
+    }
+
+    :root[data-keyboard="up"] .main-nav {
+      position: fixed;
+      visibility: hidden;
+      transition: none;
+    }
+  }
+
+  /* The tab bar does not scroll: its entries are tabs of the bar itself. A box with no size must not clip them either. */
+  .main-nav-scroll {
+    display: contents;
+    overflow: visible;
+  }
+
+  /* The visor is the last tab. The gear of the home page opens Settings when Settings has no tab (#761). */
+  .main-nav-visor {
+    order: 1;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .main-nav-visor[aria-current="page"] {
+    color: var(--accent-ink);
+  }
+
+  .main-nav-visor .mk {
+    font-size: 28px;
+  }
+
+  .main-nav-visor[aria-current="page"] .nav-icon {
+    background: var(--soft);
+  }
+
+  .main-nav-visor .nav-badge,
+  .main-nav-visor .nav-dot {
+    top: -2px;
+    left: 56%;
+    right: auto;
+  }
+
+  .nav-button,
+  .nav-button[aria-current="page"] {
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    border-radius: 0;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .nav-icon {
+    width: 58px;
+    max-width: 100%;
+    height: 32px;
+    border-radius: var(--radius-pill);
+    display: grid;
+    place-items: center;
+  }
+
+  .nav-button[aria-current="page"] .nav-icon {
+    background: var(--soft);
+  }
+
+  .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    clip-path: none;
+  }
+
+  .nav-badge {
+    top: -2px;
+    left: 56%;
+    right: auto;
+  }
+
+  .phone-only {
+    display: flex;
+  }
+
+  /* The tab bar holds the bottom inset, so the composer needs none. */
+  .composer {
+    padding-bottom: 12px;
+  }
+
+  /* The menu button and the title share the first line. The actions wrap to the next one. */
+  .main-header .menu-button + h1 {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .sidebar.open {
+    display: flex;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(320px, 85vw);
+    z-index: 10;
+    /* A fade only: a move changes the measured size and place of each item while it runs. */
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    border: none;
+    border-radius: 0;
+    background: var(--scrim);
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+
+  /* A finger needs a target of --touch-target or more. */
+  button,
+  select,
+  input {
+    min-height: var(--touch-target);
+  }
+
+  .link-list a,
+  a.button-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+
+  .icon-button {
+    min-width: var(--touch-target);
+  }
+
+  .seed-swatch {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .menu-button {
+    display: inline-block;
+  }
+
+  /* One row: the list button, the title with its subtitle in the centre, and the more button. */
+  .chat-header {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .chat-header .header-text {
+    text-align: center;
+  }
+
+  /* The title button clips its own text, so the heading must not clip the button's focus ring. */
+  .chat-header h1 {
+    overflow: visible;
+  }
+
+  /* The crumbs keep one line, so the header stays one row.
+     The padding keeps the focus ring of the project crumb inside the clipped box. */
+  .chat-header .crumbs {
+    justify-content: safe center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    padding: var(--space-1);
+  }
+
+  /* The way back stays whole. The branches of a clone with several repositories give way first. */
+  .chat-header .crumb {
+    flex-shrink: 0;
+  }
+
+  .chat-header .crumb-detail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The briefcase icon alone says "Project mode" on a phone, so the title keeps its room. */
+  .chat-header .mode-chip-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

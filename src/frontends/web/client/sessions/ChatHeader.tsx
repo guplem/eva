@@ -94,7 +94,7 @@ export function ChatStatePill({ state }: { readonly state: ChatState }): ReactEl
   return state === null ? null : <span className={`status-pill ${state}`}>{chatStateLabels[state]}</span>;
 }
 
-/** The phone breakpoint of `styles.css`. */
+/** The phone breakpoint of the `max-width: 760px` rules in `styles/`. */
 const phoneQuery = "(max-width: 760px)";
 
 export function useIsPhone(): boolean {

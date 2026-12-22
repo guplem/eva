@@ -4,7 +4,7 @@
  * accent fill with the glow of the "now" line of the day timeline, and soft grey shapes.
  *
  * A size in px copies the part that a skeleton stands for, such as a chat bubble in
- * conversation.css, so the page does not jump when the content comes.
+ * `sessions-messages.css`, so the page does not jump when the content comes.
  */
 
 /* Progress bar */

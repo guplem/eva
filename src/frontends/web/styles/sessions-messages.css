@@ -1,0 +1,201 @@
+/*
+ * The conversation in the EVE style: bubbles, the folded steps, the working line, the actions
+ * and the composer. The section "A conversation at work" of docs/design/eve/reference.html
+ * is the model (classes .msg, .bub, .steps, .stl, .working, .cmp, .box and .send).
+ * `.visually-hidden` comes first: it kept its place in the cascade.
+ */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Bubbles */
+/* The visor sits at the bottom, next to the bubble's tail, as a speaker sits below a comic bubble. */
+.msg {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.msg.me {
+  justify-content: flex-end;
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  animation: message-in var(--dur-medium) var(--ease-out);
+}
+
+/* A new message fades in. A move would make each button in it measure a fraction of a pixel short while it runs. */
+@keyframes message-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The stored copy of a message that the page showed already: a sent message or a running answer (#1053). */
+.message.settled {
+  animation: none;
+}
+
+/* A part that comes into a bubble on the page fades in, while the bubble grows around it (#1331). The stored copy of a
+   running answer fades in only its new parts: the text was on the page already. */
+.message.answer.live > :is(.step-fold, .answer-body, .working),
+.message.answer.settled > :is(.file-chips, .answer-actions, .turn-failure) {
+  animation: message-in var(--dur-medium) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message,
+  .message.answer.live > :is(.step-fold, .answer-body, .working),
+  .message.answer.settled > :is(.file-chips, .answer-actions, .turn-failure) {
+    animation: none;
+  }
+}
+
+.message.answer {
+  background: var(--panel);
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail);
+  padding: var(--bubble-padding-block) var(--bubble-padding-inline);
+  box-shadow: var(--shadow);
+  max-width: 86%;
+}
+
+.message.user {
+  background: var(--soft);
+  color: var(--soft-ink);
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail) var(--radius-bubble);
+  padding: var(--bubble-padding-block) var(--bubble-padding-inline);
+  max-width: 72%;
+  white-space: pre-wrap;
+  /* The Raw text switch sits beside the bubble. */
+  position: relative;
+}
+
+.who {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.7;
+  text-align: right;
+  margin-bottom: 3px;
+}
+
+/* The prompt of a scheduled run: a quiet, folded line, apart from the person's own bubbles (#1274). */
+.message.scheduled-prompt {
+  max-width: 72%;
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.scheduled-prompt summary {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: var(--touch-target);
+  cursor: pointer;
+  list-style: none;
+}
+
+.scheduled-prompt summary::-webkit-details-marker {
+  display: none;
+}
+
+.scheduled-prompt-label {
+  flex: none;
+  font-weight: 700;
+}
+
+.scheduled-prompt-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-prompt[open] .scheduled-prompt-preview {
+  display: none;
+}
+
+.scheduled-prompt-text {
+  padding-bottom: var(--space-3);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+/* A message that Eva does not have yet: its state line sits under the bubble (#945). */
+.msg.me.sending,
+.msg.me.waiting,
+.msg.me.failed,
+.msg.me.queued {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* Eva has a queued message but has not read it yet (#1341): a dashed outline, not a filled bubble. */
+.msg.me.queued .message.user {
+  background: transparent;
+  border: 1px dashed var(--soft-ink);
+  color: var(--muted);
+}
+
+.delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  max-width: 72%;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.delivery .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.delivery.waiting {
+  color: var(--warn-ink);
+}
+
+.delivery.failed {
+  color: var(--bad);
+}
+
+/* A send on a good connection takes a moment, so its first try says nothing unless it is slow. */
+.delivery.sending.first-try {
+  animation: delivery-late 0s linear calc(var(--dur-slow) * 3) backwards;
+}
+
+@keyframes delivery-late {
+  from {
+    visibility: hidden;
+  }
+}
+
+.delivery-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.delivery-actions button {
+  font-size: var(--text-xs);
+}
+
+/* Only the failure line of a turn. A failed step keeps the size of its list. */
+.message .turn-failure {
+  margin-top: 8px;
+  color: var(--bad);
+  font-size: 13px;
+}

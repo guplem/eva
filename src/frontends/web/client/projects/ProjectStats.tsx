@@ -42,7 +42,7 @@ import { projectStatuses, type ProjectStatus } from "../../../../shared/project-
 import { projectAddressOf } from "../app/navigation.ts";
 import { tabLinkProps } from "../ui/new-tab.ts";
 
-/** The colour of a project, as a custom property, so the rules in `projects-home.css` use it. */
+/** The colour of a project, as a custom property, so the rules in `styles/projects-home.css` use it. */
 export function colorStyle(project: Project | undefined): CSSProperties {
   return { "--project-color": projectColor(project?.parsedId.slug ?? "") } as CSSProperties;
 }

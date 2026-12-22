@@ -6,8 +6,8 @@
  */
 import type { EvaStatus } from "../../core/eva.ts";
 import type { LineProcess, LineProcessStarter } from "../../shared/line-process.ts";
-import { navVisorState } from "../web/client/nav-visor.ts";
-import { stateFaces, type Face } from "../web/client/visor-faces.ts";
+import { navVisorState } from "../web/client/visor/nav-visor.ts";
+import { stateFaces, type Face } from "../web/client/visor/visor-faces.ts";
 import trayScript from "./tray.ps1" with { type: "text" };
 
 /** What the supervisor knows of Eva, apart from her own answers. */

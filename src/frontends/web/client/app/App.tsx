@@ -29,7 +29,8 @@ import { approvalNoticeWords, approvalPlace, approvalsOutside, pendingOf } from 
 import { AssistantView } from "../sessions/AssistantView.tsx";
 import { unsentTexts } from "../composer/Composer.tsx";
 import { outbox } from "../composer/page-outbox.ts";
-import { ErrorToastProvider, useShowError } from "../alerts/error-toast.tsx";
+import { ErrorToastProvider } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { FilesView } from "../files/FilesView.tsx";
 import { LifeView } from "../life/LifeView.tsx";
 import { lifeRouteOf } from "../text/life-routes.ts";

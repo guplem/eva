@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { ColumnDivider } from "../ui/ColumnDivider.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ChatPages, useChatPages, useChatPageState } from "./page-context.ts";
 import { PageFrame, PageFullScreen } from "./PageFrame.tsx";

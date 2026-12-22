@@ -69,7 +69,7 @@ import { CopyButton } from "../ui/CopyButton.tsx";
 import { FileChips } from "../composer/FileChips.tsx";
 import { PageFrame } from "../pages/PageFrame.tsx";
 import { answerPages } from "../pages/page-frames.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
 import { MarkdownBody } from "../text/MarkdownBody.tsx";
 import { RawText } from "../text/RawText.tsx";

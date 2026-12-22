@@ -6,7 +6,7 @@ import { useCallback, useState, type ReactElement } from "react";
 import { api, type BranchResult, type SessionRecord } from "../api/api.ts";
 import { defaultChoice, forkChoices, movedToOtherClone, retryChoices, type BranchChoice } from "./branch-choices.ts";
 import { Dialog } from "../ui/Dialog.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
 import { goTo } from "../ui/back-layers.ts";
 

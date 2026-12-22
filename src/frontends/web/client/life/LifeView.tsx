@@ -8,7 +8,7 @@ import { api, ApiError, type LifeEntity, type LifeEntityDetail } from "../api/ap
 import { goTo, goUp } from "../ui/back-layers.ts";
 import { lifeAddressOf } from "../text/life-routes.ts";
 import { displayFormat } from "../ui/display-format.ts";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { FactList } from "../projects/FactList.tsx";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon, type IconName } from "../ui/icons.tsx";

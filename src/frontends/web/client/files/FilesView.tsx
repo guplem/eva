@@ -32,7 +32,7 @@ import { ColumnDivider } from "../ui/ColumnDivider.tsx";
 import { copyText } from "../ui/CopyButton.tsx";
 import { FileBar } from "./FileBar.tsx";
 import { DownloadButton, DownloadWait, useDownload, type FetchFile } from "../ui/DownloadButton.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { viewOf } from "../text/code-view.ts";
 import {
   childPath,

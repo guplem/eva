@@ -8,7 +8,7 @@ import { readAppearance } from "../ui/appearance.ts";
 import { useBackLayer } from "../ui/back-layer-hook.ts";
 import { useIsPhone } from "../sessions/ChatHeader.tsx";
 import { copiedMs } from "../ui/CopyButton.tsx";
-import { useShowError } from "../alerts/error-toast.tsx";
+import { useShowError } from "../ui/show-error.ts";
 import { withGroupItem } from "./file-actions.ts";
 import { fileBarRoom, type FileBarRoom } from "./file-bar-room.ts";
 import { sizeWords } from "../text/file-paths.ts";

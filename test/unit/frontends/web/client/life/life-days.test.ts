@@ -39,6 +39,11 @@ describe("dayState", () => {
     expect(dayState("2026-11-09", now, deadlineWording)).toMatchObject({ words: "Deadline passed", tone: "failed" });
   });
 
+  test("a deadline is near up to 14 days away", () => {
+    expect(dayState("2026-11-25", now, deadlineWording)).toMatchObject({ words: "Deadline in 14 days", tone: "warn" });
+    expect(dayState("2026-11-26", now, deadlineWording)).toMatchObject({ words: "Deadline 26 Nov 2026", tone: "idle" });
+  });
+
   test("a near day counts the days, a far day gives its date, and a month alone never passes", () => {
     expect(dayState("2026-11-11", now, dueWording)?.words).toBe("Due today");
     expect(dayState("2026-11-12", now, dueWording)?.words).toBe("Due tomorrow");

@@ -3,7 +3,7 @@ import { loginCheckTarget, loginMissing, type PiLoginCheckOptions } from "../../
 import type { PiProcess } from "../../../../src/engines/pi/pi-process.ts";
 import type { TurnRequest } from "../../../../src/shared/engine-port.ts";
 import { deafPi, FakePi, type PiRecord } from "../../../support/fake-pi.ts";
-import { piRequest } from "./pi-request-support.ts";
+import { request } from "./pi-adapter-support.ts";
 
 const target = ["--provider", "openai-codex"] as const;
 
@@ -12,8 +12,8 @@ function options(given: Partial<PiLoginCheckOptions> = {}): PiLoginCheckOptions 
 }
 
 describe("loginCheckTarget", () => {
-  const targetOf = (request: Partial<TurnRequest>, provider: string | null): readonly [string, string] | null =>
-    loginCheckTarget(options(), piRequest(request), provider);
+  const targetOf = (given: Partial<TurnRequest>, provider: string | null): readonly [string, string] | null =>
+    loginCheckTarget(options(), request(given), provider);
 
   test("names the provider that answered, or the model of the tier", () => {
     expect(targetOf({}, "openai-codex")).toEqual(["--provider", "openai-codex"]);
@@ -30,7 +30,7 @@ describe("loginCheckTarget", () => {
 describe("loginMissing", () => {
   const answered = async (records: readonly PiRecord[]): Promise<boolean> => {
     const pi = new FakePi([{ records, oneShot: true }]);
-    const missing = await loginMissing(options({ start: pi.start }), piRequest(), target);
+    const missing = await loginMissing(options({ start: pi.start }), request(), target);
     expect(pi.runs[0]?.command).toEqual(["pi", "auth", "check", "--provider", "openai-codex", "--json"]);
     return missing;
   };
@@ -39,6 +39,7 @@ describe("loginMissing", () => {
     expect(await answered([{ status: "not_ready", reason: "credentials_not_configured" }])).toBe(true);
     expect(await answered([{ status: "not_ready", reason: "network" }])).toBe(false);
     expect(await answered([{ status: "ready" }])).toBe(false);
+    expect(await answered([{ status: "unknown", reason: "credentials_not_configured" }])).toBe(false);
     expect(await answered([{ note: "no status" }])).toBe(false);
   });
 
@@ -46,7 +47,7 @@ describe("loginMissing", () => {
     const start = (): PiProcess => {
       throw new Error("no pi");
     };
-    expect(await loginMissing(options({ start }), piRequest(), target)).toBe(false);
+    expect(await loginMissing(options({ start }), request(), target)).toBe(false);
     const broken = (): PiProcess => ({
       send: () => undefined,
       // eslint-disable-next-line require-yield, @typescript-eslint/require-await
@@ -56,13 +57,13 @@ describe("loginMissing", () => {
       close: () => Promise.reject(new Error("no such process")),
       stderrTail: () => "",
     });
-    expect(await loginMissing(options({ start: broken }), piRequest(), target)).toBe(false);
+    expect(await loginMissing(options({ start: broken }), request(), target)).toBe(false);
   });
 
   test("a slow check ends at its limit, and a stopped turn ends it at once", async () => {
-    expect(await loginMissing(options({ start: deafPi().start, loginCheckMs: 5 }), piRequest(), target)).toBe(false);
+    expect(await loginMissing(options({ start: deafPi().start, loginCheckMs: 5 }), request(), target)).toBe(false);
     const stop = new AbortController();
-    const check = loginMissing(options({ start: deafPi().start }), piRequest({ signal: stop.signal }), target);
+    const check = loginMissing(options({ start: deafPi().start }), request({ signal: stop.signal }), target);
     stop.abort();
     expect(await check).toBe(false);
   });

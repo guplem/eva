@@ -4,7 +4,7 @@ import { answerDialog, extensionNotice } from "../../../../src/engines/pi/pi-dia
 import { mcpNoticePrefix } from "../../../../src/engines/pi/pi-mcp-extension.ts";
 import type { TurnRequest } from "../../../../src/shared/engine-port.ts";
 import { FakePi, type PiRecord } from "../../../support/fake-pi.ts";
-import { piRequest } from "./pi-request-support.ts";
+import { request } from "./pi-adapter-support.ts";
 
 test("extensionNotice reads only the notices of Eva's own extensions", () => {
   expect(extensionNotice({ method: "notify", message: `${mcpNoticePrefix}No server.` })).toBe("No server.");
@@ -16,7 +16,7 @@ describe("answerDialog", () => {
   /** What Eva sends for a dialog, once each pending answer is out. */
   async function answersTo(record: PiRecord, given: Partial<TurnRequest> = {}): Promise<unknown[]> {
     const fake = new FakePi([{ records: [] }]);
-    answerDialog(fake.start(["pi"], { cwd: "/demo-vault", environment: {} }), piRequest(given), record);
+    answerDialog(fake.start(["pi"], { cwd: "/demo-vault", environment: {} }), request(given), record);
     await Bun.sleep(0);
     return fake.runs[0]?.sent ?? [];
   }

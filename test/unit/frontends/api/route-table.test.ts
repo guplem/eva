@@ -69,6 +69,10 @@ const parts = [
   "explanations",
   "things",
   "thingCalendar",
+  "hub",
+  "templateParts",
+  "vaultPlaces",
+  "vaultUpgrades",
 ];
 let calls: string[] = [];
 let longRequests = 0;
@@ -135,7 +139,7 @@ const rows: readonly Row[] = [
   // instance
   ["GET", "/api/status", none, 200, "status"],
   ["POST", "/api/hub", none, 200, "becomeHub"],
-  ["GET", "/api/computers", none, 200, "computers"],
+  ["GET", "/api/computers", none, 200, "hub.computers"],
   ["GET", "/api/logs", none, 200, "recentLogs"],
   ["POST", "/api/restart", none, 202, "restart"],
   ["POST", "/api/checks/vault", none, 200, "checks.run", "long"],
@@ -347,10 +351,10 @@ const rows: readonly Row[] = [
   ["POST", "/api/push/test", none, 204, "push.test"],
   // vault
   ["POST", "/api/vault/sync", none, 200, "vault.syncNow", "long"],
-  ["GET", "/api/vault/structure", none, 200, "vaultStructure", "long"],
-  ["POST", "/api/vault/upgrade", { action: "start" }, 200, "upgradeVault", "long"],
-  ["GET", "/api/vault/places", none, 200, "missingVaultPlaces", "long"],
-  ["POST", "/api/vault/places", none, 200, "createVaultPlaces", "long"],
+  ["GET", "/api/vault/structure", none, 200, "vaultUpgrades.view", "long"],
+  ["POST", "/api/vault/upgrade", { action: "start" }, 200, "vaultUpgrades.run", "long"],
+  ["GET", "/api/vault/places", none, 200, "vaultPlaces.missing", "long"],
+  ["POST", "/api/vault/places", none, 200, "vaultPlaces.create", "long"],
   ["GET", "/api/vault/repositories", none, 200, "setup.repositories", "long"],
   ["POST", "/api/vault/clone", { repository: "a" }, 200, "setup.cloneVault", "long"],
   [
@@ -365,8 +369,8 @@ const rows: readonly Row[] = [
   ["GET", "/api/vault/conflicts", none, 200, "vault.conflicts", "long"],
   ["POST", "/api/vault/conflicts", { path: "a", choice: "mine" }, 200, "vault.resolve", "long"],
   ["GET", "/api/about-me", none, 200, "facts.read"],
-  ["GET", "/api/template-parts", none, 200, "templateParts"],
-  ["POST", "/api/template-parts", { path: "a", choice: "new" }, 200, "templateParts chooseTemplateVersion"],
+  ["GET", "/api/template-parts", none, 200, "templateParts.list"],
+  ["POST", "/api/template-parts", { path: "a", choice: "new" }, 200, "templateParts.list templateParts.choose"],
   // vault encryption
   ["GET", "/api/vault/secrets", none, 200, "encryption.status", "long"],
   ["POST", "/api/vault/secrets/password", { password: "a" }, 200, "encryption.setPassword encryption.status", "long"],
@@ -397,7 +401,7 @@ const rows: readonly Row[] = [
   ["GET", "/api/files/encrypted", none, 200, "encryption.readFile"],
   ["PUT", "/api/files/encrypted", { path: "a", text: "", version: "v" }, 200, "encryption.saveFile"],
   // location
-  ["GET", "/api/location", none, 200, "location.currentPlace role location.nearHome"],
+  ["GET", "/api/location", none, 200, "location.currentPlace hub.role location.nearHome"],
   ["POST", "/api/location", { latitude: 1, longitude: 1, takenAt: 1 }, 200, "location.save"],
   // pages
   ["POST", "/api/pages/frame", { path: "a", ...theme }, 200, "pages.frame"],

@@ -111,7 +111,7 @@ export class TelegramAlerts {
   /** The button of the vault places: Eva creates what the vault misses (#1183). */
   createVaultPlaces(chatId: number, topicId: number | null): void {
     this.options.background.runApart(chatId, topicId, "Creating the places…", async () =>
-      describeVaultPlaces(await this.options.eva.createVaultPlaces()),
+      describeVaultPlaces(await this.options.eva.vaultPlaces.create()),
     );
   }
 

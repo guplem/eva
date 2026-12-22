@@ -100,14 +100,14 @@ export class HubTelegram {
     this.logger = logger;
     this.bot = null;
     this.changes = Promise.resolve();
-    void this.queue(() => this.follow(eva.role()));
-    this.unsubscribeRole = eva.onRoleChange((role) => {
+    void this.queue(() => this.follow(eva.hub.role()));
+    this.unsubscribeRole = eva.hub.onChange((role) => {
       void this.queue(() => this.follow(role));
     });
     this.unsubscribeToken = eva.settings.onTelegramTokenChange(() =>
       this.queue(async () => {
         await this.halt();
-        await this.follow(this.eva.role());
+        await this.follow(this.eva.hub.role());
       }),
     );
   }

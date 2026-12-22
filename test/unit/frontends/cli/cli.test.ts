@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Eva, type EvaStatus } from "../../../../src/core/eva.ts";
+import { Eva } from "../../../../src/core/eva.ts";
+import type { EvaStatus } from "../../../../src/core/eva-status.ts";
 import { loadGitHubAccount, saveGitHubAccount } from "../../../../src/core/instance/commit-identity.ts";
 import { defaultConfig, homePaths, loadSecrets, saveSecrets } from "../../../../src/core/settings/home.ts";
 import { changeSettings, loadSettings } from "../../../../src/core/settings/settings.ts";

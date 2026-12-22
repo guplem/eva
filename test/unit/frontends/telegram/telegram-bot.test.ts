@@ -3,7 +3,8 @@ import { FakeTailscale, needsLoginStatus, runningStatus } from "../../../support
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Eva, type EvaOptions } from "../../../../src/core/eva.ts";
+import { Eva } from "../../../../src/core/eva.ts";
+import type { EvaOptions } from "../../../../src/core/eva-options.ts";
 import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
 import type { RemoteAccess, RemoteAccessControl } from "../../../../src/core/remote-access/remote-access.ts";
 import { HttpTelegramApi, TelegramError, type TelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";

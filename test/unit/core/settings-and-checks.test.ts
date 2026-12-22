@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { runCheck, type CheckInputs } from "../../../src/core/checks.ts";
-import { Eva, type EvaOptions } from "../../../src/core/eva.ts";
+import { Eva } from "../../../src/core/eva.ts";
+import type { EvaOptions } from "../../../src/core/eva-options.ts";
 import { defaultConfig, engineFolders, homePaths, loadSecrets } from "../../../src/core/settings/home.ts";
 import { changeSettings, loadSettings, vaultSettingsPath } from "../../../src/core/settings/settings.ts";
 import { claimHub, hubFilePath } from "../../../src/core/instance/hub.ts";
@@ -1084,7 +1085,7 @@ describe("live settings, the vault fetch and updates", () => {
 describe("the hub", () => {
   test("this machine is the hub until another machine claims it, and takes it back with becomeHub", async () => {
     const changes: string[] = [];
-    eva.onRoleChange((role) => changes.push(role));
+    eva.hub.onChange((role) => changes.push(role));
     expect(eva.status()).toMatchObject({ role: "hub", hub: null });
     claimHub(vault, "another-machine", new Date());
     await eva.backgroundTick();
@@ -1100,22 +1101,22 @@ describe("the hub", () => {
 
   test("a broken claim file keeps the role that this machine had", async () => {
     const changes: string[] = [];
-    eva.onRoleChange((role) => changes.push(role));
+    eva.hub.onChange((role) => changes.push(role));
     mkdirSync(join(vault, ".eva"), { recursive: true });
     writeFileSync(hubFilePath(vault), "{ not json");
     await eva.backgroundTick();
-    expect(eva.role()).toBe("hub");
+    expect(eva.hub.role()).toBe("hub");
     claimHub(vault, "another-machine", new Date());
     await eva.backgroundTick();
     writeFileSync(hubFilePath(vault), "{ not json");
     await eva.backgroundTick();
-    expect(eva.role()).toBe("satellite");
+    expect(eva.hub.role()).toBe("satellite");
     expect(changes).toEqual(["satellite"]);
   });
 
   test("an unsubscribed listener hears nothing", async () => {
     const changes: string[] = [];
-    const unsubscribe = eva.onRoleChange((role) => changes.push(role));
+    const unsubscribe = eva.hub.onChange((role) => changes.push(role));
     unsubscribe();
     claimHub(vault, "another-machine", new Date());
     await eva.backgroundTick();

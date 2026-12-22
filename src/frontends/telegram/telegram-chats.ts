@@ -433,7 +433,8 @@ export class TelegramChats {
     return this.options.eva.sessions.list().find((session) => session.id === sessionId)?.turns ?? [];
   }
 
-  private sessionExists(sessionId: string): boolean {
+  /** False for a chat that was deleted. */
+  sessionExists(sessionId: string): boolean {
     return this.options.eva.sessions.list().some((session) => session.id === sessionId);
   }
 }

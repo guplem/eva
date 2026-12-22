@@ -15,7 +15,9 @@ import {
 import { historyNotice } from "./branch-choices.ts";
 import { BranchSwitcher, type ShownBranch } from "./Branches.tsx";
 import { endedProjectWork, tasksOfTurn } from "./chat-details.ts";
-import { Composer, storedChoices, unsentTexts } from "../composer/Composer.tsx";
+import { Composer } from "../composer/Composer.tsx";
+import { storedChoices } from "../composer/chat-choices.ts";
+import { unsentTexts } from "../composer/page-unsent-texts.ts";
 import { FullChatNotice } from "./FullChatNotice.tsx";
 import {
   composerPlaceholder,

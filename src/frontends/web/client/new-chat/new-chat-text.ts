@@ -6,7 +6,7 @@
  * a chat that exists (#1391).
  */
 import { goTo } from "../ui/back-layers.ts";
-import { unsentTexts } from "../composer/Composer.tsx";
+import { unsentTexts } from "../composer/page-unsent-texts.ts";
 import { assistantChatAddressOf, newChatPageId } from "../app/navigation.ts";
 import { isTextField } from "../ui/keyboard-watch.ts";
 import { askFocus, clearTextSource, noteFill } from "../composer/text-sources.ts";

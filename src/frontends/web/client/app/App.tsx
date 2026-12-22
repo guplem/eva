@@ -27,7 +27,7 @@ import { ApprovalNotice } from "../sessions/ApprovalCard.tsx";
 import { cueOfEvent, playCue } from "../ui/cues.ts";
 import { approvalNoticeWords, approvalPlace, approvalsOutside, pendingOf } from "../sessions/approvals.ts";
 import { AssistantView } from "../sessions/AssistantView.tsx";
-import { unsentTexts } from "../composer/Composer.tsx";
+import { unsentTexts } from "../composer/page-unsent-texts.ts";
 import { outbox } from "../composer/page-outbox.ts";
 import { ErrorToastProvider } from "../alerts/error-toast.tsx";
 import { useShowError } from "../ui/show-error.ts";

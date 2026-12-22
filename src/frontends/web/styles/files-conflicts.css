@@ -1,0 +1,77 @@
+/* A note in a vault sync conflict: both versions side by side, and the three picks. */
+.note-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.conflict-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.conflict-versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.conflict-version .label {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.diff {
+  font: 400 var(--text-xs)/1.6 var(--mono);
+  border-radius: 14px;
+  background: var(--chip);
+  max-height: 320px;
+  overflow: auto;
+  /* It scrolls sideways for long lines. An up or down scroll on it goes on to the page. */
+  overscroll-behavior: auto;
+}
+
+.diff div {
+  padding: 0 var(--space-3);
+  white-space: pre;
+  /* A long line scrolls sideways: its highlight must reach its end. */
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff .a,
+.diff .added {
+  background: var(--ok-bg);
+}
+
+.diff .removed {
+  background: var(--bad-bg);
+}
+
+/* The mark of an added or removed line, in its own column, as git shows it. */
+.diff .mark {
+  display: inline-block;
+  width: 2ch;
+  color: var(--muted);
+}
+
+.diff .gap {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.conflict-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

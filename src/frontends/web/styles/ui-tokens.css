@@ -1,0 +1,262 @@
+/*
+ * The EVE tokens: docs/design/eve/README.md. Every colour comes from one seed colour.
+ * client/ui/appearance.ts sets the seed numbers (--h hue, --c chroma, --l lightness, --on-l) on <html>.
+ * The values here are EVE blue, so the page has its colours before the script runs.
+ */
+:root {
+  /* One small density, so more fits on a phone and each screen has one set of sizes (#1316). */
+  font-size: 13px;
+  --h: 245.1;
+  --c: 0.164;
+  --l: 0.707;
+  --on-l: 1;
+  /* The hue and chroma of the eyes in a Project chat: violet until the script runs. */
+  --project-eye-h: 292.7;
+  --project-eye-c: 0.2;
+
+  --bg: oklch(0.972 0.008 var(--h));
+  --bg2: oklch(0.925 0.018 var(--h));
+  --side: oklch(0.986 0.005 var(--h));
+  --panel: oklch(1 0 0);
+  --ink: oklch(0.25 0.025 var(--h));
+  --muted: oklch(0.55 0.025 var(--h));
+  --line: oklch(0.915 0.012 var(--h));
+  --chip: oklch(0.95 0.012 var(--h));
+  --accent: oklch(var(--l) var(--c) var(--h));
+  --accent-ink: oklch(min(var(--l), 0.52) calc(var(--c) * 0.9) var(--h));
+  --on-accent: oklch(var(--on-l) 0.03 var(--h));
+  --soft: oklch(0.945 calc(var(--c) * 0.25) var(--h));
+  --soft-ink: oklch(0.4 calc(var(--c) * 0.6) var(--h));
+  --eye: oklch(0.87 min(var(--c), 0.13) var(--h));
+  --glow: oklch(0.74 var(--c) var(--h));
+  /* The eyes of the offline visor take the hue of --warn. The visor stays dark, so one value serves both themes. */
+  --eye-warn: oklch(0.86 0.14 75);
+  --glow-warn: oklch(0.72 0.17 60);
+  --visor: oklch(0.26 0.02 var(--h));
+  --visor2: oklch(0.07 0.01 var(--h));
+  --shell: oklch(1 0 0);
+
+  /* The semantic colours do not follow the seed. */
+  --ok: oklch(0.56 0.14 150);
+  --ok-bg: oklch(0.95 0.04 150);
+  --warn: oklch(0.6 0.14 65);
+  --warn-bg: oklch(0.96 0.05 85);
+  /* Darker than --warn: small bold text on --warn-bg needs a contrast of 4.5 to 1. */
+  --warn-ink: oklch(0.45 0.12 65);
+  /* The dark ink stays readable on a solid --warn in both themes. */
+  --on-warn: oklch(0.2 0.03 70);
+  --bad: oklch(0.56 0.19 25);
+  --bad-bg: oklch(0.95 0.03 25);
+
+  /* The colours of file types, as people know them from their apps. They do not follow the seed. */
+  --type-red: oklch(0.55 0.2 27);
+  --type-orange: oklch(0.6 0.16 50);
+  --type-yellow: oklch(0.56 0.12 85);
+  --type-green: oklch(0.54 0.14 150);
+  --type-teal: oklch(0.55 0.1 195);
+  --type-blue: oklch(0.54 0.17 255);
+  --type-violet: oklch(0.54 0.2 300);
+  --type-pink: oklch(0.58 0.2 350);
+
+  /* The hues of code in the raw view and the editor (#1393). They do not follow the seed and show no state.
+     Each keeps a contrast of 4.5 to 1 on --panel and --soft, and on the fill of code over both. */
+  --syntax-comment: oklch(0.5 0.02 250);
+  --syntax-string: oklch(0.48 0.13 150);
+  --syntax-number: oklch(0.5 0.14 50);
+  --syntax-keyword: oklch(0.48 0.2 305);
+  --syntax-key: oklch(0.46 0.14 255);
+  --syntax-tag: oklch(0.49 0.18 15);
+
+  --shadow: 0 10px 30px oklch(0.4 0.05 var(--h) / 0.11), 0 1px 2px oklch(0.4 0.05 var(--h) / 0.06);
+  /* How far below a card --shadow shows, in both themes. A box that scrolls cuts a shadow at its padding. */
+  --shadow-room: 36px;
+  /* How far beside a card --shadow shows. A box that scrolls needs this padding at its sides. */
+  --shadow-side: 20px;
+  /* For a card in a box that scrolls with little padding: it needs about 10 px of room below. */
+  --shadow-small: 0 1px 8px oklch(0.4 0.05 var(--h) / 0.14);
+  /* A menu floats over cards of the same white, so a faint ring and a close shadow draw its edge. */
+  --menu-shadow:
+    0 0 0 1px oklch(0.4 0.05 var(--h) / 0.08), 0 2px 6px oklch(0.4 0.05 var(--h) / 0.08),
+    0 14px 36px -6px oklch(0.4 0.05 var(--h) / 0.2);
+  --scrim: oklch(0.25 0.03 var(--h) / 0.32);
+  --main-gradient: radial-gradient(ellipse 90% 70% at 50% 0%, var(--bg), var(--bg2) 120%);
+  --button-glow: 0 6px 18px -6px var(--glow);
+  /* Only a button with no padding rule of its own takes it. A rule on the buttons would also
+     replace the padding of each component, such as the tabs, and widen the tab bar (#413).
+     The sides stay wide: a phone button keeps its touch target, so narrow sides make a short label a circle. */
+  --button-padding: 3px 12px;
+  --dialog-shadow: 0 30px 60px -20px oklch(0.1 0.03 var(--h) / 0.45);
+  /* A ready Send is EVE's pearl shell, not her visor: a black disc read as a hole in the box. */
+  --send-fill: radial-gradient(circle at 50% 28%, oklch(1 0 0), oklch(0.93 0.014 var(--h)) 85%);
+  --send-shadow: inset 0 0 0 1px oklch(0.86 0.02 var(--h) / 0.7), 0 6px 14px -6px oklch(0.35 0.06 var(--h) / 0.45);
+  --send-icon-glow: none;
+  /* The knob of a toggle stays white in both themes, as in the EVE design. */
+  --knob: oklch(1 0 0);
+  --knob-shadow: 0 1px 3px oklch(0 0 0 / 0.25);
+  /* The scrollbar is a pill in EVE's shell colour, as quiet as the lines between cards. */
+  --scrollbar-thumb: oklch(0.86 0.02 var(--h));
+  --scrollbar-thumb-hover: oklch(0.74 0.03 var(--h));
+
+  --radius-pill: 999px;
+  --radius-card: 22px;
+  --radius-bubble: 24px;
+  --radius-bubble-tail: 8px;
+  /* The line height adds about 3 px above and below the text, so the text gets about the same space on each side. */
+  --bubble-padding-block: var(--space-2);
+  --bubble-padding-inline: var(--space-4);
+  --radius-composer: 28px;
+  --radius-dialog: 28px;
+  --radius-sheet: 30px;
+  --sheet-shadow: 0 -10px 40px oklch(0.1 0.03 var(--h) / 0.25);
+  --radius-rail: 18px;
+  --radius-input: 14px;
+  --radius-inline-code: 4px;
+
+  --font: "Quicksand", "Nunito", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  font: 500 14px/1.5 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* The theme follows the system, unless the person picks one in Settings (data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.16 0.02 var(--h));
+    --bg2: oklch(0.23 0.045 var(--h));
+    --side: oklch(0.18 0.02 var(--h));
+    --panel: oklch(0.22 0.022 var(--h));
+    --ink: oklch(0.94 0.012 var(--h));
+    --muted: oklch(0.7 0.03 var(--h));
+    --line: oklch(0.29 0.025 var(--h));
+    --chip: oklch(0.26 0.025 var(--h));
+    --accent: oklch(max(var(--l), 0.74) var(--c) var(--h));
+    --accent-ink: oklch(max(var(--l), 0.82) var(--c) var(--h));
+    --on-accent: oklch(0.17 0.03 var(--h));
+    --soft: oklch(0.3 calc(var(--c) * 0.45) var(--h));
+    --soft-ink: oklch(0.92 calc(var(--c) * 0.4) var(--h));
+    --shell: oklch(0.32 0.02 var(--h));
+    --ok: oklch(0.8 0.15 150);
+    --ok-bg: oklch(0.3 0.06 150);
+    --warn: oklch(0.84 0.13 80);
+    --warn-bg: oklch(0.32 0.06 75);
+    --warn-ink: var(--warn);
+    --bad: oklch(0.74 0.16 25);
+    --bad-bg: oklch(0.32 0.07 25);
+    --type-red: oklch(0.74 0.16 27);
+    --type-orange: oklch(0.78 0.14 55);
+    --type-yellow: oklch(0.85 0.13 90);
+    --type-green: oklch(0.78 0.14 150);
+    --type-teal: oklch(0.78 0.1 195);
+    --type-blue: oklch(0.76 0.13 255);
+    --type-violet: oklch(0.76 0.15 300);
+    --type-pink: oklch(0.78 0.15 350);
+    --syntax-comment: oklch(0.73 0.025 250);
+    --syntax-string: oklch(0.8 0.14 150);
+    --syntax-number: oklch(0.8 0.13 60);
+    --syntax-keyword: oklch(0.79 0.14 305);
+    --syntax-key: oklch(0.8 0.1 235);
+    --syntax-tag: oklch(0.78 0.13 15);
+    /* A shadow does not show on a dark ground, so dark surfaces get a ring too. */
+    --shadow: 0 0 0 1px var(--line), 0 12px 30px oklch(0 0 0 / 0.4);
+    /* A menu floats over cards in --panel, so its ring is a step lighter than --line. */
+    --menu-shadow: 0 0 0 1px oklch(0.36 0.025 var(--h)), 0 16px 40px -8px oklch(0 0 0 / 0.55);
+    --scrim: oklch(0.05 0.01 var(--h) / 0.55);
+    /* A dark pearl: a white one would glare on the dark box. Its icon glows a little, as the eyes do. */
+    --send-fill: radial-gradient(circle at 50% 28%, oklch(0.4 0.025 var(--h)), oklch(0.3 0.022 var(--h)) 85%);
+    --send-shadow: inset 0 0 0 1px oklch(0.5 0.03 var(--h) / 0.6), 0 6px 14px -6px oklch(0 0 0 / 0.6);
+    --send-icon-glow: drop-shadow(0 0 4px var(--glow));
+    --scrollbar-thumb: oklch(0.36 0.025 var(--h));
+    --scrollbar-thumb-hover: oklch(0.48 0.03 var(--h));
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: oklch(0.16 0.02 var(--h));
+  --bg2: oklch(0.23 0.045 var(--h));
+  --side: oklch(0.18 0.02 var(--h));
+  --panel: oklch(0.22 0.022 var(--h));
+  --ink: oklch(0.94 0.012 var(--h));
+  --muted: oklch(0.7 0.03 var(--h));
+  --line: oklch(0.29 0.025 var(--h));
+  --chip: oklch(0.26 0.025 var(--h));
+  --accent: oklch(max(var(--l), 0.74) var(--c) var(--h));
+  --accent-ink: oklch(max(var(--l), 0.82) var(--c) var(--h));
+  --on-accent: oklch(0.17 0.03 var(--h));
+  --soft: oklch(0.3 calc(var(--c) * 0.45) var(--h));
+  --soft-ink: oklch(0.92 calc(var(--c) * 0.4) var(--h));
+  --shell: oklch(0.32 0.02 var(--h));
+  --ok: oklch(0.8 0.15 150);
+  --ok-bg: oklch(0.3 0.06 150);
+  --warn: oklch(0.84 0.13 80);
+  --warn-bg: oklch(0.32 0.06 75);
+  --warn-ink: var(--warn);
+  --bad: oklch(0.74 0.16 25);
+  --bad-bg: oklch(0.32 0.07 25);
+  --type-red: oklch(0.74 0.16 27);
+  --type-orange: oklch(0.78 0.14 55);
+  --type-yellow: oklch(0.85 0.13 90);
+  --type-green: oklch(0.78 0.14 150);
+  --type-teal: oklch(0.78 0.1 195);
+  --type-blue: oklch(0.76 0.13 255);
+  --type-violet: oklch(0.76 0.15 300);
+  --type-pink: oklch(0.78 0.15 350);
+  --syntax-comment: oklch(0.73 0.025 250);
+  --syntax-string: oklch(0.8 0.14 150);
+  --syntax-number: oklch(0.8 0.13 60);
+  --syntax-keyword: oklch(0.79 0.14 305);
+  --syntax-key: oklch(0.8 0.1 235);
+  --syntax-tag: oklch(0.78 0.13 15);
+  --shadow: 0 0 0 1px var(--line), 0 12px 30px oklch(0 0 0 / 0.4);
+  --menu-shadow: 0 0 0 1px oklch(0.36 0.025 var(--h)), 0 16px 40px -8px oklch(0 0 0 / 0.55);
+  --scrim: oklch(0.05 0.01 var(--h) / 0.55);
+  --send-fill: radial-gradient(circle at 50% 28%, oklch(0.4 0.025 var(--h)), oklch(0.3 0.022 var(--h)) 85%);
+  --send-shadow: inset 0 0 0 1px oklch(0.5 0.03 var(--h) / 0.6), 0 6px 14px -6px oklch(0 0 0 / 0.6);
+  --send-icon-glow: drop-shadow(0 0 4px var(--glow));
+  --scrollbar-thumb: oklch(0.36 0.025 var(--h));
+  --scrollbar-thumb-hover: oklch(0.48 0.03 var(--h));
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--mono);
+}
+
+/* The scales: space and text size, motion and the touch target. Each name is set here once, so the order is free. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 14px;
+  --space-6: 18px;
+  --space-8: 32px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  /* The motion scale. A press answers the finger at once; a panel or a dialog takes a little longer. */
+  --dur-press: 100ms;
+  /* An exit is short: the person already chose to close the thing, so the page must not wait for it. */
+  --dur-exit: 120ms;
+  --dur-fast: 150ms;
+  --dur-medium: 220ms;
+  --dur-slow: 400ms;
+  /* The send morph (#943). Its spring lands at about 40 % of the time, then settles. */
+  --dur-morph: 560ms;
+  /* A thing that comes in starts fast and settles. A thing that leaves starts slow and speeds away. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* The smallest side of a phone button, so a finger hits it. 36 px is far above the 24 px of WCAG 2.2 AA. */
+  --touch-target: 36px;
+}

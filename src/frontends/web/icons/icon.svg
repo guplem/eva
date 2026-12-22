@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- EVE's visor, as the .mk rule of visor.css draws it in EVE blue, with no shell ring. -->
+  <!-- EVE's visor, as the .mk rule of styles/visor-face.css draws it in EVE blue, with no shell ring. -->
   <defs>
     <radialGradient id="visor" cx="50%" cy="22%" r="72%" fx="50%" fy="22%">
       <stop offset="0" stop-color="#1c252d" />

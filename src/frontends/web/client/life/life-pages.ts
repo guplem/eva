@@ -123,7 +123,7 @@ export function dayWords(text: string): string {
   return day.day === null ? monthWords(day) : `${String(day.day)} ${monthWords(day)}`;
 }
 
-/** The tone of a pill: the state colours of `styles.css`, with `failed` for the `--bad` colour. */
+/** The tone of a pill: the state colours of `styles/ui-tokens.css`, with `failed` for the `--bad` colour. */
 export type LifeTone = "ok" | "warn" | "idle" | "live" | "failed";
 
 export interface LifePill {

@@ -8,7 +8,7 @@ import { backFromTopLayer } from "./back-layers.ts";
 import { dragStart, handleZonePx, releaseOf, sheetOffset, SheetDrag } from "./sheet-drag.ts";
 import { openDialogSelector } from "./exit-fade.ts";
 
-/** The same media query and selector as the sheet rules in `styles.css`. */
+/** The same media query and selector as the sheet rules in `styles/ui-dialog.css`. */
 const phoneQuery = "(max-width: 760px)";
 const sheetSelector = '.dialog-backdrop.phone-sheet > [role="dialog"]';
 /** A drag that starts on a control below the handle area is the control's own gesture. */

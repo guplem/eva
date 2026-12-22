@@ -14,7 +14,7 @@ export interface FestiveArt {
   readonly hue: number;
   readonly chroma: number;
   readonly eyes: readonly [string, string];
-  /** The name of the motion class in `visor.css`. */
+  /** The name of the motion class in `styles/visor-festive.css`. */
   readonly motion: string;
   /** A hat, a mask or ears, drawn around the visor on the large visors. */
   readonly decoration?: string;
@@ -232,7 +232,7 @@ function skyStar([left, top, size, brightness]: readonly [number, number, number
   return `<span class="f-star f-sky${twinkles ? " f-fade" : ""}" style="left:${String(left)}%;top:${String(top)}%;--size:${String(size)}em;opacity:${String(brightness)}${clock}"></span>`;
 }
 
-/** The markup of a scene: spans that the classes in `visor.css` move. */
+/** The markup of a scene: spans that the classes in `styles/visor-festive.css` move. */
 export function sceneMarkup(scene: FestiveScene): string {
   switch (scene) {
     case "snow":

@@ -34,7 +34,7 @@ function Draw-Cross($graphics, $pen, $x, $y) {
   $graphics.DrawLine($pen, $x + 9, 36, $x - 9, 54)
 }
 
-# The eyes of each face, as visor.css draws them, simplified for 16 to 32 pixels.
+# The eyes of each face, as styles/visor-face.css draws them, simplified for 16 to 32 pixels.
 function Draw-Eyes($graphics, $face, $brush) {
   switch ($face) {
     'thinking' { Draw-Eye $graphics $brush 30 45 22 14 0; Draw-Eye $graphics $brush 70 45 19 12 0 }

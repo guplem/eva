@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readLinkedSheets } from "../../../../../support/web-sheets.ts";
 
-const styles = readFileSync(join(import.meta.dir, "../../../../../../src/frontends/web/styles.css"), "utf8");
+const styles = readLinkedSheets();
 
 describe("the open list of a select", () => {
   test("the browser draws the list with the page's own styles", () => {

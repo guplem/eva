@@ -95,7 +95,7 @@ The colours of code have their own fixed tokens too. They show a kind of text an
 | `--syntax-key`     | `oklch(0.46 0.14 255)` | `oklch(0.8 0.1 235)`    | Keys and attributes, in weight 600                     |
 | `--syntax-tag`     | `oklch(0.49 0.18 15)`  | `oklch(0.78 0.13 15)`   | Tags, in weight 600                                    |
 
-`styles.css` gives a name to each shared value of this guide. Use the name, not the value:
+`src/frontends/web/styles/ui-tokens.css` gives a name to each shared value of this guide. Use the name, not the value:
 
 - Shadows: `--shadow`, `--shadow-small`, `--menu-shadow`, `--dialog-shadow`, `--sheet-shadow` and `--send-shadow`. Use `--shadow-small` for a card in a box that scrolls and has little padding.
 - Glows: `--button-glow` and `--send-icon-glow`.

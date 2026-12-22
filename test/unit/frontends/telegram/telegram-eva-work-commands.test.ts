@@ -40,12 +40,12 @@ describe("/evawork", () => {
     expect(edits()[0]?.text).toBe("Remove morning?");
     expect(edits()[0]?.markup).toContain('"s:morning:yes"');
     expect(edits()[0]?.markup).toContain('"s:morning:no"');
-    expect(eva.thingList(".eva/Things", false, "eva").things).toHaveLength(1);
+    expect(eva.things.list(".eva/Things", false, "eva").things).toHaveLength(1);
 
     telegram.pressButton(owner, "s:morning:yes");
     await settle(bot, () => edits().length === 2);
     expect(edits()[1]?.text).toBe("Removed morning. Eva erases it in 30 days.");
-    expect(eva.thingList(".eva/Things", false, "eva").things).toEqual([]);
+    expect(eva.things.list(".eva/Things", false, "eva").things).toEqual([]);
   });
 
   test("a file with no stored id, or an id that is too long, shows with no Remove button", async () => {
@@ -73,7 +73,7 @@ describe("/evawork", () => {
     await settle(bot, () => edits().length === 2);
     expect(edits()[1]?.text).toContain("• morning, ");
     expect(edits()[1]?.markup).toContain('"s:morning"');
-    expect(eva.thingList(".eva/Things", false, "eva").things).toHaveLength(1);
+    expect(eva.things.list(".eva/Things", false, "eva").things).toHaveLength(1);
   });
 
   test("a message that Telegram no longer edits gets the question as a new message", async () => {

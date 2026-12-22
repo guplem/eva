@@ -58,7 +58,7 @@ describe("Eva", () => {
       {},
       { logger: { log: (level, message, details) => lines.push(`${level} ${message} ${JSON.stringify(details)}`) } },
     );
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     await instance.sessions.send(session.id, "hi");
     await instance.sessions.send(session.id, "again");
     const turnLines = lines.filter((line) => line.includes("A turn"));
@@ -152,7 +152,7 @@ describe("Eva", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine, { sync: syncOff });
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     setClock(new Date(Date.now() + 8 * 24 * 60 * 60_000));
@@ -261,7 +261,7 @@ describe("Eva", () => {
         restartForUpdate: () => restarts.push("restart"),
       }),
     );
-    const session = eva.createAssistantSession({ source: "schedule" });
+    const session = eva.chats.createAssistant({ source: "schedule" });
     const turn = eva.sessions.send(session.id, "Plan my day.");
     expect((await eva.updates.updateNow())?.phase).toBe("waiting_for_idle");
     await turn;
@@ -344,7 +344,7 @@ describe("Eva", () => {
       restartForUpdate: () => restarts.push("restart"),
     });
     setEva(instance);
-    const turn = instance.sessions.send(instance.createAssistantSession({ source: "cli" }).id, "go");
+    const turn = instance.sessions.send(instance.chats.createAssistant({ source: "cli" }).id, "go");
     await waitFor(() => engine.requests.length >= 1);
     expect(instance.engineUpdates.updateNow()?.phase).toBe("waiting_for_idle");
     release();
@@ -679,7 +679,7 @@ describe("Eva", () => {
     );
     const releaseGate: { open: (() => void) | null } = { open: null };
     // A slow front end holds the run between its new chat and its prompt.
-    const unsubscribe = instance.onEvaWork(
+    const unsubscribe = instance.evaWork.onRun(
       (event) =>
         event.kind === "eva_work_fired" &&
         new Promise<void>((resolve) => {
@@ -777,7 +777,7 @@ describe("Eva", () => {
       yield* FakeEngine.answer(request, "ok");
     });
     const instance = start(engine);
-    const session = instance.createAssistantSession({ source: "cli" });
+    const session = instance.chats.createAssistant({ source: "cli" });
     const turn = instance.sessions.send(session.id, "go");
     await waitFor(() => engine.requests.length >= 1);
     sandbox.write(vault, "half.md", "half written\n");
@@ -801,8 +801,8 @@ describe("Eva", () => {
       }),
     );
     expect(eva.status().vaultPath).toBeNull();
-    expect(() => eva.createAssistantSession({ source: "cli" })).toThrow("vault");
+    expect(() => eva.chats.createAssistant({ source: "cli" })).toThrow("vault");
     // The page and Telegram read this text too, and neither can run a terminal command.
-    expect(() => eva.createAssistantSession({ source: "web" })).toThrow("Finish the setup in Settings, on Eva's page.");
+    expect(() => eva.chats.createAssistant({ source: "web" })).toThrow("Finish the setup in Settings, on Eva's page.");
   });
 });

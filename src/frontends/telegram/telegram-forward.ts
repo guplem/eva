@@ -36,7 +36,7 @@ export class TelegramForwarder {
     const key = keyOf(chatId, topicId);
     let entry = this.options.state.topics[key];
     if (entry === undefined || !this.options.sessionExists(entry.sessionId)) {
-      const session = this.options.eva.createAssistantSession({
+      const session = this.options.eva.chats.createAssistant({
         source: "telegram",
         ...(topicId === null ? {} : { telegramTopicId: topicId }),
       });
@@ -51,7 +51,7 @@ export class TelegramForwarder {
     }
     // A gone or refused file stops the message, and the phone hears why (#706).
     try {
-      this.options.eva.checkMessage(entry.sessionId, text);
+      this.options.eva.chats.checkMessage(entry.sessionId, text);
     } catch (error) {
       await this.options.sender.send(chatId, topicId, `The message was not sent: ${this.options.describeError(error)}`);
       return false;

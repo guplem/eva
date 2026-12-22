@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   discoverProjects,
+  findProject,
+  noClones,
+  type Project,
   parseFrontMatter,
   parseProjectQuery,
   projectTitleOf,
@@ -511,4 +514,16 @@ describe("parseProjectQuery", () => {
     expect(parseProjectQuery("status:current")).toEqual({ text: "", status: "current" });
     expect(parseProjectQuery("  ")).toEqual({ text: "" });
   });
+});
+
+test("a project is found by its id, and a missing one has its own error", () => {
+  const project = { id: "one" } as Project;
+  expect(findProject(() => [project], "one")).toBe(project);
+  expect(() => findProject(() => [project], "two")).toThrow("No project two in the vault.");
+});
+
+test("the refusal names the type when Eva knows it", () => {
+  expect(noClones("specialist").message).toStartWith("A specialist has no clones");
+  expect(noClones(null).message).toStartWith("This project has no clones");
+  expect(noClones("general").code).toBe("project_invalid");
 });

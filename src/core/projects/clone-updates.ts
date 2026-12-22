@@ -24,8 +24,7 @@ import {
   type CloneDetails,
   type CloneRepository,
 } from "./clones.ts";
-import type { Project } from "./project-catalog.ts";
-import { findProject } from "./project-lookup.ts";
+import { findProject, type Project } from "./project-catalog.ts";
 
 /** The clones after a fetch or a pull, and a reason for each clone that failed. */
 export interface CloneFetch {

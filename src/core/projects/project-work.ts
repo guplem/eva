@@ -21,10 +21,9 @@ import {
 } from "./clones.ts";
 import type { NewProjectSetup } from "./new-project.ts";
 import { ProjectBranches, type BranchResult, type ForkFiles, type RetryChoice } from "./project-branches.ts";
-import type { Project } from "./project-catalog.ts";
+import { findProject, noClones, type Project } from "./project-catalog.ts";
 import { ProjectFileEdits } from "./project-file-edits.ts";
 import type { ProjectDetails, ProjectFile } from "./project-file.ts";
-import { findProject, noClones } from "./project-lookup.ts";
 import type { GithubRequest } from "./repository-facts.ts";
 import type { GithubWrite } from "./repository-fixes.ts";
 import { RepositorySetupWork, type RepositoryFixResult } from "./repository-setup-work.ts";

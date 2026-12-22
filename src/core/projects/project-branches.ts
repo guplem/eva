@@ -11,8 +11,7 @@ import { copyGivenFiles, withBaseNames } from "./clone-files.ts";
 import type { ClonePool } from "./clone-pool.ts";
 import { copySnapshot, restoreSnapshot } from "./clone-snapshots.ts";
 import type { Clone } from "./clones.ts";
-import type { Project } from "./project-catalog.ts";
-import { findProject, noClones } from "./project-lookup.ts";
+import { findProject, noClones, type Project } from "./project-catalog.ts";
 
 /** Where a fork of a Project chat runs, and from which files (issue 523). */
 export type ForkFiles = "snapshot-clone" | "clean-clone" | "same-clone";

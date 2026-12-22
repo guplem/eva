@@ -15,8 +15,7 @@ import { deleteSnapshots } from "./clone-snapshots.ts";
 import { fetchDefaultBranch, hasLocalWork, switchToBranch } from "./clone-sync.ts";
 import type { CloneUse } from "./clone-use.ts";
 import { cloneRepository, createClone, listClones, type Clone, type CloneOriginStore } from "./clones.ts";
-import { cloneUrls, type Project } from "./project-catalog.ts";
-import { findProject, noClones } from "./project-lookup.ts";
+import { findProject, noClones, cloneUrls, type Project } from "./project-catalog.ts";
 import { repositoryName } from "./repository-name.ts";
 
 const finishedPrompt = [

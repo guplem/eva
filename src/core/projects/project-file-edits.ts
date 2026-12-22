@@ -3,7 +3,7 @@ import { EvaError } from "../../shared/errors.ts";
 import { readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
 import { worksInClones } from "../../shared/project-types.ts";
 import type { SessionManager } from "../sessions/session-manager.ts";
-import type { Project } from "./project-catalog.ts";
+import { findProject, type Project } from "./project-catalog.ts";
 import {
   applyProjectDetails,
   checkProjectFile,
@@ -15,7 +15,6 @@ import {
   type ProjectDetails,
   type ProjectFile,
 } from "./project-file.ts";
-import { findProject } from "./project-lookup.ts";
 import type { RepositoryTypeName } from "./repository-types.ts";
 
 export interface ProjectFileEditsOptions {

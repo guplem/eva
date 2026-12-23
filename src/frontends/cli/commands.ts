@@ -113,6 +113,9 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
     writeLine(host, evaVersion);
     return exitCodes.clean;
   }
+  // Before the first question, so the Installed apps of Windows also list an Eva whose setup stops early.
+  // Setup says nothing about a failure: each start of Eva tries again, and logs it.
+  if (command.command === "setup") await listInstalledApp(host);
   // The name is the first setup question, so the advice on Enter comes before it.
   if (command.command === "setup")
     for (const line of [
@@ -246,8 +249,6 @@ async function setup(host: CliHost, paths: HomePaths, nonInteractive: boolean): 
     writeLine(host, text);
   };
   write(doneLine(`This Eva lives in ${paths.root}`));
-  // An install that stops in the middle of the setup can then be removed there too. Each start reports a failure.
-  await listInstalledApp(host);
   for (const line of stepLines("Programs")) write(line);
   // The setup order starts with the tools: a missing one shows before any question.
   await doctor(host, paths, true);

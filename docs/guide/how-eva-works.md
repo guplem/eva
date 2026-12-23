@@ -47,7 +47,7 @@ Eva writes each state file atomically: she writes a new file, then renames it. S
 
 **The supervisor.** On Linux, a systemd user service starts Eva, and starts her again after a crash. On Windows, Eva's own supervisor (`eva supervise`) does this job, and starts at logon. On Windows, a small tray icon next to the clock shows her state.
 
-**The Installed apps on Windows.** Every instance shares one program, so Windows lists one Eva. At each start, and at the start of setup, the installed release writes this entry in the registry (the settings database of Windows), under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Eva`. So the list shows the new version after an update. Eva also writes `uninstall.ps1` beside her program, and the **Uninstall** button runs it. An Eva that runs from the source writes nothing. A failure goes to the log, and Eva starts anyway.
+**The Installed apps on Windows.** Every instance shares one program, so Windows lists one Eva. At each start, and at the start of setup, the installed release writes her entry in the registry (the settings database of Windows), under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Eva`. So the list shows the new version after an update. Eva also writes `uninstall.ps1` beside her program, and the **Uninstall** button runs it. An Eva that runs from the source writes nothing. A failure at a start goes to the log, and Eva starts anyway.
 
 ## The layers of the code
 

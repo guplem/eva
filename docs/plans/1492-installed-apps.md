@@ -20,8 +20,8 @@
 ## Decisions
 
 1. As proposed. `src/shared/path-area.ts` compares paths the same way. The entry holds the `%LOCALAPPDATA%` path, not `process.execPath`.
-2. As proposed. Setup waits for the write, and a start does not.
-3. As proposed. An Eva can have the name `none`, so the names win.
+2. As proposed, before the first question of setup. Setup waits for the write, and a start does not.
+3. The answer `none` always removes nothing, because the question promises it. For `no` and `n`, the name of an Eva wins.
 4. Every file of the folder is gone, not only `eva.exe`: a supervisor can still hold `eva.exe.old`. A delete tries for 10 seconds, because a stopped program holds its file for a moment. A step that stops, also of a shared program, keeps the entry.
 5. A `$PSCommandPath` that is not empty. It only adds the last Enter. The script deletes `uninstall.ps1` in the program folder, never a copy at another place.
 

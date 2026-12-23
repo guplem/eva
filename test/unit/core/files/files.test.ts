@@ -20,7 +20,11 @@ function filesOf(vaultPath: string | null, chat?: Partial<SessionRecord>): Files
     redact: (text) => text.replaceAll("hunter2", "[secret]"),
     chatOf: () => chat as SessionRecord,
     projects: () => [],
-    encryption: { encryptByRename: () => Promise.resolve(), decryptByRename: () => Promise.resolve() },
+    encryption: {
+      encryptByRename: () => Promise.resolve(),
+      createEncrypted: () => Promise.resolve(),
+      decryptByRename: () => Promise.resolve(),
+    },
     plainOnRemote: () => Promise.resolve(null),
     checkPlainHistory: () => undefined,
   };

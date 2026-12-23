@@ -230,7 +230,14 @@ function placeEntry(vaultPath: string, requested: string, action: string): Place
  * the vault layout. The idle sweep commits a new file. Git keeps no empty folder.
  */
 export function createVaultEntry(vaultPath: string, requested: string, name: string, kind: "file" | "folder"): string {
-  const { resolved, notFound, target, entryPath } = newEntryPlace(vaultPath, requested, name);
+  const place = placeOfNew(vaultPath, requested, name);
+  const { resolved, notFound, target, entryPath } = place;
+  if (isSecretPlace(place))
+    throw notWritable(
+      kind === "file"
+        ? "A secret file has this name. Use New secret file, so Eva encrypts it from the start."
+        : secretNameReason,
+    );
   try {
     if (!statSync(resolved).isDirectory()) throw notWritable("Pick a folder for the new entry.");
     if (existsAt(target)) throw notWritable(`${name} is in this folder already. Pick another name.`);
@@ -262,6 +269,17 @@ export interface NewEntryPlace {
  * for a name that is not allowed, a secret name, a clone, `.eva/` and an entry of the vault layout.
  */
 export function newEntryPlace(vaultPath: string, requested: string, name: string): NewEntryPlace {
+  const place = placeOfNew(vaultPath, requested, name);
+  if (isSecretPlace(place)) throw notWritable(secretNameReason);
+  return place;
+}
+
+const secretNameReason = "A secret file stays out of reach of the page, so Eva does not make it.";
+
+const isSecretPlace = ({ root, entryPath }: NewEntryPlace): boolean => secretMatcherOf(root).matches(entryPath);
+
+/** The checks of each new entry, before the question whether its name is secret. */
+export function placeOfNew(vaultPath: string, requested: string, name: string): NewEntryPlace {
   const { root, path, resolved, notFound } = resolveInVault(vaultPath, requested);
   // Windows drops a dot or a space at the end of a name, so `Projects.` would name `Projects`.
   if (path.split("/").some((part) => /[. ]$/.test(part))) throw notFound;
@@ -276,8 +294,6 @@ export function newEntryPlace(vaultPath: string, requested: string, name: string
   // A clone has its own remote, and Eva owns `.eva/`, as for Delete and Duplicate.
   if (isCloneFolderFile(entryPath) || entryPath.toLowerCase().startsWith(".eva/"))
     throw notWritable("Eva keeps this folder out of reach of the page, so she makes nothing in it.");
-  if (secretMatcherOf(root).matches(entryPath))
-    throw notWritable("A secret file stays out of reach of the page, so Eva does not make it.");
   return { root, resolved, target: join(resolved, name), entryPath, notFound };
 }
 

@@ -783,6 +783,60 @@ describe("missing files and folder links (coverage of #1108 and #1109)", () => {
   );
 });
 
+describe("New secret file of the Files page (#1481)", () => {
+  test("the file is encrypted from its first write, and takes a private key after the unlock", async () => {
+    const service = encryption();
+    await service.setPassword(token, password);
+    saves = 0;
+    mkdirSync(join(vault, "Private"));
+    const path = "Private/Licence.txt.eva-secret";
+    await service.createEncrypted(path);
+    expect(encryptedState(new TextEncoder().encode(read(path)))).toBe("encrypted");
+    // The next commit takes the file as it is: it never counts as a plain file that Eva encrypted late.
+    expect(secrets.prepare(path)).toBeNull();
+    expect(secrets.takeNewlyEncrypted()).toEqual([]);
+    expect(service.takeOldNames().size).toBe(0);
+    expect(saves).toBe(1);
+    const secret = await service.unlock(token, password);
+    const opened = service.readFile(token, secret, path);
+    if (opened.kind !== "text") throw new Error("expected text");
+    expect(opened.text).toBe("");
+    const pem = ["-----BEGIN", "PRIVATE KEY-----\nabc\n-----END", "PRIVATE KEY-----\n"].join(" ");
+    await service.saveFile(token, secret, path, pem, opened.version);
+    expect(read(path)).not.toContain("PRIVATE KEY");
+    expect(service.readFile(token, secret, path)).toMatchObject({ text: pem });
+  });
+
+  test("with no password, a changed key or a taken name, it is refused and leaves no file", async () => {
+    const service = encryption();
+    const path = "Licence.txt.eva-secret";
+    expect(isEvaError(await failure(() => service.createEncrypted(path)), "vault_key_missing")).toBe(true);
+    await service.setPassword(token, password);
+    write("taken.eva-secret", "old");
+    expect(isEvaError(await failure(() => service.createEncrypted("taken.eva-secret")), "file_not_writable")).toBe(
+      true,
+    );
+    expect(read("taken.eva-secret")).toBe("old");
+    expect(isEvaError(await failure(() => service.createEncrypted(`Gone/${path}`)), "file_not_writable")).toBe(true);
+    expect(existsSync(join(vault, "Gone"))).toBe(false);
+    writeVaultKey(vault, await createVaultKey("another long password", { logN: 10 }));
+    expect(isEvaError(await failure(() => service.createEncrypted(path)), "vault_key_invalid")).toBe(true);
+    expect(existsSync(join(vault, path))).toBe(false);
+  });
+
+  test.skipIf(process.platform === "win32")("a folder that links out of the vault is refused", async () => {
+    const service = encryption();
+    await service.setPassword(token, password);
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    symlinkSync(outside, join(vault, "Linked"));
+    expect(isEvaError(await failure(() => service.createEncrypted("Linked/a.eva-secret")), "file_not_writable")).toBe(
+      true,
+    );
+    expect(existsSync(join(outside, "a.eva-secret"))).toBe(false);
+  });
+});
+
 describe("the old name of an encrypted file (#1110)", () => {
   test("the Encrypt action hands over each old name once: the plain versions sit under it", async () => {
     const service = encryption();

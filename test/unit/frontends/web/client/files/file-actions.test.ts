@@ -59,6 +59,7 @@ describe("entryMenuItems (#1117)", () => {
     );
     expect(layout(items)).toEqual([
       "New: New file",
+      "New: New secret file",
       "New: New folder",
       "Organize: Remove from favorites",
       "Organize: Rename",
@@ -70,6 +71,7 @@ describe("entryMenuItems (#1117)", () => {
     for (const item of items) item.onChoose();
     expect(calls).toEqual([
       "new file in Notes",
+      "new secret in Notes",
       "new folder in Notes",
       "unstar Notes",
       "rename Notes",
@@ -84,7 +86,13 @@ describe("entryMenuItems (#1117)", () => {
     const { actions } = recorder();
     expect(
       layout(entryMenuItems({ path: "", name: "Vault", kind: "folder", favorite: null, vaultFolder: "/v" }, actions)),
-    ).toEqual(["New: New file", "New: New folder", "Copy: Copy full path on this computer", "Share: Download as zip"]);
+    ).toEqual([
+      "New: New file",
+      "New: New secret file",
+      "New: New folder",
+      "Copy: Copy full path on this computer",
+      "Share: Download as zip",
+    ]);
     expect(
       layout(
         entryMenuItems(
@@ -153,12 +161,12 @@ describe("the address of a file (#1371)", () => {
 });
 
 describe("folderBackgroundItems (#1117)", () => {
-  test("a press beside the rows of a folder offers New file and New folder there", () => {
+  test("a press beside the rows of a folder offers New file, New secret file and New folder there", () => {
     const { actions, calls } = recorder();
     const items = folderBackgroundItems("Notes", actions);
-    expect(layout(items)).toEqual(["New: New file", "New: New folder"]);
+    expect(layout(items)).toEqual(["New: New file", "New: New secret file", "New: New folder"]);
     for (const item of items) item.onChoose();
-    expect(calls).toEqual(["new file in Notes", "new folder in Notes"]);
+    expect(calls).toEqual(["new file in Notes", "new secret in Notes", "new folder in Notes"]);
   });
 });
 

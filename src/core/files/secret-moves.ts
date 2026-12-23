@@ -1,12 +1,13 @@
 /**
- * The checks of the actions of the Files page that make a file secret or plain: Encrypt (#1108)
- * and Decrypt (#1109). Each check only reads the disk, and answers vault paths. `VaultEncryption` then
- * writes, inside a sync step.
+ * The checks of the actions of the Files page that make a file secret or plain: Encrypt (#1108),
+ * Decrypt (#1109) and New secret file (#1481). Each check only reads the disk, and answers vault paths.
+ * `VaultEncryption` then writes, inside a sync step.
  */
+import { statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { encryptActionEnd, fixedSecretPatterns, isNeverEncrypted, SecretMatcher } from "../vault/secret-files.ts";
 import { isCloneFolderFile } from "../vault/vault-commit-rules.ts";
-import { existsAt, isPlainFileEntry, notWritable, problemOfName, resolveInVault } from "./file-browser.ts";
+import { existsAt, isPlainFileEntry, notWritable, placeOfNew, problemOfName, resolveInVault } from "./file-browser.ts";
 import { isScratchPath } from "./scratch-folders.ts";
 import { isEncryptedOnDisk, isPlainSecretName } from "./secret-paths.ts";
 
@@ -84,4 +85,30 @@ export function decryptMoveOf(vaultPath: string, requested: string): EncryptMove
     );
   if (existsAt(join(folder, name))) throw notWritable(`${name} is in this folder already.`);
   return { from, to };
+}
+
+/**
+ * The path of a new secret file in the folder at `requested` (#1481): `name` with the `.eva-secret`
+ * end, which a name that has it does not get twice. It writes nothing: `VaultEncryption` makes the
+ * file, encrypted from its first write. It throws as `newEntryPlace`, and for a file that Encrypt refuses.
+ */
+export function newSecretPlace(vaultPath: string, requested: string, name: string): string {
+  // Decrypt gives the file its name without the end, so that name follows the same rules.
+  const plainName = name.toLowerCase().endsWith(encryptActionEnd) ? name.slice(0, -encryptActionEnd.length) : name;
+  const nameProblem = problemOfName(plainName);
+  if (nameProblem !== null) throw notWritable(nameProblem);
+  const secretName = plainName === name ? `${name}${encryptActionEnd}` : name;
+  const { resolved, target, entryPath, notFound } = placeOfNew(vaultPath, requested, secretName);
+  // Agents and git read some names as their own files. A password change skips each scratch folder.
+  if (isNeverEncrypted(plainName) || isScratchPath(entryPath))
+    throw notWritable("Eva keeps this file plain, so she does not encrypt it.");
+  let isFolder: boolean;
+  try {
+    isFolder = statSync(resolved).isDirectory();
+  } catch {
+    throw notFound;
+  }
+  if (!isFolder) throw notWritable("Pick a folder for the new entry.");
+  if (existsAt(target)) throw notWritable(`${secretName} is in this folder already. Pick another name.`);
+  return entryPath;
 }

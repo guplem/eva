@@ -34,6 +34,7 @@ export function EncryptedFile({
   smart,
   onDecrypt,
   menu,
+  startEditing,
 }: {
   readonly path: string;
   readonly size: number;
@@ -45,6 +46,8 @@ export function EncryptedFile({
   readonly onDecrypt: () => Promise<void>;
   /** Builds the one menu of the file, as on its row, from the items of the open file (#1117). */
   readonly menu: (open: OpenFileItems) => MenuItem[];
+  /** True for a file that the person just made, so it opens in the editor after the unlock (#1481). */
+  readonly startEditing: boolean;
 }): ReactElement {
   const showError = useShowError();
   const [opened, setOpened] = useState<Opened>({ state: "loading" });
@@ -218,6 +221,8 @@ export function EncryptedFile({
         source={source}
         smart={smart}
         menu={menu}
+        // Once the file has text, a lock and an unlock show that text, as for any other file.
+        startEditing={startEditing && opened.file.text === ""}
       />
       {/* The menu that started it is gone, so the wait shows at the bottom of the screen. */}
       {decrypting && (

@@ -20,7 +20,7 @@ import {
 } from "./file-browser.ts";
 import { downloadVaultPath, viewVaultFile, type VaultDownload } from "./file-download.ts";
 import { thumbnailOf } from "./file-thumbnail.ts";
-import { decryptMoveOf, encryptMoveOf } from "./secret-moves.ts";
+import { decryptMoveOf, encryptMoveOf, newSecretPlace } from "./secret-moves.ts";
 import { findBacklinks, type BacklinksResult } from "./vault-backlinks.ts";
 import { dropFavorites, moveFavorites, readFavorites, setFavorite, type Favorite } from "./vault-favorites.ts";
 import { saveReceivedFile } from "./vault-files.ts";
@@ -32,7 +32,7 @@ export interface FilesOptions {
   /** The chat with this id. It throws when the chat is gone. */
   readonly chatOf: (sessionId: string) => SessionRecord;
   readonly projects: () => Project[];
-  readonly encryption: Pick<VaultEncryption, "encryptByRename" | "decryptByRename">;
+  readonly encryption: Pick<VaultEncryption, "encryptByRename" | "createEncrypted" | "decryptByRename">;
   /** The paths among these that the vault remote still holds in a plain version, or null when Eva cannot say. */
   readonly plainOnRemote: (paths: readonly string[]) => Promise<string[] | null>;
   readonly checkPlainHistory: () => void;
@@ -191,6 +191,16 @@ export class Files {
       // The file is encrypted. A favorite that could not follow it shows as missing, and the person can star it again.
     }
     return { path: move.to };
+  }
+
+  /**
+   * Makes an empty secret file in a vault folder from the file explorer, encrypted from its first
+   * write, and saves it at once (#1481). Answers its path, with the `.eva-secret` end.
+   */
+  async createSecret(folder: string, name: string): Promise<{ path: string }> {
+    const path = newSecretPlace(requireVault(this.options.vaultPath), folder, name);
+    await this.options.encryption.createEncrypted(path);
+    return { path };
   }
 
   /**

@@ -396,6 +396,7 @@ const rows: readonly Row[] = [
   ["POST", "/api/vault/secrets/new-key", { password: "a" }, 200, "encryption.changePassword encryption.status", "long"],
   ["GET", "/api/vault/secrets/plain-history", none, 200, "files.plainHistoryOf", "long"],
   ["POST", "/api/vault/secrets/encrypt-file", { path: "a" }, 200, "files.encrypt", "long"],
+  ["POST", "/api/vault/secrets/new-file", { folder: "", name: "a" }, 201, "files.createSecret", "long"],
   ["POST", "/api/vault/secrets/decrypt-file", { path: "a" }, 200, "files.decrypt", "long"],
   ["POST", "/api/vault/secrets/accept-key", none, 200, "encryption.acceptKey encryption.status", "long"],
   ["GET", "/api/files/encrypted", none, 200, "encryption.readFile"],

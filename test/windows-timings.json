@@ -373,6 +373,7 @@
     "test/unit/frontends/web/scrollbars.test.ts": 5,
     "test/unit/frontends/web/service-worker-script.test.ts": 7,
     "test/unit/git-sandbox.test.ts": 4485,
+    "test/unit/pr-pictures.test.ts": 34916,
     "test/unit/shared/chat-kind.test.ts": 0,
     "test/unit/shared/context-files.test.ts": 61,
     "test/unit/shared/file-markers.test.ts": 1,

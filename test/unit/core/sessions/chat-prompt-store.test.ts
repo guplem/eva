@@ -65,12 +65,16 @@ test("a damaged file reads as no prompt, but a running Eva keeps hers", () => {
   }
 });
 
-test("a prompt that Eva cannot write stays in memory, and the log says so", () => {
+test("a prompt that Eva cannot write stays in memory until a later turn writes it, and the log says so", () => {
   writeFileSync(join(folder, "chat-prompts"), "a file in the place of the folder");
   const store = open();
   store.save("s1", prompt);
   expect(store.get("s1")).toEqual(prompt);
-  expect(logged).toEqual(["Eva could not store the prompt of a chat."]);
+  expect(new Set(logged)).toEqual(new Set(["Eva could not store the prompt of a chat."]));
+  // The next turn asks for the prompt again, and the disk takes it now.
+  rmSync(join(folder, "chat-prompts"));
+  store.get("s1");
+  expect(open().get("s1")).toEqual(prompt);
 });
 
 test("a delete that the disk refuses does not throw, and the prompt is gone from memory", () => {
@@ -89,4 +93,15 @@ test("an id that is no plain name never reaches a path", () => {
   expect(existsSync(join(folder, "escape.json"))).toBe(false);
   store.delete("../escape");
   expect(store.get("../escape")).toBeNull();
+});
+
+test("a file of the first version still reads, so a new part never changes the prompt of an older chat", () => {
+  // Never edit this text. Give a new part a default in the schema: without one, Eva builds each older prompt again.
+  const file = `{"version":1,"prompt":{"text":"All of it.","basePrompt":"Base.","rules":"Rules.",
+    "pinned":{"text":null,"notShown":0,"complete":true},
+    "format":{"settings":{"language":null,"timeZone":"Europe/Madrid","units":"metric","clock":"24h","weekStart":"monday"},"text":"Format."},
+    "places":"Places.","outward":null,"widgets":null,"structureLine":null,"placesLine":null}}`;
+  mkdirSync(join(folder, "chat-prompts"));
+  writeFileSync(join(folder, "chat-prompts", "s1.json"), file);
+  expect(open().get("s1")?.text).toBe("All of it.");
 });

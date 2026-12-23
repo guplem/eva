@@ -54,17 +54,23 @@ export class ChatPromptStore {
   private readonly logger: Logger | undefined;
   /** So a failed write, or a file that breaks while Eva runs, does not change the prompt of a chat. */
   private readonly known: Map<string, ChatPrompt>;
+  /** The chats whose write failed. The next read of the prompt, such as at the next turn, tries it again. */
+  private readonly unwritten: Set<string>;
 
   constructor(folder: string, logger?: Logger) {
     this.folder = folder;
     this.logger = logger;
     this.known = new Map();
+    this.unwritten = new Set();
   }
 
   /** The prompt of a chat, or null when Eva has none that she can read. */
   get(sessionId: string): ChatPrompt | null {
     const known = this.known.get(sessionId);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      if (this.unwritten.has(sessionId)) this.save(sessionId, known);
+      return known;
+    }
     if (!safeId.test(sessionId)) return null;
     const read = readJsonTolerant(this.pathOf(sessionId));
     const parsed = read.ok ? chatPromptFileSchema.safeParse(read.value) : null;
@@ -79,7 +85,9 @@ export class ChatPromptStore {
     if (!safeId.test(sessionId)) return;
     try {
       writeFileAtomic(this.pathOf(sessionId), JSON.stringify({ version: 1, prompt }) + "\n");
+      this.unwritten.delete(sessionId);
     } catch (error) {
+      this.unwritten.add(sessionId);
       this.logger?.log("warn", "Eva could not store the prompt of a chat.", { reason: String(error) });
     }
   }
@@ -92,6 +100,7 @@ export class ChatPromptStore {
 
   delete(sessionId: string): void {
     this.known.delete(sessionId);
+    this.unwritten.delete(sessionId);
     if (!safeId.test(sessionId)) return;
     try {
       rmSync(this.pathOf(sessionId), { force: true });

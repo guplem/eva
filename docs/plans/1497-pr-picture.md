@@ -9,8 +9,9 @@ Issue: #1497.
 ## Design
 
 - Start from the code of Terra Imperii (`scripts/pr-picture.ts`, `scripts/lib/pr-pictures.ts`).
-- `scripts/pr-pictures.ts` holds the logic. It gets the GitHub API as a function, so a test gives a fake GitHub. `scripts/pr-picture.ts` reads the arguments and calls `gh api`.
-- The command uses only the REST API: blobs, trees, commits and refs. No git push, so no hook runs.
+- `scripts/pr-pictures.ts` holds the logic. It runs git and `gh` through `ProcessRunner`, so a test uses a local remote and a fake `gh`. `scripts/pr-picture.ts` reads the arguments.
+- The files go up with git, from a temporary repository. **Changed after a real run:** the first design used the REST API, as Terra Imperii does. The GitHub proxy of a cloud session refuses to write files through it. The temporary repository has no hooks, so no check runs for pictures.
+- Each file has a short name, without the caption. **Found in a real run:** the same proxy breaks an image link with a long file name.
 - One lasting branch, `captures`, holds one folder for each pull request: the pictures and `pictures.json`, the list of the gallery.
 - The description shows the gallery between two comment marks. The same caption replaces its picture.
 - A branch update never forces. When the branch moved, the command starts again from the new tip.

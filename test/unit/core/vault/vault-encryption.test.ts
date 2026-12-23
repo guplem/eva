@@ -819,6 +819,11 @@ describe("New secret file of the Files page (#1481)", () => {
     expect(read("taken.eva-secret")).toBe("old");
     expect(isEvaError(await failure(() => service.createEncrypted(`Gone/${path}`)), "file_not_writable")).toBe(true);
     expect(existsSync(join(vault, "Gone"))).toBe(false);
+    // The temporary file of a write has a longer name than the file.
+    const long = await failure(() => service.createEncrypted(`${"x".repeat(240)}.eva-secret`));
+    expect(isEvaError(long, "file_not_writable")).toBe(true);
+    // Windows gives such a name another error code.
+    if (process.platform !== "win32") expect(String(long)).toContain("The name is too long.");
     writeVaultKey(vault, await createVaultKey("another long password", { logN: 10 }));
     expect(isEvaError(await failure(() => service.createEncrypted(path)), "vault_key_invalid")).toBe(true);
     expect(existsSync(join(vault, path))).toBe(false);

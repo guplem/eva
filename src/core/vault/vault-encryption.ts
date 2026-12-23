@@ -403,8 +403,10 @@ export class VaultEncryption {
       const encrypted = encryptFile(new Uint8Array(), key, path);
       try {
         writeFileAtomic(target, encrypted);
-      } catch {
-        throw notWritable("Eva has no permission to write here.");
+      } catch (error) {
+        // The temporary file has a longer name, so a name near the limit fails here.
+        if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") throw notWritable("The name is too long.");
+        throw notWritable("Eva could not write the file in this folder.");
       }
     });
     await this.persist();

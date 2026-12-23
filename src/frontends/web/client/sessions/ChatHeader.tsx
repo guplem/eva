@@ -10,7 +10,7 @@ import { chatStateLabels, type ChatState } from "./chat-list.ts";
 import { ChatInfoSheet, chatPanelId, type ChatProps } from "./ChatPanel.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
-import { ProgressBar } from "../ui/Loading.tsx";
+import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
 import { Toast } from "../ui/Toast.tsx";
 import { BackButton, ShowListButton } from "../app/MainNav.tsx";
 import { MoreMenu, type MenuItem } from "../ui/Menu.tsx";
@@ -381,7 +381,8 @@ export function RenameDialog({
             </p>
           )}
           <div className="sheet-actions">
-            <button type="submit" className="primary" disabled={saving || draft.trim() === ""}>
+            <button type="submit" className="primary" aria-busy={saving} disabled={saving || draft.trim() === ""}>
+              {saving && <ButtonSpinner />}
               Save
             </button>
             <span className="spacer" />

@@ -93,14 +93,15 @@ export function decryptMoveOf(vaultPath: string, requested: string): EncryptMove
  * file, encrypted from its first write. It throws as `newEntryPlace`, and for a file that Encrypt refuses.
  */
 export function newSecretPlace(vaultPath: string, requested: string, name: string): string {
-  // Decrypt gives the file its name without the end, so that name follows the same rules.
+  // Decrypt gives the file its name without the end, so that name follows the rules of a new file.
   const plainName = name.toLowerCase().endsWith(encryptActionEnd) ? name.slice(0, -encryptActionEnd.length) : name;
-  const nameProblem = problemOfName(plainName);
+  const { resolved, entryPath: plainPath, notFound } = placeOfNew(vaultPath, requested, plainName);
+  // The end is in lower case, as the line of `.gitattributes` that marks each secret file.
+  const secretName = `${plainName}${encryptActionEnd}`;
+  const nameProblem = problemOfName(secretName);
   if (nameProblem !== null) throw notWritable(nameProblem);
-  const secretName = plainName === name ? `${name}${encryptActionEnd}` : name;
-  const { resolved, target, entryPath, notFound } = placeOfNew(vaultPath, requested, secretName);
   // Agents and git read some names as their own files. A password change skips each scratch folder.
-  if (isNeverEncrypted(plainName) || isScratchPath(entryPath))
+  if (isNeverEncrypted(plainName) || isScratchPath(plainPath))
     throw notWritable("Eva keeps this file plain, so she does not encrypt it.");
   let isFolder: boolean;
   try {
@@ -109,6 +110,7 @@ export function newSecretPlace(vaultPath: string, requested: string, name: strin
     throw notFound;
   }
   if (!isFolder) throw notWritable("Pick a folder for the new entry.");
-  if (existsAt(target)) throw notWritable(`${secretName} is in this folder already. Pick another name.`);
-  return entryPath;
+  if (existsAt(join(resolved, secretName)))
+    throw notWritable(`${secretName} is in this folder already. Pick another name.`);
+  return `${plainPath}${encryptActionEnd}`;
 }

@@ -155,7 +155,9 @@ describe("newSecretPlace: New secret file (#1481)", () => {
   test("the name gets the .eva-secret end once, and nothing reaches the disk", () => {
     expect(newSecretPlace(vault, "Methods", "Licence.txt")).toBe("Methods/Licence.txt.eva-secret");
     expect(newSecretPlace(vault, "", "Release key.pem.eva-secret")).toBe("Release key.pem.eva-secret");
-    expect(newSecretPlace(vault, "", "Key.EVA-SECRET")).toBe("Key.EVA-SECRET");
+    expect(newSecretPlace(vault, "", "Key.EVA-SECRET")).toBe("Key.eva-secret");
+    // A note may sit right in `Projects/`, as for New file and Encrypt.
+    expect(newSecretPlace(vault, "Projects", "notes.md")).toBe("Projects/notes.md.eva-secret");
     expect(newSecretPlace(vault, "", ".env")).toBe(".env.eva-secret");
     expect(existsSync(join(vault, "Methods/Licence.txt.eva-secret"))).toBe(false);
   });
@@ -163,8 +165,15 @@ describe("newSecretPlace: New secret file (#1481)", () => {
   test("a taken name, a bad name and a file that Eva keeps plain are refused", () => {
     write("taken.txt.eva-secret", "old");
     expect(messageOf(() => newSecretPlace(vault, "", "taken.txt"))).toContain("is in this folder already");
-    for (const name of ["", ".eva-secret", "a:b", "Licence.txt ", "Licence.txt .eva-secret", "x".repeat(250)])
-      expect([name, messageOf(() => newSecretPlace(vault, "", name))]).not.toEqual([name, "no error"]);
+    for (const [name, reason] of [
+      ["", "a name"],
+      [".eva-secret", "a name"],
+      ["a:b", "cannot hold these characters"],
+      ["Licence.txt ", "cannot end with"],
+      ["Licence.txt .eva-secret", "cannot end with"],
+      ["x".repeat(250), "too long"],
+    ] as const)
+      expect(messageOf(() => newSecretPlace(vault, "", name))).toContain(reason);
     for (const name of ["AGENTS.md", ".gitignore", "agents.md.eva-secret"])
       expect(messageOf(() => newSecretPlace(vault, "", name))).toContain("Eva keeps this file plain");
   });
@@ -172,14 +181,22 @@ describe("newSecretPlace: New secret file (#1481)", () => {
   test("a clone, .eva, the old Scratch folder, a file as the folder and a missing folder are refused", () => {
     const clone = "Projects/2026-01-01-0000-demo/repos/clone-1/app";
     for (const folder of [clone, ".eva/settings", "Scratch"]) mkdirSync(join(vault, folder), { recursive: true });
-    for (const folder of [clone, ".eva/settings", "Scratch", "notes.txt"])
-      expect([folder, messageOf(() => newSecretPlace(vault, folder, "key.txt"))]).not.toEqual([folder, "no error"]);
+    for (const [folder, reason] of [
+      [clone, "out of reach"],
+      [".eva/settings", "out of reach"],
+      ["Scratch", "keeps this file plain"],
+      ["notes.txt", "Pick a folder"],
+      ["Projects", "makes her projects herself"],
+    ] as const)
+      expect(messageOf(() => newSecretPlace(vault, folder, "key.txt"))).toContain(reason);
     expect(() => newSecretPlace(vault, "Missing", "key.txt")).toThrow("not found");
   });
 
   test("a secret name in New file points to New secret file, and in New folder it does not", () => {
     for (const name of ["Release key.pem.eva-secret", "server.pem", ".env"])
       expect(messageOf(() => createVaultEntry(vault, "", name, "file"))).toContain("New secret file");
-    expect(messageOf(() => createVaultEntry(vault, "", "old.secrets", "folder"))).not.toContain("New secret file");
+    expect(messageOf(() => createVaultEntry(vault, "", "old.secrets", "folder"))).toContain(
+      "stays out of reach of the page",
+    );
   });
 });

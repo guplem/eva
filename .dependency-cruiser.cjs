@@ -62,6 +62,7 @@ const sharedParts = [
   "sessions/chat-namer",
   "sessions/chat-summary",
   "sessions/session-manager",
+  "sessions/chat-prompt-store",
   "sessions/session-store",
   "sessions/step-details-store",
   "settings/live-settings",

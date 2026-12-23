@@ -16,6 +16,7 @@ import { favoritesFormatVersion, type StoredFavorites } from "../src/core/files/
 import { migrations } from "../src/core/migrations/migrations.ts";
 import type { StoredDevice } from "../src/core/remote-access/device-logins.ts";
 import { pushStoreSchema } from "../src/core/alerts/web-push.ts";
+import { chatPromptFileSchema } from "../src/core/sessions/chat-prompt-store.ts";
 import { sessionSchema, storeSchema } from "../src/core/sessions/session-store.ts";
 import { stepDetailsFileSchema } from "../src/core/sessions/step-details-store.ts";
 import { configSchema, secretsSchema } from "../src/core/settings/home.ts";
@@ -160,6 +161,7 @@ export function currentNames(): string[] {
       (name) => `machine state/sessions.json ${name}`,
     ),
     ...schemaNames(stepDetailsFileSchema).map((name) => `machine state/step-details/*.json ${name}`),
+    ...schemaNames(chatPromptFileSchema).map((name) => `machine state/chat-prompts/*.json ${name}`),
     ...["devices", ...deviceFields.map((field) => `devices[].${field}`)].map(
       (name) => `machine state/devices.json ${name}`,
     ),

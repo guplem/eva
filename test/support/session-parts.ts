@@ -5,6 +5,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ChatPromptStore, type ChatPrompt } from "../../src/core/sessions/chat-prompt-store.ts";
 import { MessageQueue } from "../../src/core/sessions/message-queue.ts";
 import { RunningTurns } from "../../src/core/sessions/running-turns.ts";
 import { SessionApprovals } from "../../src/core/sessions/session-approvals.ts";
@@ -64,6 +65,22 @@ export function chatRecord(
       ...turn,
     })),
   });
+}
+
+/** The stored prompt of a chat with nothing but the rules. */
+export function chatPrompt(rules: string): ChatPrompt {
+  return {
+    text: rules,
+    basePrompt: "",
+    rules,
+    pinned: { text: null, notShown: 0, complete: true },
+    format: null,
+    places: "",
+    outward: null,
+    widgets: null,
+    structureLine: null,
+    placesLine: null,
+  };
 }
 
 /** A prepared turn with no prompt, no tools and no wall, and the given fields on top. */
@@ -129,6 +146,7 @@ export interface SessionParts {
   readonly creation: SessionCreation;
   readonly deletion: SessionDeletion;
   readonly store: SessionStore;
+  readonly prompts: ChatPromptStore;
   /** Every event so far. */
   readonly sent: SessionEvent[];
   readonly logged: string[];
@@ -150,7 +168,8 @@ export function sessionParts(overrides: Partial<SessionManagerOptions> = {}): Se
   const logged: string[] = [];
   const sent: SessionEvent[] = [];
   const logger = { log: (level: string, message: string) => logged.push(`${level} ${message}`) };
-  const options = sessionOptions(folder, { logger, ...overrides });
+  const prompts = new ChatPromptStore(join(folder, "chat-prompts"));
+  const options = sessionOptions(folder, { logger, chatPrompts: prompts, ...overrides });
   const { store } = options;
   const events = new SessionEvents(options);
   const tree = new SessionTree(options);
@@ -181,6 +200,7 @@ export function sessionParts(overrides: Partial<SessionManagerOptions> = {}): Se
     creation,
     deletion,
     store,
+    prompts,
     sent,
     logged,
     kinds: (): string[] => sent.map((event) => event.kind),

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chatRecord, plainPreparer, sessionParts, type SessionParts } from "../../../support/session-parts.ts";
+import {
+  chatPrompt,
+  chatRecord,
+  plainPreparer,
+  sessionParts,
+  type SessionParts,
+} from "../../../support/session-parts.ts";
 
 let parts: SessionParts;
 let forgotten: string[];
@@ -35,6 +41,19 @@ describe("the delete of a chat", () => {
     expect(forgotten).toEqual([]);
     expect(runtimes.find("a")).toBeUndefined();
     expect(events.lastFailureOf("a")).toBeUndefined();
+  });
+});
+
+describe("the stored prompts (#1464)", () => {
+  test("go with their chat, but the fork of a deleted branch keeps its own", () => {
+    const { creation, deletion, prompts } = parts;
+    prompts.save("a", chatPrompt("The first rules."));
+    const fork = creation.fork("a", "a-m0");
+    expect(deletion.deleteBranch("a").heirId).toBe(fork.id);
+    expect(prompts.get("a")).toBeNull();
+    expect(prompts.get(fork.id)?.text).toBe("The first rules.");
+    deletion.delete(fork.id);
+    expect(prompts.get(fork.id)).toBeNull();
   });
 });
 

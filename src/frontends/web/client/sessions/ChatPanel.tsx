@@ -210,8 +210,11 @@ function ChatContext({ sessionId, answers }: { readonly sessionId: string; reado
         <ListSkeleton label="Reading the context…" rows={3} />
       ) : (
         <>
-          {/* Claude Code keeps the prompt of a chat's first request until it compacts the chat (lesson 115). */}
-          <p className="task-note">Eva shows each part as it is now. A running chat can still use an older copy.</p>
+          {/* An Assistant chat keeps its prompt (#1464). The engine reads the other parts, such as an instruction file, by itself. */}
+          <p className="task-note">
+            A chat with Eva keeps the prompt of its first message. Eva shows every other part as it is now, so a running
+            chat can still use an older copy.
+          </p>
           {contextSections(parts).map((section) => (
             <section key={section.label} className="context-group" aria-label={section.label}>
               <span className="context-group-label">{section.label}</span>

@@ -104,7 +104,7 @@ const texts: readonly (InstructionText & { moment: Moment })[] = [
     moment: "always",
     path: "src/core/modes/assistant-base-prompt.md",
     title: "Eva's base prompt",
-    when: "Eva's code sends it with every Assistant chat, as the chat's main instructions. A chat keeps the text of its first message until Eva restarts.",
+    when: "Eva's code sends it with every Assistant chat, as the chat's main instructions. A chat keeps the text of its first message. A fork keeps the text of its chat.",
     markdown: assistantBasePrompt,
   },
   {

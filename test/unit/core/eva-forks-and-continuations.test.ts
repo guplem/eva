@@ -1,12 +1,21 @@
 /** Tests of Eva's forks, retries, continued chats and chat names. The shared setup is in `test/support/eva-testbed.ts` (#1043). */
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Eva } from "../../../src/core/eva.ts";
 import type { SessionRecord } from "../../../src/core/sessions/session-store.ts";
 import { isEvaError } from "../../../src/shared/errors.ts";
 import { FakeEngine } from "../../support/fake-engine.ts";
-import { useEvaTestbed, eva, finishingEngine, sandbox, start, vault, waitFor } from "../../support/eva-testbed.ts";
+import {
+  useEvaTestbed,
+  eva,
+  finishingEngine,
+  home,
+  sandbox,
+  start,
+  vault,
+  waitFor,
+} from "../../support/eva-testbed.ts";
 
 useEvaTestbed();
 
@@ -309,4 +318,42 @@ describe("Eva", () => {
     expect((error as Error).message).toBe("Rate limited.");
     expect(instance.sessions.get(chat.id).title).toBe("Hello");
   });
+});
+
+test("an Assistant chat and its fork send the first prompt after a restart, and a delete leaves none (#1464)", async () => {
+  const promptsSent = (engine: FakeEngine): (string | null)[] =>
+    engine.requests.filter((request) => request.mode === "assistant").map((request) => request.appendSystemPrompt);
+  const create = (instance: Eva): SessionRecord =>
+    instance.sessions.createSession({
+      mode: "assistant",
+      engine: "claude-code",
+      startFolder: vault,
+      source: "web",
+      title: "Notes",
+    });
+  const before = new FakeEngine();
+  const first = start(before);
+  const chat = create(first);
+  await first.sessions.send(chat.id, "first");
+  const [prompt] = promptsSent(before);
+  await first.idle();
+  first.stop();
+
+  writeFileSync(join(vault, ".eva", "assistant.md"), "# Changed rules\n");
+  const after = new FakeEngine();
+  const second = start(after);
+  await second.sessions.send(chat.id, "second");
+  const fork = second.sessions.fork(chat.id, second.sessions.get(chat.id).turns[0]!.lastMessageId!);
+  await second.sessions.send(fork.id, "third");
+  await second.sessions.send(create(second).id, "fourth");
+  const sent = promptsSent(after);
+  expect(sent.slice(0, 2)).toEqual([prompt!, prompt!]);
+  expect(sent[2]).toContain("# Changed rules");
+
+  const stored = (): string[] => readdirSync(join(home, "state", "chat-prompts"));
+  expect(stored()).toHaveLength(3);
+  second.sessions.deleteBranch(chat.id);
+  expect(stored()).toContain(`${fork.id}.json`);
+  second.sessions.delete(fork.id);
+  expect(stored()).toHaveLength(1);
 });

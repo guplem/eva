@@ -13,6 +13,7 @@ import type { ProcessRunner } from "../../shared/process-runner.ts";
 import type { ContextPart } from "../../shared/chat-context.ts";
 import type { Project } from "../projects/project-catalog.ts";
 import type { ModeContext, PreparedTurn, TurnOutcome, TurnPreparer } from "../sessions/turn-preparer.ts";
+import type { ChatPrompt, ChatPromptStore } from "../sessions/chat-prompt-store.ts";
 import type { SessionRecord } from "../sessions/session-store.ts";
 import { migrationApplied, vaultMigrationRecordPath } from "../migrations/migration-runner.ts";
 import { aboutMeFileOf, aboutMeProblemNote, readAboutMe } from "../vault/about-me.ts";
@@ -41,6 +42,8 @@ export interface AssistantPreparerOptions {
   readonly basePrompt: string;
   /** Eva's own skills, loaded before the vault's (#771). */
   readonly evaCore: EvaCore;
+  /** The prompt of each chat, which its first turn builds. */
+  readonly prompts: ChatPromptStore;
   readonly runner: ProcessRunner;
   readonly environment: Readonly<Record<string, string>>;
   readonly now: () => Date;
@@ -84,34 +87,11 @@ export interface AssistantPreparerOptions {
 
 const pskillTimeoutMs = 30_000;
 
-/** The parts of the appended prompt that Eva reads from the vault at the first turn of a chat. */
-interface KeptFormat {
-  readonly settings: FormatSettings;
-  readonly text: string;
-}
-
-interface KeptPrompt {
-  readonly rules: string;
-  /** The pinned files (#769). Its text is null when nothing is pinned. */
-  readonly pinned: PinnedBlock;
-  /** The format settings of the chat's first turn, and their block. Null when the preparer has none. */
-  readonly format: KeptFormat | null;
-  /** Where the About me note and the Life kinds live (#1182). */
-  readonly places: string;
-  /** The block of the actions on Ask and Deny. Null when the preparer has no levels, or every action is on Allow. */
-  readonly outward: string | null;
-  /** Null when no widget is on. */
-  readonly widgets: string | null;
-  /** The vault structure line, which only the first new chat after the alert gets (#773). */
-  readonly structureLine: string | null;
-  /** The places that the vault lacks, for each new chat while one is missing (#1183). */
-  readonly placesLine: string | null;
-}
+/** The parts of the prompt that Eva reads at the first turn of a chat, but the rules and the lines for a new chat. */
+type PromptBlocks = Pick<ChatPrompt, "basePrompt" | "pinned" | "format" | "places" | "outward" | "widgets">;
 
 export class AssistantPreparer implements TurnPreparer {
   private readonly options: AssistantPreparerOptions;
-  /** The appended prompt of each session, read at its first turn. */
-  private readonly promptBySession: Map<string, KeptPrompt>;
   /** The plugin folders of each session's last turn, so its details list the skills that it got. */
   private readonly foldersBySession: Map<string, readonly string[]>;
   private readonly vaultTurns: VaultTurns;
@@ -120,7 +100,6 @@ export class AssistantPreparer implements TurnPreparer {
 
   constructor(options: AssistantPreparerOptions) {
     this.options = options;
-    this.promptBySession = new Map();
     this.foldersBySession = new Map();
     this.vaultTurns = new VaultTurns(options.vaultSync);
     this.fixingData = new Set();
@@ -133,32 +112,28 @@ export class AssistantPreparer implements TurnPreparer {
       // An answer from an agent with no identity is worse than an error (lesson 11).
       throw new EvaError("vault_not_found", `${personalRulesPath} is missing, so Eva has no assistant rules.`);
     }
-    // Fixed for the session, even when the agent edits .eva/assistant.md or a project's status in it
-    // (lesson 115), so the appended text stays byte-identical and the prompt cache holds (lesson 40).
-    // A restart reads it again.
-    const kept = this.promptBySession.get(session.id) ?? {
-      rules: readFileSync(personalRulesPath, "utf-8"),
-      pinned: this.pinnedBlockNow(),
-      format: this.formatBlockNow(),
-      places: this.placesBlockNow(),
-      outward: this.outwardBlockNow(),
-      widgets: this.widgetsBlockNow(),
+    // Fixed for the chat, also after a restart, even when the agent edits .eva/assistant.md or a project's
+    // status in it (lesson 115, #1464). So the text stays byte-identical and the prompt cache holds (lesson 40).
+    let kept = this.options.prompts.get(session.id);
+    if (kept === null) {
       // Only a new chat that a person started: a chat with turns started before the alert, and a schedule's chat has nobody to agree.
-      structureLine:
-        session.turns.length === 0 && session.source !== "schedule"
-          ? (this.options.vaultStructureLine?.() ?? null)
-          : null,
-      placesLine:
-        session.turns.length === 0 && session.source !== "schedule" ? (this.options.vaultPlacesLine?.() ?? null) : null,
-    };
-    this.promptBySession.set(session.id, kept);
+      const isNewChat = session.turns.length === 0 && session.source !== "schedule";
+      const parts = {
+        rules: readFileSync(personalRulesPath, "utf-8"),
+        ...this.blocksNow(),
+        structureLine: isNewChat ? (this.options.vaultStructureLine?.() ?? null) : null,
+        placesLine: isNewChat ? (this.options.vaultPlacesLine?.() ?? null) : null,
+      };
+      kept = { text: promptText(parts), ...parts };
+      this.options.prompts.save(session.id, kept);
+    }
     const pluginFolders = this.pluginFolders();
     this.foldersBySession.set(session.id, pluginFolders);
     return {
       startFolder: session.startFolder,
       projectFolder: null,
       // The time goes in the message, never in the prompt (lesson 40).
-      appendSystemPrompt: this.appendedPrompt(kept),
+      appendSystemPrompt: kept.text,
       messagePrefix: this.messagePrefix(kept.format),
       pluginFolders,
       mcpServers: this.options.mcpServers,
@@ -175,18 +150,17 @@ export class AssistantPreparer implements TurnPreparer {
 
   describe(session: SessionRecord): Promise<ModeContext> {
     const rulesPath = join(this.options.vaultPath, ".eva", "assistant.md");
-    const kept = this.promptBySession.get(session.id);
-    // A file that Eva cannot read must not break the whole details, so this read never throws.
-    const onDisk = readTextTolerant(rulesPath);
-    // A running chat keeps the rules and the pinned files of its first turn since Eva started, even when they changed.
-    const rules = kept?.rules ?? onDisk;
-    const pinned = kept === undefined ? this.pinnedBlockNow() : kept.pinned;
-    const format = kept === undefined ? this.formatBlockNow() : kept.format;
-    const places = kept === undefined ? this.placesBlockNow() : kept.places;
-    const outward = kept === undefined ? this.outwardBlockNow() : kept.outward;
-    const widgets = kept === undefined ? this.widgetsBlockNow() : kept.widgets;
+    // A chat keeps the prompt of its first turn, even when its sources changed. One with no prompt yet shows
+    // what its next turn gets. A file that Eva cannot read must not break the whole details, so this never throws.
+    const { basePrompt, rules, pinned, format, places, outward, widgets, structureLine, placesLine } =
+      this.options.prompts.get(session.id) ?? {
+        rules: readTextTolerant(rulesPath),
+        ...this.blocksNow(),
+        structureLine: null,
+        placesLine: null,
+      };
     const parts: ContextPart[] = [
-      { group: "prompt", title: "Eva's prompt", source: null, text: this.options.basePrompt, note: null },
+      { group: "prompt", title: "Eva's prompt", source: null, text: basePrompt, note: null },
       {
         group: "prompt",
         title: "Your rules for Eva",
@@ -250,25 +224,25 @@ export class AssistantPreparer implements TurnPreparer {
               note: "Eva lists the widgets that are on at the start of each chat. A change shows in the next chat.",
             },
           ]),
-      ...(kept?.structureLine === null || kept?.structureLine === undefined
+      ...(structureLine === null
         ? []
         : [
             {
               group: "prompt" as const,
               title: "Vault structure",
               source: null,
-              text: kept.structureLine,
+              text: structureLine,
               note: "Eva tells the first new chat after the notice that a newer vault structure exists. Later chats do not get this line.",
             },
           ]),
-      ...(kept?.placesLine === null || kept?.placesLine === undefined
+      ...(placesLine === null
         ? []
         : [
             {
               group: "prompt" as const,
               title: "Missing vault places",
               source: null,
-              text: kept.placesLine,
+              text: placesLine,
               note: "Eva tells each new chat which places that she needs your vault lacks, until you create them or choose another location.",
             },
           ]),
@@ -294,23 +268,15 @@ export class AssistantPreparer implements TurnPreparer {
     });
   }
 
-  /**
-   * Eva's prompt, the person's rules, then the pinned files, the format settings, the widgets and the
-   * vault structure line, so the person's rules stay next to Eva's.
-   */
-  private appendedPrompt(kept: KeptPrompt): string {
-    let prompt = `${this.options.basePrompt}\n\n${kept.rules}`;
-    for (const block of [
-      kept.pinned.text,
-      kept.format?.text ?? null,
-      kept.places,
-      kept.outward,
-      kept.widgets,
-      kept.structureLine,
-      kept.placesLine,
-    ])
-      if (block !== null) prompt = `${prompt.trimEnd()}\n\n${block}`;
-    return prompt;
+  private blocksNow(): PromptBlocks {
+    return {
+      basePrompt: this.options.basePrompt,
+      pinned: this.pinnedBlockNow(),
+      format: this.formatBlockNow(),
+      places: lifePlacesBlock(this.options.vaultPath, readLifePlaces(this.options.vaultPath)),
+      outward: this.outwardBlockNow(),
+      widgets: widgetsBlock(this.options.widgetLines?.() ?? []),
+    };
   }
 
   /** The walk runs in the core, also for the details of a chat that has not started, so it is bounded. */
@@ -328,22 +294,14 @@ export class AssistantPreparer implements TurnPreparer {
     return block;
   }
 
-  private formatBlockNow(): KeptFormat | null {
+  private formatBlockNow(): ChatPrompt["format"] {
     const settings = this.options.formatSettings?.();
     return settings === undefined ? null : { settings, text: formatBlock(settings) };
-  }
-
-  private placesBlockNow(): string {
-    return lifePlacesBlock(this.options.vaultPath, readLifePlaces(this.options.vaultPath));
   }
 
   private outwardBlockNow(): string | null {
     const levels = this.options.outwardActionLevels?.();
     return levels === undefined ? null : outwardActionsBlock(levels);
-  }
-
-  private widgetsBlockNow(): string | null {
-    return widgetsBlock(this.options.widgetLines?.() ?? []);
   }
 
   /**
@@ -369,7 +327,7 @@ export class AssistantPreparer implements TurnPreparer {
    * The local time, and a note when `Life/About me.md` has a field that Eva must fix. The zone and
    * the clock are the chat's, as its format block says them.
    */
-  private messagePrefix(format: KeptFormat | null): string {
+  private messagePrefix(format: ChatPrompt["format"]): string {
     const zone = format?.settings.timeZone ?? this.options.timeZone;
     const time = `[Local time: ${formatLocalTime(this.options.now(), zone, format?.settings.clock ?? null)}, ${zone}]`;
     const note = aboutMeProblemNote(
@@ -432,6 +390,25 @@ export class AssistantPreparer implements TurnPreparer {
       return null;
     }
   }
+}
+
+/**
+ * Eva's prompt, the person's rules, then the pinned files, the format settings, the widgets and the
+ * vault structure line, so the person's rules stay next to Eva's.
+ */
+function promptText(parts: Omit<ChatPrompt, "text">): string {
+  let prompt = `${parts.basePrompt}\n\n${parts.rules}`;
+  for (const block of [
+    parts.pinned.text,
+    parts.format?.text ?? null,
+    parts.places,
+    parts.outward,
+    parts.widgets,
+    parts.structureLine,
+    parts.placesLine,
+  ])
+    if (block !== null) prompt = `${prompt.trimEnd()}\n\n${block}`;
+  return prompt;
 }
 
 /**

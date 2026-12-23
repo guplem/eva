@@ -26,6 +26,7 @@ import { SessionNames, type ChatNaming } from "./session-names.ts";
 import { SessionRuntimes, type ProjectWorkStarted } from "./session-runtimes.ts";
 import type { SessionRecord, SessionStore } from "./session-store.ts";
 import { SessionTree, type HistoryPoint, type Turn } from "./session-tree.ts";
+import type { ChatPromptStore } from "./chat-prompt-store.ts";
 import type { StepDetailsStore } from "./step-details-store.ts";
 import { preparerOf, type TurnPreparers } from "./turn-preparer.ts";
 import { TurnRecords } from "./turn-records.ts";
@@ -44,6 +45,8 @@ export interface SessionManagerOptions {
   readonly store: SessionStore;
   /** Keeps the whole input and output of each tool step. Without it, Eva keeps none. */
   readonly stepDetails?: StepDetailsStore;
+  /** The prompt of each Assistant chat. A fork gets a copy, and a deleted chat loses its own (#1464). */
+  readonly chatPrompts?: ChatPromptStore;
   /** By chat kind: a specialist chat is stored as a Project chat with no clone (#703). */
   readonly preparers: TurnPreparers;
   readonly now: () => Date;

@@ -111,6 +111,8 @@ export interface HomePaths {
   readonly unsentTexts: string;
   /** The whole input and output of the tool steps, one file per chat. */
   readonly stepDetails: string;
+  /** The prompt of each Assistant chat, one file per chat. */
+  readonly chatPrompts: string;
   readonly trust: string;
   readonly cloneOrigins: string;
   readonly telegramState: string;
@@ -161,6 +163,7 @@ export function homePaths(root: string): HomePaths {
     sessions: join(stateFolder, "sessions.json"),
     unsentTexts: join(stateFolder, "unsent-texts.json"),
     stepDetails: join(stateFolder, "step-details"),
+    chatPrompts: join(stateFolder, "chat-prompts"),
     trust: join(stateFolder, "trust.json"),
     cloneOrigins: join(stateFolder, "clone-origins.json"),
     telegramState: join(stateFolder, "telegram.json"),

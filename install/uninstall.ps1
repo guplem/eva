@@ -1,5 +1,8 @@
 # Removes Eva from Windows with one command, in PowerShell:
 #   irm https://github.com/guplem/eva/releases/latest/download/uninstall.ps1 | iex
+# Eva also writes it beside her program, where the Uninstall button of the Installed apps runs it
+# (src/core/instance/windows-app-list.ts). Keep it plain ASCII: from a file, Windows PowerShell 5.1
+# reads other letters wrong.
 # It asks before each step, and Enter keeps the safe answer. It stops each Eva that you pick and
 # removes her start at logon. Then it can delete her folder, the eva program, and the programs
 # that Eva installed for every Eva on this computer. Your vault on GitHub always stays.
@@ -11,6 +14,7 @@ function Uninstall-Eva {
   $configFolder = $env:APPDATA
   $programsFolder = Join-Path $env:LOCALAPPDATA 'Programs'
   $evaFolder = Join-Path $programsFolder 'Eva'
+  $appKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Eva'
   $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   $localBin = Join-Path $HOME '.local\bin'
 
@@ -150,6 +154,30 @@ function Uninstall-Eva {
     }
   }
 
+  # The files of the program, without this script: it goes last.
+  function Get-ProgramFiles {
+    @(Get-ChildItem -LiteralPath $evaFolder -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'uninstall.ps1' })
+  }
+
+  function Remove-Program {
+    # A program that just stopped can still hold its file for a moment.
+    for ($try = 1; $try -le 10; $try++) {
+      Get-ProgramFiles | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+      if (@(Get-ProgramFiles).Count -eq 0) { return }
+      Start-Sleep -Seconds 1
+    }
+    throw "Windows could not delete $(@(Get-ProgramFiles)[0].FullName). Close each program that uses it, or restart the computer."
+  }
+
+  # The entry goes before the script, so the Uninstall button never points to a missing file.
+  function Remove-FromInstalledApps {
+    if (Test-Path $appKey) {
+      Remove-Item -Recurse -Force $appKey
+      Write-Host '  [ok] Took Eva out of the Installed apps.'
+    }
+    Remove-Item -Recurse -Force $evaFolder -ErrorAction SilentlyContinue
+  }
+
   function Remove-OwnProgram([string] $label, [string] $folderName) {
     $folder = Join-Path $programsFolder $folderName
     if (-not (Test-Path $folder)) { return }
@@ -197,7 +225,7 @@ function Uninstall-Eva {
 
   Write-Host ''
   Write-Host 'Eva uninstall'
-  Write-Host '  Each question has a safe answer in [brackets]. Press Enter to keep it, or Ctrl+C to stop.'
+  Write-Host '  Each question shows the answer of Enter in [brackets]. Press Ctrl+C to stop.'
 
   $evas = @(Get-Evas)
   $chosen = @()
@@ -205,11 +233,14 @@ function Uninstall-Eva {
     Write-Host "  This computer has no Eva in $configFolder."
   } else {
     Write-Host "  The Evas on this computer: $($evas -join ' ')"
-    $answer = Ask 'Which Eva do you want to remove? Type her name, or press Enter for all. [all]' 'all'
+    $answer = Ask 'Which Eva do you want to remove? Type her name, type none to remove nothing, or press Enter for all. [all]' 'all'
     if ($answer -eq 'all') {
       $chosen = $evas
     } elseif ($evas -contains $answer) {
       $chosen = @($answer)
+    } elseif ($answer -match '^(none|no|n)$') {
+      Write-Host '  Nothing was removed.'
+      return
     } else {
       throw "This computer has no Eva named `"$answer`"."
     }
@@ -226,12 +257,12 @@ function Uninstall-Eva {
   # Another Eva still needs the program and the shared programs.
   if (@(Get-Evas).Count -gt 0 -and $chosen.Count -lt $evas.Count) {
     Write-Host ''
-    Write-Host 'Other Evas still use this computer, so the eva program stays.'
+    Write-Host 'Other Evas still use this computer, so the eva program stays, and Eva stays in the Installed apps.'
     return
   }
   Write-Host ''
-  if ((Test-Path $evaFolder) -and (Confirm-Step "Remove the eva program ($evaFolder)?" 'y')) {
-    Remove-Item -Recurse -Force $evaFolder
+  if (@(Get-ProgramFiles).Count -gt 0 -and (Confirm-Step "Remove the eva program ($evaFolder)?" 'y')) {
+    Remove-Program
     Remove-FromUserPath $evaFolder
     Write-Host '  [ok] Removed the eva program.'
   }
@@ -247,6 +278,12 @@ function Uninstall-Eva {
   Remove-Uv
 
   Write-Host ''
+  # Last, so the Uninstall button still works after a step above that stopped.
+  if (@(Get-ProgramFiles).Count -gt 0) {
+    Write-Host 'The eva program stays, and Eva stays in the Installed apps.'
+    return
+  }
+  Remove-FromInstalledApps
   Write-Host 'Eva is removed from this computer. These steps happen outside it:'
   Write-Host '  - Your vault stays on GitHub. To delete it, open the repository on GitHub, then Settings.'
   Write-Host "  - GitHub: revoke Eva's login under Settings -> Applications."
@@ -255,8 +292,16 @@ function Uninstall-Eva {
   Write-Host "  - Phone: delete Eva's icon from the home screen."
 }
 
+# Windows deletes no folder that is the current folder of a program, this one too.
+Push-Location $HOME
+[Environment]::CurrentDirectory = $HOME
 try {
   Uninstall-Eva
 } catch {
   Write-Host "The Eva uninstall stopped: $($_.Exception.Message)" -ForegroundColor Red
+  if ($PSCommandPath) { Write-Host 'To try again, choose Uninstall in the Installed apps again.' } else { Write-Host 'To try again, run the same command again.' }
+} finally {
+  Pop-Location -ErrorAction SilentlyContinue
 }
+# From a file, such as from the Installed apps, the window closes at the end: first, the person reads it.
+if ($PSCommandPath) { Read-Host 'Press Enter to finish' | Out-Null }

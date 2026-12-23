@@ -31,4 +31,7 @@ An Assistant chat sends the prompt of its first turn for its whole life, also af
 
 ## Decisions
 
-To fill.
+1. **Option (a), with a new file name for each turn.** Three sub-agents agreed. The MCP list and the shell wall of pi already work this way, and a failed fork turn leaves nothing. pi reads the file only when it starts. A stopped turn that still closes must not delete the file of the next turn, so each turn has its own name. The prompt files of subagents and model calls work the same way: a subagent file holds the whole prompt of its chat. At its start, Eva empties the `prompts/` folder of pi. This deletes the files from before this change, and each file that a crash left.
+2. **When Eva makes the fork.** Three sub-agents agreed. A fork already copies its model, its effort and its history point then, and a delete of the branch can remove the parent before the first turn of the fork.
+
+The assumptions in the issue stay as they are. A parent with no stored prompt gives nothing to copy: the fork then builds its own prompt, and stores it.

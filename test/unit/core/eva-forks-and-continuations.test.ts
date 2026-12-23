@@ -344,6 +344,9 @@ test("an Assistant chat and its fork send the first prompt after a restart, and 
   const second = start(after);
   await second.sessions.send(chat.id, "second");
   const fork = second.sessions.fork(chat.id, second.sessions.get(chat.id).turns[0]!.lastMessageId!);
+  // Its details show that prompt before its first turn too.
+  const rules = (await second.sessions.context(fork.id)).find((part) => part.title === "Your rules for Eva");
+  expect(rules?.text).toBe("# You are Eva\n");
   await second.sessions.send(fork.id, "third");
   await second.sessions.send(create(second).id, "fourth");
   const sent = promptsSent(after);

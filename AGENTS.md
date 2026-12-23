@@ -54,7 +54,8 @@ A change to one of these goals needs the owner.
 ## Checks
 
 - `bun run check` is exactly what the Ubuntu CI job runs. The Windows CI jobs run only the unit tests, in 3 shards. The browser tests run in 4 shards.
-- `bun run test:coverage` fails when one test file takes too long (`scripts/test-with-time-limit.ts`). ESLint refuses `.only` in a test.
+- `bun run test:coverage` fails when one test file takes more than 60 seconds, or 450 on Windows (`scripts/test-with-time-limit.ts`). `test/AGENTS.md` gives the lowest coverage. ESLint refuses `.only` in a test.
+- A source file has 800 lines at most, and a test file 1000. Blank lines and comments count. `eslint.config.js` names the few files with their own limit. Split a longer file by subject. Do not raise a limit.
 - The pre-push hook runs `bun run check:static`: every check but the tests.
 - The public-content check reads tracked files only (`git add` a new file first). The private denylist lives outside the repository: never copy an entry from it.
 
@@ -98,7 +99,7 @@ A commit that changes `src/` with no test change says why in its message.
 - Merge with `gh pr merge --auto --merge`. The ruleset waits for every check. Run `gh pr update-branch` once, before you turn on auto-merge. Do not update the branch again when other PRs merge.
 - Never push to a person's vault.
 - Let one agent or person own each branch. Nobody else pushes to it. Agent worktrees live in `.claude/worktrees/`.
-- For each PR: assign yourself, write `Closes #N`, and add the `waiting-for-human-check` label.
+- For each PR: assign yourself, write `Closes #N`, and add the `waiting-for-human-check` label. The label does not stop the merge.
 - Before each commit, follow `.agents/skills/write-commit/SKILL.md`. Before each rename, follow `.agents/skills/rename-symbol/SKILL.md`. To create an issue, follow `.agents/skills/create-issue/SKILL.md`. To make any change, follow `.agents/skills/make-change/SKILL.md`. Its small-change path keeps a one-line fix fast. Skip it only when the person tells you to.
 
 ## Default instructions of your tool
@@ -127,7 +128,7 @@ Follow these rules in Claude Code. `.claude/settings.json` cannot allow the othe
 - Eva follows `docs/vibe-coded-standard.md`, and her setup report checks other repositories against it. Keep Eva, the document and the report aligned.
 - Rules live only in `AGENTS.md` files. The nearest folder's file applies first.
 - Skills live in `.agents/skills/`. The dependency install and the git hooks copy them to the git-ignored `.claude/skills/`, where Claude Code finds them.
-- Never write a rule that a check enforces, or a fact that the code shows.
+- Never write a rule that a check enforces, or a fact that the code shows. One exception: write a limit that shapes how an agent writes the code, such as the most lines of a file.
 - When you learn a trap that cost time to find, add one line to the nearest `AGENTS.md`.
 - Keep each instruction short, with one home per fact. Delete a contradiction when you find one.
 - `docs/lessons-from-v1.md` is history. Code comments cite it as "lesson N".

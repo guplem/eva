@@ -3,7 +3,7 @@
 # Eva also writes it beside her program, where the Uninstall button of the Installed apps runs it
 # (src/core/instance/windows-app-list.ts). Keep it plain ASCII: from a file, Windows PowerShell 5.1
 # reads other letters wrong.
-# It asks before each step, and Enter keeps the safe answer. It stops each Eva that you pick and
+# Each question shows the answer of Enter, and nothing of the person goes without a yes. It stops each Eva that you pick and
 # removes her start at logon. Then it can delete her folder, the eva program, and the programs
 # that Eva installed for every Eva on this computer. Your vault on GitHub always stays.
 # The CI runs it after the install test (scripts/smoke-install.ps1).
@@ -171,6 +171,7 @@ function Uninstall-Eva {
 
   # The entry goes before the script, so the Uninstall button never points to a missing file.
   function Remove-FromInstalledApps {
+    Remove-FromUserPath $evaFolder
     if (Test-Path $appKey) {
       Remove-Item -Recurse -Force $appKey
       Write-Host '  [ok] Took Eva out of the Installed apps.'
@@ -236,11 +237,12 @@ function Uninstall-Eva {
     $answer = Ask 'Which Eva do you want to remove? Type her name, type none to remove nothing, or press Enter for all. [all]' 'all'
     if ($answer -eq 'all') {
       $chosen = $evas
-    } elseif ($evas -contains $answer) {
-      $chosen = @($answer)
-    } elseif ($answer -match '^(none|no|n)$') {
+    } elseif ($answer -eq 'none' -or ($answer -in 'no', 'n' -and $evas -notcontains $answer)) {
+      # An Eva can have the name "none" too. The question promises that this answer is safe, so it wins.
       Write-Host '  Nothing was removed.'
       return
+    } elseif ($evas -contains $answer) {
+      $chosen = @($answer)
     } else {
       throw "This computer has no Eva named `"$answer`"."
     }
@@ -263,7 +265,6 @@ function Uninstall-Eva {
   Write-Host ''
   if (@(Get-ProgramFiles).Count -gt 0 -and (Confirm-Step "Remove the eva program ($evaFolder)?" 'y')) {
     Remove-Program
-    Remove-FromUserPath $evaFolder
     Write-Host '  [ok] Removed the eva program.'
   }
 
@@ -299,9 +300,9 @@ try {
   Uninstall-Eva
 } catch {
   Write-Host "The Eva uninstall stopped: $($_.Exception.Message)" -ForegroundColor Red
-  if ($PSCommandPath) { Write-Host 'To try again, choose Uninstall in the Installed apps again.' } else { Write-Host 'To try again, run the same command again.' }
+  if ($PSCommandPath) { Write-Host 'To try again, choose Uninstall in the Installed apps.' } else { Write-Host 'To try again, run the same command.' }
 } finally {
   Pop-Location -ErrorAction SilentlyContinue
 }
-# From a file, such as from the Installed apps, the window closes at the end: first, the person reads it.
+# A window that runs the file closes at the end. Wait for Enter, so the person can read it.
 if ($PSCommandPath) { Read-Host 'Press Enter to finish' | Out-Null }

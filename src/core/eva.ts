@@ -66,6 +66,7 @@ import { ScheduledChats } from "./sessions/scheduled-chats.ts";
 import type { AnswerTimeouts } from "./sessions/session-approvals.ts";
 import { SessionManager } from "./sessions/session-manager.ts";
 import { SessionStore } from "./sessions/session-store.ts";
+import { ChatPromptStore } from "./sessions/chat-prompt-store.ts";
 import { StepDetailsStore } from "./sessions/step-details-store.ts";
 import { UnsentTextStore } from "./sessions/unsent-texts.ts";
 import { EvaSettings } from "./settings/eva-settings.ts";
@@ -598,6 +599,8 @@ export class Eva {
 
     // The chats, with one preparer for each mode. An Assistant chat and a specialist chat both work in the vault (#703).
     const cloneOrigins = new CloneOriginStore(paths.cloneOrigins);
+    // One store: the preparer writes the prompts, and the session manager copies and deletes them.
+    const chatPrompts = new ChatPromptStore(paths.chatPrompts, options.logger);
     this.sessions = new SessionManager({
       ...(this.chatNames === null ? {} : { chatNaming: this.chatNames }),
       engines: options.engines,
@@ -605,6 +608,7 @@ export class Eva {
       outwardActionLevels: () => live.config.outwardActions,
       store: new SessionStore(paths.sessions, { now, ...logger }),
       stepDetails: new StepDetailsStore(paths.stepDetails),
+      chatPrompts,
       ...logger,
       preparers: {
         assistant: new AssistantPreparer({
@@ -613,6 +617,7 @@ export class Eva {
           beforeEndSnapshot: (sessionId) => this.location.writeIfDue(sessionId),
           basePrompt: options.basePrompt,
           evaCore,
+          prompts: chatPrompts,
           vaultStructureLine: () => this.vaultUpgrades.takePromptLine(),
           vaultPlacesLine: () => this.vaultPlaces.promptLine(),
           runner,

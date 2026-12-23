@@ -1,6 +1,7 @@
 import { chatKind } from "../../shared/chat-kind.ts";
 import { defaultChatTitle } from "../../shared/chat-names.ts";
 import type { EffortLevel, EngineName, ModelAlias, SessionMode } from "../../shared/engine-port.ts";
+import type { ChatPromptStore } from "./chat-prompt-store.ts";
 import type { MessageQueue } from "./message-queue.ts";
 import type { SessionRecord, SessionStore } from "./session-store.ts";
 import { assertOpen, pointAt, type HistoryPoint, type SessionTree } from "./session-tree.ts";
@@ -34,6 +35,7 @@ export interface ChatDefaults {
 
 export interface SessionCreationOptions {
   readonly store: SessionStore;
+  readonly chatPrompts?: ChatPromptStore;
   readonly now: () => Date;
   readonly newId: () => string;
   readonly chatDefaults?: (mode: SessionMode) => ChatDefaults;
@@ -112,6 +114,8 @@ export class SessionCreation {
       forkFromEngineSessionId: pointAt(parent, atMessageId).engineSessionId,
       title: parent.title,
     };
+    // Now, not at its first turn: the parent can go before that (#1464).
+    this.options.chatPrompts?.copy(parent.id, record.id);
     this.options.store.save(record);
     return record;
   }

@@ -34,7 +34,7 @@ import {
   type HomePaths,
 } from "./core/settings/home.ts";
 import { ClaudeCodeEngine } from "./engines/claude-code/claude-code-adapter.ts";
-import { PiEngine } from "./engines/pi/pi-adapter.ts";
+import { clearPiPrompts, PiEngine } from "./engines/pi/pi-adapter.ts";
 import { PiLogin } from "./engines/pi/pi-login.ts";
 import { startLocalApi } from "./frontends/api/local-api.ts";
 import { describeFailure, runCli } from "./frontends/cli/commands.ts";
@@ -143,6 +143,10 @@ function locateEngine(config: EvaConfig, engine: EngineName): string | null {
   );
 }
 
+function piWorkFolder(paths: HomePaths): string {
+  return join(paths.enginesFolder, "pi");
+}
+
 /** Only this file may name an engine adapter. Also gives the claude program, for the engine update. */
 function createEngines(
   config: EvaConfig,
@@ -163,7 +167,7 @@ function createEngines(
     engines.push(
       new PiEngine({
         command: [piExecutable],
-        workFolder: join(paths.enginesFolder, "pi"),
+        workFolder: piWorkFolder(paths),
         models: config.engines.pi.models,
         // pi's bash tool runs `eva shell-sandbox` for each command of a walled Project chat (#759).
         shellSandbox: { command: evaCommand(host), seccompFile },
@@ -253,6 +257,8 @@ async function serve(paths: HomePaths): Promise<number> {
   let stop: (exitCode: number) => void = () => undefined;
   // The sandbox runs the helper inside the box, so it goes to a folder that the wall keeps readable.
   const seccompFile = installSeccompHelper(await embeddedSeccompHelper(), join(paths.root, "bin"));
+  // This Eva holds the lock and runs no turn yet, so no pi reads a file there.
+  clearPiPrompts(piWorkFolder(paths));
   const { engines, claudeExecutable } = createEngines(config, paths, logger, seccompFile);
   const eva = new Eva({
     paths,
@@ -297,7 +303,7 @@ async function serve(paths: HomePaths): Promise<number> {
         const program = locateEngine(config, "pi");
         return program === null ? null : [program];
       },
-      workFolder: join(paths.enginesFolder, "pi"),
+      workFolder: piWorkFolder(paths),
     }),
     remoteAccess,
     toolPlaces: { platform: host.platform, userHome: host.userHome, standalone: host.standalone },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chatRecord, sessionParts, type SessionParts, failureOf } from "../../../support/session-parts.ts";
+import { chatPrompt, chatRecord, sessionParts, type SessionParts, failureOf } from "../../../support/session-parts.ts";
 
 let parts: SessionParts | undefined;
 function start(): SessionParts {
@@ -45,6 +45,20 @@ test("a fork goes on from an answer in the same place", () => {
   });
   store.save(chatRecord("closed", { closed: true, turns: [{}] }));
   expect(() => creation.fork("closed", "closed-m0")).toThrow("This chat is closed");
+});
+
+test("a fork takes the prompt of its chat, and a retry of the first answer takes none (#1464)", async () => {
+  const { creation, runtimes, prompts } = start();
+  prompts.save("a", chatPrompt("The first rules."));
+  const fork = creation.fork("a", "a-m0");
+  prompts.delete("a");
+  expect(prompts.get(fork.id)?.text).toBe("The first rules.");
+  prompts.save("a", chatPrompt("The first rules."));
+  const later = await creation.retry("a", 1);
+  expect(prompts.get(later.id)?.text).toBe("The first rules.");
+  const restarted = await creation.retry("a", 0);
+  expect(prompts.get(restarted.id)).toBeNull();
+  while (runtimes.isActive(later.id) || runtimes.isActive(restarted.id)) await Bun.sleep(1);
 });
 
 describe("a retry", () => {

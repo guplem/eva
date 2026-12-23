@@ -3,9 +3,10 @@
  * server (test/fixtures/pi/). A live run with a real login is issue #59.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { approvalTitle } from "../../../../src/engines/pi/pi-approval-extension.ts";
+import { clearPiPrompts } from "../../../../src/engines/pi/pi-adapter.ts";
 import { buildPiArguments } from "../../../../src/engines/pi/pi-arguments.ts";
 import { mcpExtensionSource, mcpServersFileVariable } from "../../../../src/engines/pi/pi-mcp-extension.ts";
 import { lostHistoryPreamble, type TurnRequest } from "../../../../src/shared/engine-port.ts";
@@ -250,12 +251,46 @@ describe("PiEngine", () => {
     expect(await notices({ model: "haiku", previousModel: "opus" })).toEqual([]);
   });
 
-  test("Eva writes her extension and the turn's prompt file, and keeps them when nothing changed", async () => {
+  test("Eva writes her extension, and keeps it when nothing changed", async () => {
     const fake = new FakePi([{ records: loadPiFixture("plain") }, { records: loadPiFixture("plain") }]);
     await drain(engine(fake).runTurn(request()));
     await drain(engine(fake).runTurn(request()));
     expect(readFileSync(join(folder, "pi", "eva-approval-extension.ts"), "utf8")).toContain(approvalTitle);
-    expect(readFileSync(join(folder, "pi", "prompts", "session-1.md"), "utf8")).toBe("You are Eva.");
+  });
+
+  test("each turn gets its own prompt file, which goes when the turn ends (#1464)", async () => {
+    const files: string[] = [];
+    const texts: string[] = [];
+    const script = {
+      records: loadPiFixture("plain"),
+      onClose: (run: { readonly command: readonly string[] }): void => {
+        const file = run.command[run.command.indexOf("--append-system-prompt") + 1] ?? "";
+        files.push(file);
+        texts.push(readFileSync(file, "utf8"));
+      },
+    };
+    const fake = new FakePi([script, script]);
+    await drain(engine(fake).runTurn(request()));
+    await drain(engine(fake).runTurn(request()));
+    expect(texts).toEqual(["You are Eva.", "You are Eva."]);
+    // A stopped turn that still closes must not delete the file of the next one.
+    expect(new Set(files).size).toBe(2);
+    expect(readdirSync(join(folder, "pi", "prompts"))).toEqual([]);
+  });
+
+  test("a pi that cannot start leaves no prompt file (#1464)", async () => {
+    const events = await drain(engine(new FakePi([])).runTurn(request()));
+    expect(events.at(-1)?.kind).toBe("turn_failed");
+    expect(readdirSync(join(folder, "pi", "prompts"))).toEqual([]);
+  });
+
+  test("a start of Eva deletes the prompt files that an earlier run left (#1464)", () => {
+    const work = join(folder, "pi");
+    clearPiPrompts(work);
+    mkdirSync(join(work, "prompts"), { recursive: true });
+    writeFileSync(join(work, "prompts", "session-1.md"), "You are Eva.");
+    clearPiPrompts(work);
+    expect(existsSync(join(work, "prompts"))).toBe(false);
   });
 
   test("a turn with MCP servers gets its specs in a file that Eva deletes after the turn", async () => {

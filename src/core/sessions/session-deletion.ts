@@ -1,4 +1,5 @@
 import { EvaError } from "../../shared/errors.ts";
+import type { ChatPromptStore } from "./chat-prompt-store.ts";
 import type { MessageQueue } from "./message-queue.ts";
 import type { RunningTurns } from "./running-turns.ts";
 import type { SessionEvents } from "./session-events.ts";
@@ -11,6 +12,7 @@ import type { TurnSnapshots } from "./turn-snapshots.ts";
 export interface SessionDeletionOptions {
   readonly store: SessionStore;
   readonly stepDetails?: StepDetailsStore;
+  readonly chatPrompts?: ChatPromptStore;
 }
 
 export interface SessionDeletionParts {
@@ -182,6 +184,7 @@ export class SessionDeletion {
   private dropRecord(id: string): void {
     this.options.store.delete(id);
     this.options.stepDetails?.delete(id);
+    this.options.chatPrompts?.delete(id);
     this.runtimes.forget(id);
     this.events.forget(id);
     this.snapshots.forgetRefusal(id);

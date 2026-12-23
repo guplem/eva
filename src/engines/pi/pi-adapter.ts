@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -66,6 +65,18 @@ export interface PiEngineOptions {
    * no wall.
    */
   readonly shellSandbox?: { readonly command: readonly string[]; readonly seccompFile: string | null };
+}
+
+/** The folder of the prompt files, below pi's work folder. */
+const promptsFolder = "prompts";
+
+/** Deletes the prompt files that a crash, or an Eva from before #1464, left. Call it only while no pi of this Eva starts. */
+export function clearPiPrompts(workFolder: string): void {
+  try {
+    rmSync(join(workFolder, promptsFolder), { recursive: true, force: true });
+  } catch {
+    // Windows can hold a file for a moment. The next start tries again.
+  }
 }
 
 type TurnEnd = { readonly kind: "finished" } | { readonly kind: "failed"; readonly reason: string };
@@ -170,19 +181,6 @@ export class PiEngine implements EnginePort {
     }
 
     const extensionFile = this.writeIfChanged("eva-approval-extension.ts", approvalExtensionSource);
-    // A model call has no session to continue, so its prompt file is named by its text, and calls share it.
-    // A subagent's turn is never continued either, so its file is shared the same way.
-    const promptName =
-      request.mode === "model-call" || subagent
-        ? `${subagent ? "subagent" : "model-call"}-${createHash("sha256")
-            .update(request.appendSystemPrompt ?? "")
-            .digest("hex")
-            .slice(0, 16)}`
-        : engineSessionId;
-    const promptFile =
-      request.appendSystemPrompt === null
-        ? null
-        : this.writeIfChanged(join("prompts", `${promptName}.md`), request.appendSystemPrompt);
     const hasMcpServers = Object.keys(request.mcpServers).length > 0;
     const mcpExtensionFile = hasMcpServers ? this.writeIfChanged("eva-mcp-extension.ts", mcpExtensionSource) : null;
     // A Project chat hides each instruction file above its project folder, such as the vault's map (#702).
@@ -210,6 +208,15 @@ export class PiEngine implements EnginePort {
         : null;
     const shellWrapExtensionFile =
       shellWallFile === null ? null : this.writeIfChanged("eva-shell-wrap-extension.ts", shellWrapExtensionSource);
+    // One file per turn too. It holds the person's rules and pinned files, so it goes after the turn (#1464).
+    // pi reads it only when it starts. Written last, so a failed write of another file leaves none behind.
+    const promptFile =
+      request.appendSystemPrompt === null
+        ? null
+        : this.writeIfChanged(
+            join(promptsFolder, `${engineSessionId}-${crypto.randomUUID()}.md`),
+            request.appendSystemPrompt,
+          );
     const args = buildPiArguments(request, {
       sessionFile: subagent ? null : sessionFile(engineSessionId),
       sessionsFolder,
@@ -228,7 +235,8 @@ export class PiEngine implements EnginePort {
         // A new name for each turn, so no atomic rename, and no temporary copy of the secrets can stay.
         writeFileSync(specsFile, JSON.stringify(request.mcpServers), { mode: 0o600, flag: "wx" });
       } catch (error) {
-        removeSpecs(specsFile);
+        removeTurnFile(promptFile);
+        removeTurnFile(specsFile);
         yield {
           kind: "turn_failed",
           reason: `Eva could not write the MCP server list: ${error instanceof Error ? error.message : String(error)}`,
@@ -254,7 +262,8 @@ export class PiEngine implements EnginePort {
         );
       } catch (error) {
         // A chat whose wall Eva cannot write must not run its commands with no wall.
-        removeSpecs(specsFile);
+        removeTurnFile(promptFile);
+        removeTurnFile(specsFile);
         yield {
           kind: "turn_failed",
           reason: `Eva could not write the shell sandbox of this chat: ${error instanceof Error ? error.message : String(error)}`,
@@ -278,8 +287,9 @@ export class PiEngine implements EnginePort {
         },
       });
     } catch (error) {
-      removeSpecs(specsFile);
-      removeSpecs(shellWallFile);
+      removeTurnFile(promptFile);
+      removeTurnFile(specsFile);
+      removeTurnFile(shellWallFile);
       yield {
         kind: "turn_failed",
         reason: `pi could not start: ${error instanceof Error ? error.message : String(error)}`,
@@ -320,10 +330,11 @@ export class PiEngine implements EnginePort {
       // yield, before streamTurn closes pi. A pi left open waits on stdin for good.
       if (!state.closed) void close(0);
       request.signal.removeEventListener("abort", onAbort);
+      removeTurnFile(promptFile);
       // The bridge deletes the file at start. This covers a pi that stopped before it.
-      removeSpecs(specsFile);
+      removeTurnFile(specsFile);
       // Each command reads its wall when it starts, so none that runs needs the file after the turn.
-      removeSpecs(shellWallFile);
+      removeTurnFile(shellWallFile);
     }
   }
 
@@ -548,7 +559,7 @@ export class PiEngine implements EnginePort {
 }
 
 /** Never throws: the turn has already ended with one event, and a stuck file never breaks Eva. */
-function removeSpecs(file: string | null): void {
+function removeTurnFile(file: string | null): void {
   if (file === null) return;
   try {
     rmSync(file, { force: true });

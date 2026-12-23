@@ -209,13 +209,11 @@ describe("PiEngine", () => {
     expect(fake.runs[0]?.sent[1]).toMatchObject({ type: "extension_ui_response", confirmed: true });
   });
 
-  test("Model calls share one prompt file per prompt text, so each call leaves no file behind", async () => {
+  test("A model call leaves no prompt file behind", async () => {
     const call = { mode: "model-call", appendSystemPrompt: "Name chats.", pluginFolders: [] } as const;
     const first = new FakePi([{ records: loadPiFixture("approval-allowed") }]);
     await drain(engine(first).runTurn(request({ ...call, history: { kind: "new", engineSessionId: "call-1" } })));
-    const second = new FakePi([{ records: loadPiFixture("approval-allowed") }]);
-    await drain(engine(second).runTurn(request({ ...call, history: { kind: "new", engineSessionId: "call-2" } })));
-    expect(readdirSync(join(folder, "pi", "prompts"))).toHaveLength(1);
+    expect(readdirSync(join(folder, "pi", "prompts"))).toEqual([]);
   });
 
   test("A model call refuses every tool without a question", async () => {

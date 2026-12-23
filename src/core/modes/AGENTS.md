@@ -1,6 +1,7 @@
 # Modes
 
 - Keep the system prompt of a chat byte-identical across its turns: a change throws away the prompt cache, and the next turn costs much more. Build each block once for each chat. Put a value that changes, such as the time, in the message (lesson 40).
+- `ChatPromptStore` keeps the prompt on disk, so it is the same after a restart and in a fork (#1464).
 - An untrusted clone loads only Claude Code's user-level settings until the person trusts it. Store only the person's own answer.
 - Eva's own skills live in Eva and reach only Assistant mode. The person's skills live only in the vault's `.eva/skills/`, never at the vault root: root skills reach every project session (lesson 5).
 - Never write a `CLAUDE.md` into a vault: it stops Claude Code from loading `AGENTS.md` (lesson 112).

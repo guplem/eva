@@ -13,6 +13,7 @@ import {
   outwardActionCategories,
   type OutwardActionLevels,
 } from "../../../../src/shared/outward-actions.ts";
+import { ChatPromptStore } from "../../../../src/core/sessions/chat-prompt-store.ts";
 import { discoverProjects } from "../../../../src/core/projects/project-catalog.ts";
 import type { TurnOutcome } from "../../../../src/core/sessions/turn-preparer.ts";
 import type { SessionRecord } from "../../../../src/core/sessions/session-store.ts";
@@ -48,6 +49,8 @@ function assistant(
     vaultSync: sync,
     basePrompt: "Base rules.",
     evaCore: new EvaCore(engines()),
+    // A folder of its own, so a second preparer in a test does not know the chats of the first.
+    prompts: new ChatPromptStore(join(sandbox.root, "prompts", crypto.randomUUID())),
     mcpServers: { google: { command: "uvx", args: ["workspace-mcp==2.1.0"], environment: {} } },
     runner,
     environment: { PATH: "/bin" },
@@ -82,6 +85,59 @@ describe("Assistant mode", () => {
     writeFileSync(join(vault, ".eva", "assistant.md"), "# Changed rules\n");
     expect((await preparer.prepare(session())).appendSystemPrompt).toBe(first.appendSystemPrompt);
     expect((await preparer.prepare(session({ id: "s2" }))).appendSystemPrompt).toContain("Changed rules");
+  });
+
+  test("after a restart, a chat sends and shows the prompt of its first turn, whatever changed (#1464)", async () => {
+    addProject("2025-01-01-0900-website", "active", "# Website\n");
+    let settings: FormatSettings = {
+      language: "Spanish",
+      timeZone: "Asia/Tokyo",
+      units: null,
+      clock: "12h",
+      weekStart: null,
+    };
+    let structureLine: string | null = "A newer vault structure exists.";
+    /** Eva after a start: only the folder of the prompts is the same. */
+    const started = (basePrompt: string): AssistantPreparer =>
+      assistant(silentRunner, new FakeSync(), [], {
+        basePrompt,
+        prompts: new ChatPromptStore(join(sandbox.root, "prompts")),
+        formatSettings: () => settings,
+        vaultStructureLine: () => structureLine,
+        widgetLines: () => (basePrompt === "Base rules." ? ["- Training"] : []),
+      });
+    const before = started("Base rules.");
+    const first = await before.prepare(session());
+    const shown = (await before.describe(session())).parts;
+    expect(first.appendSystemPrompt).toContain("A newer vault structure exists.");
+
+    writeFileSync(join(vault, ".eva", "assistant.md"), "# Changed rules\n");
+    addProject("2025-01-01-0900-website", "paused", "# Website\n");
+    settings = { ...settings, language: "English", timeZone: "Europe/Madrid", clock: "24h" };
+    structureLine = null;
+    const after = started("New base rules.");
+    expect((await after.describe(session())).parts).toEqual(shown);
+    const next = await after.prepare(session());
+    expect(next.appendSystemPrompt).toBe(first.appendSystemPrompt);
+    expect(next.messagePrefix).toBe(first.messagePrefix);
+
+    const fresh = (await after.prepare(session({ id: "s2" }))).appendSystemPrompt ?? "";
+    expect(fresh).toStartWith("New base rules.\n\n# Changed rules\n");
+    expect(fresh).toContain("Answer language: English");
+    expect(fresh).not.toContain("Website");
+  });
+
+  test("a chat with a missing or damaged stored prompt gets a new one, and keeps that (#1464)", async () => {
+    const folder = join(sandbox.root, "prompts");
+    const started = (): AssistantPreparer =>
+      assistant(silentRunner, new FakeSync(), [], { prompts: new ChatPromptStore(folder) });
+    await started().prepare(session());
+    writeFileSync(join(folder, "s1.json"), "{ not json");
+    writeFileSync(join(vault, ".eva", "assistant.md"), "# Changed rules\n");
+    const rebuilt = await started().prepare(session());
+    expect(rebuilt.appendSystemPrompt).toContain("# Changed rules");
+    writeFileSync(join(vault, ".eva", "assistant.md"), "# Changed again\n");
+    expect((await started().prepare(session())).appendSystemPrompt).toBe(rebuilt.appendSystemPrompt);
   });
 
   test("describes Eva's prompt, the person's rules and the note before each message, and changes nothing", async () => {

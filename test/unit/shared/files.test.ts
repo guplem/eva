@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +28,21 @@ describe("writeFileAtomic", () => {
       writeFileAtomic(path, "secret");
     }).toThrow();
     expect(readdirSync(folder)).toEqual(["taken"]);
+  });
+
+  test("a file that waits at the temporary name is not this write's to delete", () => {
+    const now = spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      const path = join(folder, "a.json");
+      const waiting = `a.json.${String(process.pid)}.1000.tmp`;
+      writeFileSync(join(folder, waiting), "another writer's");
+      expect(() => {
+        writeFileAtomic(path, "mine");
+      }).toThrow();
+      expect(readdirSync(folder)).toEqual([waiting]);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
 

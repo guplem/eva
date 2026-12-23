@@ -40,6 +40,7 @@
     "test:coverage": "bun run scripts/test-with-time-limit.ts --coverage",
     "test:windows-shard": "bun run scripts/test-with-time-limit.ts --timings=test/windows-timings.json",
     "test:e2e": "playwright test",
+    "pr-picture": "bun run scripts/pr-picture.ts",
     "smoke:live": "bun run scripts/smoke-live.ts",
     "smoke:shell-sandbox": "bun run scripts/smoke-shell-sandbox.ts",
     "build:executable": "bun build --compile --minify src/main.ts --outfile dist/eva"

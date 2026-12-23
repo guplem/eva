@@ -17,6 +17,7 @@ import type { CheckResult } from "../../core/checks.ts";
 import { checkGoogle } from "../../core/google/google-check.ts";
 import { googleCredentialsFolder } from "../../core/google/google-login.ts";
 import { runningInstancePid } from "../../core/instance/instance-lock.ts";
+import { listInstalledApp } from "../../core/instance/windows-app-list.ts";
 import { changeSettings, loadSettings } from "../../core/settings/settings.ts";
 import { githubClientId, githubDeviceLogin } from "../../core/vault/github-login.ts";
 import { systemClock } from "../../shared/clock.ts";
@@ -112,6 +113,9 @@ async function runCommand(command: CliCommand, host: CliHost, wiring: CliWiring)
     writeLine(host, evaVersion);
     return exitCodes.clean;
   }
+  // Before the first question, so the Installed apps of Windows also list an Eva whose setup stops early.
+  // Setup says nothing about a failure: each start of Eva tries again, and logs it.
+  if (command.command === "setup") await listInstalledApp(host);
   // The name is the first setup question, so the advice on Enter comes before it.
   if (command.command === "setup")
     for (const line of [

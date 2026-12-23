@@ -21,6 +21,7 @@ import { embeddedSeccompHelper, installSeccompHelper } from "./core/shell-sandbo
 import { systemSandboxedCommandStarter } from "./shared/sandboxed-command.ts";
 import { acquireInstanceLock, isProcessAlive, readBootId } from "./core/instance/instance-lock.ts";
 import { newCopyLaunch, waitForOldCopy } from "./core/instance/new-copy.ts";
+import { listInstalledApp } from "./core/instance/windows-app-list.ts";
 import { clearRunMarker, startRunMarker } from "./core/instance/run-marker.ts";
 import { hardExitGraceMs, shutdownDeadlineMs, stopSequence } from "./core/instance/shutdown.ts";
 import { prepareStart } from "./core/instance/startup.ts";
@@ -332,6 +333,10 @@ async function serve(paths: HomePaths): Promise<number> {
     host,
     `Eva ${evaVersion} runs on ${api.url}. Vault: ${config.vaultPath ?? "not configured (run eva setup)"}.`,
   );
+  // Only after a good start, and with no wait: the list of Windows never holds Eva up.
+  void listInstalledApp(host).then((problem) => {
+    if (problem !== null) logger.log("warn", "Eva could not add herself to the Installed apps.", { problem });
+  });
 
   const telegram = new HubTelegram(
     eva,

@@ -6,37 +6,11 @@
  *   A picture is a PNG, JPEG or WebP file. The command makes it a small WebP file.
  *   This repository is public, so show example data only.
  *
- * It uses only the REST API of GitHub, through `gh`: a cloud session has no other part. It pushes
- * nothing with git, so no hook runs, and it changes no file or branch of your copy.
+ * It needs `git` and `gh`, and the right to push the branch `captures`. It changes nothing in your copy.
  */
 import { readFileSync } from "node:fs";
-import { GitHubError, pictureArguments, showPicture, smallPicture, type GitHub } from "./pr-pictures.ts";
-
-const requestTimeoutMs = 60_000;
-
-/** `gh` finds the repository in the git remote, and puts it in the place of `{owner}/{repo}`. */
-const github: GitHub = async (method, path, data) => {
-  const child = Bun.spawn(
-    ["gh", "api", "-X", method, `repos/{owner}/{repo}/${path}`, ...(data === undefined ? [] : ["--input", "-"])],
-    {
-      stdin: data === undefined ? "ignore" : Buffer.from(JSON.stringify(data)),
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: requestTimeoutMs,
-    },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) {
-    // gh ends the error of a refused request with its status, such as `(HTTP 404)`.
-    const status = Number(/\(HTTP (\d+)\)/.exec(stderr)?.[1] ?? 0);
-    throw new GitHubError(status, `GitHub refused ${method} ${path}: ${stderr.trim() || "no answer in time"}`);
-  }
-  return JSON.parse(stdout) as unknown;
-};
+import { systemProcessRunner } from "../src/shared/process-runner.ts";
+import { pictureArguments, showPicture, smallPicture } from "./pr-pictures.ts";
 
 async function read(file: string): Promise<Uint8Array> {
   try {
@@ -47,6 +21,17 @@ async function read(file: string): Promise<Uint8Array> {
   }
 }
 
+/** The person's own environment: git and gh need their logins. No variable points git at another repository. */
+function ownEnvironment(): Record<string, string> {
+  const environment: Record<string, string> = { GIT_TERMINAL_PROMPT: "0" };
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|PREFIX)$/.test(name)) {
+      environment[name] = value;
+    }
+  }
+  return environment;
+}
+
 const asked = pictureArguments(process.argv.slice(2));
 if (asked === undefined) {
   process.stderr.write('Usage: bun run pr-picture <pull request> "<caption>" <picture> [--before=<picture>]\n');
@@ -55,7 +40,13 @@ if (asked === undefined) {
 try {
   const now = await read(asked.now);
   const files = asked.before === undefined ? { now } : { now, before: await read(asked.before) };
-  await showPicture(github, asked.pull, asked.caption, files);
+  const machine = {
+    runner: systemProcessRunner,
+    environment: ownEnvironment(),
+    checkout: process.cwd(),
+    wait: (milliseconds: number) => Bun.sleep(milliseconds),
+  };
+  await showPicture(machine, asked.pull, asked.caption, files);
   process.stdout.write(`The description of pull request ${String(asked.pull)} shows "${asked.caption}".\n`);
 } catch (problem) {
   process.stderr.write(`${problem instanceof Error ? problem.message : String(problem)}\n`);

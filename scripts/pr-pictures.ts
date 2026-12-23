@@ -151,14 +151,14 @@ export async function showPicture(
   }
 }
 
-/** An empty repository with the addresses of the remote and the commit identity of the person's copy. */
+/** An empty repository with the address of the remote and the commit identity of the person's copy. */
 async function startRepository(machine: Machine, folder: string): Promise<Run> {
   const checkoutGit = runIn(machine, machine.checkout, "git");
   const git = runIn(machine, folder, "git");
   await git(["init", "--quiet"]);
-  await git(["remote", "add", "origin", (await checkoutGit(["remote", "get-url", "origin"])).trim()]);
-  const pushAddress = (await checkoutGit(["remote", "get-url", "--push", "origin"])).trim();
-  await git(["remote", "set-url", "--push", "origin", pushAddress]);
+  // The push address, to read too: otherwise a remote with two addresses shows a branch without the new picture.
+  const address = (await checkoutGit(["remote", "get-url", "--push", "origin"])).trim();
+  await git(["remote", "add", "origin", address]);
   for (const key of ["user.name", "user.email"]) {
     const value = (await checkoutGit(["config", "--default", "", "--get", key])).trim();
     if (value !== "") await git(["config", key, value]);

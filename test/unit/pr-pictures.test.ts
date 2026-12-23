@@ -241,11 +241,13 @@ describe("showPicture", () => {
     ]);
   });
 
-  test("pushes to the push address of the remote, when it has its own", async () => {
+  test("reads and writes the branch at the push address of the remote, when it has its own", async () => {
     const { machine, sandbox } = repository;
-    sandbox.git(machine.checkout, "remote", "set-url", "--push", "origin", join(sandbox.root, "missing.git"));
-    const problem = await showPicture(machine, 7, "A", now("a")).catch((error: unknown) => error);
-    expect(String(problem)).toContain("missing.git");
+    // The fetch address does not work, so the branch must come from the push address too.
+    sandbox.git(machine.checkout, "remote", "set-url", "--push", "origin", sandbox.remote);
+    sandbox.git(machine.checkout, "remote", "set-url", "origin", join(sandbox.root, "missing.git"));
+    await showPicture(machine, 7, "A", now("a"));
+    expect(repository.shown(7)).toEqual([["A", "a"]]);
   });
 
   test("a pull request that does not exist leaves the branch alone", async () => {

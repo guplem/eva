@@ -1,7 +1,7 @@
 /**
  * Shows a picture in the description of a pull request (#1497).
  *
- * Usage: bun run pr-picture <pull request> "<caption>" <picture> [--before=<picture>]
+ * Usage: bun run pr-picture <PR number> "<caption>" <picture> [--before=<picture>]
  *   Call it once for each picture. The same caption replaces its picture.
  *   A picture is a PNG, JPEG or WebP file. The command makes it a small WebP file.
  *   This repository is public, so show example data only.
@@ -27,7 +27,8 @@ async function read(file: string): Promise<Uint8Array> {
 }
 
 /** The variables that hold a login, an identity or a setting of git and `gh`. None points git at another repository. */
-const loginVariables = /^(GH_|GITHUB_TOKEN$|SSH_AUTH_SOCK$|SSH_ASKPASS$|GIT_(CONFIG|SSH|SSL|ASKPASS|AUTHOR|COMMITTER))/;
+const loginVariables =
+  /^(GH_|GITHUB_TOKEN$|SSH_AUTH_SOCK$|SSH_ASKPASS$|GIT_(CONFIG|SSH|SSL|ASKPASS|AUTHOR|COMMITTER)|VSCODE_GIT_|GCM_|GNUPGHOME$|XDG_CACHE_HOME$)/;
 
 function ownEnvironment(): Record<string, string> {
   const logins = Object.keys(process.env).filter((name) => loginVariables.test(name));
@@ -37,7 +38,7 @@ function ownEnvironment(): Record<string, string> {
 
 const asked = pictureArguments(process.argv.slice(2));
 if (asked === undefined) {
-  process.stderr.write('Usage: bun run pr-picture <pull request> "<caption>" <picture> [--before=<picture>]\n');
+  process.stderr.write('Usage: bun run pr-picture <PR number> "<caption>" <picture> [--before=<picture>]\n');
   process.exit(2);
 }
 try {

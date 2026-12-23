@@ -29,6 +29,7 @@ import { FactsSkeleton } from "../ui/Loading.tsx";
 import { LifeListSkeleton } from "./LifeSkeleton.tsx";
 import { BackButton } from "../app/MainNav.tsx";
 import { MarkdownBody } from "../text/MarkdownBody.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 import { Segmented } from "../ui/Segmented.tsx";
 import { countOf } from "../projects/project-format.ts";
 import { Visor } from "../visor/Visor.tsx";
@@ -140,14 +141,7 @@ function LifeList({ kind, list, search, query, filter, onSearch, onFilter, onRet
       <div className="life-page">
         {hasEntities && (
           <div className="life-tools">
-            <input
-              className="project-search life-search"
-              type="search"
-              aria-label={page.searchLabel}
-              placeholder={page.searchLabel}
-              value={search}
-              onChange={(event) => onSearch(event.target.value)}
-            />
+            <SearchField className="life-search" label={page.searchLabel} value={search} onChange={onSearch} />
             {page.filters.length > 0 && (
               <Segmented
                 label="Show"

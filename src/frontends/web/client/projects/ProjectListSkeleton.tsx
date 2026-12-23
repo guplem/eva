@@ -19,12 +19,10 @@ export function ProjectListSkeleton(): ReactElement {
           </button>
         </div>
       </div>
-      <input
-        className="project-search skeleton-ghost"
-        disabled
-        placeholder="Search projects"
-        {...copies(".project-search")}
-      />
+      <label className="chat-search skeleton-ghost" {...copies(".chat-search")}>
+        <Icon name="search" />
+        <input disabled placeholder="Search projects" />
+      </label>
       {[statusRow, inUseRow].map((row, rowIndex) => (
         <div key={row.name} className="filter-chips">
           <span className="filter-name" aria-hidden="true">

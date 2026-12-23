@@ -28,6 +28,7 @@ import { useShowError } from "../ui/show-error.ts";
 import { ChatHeader, useChatActionRequest } from "../sessions/ChatHeader.tsx";
 import { ChatPanel, tasksOf, useChatPanelShown } from "../sessions/ChatPanel.tsx";
 import { Icon } from "../ui/icons.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 import { NewProjectDialog } from "./NewProjectDialog.tsx";
 import { startChatAbout } from "../new-chat/NewChatDraft.tsx";
 import { ProjectDetailsEditor } from "./ProjectDetailsEditor.tsx";
@@ -518,13 +519,7 @@ export function ProjectView({
               onOpenChat={openHomeChat}
             />
           )}
-          <input
-            className="project-search"
-            aria-label="Search projects"
-            placeholder="Search projects"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <SearchField onSide label="Search projects" value={search} onChange={setSearch} />
           <FilterRowChips
             row={statusRow}
             picked={filter.statuses}

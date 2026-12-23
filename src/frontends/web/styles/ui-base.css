@@ -45,7 +45,10 @@ a.files-entry,
 a.files-favorite,
 a.files-up,
 a.link-chip {
-  transition: transform var(--dur-press) var(--ease-out);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 button:active:not(:disabled),
@@ -279,13 +282,10 @@ textarea {
   }
 }
 
-/* The browser's own box is small and follows the system, not the seed. */
+/* The browser's own marks are small and follow the system, not the seed. The pseudo-elements draw the mark, so the
+   input itself can take a finger's touch-target height on a phone. */
+input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--accent);
-}
-
-/* The pseudo-elements draw the box and its tick, so the input itself can take a finger's touch-target height on a phone. */
-input[type="checkbox"] {
   appearance: none;
   flex: none;
   display: inline-grid;
@@ -304,6 +304,21 @@ input[type="checkbox"]::before,
 input[type="checkbox"]::after {
   content: "";
   grid-area: 1 / 1;
+}
+
+/* A chosen radio is a thick ring, so its shape shows the state with forced colours too. */
+input[type="radio"]::before {
+  content: "";
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+input[type="radio"]:checked::before {
+  border: 5.5px solid var(--accent);
 }
 
 input[type="checkbox"]::before {
@@ -339,9 +354,36 @@ input[type="checkbox"]:checked::after {
   transform: none;
 }
 
-input[type="checkbox"]:disabled {
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Forced colours drop every background, so the tick and the chevron need system colours. */
+@media (forced-colors: active) {
+  input[type="checkbox"]::before,
+  input[type="checkbox"]::after,
+  select::picker-icon {
+    forced-color-adjust: none;
+  }
+
+  input[type="checkbox"]::before {
+    border-color: ButtonText;
+  }
+
+  input[type="checkbox"]:checked::before {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  input[type="checkbox"]::after {
+    background: HighlightText;
+  }
+
+  select::picker-icon {
+    background: ButtonText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -38,8 +38,15 @@ test("the '?' of a card sits on the middle of its title", async ({ page }) => {
   await page.goto("/#/settings/vault");
   const row = page.locator(".title-row", { has: page.getByRole("heading", { name: "Sync", exact: true }) });
   await expect(row).toBeVisible();
-  const [title, help] = [await boxOf(row.getByRole("heading")), await boxOf(row.getByRole("link"))];
-  expect(Math.abs(title.middle - help.middle)).toBeLessThanOrEqual(1);
+  // One read of both boxes: a card above can load late and move the row.
+  const apart = await row.evaluate((element) => {
+    const middle = (selector: string): number => {
+      const box = element.querySelector(selector)?.getBoundingClientRect();
+      return box === undefined ? NaN : box.top + box.height / 2;
+    };
+    return Math.abs(middle("h2") - middle("a"));
+  });
+  expect(apart).toBeLessThanOrEqual(1);
 });
 
 test("the switch slides to its new state", async ({ page }) => {
@@ -60,10 +67,15 @@ test("the switch slides to its new state", async ({ page }) => {
 test("each page has a title of the same size", async ({ page }) => {
   await logIn(page);
   const sizes = new Set<string>();
-  for (const address of ["/#/files", "/#/cases", "/#/settings/vault"]) {
+  for (const [address, name] of [
+    ["/#/files", "Vault"],
+    ["/#/cases", "Cases"],
+    ["/#/settings/vault", "Vault and sync"],
+    ["/#/notifications", "Notifications"],
+  ] as const) {
     await page.goto(address);
-    const title = page.getByRole("heading", { level: 1 });
-    await expect(title).toHaveText(/Vault|Cases/);
+    const title = page.getByRole("heading", { level: 1, name, exact: true });
+    await expect(title).toBeVisible();
     sizes.add(await title.evaluate((element) => getComputedStyle(element).fontSize));
   }
   expect([...sizes]).toEqual([test.info().project.name === "phone" ? "18px" : "20px"]);
@@ -77,10 +89,28 @@ test("a chosen project filter has a tick, and every status fits on one row", asy
   await expect(status.getByRole("button", { name: "Paused" }).locator(".choice-tick")).toHaveCount(0);
   for (const name of ["Paused", "Closed"]) await status.getByRole("button", { name }).click();
   await expect(status.locator(".choice-tick")).toHaveCount(3);
+  // `offsetTop` ignores the scale of a pressed button.
   const tops = await status
     .getByRole("button")
-    .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().top));
+    .evaluateAll((chips) => chips.map((chip) => (chip as HTMLElement).offsetTop));
   expect(new Set(tops).size).toBe(1);
+});
+
+test("a checked box shows its tick, also with forced colours", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/eva-work");
+  const box = page.getByRole("checkbox", { name: "Show completed" });
+  const tick = (): Promise<string> =>
+    box.evaluate((element) => {
+      const [fill, mark] = [getComputedStyle(element, "::before"), getComputedStyle(element, "::after")];
+      return `${mark.opacity} ${mark.backgroundColor === fill.backgroundColor ? "hidden" : "seen"}`;
+    });
+  await box.check();
+  await expect.poll(tick).toBe("1 seen");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect.poll(tick).toBe("1 seen");
+  await box.uncheck();
+  await expect.poll(tick).toMatch(/^0 /);
 });
 
 test("on a phone, the index of a Settings page is one row that follows the open card", async ({ page }) => {

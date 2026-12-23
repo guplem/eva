@@ -40,6 +40,13 @@
   border-radius: var(--radius-input);
   color: var(--ink);
   text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .things-row {
+    transition: none;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

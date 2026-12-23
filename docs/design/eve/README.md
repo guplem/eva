@@ -121,7 +121,7 @@ The seed is an appearance setting, as the theme is. Store it per browser with th
 
 - **Interface:** Quicksand, a variable font. The interface uses mostly weights 500, 600 and 700. Fallback: `"Nunito", system-ui, sans-serif`. Body text uses weight 500, at 13 px.
 - **Code, paths, commands and codes:** IBM Plex Mono, weights 400, 500 and 600, and the italics of 500 and 600. Fallback: `ui-monospace, monospace`. The bold and the italic of code have their own faces: a face that the browser makes up can be wider, and the pretty raw editor needs each glyph to keep its width (#1393). The coloured layer of that editor turns off the faces that the browser makes up (`font-synthesis: none`).
-- **Scale (px):** 11, 12, 13 (body), 14, 15, 17 to 18, 19 to 20 (page titles), 24 to 32 (greetings and large titles), 32 to 40 (pairing code). Uppercase labels use 11 to 13 px, with a letter spacing from 0.04em to 0.09em.
+- **Scale (px):** 11, 12, 13 (body), 14, 15, 17 to 18, 20 (page titles, 18 on a phone), 24 to 32 (greetings and large titles), 32 to 40 (pairing code). Uppercase labels use 11 to 13 px, with a letter spacing from 0.04em to 0.09em.
 - Bundle the fonts with the web client. The executable must work with no internet access.
 
 ## Shape and space

@@ -246,7 +246,7 @@
 }
 
 .main-header h1 {
-  font-size: 18px;
+  font-size: var(--text-title);
   margin: 0;
   flex: 1;
   /* A long title without spaces must not push the pencil and the badge off a phone screen. */

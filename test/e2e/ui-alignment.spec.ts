@@ -57,6 +57,18 @@ test("the switch slides to its new state", async ({ page }) => {
   await expect.poll(knob).toBe("transform matrix(1, 0, 0, 1, 16, 0)");
 });
 
+test("each page has a title of the same size", async ({ page }) => {
+  await logIn(page);
+  const sizes = new Set<string>();
+  for (const address of ["/#/files", "/#/cases", "/#/settings/vault"]) {
+    await page.goto(address);
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toHaveText(/Vault|Cases/);
+    sizes.add(await title.evaluate((element) => getComputedStyle(element).fontSize));
+  }
+  expect([...sizes]).toEqual([test.info().project.name === "phone" ? "18px" : "20px"]);
+});
+
 test("a chosen project filter has a tick, and every status fits on one row", async ({ page }) => {
   await logIn(page);
   await page.goto("/#/projects");

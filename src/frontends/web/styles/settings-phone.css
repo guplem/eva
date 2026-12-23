@@ -51,10 +51,6 @@
     padding: var(--space-4) var(--space-4) var(--space-2);
   }
 
-  .settings-header h1 {
-    font-size: var(--text-lg);
-  }
-
   .settings-header .search-field {
     flex: 1 1 100%;
     order: 3;

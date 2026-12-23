@@ -150,7 +150,7 @@
 .settings-header h1 {
   flex: 1;
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
 }
 
 .back-button {

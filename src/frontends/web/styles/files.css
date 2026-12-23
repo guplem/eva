@@ -92,7 +92,7 @@
 .files-crumbs h1 {
   margin: 0;
   padding: 0 var(--space-2);
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
   font-weight: 700;
   color: var(--ink);
 }
@@ -674,10 +674,6 @@ a.files-entry[aria-current="true"] {
   /* The label takes the room of the path, which then breaks after each letter. */
   .files-download-label {
     display: none;
-  }
-
-  .files-crumbs h1 {
-    font-size: var(--text-lg);
   }
 
   /* The card does not clip here, so its bar follows the round corners itself. */

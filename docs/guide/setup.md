@@ -36,7 +36,7 @@ The command does these steps:
 - Where AppArmor blocks bubblewrap, as on Ubuntu 24.04, it adds a profile that lets bubblewrap build the sandbox. On a system that ships its own profile, it removes the profile that it added before. When `sudo` is missing or refuses, it shows a link to the steps by hand. See [AppArmor and bubblewrap](reference.md#apparmor-and-bubblewrap).
 - It downloads Eva from the latest release, and checks the download, so a broken download stops.
 - It puts Eva where your terminal finds her: `~/.local/bin` on Linux, `%LOCALAPPDATA%\Programs\Eva` on Windows. On Linux, it adds `~/.local/bin` to the `PATH` in your shell start files, such as `~/.profile`.
-- It starts `eva setup`, the next step.
+- It starts `eva setup`, the next step. On Windows, setup also adds Eva to the Installed apps of the Windows settings.
 
 Eva runs on Linux and Windows, not on macOS. If your Linux user has no `sudo`, or your Windows has no winget, install git yourself first, then run the command again.
 
@@ -274,27 +274,36 @@ If setup cannot start Eva, run `eva service install` to try again, or `eva` to s
 
 ## Remove Eva
 
-Run the uninstall command on Eva's computer. It removes only what you allow.
+Start the uninstall on Eva's computer. It removes only what you allow.
 
-On Linux:
+On Windows, open **Settings > Apps > Installed apps** (on Windows 10, **Settings > Apps > Apps & features**) and find **Eva**:
 
-```bash
-curl -fsSL https://github.com/guplem/eva/releases/latest/download/uninstall.sh | sh
-```
+- On Windows 11, open the menu with the three dots next to her name, and choose **Uninstall**.
+- On Windows 10, click her name first, then **Uninstall**.
 
-On Windows, in PowerShell:
+A PowerShell window opens and asks the questions below. An older Eva is not in this list: she adds herself at her first start after an update.
+
+You can also run this command in PowerShell. It asks the same questions:
 
 ```powershell
 irm https://github.com/guplem/eva/releases/latest/download/uninstall.ps1 | iex
 ```
 
-The command asks before each step. Each question shows the safe answer in `[brackets]`: press Enter to keep it. Press Ctrl+C to stop at any question.
+On Linux, run this command:
 
-1. **Which Eva.** Type a name, or press Enter to remove every Eva on this computer.
+```bash
+curl -fsSL https://github.com/guplem/eva/releases/latest/download/uninstall.sh | sh
+```
+
+Each question shows the answer of Enter in `[brackets]`. Press Ctrl+C to stop at any question.
+
+1. **Which Eva.** Type a name, or press Enter to remove every Eva on this computer. On Windows, type `none` to remove nothing.
 2. **Stop her.** The command stops each Eva that you picked, and removes her start at login. On Windows, it also takes her vault out of the Windows Search index. This step asks nothing.
 3. **Her folder.** The command asks to delete `eva-<name>`. It holds her settings, logins, logs and copy of your vault. Enter keeps the folder, so a new install finds her again. When the vault copy or a project clone has changes that are not on GitHub yet, the command lists them first.
 4. **The eva program.** When no other Eva uses the computer, the command asks to remove the `eva` program. Enter removes it.
 5. **The shared programs.** The command asks about each program that Eva installed: pi, gh, ffmpeg, whisper.cpp, Tailscale, Claude Code and uv. It also asks about the AppArmor profile for bubblewrap, when Eva added one. Other programs can use them too, so Enter keeps each one.
+
+On Windows, Eva leaves the Installed apps at the end, after the `eva` program is gone. When you keep the program or another Eva, or when a step stops, she stays in the list. Then you can choose **Uninstall** again.
 
 The command never changes your vault on GitHub, or your own Claude Code settings in `~/.claude`. It also keeps the system packages that the install command added (git, curl, bubblewrap, socat and the OpenMP library), and the `PATH` lines that it added to your shell start files.
 
@@ -309,4 +318,4 @@ Then do these steps outside the computer:
 **By hand.** To read each step before it runs, read [uninstall.sh](../../install/uninstall.sh) or [uninstall.ps1](../../install/uninstall.ps1). Or do the main steps yourself, for each Eva:
 
 - On Linux, run `systemctl --user disable --now eva-<name>`. Then delete `~/.config/systemd/user/eva-<name>.service`, the folder `~/.config/eva-<name>` and the program `~/.local/bin/eva`. Delete the `Added by the Eva installer` lines in `~/.profile` and your other shell start files.
-- On Windows, choose **Quit Eva** in the menu of her tray icon, or end each `eva.exe` task in Task Manager. Then run `Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Eva-<name>` in PowerShell. Delete the folders `%APPDATA%\eva-<name>` and `%LOCALAPPDATA%\Programs\Eva`, and remove the second one from your `PATH`. In **Indexing Options** of the Start menu, choose **Modify**, and clear the vault folder.
+- On Windows, choose **Quit Eva** in the menu of her tray icon, or end each `eva.exe` task in Task Manager. Then run `Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Eva-<name>` in PowerShell. Delete the folders `%APPDATA%\eva-<name>` and `%LOCALAPPDATA%\Programs\Eva`, and remove the second one from your `PATH`. To take her out of the Installed apps, run `Remove-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Eva`. In **Indexing Options** of the Start menu, choose **Modify**, and clear the vault folder.

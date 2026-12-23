@@ -17,6 +17,7 @@ import type { CheckResult } from "../../core/checks.ts";
 import { checkGoogle } from "../../core/google/google-check.ts";
 import { googleCredentialsFolder } from "../../core/google/google-login.ts";
 import { runningInstancePid } from "../../core/instance/instance-lock.ts";
+import { listInstalledApp } from "../../core/instance/windows-app-list.ts";
 import { changeSettings, loadSettings } from "../../core/settings/settings.ts";
 import { githubClientId, githubDeviceLogin } from "../../core/vault/github-login.ts";
 import { systemClock } from "../../shared/clock.ts";
@@ -245,6 +246,8 @@ async function setup(host: CliHost, paths: HomePaths, nonInteractive: boolean): 
     writeLine(host, text);
   };
   write(doneLine(`This Eva lives in ${paths.root}`));
+  // An install that stops in the middle of the setup can then be removed there too. Each start reports a failure.
+  await listInstalledApp(host);
   for (const line of stepLines("Programs")) write(line);
   // The setup order starts with the tools: a missing one shows before any question.
   await doctor(host, paths, true);

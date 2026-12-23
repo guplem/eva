@@ -44,33 +44,6 @@
   flex: 1;
 }
 
-.chat-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--chip);
-  border-radius: var(--radius-pill);
-  padding: 0 14px;
-  color: var(--muted);
-}
-
-.chat-search:focus-within {
-  outline: 2px solid var(--accent);
-}
-
-/* The pill around the field shows the focus. */
-.chat-search input:focus {
-  outline: none;
-}
-
-.chat-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 9px 0;
-}
-
 .chat-group {
   display: flex;
   flex-direction: column;

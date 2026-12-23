@@ -35,8 +35,15 @@ export function usePageIndex(pageKey: string | null, route: SettingsRoute): Page
   useEffect(() => {
     held.current = route.item;
     reread.current();
-    const release = (): void => {
+    const release = (event: Event): void => {
       if (held.current === null) return;
+      // A finger on the index row does not scroll the page. A release would move the row under the finger.
+      if (
+        event.type === "touchstart" &&
+        event.target instanceof Element &&
+        event.target.closest(".page-index") !== null
+      )
+        return;
       held.current = null;
       reread.current();
     };

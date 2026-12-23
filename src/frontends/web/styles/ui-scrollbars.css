@@ -61,7 +61,8 @@
     .main-nav-scroll,
     .files-favorites ul,
     .files-trail,
-    .composer-replies {
+    .composer-replies,
+    .page-index-row {
       scrollbar-width: none;
     }
   }

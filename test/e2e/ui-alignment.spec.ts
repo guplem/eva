@@ -70,3 +70,24 @@ test("a chosen project filter has a tick, and every status fits on one row", asy
     .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
 });
+
+test("on a phone, the index of a Settings page is one row that follows the open card", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "A computer shows the index in the side list.");
+  await logIn(page);
+  await page.goto("/#/settings/vault");
+  const row = page.locator(".page-index-row");
+  const chips = row.getByRole("button");
+  await expect(chips.first()).toBeVisible();
+  const tops = await chips.evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.goto("/#/settings/vault/vault-structure");
+  const open = row.getByRole("button", { name: "Vault structure" });
+  await expect(open).toHaveAttribute("aria-current", "location");
+  // The page scrolls down to its card, so only the place across the screen counts.
+  const across = async (): Promise<boolean> => {
+    const box = await open.boundingBox();
+    return box !== null && box.x >= 0 && box.x + box.width <= 375;
+  };
+  await expect.poll(across).toBe(true);
+});

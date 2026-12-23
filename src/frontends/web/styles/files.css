@@ -97,6 +97,11 @@
   color: var(--ink);
 }
 
+/* With no path before it, the name starts at the edge of the cards below. */
+.files-crumbs:not(:has(.files-crumb)) > h1 {
+  padding-left: 0;
+}
+
 /* A filled star marks a favorite, so the state shows as a shape, not as a colour alone. */
 .files-star {
   display: grid;
@@ -502,6 +507,13 @@ a.files-entry[aria-current="true"] {
   margin-inline-start: auto;
 }
 
+.files-file-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .files-file-actions .icon {
   width: 16px;
   height: 16px;
@@ -666,6 +678,11 @@ a.files-entry[aria-current="true"] {
 
   .files-crumbs h1 {
     font-size: var(--text-lg);
+  }
+
+  /* The card does not clip here, so its bar follows the round corners itself. */
+  .files-file-bar {
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
   }
 }
 

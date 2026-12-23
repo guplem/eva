@@ -22,6 +22,11 @@
   text-align: left;
 }
 
+/* The state sits on the line of the arrow beside it. */
+.step-link > .pill {
+  align-self: center;
+}
+
 .step-link.missing {
   background: var(--warn-bg);
 }
@@ -54,7 +59,7 @@
 .step-action {
   flex: none;
   align-self: center;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);

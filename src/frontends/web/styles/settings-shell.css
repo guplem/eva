@@ -32,6 +32,12 @@
   text-align: left;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:where(:hover) {
+    background: var(--chip);
+  }
+}
+
 .nav-item[aria-current="page"] {
   background: var(--soft);
   color: var(--soft-ink);
@@ -81,6 +87,7 @@
 }
 
 .page-index-item {
+  position: relative;
   justify-content: flex-start;
   width: 100%;
   border-color: transparent;
@@ -104,7 +111,17 @@
 .page-index-item[aria-current="location"] {
   color: var(--ink);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The bar lies on the line of the list. An inset shadow would bend around the round corners of the item. */
+.page-index-side .page-index-item[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-1);
+  left: calc(-1 * var(--space-2) - 2.5px);
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 
 .page-index-row {

@@ -27,7 +27,10 @@ button {
   border-radius: var(--radius-pill);
   padding: var(--button-padding);
   cursor: pointer;
-  transition: transform var(--dur-press) var(--ease-out);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 /* One look for every link. The browser's default blue is hard to read in dark mode, and it ignores the seed. */
@@ -94,6 +97,26 @@ a.button-link.plain {
 button.danger {
   color: var(--bad);
   border-color: var(--bad);
+}
+
+/* The pointer lights a button up a little. :where() adds no weight, so each component keeps its own fill and hover. */
+@media (hover: hover) and (pointer: fine) {
+  button:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background: color-mix(in oklch, var(--panel), var(--chip) 60%);
+  }
+
+  button.primary:where(:hover:not(:disabled, [aria-disabled="true"])),
+  a.button-link:where(:hover) {
+    background: color-mix(in oklch, var(--accent) 92%, var(--ink));
+  }
+
+  a.button-link.plain:where(:hover) {
+    background: color-mix(in oklch, var(--panel), var(--chip) 60%);
+  }
+
+  button.danger:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background: var(--bad-bg);
+  }
 }
 
 button:disabled,
@@ -202,8 +225,14 @@ textarea {
     gap: var(--space-2);
   }
 
+  /* The chevron of the icons. The browser's own mark is a solid triangle. */
   select::picker-icon {
-    color: var(--muted);
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: var(--muted);
+    mask: var(--mask-down) center / contain no-repeat;
     transition: rotate var(--dur-fast) var(--ease-out);
   }
 
@@ -250,11 +279,88 @@ textarea {
   }
 }
 
+/* The browser's own box is small and follows the system, not the seed. */
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+/* The pseudo-elements draw the box and its tick, so the input itself can take a finger's touch-target height on a phone. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+input[type="checkbox"]::before,
+input[type="checkbox"]::after {
+  content: "";
+  grid-area: 1 / 1;
+}
+
+input[type="checkbox"]::before {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+input[type="checkbox"]::after {
+  width: 14px;
+  height: 14px;
+  background: var(--on-accent);
+  mask: var(--mask-check) center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+input[type="checkbox"]:checked::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type="checkbox"]:checked::after {
+  opacity: 1;
+  transform: none;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"]::before,
+  input[type="checkbox"]::after {
+    transition: none;
+  }
+}
+
 /* A phone browser zooms into a field whose text is smaller than 16 px. */
 @media (pointer: coarse) {
   input,
   select,
   textarea {
     font-size: 16px;
+  }
+
+  /* 16 px of text makes the line 3 px taller. */
+  :root {
+    --field-height: 42px;
   }
 }

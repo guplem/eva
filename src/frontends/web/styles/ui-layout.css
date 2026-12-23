@@ -89,6 +89,12 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .list-item:where(:hover) {
+    background: color-mix(in oklch, var(--side), var(--chip) 60%);
+  }
+}
+
 .list-item[aria-current="true"] {
   background: var(--chip);
   border-color: var(--line);

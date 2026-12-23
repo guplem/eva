@@ -30,6 +30,11 @@
   font-size: var(--text-sm);
 }
 
+/* The empty place of the result would push the button 10 px away from the edge of the card: that is the gap of the row. */
+.check-row > [role="status"]:empty {
+  margin-left: -10px;
+}
+
 .check-wait {
   flex-basis: 100%;
 }

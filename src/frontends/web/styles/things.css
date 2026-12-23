@@ -42,6 +42,12 @@
   text-decoration: none;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  a.things-row:hover {
+    background: var(--chip);
+  }
+}
+
 .things-row > .icon {
   flex: none;
   color: var(--muted);

@@ -139,6 +139,8 @@
 
 .chat-item-time {
   align-self: start;
+  /* The pill below can be wider than the time: both end at the same edge. */
+  justify-self: end;
   font-size: 11px;
   color: var(--muted);
 }

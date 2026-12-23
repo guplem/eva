@@ -1,0 +1,58 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { logIn } from "./support/login.ts";
+
+/** The small alignments that make the parts of a page read as one set: fields, buttons, pills and the switch. */
+
+async function boxOf(locator: Locator): Promise<{ top: number; right: number; height: number; middle: number }> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error("The part does not show.");
+  return { top: box.y, right: box.x + box.width, height: box.height, middle: box.y + box.height / 2 };
+}
+
+test("a button beside a field is as tall as the field", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/things");
+  const form = page.locator(".things-new");
+  const field = form.getByRole("textbox");
+  await expect(field).toBeVisible();
+  const [fieldBox, buttonBox] = [await boxOf(field), await boxOf(form.getByRole("button", { name: "Add" }))];
+  expect(Math.abs(fieldBox.height - buttonBox.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(fieldBox.middle - buttonBox.middle)).toBeLessThanOrEqual(1);
+});
+
+test("each list searches with the same field: a magnifier in a pill", async ({ page }) => {
+  await logIn(page);
+  for (const [address, label] of [
+    ["/#/things", "Search the Things"],
+    ["/#/cases", "Search cases"],
+    ["/#/projects", "Search projects"],
+  ] as const) {
+    await page.goto(address);
+    const pill = page.locator("label", { has: page.getByRole("searchbox", { name: label }) });
+    await expect(pill.locator(".icon")).toBeVisible();
+  }
+});
+
+test("the '?' of a card sits on the middle of its title", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/settings/vault");
+  const row = page.locator(".title-row", { has: page.getByRole("heading", { name: "Sync", exact: true }) });
+  await expect(row).toBeVisible();
+  const [title, help] = [await boxOf(row.getByRole("heading")), await boxOf(row.getByRole("link"))];
+  expect(Math.abs(title.middle - help.middle)).toBeLessThanOrEqual(1);
+});
+
+test("the switch slides to its new state", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/files");
+  const inside = page.getByRole("switch", { name: "Inside files" });
+  await expect(inside).toBeVisible();
+  const knob = (): Promise<string> =>
+    inside.evaluate((element) => {
+      const style = getComputedStyle(element, "::after");
+      return `${style.transitionProperty} ${style.transform}`;
+    });
+  expect(await knob()).toBe("transform none");
+  await inside.click();
+  await expect.poll(knob).toBe("transform matrix(1, 0, 0, 1, 16, 0)");
+});

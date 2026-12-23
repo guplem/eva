@@ -165,7 +165,9 @@ test("Settings: a step left is amber, and only a failed step is red (issue #208)
   const header = page.locator(".step-header");
   expect(await style(header, "borderTopWidth")).toBe("0px");
   expect(await style(header.locator(".callout"), "backgroundColor")).toBe(await token("--warn-bg"));
-  expect(await style(header.locator(".pill"), "backgroundColor")).toBe(await token("--warn-bg"));
+  // The callout has the amber of a state, so the pill on it takes the panel fill to keep its shape.
+  expect(await style(header.locator(".pill"), "backgroundColor")).toBe(await token("--panel"));
+  expect(await style(header.locator(".pill"), "color")).toBe(await token("--warn-ink"));
 });
 
 test("Setup: a person who does not use Telegram skips its step, which stays in the list and the search (#920, #930)", async ({

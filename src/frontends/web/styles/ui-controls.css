@@ -161,6 +161,7 @@ button.link-button {
   height: 26px;
   border-radius: var(--radius-pill);
   background: var(--muted);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .toggle[role="switch"]::after {
@@ -173,6 +174,7 @@ button.link-button {
   border-radius: 50%;
   background: var(--knob);
   box-shadow: var(--knob-shadow);
+  transition: transform var(--dur-medium) var(--ease-out);
 }
 
 .toggle[role="switch"][aria-checked="true"]::before {
@@ -180,7 +182,14 @@ button.link-button {
 }
 
 .toggle[role="switch"][aria-checked="true"]::after {
-  left: 20px;
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle[role="switch"]::before,
+  .toggle[role="switch"]::after {
+    transition: none;
+  }
 }
 
 .toggle[role="switch"]:disabled,
@@ -243,6 +252,16 @@ button.link-button {
 
 .callout.success {
   background: var(--ok-bg);
+}
+
+/* A pill on a box of its own colour loses its shape, so it takes the fill of the panel there. */
+.callout > .pill,
+.step-link:is(.missing, .failed) > .pill {
+  background: var(--panel);
+}
+
+.callout > .pill {
+  margin-right: var(--space-1);
 }
 
 .callout.warning {

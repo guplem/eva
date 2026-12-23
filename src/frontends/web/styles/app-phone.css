@@ -230,6 +230,8 @@
   /* The title button clips its own text, so the heading must not clip the button's focus ring. */
   .chat-header h1 {
     overflow: visible;
+    /* The title of a new chat is no button yet. The same height keeps the header still when the chat starts. */
+    line-height: var(--touch-target);
   }
 
   /* The crumbs keep one line, so the header stays one row.

@@ -27,7 +27,6 @@
   }
 
   .page-index-row .page-index-item[aria-current="location"] {
-    box-shadow: none;
     border-color: var(--accent);
   }
 

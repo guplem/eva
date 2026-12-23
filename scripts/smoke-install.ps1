@@ -23,7 +23,7 @@ $target = Join-Path $root 'local\Programs\Eva\eva.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $appKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Eva'
 # The registry has no folder of its own for this check, so it must never replace the entry of a real Eva.
-if (Test-Path $appKey) { throw 'This computer has an installed Eva. Run this check on another one.' }
+if ((Test-Path $appKey) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Eva'))) { throw 'This computer has an installed Eva. Run this check on another one.' }
 $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
 $originalPath = $key.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 $originalKind = if ($null -ne $originalPath) { $key.GetValueKind('Path') } else { $null }
@@ -45,20 +45,39 @@ function Start-SmokeEva {
   }
 }
 
-# Runs the exact command of the Uninstall button, with the answers as its typed input. It starts in
-# the program folder, the worst place: Windows deletes no folder that is a current folder.
-function Invoke-UninstallButton([string[]] $answers) {
-  $command = (Get-ItemProperty -Path $appKey).UninstallString
+# Starts a command such as the one of the Uninstall button, with the answers as its typed input. It starts
+# in the program folder, the worst place: Windows deletes no folder that is a current folder.
+function Start-Uninstall([string] $command, [string[]] $answers) {
   if ($command -notmatch '^"([^"]+)" (.+)$') { throw "The uninstall command has another form: $command" }
   $start = New-Object Diagnostics.ProcessStartInfo -ArgumentList $Matches[1], $Matches[2]
   $start.UseShellExecute = $false
   $start.RedirectStandardInput = $true
   $start.RedirectStandardOutput = $true
   $start.WorkingDirectory = Split-Path $target
+  # A UTF-8 console would put a byte order mark before the first answer.
+  [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
   $process = [Diagnostics.Process]::Start($start)
+  foreach ($line in $answers) { $process.StandardInput.WriteLine($line) }
+  $process.StandardInput.Flush()
+  return $process
+}
+
+# Reads the output until it holds the text, and leaves the uninstall waiting there.
+function Wait-UninstallText([Diagnostics.Process] $process, [string] $text) {
+  while ($true) {
+    $line = $process.StandardOutput.ReadLineAsync()
+    if (-not $line.Wait(60000) -or $null -eq $line.Result) { throw "The uninstall did not print: $text" }
+    Write-Host $line.Result
+    if ($line.Result -match $text) { return }
+  }
+}
+
+# Runs the exact command of the Uninstall button to its end, and returns its output.
+function Invoke-UninstallButton([string[]] $answers) {
+  $process = Start-Uninstall (Get-ItemProperty -Path $appKey).UninstallString $answers
   $output = $process.StandardOutput.ReadToEndAsync()
-  # The empty lines after the answers are Enter for every later question.
-  foreach ($line in $answers + (@('') * 12)) { $process.StandardInput.WriteLine($line) }
+  # Enter for every later question.
+  foreach ($line in @('') * 12) { $process.StandardInput.WriteLine($line) }
   $process.StandardInput.Close()
   if (-not $process.WaitForExit(180000)) {
     $process.Kill()
@@ -162,11 +181,18 @@ try {
   Start-SmokeEva
   Assert-That (Test-Path $script) 'The start did not write the uninstall script again.'
 
-  # The answer "none" changes nothing, and does not stop Eva.
-  $output = Invoke-UninstallButton @('none')
-  Assert-That ($output -match 'Nothing was removed') "The answer none gave: $output"
+  # The answer "none" changes nothing, and does not stop Eva. The window of the button waits for Enter.
+  $button = Start-Uninstall (Get-ItemProperty -Path $appKey).UninstallString @('none')
+  Wait-UninstallText $button 'Nothing was removed'
+  Assert-That (-not $button.WaitForExit(5000)) 'The window of the button closed without a wait.'
+  $button.StandardInput.WriteLine('')
+  Assert-That ($button.WaitForExit(30000)) 'The window of the button did not close after Enter.'
   Assert-That (-not $global:smokeEva.HasExited) 'The answer none stopped Eva.'
   foreach ($path in $target, $script, $smokeHome, $vault, $appKey) { Assert-That (Test-Path $path) "The answer none removed $path." }
+  # The one-line form runs in the person's own window, so it ends without a wait.
+  $line = Start-Uninstall "`"$powershell`" -NoProfile -Command `"irm http://127.0.0.1:8765/release/uninstall.ps1 | iex`"" @('none')
+  Wait-UninstallText $line 'Nothing was removed'
+  Assert-That ($line.WaitForExit(30000)) 'The one-line uninstall waited at its end.'
 
   # When another Eva stays, the program and the entry stay.
   $otherHome = Join-Path $env:APPDATA 'eva-other'

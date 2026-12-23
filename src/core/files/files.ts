@@ -10,10 +10,8 @@ import { requireVault } from "../vault/vault-presence.ts";
 import {
   browseVault,
   createVaultEntry,
-  decryptMoveOf,
   deleteVaultEntry,
   duplicateVaultFile,
-  encryptMoveOf,
   existingVaultPaths,
   normalizedPath,
   renameVaultEntry,
@@ -22,6 +20,7 @@ import {
 } from "./file-browser.ts";
 import { downloadVaultPath, viewVaultFile, type VaultDownload } from "./file-download.ts";
 import { thumbnailOf } from "./file-thumbnail.ts";
+import { decryptMoveOf, encryptMoveOf } from "./secret-moves.ts";
 import { findBacklinks, type BacklinksResult } from "./vault-backlinks.ts";
 import { dropFavorites, moveFavorites, readFavorites, setFavorite, type Favorite } from "./vault-favorites.ts";
 import { saveReceivedFile } from "./vault-files.ts";

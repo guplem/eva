@@ -33,6 +33,11 @@
   gap: var(--space-2);
 }
 
+/* A button beside a field is as tall as the field, so the two read as one line. */
+.inline-form > :is(button, a.button-link) {
+  min-height: var(--field-height);
+}
+
 .inline-form > input {
   flex: 1 1 14em;
   min-width: 0;

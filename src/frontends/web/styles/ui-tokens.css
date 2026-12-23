@@ -244,6 +244,8 @@ samp {
   --text-sm: 13px;
   --text-md: 15px;
   --text-lg: 18px;
+  /* The title of a page, the same on every page. */
+  --text-title: 20px;
   --text-xl: 24px;
   /* The motion scale. A press answers the finger at once; a panel or a dialog takes a little longer. */
   --dur-press: 100ms;
@@ -259,4 +261,16 @@ samp {
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   /* The smallest side of a phone button, so a finger hits it. 36 px is far above the 24 px of WCAG 2.2 AA. */
   --touch-target: 36px;
+  /* The height of a one-line field: one line of text, its padding and its border. A button beside a field takes it. */
+  --field-height: 39px;
+  /* Drawn as masks, so each takes the colour of its control in both themes. The lines are those of icons.tsx. */
+  --mask-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --mask-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+/* A phone shares the title row with buttons, so a title takes less of it. */
+@media (max-width: 760px) {
+  :root {
+    --text-title: 18px;
+  }
 }

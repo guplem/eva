@@ -191,6 +191,11 @@ a.link-chip {
     font-size: 30px;
   }
 
+  /* The list scrolls, so it needs room for the shadow of its last card. */
+  .layout.list-home > .sidebar {
+    padding-bottom: var(--shadow-room);
+  }
+
   .layout.list-home .project-card {
     background: var(--panel);
     box-shadow: var(--shadow);

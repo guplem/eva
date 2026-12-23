@@ -32,11 +32,12 @@ async function sendInNewChat(page: Page, text: string): Promise<void> {
  * A box that scrolls hides this from the width of the page, so the test looks at each element,
  * and at each box that scrolls sideways.
  * A box that clips, such as a chip that gets shorter, cuts its content on purpose.
- * A code block, a diff and the branch map scroll sideways on purpose, so wide content in them is fine.
+ * A code block, a diff, the branch map and the index row of a Settings page scroll sideways on purpose,
+ * so wide content in them is fine.
  */
 function pastTheEdge(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const sideways = "pre, .diff, .branch-map-column";
+    const sideways = "pre, .diff, .branch-map-column, .page-index-row";
     const found = new Set<string>();
     for (const element of document.querySelectorAll<HTMLElement>("body *")) {
       const box = element.getBoundingClientRect();

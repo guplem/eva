@@ -4,7 +4,7 @@ import { linkedSheetNames, readSheet } from "../../../support/web-sheets.ts";
 
 const styles = readSheet("ui-scrollbars.css");
 const tokens = readSheet("ui-tokens.css");
-const pillOwners = new Set(["ui-scrollbars.css", "files.css", "composer-row.css"]);
+const pillOwners = new Set(["ui-scrollbars.css", "files.css", "composer-row.css", "settings-phone.css"]);
 const firefoxQuery = "@supports not selector(::-webkit-scrollbar) {";
 const phoneQuery = `@media ${phoneScrollbarQuery} {`;
 
@@ -40,7 +40,7 @@ describe("the pearl scrollbar (issue 741)", () => {
       .replace(block(styles, phoneQuery), "");
     expect(outside).not.toContain("::-webkit-scrollbar");
     expect(outside).not.toContain(firefoxQuery);
-    // The other sheets draw no webkit scrollbar of their own, except the two that hide one box (tested below).
+    // The other sheets draw no webkit scrollbar of their own, except the ones that hide one box (tested below).
     for (const file of linkedSheetNames().filter((name) => !pillOwners.has(name))) {
       expect(readSheet(file), file).not.toContain("::-webkit-scrollbar");
     }
@@ -85,6 +85,11 @@ describe("the pearl scrollbar (issue 741)", () => {
     const conversation = readSheet("composer-row.css");
     expect(block(conversation, ".composer-replies::-webkit-scrollbar {")).toContain("display: none;");
     expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".composer-replies");
+  });
+
+  test("the index row of a Settings page shows no scroll bar", () => {
+    expect(block(readSheet("settings-phone.css"), ".page-index-row::-webkit-scrollbar {")).toContain("display: none;");
+    expect(block(block(styles, firefoxQuery), ".main-nav-scroll,")).toContain(".page-index-row");
   });
 
   test("no style sheet sets a standard scrollbar property outside the Firefox and phone queries", () => {

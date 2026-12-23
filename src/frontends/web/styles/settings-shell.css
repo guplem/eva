@@ -32,6 +32,12 @@
   text-align: left;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:where(:hover) {
+    background: var(--chip);
+  }
+}
+
 .nav-item[aria-current="page"] {
   background: var(--soft);
   color: var(--soft-ink);
@@ -81,6 +87,7 @@
 }
 
 .page-index-item {
+  position: relative;
   justify-content: flex-start;
   width: 100%;
   border-color: transparent;
@@ -104,7 +111,17 @@
 .page-index-item[aria-current="location"] {
   color: var(--ink);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The bar lies on the line of the list. An inset shadow would bend around the round corners of the item. */
+.page-index-side .page-index-item[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-1);
+  left: calc(-1 * var(--space-2) - 2.5px);
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 
 .page-index-row {
@@ -133,44 +150,12 @@
 .settings-header h1 {
   flex: 1;
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
 }
 
 .back-button {
   display: none;
   padding: 6px;
-}
-
-.search-field {
-  flex: 0 1 300px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: none;
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-pill);
-  background: var(--panel);
-  color: var(--muted);
-}
-
-.search-field:focus-within {
-  outline: 2px solid var(--accent);
-  box-shadow: 0 0 0 5px var(--soft);
-}
-
-.search-field input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 9px 0;
-}
-
-/* The pill around the field shows the focus. */
-.search-field input:focus {
-  outline: none;
-  box-shadow: none;
 }
 
 .settings-page {

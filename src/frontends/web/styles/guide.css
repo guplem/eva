@@ -110,7 +110,8 @@ a.help-link {
   justify-content: center;
   width: var(--touch-target);
   height: var(--touch-target);
-  margin: calc(-1 * var(--space-2));
+  /* The target takes the height of the first line of a card title, so its middle is the middle of that line. */
+  margin: calc((var(--text-lg) * 1.5 - var(--touch-target)) / 2) calc(-1 * var(--space-2));
   border-radius: var(--radius-pill);
   color: var(--muted);
 }

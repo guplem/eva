@@ -203,9 +203,12 @@ export function EngineChip({
           onClick={() => setOpen((isOpen) => !isOpen)}
         >
           <Icon name="bolt" />
-          <span className="chip-engine">{engineLabel(session.engine)} · </span>
-          {modelLabel(session.modelAlias, answeredModel(session.turns, session.modelAlias))}
-          {effortShown && <span className="chip-effort">· {effortLabel(session.effort)}</span>}
+          {/* One run of text: as flex items of the chip, each part would get the gap of the chip on one side of its dot. */}
+          <span>
+            <span className="chip-engine">{engineLabel(session.engine)} · </span>
+            {modelLabel(session.modelAlias, answeredModel(session.turns, session.modelAlias))}
+            {effortShown && <span className="chip-effort"> · {effortLabel(session.effort)}</span>}
+          </span>
           <Icon name="down" />
         </button>
       )}

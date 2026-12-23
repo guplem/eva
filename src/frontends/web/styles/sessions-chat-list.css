@@ -44,33 +44,6 @@
   flex: 1;
 }
 
-.chat-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--chip);
-  border-radius: var(--radius-pill);
-  padding: 0 14px;
-  color: var(--muted);
-}
-
-.chat-search:focus-within {
-  outline: 2px solid var(--accent);
-}
-
-/* The pill around the field shows the focus. */
-.chat-search input:focus {
-  outline: none;
-}
-
-.chat-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 9px 0;
-}
-
 .chat-group {
   display: flex;
   flex-direction: column;
@@ -139,6 +112,8 @@
 
 .chat-item-time {
   align-self: start;
+  /* The pill below can be wider than the time: both end at the same edge. */
+  justify-self: end;
   font-size: 11px;
   color: var(--muted);
 }
@@ -244,7 +219,7 @@
 }
 
 .main-header h1 {
-  font-size: 18px;
+  font-size: var(--text-title);
   margin: 0;
   flex: 1;
   /* A long title without spaces must not push the pencil and the badge off a phone screen. */

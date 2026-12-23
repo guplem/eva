@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import type { ListedSession } from "../api/api.ts";
 import { chatPreview, type ChatState } from "./chat-list.ts";
 import { Icon } from "../ui/icons.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 
 /** The search field above a list of chats. */
 export function ChatSearchField({
@@ -12,18 +13,7 @@ export function ChatSearchField({
   readonly query: string;
   readonly onChange: (query: string) => void;
 }): ReactElement {
-  return (
-    <label className="chat-search">
-      <Icon name="search" />
-      <input
-        type="search"
-        aria-label="Search chats"
-        placeholder="Search chats"
-        value={query}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
-  );
+  return <SearchField onSide label="Search chats" value={query} onChange={onChange} />;
 }
 
 /** The text of a chat's row: the title, the time and one line of the last message. */

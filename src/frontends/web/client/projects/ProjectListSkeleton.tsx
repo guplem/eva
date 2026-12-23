@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { Icon } from "../ui/icons.tsx";
-import { inUseRow, statusRow } from "./project-format.ts";
+import { defaultListFilter, inUseRow, statusRow } from "./project-format.ts";
 import { copies } from "../ui/skeleton-parts.tsx";
 import { ListSkeleton } from "../ui/Loading.tsx";
 
@@ -19,13 +19,15 @@ export function ProjectListSkeleton(): ReactElement {
           </button>
         </div>
       </div>
-      <input
-        className="project-search skeleton-ghost"
-        disabled
-        placeholder="Search projects"
-        {...copies(".project-search")}
-      />
-      {[statusRow, inUseRow].map((row, rowIndex) => (
+      <label className="chat-search skeleton-ghost" {...copies(".chat-search")}>
+        <Icon name="search" />
+        <input disabled placeholder="Search projects" />
+      </label>
+      {/* A chosen chip is wider by its tick, so each row copies the choice that the page starts with. */}
+      {[
+        { ...statusRow, picked: defaultListFilter.statuses as readonly string[] },
+        { ...inUseRow, picked: defaultListFilter.inUse as readonly string[] },
+      ].map((row, rowIndex) => (
         <div key={row.name} className="filter-chips">
           <span className="filter-name" aria-hidden="true">
             {row.name}
@@ -37,6 +39,7 @@ export function ProjectListSkeleton(): ReactElement {
               disabled
               {...(rowIndex === 0 && index === 0 ? copies(".filter-chip") : {})}
             >
+              {row.picked.includes(chip.value) && <Icon name="check" className="choice-tick" />}
               {chip.text}
             </button>
           ))}

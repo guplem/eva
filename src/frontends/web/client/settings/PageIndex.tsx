@@ -104,9 +104,29 @@ export function PageIndexList({
   readonly className: string;
   readonly onOpen: (item: string) => void;
 }): ReactElement | null {
+  const list = useRef<HTMLOListElement>(null);
+  const touched = useRef(false);
+  // On a phone, the index is one row that scrolls sideways, so the marked card can be out of view. Only the row moves.
+  useEffect(() => {
+    // A row that moves under a finger makes the person tap another card.
+    if (touched.current) return;
+    const row = list.current;
+    const marked = row?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (row === null || marked === null || marked === undefined || row.scrollWidth <= row.clientWidth) return;
+    const [box, chip] = [row.getBoundingClientRect(), marked.getBoundingClientRect()];
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollBy({ left: chip.left + chip.width / 2 - (box.left + box.width / 2), behavior: calm ? "auto" : "smooth" });
+  }, [state]);
   if (state.entries.length < 2) return null;
   return (
-    <ol className={`page-index ${className}`} aria-label="On this page">
+    <ol
+      ref={list}
+      className={`page-index ${className}`}
+      aria-label="On this page"
+      onTouchStart={() => (touched.current = true)}
+      onTouchEnd={() => (touched.current = false)}
+      onTouchCancel={() => (touched.current = false)}
+    >
       {state.entries.map((entry) => (
         <li key={entry.item}>
           <button

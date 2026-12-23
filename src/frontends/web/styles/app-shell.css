@@ -164,6 +164,13 @@ body:has(.app) {
   height: 22px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .nav-button:where(:hover) {
+    background: var(--chip);
+    color: var(--ink);
+  }
+}
+
 .nav-button[aria-current="page"] {
   background: var(--soft);
   color: var(--accent-ink);

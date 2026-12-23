@@ -18,7 +18,10 @@ export function LifeListSkeleton({ kind, label }: { readonly kind: LifeKind; rea
   return (
     <Skeleton label={label} className="life-skeleton">
       <div className="life-tools" {...copies(".life-tools", "left top right")}>
-        <input className="project-search life-search skeleton-ghost" disabled placeholder={page.searchLabel} />
+        <label className="search-field life-search skeleton-ghost">
+          <Icon name="search" />
+          <input disabled placeholder={page.searchLabel} />
+        </label>
         {page.filters.length > 0 && (
           <div className="segmented skeleton-ghost">
             {page.filters.map((filter) => (

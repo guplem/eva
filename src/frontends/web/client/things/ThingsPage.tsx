@@ -19,6 +19,7 @@ import { useIsPhone } from "../sessions/ChatHeader.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
+import { SearchField } from "../ui/SearchField.tsx";
 import { ListSkeleton } from "../ui/Loading.tsx";
 import { destinationOf, thingsAddressOf, thingsPlaceOf } from "../app/navigation.ts";
 import { Segmented } from "../ui/Segmented.tsx";
@@ -142,14 +143,7 @@ export function ThingsPage(): ReactElement {
       </div>
       <div className="life-page things-page">
         <div className="life-tools things-tools">
-          <input
-            className="project-search life-search"
-            type="search"
-            aria-label="Search the Things"
-            placeholder="Search the Things"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <SearchField className="life-search" label="Search the Things" value={text} onChange={setText} />
           <Segmented<SearchSort>
             label="Sort by"
             value={choice.sort}

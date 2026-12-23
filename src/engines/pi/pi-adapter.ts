@@ -181,15 +181,6 @@ export class PiEngine implements EnginePort {
     }
 
     const extensionFile = this.writeIfChanged("eva-approval-extension.ts", approvalExtensionSource);
-    // One file per turn: a stopped turn that still closes must not delete the file of the next one. It holds the
-    // person's rules and pinned files, so it goes after the turn (#1464). pi reads it only when it starts.
-    const promptFile =
-      request.appendSystemPrompt === null
-        ? null
-        : this.writeIfChanged(
-            join(promptsFolder, `${engineSessionId}-${crypto.randomUUID()}.md`),
-            request.appendSystemPrompt,
-          );
     const hasMcpServers = Object.keys(request.mcpServers).length > 0;
     const mcpExtensionFile = hasMcpServers ? this.writeIfChanged("eva-mcp-extension.ts", mcpExtensionSource) : null;
     // A Project chat hides each instruction file above its project folder, such as the vault's map (#702).
@@ -205,7 +196,7 @@ export class PiEngine implements EnginePort {
     const subagentExtensionFile = assistant
       ? this.writeIfChanged("eva-subagent-extension.ts", subagentExtensionSource)
       : null;
-    // One file per turn, as the prompt.
+    // One file per turn: a stopped turn that still closes must not delete the file of the next one.
     const specsFile = hasMcpServers
       ? join(this.options.workFolder, "mcp-servers", `${engineSessionId}-${crypto.randomUUID()}.json`)
       : null;
@@ -217,6 +208,15 @@ export class PiEngine implements EnginePort {
         : null;
     const shellWrapExtensionFile =
       shellWallFile === null ? null : this.writeIfChanged("eva-shell-wrap-extension.ts", shellWrapExtensionSource);
+    // One file per turn too. It holds the person's rules and pinned files, so it goes after the turn (#1464).
+    // pi reads it only when it starts. Written last, so a failed write of another file leaves none behind.
+    const promptFile =
+      request.appendSystemPrompt === null
+        ? null
+        : this.writeIfChanged(
+            join(promptsFolder, `${engineSessionId}-${crypto.randomUUID()}.md`),
+            request.appendSystemPrompt,
+          );
     const args = buildPiArguments(request, {
       sessionFile: subagent ? null : sessionFile(engineSessionId),
       sessionsFolder,

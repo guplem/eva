@@ -6,7 +6,7 @@ Eva follows it and is the reference repository. Eva's repository setup report ch
 ## Principles
 
 - **Any coding tool works.** A required file or check never depends on one harness (Claude Code, Codex, Cursor, pi). A harness-specific file is an optional extra.
-- **Short and clear documentation.** A person new to the project, or an agent, understands each file on the first read.
+- **Short and clear documentation.** A person new to the project, or an agent, understands each file on the first read. [A test with new agents](#test-the-documents) checks this.
 - **GitHub enforces the guards.** It blocks a merge that fails a check, limits the rights of the token that the automatic checks (CI, continuous integration) use, and scans for secrets. No agent can skip them.
 - **Agents work alone.** A person acts only where a label asks for it.
 
@@ -29,9 +29,22 @@ Eva follows it and is the reference repository. Eva's repository setup report ch
 
 - Keep each file as short as possible, without loss of a needed fact.
 - Write for a reader who does not know the project or its tools. Explain each term on first use.
-- Give each fact one home. A rule that a check enforces, or a fact that the code shows, gets no line.
+- Give each fact one home. A rule that a check enforces, or a fact that the code shows, gets no line. One exception: a limit that shapes how an agent writes the code gets a short line, such as the most lines of a file or the lowest test coverage. Without it, the agent learns the limit only when the check fails.
 - Follow the writing style in Eva's `AGENTS.md`. Use the rules of William Zinsser's book "On Writing Well" for all prose: simple, short and clear. Also use ASD-STE100 (Simplified Technical English, a controlled language for manuals) for technical text.
 - When an agent learns a trap that cost time to find, it adds one line to the nearest `AGENTS.md`.
+
+### Test the documents
+
+The writer of a document knows the project, so the writer does not see what is missing. Agents who know nothing about the project find it.
+
+- **When:** at the setup of the repository, at each audit (a check of the whole repository against this standard), and after a large change of the documents. Do not run it for each pull request: it costs several agents.
+- **What each agent gets:** one real task of the project, and only the documents: `README.md`, the `AGENTS.md` files, `docs/` and the skills. Give it no hint and no summary of the project. Start about three new agents.
+- **What each agent does:** first, it plans the task from the documents alone and does not open the code. Then it compares its plan and the documents with the code. It changes nothing.
+- **What each agent reports:**
+  - each guess that it made, because a document did not say;
+  - each sentence that the code proves false;
+  - each contradiction between two sentences.
+- **After the reports,** fix each gap that is valid. Then start one new agent with a different task, and fix what it finds.
 
 ## Skills
 
@@ -107,11 +120,11 @@ Lefthook installs the hooks with the dependency install. The hooks work with any
 
 Delete GitHub's default labels. Keep these three:
 
-| Label                         | Meaning                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| `auto-developing`             | An agent works on it now.                                               |
-| `waiting-for-human-check`     | An agent made it, and no person checked it yet.                         |
-| `requires-human-intervention` | Only a person can do the next step, such as a login or a hardware test. |
+| Label                         | Meaning                                                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auto-developing`             | An agent works on it now.                                                                                                                                                                                                                                    |
+| `waiting-for-human-check`     | An agent made it, and no person checked it yet. On an issue, it stops an agent from picking the issue by itself. A person can still ask an agent to do it. On a pull request, it stops nothing: auto-merge still merges it, and a person can check it later. |
+| `requires-human-intervention` | Only a person can do the next step, such as a login or a hardware test.                                                                                                                                                                                      |
 
 An agent that picks the next issue by itself skips each issue with one of these labels.
 

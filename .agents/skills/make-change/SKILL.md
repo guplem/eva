@@ -42,9 +42,20 @@ Add the `auto-developing` label to the issue, and assign yourself. Do the same f
 10. **Turn on auto-merge.** First, make sure that the PR description has the captures of step 9. Without them, write in the description why step 9 does not apply, or why the captures failed. A merged PR cannot get its captures in time for review. Update a branch that is behind `main` once, so the checks run on the newest code. Then turn on auto-merge. Do not update the branch again when other PRs merge. Never bypass the merge ruleset, for example with an admin merge.
 11. **Watch the PR until it merges or closes, or only the approval of a person is missing.** Do not end your work while the PR is open and has a problem that you can fix. Wait for the checks to finish, for example with `gh pr checks <number> --watch`. Then look at the whole PR:
     - **A red check:** find the cause in the log. When the cause is outside this PR, look for a fix on `main`. If `main` has the fix, merge `main` into the PR branch: this is the one reason to update the branch again. Otherwise, fix the cause in this PR. Treat a flaky test as a bug: make it reliable. Push, and watch again. Run a job again only when it stopped before its steps ran, such as a lost runner.
-    - **A merge conflict:** merge the default branch into the PR branch, resolve the conflict, push, and watch again.
+    - **A merge conflict:** merge the default branch into the PR branch, and resolve the conflict as [Merge conflicts](#merge-conflicts) says. Push, and watch again.
     - **A review comment:** fix it and push. Ask the person first when the comment changes the scope of the issue.
 12. **Clean up.** Remove the `auto-developing` label from the issue and the PR when the PR merges or closes. When the PR waits for a person, remove the label before you stop: you no longer work on it.
+
+## Merge conflicts
+
+The checks can pass after you delete the work of another person or agent, because its tests are gone too. So keep the work of both sides:
+
+- **Learn what the other side wanted** before you resolve a conflict. Read the commit that changed those lines, its PR and its issue.
+- **Keep what both sides wanted.** Never take one side of a whole file. Never delete a feature, a test or a sentence only to end a conflict.
+- **When both cannot be true,** follow the project goals. If the goals do not decide, keep what the default branch does, and write the open point in the PR description. When this drops a change that the issue asks for, turn off auto-merge before you push, and ask the person.
+- **Generate each lock file and generated file again** from the merged sources. Do not edit it by hand.
+- **Look for a break that git does not show,** such as two features that use the same key, or a new call to a function that the other side renamed.
+- **Run every check again** on the merged code before you push. Never skip a test or weaken a limit to make a check pass.
 
 ## Before and after captures
 

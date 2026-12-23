@@ -25,6 +25,8 @@ Issue: #1497.
 
 ## Gaps
 
-1. **Video.** The command of Terra Imperii turns a short video into an animated WebP with ffmpeg. Does Eva need this now?
-2. **Two runs at once for the same pull request.** Both runs write the description. How does the command keep both pictures there?
-3. **The standard.** What does `docs/vibe-coded-standard.md` say, and must the setup report check it?
+The sub-agents agreed on each one. No gap needs the person.
+
+1. **Video.** The command of Terra Imperii turns a short video into an animated WebP with ffmpeg. Does Eva need this now? **No.** Eva shows screens, not motion, and a contributor can lack ffmpeg. The command refuses a video.
+2. **Two runs at once for the same pull request.** Both runs write the description. How does the command keep both pictures there? **Each run reads the list on the branch again after it writes the description.** When the list changed, it writes again. So the last run to write leaves the newest gallery.
+3. **The standard.** What does `docs/vibe-coded-standard.md` say, and must the setup report check it? **One line in "Pull requests and merge", with no name of a command.** The report does not check it: files and settings cannot show it. Other repositories copy the skill `make-change` exactly, so the skill names the command as Eva's own.

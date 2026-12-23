@@ -32,6 +32,7 @@ import {
   createVaultKey,
   decryptFile,
   encryptedState,
+  encryptFile,
   hasEncryptedShape,
   keyFingerprint,
   nextVaultKey,
@@ -381,6 +382,32 @@ export class VaultEncryption {
         );
       }
       this.oldNames.set(to, from);
+    });
+    await this.persist();
+  }
+
+  /**
+   * New secret file of the Files page (#1481): writes an empty file at `path`, encrypted from its
+   * first write, so no plain version reaches the disk or the git history. The public key encrypts,
+   * so the device needs no unlock here, only to open the file.
+   */
+  async createEncrypted(path: string): Promise<void> {
+    const vaultPath = this.vaultPath();
+    await this.options.vault.exclusive(() => {
+      const key = this.currentKey(vaultPath);
+      this.refuseChangedKey();
+      const target = join(vaultPath, path);
+      // Checked again here: a link put in place of the folder since the page's check could lead out of the vault.
+      if (!isInsideVault(vaultPath, dirname(target))) throw notWritable("Pick a folder of the vault for the new file.");
+      if (existsSync(target)) throw notWritable(`${path.split("/").pop() ?? path} is in this folder already.`);
+      const encrypted = encryptFile(new Uint8Array(), key, path);
+      try {
+        writeFileAtomic(target, encrypted);
+      } catch (error) {
+        // The temporary file has a longer name, so a name near the limit fails here.
+        if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") throw notWritable("The name is too long.");
+        throw notWritable("Eva could not write the file in this folder.");
+      }
     });
     await this.persist();
   }

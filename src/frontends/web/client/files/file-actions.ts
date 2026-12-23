@@ -24,9 +24,12 @@ export interface EntryFacts {
   readonly downloadable?: boolean;
 }
 
+/** What the New section makes. A secret file is encrypted from its first write (#1481). */
+export type NewEntryKind = "file" | "secret" | "folder";
+
 /** What each item does. The Files page gives one set for every menu. */
 export interface EntryActions {
-  readonly newEntry: (folder: string, kind: "file" | "folder") => void;
+  readonly newEntry: (folder: string, kind: NewEntryKind) => void;
   readonly rename: (path: string, name: string) => void;
   readonly duplicate: (path: string) => void;
   readonly remove: (path: string, name: string, folder: boolean) => void;
@@ -128,6 +131,12 @@ export function folderBackgroundItems(folder: string, actions: EntryActions): Me
       icon: "file",
       group: "New",
       onChoose: () => actions.newEntry(folder, "file"),
+    },
+    {
+      label: "New secret file",
+      icon: "lock",
+      group: "New",
+      onChoose: () => actions.newEntry(folder, "secret"),
     },
     {
       label: "New folder",

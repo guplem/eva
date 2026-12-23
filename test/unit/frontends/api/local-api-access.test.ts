@@ -592,6 +592,26 @@ describe("device login", () => {
     expect((await call("/api/vault/secrets/encrypt-file", { method: "POST", body: {} })).status).toBe(400);
   });
 
+  test("New secret file makes an encrypted file, answers its path, and makes none before the vault password (#1481)", async () => {
+    attachApprover();
+    const cookie = deviceCookieOf(await allowedCookie());
+    const vaultPath = eva.status().vaultPath ?? "";
+    const target = join(vaultPath, "Licence.txt.eva-secret");
+    const make = { method: "POST", body: { folder: "", name: "Licence.txt" } } as const;
+    expect(await json(await call("/api/vault/secrets/new-file", make))).toMatchObject({ code: "vault_key_missing" });
+    expect(existsSync(target)).toBe(false);
+    await call("/api/vault/secrets/password", {
+      method: "POST",
+      body: { password: "correct horse battery" },
+      headers: { cookie, "content-type": "application/json" },
+    });
+    const done = await call("/api/vault/secrets/new-file", make);
+    expect(done.status).toBe(201);
+    expect(await json(done)).toEqual({ path: "Licence.txt.eva-secret" });
+    expect(await json(await call("/api/files?path=Licence.txt.eva-secret"))).toMatchObject({ kind: "encrypted" });
+    expect((await call("/api/vault/secrets/new-file", make)).status).toBe(409);
+  });
+
   test("the Decrypt action needs a device that typed the vault password, never the local API token (#1109)", async () => {
     attachApprover();
     const cookie = deviceCookieOf(await allowedCookie());

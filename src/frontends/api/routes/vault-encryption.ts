@@ -21,6 +21,7 @@ const encryptedSaveSchema = z.object({
   text: z.string().max(1_000_000),
   version: z.string().min(1).max(100),
 });
+const newSecretFileSchema = z.object({ folder: z.string(), name: z.string().max(1_000) });
 
 async function route({ request, url, eva, deviceToken }: RouteContext): Promise<Response | null> {
   if (url.pathname.startsWith("/api/vault/secrets") || url.pathname === "/api/files/encrypted")
@@ -71,6 +72,14 @@ async function secretsRoute(request: Request, url: URL, eva: Eva, deviceToken: s
   // A file that the person encrypts from the Files page: it commits and pushes, so it needs no idle limit (#1108).
   if (method === "POST" && path === "/api/vault/secrets/encrypt-file")
     return noStore(await eva.files.encrypt(vaultFilePathSchema.parse(await request.json()).path));
+  // It saves the vault too, and the public key encrypts, so it needs no unlock, as for Encrypt (#1481).
+  if (method === "POST" && path === "/api/vault/secrets/new-file") {
+    const { folder, name } = newSecretFileSchema.parse(await request.json());
+    return Response.json(await eva.files.createSecret(folder, name), {
+      status: 201,
+      headers: { "cache-control": "no-store" },
+    });
+  }
   // Only an unlocked device decrypts: the token alone gets no key (#1109).
   if (method === "POST" && path === "/api/vault/secrets/decrypt-file")
     return noStore(await eva.files.decrypt(deviceToken, secret, vaultFilePathSchema.parse(await request.json()).path));

@@ -4,13 +4,13 @@
  * chat ask in a dialog. One row leaves the chat its height. A computer also has a button that hides or shows the
  * chat details column. On a phone, a tap on the title opens the chat details.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { api, type ChatFacts } from "../api/api.ts";
 import { chatStateLabels, type ChatState } from "./chat-list.ts";
 import { ChatInfoSheet, chatPanelId, type ChatProps } from "./ChatPanel.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
-import { ProgressBar } from "../ui/Loading.tsx";
+import { ButtonSpinner, ProgressBar } from "../ui/Loading.tsx";
 import { Toast } from "../ui/Toast.tsx";
 import { BackButton, ShowListButton } from "../app/MainNav.tsx";
 import { MoreMenu, type MenuItem } from "../ui/Menu.tsx";
@@ -302,6 +302,7 @@ export function useAutoRename(onDone: () => Promise<void>): {
 export function RenameDialog({
   heading,
   label,
+  hint,
   original,
   onSave,
   onEnd,
@@ -311,6 +312,8 @@ export function RenameDialog({
   readonly heading: string;
   /** The label of the field, such as "Chat title". */
   readonly label: string;
+  /** A line under the field, such as what Eva does with the name. */
+  readonly hint?: string | undefined;
   readonly original: string;
   readonly onSave: (name: string) => Promise<unknown>;
   /** Closes the dialog, with the new name saved or not. */
@@ -318,6 +321,7 @@ export function RenameDialog({
   readonly onChanged: () => Promise<void>;
 }): ReactElement {
   const [draft, setDraft] = useState(original);
+  const hintId = useId();
   // A second Enter while the request runs must not send it again.
   const [saving, setSaving] = useState(false);
   const showError = useShowError();
@@ -368,10 +372,17 @@ export function RenameDialog({
               // Selected, so the person can type a new title at once.
               onFocus={(event) => event.target.select()}
               onChange={(event) => setDraft(event.target.value)}
+              aria-describedby={hint === undefined ? undefined : hintId}
             />
           </label>
+          {hint !== undefined && (
+            <p id={hintId} className="field-hint">
+              {hint}
+            </p>
+          )}
           <div className="sheet-actions">
-            <button type="submit" className="primary" disabled={saving || draft.trim() === ""}>
+            <button type="submit" className="primary" aria-busy={saving} disabled={saving || draft.trim() === ""}>
+              {saving && <ButtonSpinner />}
               Save
             </button>
             <span className="spacer" />

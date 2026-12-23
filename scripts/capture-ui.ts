@@ -223,6 +223,28 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "files-new-menu",
+    // The New section of the menu of a folder (#1481).
+    show: async (page) => {
+      await openFolderMenu(page);
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    name: "files-new-secret",
+    // The dialog of New secret file, with the line about the name (#1481).
+    show: async (page) => {
+      await openFolderMenu(page);
+      await page.getByRole("menuitem", { name: "New secret file" }).click();
+      await page.getByRole("dialog", { name: "New secret file" }).waitFor();
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
     name: "page-link-question",
     // Copy link of a temporary page asks first (#1394).
     show: async (page) => {
@@ -295,6 +317,13 @@ async function openFile(page: Page, path: string): Promise<void> {
     window.location.hash = hash;
   }, `#/files/${path}`);
   await page.locator(".files-file-bar").waitFor();
+}
+
+/** Opens the menu of a folder of the demo vault, from the header of the Files page. */
+async function openFolderMenu(page: Page): Promise<void> {
+  await page.evaluate(() => (window.location.hash = "#/files/Private"));
+  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menu", { name: "Folder actions" }).waitFor();
 }
 
 const [outDir, prefix, ...given] = process.argv.slice(2);

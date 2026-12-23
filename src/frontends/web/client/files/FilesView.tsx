@@ -21,7 +21,13 @@ import { MoreMenu } from "../ui/Menu.tsx";
 import { openInBrowserTab } from "../ui/new-tab.ts";
 import { Toast } from "../ui/Toast.tsx";
 import { draftOf, dropDrafts, hasDraftUnder, keepDraft, moveDrafts } from "./file-drafts.ts";
-import { entryMenuItems, folderBackgroundItems, type EntryActions, type EntryFacts } from "./file-actions.ts";
+import {
+  entryMenuItems,
+  folderBackgroundItems,
+  type EntryActions,
+  type EntryFacts,
+  type NewEntryKind,
+} from "./file-actions.ts";
 import { RenameDialog } from "../sessions/ChatHeader.tsx";
 import { smartName } from "./smart-names.ts";
 import { type Answer, type MenuOf, Column } from "./FolderColumn.tsx";
@@ -30,8 +36,14 @@ import { StarButton, FavoriteBar } from "./FavoriteBar.tsx";
 
 /** The dialog that asks for a name: a new file or folder in a folder, or a new name for an entry. */
 type Asking =
-  | { readonly kind: "new"; readonly folder: string; readonly entry: "file" | "folder" }
+  | { readonly kind: "new"; readonly folder: string; readonly entry: NewEntryKind }
   | { readonly kind: "rename"; readonly path: string; readonly name: string };
+
+const newHeadings: Readonly<Record<NewEntryKind, string>> = {
+  file: "New file",
+  secret: "New secret file",
+  folder: "New folder",
+};
 
 export function FilesView(): ReactElement {
   const [path, setPath] = useState(() => filePathOf(window.location.hash) ?? "");
@@ -290,10 +302,20 @@ export function FilesView(): ReactElement {
 
   const menuOf: MenuOf = (entryPath, name, kind, open) => entryMenuItems(factsOf(entryPath, name, kind), actions, open);
 
-  const create = async (folder: string, name: string, kind: "file" | "folder"): Promise<void> => {
-    const made = (await api.createFile(folder, name, kind)).path;
+  const createSecret = async (folder: string, name: string): Promise<{ path: string }> => {
+    // Eva also saves the vault, which can take a while.
+    setWorking("Encrypting and saving the file…");
+    try {
+      return await api.createSecretFile(folder, name);
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const create = async (folder: string, name: string, kind: NewEntryKind): Promise<void> => {
+    const made = (await (kind === "secret" ? createSecret(folder, name) : api.createFile(folder, name, kind))).path;
     read(folder);
-    if (kind === "file") setEditOnOpen(made);
+    if (kind !== "folder") setEditOnOpen(made);
     goTo(fileAddressOf(made));
   };
 
@@ -363,10 +385,13 @@ export function FilesView(): ReactElement {
         {asking !== null && (
           <RenameDialog
             key={asking.kind === "new" ? `new:${asking.folder}:${asking.entry}` : `rename:${asking.path}`}
-            heading={
-              asking.kind === "new" ? (asking.entry === "file" ? "New file" : "New folder") : `Rename ${asking.name}`
-            }
+            heading={asking.kind === "new" ? newHeadings[asking.entry] : `Rename ${asking.name}`}
             label={asking.kind === "new" ? "Name" : "New name"}
+            hint={
+              asking.kind === "new" && asking.entry === "secret"
+                ? "Eva encrypts the file and adds .eva-secret to its name. Only the vault password opens it."
+                : undefined
+            }
             original={asking.kind === "new" ? "" : asking.name}
             onSave={(name) =>
               asking.kind === "new" ? create(asking.folder, name, asking.entry) : rename(asking.path, name)

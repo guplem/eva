@@ -180,6 +180,52 @@ test("Files: Encrypt gives a plain file the .eva-secret end, and it opens with t
   await expect(page.getByRole("menuitem", { name: "Encrypt" })).toHaveCount(0);
 });
 
+test("Files: New secret file makes an encrypted file, and takes a private key after the unlock (#1481)", async ({
+  page,
+}, testInfo) => {
+  const name = `${testInfo.project.name}-licence.txt`;
+  const path = `Private/${name}.eva-secret`;
+  await logInAsDevice(page);
+  await page.goto("/#/files/Private");
+  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menu", { name: "Folder actions" }).getByRole("menuitem", { name: "New secret file" }).click();
+  const dialog = page.getByRole("dialog", { name: "New secret file" });
+  await expect(dialog).toContainText("adds .eva-secret to its name");
+  await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(new RegExp(`${name.replace(".", "\\.")}\\.eva-secret$`));
+  await page.getByLabel("Vault password").fill(vaultPassword);
+  await page.getByRole("button", { name: "Unlock" }).click();
+
+  // The editor is open already, and it takes a text that the save of a plain file refuses.
+  const file = page.getByRole("region", { name: "File text" });
+  const key = ["-----BEGIN", "PRIVATE KEY-----\nZGVtbw==\n-----END", "PRIVATE KEY-----\n"].join(" ");
+  await file.getByLabel(`Text of ${path}`).fill(key);
+  await file.getByRole("button", { name: "Save" }).click();
+  await expect(file.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(file).toContainText("ZGVtbw==");
+  expect(await (await page.request.get(`/api/files?path=${path}`)).json()).toMatchObject({ kind: "encrypted" });
+
+  // The file has text now, so the next unlock shows it, not the editor.
+  await chooseFileAction(page, "Lock encrypted files");
+  await page.getByLabel("Vault password").fill(vaultPassword);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await expect(file).toContainText("ZGVtbw==");
+  await expect(file.getByLabel(`Text of ${path}`)).toHaveCount(0);
+});
+
+test("Files: New secret file says why it is refused, and the dialog stays open (#1481)", async ({ page }, testInfo) => {
+  await logIn(page);
+  await page.goto("/#/files/Private");
+  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "New secret file" }).click();
+  const dialog = page.getByRole("dialog", { name: "New secret file" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill(`${testInfo.project.name}-photo.png`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("is in this folder already. Pick another name.")).toBeVisible();
+  await expect(dialog).toBeVisible();
+});
+
 test("Files: Encrypt works on an image too, and warns about an unsaved edit of a text file (#1108)", async ({
   page,
 }, testInfo) => {

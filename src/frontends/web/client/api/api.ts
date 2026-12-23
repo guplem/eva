@@ -421,6 +421,9 @@ export const api = {
   /** Gives a file its `.eva-secret` name and encrypts it (#1108). Answers the new path. */
   encryptFile: (path: string): Promise<{ path: string }> =>
     request("POST", "/api/vault/secrets/encrypt-file", { path }),
+  /** Makes an empty encrypted file in a vault folder (#1481). Answers its path, with the `.eva-secret` end. */
+  createSecretFile: (folder: string, name: string): Promise<{ path: string }> =>
+    request("POST", "/api/vault/secrets/new-file", { folder, name }),
   /** Decrypts a `.eva-secret` file for this unlocked tab (#1109). Answers the new path. */
   decryptFile: (path: string): Promise<{ path: string }> =>
     request("POST", "/api/vault/secrets/decrypt-file", { path }, { headers: unlockHeaders() }),

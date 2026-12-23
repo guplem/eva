@@ -135,6 +135,7 @@ export function Column({
         smart={smart}
         onDecrypt={onDecrypt}
         menu={(open) => menuOf(path, name, "encrypted", open)}
+        startEditing={startEditing}
       />
     );
   if (shown.kind === "unreadable")

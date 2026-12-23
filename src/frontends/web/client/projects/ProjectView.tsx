@@ -539,7 +539,7 @@ export function ProjectView({
                   aria-pressed={tag === candidate}
                   onClick={() => setTag(tag === candidate ? "" : candidate)}
                 >
-                  #{candidate}
+                  {tag === candidate && <Icon name="check" className="choice-tick" />}#{candidate}
                 </button>
               ))}
               {(tagsOpen || tagChips.hidden > 0) && (

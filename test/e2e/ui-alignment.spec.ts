@@ -56,3 +56,17 @@ test("the switch slides to its new state", async ({ page }) => {
   await inside.click();
   await expect.poll(knob).toBe("transform matrix(1, 0, 0, 1, 16, 0)");
 });
+
+test("a chosen project filter has a tick, and every status fits on one row", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/projects");
+  const status = page.getByRole("group", { name: "Status", exact: true });
+  await expect(status.getByRole("button", { name: "Active" }).locator(".choice-tick")).toBeVisible();
+  await expect(status.getByRole("button", { name: "Paused" }).locator(".choice-tick")).toHaveCount(0);
+  for (const name of ["Paused", "Closed"]) await status.getByRole("button", { name }).click();
+  await expect(status.locator(".choice-tick")).toHaveCount(3);
+  const tops = await status
+    .getByRole("button")
+    .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});

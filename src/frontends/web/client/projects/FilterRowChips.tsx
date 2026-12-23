@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Icon } from "../ui/icons.tsx";
 import type { FilterRow } from "./project-format.ts";
 
 /**
@@ -26,6 +27,7 @@ export function FilterRowChips<V extends string>({
           aria-pressed={picked.includes(chip.value)}
           onClick={() => onTap(chip.value)}
         >
+          {picked.includes(chip.value) && <Icon name="check" className="choice-tick" />}
           {chip.text}
         </button>
       ))}

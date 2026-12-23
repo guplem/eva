@@ -165,8 +165,8 @@ async function addToBranch(
   caption: string,
   files: { readonly now: Uint8Array; readonly before?: Uint8Array },
 ): Promise<Tip> {
-  const words = caption.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const name = `${words.slice(0, 60)}-${crypto.randomUUID().slice(0, 8)}`;
+  // A short name, without the caption: the GitHub proxy of a cloud session breaks an image link with a long one.
+  const name = crypto.randomUUID().slice(0, 8);
   const added: Picture = {
     caption,
     now: `${name}.webp`,

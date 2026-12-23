@@ -153,6 +153,8 @@ describe("showPicture", () => {
   test("adds a before and an after picture, and keeps the rest of the description", async () => {
     const files = { now: Buffer.from("new"), before: Buffer.from("old") };
     await showPicture(repository.machine, 7, "The door", files);
+    // A long file name breaks the link in a cloud session.
+    for (const file of repository.pictures()) expect(file).toMatch(/^pr-7\/[0-9a-f]{8}(-before)?\.webp$/);
     expect(repository.bodies.get(7)).toStartWith("Closes #7\n\n");
     expect(repository.shown(7)).toEqual([
       ["The door, before", "old"],

@@ -98,7 +98,7 @@ A commit that changes `src/` with no test change says why in its message.
 - Branch with `git checkout -b <branch> origin/main && git push -u origin <branch>`.
 - Merge with `gh pr merge --auto --merge`. The ruleset waits for every check. Run `gh pr update-branch` once, before you turn on auto-merge. Do not update the branch again when other PRs merge.
 - Never push to a person's vault.
-- Let one agent or person own each branch. Nobody else pushes to it. Agent worktrees live in `.claude/worktrees/`.
+- Let one agent or person own each branch. Nobody else pushes to it. The exception is `captures`: `bun run pr-picture` adds to it for every PR. Agent worktrees live in `.claude/worktrees/`.
 - For each PR: assign yourself, write `Closes #N`, and add the `waiting-for-human-check` label. The label does not stop the merge.
 - Before each commit, follow `.agents/skills/write-commit/SKILL.md`. Before each rename, follow `.agents/skills/rename-symbol/SKILL.md`. To create an issue, follow `.agents/skills/create-issue/SKILL.md`. To make any change, follow `.agents/skills/make-change/SKILL.md`. Its small-change path keeps a one-line fix fast. Skip it only when the person tells you to.
 

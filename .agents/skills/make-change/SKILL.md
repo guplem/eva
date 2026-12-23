@@ -51,7 +51,7 @@ Add the `auto-developing` label to the issue, and assign yourself. Do the same f
 - Capture each changed screen on `origin/main` and on the PR branch. If the repository has a way to take captures, use it. Capture only example data, never a person's real data.
 - Take both captures with the capture script of the PR branch, so that both show the same screen. When the steps need the new screen, they fail on `origin/main`. Then capture the nearest screen that exists, and say so in the PR.
 - In Eva, "Captures" in `src/frontends/web/AGENTS.md` gives the steps: a scene for a screen behind a tap, and a demo of `origin/main` for the "before" capture.
-- GitHub cannot attach a file to a PR description through its API. So push the images to a new branch, `<issue-branch>-captures`, such as `42-fix-login-captures`. Open a PR from it, and close that PR at once. Never merge it.
-- Link each image by its commit: `https://github.com/<owner>/<repo>/blob/<sha>/<path>?raw=true`. A closed PR keeps its commits, so the links keep working.
-- Show the images in a "Before and after" table in the PR description.
+- Put the pictures in the PR description, with the captures before and after side by side. If the repository has a command for this, use it.
+- In Eva, run `bun run pr-picture <pull request> "<caption>" <new picture> --before=<old picture>` once for each screen. Leave out `--before` for a new screen. The same caption replaces its picture. The caption says what to look at.
+- Without such a command, commit the pictures to one lasting branch, `captures`, in the folder `pr-<number>/`. Never merge or delete that branch, never force a push to it, and open no PR from it. Link each picture by its commit, so that the link keeps working: `https://github.com/<owner>/<repo>/blob/<sha>/<path>?raw=true`.
 - When a capture fails, find the cause and fix it. Never skip a capture silently. When you cannot fix it, write the cause in the PR description and tell the person. Then turn on auto-merge.

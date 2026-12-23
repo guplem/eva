@@ -81,5 +81,6 @@
   5. In the PR checkout, run `capture-ui.ts` with the same `EVA_E2E_PORT`.
   6. Stop the demo, and remove the worktree.
 - A scene that fails on `origin/main` stops the whole run. Capture the nearest screen in a second run, with an address such as `#/chats`.
+- To show the captures in the PR, run `bun run pr-picture`: the header of `scripts/pr-picture.ts` gives the arguments. The files live in the branch `captures`. Never merge or delete it.
 - When a change alters how a page of the EVE guide looks, update its captures in the same PR. `docs/design/eve/README.md` says when and how.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` for the capture command. Otherwise Git Bash turns `#/files` into a Windows path, and the captures show the wrong page.

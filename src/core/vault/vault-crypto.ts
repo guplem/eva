@@ -253,7 +253,6 @@ export function hasEncryptedShape(bytes: Uint8Array): boolean {
   );
 }
 
-/** The encrypted file: Eva's two lines, then the base64 of the file key, nonce, cipher text and tag. */
 /** What an encrypted file holds: its text, and the path that it had when Eva encrypted it. */
 export interface DecryptedFile {
   /** A forward-slash path from the vault root. A copy under another name still names its first place. */
@@ -264,6 +263,7 @@ export interface DecryptedFile {
 /**
  * Encrypts a file to the vault's public key, with no password. The path goes inside the encrypted
  * text, so a copy under another name, such as one that a removal would free, shows where it came from.
+ * The result is Eva's two lines, then the base64 of the file key, nonce, cipher text and tag.
  */
 export function encryptFile(
   plain: Uint8Array,

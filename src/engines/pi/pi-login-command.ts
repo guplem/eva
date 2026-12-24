@@ -169,13 +169,13 @@ async function ask(context: LoginContext, prompt: AuthPrompt): Promise<string> {
   return value;
 }
 
+/** pi maps this name to its own copy for each extension. A variable keeps Eva's type check off it. */
+const sdkModule = "@earendil-works/pi-coding-agent";
+
 /**
  * The running pi's own runtime, whose login also updates its state. pi's public SDK gives the
  * same class when the registry does not show it.
  */
-/** pi maps this name to its own copy for each extension. A variable keeps Eva's type check off it. */
-const sdkModule = "@earendil-works/pi-coding-agent";
-
 async function defaultRuntime(context: LoginContext): Promise<LoginRuntime> {
   const own = context.modelRegistry?.runtime;
   if (isRuntime(own)) return own;

@@ -206,7 +206,7 @@ function startNewCopy(paths: HomePaths): void {
   spawn(program, arguments_, { detached: true, stdio: "ignore", windowsHide: true, env: launch.environment }).unref();
 }
 
-/** `eva` and `eva run`: the whole Eva, until a signal, an update or a restart stops her. */
+/** `eva`: the whole Eva, until a signal, an update or a restart stops her. */
 async function serve(paths: HomePaths): Promise<number> {
   createHomeFolders(paths);
   await waitForOldCopy({

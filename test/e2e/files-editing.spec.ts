@@ -82,6 +82,14 @@ test("Files: a save of a file that changed meanwhile asks to load it again (issu
   await expect(file.getByRole("alert")).toContainText("The file changed since you opened it.");
   await file.getByRole("button", { name: "Load again" }).click();
   await expect(file.getByRole("textbox")).toHaveValue('{"theme":"dark","size":2}');
+
+  // Cancel drops the draft, so the error about its save goes too.
+  await file.getByRole("textbox").fill("{}");
+  await file.getByRole("button", { name: "Save" }).click();
+  await expect(file.getByRole("alert")).toBeVisible();
+  await file.getByRole("button", { name: "Cancel" }).click();
+  await expect(file.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(file.getByRole("alert")).toHaveCount(0);
 });
 
 test("Files: an edit stays while the person goes to another folder or page, and a save says so (issue 308)", async ({

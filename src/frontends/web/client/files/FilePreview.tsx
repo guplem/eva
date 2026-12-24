@@ -218,7 +218,14 @@ export function FilePreview({
           </>
         ) : (
           <>
-            <button className="ghost" onClick={() => setDraft(null)}>
+            <button
+              className="ghost"
+              onClick={() => {
+                // The error is about the save of this draft.
+                setProblem(null);
+                setDraft(null);
+              }}
+            >
               Cancel
             </button>
             <SaveButton className="primary" onSave={save} disabled={!unsaved || busy}>

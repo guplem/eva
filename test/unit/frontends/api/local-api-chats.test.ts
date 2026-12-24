@@ -507,6 +507,20 @@ describe("routes", () => {
     expect(missing.status).toBe(404);
   });
 
+  test("archives a chat until a time, and refuses a time that passed (#1521)", async () => {
+    const session = await json<{ id: string }>(
+      await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
+    );
+    const path = `/api/sessions/${session.id}/archive`;
+    const late = await call(path, { method: "POST", body: { archived: true, remindAt: "2020-01-01T09:00:00.000Z" } });
+    expect(late.status).toBe(400);
+    expect((await json<{ error: string }>(late)).error).toBe("Pick a time in the future.");
+    const remindAt = "2999-01-01T09:00:00.000Z";
+    const waits = await call(path, { method: "POST", body: { archived: true, remindAt } });
+    expect(await json<object>(waits)).toMatchObject({ archived: true, remindAt });
+    expect(await json<object[]>(await call("/api/sessions"))).toMatchObject([{ remindAt }]);
+  });
+
   test("the composer's chips set the engine before the first message, and the model at any time (#545)", async () => {
     const session = await json<{ id: string }>(
       await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),

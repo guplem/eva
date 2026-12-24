@@ -1,6 +1,6 @@
 /**
  * Turns the events of the chats into notifications for the person's devices (#360): Eva is done,
- * a schedule's work is done, or an approval waits. A person who left the page learns that Eva
+ * a schedule's work is done, an approval waits, or a chat came back with a reminder. A person who left the page learns that Eva
  * needs them.
  */
 import type { MessageOrigin, SessionEvent } from "../../shared/events.ts";
@@ -39,6 +39,9 @@ export interface ChatNotificationsOptions {
 export function holdingChat(notification: ChatNotification): string | null {
   return notification.kind === "approvals" ? null : notification.sessionId;
 }
+
+/** The words of a reminder (#1521). The title of the notification names the chat. */
+const chatIsBack = "You asked for a reminder. This chat is back in your list.";
 
 /** A lock screen shows about two lines. */
 const maxBodyLength = 160;
@@ -107,6 +110,10 @@ export class ChatNotifications {
       case "project_work_started":
         this.reportingChats.add(event.projectSessionId);
         return;
+      case "session_archived":
+        // The person asked for it, so it comes for a chat of Telegram too (#1521).
+        if (event.reminder === true) this.notify(sessionId, "schedules", chatIsBack);
+        return;
       case "session_deleted":
         this.forget(sessionId);
         this.origins.delete(sessionId);
@@ -158,6 +165,10 @@ export class ChatNotifications {
   private send(sessionId: string, kind: ChatNotification["kind"], body: string): void {
     // Telegram shows the answer and the approval of a turn that it started, so a push would ring twice.
     if (this.origins.get(sessionId) === "telegram") return;
+    this.notify(sessionId, kind, body);
+  }
+
+  private notify(sessionId: string, kind: ChatNotification["kind"], body: string): void {
     const chat = this.options.chatOf(sessionId);
     if (chat === null) return;
     this.options.onNotification({

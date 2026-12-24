@@ -379,6 +379,18 @@ describe("Eva alerts", () => {
     expect(alerts.map((alert) => alert.key)).toEqual(["telegram_poll", "telegram_poll"]);
   });
 
+  test("a chat with a reminder comes back at its time, also after a restart (#1521)", async () => {
+    const chat = start(new FakeEngine()).chats.createAssistant({ source: "web" });
+    const first = start(new FakeEngine());
+    first.sessions.setArchived(chat.id, true, new Date(clock.getTime() + 60 * 60_000).toISOString());
+    const second = start(new FakeEngine());
+    await second.backgroundTick();
+    expect(second.sessions.get(chat.id).archived).toBe(true);
+    setClock(new Date(clock.getTime() + 2 * 60 * 60_000));
+    await second.backgroundTick();
+    expect(second.sessions.get(chat.id)).toMatchObject({ archived: false, remindAt: null });
+  });
+
   test("a problem that the person dismissed comes back with Bring back (#1315)", () => {
     const problem = { level: "warn", message: "The bot is slow.", resolvedMessage: "Telegram works again." } as const;
     const instance = start(new FakeEngine());

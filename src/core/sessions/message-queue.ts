@@ -188,8 +188,9 @@ export class MessageQueue {
 
   private enqueue(sessionId: string, text: string, origin: MessageOrigin, options: MessageOptions = {}): PendingBatch {
     assertOpen(this.tree.get(sessionId));
-    // A new answer must not hide in the archive.
-    this.changes.setArchived(this.tree.chatOf(sessionId).id, false);
+    // A new answer must not hide in the archive. A retry has the origin of Eva, but the person asked for it.
+    const fromPerson = origin === "api" || origin === "telegram" || options.fromPerson === true;
+    this.changes.showForMessage(this.tree.chatOf(sessionId).id, fromPerson);
     this.names.nameByFirstLine(sessionId, text);
     const runtime = this.runtimes.of(sessionId);
     const batch = runtime.pending ?? createBatch();

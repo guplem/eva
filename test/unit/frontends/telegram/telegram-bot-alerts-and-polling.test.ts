@@ -61,6 +61,20 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
+  test("a chat that comes back at its time tells the main chat (#1521)", async () => {
+    const bot = createBot();
+    const chat = eva.chats.createAssistant({ source: "web" });
+    eva.sessions.rename(chat.id, "Plan the garden");
+    eva.sessions.setArchived(chat.id, true, new Date(clock.getTime() + 60_000).toISOString());
+    clock = new Date(clock.getTime() + 60_000);
+    eva.sessions.wakeReminders();
+    await settle(bot, () => telegram.sentTexts().length > 0);
+    expect(telegram.sentTexts()).toEqual([
+      'Reminder: the chat "Plan the garden" is back in your list. Send /chats to open it here.',
+    ]);
+    await bot.stop();
+  });
+
   test("the vault structure news has a button, and the button starts the upgrade in a new chat (#773)", async () => {
     const bot = createBot();
     eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });

@@ -185,9 +185,14 @@ export class SessionManager {
     return this.changes.markUnread(sessionId);
   }
 
-  /** Moves a chat to the archive, or brings it back. */
-  setArchived(sessionId: string, archived: boolean): SessionRecord {
-    return this.changes.setArchived(sessionId, archived);
+  /** Moves a chat to the archive, or brings it back. With `remindAt`, it comes back by itself at that time (#1521). */
+  setArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
+    return this.changes.setArchived(sessionId, archived, remindAt);
+  }
+
+  /** Brings back each chat whose reminder is due. Eva calls it once a minute. */
+  wakeReminders(): void {
+    this.changes.wakeReminders();
   }
 
   /** Makes a new, empty chat go on from an old one (issue 522). The summary is the draft of its first message. */

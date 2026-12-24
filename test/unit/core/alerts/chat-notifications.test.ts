@@ -65,6 +65,25 @@ function text(value: string): Payload {
 
 const approval: Payload = { kind: "approval_needed", requestId: "r1", toolName: "Bash", summary: "rm -r old" };
 
+describe("a chat that comes back with a reminder (#1521)", () => {
+  test("sends a notice, also for a chat of Telegram, and none for a plain archive", () => {
+    const { sent, feed } = notifications();
+    feed("web", received("telegram"), { kind: "session_archived", archived: true });
+    feed("web", { kind: "session_archived", archived: false });
+    expect(sent).toEqual([]);
+    feed("web", { kind: "session_archived", archived: false, reminder: true });
+    expect(sent).toEqual([
+      {
+        kind: "schedules",
+        sessionId: "web",
+        key: "chat:web",
+        title: "Plan the trip",
+        body: "You asked for a reminder. This chat is back in your list.",
+      },
+    ]);
+  });
+});
+
 describe("a chat that is free again", () => {
   test("sends a reply with the chat title and the start of the last text", () => {
     const { sent, feed, idle } = notifications();

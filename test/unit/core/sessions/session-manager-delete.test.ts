@@ -135,12 +135,15 @@ describe("delete one branch (issue 647)", () => {
     const manager = createManager(new FakeEngine());
     const { root, first, second } = await chatWithForks(manager);
     manager.rename(root.id, "Trip plans");
-    manager.setArchived(root.id, true);
+    const remindAt = "2999-01-01T09:00:00.000Z";
+    manager.setArchived(root.id, true, remindAt);
     events = [];
 
     expect(manager.deleteBranch(root.id)).toEqual({ deleted: [root.id], heirId: first.id });
     const heir = manager.get(first.id);
     expect(heir).toMatchObject({ parentId: null, forkAtMessageId: null, title: "Trip plans", archived: true });
+    // Without the time, the chat would stay in the archive for good (#1521).
+    expect(heir.remindAt).toBe(remindAt);
     // The heir takes the chat's name, with its lock, and not the name of the old fork.
     expect(heir).toMatchObject({ titleByHand: true, autoNames: [], forkName: null });
     expect(heir.turns.map((turn) => turn.userText)).toEqual(["one", "two", "first fork"]);

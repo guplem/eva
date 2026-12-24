@@ -1,6 +1,7 @@
 import { cutTitle } from "../../shared/chat-names.ts";
 import type { EffortLevel, EngineName, EnginePort, ModelAlias } from "../../shared/engine-port.ts";
 import { EvaError } from "../../shared/errors.ts";
+import type { Logger } from "../../shared/logger.ts";
 import type { Redactor } from "../../shared/redaction.ts";
 import type { SessionEvents } from "./session-events.ts";
 import type { SessionRuntimes } from "./session-runtimes.ts";
@@ -11,6 +12,8 @@ export interface SessionChangesOptions {
   readonly store: SessionStore;
   readonly redactor: Redactor;
   readonly engines: readonly EnginePort[];
+  readonly now: () => Date;
+  readonly logger?: Logger;
 }
 
 /**
@@ -134,14 +137,70 @@ export class SessionChanges {
     return updated;
   }
 
-  /** Moves a chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it. */
-  setArchived(sessionId: string, archived: boolean): SessionRecord {
+  /**
+   * Moves a chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it.
+   * With `remindAt`, the archived chat comes back by itself at that time (#1521). Without it, no reminder stays.
+   */
+  setArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
     const session = this.tree.get(sessionId);
-    if (session.archived === archived) return session;
-    const updated = { ...session, archived };
+    const due = archived && remindAt !== null ? this.futureTime(remindAt) : null;
+    if (session.archived === archived && session.remindAt === due) return session;
+    const updated = { ...session, archived, remindAt: due };
     this.options.store.save(updated);
     this.events.emit(sessionId, { kind: "session_archived", archived });
     return updated;
+  }
+
+  /**
+   * Brings an archived chat back for a new message. Only a message from the person ends its reminder: a result
+   * that Eva sends must not lose the time that the person chose.
+   */
+  showForMessage(sessionId: string, fromPerson: boolean): void {
+    const session = this.tree.get(sessionId);
+    if (fromPerson) {
+      this.setArchived(sessionId, false);
+      return;
+    }
+    if (!session.archived) return;
+    this.options.store.save({ ...session, archived: false });
+    this.events.emit(sessionId, { kind: "session_archived", archived: false });
+  }
+
+  /**
+   * Brings back each chat whose reminder is due, with its last turn unseen, so the list and the notification
+   * show it until the person opens it. A time that passed while Eva was off counts too.
+   */
+  wakeReminders(): void {
+    const now = this.options.now();
+    for (const session of this.tree.list()) {
+      if (session.remindAt === null || Date.parse(session.remindAt) > now.getTime()) continue;
+      try {
+        this.options.store.save({
+          ...session,
+          archived: false,
+          remindAt: null,
+          remindedAt: now.toISOString(),
+          seenTurns: Math.min(session.seenTurns, Math.max(0, session.turns.length - 1)),
+        });
+      } catch (error) {
+        // Such as a full disk. The old record stays, so the next minute tries again.
+        this.options.store.keep(session);
+        this.options.logger?.log("warn", "Eva could not bring back a chat at its time.", {
+          sessionId: session.id,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
+      this.events.emit(session.id, { kind: "session_archived", archived: false, reminder: true });
+    }
+  }
+
+  /** The time in the stored form. */
+  private futureTime(time: string): string {
+    const at = Date.parse(time);
+    if (Number.isNaN(at) || at <= this.options.now().getTime())
+      throw new EvaError("reminder_invalid", "Pick a time in the future.");
+    return new Date(at).toISOString();
   }
 
   /**

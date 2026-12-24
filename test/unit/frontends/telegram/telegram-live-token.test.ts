@@ -113,3 +113,16 @@ test("another secret still asks for a restart", async () => {
     restartNeeded: true,
   });
 });
+
+test("a stopped bot that still sets itself up leaves the state file to the next bot", async () => {
+  startHub();
+  telegram.delaysMs.set("setMySettings", 300);
+  await eva.settings.saveSecret("telegramBotToken", telegram.token);
+  await waitFor(() => telegram.callsTo("setMySettings").length > 0);
+  await eva.settings.saveSecret("telegramBotToken", null);
+  const atStop = readFileSync(paths.telegramState, "utf-8");
+  // The menu is the last step of the setup, so every write of the setup comes before it.
+  await waitFor(() => telegram.callsTo("setMyCommands").length > 0);
+  expect(telegram.callsTo("setMyCommands")).not.toHaveLength(0);
+  expect(readFileSync(paths.telegramState, "utf-8")).toBe(atStop);
+});

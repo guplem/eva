@@ -5,6 +5,7 @@ import {
   pageFiles,
   reloadIfStale,
   reloadPauseMs,
+  setReloadAddress,
 } from "../../../../../../src/frontends/web/client/app/page-freshness.ts";
 
 const oldHead =
@@ -99,7 +100,10 @@ describe("browserPage", () => {
     reloads.length = 0;
     answer = new Response(newPage);
     define("document", { head: { outerHTML: oldHead } });
-    define("window", { location: { pathname: "/", reload: () => reloads.push("reload") } });
+    define("window", {
+      location: { pathname: "/", hash: "#/chats", reload: () => reloads.push("reload") },
+      history: { state: null, replaceState: (_state: unknown, _unused: string, url: string) => reloads.push(url) },
+    });
     define("sessionStorage", {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
@@ -119,6 +123,21 @@ describe("browserPage", () => {
   test("reloads the tab once when Eva serves new files", async () => {
     expect(await reloadIfStale(browserPage())).toBe(true);
     expect(await reloadIfStale(browserPage())).toBe(false);
+    expect(reloads).toEqual(["reload"]);
+  });
+
+  test("opens the chat that the page showed, when the address does not name it (#1536)", async () => {
+    setReloadAddress("#/chats/a");
+    expect(await reloadIfStale(browserPage())).toBe(true);
+    setReloadAddress(null);
+    expect(reloads).toEqual(["#/chats/a", "reload"]);
+  });
+
+  test("keeps a chat link that the person just opened (#1536)", async () => {
+    window.location.hash = "#/chat/b";
+    setReloadAddress("#/chats/a");
+    expect(await reloadIfStale(browserPage())).toBe(true);
+    setReloadAddress(null);
     expect(reloads).toEqual(["reload"]);
   });
 

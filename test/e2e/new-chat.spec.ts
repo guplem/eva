@@ -360,3 +360,29 @@ test("a fact that Eva still needs shows as one special suggestion, and the answe
   await dialog.getByRole("button", { name: "Tell Eva" }).click();
   await expect(page.locator(".message.answer").first()).toContainText("I was born on 1990-05-14");
 });
+
+test("a new chat does not take the person back when they opened another chat meanwhile (#1536)", async ({ page }) => {
+  await logIn(page);
+  const other = await newAnsweredChat(page, "A chat to read meanwhile");
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/sessions", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const text = `Slow to start (${test.info().project.name})`;
+  await sendFirstMessage(page, text);
+  await openList(page);
+  await page.locator(".sidebar .list-item", { hasText: other }).click();
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(other);
+  // A second New chat page is another page, so the chat of the first one does not replace it.
+  await clickNewChat(page);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("words of the second page");
+  release();
+  await waitUntilIdle(page, await chatIdNamed(page, text));
+  await expect(page.locator(".sidebar .list-item", { hasText: text })).toHaveCount(1);
+  await expect(page).toHaveURL(/#\/chats\/new$/);
+  await expect(composer).toHaveValue("words of the second page");
+});

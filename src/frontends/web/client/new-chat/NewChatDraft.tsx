@@ -84,8 +84,11 @@ interface NewChatDraftProps {
   readonly page: DraftPage;
   readonly blocker: ChatBlocker | null;
   readonly voiceNotes: boolean;
-  /** Opens the chat that the first message made. */
-  readonly onStarted: (chat: SessionRecord) => Promise<void>;
+  /**
+   * Opens the chat that the first message made. `isOpen` is false once the person left this page, also when they
+   * opened a new one: the chat must not take its place (#1536).
+   */
+  readonly onStarted: (chat: SessionRecord, isOpen: () => boolean) => Promise<void>;
 }
 
 export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDraftProps): ReactElement {
@@ -192,6 +195,14 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
       ? null
       : { engine: engine ?? defaults.engine, model: model ?? defaults.model, effort: effort ?? defaults.effort };
 
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
   const send = async (message: string): Promise<boolean> => {
     if (busy.current) return false;
     busy.current = true;
@@ -211,7 +222,7 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
       // The outbox sends the message, and tries again on a bad connection (#945).
       outbox.add({ sessionId: chat.id, text: message, id: newMessageId(), turnCount: 0 });
       try {
-        await onStarted(chat);
+        await onStarted(chat, () => open.current);
       } catch (caught) {
         // The message still goes. The chat shows in the list when the list reads again.
         showError(caught);

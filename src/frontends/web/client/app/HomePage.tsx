@@ -24,7 +24,7 @@ interface HomePageProps {
   readonly status: NavVisorState;
   readonly onOpen: (destination: Destination) => void;
   /** Opens the chat that the first message made. */
-  readonly onStarted: (chat: SessionRecord) => Promise<void>;
+  readonly onStarted: (chat: SessionRecord, isOpen: () => boolean) => Promise<void>;
 }
 
 export function HomePage({

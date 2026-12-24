@@ -4,11 +4,19 @@
  * hash of its content in its name, so a page whose files Eva no longer serves is old. Eva sends the
  * page itself with `no-cache`, so a plain reload gets the new files.
  */
+import { linkedChatIdOf } from "./navigation.ts";
 
 /** A second reload in this time means that something on the way keeps the old page. */
 export const reloadPauseMs = 60_000;
 
 const reloadKey = "eva-page-reloaded-at";
+
+let reloadAddress: string | null = null;
+
+/** The address that the next automatic reload opens, or null for the address of the page (#1536). */
+export function setReloadAddress(address: string | null): void {
+  reloadAddress = address;
+}
 
 export interface PagePlace {
   /** The head of the page as the browser loaded it. */
@@ -55,7 +63,12 @@ export function browserPage(): PagePlace {
       const response = await fetch(window.location.pathname, { cache: "no-store" });
       return response.ok ? await response.text() : null;
     },
-    reload: () => window.location.reload(),
+    reload: () => {
+      // A link that the person just opened wins: its chat can be newer than the list of the page.
+      if (reloadAddress !== null && linkedChatIdOf(window.location.hash) === null)
+        window.history.replaceState(window.history.state, "", reloadAddress);
+      window.location.reload();
+    },
     now: () => Date.now(),
     lastReloadAt: () => {
       try {

@@ -7,8 +7,8 @@
  * directly: these are live bindings, so each test sees the values of its own `beforeEach`. A test
  * changes `eva` and `clock` only through `setEva` and `setClock`.
  */
-import { afterEach, beforeAll, beforeEach } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, beforeEach } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Eva } from "../../src/core/eva.ts";
@@ -33,10 +33,13 @@ export let vault: string;
 export let home: string;
 export let eva: Eva | null;
 export let clock: Date;
+/** Every Eva of the test: a test of a restart starts more than one. */
+let started: Eva[] = [];
 
 /** Makes `instance` the Eva that the next `afterEach` stops, and returns it. */
 export function setEva<Instance extends Eva | null>(instance: Instance): Instance {
   eva = instance;
+  if (instance !== null) started.push(instance);
   return instance;
 }
 
@@ -62,7 +65,7 @@ export function config(overrides: Partial<EvaConfig> = {}): EvaConfig {
 }
 
 export function start(engine: FakeEngine, overrides: Partial<EvaConfig> = {}, options: Partial<EvaOptions> = {}): Eva {
-  eva = new Eva({
+  const instance = new Eva({
     ...options,
     paths: homePaths(home),
     config: config(overrides),
@@ -76,8 +79,8 @@ export function start(engine: FakeEngine, overrides: Partial<EvaConfig> = {}, op
     basePrompt: "Base.",
     gatherMs: 5,
   });
+  setEva(instance);
   // A clone of a local test remote is unknown to the trust store: answer its trust question with no.
-  const instance = eva;
   instance.sessions.subscribe((event) => {
     if (event.kind === "approval_needed") instance.sessions.answerApproval(event.requestId, "deny");
   });
@@ -108,6 +111,7 @@ export function useEvaTestbed(): void {
   // The seeded remote has a hook of its own. In one hook with the vault, the git processes of the first test took
   // more than the time limit on a slow Windows CI runner, and the test failed.
   beforeAll(prepareGitTemplate, gitHookTimeoutMs);
+  const homes: string[] = [];
   beforeEach(() => {
     sandbox = createGitSandbox();
     vault = sandbox.clone("vault");
@@ -120,13 +124,24 @@ export function useEvaTestbed(): void {
     sandbox.git(vault, "commit", "-q", "-m", "eva files");
     sandbox.git(vault, "push", "-q", "origin", "main");
     home = mkdtempSync(join(tmpdir(), "eva-home-"));
+    homes.push(home);
     eva = null;
+    started = [];
     clock = new Date("2026-10-14T10:30:00Z");
   }, gitHookTimeoutMs);
   afterEach(async () => {
     await eva?.idle();
     eva?.stop();
+    // The start encrypts the secret files in the background. The vault steps run one by one, so this one ends last.
+    for (const instance of started) await instance.vault.exclusive(() => undefined);
     sandbox.dispose();
     rmSync(home, { recursive: true, force: true });
   }, gitHookTimeoutMs);
+  afterAll(() => {
+    // Work that Eva started and no teardown waited for writes its state later, and so makes the folder again.
+    const left = homes.filter((folder) => existsSync(folder));
+    const files = left.flatMap((folder) => readdirSync(folder, { recursive: true, encoding: "utf8" }));
+    for (const folder of left) rmSync(folder, { recursive: true, force: true });
+    if (left.length > 0) throw new Error(`Eva wrote to a home after the end of its test: ${files.join(", ")}`);
+  });
 }

@@ -39,7 +39,7 @@ function make(vaultPath: string | null = vault): { work: EvaWork; alerts: AlertC
         duringRun.push(work.isRunningThing());
         return Promise.resolve(failure);
       },
-      answerOf: () => ({ text: "Two new mails.", personWrote: false }),
+      answerOf: () => ({ text: "Two new mails.", personWrote: false, worked: true }),
       endRun: () => undefined,
     },
     now,

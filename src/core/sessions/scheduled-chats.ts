@@ -3,7 +3,7 @@ import type { ModelAlias, SessionMode } from "../../shared/engine-port.ts";
 import type { Logger } from "../../shared/logger.ts";
 import type { ChatNotifications } from "../alerts/chat-notifications.ts";
 import type { NewChatInput } from "../projects/project-work.ts";
-import type { ScheduledChatStarter } from "../things/eva-work-runner.ts";
+import type { RunAnswer, ScheduledChatStarter } from "../things/eva-work-runner.ts";
 import type { ChatDefaults } from "./session-creation.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { SessionRecord } from "./session-store.ts";
@@ -44,19 +44,18 @@ export class ScheduledChats implements ScheduledChatStarter {
     return this.options.sessions.sendWithResult(sessionId, prompt, "schedule");
   }
 
-  /** The whole answer of the run, and whether the person wrote in its chat meanwhile. */
-  answerOf(sessionId: string): { readonly text: string; readonly personWrote: boolean } {
+  /** The whole answer of the run, whether it did anything, and whether the person wrote in its chat meanwhile. */
+  answerOf(sessionId: string): RunAnswer {
+    // A scheduled run has a fresh chat, so each of its turns belongs to the run.
+    const { turns } = this.options.sessions.get(sessionId);
     return {
-      // A scheduled run has a fresh chat, so each of its turns belongs to the run.
-      text: this.options.sessions
-        .get(sessionId)
-        .turns.map((turn) => turn.answerText)
-        .join("\n\n"),
+      text: turns.map((turn) => turn.answerText).join("\n\n"),
       personWrote: this.scheduledRuns.get(sessionId) === true,
+      worked: turns.some((turn) => turn.answerText.trim() !== "" || turn.toolCount > 0 || turn.taskCount > 0),
     };
   }
 
-  /** Ends the run. `deliver` false: a quiet run, so its push goes nowhere and its chat goes. */
+  /** Ends the run. `deliver` false: a run that reaches nobody, so its push goes nowhere and its chat goes. */
   endRun(sessionId: string, deliver: boolean): void {
     this.scheduledRuns.delete(sessionId);
     this.options.notifications.endRun(sessionId, deliver);
@@ -64,7 +63,7 @@ export class ScheduledChats implements ScheduledChatStarter {
       this.useChatDefaults(sessionId);
       return;
     }
-    // A quiet run leaves nothing behind. A chat that cannot go stays, and still sends nothing.
+    // A run that reaches nobody leaves nothing behind. A chat that cannot go stays, and still sends nothing.
     try {
       this.options.sessions.delete(sessionId);
     } catch (error) {

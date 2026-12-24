@@ -78,6 +78,21 @@ describe("Eva", () => {
     expect(kinds).toEqual(["eva_work_fired"]);
   });
 
+  test("a run that an expired login fails leaves its alert and no chat (#1551)", async () => {
+    const engine = new FakeEngine(() => [{ kind: "turn_failed", reason: "The login expired.", loginExpired: true }]);
+    sandbox.write(vault, ".eva/Things/Reply.thing.md", "---\nid: reply\n---\n\nAny reply?\n");
+    const instance = start(engine);
+    const kinds: string[] = [];
+    instance.evaWork.onRun((event) => {
+      kinds.push(event.kind);
+    });
+    instance.startBackgroundWork();
+    await waitFor(() => instance.problems.history().entries.some(({ key }) => key === "eva_work:reply"));
+    await instance.idle();
+    expect(instance.sessions.list()).toEqual([]);
+    expect(kinds).toEqual(["eva_work_fired"]);
+  });
+
   test("with no vault, Eva's work hears nothing", () => {
     const instance = start(new FakeEngine(), { vaultPath: null });
     const stop = instance.evaWork.onRun(() => undefined);

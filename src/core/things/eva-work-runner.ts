@@ -114,6 +114,8 @@ export interface EvaWorkRunnerOptions {
    * throws when Eva cannot write now: the Thing then waits for the next round.
    */
   readonly write: <Result>(work: () => Result) => Promise<Result>;
+  /** Closes the alert of each Thing that no later run can clear. Each round calls it before the runs. */
+  readonly closeOldAlerts: () => void;
   /** The failure of a run of the Thing, or null when it ran. */
   readonly report: (thingId: string, name: string, failure: string | null) => void;
   readonly logger?: Logger;
@@ -189,6 +191,13 @@ export class EvaWorkRunner {
     } catch (error) {
       // The pass reports its own problems. One that escapes must not stop Eva's work.
       this.options.logger?.log("warn", "The calendar pass of the Things failed.", { reason: errorText(error) });
+    }
+    if (this.options.enabled() && this.options.isHub()) {
+      try {
+        this.options.closeOldAlerts();
+      } catch (error) {
+        this.options.logger?.log("warn", "Eva could not check the alerts of her work.", { reason: errorText(error) });
+      }
     }
     // Each Thing runs at most once in a round: one that stays ready after its completion, such as one with no
     // wait, must not run without end. One that failed waits for the next round.

@@ -6,7 +6,9 @@ import { AlertCenter } from "../../../../src/core/alerts/alert-center.ts";
 import { EvaWork } from "../../../../src/core/things/eva-work.ts";
 import { ThingsService } from "../../../../src/core/things/things-service.ts";
 
-const now = (): Date => new Date("2026-10-17T10:00:00Z");
+/** The minutes since the first round. */
+let clock = 0;
+const now = (): Date => new Date(Date.parse("2026-10-17T10:00:00Z") + clock * 60_000);
 let vault: string;
 let passes: number;
 let duringRun: boolean[];
@@ -16,6 +18,7 @@ beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "eva-work-"));
   mkdirSync(join(vault, ".eva", "Things"), { recursive: true });
   writeFileSync(join(vault, ".eva", "Things", "Mail.thing.md"), "---\nid: mail\n---\n\nRead the mail.\n");
+  clock = 0;
   passes = 0;
   duringRun = [];
   failure = null;
@@ -71,6 +74,38 @@ describe("EvaWork", () => {
     const { work, alerts } = make();
     await work.tick();
     expect(alerts.openAlerts().map((alert) => alert.key)).toEqual(["eva_work:mail"]);
+  });
+
+  test("the alert of a failed Thing goes once the Thing is off, finished or deleted, and stays while it can run (#1512)", async () => {
+    const file = join(vault, ".eva", "Things", "Mail.thing.md");
+    const ends: (() => void)[] = [
+      () => writeFileSync(file, "---\nid: mail\nenabled: false\n---\n\nRead the mail.\n"),
+      () =>
+        new ThingsService({ vaultPath: vault, owner: "eva", clock: { now }, timeZone: () => "UTC" }).complete("mail"),
+      () => {
+        rmSync(file);
+      },
+    ];
+    for (const end of ends) {
+      writeFileSync(file, "---\nid: mail\n---\n\nRead the mail.\n");
+      const { work, alerts } = make();
+      const levels: string[] = [];
+      alerts.onAlert((alert) => {
+        levels.push(alert.level);
+      });
+      failure = "The engine stopped.";
+      clock = 0;
+      await work.tick();
+      clock = 10;
+      await work.tick();
+      expect(alerts.openAlerts().map((alert) => alert.key)).toEqual(["eva_work:mail"]);
+      end();
+      clock = 20;
+      await work.tick();
+      expect(alerts.openAlerts()).toEqual([]);
+      // Nothing got fixed, so Eva says no "resolved".
+      expect(levels).not.toContain("resolved");
+    }
   });
 
   test("a vault upgrade stops the runs, but not the calendar pass", async () => {

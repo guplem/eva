@@ -187,6 +187,11 @@
 .composer-box.folded {
   padding: var(--space-1);
   gap: var(--space-1);
+  /*
+   * The expand button sits above Send in one column, so the limit of the text is never lower than the two. A
+   * min-height that came with the button made a loop: the text fit, the button went, and the box jumped (#1538).
+   */
+  --composer-text-floor: calc(2 * var(--touch-target));
 }
 
 .composer-box.folded textarea {
@@ -264,11 +269,6 @@
 /* In a folded box the button sits above Send, beside the text, so only the full box makes room for it. */
 .composer-box:not(.folded):has(> .composer-expand) textarea {
   padding-inline-end: calc(var(--space-8) + var(--space-2));
-}
-
-/* In a folded box the expand button sits above Send in one column. The text stays tall enough to hold both. */
-.composer-box.folded:has(> .composer-expand) textarea {
-  min-height: calc(2 * var(--touch-target));
 }
 
 .composer-box.expanded textarea {

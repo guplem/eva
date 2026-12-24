@@ -28,6 +28,31 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".message.answer").first()).toContainText("second line");
   });
 
+  test("a box that the person made low keeps one height while the text passes its limit (#1538)", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("eva.composer-height", "0.12"));
+    await page.setViewportSize({ width: 375, height: 450 });
+    await logIn(page);
+    await newChat(page);
+    const box = page.getByRole("textbox", { name: "Message" });
+    for (const rows of [2, 3, 4]) {
+      await box.fill(Array.from({ length: rows }, (_, row) => `Row ${String(row + 1)}`).join("\n"));
+      const heights = await box.evaluate(async (element) => {
+        const seen: number[] = [];
+        for (let frame = 0; frame < 12; frame += 1) {
+          await new Promise((next) => requestAnimationFrame(next));
+          seen.push(element.getBoundingClientRect().height);
+        }
+        // The first frames can still show the box before the new text.
+        return seen.slice(4);
+      });
+      expect(new Set(heights).size, `${String(rows)} rows: ${heights.join(", ")}`).toBe(1);
+    }
+    // The text does not fit now, so the large editor's button shows above Send, and the two do not overlap.
+    const expand = await page.getByRole("button", { name: "Open the large editor" }).boundingBox();
+    const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
+    expect((expand?.y ?? 0) + (expand?.height ?? Infinity)).toBeLessThanOrEqual(send?.y ?? 0);
+  });
+
   test("a box hides the browser's scrollbar and shows the pearl pill only while it scrolls (#1307)", async ({
     page,
   }) => {

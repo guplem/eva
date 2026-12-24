@@ -1,6 +1,6 @@
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isEvaError } from "../../shared/errors.ts";
+import { EvaError, isEvaError } from "../../shared/errors.ts";
 import type { Logger } from "../../shared/logger.ts";
 import { failureReason, type ProcessRunner } from "../../shared/process-runner.ts";
 
@@ -114,12 +114,17 @@ export class VaultGit {
     return this.hasIdentity ? {} : evaIdentity;
   }
 
+  /**
+   * Every change of the vault. Throws `git_failed` when git cannot tell: an empty list would mean a vault with no
+   * change, so a save would say "ok" and an abort of a rebase would drop the edits (#1511).
+   */
   async statusEntries(): Promise<StatusEntry[]> {
     // No index refresh, so no index.lock: a timeout kill would leave the lock (lesson 81).
     const status = await this.run(
       ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
       localTimeoutMs,
     );
+    if (status.exitCode !== 0) throw new EvaError("git_failed", `git status failed: ${firstLine(status)}`);
     const fields = status.stdout.split("\0").filter((field) => field.length > 0);
     const entries: StatusEntry[] = [];
     for (let index = 0; index < fields.length; index += 1) {

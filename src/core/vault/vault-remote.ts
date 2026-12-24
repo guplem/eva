@@ -93,7 +93,8 @@ export class VaultRemote {
     const rebase = await this.git.run(["rebase", "-q", "--autostash", `origin/${branch}`], localTimeoutMs);
     if (rebase.exitCode !== 0) {
       // The conflicted files tell a real conflict from a timeout or a git failure.
-      const conflicted = unmergedPaths(await this.git.statusEntries());
+      // Eva started this rebase just now, so she aborts it also when git cannot tell the files: an open one stops each sync.
+      const conflicted = unmergedPaths(await this.git.statusEntries().catch(() => []));
       await this.git.run(["rebase", "--abort"], localTimeoutMs);
       if (conflicted.length === 0) {
         this.state.update({ status: "error", lastError: `The rebase on the remote failed: ${firstLine(rebase)}` });

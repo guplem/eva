@@ -6,7 +6,7 @@
  * version: the step keeps both, the other one in a copy beside the file, and names the copy.
  */
 import { aboutMeFileOf } from "./about-me.ts";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join, posix } from "node:path";
 import { EvaError } from "../../shared/errors.ts";
 import { readTextTolerant, writeFileAtomic } from "../../shared/files.ts";
@@ -24,7 +24,8 @@ import {
   writeVaultStructure,
 } from "./vault-structure.ts";
 import type { VaultSync } from "./vault-sync.ts";
-import type { GitResult } from "./vault-git.ts";
+import { maxCommittedFileBytes, maxScannedFileBytes } from "./vault-commit-rules.ts";
+import { firstLine, networkTimeoutMs, type GitResult } from "./vault-git.ts";
 import { ignoredMovesPath, upgradeFolder, VaultUpgradeFiles } from "./vault-upgrade-files.ts";
 
 export type UpgradeAction = "start" | "finish" | "drop" | "undo";
@@ -45,16 +46,18 @@ export const upgradeGitNames: readonly string[] = [
   `commit ${upgradeMessage("<N>")}`,
   `commit ${undoMessage("<N>")}`,
 ];
-const networkTimeoutMs = 60_000;
-/** The note whose `lastLocation` the phone keeps writing, so a conflict there keeps the newest point. */
-const aboutMePath = "Life/About me.md";
-/** The template files that the skill rewrites. An uncommitted change to one is half of the skill's work, never a note. */
-const replacedFiles: readonly string[] = ["AGENTS.md", "README.md", ".eva/assistant.md", aboutMePath];
+/**
+ * The template files that the skill rewrites, with About me at its place in this vault. An uncommitted change to one
+ * is half of the skill's work, never a note.
+ */
+const replacedFiles = (vaultPath: string): readonly string[] => [
+  "AGENTS.md",
+  "README.md",
+  ".eva/assistant.md",
+  aboutMeFileOf(vaultPath),
+];
 /** The line of the merge commit's body that names the backup tag, so undo finds Eva's copies. */
 const backupTagLine = "Backup tag: ";
-/** The same limits as the sync: GitHub refuses a file over 100 MB, and a bigger file is not scanned. */
-const maxCommittedBytes = 50 * 1024 * 1024;
-const maxScannedBytes = 1_000_000;
 
 export interface VaultUpgradeOptions {
   readonly vaultPath: string;
@@ -363,6 +366,7 @@ export class VaultUpgrade {
     const { sync } = this.options;
     const status = await this.must(["status", "--porcelain=v1", "-z"], "read the status");
     const entries = status.stdout.split("\0");
+    const rewritten = replacedFiles(this.options.vaultPath);
     const unfinished: string[] = [];
     for (let index = 0; index < entries.length; index += 1) {
       const entry = entries[index] ?? "";
@@ -371,7 +375,7 @@ export class VaultUpgrade {
       const path = entry.slice(3);
       // A staged rename or copy names its old path in the next field.
       const old = staged === "R" || staged === "C" ? (entries[(index += 1)] ?? "") : "";
-      const halfRewrite = step === "finish" && worktree === "M" && replacedFiles.includes(path);
+      const halfRewrite = step === "finish" && worktree === "M" && rewritten.includes(path);
       if ((staged !== " " && staged !== "?") || worktree === "D" || halfRewrite)
         unfinished.push(...[path, old].filter((each) => each !== ""));
     }
@@ -403,11 +407,11 @@ export class VaultUpgrade {
     const unsafe: string[] = [];
     for (const path of changed.stdout.split("\0").filter((entry) => entry !== "")) {
       const size = Number((await this.git(["cat-file", "-s", `${branch}:${path}`])).stdout.trim());
-      if (size > maxCommittedBytes) {
+      if (size > maxCommittedFileBytes) {
         unsafe.push(`${path} (too big)`);
         continue;
       }
-      if (size > maxScannedBytes) continue;
+      if (size > maxScannedFileBytes) continue;
       const bytes = new TextEncoder().encode((await this.git(["show", `${branch}:${path}`])).stdout);
       if (this.options.sync.isPlainSecret(path, bytes)) unsafe.push(path);
       else if (
@@ -464,7 +468,7 @@ export class VaultUpgrade {
       }
       if (path === aboutMeFileOf(this.options.vaultPath) && other !== null) {
         const [keptText, otherText] = [await this.blob(kept), await this.blob(other)];
-        writeFileSync(join(this.options.vaultPath, path), withNewerLocation(keptText, otherText));
+        writeFileAtomic(join(this.options.vaultPath, path), withNewerLocation(keptText, otherText));
         await this.must(["add", "--", path], `resolve ${path}`);
         // The phone's point alone is no reason for a copy. Any other difference is.
         if (withoutLocation(keptText) !== withoutLocation(otherText)) copies.push(await this.copyOf(path, other));
@@ -650,10 +654,6 @@ function gitReason(result: GitResult): string {
   const lines = `${result.stderr}\n${result.stdout}`.split("\n");
   const files = lines.filter((line) => line.startsWith("\t")).map((line) => line.trim());
   return files.length === 0 ? firstLine(result) : `${firstLine(result)} ${files.join(", ")}`;
-}
-
-function firstLine(result: GitResult): string {
-  return (result.stderr.trim() || result.stdout.trim()).split("\n")[0] ?? "";
 }
 
 function notesWords(files: readonly string[]): string {

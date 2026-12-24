@@ -496,6 +496,16 @@ describe("nothing lost (second review)", () => {
     expect(readVaultStructure(vault)).toBe(2);
   });
 
+  test("F2b: the same for an About me note that the person moved (#1516)", async () => {
+    sandbox.write(vault, ".eva/settings.json", JSON.stringify({ lifePlaces: { aboutMe: "Life/Me.md" } }));
+    sandbox.write(vault, "Life/Me.md", "---\nname: Sam\ndiet: vegetarian\n---\n");
+    commitAll("About me at another place");
+    await upgrade().upgrade.run("start");
+    sandbox.write(vault, "Life/Me.md", "---\nname: Sam\n---\n");
+    expect(await refusal(upgrade().upgrade.run("finish"))).toContain("Life/Me.md");
+    expect(branch()).toBe(`upgrade-${newest}`);
+  });
+
   test("a drop puts back a file that only the upgrade made and a chat deleted", async () => {
     await upgrade().upgrade.run("start");
     sandbox.write(vault, "Life/People/AGENTS.md", "# People\n");

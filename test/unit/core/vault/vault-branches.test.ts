@@ -58,6 +58,15 @@ describe("checkedDefaultBranch", () => {
     expect(edited.git.calls.map((call) => call.command)).not.toContain("rebase --abort");
   });
 
+  test("keeps a rebase open when git cannot tell which files changed (#1511)", async () => {
+    // An abort resets the files, so an edit since the crash would be lost.
+    mkdirSync(join(vault, ".git", "rebase-merge"), { recursive: true });
+    const { branches, git } = create({ "--no-optional-locks status": { exitCode: -1, stderr: "git took too long." } });
+    const failure: unknown = await branches.checkedDefaultBranch().catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: "git_failed" });
+    expect(git.calls.map((call) => call.command)).not.toContain("rebase --abort");
+  });
+
   test("reports an abort that fails", async () => {
     mkdirSync(join(vault, ".git", "rebase-apply"), { recursive: true });
     const { branches, state } = create({ "rebase --abort": { exitCode: 1, stderr: "fatal: locked" } });

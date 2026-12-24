@@ -287,6 +287,21 @@ describe("a failed Thing", () => {
     ]);
   });
 
+  test("a new try sends a changed text at once, and the same text again after 12 hours (#1551)", async () => {
+    evaThing("Mail", "id: mail\ntext: Old.");
+    answers.set("Mail", { text: "", failure: "The login expired.", worked: false });
+    const work = runner();
+    await work.tick();
+    evaThing("Mail", "id: mail\ntext: New.");
+    later(10);
+    await work.tick();
+    later(11 * 60);
+    await work.tick();
+    later(60);
+    await work.tick();
+    expect(events.map((event) => event.text)).toEqual(["Old.", "New.", null, "New."]);
+  });
+
   test("a failed run keeps its chat when the person wrote in it (#1551)", async () => {
     evaThing("Briefing", "id: briefing");
     answers.set("Briefing", { text: "", failure: "The login expired.", worked: false, personWrote: true });

@@ -135,6 +135,19 @@ export interface EvaWorkRunnerOptions {
 /** A timer can tick a little early. Without this slack, a round of a 1-minute interval would wait another minute. */
 const tickSlackMs = 5_000;
 
+/**
+ * A failed Thing gets a new try in each round. After this time, its run can be the one of the next day, whose text and
+ * file must go out.
+ */
+const sameTryMs = 12 * 60 * 60_000;
+
+/** The fixed steps that a run gave the front ends, and when. */
+interface SentSteps {
+  readonly text: string | null;
+  readonly file: string | null;
+  readonly at: number;
+}
+
 interface RunResult {
   readonly failure: string | null;
   readonly done: boolean;
@@ -153,8 +166,8 @@ export class EvaWorkRunner {
   private readonly options: EvaWorkRunnerOptions;
   private readonly listeners: Set<EvaWorkListener>;
   private readonly notTakenBack: Set<string>;
-  /** The Things whose failed run sent its text and file already: the next try does not send them again (#1551). */
-  private readonly alreadySent: Set<string>;
+  /** What the first try of each failed Thing gave the front ends, so that a new try does not repeat it (#1551). */
+  private readonly alreadySent: Map<string, SentSteps>;
   private lastRound: number | null;
   private running: boolean;
   private runningThing: boolean;
@@ -163,7 +176,7 @@ export class EvaWorkRunner {
     this.options = options;
     this.listeners = new Set();
     this.notTakenBack = new Set();
-    this.alreadySent = new Set();
+    this.alreadySent = new Map();
     this.lastRound = null;
     this.running = false;
     this.runningThing = false;
@@ -347,14 +360,23 @@ export class EvaWorkRunner {
       }
     }
     // Before the prompt: a front end opens the topic of the Thing first, so the answer has a place to go.
-    const { text, file } = this.alreadySent.has(id) ? { text: null, file: null } : steps;
+    const repeats = this.repeatsSteps(id, steps);
+    const { text, file } = repeats ? { text: null, file: null } : steps;
     await this.emit({ kind: "eva_work_fired", thingId: id, name, text, file, sessionId });
-    this.alreadySent.add(id);
+    if (!repeats) this.alreadySent.set(id, { text, file, at: this.options.clock.now().getTime() });
     if (sessionId === null || steps.prompt === null) return { failure: null, done: false };
     const failure = await this.options.chats
       .send(sessionId, `${steps.prompt}\n\n${scheduledRunNote}`)
       .catch((error: unknown) => errorText(error));
     return await this.endRun(name, id, sessionId, failure);
+  }
+
+  /** True when a failed try sent the same text and file a short time ago. */
+  private repeatsSteps(id: string, steps: RunSteps): boolean {
+    const sent = this.alreadySent.get(id);
+    if (sent?.text !== steps.text || sent.file !== steps.file) return false;
+    const age = this.options.clock.now().getTime() - sent.at;
+    return age >= 0 && age < sameTryMs;
   }
 
   /**

@@ -39,6 +39,8 @@ export interface MenuItem {
   /** A short word at the end of the row, such as why the item is turned off. */
   readonly hint?: string;
   readonly onChoose: () => void;
+  /** A submenu. A press shows these items in place of the menu, with a way back, and `onChoose` does not run. */
+  readonly items?: readonly MenuItem[];
 }
 
 interface MenuListProps {
@@ -52,6 +54,8 @@ interface MenuListProps {
   readonly onClose: (refocus: boolean) => void;
   /** False leaves the focus where it is, such as in the message box, so a phone keyboard stays as it is. */
   readonly takesFocus?: boolean;
+  /** Runs when a submenu takes the place of the items, or gives it back: the menu has another size then. */
+  readonly onSwitch?: () => void;
 }
 
 /** The items, with the keys of a menu: the arrows, Home, End, Escape and Tab. */
@@ -63,6 +67,7 @@ export function MenuList({
   listRef,
   onClose,
   takesFocus = true,
+  onSwitch,
 }: MenuListProps): ReactElement {
   const own = useRef<HTMLDivElement>(null);
   const menu = listRef ?? own;
@@ -74,6 +79,27 @@ export function MenuList({
     // No scroll: a fixed menu takes the focus before it is at its place.
     if (takesFocus) menu.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [menu, takesFocus]);
+
+  // By its label, because each render of the page makes new items.
+  const [submenu, setSubmenu] = useState<string | null>(null);
+  const opened = items.find((item) => item.label === submenu && item.items !== undefined);
+  // A submenu at the side does not fit on a phone, so it takes the place of the menu on each device.
+  const shown = opened?.items === undefined ? items : [backItem, ...opened.items];
+  /** The label of the item that gets the focus after a switch. The item that had it is gone. */
+  const focusNext = useRef<string | null>(null);
+  const show = (next: MenuItem | null): void => {
+    focusNext.current = next === null ? submenu : (next.items?.[0]?.label ?? null);
+    setSubmenu(next?.label ?? null);
+    onSwitch?.();
+  };
+  useEffect(() => {
+    const label = focusNext.current;
+    focusNext.current = null;
+    if (label === null) return;
+    const index = shown.findIndex((item) => item.label === label);
+    menu.current?.querySelectorAll("button")[index]?.focus({ preventScroll: true });
+    // Only a switch moves the focus, not a render with new items.
+  }, [submenu]);
 
   /** Moves the focus by `step` items, or to the first or the last item. */
   const moveFocus = (step: number | "first" | "last"): void => {
@@ -96,6 +122,8 @@ export function MenuList({
     else if (event.key === "ArrowUp") moveFocus(-1);
     else if (event.key === "Home") moveFocus("first");
     else if (event.key === "End") moveFocus("last");
+    else if (event.key === "ArrowLeft" && opened !== undefined) show(null);
+    else if (event.key === "ArrowRight" && isSubmenuButton(document.activeElement)) document.activeElement.click();
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -103,7 +131,7 @@ export function MenuList({
 
   return (
     <div
-      className={`menu ${className}`}
+      className={`menu ${className}${opened === undefined ? "" : " submenu"}`}
       role="menu"
       aria-label={label}
       ref={menuRef}
@@ -114,9 +142,21 @@ export function MenuList({
         if (!takesFocus) event.preventDefault();
       }}
     >
-      <MenuItems items={items} itemRole="menuitem" onChosen={() => onClose(false)} />
+      <MenuItems
+        items={shown}
+        itemRole="menuitem"
+        onChosen={() => onClose(false)}
+        onSubmenu={(item) => show(item === backItem ? null : item)}
+      />
     </div>
   );
+}
+
+/** The first row of a submenu. */
+const backItem: MenuItem = { label: "Back", icon: "back", items: [], onChoose: () => undefined };
+
+function isSubmenuButton(element: Element | null): element is HTMLButtonElement {
+  return element instanceof HTMLButtonElement && element.getAttribute("aria-haspopup") === "menu";
 }
 
 /**
@@ -128,6 +168,7 @@ export function MenuItems({
   itemRole,
   divided = false,
   onChosen,
+  onSubmenu,
 }: {
   readonly items: readonly MenuItem[];
   /** "menuitem" inside a menu. A list of buttons inside a dialog gives none. */
@@ -136,6 +177,8 @@ export function MenuItems({
   readonly divided?: boolean;
   /** Runs before the chosen item, so the list closes first. */
   readonly onChosen: () => void;
+  /** Runs for an item that has a submenu, and the list stays open. */
+  readonly onSubmenu?: (item: MenuItem) => void;
 }): ReactElement {
   const groupId = useId();
   const button = (item: MenuItem): ReactElement => (
@@ -145,14 +188,24 @@ export function MenuItems({
       className={item.danger === true ? "danger" : undefined}
       // Not `disabled`: a turned-off item keeps the focus, so the arrow keys and a screen reader still reach it.
       aria-disabled={item.disabled === true ? true : undefined}
+      aria-haspopup={item.items !== undefined && item !== backItem ? "menu" : undefined}
       onClick={() => {
         if (item.disabled === true) return;
+        if (item.items !== undefined) {
+          onSubmenu?.(item);
+          return;
+        }
         onChosen();
         item.onChoose();
       }}
     >
       {item.icon !== undefined && <Icon name={item.icon} />} {item.label}
       {item.hint !== undefined && <span className="menu-hint">{item.hint}</span>}
+      {item.items !== undefined && item !== backItem && (
+        <span className="menu-hint">
+          <Icon name="back" className="flip" />
+        </span>
+      )}
     </button>
   );
   return (
@@ -263,15 +316,17 @@ export function MenuButton({
   const list = useRef<HTMLDivElement>(null);
   /** A long menu, such as the menu of a vault file, stops at the edge that the person sees, and scrolls. */
   const [maxHeight, setMaxHeight] = useState<number | null>(null);
+  /** Counts the switches to a submenu and back: each one gives the menu another height. */
+  const [switches, setSwitches] = useState(0);
   useLayoutEffect(() => {
     const element = list.current;
     if (!open || above || element === null) {
       setMaxHeight(null);
       return;
     }
-    // The height without the grow of the open animation, which scales the box for a moment.
-    setMaxHeight(roomBelow(element.getBoundingClientRect().top, element.offsetHeight, clipBottomOf(element)));
-  }, [open, above]);
+    // The height of the content, without the grow of the open animation and without a limit of the last items.
+    setMaxHeight(roomBelow(element.getBoundingClientRect().top, element.scrollHeight, clipBottomOf(element)));
+  }, [open, above, switches]);
   const close = (refocus: boolean): void => {
     setOpen(false);
     // A menu that never took the focus leaves it where it is.
@@ -321,6 +376,7 @@ export function MenuButton({
           takesFocus={takesFocus}
           {...(maxHeight === null ? {} : { style: { maxHeight, overflowY: "auto", overscrollBehavior: "contain" } })}
           onClose={closeList}
+          onSwitch={() => setSwitches((count) => count + 1)}
         />
       )}
     </div>
@@ -533,6 +589,8 @@ function ContextMenu({
 }): ReactElement {
   const list = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<MenuPlace | null>(null);
+  /** Counts the switches to a submenu and back: each one gives the menu another size, so it finds its place again. */
+  const [switches, setSwitches] = useState(0);
   const close = useRef(onClose);
   close.current = onClose;
   useDismissOutside(true, list, onClose);
@@ -568,7 +626,7 @@ function ContextMenu({
     const size = { width: list.current.offsetWidth, height: list.current.offsetHeight };
     const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
     setPlace(placeMenu(at, size, viewport));
-  }, [at]);
+  }, [at, switches]);
 
   return createPortal(
     <MenuList
@@ -579,6 +637,10 @@ function ContextMenu({
       // Not "visibility: hidden": the list takes the focus before the measure, and a hidden button cannot.
       // The measure is at the left edge: near the right edge, the screen would squeeze a menu with a long heading.
       style={place === null ? { opacity: 0, left: 0, top: 0 } : { left: place.left, top: place.top }}
+      onSwitch={() => {
+        setPlace(null);
+        setSwitches((count) => count + 1);
+      }}
       onClose={(refocus) => {
         onClose(refocus);
         // An item that opens a page moves no focus itself, so the focus goes back to the element that opened the menu.

@@ -41,6 +41,7 @@ export function errorResponse(error: unknown, request: Request, options: LocalAp
     isEvaError(error, "config_invalid") ||
     isEvaError(error, "project_invalid") ||
     isEvaError(error, "title_invalid") ||
+    isEvaError(error, "reminder_invalid") ||
     isEvaError(error, "menu_item_invalid") ||
     isEvaError(error, "approval_invalid") ||
     isEvaError(error, "widget_invalid") ||

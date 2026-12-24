@@ -29,6 +29,8 @@ export type EvaErrorCode =
   | "project_invalid"
   | "project_changed"
   | "title_invalid"
+  /** The time of a chat's reminder is no time, or it passed (#1521). */
+  | "reminder_invalid"
   /** A text action or a saved prompt of the message box menu with a bad name or text. */
   | "menu_item_invalid"
   | "vault_ahead"

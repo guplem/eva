@@ -124,6 +124,16 @@
   color: var(--muted);
 }
 
+/* When an archived chat comes back: the fact that the person looks for, so it is stronger than the preview. */
+.chat-item-returns {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
 .list-item.chat-item[aria-current="true"] {
   background: var(--panel);
   border-color: transparent;

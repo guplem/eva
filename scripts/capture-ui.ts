@@ -308,6 +308,56 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-actions",
+    // The menu of the open chat, with Remind me later (#1521).
+    show: async (page) => {
+      const id = await openReminderChat(page);
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menu", { name: "Chat actions" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "chat-reminder-choices",
+    // The choices of Remind me later, in the menu of the open chat (#1521).
+    show: async (page) => {
+      const id = await openReminderChat(page);
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Remind me later" }).click();
+      await page.getByRole("menuitem", { name: "Tomorrow" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
+  {
+    name: "chat-reminder-list",
+    // The archived chats, with one that comes back at a time (#1521).
+    show: async (page, view) => {
+      const id = await openReminderChat(page);
+      const remindAt = new Date();
+      remindAt.setDate(remindAt.getDate() + 1);
+      remindAt.setHours(9, 0, 0, 0);
+      await page.request.post(`${demoUrl}api/sessions/${id}/archive`, {
+        data: { archived: true, remindAt: remindAt.toISOString() },
+      });
+      if (view.device === "phone") await page.getByRole("button", { name: "Show the list" }).click();
+      await page.getByRole("button", { name: /^Archived \(/ }).click();
+      await page.getByRole("heading", { name: "Archived" }).waitFor();
+      await page.locator(".sidebar .list-item").first().waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "things-filters",
     // The filters of the Things page (#1440): beside the list on a computer, in a sheet on a phone.
     show: async (page, view) => {
@@ -322,6 +372,15 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
 ];
+
+/** Starts a chat about a task for another day, waits for its answer, and gives its id. */
+async function openReminderChat(page: Page): Promise<string> {
+  const id = await newChat(page);
+  await send(page, "Ask Ana about the museum tickets");
+  await page.locator(".message.answer").first().waitFor();
+  await page.getByRole("heading", { level: 1, name: "Ask Ana about the museum tickets" }).waitFor();
+  return id;
+}
 
 /** Opens a file of the demo vault on the Files page, and waits for its bar. */
 async function openFile(page: Page, path: string): Promise<void> {

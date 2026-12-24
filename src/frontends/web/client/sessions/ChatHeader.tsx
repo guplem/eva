@@ -1,6 +1,6 @@
 /**
  * The header of an open chat: one row with the title, one subtitle, and a "More actions" menu with Rename,
- * Rename automatically, Chat info, Compact, Mark as unread, Archive and Delete chat. Rename, Compact and Delete
+ * Rename automatically, Chat info, Compact, Mark as unread, Remind me later, Archive and Delete chat. Rename, Compact and Delete
  * chat ask in a dialog. One row leaves the chat its height. A computer also has a button that hides or shows the
  * chat details column. On a phone, a tap on the title opens the chat details.
  */
@@ -15,6 +15,7 @@ import { Toast } from "../ui/Toast.tsx";
 import { BackButton, ShowListButton } from "../app/MainNav.tsx";
 import { MoreMenu, type MenuItem } from "../ui/Menu.tsx";
 import { useMarkUnreadItem } from "./mark-unread.ts";
+import { useRemindItem } from "./ChatReminder.tsx";
 import { compactLabel, SummaryChatQuestion } from "./SummaryChatQuestion.tsx";
 import { useLeaveGuard } from "../ui/UnsavedChangesDialog.tsx";
 import { useEscape } from "../ui/back-layer-hook.ts";
@@ -56,7 +57,7 @@ export function useChatActionRequest(): {
 
 /**
  * The context menu of a chat in a list: the actions that need no open chat first. `extra` comes after
- * Rename, such as Mark as unread, and Archive in a list that keeps archived chats apart.
+ * Rename, such as Mark as unread, and Remind me later and Archive in a list that keeps archived chats apart.
  */
 export function chatListItems(
   onOpen: () => void,
@@ -126,7 +127,7 @@ interface ChatHeaderProps {
   readonly onChanged: () => Promise<void>;
   /** An action that the header starts with, asked from the chat's context menu in a list. */
   readonly startWith?: ChatAction | null;
-  /** Given when the chat's list keeps archived chats apart: the menu then has Archive, and this runs after it. */
+  /** Given when the chat's list keeps archived chats apart: the menu then has Remind me later and Archive, and this runs after them. */
   readonly onArchived?: (chat: ChatFacts) => Promise<void>;
 }
 
@@ -146,6 +147,7 @@ export function ChatHeader({
 }: ChatHeaderProps): ReactElement {
   const isPhone = useIsPhone();
   const archiveItem = useArchiveItem(onArchived ?? onChanged);
+  const reminder = useRemindItem(onArchived ?? onChanged, () => moreButton.current?.focus());
   const [renaming, setRenaming] = useState(startWith === "rename");
   // The chat whose info sheet is open. A fork that opens another chat closes the sheet (issue 523).
   const [infoChat, setInfoChat] = useState<string | null>(null);
@@ -178,7 +180,7 @@ export function ChatHeader({
   // The branch on screen: its last answer is the one that the person just read.
   const shown = details.tree.find((session) => session.id === (details.shownId ?? chat.id));
   if (shown !== undefined) items.push(...markUnreadItem({ ...shown, turnCount: shown.turns.length }));
-  if (onArchived !== undefined) items.push(archiveItem(chat));
+  if (onArchived !== undefined) items.push(reminder.item(chat), archiveItem(chat));
   items.push({ label: "Delete chat", icon: "trash", danger: true, onChoose: () => setAsking(true) });
 
   return (
@@ -254,6 +256,7 @@ export function ChatHeader({
       )}
       {infoOpen && <ChatInfoSheet {...details} onClose={closeInfo} />}
       {autoRename.wait}
+      {reminder.dialog}
     </div>
   );
 }

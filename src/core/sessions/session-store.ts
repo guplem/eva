@@ -152,6 +152,13 @@ export const sessionSchema = z
     /** True when the person archived the chat (issue 388). The web app lists it apart. */
     archived: z.boolean().default(false).catch(false),
     /**
+     * When the archived chat comes back with a reminder (#1521), or null. A message from Eva shows the chat
+     * earlier, and the time stays. An older Eva drops the field, so the chat stays archived.
+     */
+    remindAt: z.iso.datetime().nullable().default(null).catch(null),
+    /** The last time that the chat came back with a reminder, so the list shows it by that time. Null for none. */
+    remindedAt: z.iso.datetime().nullable().default(null).catch(null),
+    /**
      * True after Eva closed the chat to reuse its clone (issue 521). It keeps its history, but takes no
      * message. A record from before the field, or a bad value, is open.
      */
@@ -282,6 +289,11 @@ export class SessionStore {
       if (isNew) this.sessions.delete(session.id);
       throw error;
     }
+  }
+
+  /** Puts a record back in memory after a save that failed, with no write. */
+  keep(session: SessionRecord): void {
+    this.sessions.set(session.id, session);
   }
 
   delete(id: string): void {

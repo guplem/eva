@@ -45,6 +45,9 @@ import { busyProjects } from "../composer/mentions.ts";
 import { assistantChatAddressOf, assistantChatIdOf, linkedChatIdOf, newChatPageId } from "../app/navigation.ts";
 import { tabLinkProps } from "../ui/new-tab.ts";
 import { goTo, replaceAddress } from "../ui/back-layers.ts";
+import { useRemindItem } from "./ChatReminder.tsx";
+import { waitingChats } from "./chat-reminders.ts";
+import { snoozeLabel } from "../alerts/notification-center.ts";
 import { LeaveMarkedChat, useMarkUnreadItem } from "./mark-unread.ts";
 import { useBackLayer } from "../ui/back-layer-hook.ts";
 
@@ -113,6 +116,9 @@ export function AssistantView({
     await onChanged();
   };
   const archiveItem = useArchiveItem(afterArchive);
+  const reminder = useRemindItem(afterArchive, (chat) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(chat.id)}"]`)?.focus(),
+  );
   /** Switches the sidebar between the chats and the archived chats. The open chat stays open. */
   const showList = (archived: boolean): void => {
     setShowArchived(archived);
@@ -138,12 +144,14 @@ export function AssistantView({
   const drafting = selectedId === newChatPageId;
   // A deleted first branch gives its place to a fork (issue 647). Until the list knows it, the old record answers.
   const selectedNow = selectedId === null ? null : latestId(selectedId, live.heirs);
-  const selected = drafting
-    ? undefined
-    : (roots.find((chat) => chat.id === selectedNow) ??
-      roots.find((chat) => chat.id === selectedId) ??
-      active[0] ??
-      chats[0]);
+  const named = roots.find((chat) => chat.id === selectedNow) ?? roots.find((chat) => chat.id === selectedId);
+  // With no chat in the address, such as after an archive, the page shows the first chat and stays on it. Another
+  // chat can come first later, such as one that comes back with a reminder (#1521), and must not take the page.
+  const [stayId, setStayId] = useState<string | null>(null);
+  const first = active.find((chat) => chat.id === stayId) ?? active[0] ?? chats[0];
+  const selected = drafting ? undefined : (named ?? first);
+  const staysOn = drafting || named !== undefined ? null : (first?.id ?? null);
+  if (staysOn !== stayId) setStayId(staysOn);
   // The chat that the first message on the New chat page made. That page has no panel, so this chat's panel slides
   // in. A panel that appears in one frame pushes the chat aside with a jump (#1053). Once the person leaves the chat,
   // its panel shows at once again.
@@ -303,6 +311,35 @@ export function AssistantView({
     newChat();
   };
 
+  // The archived chats that come back at a time go first (#1521).
+  const { waiting, others } = showArchived ? waitingChats(shown) : { waiting: [], others: shown };
+  const chatItem = (chat: ListedSession): ReactElement => (
+    <ChatItem
+      key={chat.id}
+      chat={chat}
+      time={chatTime(chatActivity(chat), now)}
+      returns={chat.archived && chat.remindAt !== null ? snoozeLabel(chat.remindAt, now) : null}
+      state={stateOf(chat)}
+      isSelected={chat.id === selected?.id}
+      onSelect={() => select(chat.id)}
+      onAction={(action) => select(chat.id, action)}
+      archiveItems={[reminder.item(chat), archiveItem(chat)]}
+      forks={chatForks(chatTree(chat, sessions)).map(({ session, name }) => {
+        const state = chatState([session], isRunning, approvalSessionIds);
+        return {
+          session,
+          name,
+          preview: chatPreview(session, state),
+          state,
+          isShown: chat.id === selected?.id && session.id === branch.id,
+        };
+      })}
+      forksOpen={expandedIds.has(chat.id)}
+      onToggleForks={() => toggleForks(chat.id)}
+      onSelectFork={(branchId) => selectBranch(chat.id, branchId)}
+    />
+  );
+
   return (
     <LeaveMarkedChat.Provider value={leaveMarked}>
       <ChatPages.Provider value={pages}>
@@ -333,34 +370,16 @@ export function AssistantView({
               <ChatSearchField query={query} onChange={setQuery} />
               {chats.length > 0 && shown.length === 0 && <span className="chip">No chat matches.</span>}
               {showArchived && chats.length === 0 && <span className="chip">No archived chat.</span>}
-              {groupChats(shown, chatActivity, now).map(({ group, chats: inGroup }) => (
+              {waiting.length > 0 && (
+                <section className="chat-group" aria-label="Coming back">
+                  <h3>Coming back</h3>
+                  {waiting.map(chatItem)}
+                </section>
+              )}
+              {groupChats(others, chatActivity, now).map(({ group, chats: inGroup }) => (
                 <section key={group} className="chat-group" aria-label={group}>
                   <h3>{group}</h3>
-                  {inGroup.map((chat) => (
-                    <ChatItem
-                      key={chat.id}
-                      chat={chat}
-                      time={chatTime(chatActivity(chat), now)}
-                      state={stateOf(chat)}
-                      isSelected={chat.id === selected?.id}
-                      onSelect={() => select(chat.id)}
-                      onAction={(action) => select(chat.id, action)}
-                      archiveItem={archiveItem(chat)}
-                      forks={chatForks(chatTree(chat, sessions)).map(({ session, name }) => {
-                        const state = chatState([session], isRunning, approvalSessionIds);
-                        return {
-                          session,
-                          name,
-                          preview: chatPreview(session, state),
-                          state,
-                          isShown: chat.id === selected?.id && session.id === branch.id,
-                        };
-                      })}
-                      forksOpen={expandedIds.has(chat.id)}
-                      onToggleForks={() => toggleForks(chat.id)}
-                      onSelectFork={(branchId) => selectBranch(chat.id, branchId)}
-                    />
-                  ))}
+                  {inGroup.map(chatItem)}
                 </section>
               ))}
               {!showArchived && archivedCount > 0 && (
@@ -448,6 +467,7 @@ export function AssistantView({
             ) : (
               <ChatPanel shown={detailsShown} enters={panelEnters} {...chat} />
             ))}
+          {reminder.dialog}
         </div>
       </ChatPages.Provider>
     </LeaveMarkedChat.Provider>
@@ -467,11 +487,12 @@ interface ForkItem {
 function ChatItem({
   chat,
   time,
+  returns,
   state,
   isSelected,
   onSelect,
   onAction,
-  archiveItem,
+  archiveItems,
   forks,
   forksOpen,
   onToggleForks,
@@ -479,11 +500,14 @@ function ChatItem({
 }: {
   readonly chat: ListedSession;
   readonly time: string;
+  /** When an archived chat comes back, in words, or null. */
+  readonly returns: string | null;
   readonly state: ChatState;
   readonly isSelected: boolean;
   readonly onSelect: () => void;
   readonly onAction: (action: ChatAction) => void;
-  readonly archiveItem: MenuItem;
+  /** Remind me later, and Archive or Unarchive. */
+  readonly archiveItems: readonly MenuItem[];
   /** Each branch of a chat that has forks, the main line first. Empty for a chat with no fork. */
   readonly forks: readonly ForkItem[];
   readonly forksOpen: boolean;
@@ -492,7 +516,7 @@ function ChatItem({
 }): ReactElement {
   const markUnreadItem = useMarkUnreadItem();
   const { props, menu } = useContextMenu(
-    chatListItems(onSelect, onAction, [...markUnreadItem(chat), archiveItem]),
+    chatListItems(onSelect, onAction, [...markUnreadItem(chat), ...archiveItems]),
     `Actions of “${chat.title}”`,
   );
   return (
@@ -500,10 +524,16 @@ function ChatItem({
       <button
         className={`list-item chat-item${state === "unread" ? " unread" : ""}`}
         aria-current={isSelected}
+        data-chat-id={chat.id}
         {...tabLinkProps(assistantChatAddressOf(chat.id), onSelect)}
         {...props}
       >
         <ChatItemText chat={chat} time={time} state={state} />
+        {returns !== null && (
+          <span className="chat-item-returns">
+            <Icon name="clock" /> {returns}
+          </span>
+        )}
         <ChatStatePill state={state} />
       </button>
       {/* A sibling of the row, not a child: a button cannot hold a button. */}

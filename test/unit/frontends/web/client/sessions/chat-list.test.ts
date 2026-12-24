@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  chatActivity,
   chatGroup,
   chatPreview,
   chatState,
@@ -275,6 +276,26 @@ describe("chatForks", () => {
   });
 });
 
+test("a chat that came back with a reminder goes first, by the time of its return (#1521)", () => {
+  const chat = (
+    id: string,
+    lastTurnAt: string,
+    remindedAt: string | null,
+  ): Parameters<typeof rootChats>[0][number] => ({
+    id,
+    parentId: null,
+    createdAt: "2026-10-01T09:00:00.000Z",
+    lastTurnAt,
+    remindedAt,
+  });
+  const back = chat("back", "2026-10-02T09:00:00.000Z", "2026-10-20T09:00:00.000Z");
+  const newer = chat("newer", "2026-10-19T09:00:00.000Z", null);
+  // A message after the return counts again.
+  const answered = chat("answered", "2026-10-21T09:00:00.000Z", "2026-10-20T09:00:00.000Z");
+  expect(rootChats([newer, back, answered]).map((each) => each.id)).toEqual(["answered", "back", "newer"]);
+  expect(chatActivity(back)).toEqual(new Date("2026-10-20T09:00:00.000Z"));
+});
+
 describe("shareChoices (#1391)", () => {
   type Listed = Parameters<typeof shareChoices>[0][number];
   const chat = (id: string, fields: Partial<Listed> = {}): Listed => ({
@@ -285,6 +306,7 @@ describe("shareChoices (#1391)", () => {
     title: `Chat ${id}`,
     createdAt: "2026-10-19T09:00:00.000Z",
     lastTurnAt: null,
+    remindedAt: null,
     ...fields,
   });
 
@@ -317,11 +339,12 @@ describe("shareChoices (#1391)", () => {
 });
 
 describe("chatTree and rootChats", () => {
-  type Link = Pick<SessionRecord, "id" | "parentId" | "lastTurnAt" | "createdAt">;
+  type Link = Pick<SessionRecord, "id" | "parentId" | "lastTurnAt" | "createdAt" | "remindedAt">;
   const link = (id: string, parentId: string | null, lastTurnAt: string | null = null): Link => ({
     id,
     parentId,
     lastTurnAt,
+    remindedAt: null,
     createdAt: "2026-10-19T09:00:00.000Z",
   });
 

@@ -1,6 +1,7 @@
 import { cutTitle } from "../../shared/chat-names.ts";
 import type { EffortLevel, EngineName, EnginePort, ModelAlias } from "../../shared/engine-port.ts";
 import { EvaError } from "../../shared/errors.ts";
+import type { Logger } from "../../shared/logger.ts";
 import type { Redactor } from "../../shared/redaction.ts";
 import type { SessionEvents } from "./session-events.ts";
 import type { SessionRuntimes } from "./session-runtimes.ts";
@@ -11,6 +12,8 @@ export interface SessionChangesOptions {
   readonly store: SessionStore;
   readonly redactor: Redactor;
   readonly engines: readonly EnginePort[];
+  readonly now: () => Date;
+  readonly logger?: Logger;
 }
 
 /**
@@ -134,14 +137,93 @@ export class SessionChanges {
     return updated;
   }
 
-  /** Moves a chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it. */
-  setArchived(sessionId: string, archived: boolean): SessionRecord {
+  /**
+   * Moves a chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it.
+   * With `remindAt`, the archived chat comes back by itself at that time (#1521). Without it, no reminder stays.
+   */
+  setArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
     const session = this.tree.get(sessionId);
-    if (session.archived === archived) return session;
-    const updated = { ...session, archived };
-    this.options.store.save(updated);
+    const due = archived && remindAt !== null ? this.futureTime(remindAt) : null;
+    if (session.archived === archived && session.remindAt === due) return session;
+    const updated = { ...session, archived, remindAt: due };
+    this.saveOrKeep(session, updated);
     this.events.emit(sessionId, { kind: "session_archived", archived });
     return updated;
+  }
+
+  /**
+   * Brings an archived chat back for a new message. Only a message from the person ends its reminder: a result
+   * that Eva sends must not lose the time that the person chose.
+   */
+  showForMessage(sessionId: string, fromPerson: boolean): void {
+    const session = this.tree.get(sessionId);
+    if (fromPerson) {
+      this.setArchived(sessionId, false);
+      return;
+    }
+    if (!session.archived) return;
+    this.saveOrKeep(session, { ...session, archived: false });
+    this.events.emit(sessionId, { kind: "session_archived", archived: false });
+  }
+
+  /**
+   * Brings back each chat whose reminder is due, with an unseen answer, so the list and the notification show it
+   * until the person opens it. A time that passed while Eva was off counts too.
+   */
+  wakeReminders(): void {
+    for (const { id, remindAt } of this.tree.list()) {
+      if (remindAt === null || Date.parse(remindAt) > this.options.now().getTime()) continue;
+      try {
+        this.bringBack(id);
+      } catch (error) {
+        // Such as a full disk. The next minute tries again.
+        this.options.logger?.log("warn", "Eva could not bring back a chat at its time.", {
+          sessionId: id,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  private bringBack(sessionId: string): void {
+    const session = this.tree.get(sessionId);
+    const remindedAt = this.options.now().toISOString();
+    this.saveOrKeep(session, { ...session, archived: false, remindAt: null, remindedAt });
+    const branch = this.newestBranch(sessionId);
+    this.events.emit(sessionId, { kind: "session_archived", archived: false, remindedBranchId: branch.id });
+    this.markUnread(branch.id);
+  }
+
+  /**
+   * The branch with the newest turn. The web app opens the chat on it, so an unseen turn there gets seen. A newer
+   * fork with no turn opens in its place, but it has no turn to mark: the notification opens this branch.
+   */
+  private newestBranch(sessionId: string): SessionRecord {
+    return this.tree
+      .treeOf(sessionId)
+      .map((id) => this.tree.get(id))
+      .reduce((newest, branch) => ((branch.lastTurnAt ?? "") > (newest.lastTurnAt ?? "") ? branch : newest));
+  }
+
+  /**
+   * After a save that fails, such as on a full disk, the old record stays in memory too. Otherwise a second try
+   * finds no change, and saves nothing: a restart then loses the reminder.
+   */
+  private saveOrKeep(session: SessionRecord, updated: SessionRecord): void {
+    try {
+      this.options.store.save(updated);
+    } catch (error) {
+      this.options.store.keep(session);
+      throw error;
+    }
+  }
+
+  /** The time in the stored form. */
+  private futureTime(time: string): string {
+    const at = Date.parse(time);
+    if (Number.isNaN(at) || at <= this.options.now().getTime())
+      throw new EvaError("reminder_invalid", "Pick a time in the future.");
+    return new Date(at).toISOString();
   }
 
   /**

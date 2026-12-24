@@ -63,7 +63,8 @@ const unsentTextSchema = z.object({
 const newChatTextKey = "new-chat";
 /** A chat id, or the key of the New chat page. */
 const unsentTextKeySchema = z.string().regex(/^[\w-]{1,128}$/);
-const archiveSchema = z.object({ archived: z.boolean() });
+/** With `remindAt`, the archived chat comes back at that time (#1521). */
+const archiveSchema = z.object({ archived: z.boolean(), remindAt: z.string().max(100).optional() });
 /** The core checks that the answers fit the questions. The bounds keep a wild request small. */
 const approvalAnswerSchema = z.object({
   answer: z.enum(["allow", "deny", "always"]),
@@ -221,8 +222,8 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     }
     if (action === "unread") return json(eva.sessions.markUnread(sessionId));
     if (action === "archive") {
-      const { archived } = archiveSchema.parse(await request.json());
-      return json(eva.sessions.setArchived(sessionId, archived));
+      const { archived, remindAt } = archiveSchema.parse(await request.json());
+      return json(eva.sessions.setArchived(sessionId, archived, remindAt ?? null));
     }
     if (action === "model") {
       const { model } = z.object({ model: modelSchema }).parse(await request.json());

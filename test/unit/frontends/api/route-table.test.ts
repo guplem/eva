@@ -179,6 +179,13 @@ const rows: readonly Row[] = [
   ["POST", "/api/sessions/s1/seen", { turnCount: 0 }, 200, "sessions.markSeen"],
   ["POST", "/api/sessions/s1/unread", none, 200, "sessions.markUnread"],
   ["POST", "/api/sessions/s1/archive", { archived: true }, 200, "sessions.setArchived"],
+  [
+    "POST",
+    "/api/sessions/s1/archive",
+    { archived: true, remindAt: "2026-10-14T10:30:00Z" },
+    200,
+    "sessions.setArchived",
+  ],
   ["POST", "/api/sessions/s1/model", { model: "opus" }, 200, "sessions.setModel"],
   ["POST", "/api/sessions/s1/effort", { effort: "default" }, 200, "sessions.get chats.defaults sessions.setEffort"],
   ["POST", "/api/sessions/s1/engine", { engine: "pi" }, 200, "sessions.setEngine"],

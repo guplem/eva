@@ -1,4 +1,5 @@
 /** The parts of the chat list that need no page: groups, times, previews, states and the search. */
+import { chatActivityTime, type ChatActivityFacts } from "../../../../shared/chat-activity.ts";
 import { shownAnswerText } from "../../../../shared/file-markers.ts";
 import type { ListedSession, SessionRecord } from "../api/api.ts";
 import { branchNames, firstShownBranch, hasUnseenTurns, type BranchSession, type UnseenFacts } from "./branch-path.ts";
@@ -177,14 +178,10 @@ export function rootIdOf(chat: ChatLink, sessions: readonly ChatLink[]): string 
 }
 
 /** The chats that start a tree: no parent, newest first. */
-export function rootChats<S extends ChatLink & Pick<SessionRecord, "lastTurnAt" | "createdAt">>(
-  sessions: readonly S[],
-): S[] {
+export function rootChats<S extends ChatLink & ChatActivityFacts>(sessions: readonly S[]): S[] {
   return sessions
     .filter((session) => session.parentId === null)
-    .sort((first, second) =>
-      (second.lastTurnAt ?? second.createdAt).localeCompare(first.lastTurnAt ?? first.createdAt),
-    );
+    .sort((first, second) => chatActivityTime(second).localeCompare(chatActivityTime(first)));
 }
 
 /** A chat that can get a share from the Android share menu, and the branch that gets it (#1391). */
@@ -199,14 +196,14 @@ export interface ShareChoice<S> {
  * share goes to the box of the branch that the chat shows when it opens, because each branch has its own box.
  */
 export function shareChoices<
-  S extends ChatLink & Pick<SessionRecord, "mode" | "archived" | "title" | "lastTurnAt" | "createdAt">,
+  S extends ChatLink & ChatActivityFacts & Pick<SessionRecord, "mode" | "archived" | "title">,
 >(sessions: readonly S[], query: string): ShareChoice<S>[] {
   return rootChats(sessions.filter((session) => session.mode === "assistant"))
     .filter((chat) => !chat.archived && matchesSearch(chat.title, query))
     .map((chat) => ({ chat, branchId: firstShownBranch([chat, ...chatTree(chat, sessions).slice(1)]).id }));
 }
 
-/** The time that a list sorts and groups a chat by: its last turn, or its start. */
-export function chatActivity(chat: Pick<SessionRecord, "lastTurnAt" | "createdAt">): Date {
-  return new Date(chat.lastTurnAt ?? chat.createdAt);
+/** The time that a list sorts and groups a chat by. */
+export function chatActivity(chat: ChatActivityFacts): Date {
+  return new Date(chatActivityTime(chat));
 }

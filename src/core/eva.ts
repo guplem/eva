@@ -1003,7 +1003,8 @@ export class Eva {
   async backgroundTick(): Promise<void> {
     // Before the guard and the fetch, which can wait for minutes: a snooze ends at the time the person chose.
     this.alerts.wakeSnoozed();
-    // Before the guard too: a slow fetch must not make an alert at a start come minutes late.
+    // Before the guard too: a slow fetch must not make a reminder or an alert at a start come minutes late.
+    this.sessions.wakeReminders();
     this.thingCalendar.alertStarts();
     if (this.backgroundTicking) return;
     this.backgroundTicking = true;

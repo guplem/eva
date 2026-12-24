@@ -10,8 +10,8 @@ import { projectCreatedAt } from "./project-id.ts";
 export interface ProjectsOptions {
   readonly vaultPath: string | null;
   readonly projectRoots: readonly string[];
-  /** The start value of the `timeZone` setting. It is not checked, unlike `effectiveTimeZone`. */
-  readonly timeZone: string | null;
+  /** The zone at the start, as `effectiveTimeZone` gives it: a new project is named in local time. */
+  readonly timeZone: string;
   readonly now: () => Date;
   readonly githubToken: () => string | undefined;
   readonly githubApiBaseUrl?: string;
@@ -43,11 +43,12 @@ export class Projects {
    */
   create(input: NewProjectInput): Promise<NewProjectResult> {
     const vaultPath = requireVault(this.options.vaultPath);
-    // The machine's own zone when none is set, as vault setup does: a new project is named in local time.
-    const timeZone = this.options.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     return createProject(
       input,
-      { projectsFolder: join(vaultPath, "Projects"), created: projectCreatedAt(this.options.now(), timeZone) },
+      {
+        projectsFolder: join(vaultPath, "Projects"),
+        created: projectCreatedAt(this.options.now(), this.options.timeZone),
+      },
       {
         createRepository: async (name, description, visibility) => {
           const token = this.options.githubToken();

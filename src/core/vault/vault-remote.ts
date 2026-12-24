@@ -109,12 +109,21 @@ export class VaultRemote {
       this.merge.reportCommittedConflict(plan);
       return false;
     }
-    const unmerged = unmergedPaths(await this.git.statusEntries());
+    const hasNewStash = (await this.stashCount()) > stashesBefore;
+    let unmerged: string[];
+    try {
+      unmerged = unmergedPaths(await this.git.statusEntries());
+    } catch (error) {
+      // The next sync counts this stash as an old one, so its edits must go back now. With conflict markers in the
+      // files, git refuses, and the next sync finds the markers.
+      if (hasNewStash) await this.applyKeptStash();
+      throw error;
+    }
     if (unmerged.length > 0) {
       this.reportConflictMarkers(unmerged);
       return false;
     }
-    if ((await this.stashCount()) > stashesBefore) return this.applyKeptStash();
+    if (hasNewStash) return this.applyKeptStash();
     this.state.update({ status: "ok", lastError: null });
     return true;
   }

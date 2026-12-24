@@ -66,6 +66,27 @@ describe("while git status fails", () => {
     expect(existsSync(join(vault, ".git", "rebase-merge"))).toBe(false);
   });
 
+  test("edits that an older git keeps only in the stash still go back to the files", async () => {
+    sandbox.write(other, "Other.md", "Theirs.\n");
+    sandbox.git(other, "add", "-A");
+    sandbox.git(other, "commit", "-q", "-m", "theirs");
+    sandbox.git(other, "push", "-q", "origin", "HEAD:main");
+    const slow = slowStatus();
+    slow.fails = false;
+    const commands: string[] = [];
+    const runner: ProcessRunner = {
+      run: async (command, options) => {
+        commands.push(command.slice(1, 3).join(" "));
+        if (command[2] === "apply") return { exitCode: 0, stdout: "", stderr: "" };
+        const result = await slow.runner.run(command, options);
+        if (command.includes("rebase")) slow.fails = true;
+        return command[1] === "stash" && slow.fails ? { ...result, stdout: "stash@{0}: autostash\n" } : result;
+      },
+    };
+    expect(await createSync(vault, { runner }).pull()).toMatchObject(failed);
+    expect(commands).toContain("stash apply");
+  });
+
   test("the list of conflicts raises no alert in a clean vault, and a pick changes nothing", async () => {
     const sync = createSync(vault, { runner: slowStatus().runner });
     expect(await sync.conflicts()).toMatchObject({ state: { status: "ok" }, conflicts: [] });

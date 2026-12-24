@@ -71,7 +71,7 @@ The person can ask "tell me when X happens", such as "tell me when the bank repl
 - Each run gets a note that teaches two markers, and what to do after a refused action:
   - A line `[[quiet]]` ends a run that has nothing to tell. Nobody gets a message, and Eva deletes the run's chat. A run with a file still goes out, and so does a run in which the person wrote.
   - A line `[[done]]` ends the watch. The run's message, if any, goes out. Then Eva completes the Thing for good.
-  - A failed run is never quiet and never ends the watch. The person gets an alert, and the Thing waits for the next round.
+  - A failed run never ends the watch. The person gets an alert, and the Thing waits for the next round. A run that failed before it did anything leaves no chat.
   - An action that needs the person's yes, such as a Gmail send, waits for their tap for hours, not minutes. When nobody taps, the run says what it did not do and shows the draft.
 - When the check needs Gmail and Gmail is off, add no Thing. Tell the person to turn Gmail on in the Google settings of Eva.
 - Tell the person what each run costs: one small model turn.

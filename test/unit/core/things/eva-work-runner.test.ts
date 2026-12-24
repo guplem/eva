@@ -15,7 +15,7 @@ let vault: string;
 let now: Date;
 let chats: { name: string; model: ModelAlias | undefined; prompt: string; deliver: boolean | null }[];
 /** The answer and the failure of each run, by the name of its Thing. */
-let answers: Map<string, { text?: string; failure?: string | null; personWrote?: boolean }>;
+let answers: Map<string, { text?: string; failure?: string | null; personWrote?: boolean; worked?: boolean }>;
 let reports: { thingId: string; name: string; failure: string | null }[];
 let events: EvaWorkEvent[];
 let calendarPasses: number;
@@ -84,7 +84,11 @@ function runnerOptions(): EvaWorkRunnerOptions {
       },
       answerOf: (sessionId) => {
         const answer = answers.get(chatOf(sessionId).name);
-        return { text: answer?.text ?? "All done.", personWrote: answer?.personWrote ?? false };
+        return {
+          text: answer?.text ?? "All done.",
+          personWrote: answer?.personWrote ?? false,
+          worked: answer?.worked ?? true,
+        };
       },
       endRun: (sessionId, deliver) => {
         chatOf(sessionId).deliver = deliver;
@@ -240,6 +244,57 @@ describe("a failed Thing", () => {
     expect(things().list().things).toEqual([]);
   });
 
+  test("a run that fails before it does anything leaves no chat at any try, and only its alert tells (#1551)", async () => {
+    evaThing("Briefing", "id: briefing");
+    answers.set("Briefing", { text: "", failure: "The login expired.", worked: false });
+    const work = runner();
+    await work.tick();
+    later(10);
+    await work.tick();
+    expect(chats.map(({ deliver }) => deliver)).toEqual([false, false]);
+    expect(events.map(({ kind }) => kind)).toEqual(["eva_work_fired", "eva_work_fired"]);
+    expect(reports.map(({ failure }) => failure)).toEqual(["The login expired.", "The login expired."]);
+
+    answers.delete("Briefing");
+    later(10);
+    await work.tick();
+    expect(chats.at(-1)?.deliver).toBe(true);
+    expect(events.at(-1)).toMatchObject({ kind: "eva_work_answered", text: "All done.", failure: null });
+    expect(reports.at(-1)?.failure).toBeNull();
+  });
+
+  test("a new try does not send the fixed text and the file again, and the next run does (#1551)", async () => {
+    evaThing(
+      "Mail",
+      "id: mail\ntext: The check starts.\nfile: Notes/plan.md\nrepetitions: 1\nrepetitionsUnit: anyTime\nwait: 1\nwaitUnit: hour",
+    );
+    answers.set("Mail", { text: "", failure: "The login expired.", worked: false });
+    const work = runner();
+    await work.tick();
+    later(10);
+    await work.tick();
+    answers.delete("Mail");
+    later(10);
+    await work.tick();
+    later(60);
+    await work.tick();
+    const fired = events.flatMap((event) => (event.kind === "eva_work_fired" ? [[event.text, event.file]] : []));
+    expect(fired).toEqual([
+      ["The check starts.", "Notes/plan.md"],
+      [null, null],
+      [null, null],
+      ["The check starts.", "Notes/plan.md"],
+    ]);
+  });
+
+  test("a failed run keeps its chat when the person wrote in it (#1551)", async () => {
+    evaThing("Briefing", "id: briefing");
+    answers.set("Briefing", { text: "", failure: "The login expired.", worked: false, personWrote: true });
+    await runner().tick();
+    expect(chats.map(({ deliver }) => deliver)).toEqual([true]);
+    expect(events.at(-1)).toMatchObject({ kind: "eva_work_answered", failure: "The login expired." });
+  });
+
   test("a Thing with no prompt fails with no chat", async () => {
     evaThing("Empty", "id: empty", "");
     await runner().tick();
@@ -259,7 +314,7 @@ describe("a failed Thing", () => {
           throw new Error("No engine.");
         },
         send: () => Promise.resolve(null),
-        answerOf: () => ({ text: "", personWrote: false }),
+        answerOf: () => ({ text: "", personWrote: false, worked: false }),
         endRun: () => undefined,
       },
     });

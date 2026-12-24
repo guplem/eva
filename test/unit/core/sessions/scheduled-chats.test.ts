@@ -7,12 +7,17 @@ let calls: string[];
 let logs: string[];
 let broken: boolean;
 let modelAlias: string;
+let turns: { answerText: string; toolCount: number; taskCount: number }[];
 
 beforeEach(() => {
   calls = [];
   logs = [];
   broken = false;
   modelAlias = "haiku";
+  turns = [
+    { answerText: "one", toolCount: 0, taskCount: 0 },
+    { answerText: "two", toolCount: 0, taskCount: 0 },
+  ];
 });
 
 function make(): ScheduledChats {
@@ -21,7 +26,7 @@ function make(): ScheduledChats {
       id: "s1",
       mode: "assistant",
       modelAlias,
-      turns: [{ answerText: "one" }, { answerText: "two" }],
+      turns,
     }) as unknown as SessionRecord;
   const change = (call: string): SessionRecord => {
     calls.push(call);
@@ -73,7 +78,20 @@ describe("ScheduledChats", () => {
       "hold s1",
       "send s1 Do it schedule",
     ]);
-    expect(chats.answerOf("s1")).toEqual({ text: "one\n\ntwo", personWrote: false });
+    expect(chats.answerOf("s1")).toEqual({ text: "one\n\ntwo", personWrote: false, worked: true });
+  });
+
+  test("a run worked when it wrote text, used a tool or started a task (#1551)", () => {
+    const nothing = { answerText: " ", toolCount: 0, taskCount: 0 };
+    const workedWith = (...all: typeof turns): boolean => {
+      turns = all;
+      return make().answerOf("s1").worked;
+    };
+    expect(workedWith()).toBe(false);
+    expect(workedWith(nothing, nothing)).toBe(false);
+    expect(workedWith(nothing, { ...nothing, answerText: "Half" })).toBe(true);
+    expect(workedWith({ ...nothing, toolCount: 1 }, nothing)).toBe(true);
+    expect(workedWith({ ...nothing, taskCount: 1 })).toBe(true);
   });
 
   test("only a message of the person during the run counts", async () => {

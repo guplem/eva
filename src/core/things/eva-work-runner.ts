@@ -8,7 +8,7 @@
  * The prompt runs as a scheduled prompt did: a fresh chat, named after the Thing, answers it. The header key `model`
  * picks the model, and `enabled: false` turns the Thing off. `[[quiet]]` and `[[done]]` keep their meaning, and
  * `[[done]]` completes the Thing for good. The completion is written when a run starts. A Thing that fails loses that
- * completion and waits for the next round, and the person gets an alert.
+ * completion and waits for the next round, and the person gets an alert. A failed run that did nothing leaves no chat.
  *
  * Each round also runs the calendar pass of the person's Things (#1414), on its own and before the work.
  */
@@ -21,6 +21,13 @@ import { ZonedDate } from "./engine/zoned-date.ts";
 import type { ThingEntry } from "./thing-scan.ts";
 import type { ThingsService } from "./things-service.ts";
 
+/** What the chat of a run holds at its end. */
+export interface RunAnswer {
+  readonly text: string;
+  readonly personWrote: boolean;
+  readonly worked: boolean;
+}
+
 /** The chats of the runs of Eva's work. Each run with a prompt gets a fresh chat. */
 export interface ScheduledChatStarter {
   /** Without a model, the settings' model for new chats. */
@@ -31,11 +38,12 @@ export interface ScheduledChatStarter {
    */
   send(sessionId: string, prompt: string): Promise<string | null>;
   /**
-   * The whole answer of the chat's run, and whether the person wrote in the chat during it. A
-   * run has a fresh chat, so every turn of the chat belongs to the run.
+   * The whole answer of the chat's run, and whether the person wrote in the chat during it. `worked`
+   * is false when the run wrote no text, used no tool and started no task. A run has a fresh chat, so
+   * every turn of the chat belongs to the run.
    */
-  answerOf(sessionId: string): { readonly text: string; readonly personWrote: boolean };
-  /** The run is over. `deliver` false: a quiet run, so its push goes nowhere and its chat goes. */
+  answerOf(sessionId: string): RunAnswer;
+  /** The run is over. `deliver` false: a run that reaches nobody, so its push goes nowhere and its chat goes. */
   endRun(sessionId: string, deliver: boolean): void;
 }
 
@@ -46,7 +54,7 @@ export type EvaWorkEvent =
       readonly kind: "eva_work_fired";
       readonly thingId: string;
       readonly name: string;
-      /** The fixed text to send, or null. */
+      /** The fixed text to send, or null. Null too when a new try follows a failed run that sent it. */
       readonly text: string | null;
       /** The vault file to send, as a path from the vault root, or null. */
       readonly file: string | null;
@@ -55,8 +63,8 @@ export type EvaWorkEvent =
     }
   | {
       /**
-       * A run ended with something to tell, or failed (#687). A front end shows the answer now: it held the run's
-       * text back, so a quiet run reaches nobody.
+       * A run ended with something to tell, or failed after it did some work (#687, #1551). A front end shows
+       * the answer now: it held the run's text back, so a quiet run reaches nobody.
        */
       readonly kind: "eva_work_answered";
       readonly thingId: string;
@@ -145,6 +153,8 @@ export class EvaWorkRunner {
   private readonly options: EvaWorkRunnerOptions;
   private readonly listeners: Set<EvaWorkListener>;
   private readonly notTakenBack: Set<string>;
+  /** The Things whose failed run sent its text and file already: the next try does not send them again (#1551). */
+  private readonly alreadySent: Set<string>;
   private lastRound: number | null;
   private running: boolean;
   private runningThing: boolean;
@@ -153,6 +163,7 @@ export class EvaWorkRunner {
     this.options = options;
     this.listeners = new Set();
     this.notTakenBack = new Set();
+    this.alreadySent = new Set();
     this.lastRound = null;
     this.running = false;
     this.runningThing = false;
@@ -280,7 +291,13 @@ export class EvaWorkRunner {
       result = { failure: `Its run stopped: ${errorText(error)}`, done: false };
     }
     this.notTakenBack.delete(id);
-    if (result.failure !== null) return await this.takeBack(id, startedAt, result.failure);
+    if (result.failure !== null) {
+      const failure = await this.takeBack(id, startedAt, result.failure);
+      // With its completion still there, the next run is a new one, not a new try.
+      if (this.notTakenBack.has(id)) this.alreadySent.delete(id);
+      return failure;
+    }
+    this.alreadySent.delete(id);
     if (!result.done) return null;
     try {
       // The end for good adds its own completion: the one of the start goes, so the run counts once.
@@ -330,7 +347,9 @@ export class EvaWorkRunner {
       }
     }
     // Before the prompt: a front end opens the topic of the Thing first, so the answer has a place to go.
-    await this.emit({ kind: "eva_work_fired", thingId: id, name, text: steps.text, file: steps.file, sessionId });
+    const { text, file } = this.alreadySent.has(id) ? { text: null, file: null } : steps;
+    await this.emit({ kind: "eva_work_fired", thingId: id, name, text, file, sessionId });
+    this.alreadySent.add(id);
     if (sessionId === null || steps.prompt === null) return { failure: null, done: false };
     const failure = await this.options.chats
       .send(sessionId, `${steps.prompt}\n\n${scheduledRunNote}`)
@@ -338,12 +357,15 @@ export class EvaWorkRunner {
     return await this.endRun(name, id, sessionId, failure);
   }
 
-  /** The chat of a run is free. A quiet run reaches nobody. A failed run is never quiet and never ends the Thing. */
+  /**
+   * The chat of a run is free. A quiet run reaches nobody. A failed run never ends the Thing. It reaches nobody when
+   * it did nothing: its alert says why, and each round tries again, so its chats would only pile up (#1551).
+   */
   private async endRun(name: string, id: string, sessionId: string, failure: string | null): Promise<RunResult> {
     // The run always ends, also when its chat is gone: a held push and "typing" must not wait for good.
     let deliver = true;
     try {
-      let answer: { readonly text: string; readonly personWrote: boolean };
+      let answer: RunAnswer;
       try {
         answer = this.options.chats.answerOf(sessionId);
       } catch (error) {
@@ -352,7 +374,8 @@ export class EvaWorkRunner {
       }
       const answered = { kind: "eva_work_answered", thingId: id, name, sessionId, text: answer.text } as const;
       if (failure !== null) {
-        await this.emit({ ...answered, failure });
+        deliver = answer.personWrote || answer.worked;
+        if (deliver) await this.emit({ ...answered, failure });
         return { failure, done: false };
       }
       const markers = runAnswerMarkers(answer.text);

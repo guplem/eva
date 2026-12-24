@@ -1,8 +1,8 @@
 #!/bin/sh
 # Removes Eva from Linux with one command:
 #   curl -fsSL https://github.com/guplem/eva/releases/latest/download/uninstall.sh | sh
-# It asks before each step, and Enter keeps the safe answer. It stops each Eva that you pick and
-# removes her start at login. Then it can delete her folder, the eva program, and the programs
+# Each question shows the answer of Enter, and nothing of the person goes without a yes. It stops each Eva that you
+# pick and removes her start at login. Then it can delete her folder, the eva program, and the programs
 # that Eva installed for every Eva on this computer. Your vault on GitHub always stays.
 # The CI runs it after the install test (scripts/smoke-install.sh).
 set -eu
@@ -97,9 +97,11 @@ stop_eva() {
 }
 
 # Lists each git folder under the Eva folder with changes that are not on its remote yet: the
-# vault copy, and the clones of its projects.
+# vault copy, and each repository of a clone, repos/clone-<n>/<repository>. An old clone is itself the
+# git folder (listClones in clones.ts). The last pattern finds a repository such as `.github`.
 unsaved_work() {
-  for repository in "$1/vault" "$1"/vault/Projects/*/repos/*; do
+  for repository in "$1/vault" "$1"/vault/Projects/*/repos/* "$1"/vault/Projects/*/repos/*/* \
+    "$1"/vault/Projects/*/repos/*/.[!.]*; do
     [ -d "$repository/.git" ] || [ -f "$repository/.git" ] || continue
     if [ -n "$(git -C "$repository" status --porcelain 2>/dev/null)" ] ||
       [ -n "$(git -C "$repository" log --branches --not --remotes --oneline 2>/dev/null)" ]; then
@@ -259,7 +261,7 @@ after_steps() {
 main() {
   say ""
   say "Eva uninstall"
-  say "  Each question has a safe answer in [brackets]. Press Enter to keep it, or Ctrl+C to stop."
+  say "  Each question shows the answer of Enter in [brackets]. Press Ctrl+C to stop."
   [ "$(uname -s)" = "Linux" ] || fail "this script is for Linux. On Windows, use uninstall.ps1."
   choose_input
 

@@ -106,7 +106,9 @@ function Uninstall-Eva {
     $ErrorActionPreference = 'SilentlyContinue'
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return @() }
     $vault = Join-Path $evaHome 'vault'
-    $repositories = @($vault) + @(Get-ChildItem -Path (Join-Path $vault 'Projects\*\repos\*') -Directory -ErrorAction SilentlyContinue |
+    # Each repository of a clone, repos\clone-<n>\<repository>. An old clone is itself the git folder (listClones in clones.ts).
+    $clonePaths = (Join-Path $vault 'Projects\*\repos\*'), (Join-Path $vault 'Projects\*\repos\*\*')
+    $repositories = @($vault) + @(Get-ChildItem -Path $clonePaths -Directory -ErrorAction SilentlyContinue |
         ForEach-Object { $_.FullName })
     @($repositories | Where-Object {
         (Test-Path (Join-Path $_ '.git')) -and (

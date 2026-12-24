@@ -221,8 +221,9 @@ export function FilePreview({
             <button
               className="ghost"
               onClick={() => {
-                // The error is about the save of this draft.
+                // The error and the password form are about the save of this draft.
                 setProblem(null);
+                setLocked(false);
                 setDraft(null);
               }}
             >

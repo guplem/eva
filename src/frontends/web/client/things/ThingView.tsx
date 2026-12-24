@@ -132,7 +132,15 @@ export function ThingView({
           {details.message}{" "}
           {owner === "eva" ? "Fix its file in the vault, or ask Eva to." : "Choose Raw to read its text."}
         </span>
-        <button onClick={() => setLoads((value) => value + 1)}>Try again</button>
+        <button
+          onClick={() => {
+            // An older error, such as of a Complete that failed, must not come back with the Thing.
+            setProblem(null);
+            setLoads((value) => value + 1);
+          }}
+        >
+          Try again
+        </button>
       </div>
     );
 

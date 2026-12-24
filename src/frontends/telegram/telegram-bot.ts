@@ -165,7 +165,7 @@ export class TelegramBot {
     const { approvals, evaWork } = this.wiring;
     this.unsubscribe = eva.sessions.subscribe((event) => {
       void this.wiring.events.onEvent(event);
-      if (event.kind === "session_archived" && event.reminder === true)
+      if (event.kind === "session_archived" && event.remindedBranchId !== undefined)
         void this.wiring.alerts.sendReminder(event.sessionId);
     });
     this.unsubscribeEvaWork = eva.evaWork.onRun((event) => evaWork.onEvent(event));

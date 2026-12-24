@@ -5,6 +5,7 @@
  */
 import type { Eva } from "../../core/eva.ts";
 import { button } from "./telegram-buttons.ts";
+import { chatActivityTime } from "../../shared/chat-activity.ts";
 import { extractFileMarkers } from "../../shared/file-markers.ts";
 import { pageLine } from "./telegram-pages.ts";
 import type { Project } from "../../core/projects/project-catalog.ts";
@@ -97,7 +98,7 @@ export class TelegramChats {
     const chats = eva.sessions
       .list()
       .filter((session) => session.parentId === null && session.source !== "schedule" && !session.archived)
-      .sort((first, second) => lastActivityOf(second).localeCompare(lastActivityOf(first)));
+      .sort((first, second) => chatActivityTime(second).localeCompare(chatActivityTime(first)));
     if (chats.length === 0) {
       await sender.send(chatId, topicId, "No chats yet. Write a message to start one.");
       return;
@@ -463,8 +464,4 @@ function chatLabel(chat: SessionRecord, projects: readonly Project[]): string {
   const kind = chatKind(chat);
   const type = projects.find((project) => project.id === chat.projectId)?.frontMatter.type;
   return kind === "assistant" ? "" : `${chatKindName(kind, type)}: `;
-}
-
-function lastActivityOf(session: SessionRecord): string {
-  return session.lastTurnAt ?? session.createdAt;
 }

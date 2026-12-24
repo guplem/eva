@@ -69,9 +69,9 @@ describe("alerts, logs and restart", () => {
     clock = new Date(clock.getTime() + 60_000);
     eva.sessions.wakeReminders();
     await settle(bot, () => telegram.sentTexts().length > 0);
-    expect(telegram.sentTexts()).toEqual([
-      'Reminder: the chat "Plan the garden" is back in your list. Send /chats to open it here.',
-    ]);
+    expect(telegram.sentTexts()).toEqual(['Reminder: the chat "Plan the garden" is back in your list.']);
+    // The button opens the chat, as a button of /chats does.
+    expect(JSON.stringify(telegram.callsTo("sendMessage")[0]?.params["reply_markup"])).toContain(`o:${chat.id}`);
     await bot.stop();
   });
 

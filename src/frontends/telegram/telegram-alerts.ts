@@ -91,11 +91,9 @@ export class TelegramAlerts {
     const pairedChat = this.options.pairedChat();
     if (pairedChat === null) return;
     const { title } = this.options.eva.sessions.get(sessionId);
-    await this.options.sender.send(
-      pairedChat,
-      null,
-      `Reminder: the chat "${title}" is back in your list. Send /chats to open it here.`,
-    );
+    await this.options.sender.send(pairedChat, null, `Reminder: the chat "${title}" is back in your list.`, {
+      inline_keyboard: [[{ text: "Open the chat here", callback_data: `o:${sessionId}` }]],
+    });
   }
 
   /**

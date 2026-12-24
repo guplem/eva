@@ -71,12 +71,12 @@ describe("a chat that comes back with a reminder (#1521)", () => {
     feed("web", received("telegram"), { kind: "session_archived", archived: true });
     feed("web", { kind: "session_archived", archived: false });
     expect(sent).toEqual([]);
-    feed("web", { kind: "session_archived", archived: false, reminder: true });
+    feed("web", { kind: "session_archived", archived: false, remindedBranchId: "fork" });
     expect(sent).toEqual([
       {
         kind: "schedules",
-        sessionId: "web",
-        key: "chat:web",
+        sessionId: "fork",
+        key: "chat:fork",
         title: "Plan the trip",
         body: "You asked for a reminder. This chat is back in your list.",
       },

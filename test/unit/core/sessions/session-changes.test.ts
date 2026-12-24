@@ -119,8 +119,20 @@ describe("a chat that comes back at a time (#1521)", () => {
     expect(store.get("a")).toMatchObject({ archived: false, remindAt: null, remindedAt: soon, seenTurns: 1 });
     expect(sent).toMatchObject([
       { kind: "session_archived", archived: true },
-      { kind: "session_archived", archived: false, reminder: true },
+      { kind: "session_archived", archived: false, remindedBranchId: "a" },
+      { kind: "session_seen", seenTurns: 1 },
     ]);
+  });
+
+  test("marks the branch that the chat opens on, so the unread mark goes when the person opens it", () => {
+    const { changes, store, sent } = parts;
+    store.save(chatRecord("a", { turns: [{}, {}], lastTurnAt: "2026-10-14T10:00:00.000Z" }));
+    store.save(chatRecord("fork", { parentId: "a", turns: [{}], lastTurnAt: "2026-10-14T11:00:00.000Z" }));
+    changes.setArchived("a", true, soon);
+    now = new Date(soon);
+    changes.wakeReminders();
+    expect([store.get("a")?.seenTurns, store.get("fork")?.seenTurns]).toEqual([2, 0]);
+    expect(sent[1]).toMatchObject({ sessionId: "a", remindedBranchId: "fork" });
   });
 
   test("a new time replaces the old one, and Archive or Unarchive ends the reminder", () => {
@@ -162,22 +174,43 @@ describe("a chat that comes back at a time (#1521)", () => {
     expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
   });
 
-  test("a chat that fails to save does not hold back the others", () => {
+  test("a retry that the person asked for ends the reminder, as their message does", async () => {
+    const { changes, queue, store } = parts;
+    changes.setArchived("a", true, soon);
+    await queue.send("a", "Try again", "eva", { fromPerson: true });
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
+  });
+
+  /** Fails the next save after the change in memory, as a full disk does. */
+  function failNextSave(): void {
+    const { store } = parts;
+    const save = store.save.bind(store);
+    store.save = (session): void => {
+      store.save = save;
+      store.keep(session);
+      throw new Error("The disk is full.");
+    };
+  }
+
+  test("a chat that fails to save tries again, and does not hold back the others", () => {
     const { changes, store } = parts;
     changes.setArchived("a", true, soon);
     changes.setArchived("new", true, soon);
     now = new Date(soon);
-    const save = store.save.bind(store);
-    let failures = 1;
-    store.save = (session): void => {
-      failures -= 1;
-      if (failures >= 0) throw new Error("The disk is full.");
-      save(session);
-    };
+    failNextSave();
     changes.wakeReminders();
-    expect(store.list().filter((chat) => chat.archived)).toHaveLength(1);
+    expect(store.list().map((chat) => chat.archived)).toEqual([true, false]);
     expect(parts.logged.join()).toContain("could not bring back a chat");
     changes.wakeReminders();
-    expect(store.list().filter((chat) => chat.archived)).toHaveLength(0);
+    expect(store.get("a")).toMatchObject({ archived: false, remindedAt: soon });
+  });
+
+  test("a reminder that fails to save is set again by a second try", () => {
+    const { changes, store, sent } = parts;
+    failNextSave();
+    expect(() => changes.setArchived("a", true, soon)).toThrow("The disk is full.");
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
+    changes.setArchived("a", true, soon);
+    expect(sent).toHaveLength(1);
   });
 });

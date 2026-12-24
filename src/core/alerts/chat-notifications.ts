@@ -112,7 +112,8 @@ export class ChatNotifications {
         return;
       case "session_archived":
         // The person asked for it, so it comes for a chat of Telegram too (#1521).
-        if (event.reminder === true) this.notify(sessionId, "schedules", chatIsBack);
+        if (event.remindedBranchId !== undefined)
+          this.notify(sessionId, "schedules", chatIsBack, event.remindedBranchId);
         return;
       case "session_deleted":
         this.forget(sessionId);
@@ -168,13 +169,14 @@ export class ChatNotifications {
     this.notify(sessionId, kind, body);
   }
 
-  private notify(sessionId: string, kind: ChatNotification["kind"], body: string): void {
+  /** `branchId`: the branch that a tap opens. A device closes the notification when this branch has no unseen answer. */
+  private notify(sessionId: string, kind: ChatNotification["kind"], body: string, branchId = sessionId): void {
     const chat = this.options.chatOf(sessionId);
     if (chat === null) return;
     this.options.onNotification({
       kind,
-      sessionId,
-      key: `chat:${sessionId}`,
+      sessionId: branchId,
+      key: `chat:${branchId}`,
       title: chat.title.trim() === "" ? "Eva" : chat.title,
       body: shorten(body),
     });

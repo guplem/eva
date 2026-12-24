@@ -48,6 +48,13 @@ export function redactedJsonText(text: string, redact: (text: string) => string)
   return redact(JSON.stringify(redactedValue(parsed, redact), null, 2));
 }
 
+/** One JSON line of a value, such as a log record, with each string redacted before JSON escapes it (#1515). */
+export function redactedJsonLine(value: unknown, redact: (text: string) => string): string {
+  // The first round gives plain JSON values: a Date, for example, becomes its text.
+  const plain: unknown = JSON.parse(JSON.stringify(value));
+  return redact(JSON.stringify(redactedValue(plain, redact)));
+}
+
 function redactedValue(value: unknown, redact: (text: string) => string): unknown {
   if (typeof value === "string") return redact(value);
   if (Array.isArray(value)) return value.map((item) => redactedValue(item, redact));

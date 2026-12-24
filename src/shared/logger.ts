@@ -6,6 +6,7 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Redactor } from "./redaction.ts";
+import { redactedJsonLine } from "./tool-details.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -31,9 +32,16 @@ export class FileLogger implements Logger {
 
   log(level: LogLevel, message: string, details?: Readonly<Record<string, unknown>>): void {
     const at = this.options.now();
-    const record = { at: at.toISOString(), level, message, ...(details === undefined ? {} : { details }) };
-    const line = this.options.redactor.redact(JSON.stringify(record));
+    const record = { at: at.toISOString(), level, message };
+    const redact = (text: string): string => this.options.redactor.redact(text);
     try {
+      let line: string;
+      try {
+        line = redactedJsonLine(details === undefined ? record : { ...record, details }, redact);
+      } catch {
+        // JSON cannot hold a detail, such as a circular object. The message is still worth a line.
+        line = redactedJsonLine(record, redact);
+      }
       // The log can hold chat text, so only the OS user may read it. Windows ignores the mode.
       mkdirSync(this.options.folder, { recursive: true, mode: 0o700 });
       appendFileSync(join(this.options.folder, `eva-${at.toISOString().slice(0, 10)}.jsonl`), `${line}\n`, {

@@ -29,6 +29,29 @@ describe("FileLogger", () => {
     });
   });
 
+  test("redacts a secret that JSON escapes, and keeps a record with a cut private key readable (#1515)", () => {
+    const secret = 'pass"word\\with\nlines';
+    const redactor = new Redactor();
+    redactor.addSecret(secret);
+    const at = new Date("2026-10-14T10:30:00Z");
+    const logger = new FileLogger({ folder, redactor, now: () => at });
+    logger.log("error", `Failed with ${secret}`, { nested: [{ value: secret }], at });
+    logger.log("error", "Bad key", { key: "-----BEGIN PRIVATE KEY-----\nMIIabc", file: "id_rsa" });
+    const text = readFileSync(join(folder, "eva-2026-10-14.jsonl"), "utf-8");
+    expect(text).not.toContain("word");
+    expect(text).not.toContain("MIIabc");
+    expect(readRecentLogEntries(folder, { minimumLevel: "warn", limit: 5 })).toMatchObject([
+      { message: "Failed with [redacted]", summary: 'nested: [{"value":"[redacted]"}], at: 2026-10-14T10:30:00.000Z' },
+      { message: "Bad key", summary: "key: [redacted], file: id_rsa" },
+    ]);
+  });
+
+  test("a detail that JSON cannot hold never throws, and the message still reaches the log", () => {
+    const logger = new FileLogger({ folder, redactor: new Redactor(), now: () => new Date() });
+    expect(() => logger.log("warn", "hello", { size: 1n })).not.toThrow();
+    expect(readRecentLogEntries(folder, { minimumLevel: "warn", limit: 5 })).toMatchObject([{ message: "hello" }]);
+  });
+
   test("removes log files older than the retention period", () => {
     mkdirSync(folder, { recursive: true });
     const old = join(folder, "eva-2026-09-01.jsonl");

@@ -11,6 +11,17 @@ import { FakeEngine } from "../../support/fake-engine.ts";
 import { fakeGoogle, type FakeGoogle } from "../../support/fake-google.ts";
 import { home, sandbox, setClock, start, useEvaTestbed, vault } from "../../support/eva-testbed.ts";
 
+let fake: FakeGoogle;
+let started: Eva | null = null;
+
+// Before the hook of the testbed, which removes the home of the test: Bun runs the hooks in this order.
+afterEach(async () => {
+  // A change syncs its event in the background. The syncs run one by one, so this pass ends after the last one.
+  await started?.thingCalendar.pass();
+  started = null;
+  fake.stop();
+});
+
 useEvaTestbed();
 
 const client = {
@@ -25,17 +36,11 @@ const google = {
 };
 const dentist = "---\nid: dentist\nstartDate: 2026-10-15T10:00:00+02:00\nfinishDate: 2026-10-15T14:00:00+02:00\n---\n";
 
-let fake: FakeGoogle;
-
 beforeEach(() => {
   fake = fakeGoogle();
   fake.grantedScope = googleScopes(google).join(" ");
   sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "example-pc", since: "" }));
   sandbox.write(vault, "Life/Things/Dentist.thing.md", dentist);
-});
-
-afterEach(() => {
-  fake.stop();
 });
 
 function startWithGoogle(config: typeof defaultConfig.google = google): Eva {
@@ -53,11 +58,12 @@ function startWithGoogle(config: typeof defaultConfig.google = google): Eva {
       expiry: null,
     }),
   );
-  return start(
+  started = start(
     new FakeEngine(),
     { machineName: "example-pc", google: config },
     { secrets: { claudeOauthToken: "oauth-token-value-for-tests", ...client }, googleBaseUrl: fake.url },
   );
+  return started;
 }
 
 function collect(instance: Eva): Alert[] {

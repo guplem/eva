@@ -144,7 +144,7 @@ export async function runChat(options: ChatOptions): Promise<void> {
         const isOpen = (): boolean => !resolved.has(asked.requestId);
         const body =
           asked.questions === undefined
-            ? await readApproval(readLineOrClose, options.write)
+            ? await readApproval(readLineOrClose, options.write, isOpen)
             : await readQuestionAnswers(asked.questions, readLineOrClose, options.write, isOpen);
         if (streamIsClosed()) break;
         if (body === null) {
@@ -169,13 +169,15 @@ export async function runChat(options: ChatOptions): Promise<void> {
 
 type ApprovalBody = { answer: "allow"; answers: QuestionAnswer[] } | { answer: "allow" | "deny" };
 
-/** An input that ends denies, as no answer is coming. */
+/** An input that ends denies, as no answer is coming. Null when another front end answered first (#1514). */
 async function readApproval(
   readLine: () => Promise<string | null>,
   write: (text: string) => void,
-): Promise<ApprovalBody> {
+  isOpen: () => boolean,
+): Promise<ApprovalBody | null> {
   write("  Allow it? [y/N] ");
   const line = await readLine();
+  if (!isOpen()) return null;
   return { answer: line?.trim().toLowerCase().startsWith("y") === true ? "allow" : "deny" };
 }
 

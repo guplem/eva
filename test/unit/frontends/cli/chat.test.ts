@@ -446,8 +446,13 @@ describe("the model's questions (#544)", () => {
     }
   });
 
-  for (const timedOut of [false, true]) {
-    test(`a question that ends elsewhere while the terminal waits sends no answer from here (timed out: ${String(timedOut)})`, async () => {
+  for (const [what, timedOut] of [
+    ["question", false],
+    ["question", true],
+    ["permission", false],
+    ["permission", true],
+  ] as const) {
+    test(`a ${what} that ends elsewhere while the terminal waits sends no answer from here (timed out: ${String(timedOut)})`, async () => {
       const paths: string[] = [];
       const event = (payload: Record<string, unknown>, seqNumber: number): string =>
         JSON.stringify({ ...payload, sessionId: "s1", seq: seqNumber, at: "2026-10-20T10:00:00.000Z" });
@@ -461,7 +466,7 @@ describe("the model's questions (#544)", () => {
                   requestId: "r1",
                   toolName: "AskUserQuestion",
                   summary: "Which format?",
-                  questions: [single],
+                  ...(what === "question" ? { questions: [single] } : {}),
                 },
                 1,
               ),
@@ -484,7 +489,7 @@ describe("the model's questions (#544)", () => {
           write: (text) => {
             written.push(text);
             // The terminal asks: the web app answers now, while the terminal waits for a line.
-            if (text.startsWith("  Answer")) {
+            if (text.startsWith(what === "question" ? "  Answer" : "  Allow it?")) {
               api.send(
                 event({ kind: "approval_resolved", requestId: "r1", answer: timedOut ? "deny" : "allow", timedOut }, 2),
               );

@@ -72,6 +72,15 @@ export function startEva(
   return eva;
 }
 
+/** Starts an Eva whose model calls fail, so the explanation of an approval sends no extra edit. */
+export function startEvaWithoutModelCalls(script?: FakeTurnScript): Eva {
+  // An engine of its own counts the turns, so a model call takes no turn number.
+  const turns = new FakeEngine(script);
+  return startEva((request) =>
+    request.mode === "model-call" ? [{ kind: "turn_failed", reason: "no login" }] : turns.runTurn(request),
+  );
+}
+
 /** A turn that runs until it is stopped. */
 export async function* untilStopped(request: Parameters<FakeTurnScript>[0]): AsyncIterable<EngineEventPayload> {
   await new Promise<void>((resolve) => {
@@ -109,6 +118,15 @@ export async function settle(bot: TelegramBot, until: () => boolean): Promise<vo
     await Bun.sleep(10);
   }
   if (!until()) throw new Error("the expected Telegram call never came");
+}
+
+/** Polls for a time, for a check that nothing more comes. */
+export async function pollFor(bot: TelegramBot, ms: number): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    await bot.pollOnce();
+    await Bun.sleep(10);
+  }
 }
 
 /** The reply markup of the last message whose text holds `part`, as JSON. */

@@ -75,7 +75,5 @@ describe("widgetPolicy", () => {
   test("let a widget open a link in a new tab, and give it no other sandbox right (#780)", () => {
     // The frame and the policy share one list, so the grid and a page opened in its own tab agree.
     expect(widgetSandbox).toBe("allow-scripts allow-popups allow-popups-to-escape-sandbox");
-    expect(widgetSandbox).not.toContain("allow-top-navigation");
-    expect(widgetSandbox).not.toContain("allow-same-origin");
   });
 });

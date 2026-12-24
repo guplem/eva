@@ -9,6 +9,15 @@ import { isEvaError } from "../../../../src/shared/errors.ts";
 let folder: string;
 let vault: string;
 
+function codeOf(action: () => unknown): string | null {
+  try {
+    action();
+    return null;
+  } catch (error) {
+    return isEvaError(error) ? error.code : "another error";
+  }
+}
+
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "eva-secret-moves-"));
   vault = join(folder, "vault");
@@ -29,15 +38,6 @@ function write(relativePath: string, content: string): void {
 }
 
 describe("encryptMoveOf: the new name of the Encrypt action (#1108)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a vault file gets the .eva-secret end, in its own folder", () => {
     expect(encryptMoveOf(vault, "notes.txt")).toEqual({ from: "notes.txt", to: "notes.txt.eva-secret" });
     expect(encryptMoveOf(vault, "Methods/Plan.md")).toEqual({
@@ -83,15 +83,6 @@ describe("encryptMoveOf: the new name of the Encrypt action (#1108)", () => {
 describe("decryptMoveOf: the new name of the Decrypt action (#1109)", () => {
   const encrypted =
     "Encrypted by Eva. Open this file in Eva's Files page to read it.\neva-encrypted-v1 0123456789abcdef\nAAAA\n";
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("an encrypted .eva-secret file loses its end, in any letter case, in its own folder", () => {
     write("Photos/photo.jpg.eva-secret", encrypted);
     write("Photos/scan.PDF.EVA-SECRET", encrypted);
@@ -123,15 +114,6 @@ describe("decryptMoveOf: the new name of the Decrypt action (#1109)", () => {
 describe("decryptMoveOf: places and names that stay encrypted (review of #1109)", () => {
   const encrypted =
     "Encrypted by Eva. Open this file in Eva's Files page to read it.\neva-encrypted-v1 0123456789abcdef\nAAAA\n";
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a file in a clone and a name that agents or git read are refused", () => {
     const clone = "Projects/2025-03-02-1015-example-app/repos/example-app-0";
     write(`${clone}/key.txt.eva-secret`, encrypted);

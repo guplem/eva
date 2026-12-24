@@ -32,6 +32,15 @@ let folder: string;
 let vault: string;
 const keep = (text: string): string => text;
 
+function codeOf(action: () => unknown): string | null {
+  try {
+    action();
+    return null;
+  } catch (error) {
+    return isEvaError(error) ? error.code : "another error";
+  }
+}
+
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "eva-browser-"));
   vault = join(folder, "vault");
@@ -298,15 +307,6 @@ describe("saveVaultFile (issue 308)", () => {
     if (shown.kind !== "file") throw new Error(`${relativePath} is not a text file.`);
     return shown.version;
   };
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a save writes the text and answers the file with its new version", () => {
     const saved = saveVaultFile(vault, "notes.txt", versionOf("notes.txt"), "Buy bread.\n", keep);
     expect(saved).toMatchObject({ kind: "file", path: "notes.txt", text: "Buy bread.\n", size: 11, editable: true });
@@ -411,15 +411,6 @@ test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
 );
 
 describe("renameVaultEntry (issue 343)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a file and a folder get the new name and answer their new path", () => {
     expect(renameVaultEntry(vault, "notes.txt", "shopping.txt")).toBe("shopping.txt");
     expect(readFileSync(join(vault, "shopping.txt"), "utf-8")).toBe("Buy milk.\n");
@@ -531,15 +522,6 @@ describe("existingVaultPaths (#932)", () => {
 });
 
 describe("createVaultEntry: New file and New folder (#1117)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("an empty file and a folder appear in the chosen folder, and answer their path", () => {
     expect(createVaultEntry(vault, "Methods", "Ideas.md", "file")).toBe("Methods/Ideas.md");
     expect(readFileSync(join(vault, "Methods/Ideas.md"), "utf-8")).toBe("");
@@ -566,15 +548,6 @@ describe("createVaultEntry: New file and New folder (#1117)", () => {
 });
 
 describe("deleteVaultEntry (#1117)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a file and a whole folder go", () => {
     deleteVaultEntry(vault, "notes.txt");
     expect(existsSync(join(vault, "notes.txt"))).toBe(false);
@@ -621,15 +594,6 @@ describe("deleteVaultEntry (#1117)", () => {
 });
 
 describe("duplicateVaultFile (#1117)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("the copy lands next to the file with a free name", () => {
     expect(duplicateVaultFile(vault, "Methods/Plan.md")).toBe("Methods/Plan copy.md");
     expect(duplicateVaultFile(vault, "Methods/Plan.md")).toBe("Methods/Plan copy 2.md");
@@ -647,14 +611,6 @@ describe("duplicateVaultFile (#1117)", () => {
 });
 
 describe("delete and duplicate keep what no commit keeps (#1117 review)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
   const token = `ghp_${"a".repeat(36)}`;
 
   test("a path with a part that ends in a dot or a space is refused, so Windows cannot name the layout", () => {
@@ -699,15 +655,6 @@ describe("delete and duplicate keep what no commit keeps (#1117 review)", () => 
 });
 
 describe("delete, duplicate and create follow the rules of the vault sync (#1117 second review)", () => {
-  const codeOf = (action: () => unknown): string | null => {
-    try {
-      action();
-      return null;
-    } catch (error) {
-      return isEvaError(error) ? error.code : "another error";
-    }
-  };
-
   test("a binary file that looks like a loose token by chance still goes, as the sync commits it", () => {
     write("Media/photo.jpg", Buffer.concat([Buffer.from([0xff, 0xd8, 0]), Buffer.from(`123456789:${"a".repeat(35)}`)]));
     deleteVaultEntry(vault, "Media");

@@ -14,6 +14,7 @@ import { Widgets, type WidgetsOptions } from "../../../../src/core/widgets/widge
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { createGitSandbox, gitEnvironment, gitHookTimeoutMs, type GitSandbox } from "../../../support/git-sandbox.ts";
+import { text } from "./widgets-support.ts";
 
 const id = "example-owner/habits";
 const url = "https://github.com/example-owner/habits";
@@ -57,10 +58,6 @@ let widgets: Widgets;
 function write(root: string, path: string, content: string): void {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), content);
-}
-
-function text(body: string | Uint8Array | undefined): string {
-  return typeof body === "string" ? body : Buffer.from(body ?? new Uint8Array()).toString();
 }
 
 async function failure(work: () => unknown): Promise<unknown> {

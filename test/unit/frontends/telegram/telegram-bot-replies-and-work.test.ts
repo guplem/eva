@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { commands as botCommands } from "../../../../src/frontends/telegram/telegram-bot.ts";
 import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
@@ -335,8 +336,10 @@ describe("Eva's work (lessons 70, 126)", () => {
   test("a quiet run sends nothing", async () => {
     writeWork("Reply", "", "Any reply?");
     createEva((request) => FakeEngine.answer(request, "[[quiet]]"));
-    createBot();
+    const bot = createBot();
     eva.startBackgroundWork();
+    // Eva counts as idle until the run starts, so wait for the run first.
+    await settle(bot, () => engine.requests.length === 1);
     await eva.idle();
     expect(telegram.sentTexts()).toEqual([]);
   });
@@ -366,6 +369,7 @@ describe("Eva's work (lessons 70, 126)", () => {
     });
     const bot = createBot();
     eva.startBackgroundWork();
+    await settle(bot, () => engine.requests.length === 1);
     await eva.idle();
     await settle(bot, () => eva.sessions.list().length === 0);
     await bot.pollOnce();
@@ -419,8 +423,10 @@ describe("Eva's work (lessons 70, 126)", () => {
 
   test("nothing goes out before pairing", async () => {
     writeWork("Water", "text: Drink water.\n");
-    createBot(null);
+    const bot = createBot(null);
     eva.startBackgroundWork();
+    const thing = (): string => readFileSync(join(vault(), ".eva/Things/Water.thing.md"), "utf-8");
+    await settle(bot, () => thing().includes("completionDates"));
     await eva.idle();
     expect(telegram.sentTexts()).toEqual([]);
   });

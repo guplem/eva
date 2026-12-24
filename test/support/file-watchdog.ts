@@ -7,9 +7,11 @@
  * in its own process, so the watchdog ends the whole run, after the message.
  *
  * `bunfig.toml` loads this file before each test file. Bun stops the `Worker` of a finished file.
+ * So this file also removes the shared git template after the tests.
  */
 import { afterAll } from "bun:test";
 import { relative } from "node:path";
+import { removeGitTemplate } from "./git-sandbox.ts";
 
 /** The slowest file takes about 75 seconds on Linux, and git makes it a few times slower on Windows. */
 const defaultLimitMs = 10 * 60_000;
@@ -38,3 +40,5 @@ if (process.env["BUN_TEST_WORKER_ID"] !== undefined) {
     watchdog.terminate();
   });
 }
+
+afterAll(removeGitTemplate);

@@ -1,95 +1,18 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Eva } from "../../../../src/core/eva.ts";
-import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
-import { HttpTelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
-import { TelegramBot } from "../../../../src/frontends/telegram/telegram-bot.ts";
-import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
-import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
-import { fakeGh } from "../../../support/fake-gh.ts";
-import { FakeTelegram } from "../../../support/fake-telegram.ts";
-import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";
-import { testVaultKeyText } from "../../../support/vault-key.ts";
-
 // Permission requests and questions in Telegram: closed buttons, long requests, a stop, a restart and /status.
-const owner = 4242;
-let sandbox: GitSandbox;
-let home: string;
-let telegram: FakeTelegram;
-let eva: Eva;
+import { expect, test } from "bun:test";
+import { FakeEngine } from "../../../support/fake-engine.ts";
+import type { FakeTelegram } from "../../../support/fake-telegram.ts";
+import {
+  createBot,
+  eva,
+  owner,
+  settle,
+  startEvaWithoutModelCalls,
+  telegram,
+  useTelegramTestbed,
+} from "../../../support/telegram-command-testbed.ts";
 
-function createEva(script?: FakeTurnScript): void {
-  const fallback = new FakeEngine(script);
-  // A model call (an approval's explanation) fails, so no test sees an extra edit.
-  const engine = new FakeEngine((request) =>
-    request.mode === "model-call" ? [{ kind: "turn_failed", reason: "no login" }] : fallback.runTurn(request),
-  );
-  eva = new Eva({
-    paths: homePaths(home),
-    config: {
-      ...defaultConfig,
-      vaultPath: sandbox.root + "/vault",
-      timeZone: "UTC",
-      sync: { ...defaultConfig.sync, enabled: false },
-      chatNames: { ...defaultConfig.chatNames, enabled: false },
-    },
-    secrets: {},
-    engines: [engine],
-    runner: fakeGh(systemProcessRunner),
-    processEnvironment: gitEnvironment,
-    now: () => new Date("2026-10-14T10:30:00Z"),
-    basePrompt: "Base.",
-    gatherMs: 5,
-  });
-}
-
-function createBot(): TelegramBot {
-  return new TelegramBot({
-    api: new HttpTelegramApi({ token: telegram.token, baseUrl: telegram.baseUrl }),
-    eva,
-    statePath: join(home, "state", "telegram.json"),
-    allowedChatId: owner,
-    allowedUserId: null,
-    pairingCode: "PAIR-1234",
-    onPaired: () => undefined,
-    pollTimeoutSeconds: 0,
-    // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
-    classicMessages: () => true,
-    typingIntervalMs: 1000,
-    sleep: () => Promise.resolve(),
-  });
-}
-
-async function settle(bot: TelegramBot, until: () => boolean, ms = 20_000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline && !until()) {
-    await bot.pollOnce();
-    await Bun.sleep(10);
-  }
-}
-
-beforeEach(() => {
-  sandbox = createGitSandbox();
-  const vault = sandbox.clone("vault");
-  sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
-  sandbox.write(vault, ".eva/vault-key.json", testVaultKeyText);
-  sandbox.write(vault, "Projects/.gitkeep", "");
-  sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
-  sandbox.git(vault, "add", "-A");
-  sandbox.git(vault, "commit", "-q", "-m", "eva");
-  sandbox.git(vault, "push", "-q", "origin", "main");
-  home = mkdtempSync(join(tmpdir(), "eva-tg-requests-"));
-  telegram = new FakeTelegram();
-}, gitHookTimeoutMs);
-afterEach(async () => {
-  await eva.idle();
-  eva.stop();
-  telegram.stop();
-  sandbox.dispose();
-  rmSync(home, { recursive: true, force: true });
-}, gitHookTimeoutMs);
+useTelegramTestbed();
 
 const cards = (): ReturnType<FakeTelegram["callsTo"]> =>
   telegram
@@ -105,7 +28,7 @@ const requestProblem = (): string | undefined =>
 const editTexts = (): string[] => telegram.callsTo("editMessageText").map((call) => String(call.params["text"]));
 
 function askingEva(summary = "git push", toolName = "Bash"): void {
-  createEva(async function* (request) {
+  startEvaWithoutModelCalls(async function* (request) {
     const answer = await request.requestApproval({ requestId: "", toolName, summary });
     if (request.signal.aborted) {
       yield { kind: "turn_failed", reason: "stopped" } as const;
@@ -117,7 +40,7 @@ function askingEva(summary = "git push", toolName = "Bash"): void {
 
 /** A turn that asks the questions, then answers with the outcome. */
 function askingQuestions(...questions: string[]): void {
-  createEva(async function* (request) {
+  startEvaWithoutModelCalls(async function* (request) {
     const outcome = await request.askQuestions(
       "AskUserQuestion",
       questions.map((question) => ({
@@ -147,7 +70,7 @@ test("a press on an approval that the web app denied first says that the request
 });
 
 test("Allow and Do not ask again on a request that no longer waits never claim Allowed", async () => {
-  createEva();
+  startEvaWithoutModelCalls();
   const bot = createBot();
   const gone = "0f8b7a8e-1111-2222-3333-444455556666";
   telegram.pressButton(owner, `a:${gone}:allow`);
@@ -159,7 +82,7 @@ test("Allow and Do not ask again on a request that no longer waits never claim A
 });
 
 test("a closed button whose message has no buttons any more still answers the press", async () => {
-  createEva();
+  startEvaWithoutModelCalls();
   const bot = createBot();
   telegram.failNext("editMessageReplyMarkup", 400, "Bad Request: message is not modified");
   telegram.pressButton(owner, "a:gone:deny");
@@ -253,7 +176,7 @@ test("/status names the waiting requests, and its button shows them again", asyn
 });
 
 test("/status says nothing about requests when none waits", async () => {
-  createEva();
+  startEvaWithoutModelCalls();
   const bot = createBot();
   telegram.sendText(owner, "/status");
   await settle(bot, () => telegram.callsTo("sendMessage").length > 0);
@@ -262,7 +185,7 @@ test("/status says nothing about requests when none waits", async () => {
 });
 
 test("Show them again with no waiting request says so", async () => {
-  createEva();
+  startEvaWithoutModelCalls();
   const bot = createBot();
   telegram.pressButton(owner, "w:again");
   await settle(bot, () => telegram.callsTo("answerCallbackQuery").length > 0);

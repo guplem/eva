@@ -149,17 +149,22 @@ describe("a change that another process reports (#1426)", () => {
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
 
-  test("an unknown path changes nothing and fails nothing, and a session change still reaches the pages", async () => {
+  test("an unknown path changes nothing, and does not stop the path after it", async () => {
     const instance = startWithGoogle();
     const heard: unknown[] = [];
     instance.things.onChanged((event) => heard.push(event));
-    instance.things.reportChanged({ paths: ["../outside.thing.md", "Life/Things/Gone.thing.md"] });
-    await until(() => heard.length > 0);
-    expect(events()).toEqual([]);
+    // Eva takes the paths in order, so the event of the last one shows that she passed the others.
+    instance.things.reportChanged({
+      paths: ["../outside.thing.md", "Life/Things/Gone.thing.md", "Life/Things/Dentist.thing.md"],
+    });
+    const dentist = (): string => readFileSync(join(vault, "Life/Things/Dentist.thing.md"), "utf8");
+    await until(() => dentist().includes("eventId: "));
+    expect(events().map((event) => event["summary"])).toEqual(["Dentist"]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
 
-  test("a satellite writes no event, and its pages still hear of the change", async () => {
+  // The tests of `ThingCalendarKeeper` check that a satellite writes no event for a report.
+  test("the pages of a satellite hear of the change too", async () => {
     sandbox.write(vault, ".eva/hub.json", JSON.stringify({ machine: "other-pc", since: "" }));
     const instance = startWithGoogle();
     const heard: unknown[] = [];
@@ -167,7 +172,6 @@ describe("a change that another process reports (#1426)", () => {
     sandbox.write(vault, "Life/Things/Call.thing.md", call);
     instance.things.reportChanged({ paths: ["Life/Things/Call.thing.md"] });
     await until(() => heard.length > 0);
-    expect(events()).toEqual([]);
     expect(heard).toEqual([{ kind: "things_changed" }]);
   });
 

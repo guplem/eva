@@ -18,23 +18,7 @@ import {
   type NavChoice,
 } from "../../../../../../src/frontends/web/client/app/nav-choice.ts";
 import { destinations } from "../../../../../../src/frontends/web/client/app/navigation.ts";
-
-class FakeStorage {
-  public readonly items: Map<string, string>;
-  public constructor(initial: Record<string, string> = {}) {
-    this.items = new Map(Object.entries(initial));
-  }
-  public getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  public setItem(key: string, value: string): void {
-    this.items.set(key, value);
-  }
-}
-
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 const everyEntry = destinations.map((destination) => destination.id);
 
@@ -63,7 +47,7 @@ describe("the default choice", () => {
 });
 
 describe("readNavChoice", () => {
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  afterEach(removeStorage);
 
   test("gives the defaults when the browser keeps nothing", () => {
     useStorage(new FakeStorage());
@@ -272,7 +256,7 @@ describe("navParts", () => {
 
 describe("the store", () => {
   beforeEach(() => useStorage(new FakeStorage()));
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  afterEach(removeStorage);
 
   test("a saved choice reaches each listener at once and stays in the browser", () => {
     const storage = new FakeStorage();
@@ -321,7 +305,7 @@ describe("two tabs of one browser (#911)", () => {
     });
   });
   afterEach(() => {
-    Reflect.deleteProperty(globalThis, "localStorage");
+    removeStorage();
     Reflect.deleteProperty(globalThis, "window");
   });
 

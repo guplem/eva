@@ -1,5 +1,5 @@
 /** Tests for the small branches that the larger suites do not reach on every platform. */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -129,7 +129,7 @@ describe("describeEvent", () => {
 });
 
 describe("Eva background work", () => {
-  test("the idle sweep timer starts once and stops", () => {
+  test("the timers start once and stop once", () => {
     const home = mkdtempSync(join(tmpdir(), "eva-timer-"));
     const eva = new Eva({
       paths: homePaths(home),
@@ -141,10 +141,23 @@ describe("Eva background work", () => {
       now: () => new Date(),
       basePrompt: "Base.",
     });
-    eva.startBackgroundWork();
-    eva.startBackgroundWork();
-    eva.stop();
-    eva.stop();
-    rmSync(home, { recursive: true, force: true });
+    const started = spyOn(globalThis, "setInterval");
+    const cleared = spyOn(globalThis, "clearInterval");
+    try {
+      eva.startBackgroundWork();
+      // The idle sweep and the background tick. With no vault, Eva's work has no timer.
+      const timers: unknown[] = started.mock.results.map((result) => result.value);
+      expect(timers).toHaveLength(2);
+      eva.startBackgroundWork();
+      expect(started).toHaveBeenCalledTimes(2);
+      eva.stop();
+      eva.stop();
+      expect(cleared.mock.calls.map(([timer]) => timer as unknown)).toEqual(timers);
+    } finally {
+      eva.stop();
+      started.mockRestore();
+      cleared.mockRestore();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

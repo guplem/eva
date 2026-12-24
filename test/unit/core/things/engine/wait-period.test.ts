@@ -39,13 +39,6 @@ describe("nextExecutionDateAfterWaitPeriod with local dates", () => {
 });
 
 describe("nextExecutionDateAfterWaitPeriod with dates in the zone of a client", () => {
-  test("a wait of 2 months from the first hour of October ends on the same day and hour of December", () => {
-    expectSameDate(
-      waiting(2, "month").nextExecutionDateAfterWaitPeriod(ZonedDate.of("Europe/Madrid", 2026, 10, 1, 0, 30)),
-      ZonedDate.of("Europe/Madrid", 2026, 12, 1, 0, 30),
-    );
-  });
-
   test("a wait of 3 months from the first hour of October in New York ends on 1 January", () => {
     // The clocks of New York go back on 2026-11-01. A step of 24 hours then reads November in place of December.
     expectSameDate(

@@ -137,8 +137,9 @@
   }
 }
 
-/* A waiting button is disabled, but its spinner must stay clear: the dim look says "not now", not "working". */
-button[aria-busy="true"]:disabled {
+/* A waiting button is off, but its spinner must stay clear: the dim look says "not now", not "working". */
+button[aria-busy="true"]:disabled,
+button[aria-busy="true"][aria-disabled="true"] {
   opacity: 1;
 }
 

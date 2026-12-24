@@ -96,6 +96,12 @@
   color: var(--muted);
 }
 
+/* The rows of a submenu keep one line each, so a label and its hint read as one row. */
+.menu.submenu {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-2));
+}
+
 /* A line between the parts of a long menu, such as the + menu of the message box. */
 .menu-divider {
   flex-shrink: 0;

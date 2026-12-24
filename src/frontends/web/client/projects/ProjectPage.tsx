@@ -53,6 +53,8 @@ interface ProjectPageProps {
   readonly onDetails: () => void;
   readonly onSetup: () => void;
   readonly onNewClone: () => void;
+  /** True while Eva makes a new clone of this project. */
+  readonly makingClone: boolean;
   /** The root chats of a specialist, which work in its folder with no clone (#703). */
   readonly specialistChats: readonly ListedSession[];
   /** With an action, the chat opens and its header starts it, as the context menu asks. No clone for a specialist. */
@@ -87,6 +89,7 @@ export function ProjectPage({
   onDetails,
   onSetup,
   onNewClone,
+  makingClone,
   specialistChats,
   onOpenChat,
   onNewChat,
@@ -193,6 +196,7 @@ export function ProjectPage({
             syncWork={syncWork}
             pulling={pulling}
             onNewClone={onNewClone}
+            makingClone={makingClone}
             onOpenChat={onOpenChat}
             onDeleteClone={onDeleteClone}
             onCheckRemotes={onCheckRemotes}
@@ -263,6 +267,7 @@ function ClonesSection({
   syncWork,
   pulling,
   onNewClone,
+  makingClone,
   onOpenChat,
   onDeleteClone,
   onCheckRemotes,
@@ -282,6 +287,7 @@ function ClonesSection({
   | "syncWork"
   | "pulling"
   | "onNewClone"
+  | "makingClone"
   | "onDeleteClone"
   | "onCheckRemotes"
   | "onPullAll"
@@ -339,7 +345,9 @@ function ClonesSection({
               />
             ))}
 
-            {!inFolder && <NewCloneCard first={clones.length === 0 && !clonesFailed} onNewClone={onNewClone} />}
+            {!inFolder && (
+              <NewCloneCard first={clones.length === 0 && !clonesFailed} making={makingClone} onNewClone={onNewClone} />
+            )}
           </div>
         </>
       )}
@@ -404,9 +412,11 @@ function ProjectFacts({ project }: { readonly project: Project }): ReactElement 
 /** The last card of the clones grid. With no clone yet, it says what a clone is. */
 function NewCloneCard({
   first,
+  making,
   onNewClone,
 }: {
   readonly first: boolean;
+  readonly making: boolean;
   readonly onNewClone: () => void;
 }): ReactElement {
   return (
@@ -416,9 +426,15 @@ function NewCloneCard({
           ? "No clones yet. A clone is a copy of every repository of the project, where you and Eva work."
           : "A new clone is another copy of every repository, for work beside the others."}
       </p>
-      <button className="primary" onClick={onNewClone}>
-        <Icon name="plus" /> New clone
+      <button
+        className="primary"
+        aria-busy={making}
+        aria-disabled={making ? "true" : undefined}
+        onClick={() => !making && onNewClone()}
+      >
+        {making ? <ButtonSpinner /> : <Icon name="plus" />} New clone
       </button>
+      {making && <ProgressBar label="Eva makes the new clone…" />}
     </div>
   );
 }

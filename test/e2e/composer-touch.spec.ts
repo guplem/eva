@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { newChat } from "./support/chat.ts";
 import { showNoWidgets } from "./support/home.ts";
 import { logIn } from "./support/login.ts";
-import { clickNewChat } from "./support/navigation.ts";
 
 // A route handler can still run as its test ends, and its error then fails the next test.
 test.afterEach(async ({ page }) => {
@@ -33,7 +32,7 @@ test.describe("on a touch screen", () => {
     await page.addInitScript(() => localStorage.setItem("eva.composer-height", "0.12"));
     await page.setViewportSize({ width: 375, height: 450 });
     await logIn(page);
-    await clickNewChat(page);
+    await newChat(page);
     const box = page.getByRole("textbox", { name: "Message" });
     for (const rows of [2, 3, 4]) {
       await box.fill(Array.from({ length: rows }, (_, row) => `Row ${String(row + 1)}`).join("\n"));
@@ -52,8 +51,6 @@ test.describe("on a touch screen", () => {
     const expand = await page.getByRole("button", { name: "Open the large editor" }).boundingBox();
     const send = await page.getByRole("button", { name: "Send", exact: true }).boundingBox();
     expect((expand?.y ?? 0) + (expand?.height ?? Infinity)).toBeLessThanOrEqual(send?.y ?? 0);
-    // Every device shares the unsent text of a new chat.
-    await box.fill("");
   });
 
   test("a box hides the browser's scrollbar and shows the pearl pill only while it scrolls (#1307)", async ({

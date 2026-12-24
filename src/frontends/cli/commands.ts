@@ -70,7 +70,7 @@ import { doneLine, questionText, stepLines } from "./setup-output.ts";
 import { startAndLetIn, type AccountChoice, type FinishPlace } from "./setup-start.ts";
 
 export interface CliWiring {
-  /** `eva` and `eva run`: starts Eva and resolves with her exit code when she stops. */
+  /** `eva`: starts Eva and resolves with her exit code when she stops. */
   readonly serve: (paths: HomePaths) => Promise<number>;
   /** Starts Eva under `eva supervise`. */
   readonly startLongProcess: LongProcessStarter;

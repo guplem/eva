@@ -75,9 +75,9 @@ export function FilesView(): ReactElement {
   const [inside, setInside] = useState(false);
   /** The width that the person dragged each folder column to, by path. A reload forgets it (issue 626). */
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
-  /** The answers of the last render, so the read below does not run again for each new answer. */
   /** The vault folder on this computer, for "Copy full path". Null until known, or when the read fails. */
   const [vaultFolder, setVaultFolder] = useState<string | null>(null);
+  /** The answers of the last render, so the read below does not run again for each new answer. */
   const known = useRef(answers);
   known.current = answers;
 

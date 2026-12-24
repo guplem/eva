@@ -79,10 +79,6 @@
 }
 
 @media (max-width: 760px) {
-  .mode-switch button {
-    padding: 6px 12px;
-  }
-
   /* The round mark already shows the state, and the row needs its width for the title. */
   .step-link .pill {
     display: none;

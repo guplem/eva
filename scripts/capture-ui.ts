@@ -37,6 +37,18 @@ const views = [
 /** The screens that need steps before their capture. A pull request adds the scene of the screen that it changes. */
 const scenes: readonly Scene<undefined>[] = [
   {
+    name: "project-new-clone",
+    // The wait for a new clone (#1509). Eva never gets the request, so the demo keeps its clones.
+    show: async (page) => {
+      await page.route("**/clones", (route) => (route.request().method() === "POST" ? undefined : route.continue()));
+      await page.goto(`${demoUrl}#/projects/2025-03-02-1015-example-app`);
+      await page.getByRole("button", { name: "New clone" }).click();
+    },
+    after: async (page) => {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    },
+  },
+  {
     name: "home-session-start",
     // The start of a Things session from the home page, with no chat (#1413).
     show: async (page) => {

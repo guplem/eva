@@ -594,7 +594,7 @@ export class Eva {
             vaultPath,
             basePrompt: options.basePrompt,
             now,
-            timeZone: config.timeZone ?? "UTC",
+            timeZone: timeZone(),
           });
 
     // The chats, with one preparer for each mode. An Assistant chat and a specialist chat both work in the vault (#703).
@@ -623,8 +623,7 @@ export class Eva {
           runner,
           environment: agentEnvironment,
           now,
-          timeZone: config.timeZone ?? "UTC",
-          todayTimeZone: config.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timeZone: timeZone(),
           mcpServers: this.google.mcpServers(),
           // From memory: a save on the Settings page reaches the next new chat with no restart. With no
           // time zone set, the chat says the zone it uses: the computer's, as for today's date.
@@ -710,7 +709,7 @@ export class Eva {
     this.projects = new Projects({
       vaultPath,
       projectRoots: config.projectRoots,
-      timeZone: config.timeZone,
+      timeZone: timeZone(),
       now,
       githubToken: () => live.secrets.githubToken,
       ...githubApi,

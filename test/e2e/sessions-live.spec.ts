@@ -83,7 +83,7 @@ test("an answer folds its steps into one line, a tap lists them, and a tap on a 
   await composer.fill("Hello Eva");
   await composer.press("Control+Enter");
   const answer = page.locator(".message.answer").first();
-  // The live answer shows its steps open until the turn ends, so wait for the stored one and its Retry button.
+  // Wait for the stored answer and its Retry button.
   await expect(answer.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(answer.locator(".answer-body")).toContainText(/Echo \d+: Hello Eva/);
   // The demo turn runs a task, a tool and a command before its one message. The line shows the last one.
@@ -230,16 +230,48 @@ test("a new message of a running turn replaces the shown one, and the older one 
   sockets.at(-1)?.send(JSON.stringify({ ...command, sessionId, seq: 1, at: new Date().toISOString() }));
   sockets.at(-1)?.send(textEvent(sessionId, "second thought"));
   await expect(body).toHaveText("second thought");
-  // A running turn shows its steps open. The earlier message shows whole, among the other steps.
+  // The steps of a running turn stay folded, under one line, with the sign that Eva works below (#1535).
   const answer = page.locator(".message.answer").first();
-  await expect(answer.getByRole("button", { name: "Hide 2 steps, 1 message" })).toContainText("1 message");
+  const toggle = answer.getByRole("button", { name: "Show 2 steps, 1 message" });
+  await expect(toggle).toContainText("1 message");
+  await expect(toggle.locator(".steps-last .step-text")).toHaveText("ls notes");
+  await expect(answer.locator(".working")).toBeVisible();
   const steps = answer.getByRole("list", { name: "Steps" }).getByRole("listitem");
+  await expect(steps).toHaveCount(0);
+  // The open list shows the earlier message whole, among the other steps.
+  await toggle.click();
   await expect(steps).toHaveText([`Message${first}`, /Command\s+ls notes/, "Show only the messages"]);
   await answer.getByRole("button", { name: "Show only the messages" }).click();
   await expect(steps).toHaveText([`Message${first}`, "Show the commands too"]);
   await answer.getByRole("button", { name: "Show the commands too" }).click();
   await expect(steps).toHaveCount(3);
   await expect(page.getByRole("button", { name: /Show the whole answer/ })).toHaveCount(0);
+});
+
+test("an opened step list of a running answer stays open at the turn end, and the next turn starts folded (#1535)", async ({
+  page,
+}) => {
+  await logIn(page);
+  // The approval holds the turn until the test ends it.
+  await sendFirstMessage(page, "stream it");
+  const live = page.locator(".msg:has(.working)");
+  await live.getByRole("button", { name: "Show 3 steps" }).click();
+  await expect(live.getByRole("list", { name: "Steps" })).toBeVisible();
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("stream it again");
+  await composer.press("Control+Enter");
+  const allow = page
+    .getByRole("region", { name: "Eva asks for permission" })
+    .getByRole("button", { name: "Allow once" });
+  await allow.click();
+  const answers = page.locator(".message.answer");
+  await expect(answers.first().getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(answers.first().getByRole("button", { name: "Hide 3 steps" })).toBeVisible();
+  await expect(live.getByRole("button", { name: "Show 3 steps" })).toBeVisible();
+  // A list that the person did not open stays folded at the turn end.
+  await allow.click();
+  await expect(answers.nth(1).getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(answers.nth(1).getByRole("button", { name: "Show 3 steps" })).toBeVisible();
 });
 
 test("an approval and a task from while the connection was down still show after the reconnect", async ({ page }) => {

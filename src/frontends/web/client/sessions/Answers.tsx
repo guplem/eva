@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { SessionRecord } from "../api/api.ts";
 import { answerActions } from "./answer-actions.ts";
 import { tasksOfTurn, tasksStillRun } from "./chat-details.ts";
-import { answerKey, noteShown, takeShown } from "./shown-messages.ts";
+import { answerKey, noteShown, openListKey, takeShown } from "./shown-messages.ts";
 import type { MorphHandoff } from "./bubble-morph-player.ts";
 import { answerFiles, counted, wholeMessages, elapsedText, foldSteps, liveFace } from "./conversation-parts.ts";
 import { CopyButton } from "../ui/CopyButton.tsx";
@@ -46,6 +46,8 @@ export function StoredAnswer({
   const [settled] = useState(() => takeShown(answerKey(owner.id)));
   // It also grows from the last size of that answer, so its actions come in smoothly (#1331).
   const [morph] = useState<MorphHandoff>(() => (settled ? { takeFrom: answerKey(owner.id) } : {}));
+  // A list that the person opened while the turn ran stays open, so the bubble does not shrink (#1535).
+  const [listOpen] = useState(() => takeShown(openListKey(owner.id, owner.turns.indexOf(turn))));
   // The answer shows its Markdown source in place of its formatted text (#1393).
   const [raw, setRaw] = useState(false);
   // A closed chat takes no new turn, so it offers no way to start one.
@@ -63,6 +65,7 @@ export function StoredAnswer({
         omitted={turn.omittedSteps}
         wholeAnswer={turn.answerText}
         summary={activityOf(turn)}
+        listOpen={listOpen}
         endedWork={endedWork}
         vaultLinks={owner.mode === "assistant"}
         raw={raw}
@@ -153,6 +156,8 @@ function AnswerBody({
   wholeAnswer,
   summary,
   live = false,
+  listOpen = false,
+  listKey,
   actions,
   failure = null,
   endedWork,
@@ -167,6 +172,10 @@ function AnswerBody({
   readonly wholeAnswer: string;
   readonly summary?: string;
   readonly live?: boolean;
+  /** True when the step list starts open. */
+  readonly listOpen?: boolean;
+  /** The key of the step list of a running turn. A new key starts a new list, folded. */
+  readonly listKey?: string;
   /** The buttons under the answer. */
   readonly actions?: ReactElement;
   /** Why the turn failed, or null. */
@@ -187,9 +196,12 @@ function AnswerBody({
   return (
     <>
       <StepFold
+        key={listKey}
         steps={listed}
         omitted={omitted}
         live={live}
+        startsOpen={listOpen}
+        {...(listKey === undefined ? {} : { noteOpenAs: listKey })}
         {...(summary === undefined ? {} : { summary })}
         {...(sessionId === undefined ? {} : { sessionId })}
         {...(endedWork === undefined ? {} : { endedWork })}
@@ -251,6 +263,7 @@ export function LiveAnswer({
         omitted={shown.omittedSteps}
         wholeAnswer={wholeAnswer}
         live
+        listKey={openListKey(sessionId, turnCount)}
         vaultLinks={mode === "assistant"}
       />
       {startedAt !== null && (

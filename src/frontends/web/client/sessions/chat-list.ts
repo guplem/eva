@@ -187,6 +187,29 @@ export function rootChats<S extends ChatLink & Pick<SessionRecord, "lastTurnAt" 
     );
 }
 
+/**
+ * The chat that the Chats page shows: the chat that the address names, else the chat that already shows, else the
+ * newest one. A new message moves its chat to the top of the list, so without `keptIds` the page would leave the chat
+ * that the person writes in (#1536). Each list of ids starts with the best one, such as the heir of a deleted branch.
+ */
+export function shownChat<S extends Pick<SessionRecord, "id">>({
+  roots,
+  listed,
+  namedIds,
+  keptIds,
+}: {
+  readonly roots: readonly S[];
+  /** The chats that can show when the address names none, the newest first. */
+  readonly listed: readonly S[];
+  readonly namedIds: readonly string[];
+  /** The chat that the page picked before for an address that names none. */
+  readonly keptIds: readonly string[];
+}): S | undefined {
+  const find = (chats: readonly S[], ids: readonly string[]): S | undefined =>
+    ids.map((id) => chats.find((chat) => chat.id === id)).find((chat) => chat !== undefined);
+  return find(roots, namedIds) ?? find(listed, keptIds) ?? listed[0];
+}
+
 /** A chat that can get a share from the Android share menu, and the branch that gets it (#1391). */
 export interface ShareChoice<S> {
   readonly chat: S;

@@ -10,6 +10,7 @@ import {
   rootChats,
   rootIdOf,
   shareChoices,
+  shownChat,
   chatTree,
   unreadChats,
 } from "../../../../../../src/frontends/web/client/sessions/chat-list.ts";
@@ -330,5 +331,33 @@ describe("chatTree and rootChats", () => {
     expect(chatTree(sessions[0]!, sessions).map((session) => session.id)).toEqual(["a", "b", "c"]);
     expect(rootChats(sessions).map((session) => session.id)).toEqual(["d", "a"]);
     expect(rootIdOf(sessions[2]!, sessions)).toBe("a");
+  });
+});
+
+describe("shownChat", () => {
+  const [a, b, c] = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  test("the chat that the address names wins, also when it is not in the shown list", () => {
+    expect(shownChat({ roots: [a, b, c], listed: [a, b], namedIds: ["c"], keptIds: ["b"] })).toBe(c);
+  });
+
+  test("with no named chat, the newest one shows, and then stays when another chat goes first (#1536)", () => {
+    expect(shownChat({ roots: [a, b], listed: [a, b], namedIds: [], keptIds: [] })).toBe(a);
+    expect(shownChat({ roots: [b, a], listed: [b, a], namedIds: [], keptIds: ["a"] })).toBe(a);
+  });
+
+  test("a deleted chat gives its place to the newest one, and a kept chat that left every list does too", () => {
+    expect(shownChat({ roots: [a, b], listed: [a, b], namedIds: ["gone"], keptIds: [] })).toBe(a);
+    // An archived chat stays among the roots, but it leaves the list.
+    expect(shownChat({ roots: [a, b], listed: [b], namedIds: [], keptIds: ["a"] })).toBe(b);
+  });
+
+  test("the fork that took the place of a deleted first branch shows once the list knows it", () => {
+    expect(shownChat({ roots: [a, b], listed: [a, b], namedIds: [], keptIds: ["c", "b"] })).toBe(b);
+    expect(shownChat({ roots: [a, c], listed: [a, c], namedIds: [], keptIds: ["c", "b"] })).toBe(c);
+  });
+
+  test("no chat gives none", () => {
+    expect(shownChat({ roots: [], listed: [], namedIds: ["a"], keptIds: ["a"] })).toBeUndefined();
   });
 });

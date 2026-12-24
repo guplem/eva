@@ -15,6 +15,7 @@ import {
   matchesSearch,
   rootChats,
   rootIdOf,
+  shownChat,
   type ChatState,
 } from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
@@ -43,6 +44,7 @@ import { ChatItemText, ChatSearchField } from "./ChatListParts.tsx";
 import { BusyProjects } from "../composer/MentionPicker.tsx";
 import { busyProjects } from "../composer/mentions.ts";
 import { assistantChatAddressOf, assistantChatIdOf, linkedChatIdOf, newChatPageId } from "../app/navigation.ts";
+import { setReloadAddress } from "../app/page-freshness.ts";
 import { tabLinkProps } from "../ui/new-tab.ts";
 import { goTo, replaceAddress } from "../ui/back-layers.ts";
 import { LeaveMarkedChat, useMarkUnreadItem } from "./mark-unread.ts";
@@ -138,12 +140,26 @@ export function AssistantView({
   const drafting = selectedId === newChatPageId;
   // A deleted first branch gives its place to a fork (issue 647). Until the list knows it, the old record answers.
   const selectedNow = selectedId === null ? null : latestId(selectedId, live.heirs);
-  const selected = drafting
-    ? undefined
-    : (roots.find((chat) => chat.id === selectedNow) ??
-      roots.find((chat) => chat.id === selectedId) ??
-      active[0] ??
-      chats[0]);
+  const idsNow = (id: string | null): string[] => (id === null ? [] : [latestId(id, live.heirs), id]);
+  const namedIds = idsNow(selectedId);
+  // The page that shows while the address names no chat that exists. It stays when another chat gets a message (#1536).
+  // It belongs to its address: another address picks the newest chat again.
+  const [kept, setKept] = useState<{ readonly under: string | null; readonly id: string } | null>(null);
+  const keptId = kept !== null && kept.under === selectedId ? kept.id : null;
+  const hasNamed = roots.some((chat) => namedIds.includes(chat.id));
+  const selected =
+    drafting || (keptId === newChatPageId && !hasNamed)
+      ? undefined
+      : // An archived chat must leave the page, so the archived list gives a chat only when there is no other.
+        shownChat({ roots, listed: active.length > 0 ? active : chats, namedIds, keptIds: idsNow(keptId) });
+  const nextKeptId = drafting || hasNamed ? null : (selected?.id ?? newChatPageId);
+  if (nextKeptId !== (kept?.id ?? null) || (kept !== null && kept.under !== selectedId))
+    setKept(nextKeptId === null ? null : { under: selectedId, id: nextKeptId });
+  useEffect(() => {
+    // An update reloads the page on its own, and the address alone would then open the newest chat.
+    setReloadAddress(nextKeptId === null ? null : assistantChatAddressOf(nextKeptId));
+    return () => setReloadAddress(null);
+  }, [nextKeptId]);
   // The chat that the first message on the New chat page made. That page has no panel, so this chat's panel slides
   // in. A panel that appears in one frame pushes the chat aside with a jump (#1053). Once the person leaves the chat,
   // its panel shows at once again.
@@ -258,7 +274,7 @@ export function AssistantView({
     clearAction();
   }, [newChatRequest, clearAction]);
 
-  /** Leaves a chat that the person marked as unread for the New chat page, so the page does not see it again (#1101). */
+  /** Opens the chat that the first message on the New chat page made. */
   const openNewChat = async (chat: SessionRecord): Promise<void> => {
     await onChanged();
     // The chat takes the place of the New chat page, so Back does not open the page again.

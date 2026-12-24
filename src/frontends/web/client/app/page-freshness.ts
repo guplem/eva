@@ -10,6 +10,13 @@ export const reloadPauseMs = 60_000;
 
 const reloadKey = "eva-page-reloaded-at";
 
+let reloadAddress: string | null = null;
+
+/** The address that the next automatic reload opens, or null for the address of the page (#1536). */
+export function setReloadAddress(address: string | null): void {
+  reloadAddress = address;
+}
+
 export interface PagePlace {
   /** The head of the page as the browser loaded it. */
   readonly loadedHead: string;
@@ -55,7 +62,10 @@ export function browserPage(): PagePlace {
       const response = await fetch(window.location.pathname, { cache: "no-store" });
       return response.ok ? await response.text() : null;
     },
-    reload: () => window.location.reload(),
+    reload: () => {
+      if (reloadAddress !== null) window.history.replaceState(window.history.state, "", reloadAddress);
+      window.location.reload();
+    },
     now: () => Date.now(),
     lastReloadAt: () => {
       try {

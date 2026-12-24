@@ -383,3 +383,37 @@ test("a new chat shows at the top of a scrolled chat list", async ({ page }) => 
   });
   expect(shown).toBe(true);
 });
+
+test("a message in another chat does not change the open chat at #/chats, nor after a delete (#1536)", async ({
+  page,
+}) => {
+  await logIn(page);
+  const other = await newAnsweredChat(page, "A chat that gets a message");
+  const otherId = await chatIdNamed(page, other);
+  const open = await newAnsweredChat(page, "A chat that stays open");
+  const deleted = await newAnsweredChat(page, "A chat that goes first");
+  const deletedId = await chatIdNamed(page, deleted);
+  await waitUntilIdle(page, deletedId);
+  const heading = page.getByRole("heading", { level: 1 });
+  const firstInList = page.locator(".sidebar .list-item").first();
+
+  // The address of the deleted chat names no chat now, so the newest one takes its place.
+  expect((await page.request.delete(`/api/sessions/${deletedId}`)).status()).toBe(200);
+  await expect(heading).toHaveText(open);
+  const composer = page.getByLabel("Message").first();
+  await composer.fill("words that are not sent");
+  await page.request.post(`/api/sessions/${otherId}/messages`, { data: { text: "first words from elsewhere" } });
+  await expect(firstInList).toContainText(other);
+  await waitUntilIdle(page, otherId);
+  await expect(heading).toHaveText(open);
+  await expect(composer).toHaveValue("words that are not sent");
+
+  // An address with no chat opens the newest chat, and then stays on it.
+  await page.goto("/#/chats");
+  await expect(heading).toHaveText(other);
+  await page.request.post(`/api/sessions/${await chatIdNamed(page, open)}/messages`, {
+    data: { text: "second words from elsewhere" },
+  });
+  await expect(firstInList).toContainText(open);
+  await expect(heading).toHaveText(other);
+});

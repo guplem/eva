@@ -220,10 +220,10 @@ export class ThingCalendar {
           failure ??= failureMessage(error);
         }
       }
-      // A Thing file that is gone has no link to wait for, and no question left.
+      // A Thing file that is gone has no link to wait for, and no question left. A broken file still has both.
       const listed = new Set(list.things.map(({ thing }) => thing.id));
       for (const id of new Set([...this.pending.keys(), ...this.asked]))
-        if (!listed.has(id)) {
+        if (list.broken.length === 0 && !listed.has(id)) {
           this.pending.delete(id);
           this.asked.delete(id);
           this.options.alerts.close(calendarQuestionPrefix + id);

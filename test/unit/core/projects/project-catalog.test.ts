@@ -172,7 +172,10 @@ describe("discoverProjects", () => {
 
     const projects = discoverProjects({ vaultPath: vault, extraRoots: [] });
     expect(projects.map((project) => project.id).sort()).toEqual(["2019-03-old-tool", "2025-03-02-1015-example-app"]);
-    expect(projects.find((project) => project.id === "2019-03-old-tool")?.parsedId.precision).toBe("month");
+    expect(projects.find((project) => project.id === "2019-03-old-tool")?.parsedId.created).toEqual({
+      year: 2019,
+      month: 3,
+    });
   });
 
   test("an entry that Eva cannot read is skipped, and the other projects still show (lesson 54)", () => {

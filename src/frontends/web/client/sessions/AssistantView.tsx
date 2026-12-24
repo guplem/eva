@@ -144,12 +144,14 @@ export function AssistantView({
   const drafting = selectedId === newChatPageId;
   // A deleted first branch gives its place to a fork (issue 647). Until the list knows it, the old record answers.
   const selectedNow = selectedId === null ? null : latestId(selectedId, live.heirs);
-  const selected = drafting
-    ? undefined
-    : (roots.find((chat) => chat.id === selectedNow) ??
-      roots.find((chat) => chat.id === selectedId) ??
-      active[0] ??
-      chats[0]);
+  const named = roots.find((chat) => chat.id === selectedNow) ?? roots.find((chat) => chat.id === selectedId);
+  // With no chat in the address, such as after an archive, the page shows the first chat and stays on it. Another
+  // chat can come first later, such as one that comes back with a reminder (#1521), and must not take the page.
+  const [stayId, setStayId] = useState<string | null>(null);
+  const first = active.find((chat) => chat.id === stayId) ?? active[0] ?? chats[0];
+  const selected = drafting ? undefined : (named ?? first);
+  const staysOn = drafting || named !== undefined ? null : (first?.id ?? null);
+  if (staysOn !== stayId) setStayId(staysOn);
   // The chat that the first message on the New chat page made. That page has no panel, so this chat's panel slides
   // in. A panel that appears in one frame pushes the chat aside with a jump (#1053). Once the person leaves the chat,
   // its panel shows at once again.

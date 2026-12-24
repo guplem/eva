@@ -273,8 +273,13 @@ function TokenForm({
     try {
       await api.login(token.trim());
       onLoggedIn();
-    } catch {
-      setError("This token is not valid.");
+    } catch (caught) {
+      // Only an answer of Eva can say that the token is wrong. With no connection, the token can be right.
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Eva did not answer. Check the connection to her computer, then try again.",
+      );
     }
   };
 

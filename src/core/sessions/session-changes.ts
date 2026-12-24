@@ -194,7 +194,10 @@ export class SessionChanges {
     this.markUnread(branch.id);
   }
 
-  /** The branch with the newest turn. The web app opens the chat on it, so an unseen turn there gets seen. */
+  /**
+   * The branch with the newest turn. The web app opens the chat on it, so an unseen turn there gets seen. A newer
+   * fork with no turn opens in its place, but it has no turn to mark: the notification opens this branch.
+   */
   private newestBranch(sessionId: string): SessionRecord {
     return this.tree
       .treeOf(sessionId)

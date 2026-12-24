@@ -32,16 +32,23 @@ export class FileLogger implements Logger {
 
   log(level: LogLevel, message: string, details?: Readonly<Record<string, unknown>>): void {
     const at = this.options.now();
-    const record = { at: at.toISOString(), level, message, ...(details === undefined ? {} : { details }) };
+    const record = { at: at.toISOString(), level, message };
+    const redact = (text: string): string => this.options.redactor.redact(text);
     try {
-      const line = redactedJsonLine(record, (text) => this.options.redactor.redact(text));
+      let line: string;
+      try {
+        line = redactedJsonLine(details === undefined ? record : { ...record, details }, redact);
+      } catch {
+        // JSON cannot hold a detail, such as a circular object. The message is still worth a line.
+        line = redactedJsonLine(record, redact);
+      }
       // The log can hold chat text, so only the OS user may read it. Windows ignores the mode.
       mkdirSync(this.options.folder, { recursive: true, mode: 0o700 });
       appendFileSync(join(this.options.folder, `eva-${at.toISOString().slice(0, 10)}.jsonl`), `${line}\n`, {
         mode: 0o600,
       });
     } catch {
-      // A full disk, a missing folder or a detail that JSON cannot hold must never stop Eva.
+      // A full disk or a missing folder must never stop Eva.
     }
   }
 

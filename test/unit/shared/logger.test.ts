@@ -46,9 +46,10 @@ describe("FileLogger", () => {
     ]);
   });
 
-  test("a detail that JSON cannot hold never throws", () => {
+  test("a detail that JSON cannot hold never throws, and the message still reaches the log", () => {
     const logger = new FileLogger({ folder, redactor: new Redactor(), now: () => new Date() });
-    expect(() => logger.log("info", "hello", { size: 1n })).not.toThrow();
+    expect(() => logger.log("warn", "hello", { size: 1n })).not.toThrow();
+    expect(readRecentLogEntries(folder, { minimumLevel: "warn", limit: 5 })).toMatchObject([{ message: "hello" }]);
   });
 
   test("removes log files older than the retention period", () => {

@@ -160,6 +160,14 @@ export function AssistantView({
     setReloadAddress(nextKeptId === null ? null : assistantChatAddressOf(nextKeptId));
     return () => setReloadAddress(null);
   }, [nextKeptId]);
+  const showsDraft = selected === undefined;
+  const showsDraftNow = useRef(showsDraft);
+  useEffect(() => {
+    showsDraftNow.current = showsDraft;
+    return () => {
+      showsDraftNow.current = false;
+    };
+  }, [showsDraft]);
   // The chat that the first message on the New chat page made. That page has no panel, so this chat's panel slides
   // in. A panel that appears in one frame pushes the chat aside with a jump (#1053). Once the person leaves the chat,
   // its panel shows at once again.
@@ -277,6 +285,8 @@ export function AssistantView({
   /** Opens the chat that the first message on the New chat page made. */
   const openNewChat = async (chat: SessionRecord): Promise<void> => {
     await onChanged();
+    // The person may have left the page while Eva made the chat: the chat then waits in the list (#1536).
+    if (!showsDraftNow.current) return;
     // The chat takes the place of the New chat page, so Back does not open the page again.
     setSelectedId(chat.id);
     setMadeChatId(chat.id);

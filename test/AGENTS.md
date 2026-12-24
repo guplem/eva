@@ -9,6 +9,7 @@
 - The test scripts run the files in parallel worker processes. Keep each test file independent of the others. Listen on port 0. Write only in the file's own temporary folder.
 - A call that blocks the thread, such as `Bun.spawnSync`, stops every timer, the test timeout too. With `--parallel`, `test/support/file-watchdog.ts` ends such a worker after 10 minutes and names its file (#742).
 - Turn the vault sync off in a test that runs Assistant turns but does not check the sync: each turn runs git, which is slow on Windows.
+- `eva.idle()` returns at once when no work runs yet. After `startBackgroundWork()`, wait for a sign of the run first. Otherwise, a check that nothing came always passes (#1519).
 - Coverage is per file (90% lines, 80% functions). A unit test that imports a React page file, such as `ProjectDetailsEditor.tsx`, adds that whole file to the report and can fail the threshold. Put the logic under test in a `.ts` module instead. Set class fields in the constructor, not in field initializers. When no test runs a call to `AbortSignal.timeout`, the coverage of its whole file can drop to 0%. Add a base-URL seam, as `src/core/checks.ts` does, so a test runs the call against a fake server.
 - After you split a file of `src/`, look at the coverage of each new file. Lines with no test pass in a large file and fail in a small one.
 - `test/windows-timings.json` balances the Windows CI shards by the time of each file. When you add or split a slow file, add its time on a Windows runner.

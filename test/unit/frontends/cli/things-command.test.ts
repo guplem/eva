@@ -192,7 +192,7 @@ describe("eva things (#1411)", () => {
     expect((await things("due-soon")).output).toContain("8 days left  ");
   });
 
-  test("due-soon says 1 day, not 1 days, before and after the finish (#1514)", async () => {
+  test("due-soon says 1 day late, not 1 days late (#1514)", async () => {
     const today = dayFromToday(0);
     await json("add", "--name", "Yesterday", "--finish", dayFromToday(-1));
     await json("add", "--name", "Before", "--finish", dayFromToday(-3));

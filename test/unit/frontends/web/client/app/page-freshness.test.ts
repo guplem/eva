@@ -101,7 +101,7 @@ describe("browserPage", () => {
     answer = new Response(newPage);
     define("document", { head: { outerHTML: oldHead } });
     define("window", {
-      location: { pathname: "/", reload: () => reloads.push("reload") },
+      location: { pathname: "/", hash: "#/chats", reload: () => reloads.push("reload") },
       history: { state: null, replaceState: (_state: unknown, _unused: string, url: string) => reloads.push(url) },
     });
     define("sessionStorage", {
@@ -131,6 +131,14 @@ describe("browserPage", () => {
     expect(await reloadIfStale(browserPage())).toBe(true);
     setReloadAddress(null);
     expect(reloads).toEqual(["#/chats/a", "reload"]);
+  });
+
+  test("keeps a chat link that the person just opened (#1536)", async () => {
+    window.location.hash = "#/chat/b";
+    setReloadAddress("#/chats/a");
+    expect(await reloadIfStale(browserPage())).toBe(true);
+    setReloadAddress(null);
+    expect(reloads).toEqual(["reload"]);
   });
 
   test("reads an error answer as no page", async () => {

@@ -155,19 +155,13 @@ export function AssistantView({
   const nextKeptId = drafting || hasNamed ? null : (selected?.id ?? newChatPageId);
   if (nextKeptId !== (kept?.id ?? null) || (kept !== null && kept.under !== selectedId))
     setKept(nextKeptId === null ? null : { under: selectedId, id: nextKeptId });
+  // An address with a chat stays: the list can be older than that chat.
+  const reloadId = selectedId === null ? nextKeptId : null;
   useEffect(() => {
     // An update reloads the page on its own, and the address alone would then open the newest chat.
-    setReloadAddress(nextKeptId === null ? null : assistantChatAddressOf(nextKeptId));
+    setReloadAddress(reloadId === null ? null : assistantChatAddressOf(reloadId));
     return () => setReloadAddress(null);
-  }, [nextKeptId]);
-  const showsDraft = selected === undefined;
-  const showsDraftNow = useRef(showsDraft);
-  useEffect(() => {
-    showsDraftNow.current = showsDraft;
-    return () => {
-      showsDraftNow.current = false;
-    };
-  }, [showsDraft]);
+  }, [reloadId]);
   // The chat that the first message on the New chat page made. That page has no panel, so this chat's panel slides
   // in. A panel that appears in one frame pushes the chat aside with a jump (#1053). Once the person leaves the chat,
   // its panel shows at once again.
@@ -283,10 +277,10 @@ export function AssistantView({
   }, [newChatRequest, clearAction]);
 
   /** Opens the chat that the first message on the New chat page made. */
-  const openNewChat = async (chat: SessionRecord): Promise<void> => {
+  const openNewChat = async (chat: SessionRecord, isOpen: () => boolean): Promise<void> => {
     await onChanged();
     // The person may have left the page while Eva made the chat: the chat then waits in the list (#1536).
-    if (!showsDraftNow.current) return;
+    if (!isOpen()) return;
     // The chat takes the place of the New chat page, so Back does not open the page again.
     setSelectedId(chat.id);
     setMadeChatId(chat.id);

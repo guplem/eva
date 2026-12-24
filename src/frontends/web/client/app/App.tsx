@@ -342,10 +342,10 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
    * place of the home page in the history, as it takes the place of the New chat page, so Back does not show the
    * sent text again.
    */
-  const openStartedChat = async (chat: SessionRecord): Promise<void> => {
+  const openStartedChat = async (chat: SessionRecord, isOpen: () => boolean): Promise<void> => {
     await refreshSessions();
     // The person may have left the home page while Eva made the chat: the chat then waits in the list.
-    if (screenRef.current === homePage) setLinkedChatId(chat.id);
+    if (isOpen()) setLinkedChatId(chat.id);
   };
 
   // Telegram can link to a chat that is newer than this page's list: read the list once more.

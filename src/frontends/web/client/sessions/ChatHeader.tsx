@@ -147,7 +147,7 @@ export function ChatHeader({
 }: ChatHeaderProps): ReactElement {
   const isPhone = useIsPhone();
   const archiveItem = useArchiveItem(onArchived ?? onChanged);
-  const reminder = useRemindItem(onArchived ?? onChanged);
+  const reminder = useRemindItem(onArchived ?? onChanged, () => moreButton.current?.focus());
   const [renaming, setRenaming] = useState(startWith === "rename");
   // The chat whose info sheet is open. A fork that opens another chat closes the sheet (issue 523).
   const [infoChat, setInfoChat] = useState<string | null>(null);

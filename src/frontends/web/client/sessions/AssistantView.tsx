@@ -116,7 +116,9 @@ export function AssistantView({
     await onChanged();
   };
   const archiveItem = useArchiveItem(afterArchive);
-  const reminder = useRemindItem(afterArchive);
+  const reminder = useRemindItem(afterArchive, (chat) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(chat.id)}"]`)?.focus(),
+  );
   /** Switches the sidebar between the chats and the archived chats. The open chat stays open. */
   const showList = (archived: boolean): void => {
     setShowArchived(archived);
@@ -520,6 +522,7 @@ function ChatItem({
       <button
         className={`list-item chat-item${state === "unread" ? " unread" : ""}`}
         aria-current={isSelected}
+        data-chat-id={chat.id}
         {...tabLinkProps(assistantChatAddressOf(chat.id), onSelect)}
         {...props}
       >

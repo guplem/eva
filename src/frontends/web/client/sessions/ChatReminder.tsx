@@ -1,5 +1,6 @@
 /** "Remind me later" of a chat (#1521): it archives the chat, and the chat comes back at the chosen time. */
-import { useCallback, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import { api, type ChatFacts } from "../api/api.ts";
 import { useEscape } from "../ui/back-layer-hook.ts";
 import { dialogBackdropClass } from "../ui/Dialog.tsx";
@@ -14,18 +15,18 @@ const choicesHeading = "Archive this chat until";
 
 /**
  * The menu item with its choices, and the dialog of a custom time. Draw `dialog` once, beside the menus.
- * `onDone` gets the changed chat.
+ * `onDone` gets the changed chat. `focusBack` gives the focus back to the opener after the dialog closes.
  */
-export function useRemindItem(onDone: (chat: ChatFacts) => Promise<void>): {
+export function useRemindItem(
+  onDone: (chat: ChatFacts) => Promise<void>,
+  focusBack: (chat: ChatFacts) => void,
+): {
   readonly item: (chat: ChatFacts) => MenuItem;
   readonly dialog: ReactElement | null;
 } {
   const showError = useShowError();
   const [asking, setAsking] = useState<ChatFacts | null>(null);
-  const close = useCallback(() => setAsking(null), []);
-  const remind = async (chat: ChatFacts, at: Date): Promise<void> => {
-    await onDone(await api.archive(chat.id, true, at.toISOString()));
-  };
+  const archiveUntil = (chat: ChatFacts, at: Date): Promise<ChatFacts> => api.archive(chat.id, true, at.toISOString());
   return {
     item: (chat) => ({
       label: "Remind me later",
@@ -37,7 +38,9 @@ export function useRemindItem(onDone: (chat: ChatFacts) => Promise<void>): {
           hint,
           group: choicesHeading,
           onChoose: () => {
-            remind(chat, at).catch((caught: unknown) => showError(caught));
+            archiveUntil(chat, at)
+              .then(onDone)
+              .catch((caught: unknown) => showError(caught));
           },
         })),
         { label: "Pick a date and time", icon: "calendar", onChoose: () => setAsking(chat) },
@@ -45,7 +48,21 @@ export function useRemindItem(onDone: (chat: ChatFacts) => Promise<void>): {
     }),
     dialog:
       asking === null ? null : (
-        <ReminderDialog key={asking.id} chat={asking} onSave={(at) => remind(asking, at)} onClose={close} />
+        <ReminderDialog
+          key={asking.id}
+          chat={asking}
+          onSave={async (at) => {
+            const changed = await archiveUntil(asking, at);
+            // The dialog has a history entry of its own. It must go before `onDone` changes the address of the page.
+            flushSync(() => setAsking(null));
+            focusBack(asking);
+            await onDone(changed);
+          }}
+          onClose={() => {
+            flushSync(() => setAsking(null));
+            focusBack(asking);
+          }}
+        />
       ),
   };
 }
@@ -57,6 +74,7 @@ function ReminderDialog({
   onClose,
 }: {
   readonly chat: ChatFacts;
+  /** Saves the time, and closes the dialog when it saved. */
   readonly onSave: (at: Date) => Promise<void>;
   readonly onClose: () => void;
 }): ReactElement {
@@ -73,7 +91,6 @@ function ReminderDialog({
     setSaving(true);
     try {
       await onSave(at);
-      onClose();
     } catch (caught) {
       // The dialog stays open, so the person can pick another time.
       showError(caught);

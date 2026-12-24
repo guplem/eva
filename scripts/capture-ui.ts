@@ -296,6 +296,20 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-actions",
+    // The menu of the open chat, with Remind me later (#1521).
+    show: async (page) => {
+      const id = await openReminderChat(page);
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menu", { name: "Chat actions" }).waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      await page.keyboard.press("Escape");
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "chat-reminder-choices",
     // The choices of Remind me later, in the menu of the open chat (#1521).
     show: async (page) => {
@@ -323,7 +337,8 @@ const scenes: readonly Scene<undefined>[] = [
       });
       if (view.device === "phone") await page.getByRole("button", { name: "Show the list" }).click();
       await page.getByRole("button", { name: /^Archived \(/ }).click();
-      await page.getByRole("region", { name: "Coming back" }).waitFor();
+      await page.getByRole("heading", { name: "Archived" }).waitFor();
+      await page.locator(".sidebar .list-item").first().waitFor();
       return id;
     },
     after: async (page, id) => {

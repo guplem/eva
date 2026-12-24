@@ -120,6 +120,13 @@ test("Remind me later archives a chat until a time, and shows when it comes back
     .click();
   const dialog = page.getByRole("dialog", { name: "Remind me later" });
   const field = dialog.getByLabel("Archive this chat until");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
+  await chooseFromMore(page, "Remind me later");
+  await page
+    .getByRole("menu", { name: "Chat actions" })
+    .getByRole("menuitem", { name: "Pick a date and time" })
+    .click();
   await field.fill("2020-01-01T09:00");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Pick a time in the future.")).toBeVisible();
@@ -134,6 +141,21 @@ test("Remind me later archives a chat until a time, and shows when it comes back
   await expect(waiting).toHaveCount(0);
   await nav.getByRole("button", { name: "Back to the chats" }).click();
   await expect(listed).toHaveCount(1);
+});
+
+test("Remind me later at a custom time leaves the open chat (#1521)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "An open chat for a later day");
+  const chatId = await chatIdNamed(page, title);
+  await chooseFromMore(page, "Remind me later");
+  await page.getByRole("menuitem", { name: "Pick a date and time" }).click();
+  await page.getByRole("dialog", { name: "Remind me later" }).getByRole("button", { name: "Save" }).click();
+  // The dialog closes with a step back in the history, which must not open the chat again.
+  await expect(page.getByRole("dialog", { name: "Remind me later" })).toHaveCount(0);
+  await expect(page).not.toHaveURL(new RegExp(chatId));
+  await expect(page.getByRole("navigation", { name: "Chats" }).locator(".list-item", { hasText: title })).toHaveCount(
+    0,
+  );
 });
 
 test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {

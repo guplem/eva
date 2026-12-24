@@ -153,6 +153,24 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "chat-working",
+    // A running answer: its steps in one line, the newest message and the working line (#1535).
+    show: async (page) => {
+      const id = await newChat(page);
+      const composer = page.getByLabel("Message").first();
+      await composer.fill("stream it");
+      await composer.press("Control+Enter");
+      await page.locator(".msg:has(.working) .answer-body").waitFor();
+      return id;
+    },
+    after: async (page, id) => {
+      // The approval holds the turn, and a chat at work cannot be deleted.
+      await page.getByRole("button", { name: "Allow once" }).first().click();
+      await page.getByRole("button", { name: "Retry" }).first().waitFor();
+      await deleteChat(page, id);
+    },
+  },
+  {
     name: "chat-raw",
     // An answer and a sent message, each in its raw text with the colours of Markdown (#1393).
     show: async (page) => {

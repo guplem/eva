@@ -321,7 +321,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/chat-computer-light.webp) ![Phone](screenshots/chat-phone-light.webp)
 
-- The agent steps fold into one line that shows the last step.
+- The agent steps fold into one line that shows the last step, also while Eva works. The bubble shows her newest message, and the working indicator below it. A tap opens the list.
 - While Eva works, the send button becomes Stop, at the same place.
 - The context is a ring.
 - Retry, Fork, Copy and the speaker of Read aloud show under each answer, with no menu. On a phone, the tasks button shows only its number, so the actions keep one row.

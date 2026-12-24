@@ -30,6 +30,7 @@ import { ProgressBar } from "../ui/Loading.tsx";
 import { MarkdownBody } from "../text/MarkdownBody.tsx";
 import { RawText } from "../text/RawText.tsx";
 import { ExplanationPanel, type Explanation } from "./StepExplanation.tsx";
+import { noteShown, takeShown } from "./shown-messages.ts";
 import { Tabs } from "../ui/Tabs.tsx";
 import { errorText } from "../settings/SettingsParts.tsx";
 import { toWebHtml } from "../text/web-format.ts";
@@ -60,6 +61,8 @@ export function StepFold({
   steps,
   omitted = 0,
   live = false,
+  startsOpen = false,
+  noteOpenAs,
   summary,
   sessionId,
   endedWork,
@@ -70,8 +73,12 @@ export function StepFold({
   /** Each message holds its whole text. */
   readonly steps: readonly TurnStep[];
   readonly omitted?: number;
-  /** A running turn shows its list open, so the person sees each step arrive. */
+  /** True while the turn runs. Its list starts folded too, so the bubble does not grow with each step (#1535). */
   readonly live?: boolean;
+  /** True when the person had this list open while the turn ran. */
+  readonly startsOpen?: boolean;
+  /** The key that tells the stored answer that the person has this list open. */
+  readonly noteOpenAs?: string;
   /** What the turn did, such as "1 command, 1 tool", as the line's hover text. */
   readonly summary?: string;
   /** The chat of a stored answer. Its steps carry no details, so the dialog fetches them. */
@@ -85,10 +92,18 @@ export function StepFold({
   /** True while the answer shows its raw text (#1393), so each message of the list does too. */
   readonly raw?: boolean;
 }): ReactElement | null {
-  const [open, setOpen] = useState(live);
+  const [open, setOpen] = useState(startsOpen);
   const [onlyMessages, setOnlyMessages] = useState(false);
   const [shown, setShown] = useState<TurnStep | null>(null);
   const listId = useId();
+  // The stored answer takes the note as it renders, before this cleanup. So only a page that the person leaves drops it.
+  useEffect(() => {
+    if (!open || noteOpenAs === undefined) return;
+    noteShown(noteOpenAs);
+    return () => {
+      takeShown(noteOpenAs);
+    };
+  }, [open, noteOpenAs]);
   const total = steps.length + omitted;
   if (total === 0) return null;
   const last = steps.at(-1);

@@ -98,9 +98,10 @@ stop_eva() {
 
 # Lists each git folder under the Eva folder with changes that are not on its remote yet: the
 # vault copy, and each repository of a clone, repos/clone-<n>/<repository>. An old clone is itself the
-# git folder (listClones in clones.ts).
+# git folder (listClones in clones.ts). The last pattern finds a repository such as `.github`.
 unsaved_work() {
-  for repository in "$1/vault" "$1"/vault/Projects/*/repos/* "$1"/vault/Projects/*/repos/*/*; do
+  for repository in "$1/vault" "$1"/vault/Projects/*/repos/* "$1"/vault/Projects/*/repos/*/* \
+    "$1"/vault/Projects/*/repos/*/.[!.]*; do
     [ -d "$repository/.git" ] || [ -f "$repository/.git" ] || continue
     if [ -n "$(git -C "$repository" status --porcelain 2>/dev/null)" ] ||
       [ -n "$(git -C "$repository" log --branches --not --remotes --oneline 2>/dev/null)" ]; then

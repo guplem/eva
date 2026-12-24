@@ -27,6 +27,21 @@ test("a wrong token is refused, and the page asks again", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("This token is not valid.");
 });
 
+test("a login with no connection does not blame the token", async ({ page }) => {
+  // First the network is down. Then a proxy answers for an Eva that is down.
+  let isProxy = false;
+  await page.route("**/api/login", (route) => (isProxy ? route.fulfill({ status: 502, body: "" }) : route.abort()));
+  await page.goto("/");
+  await page.getByLabel(/Token/).fill("e2e-demo-token");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Eva did not answer.");
+  isProxy = true;
+  const answer = page.waitForResponse("**/api/login");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await answer;
+  await expect(page.getByRole("alert")).toContainText("Eva did not answer.");
+});
+
 /**
  * The demo server has no Tailscale, so the browser plays the server's side of the device login.
  * Returns the number of requests that the page made.

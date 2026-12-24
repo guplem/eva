@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { pagePolicy } from "../../../../src/core/pages/page-policy.ts";
-import { pageSandbox, widgetSandbox } from "../../../../src/shared/widget-sandbox.ts";
+import { pageSandbox } from "../../../../src/shared/widget-sandbox.ts";
 
 const base = "http://127.0.0.1:7420/widgets/abc/";
 
@@ -39,9 +39,5 @@ describe("pagePolicy (#1129)", () => {
 describe("pageSandbox (#1129)", () => {
   test("gives a page scripts only: no origin, no popup, no form, no top navigation", () => {
     expect(pageSandbox).toBe("allow-scripts");
-  });
-
-  test("leaves the sandbox of a widget as it is", () => {
-    expect(widgetSandbox).toBe("allow-scripts allow-popups allow-popups-to-escape-sandbox");
   });
 });

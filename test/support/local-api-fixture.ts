@@ -212,8 +212,8 @@ export function useLocalApiFixture(): void {
     await eva.idle();
     api.stop();
     eva.stop();
-    // The start encrypts the secret files, and an encryption checks the old versions, both in the background. The vault
-    // steps run one by one, so this one ends last.
+    // The Encrypt action checks the old versions of the file in the background. The vault steps run one by one, so
+    // this one ends after that check.
     await eva.vault.exclusive(() => undefined);
     sandbox.dispose();
     rmSync(home, { recursive: true, force: true });

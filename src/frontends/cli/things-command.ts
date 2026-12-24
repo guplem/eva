@@ -631,7 +631,8 @@ function pickOutput(things: ThingsService, pick: Pick): Output {
       ? ["No session time is left. Start a session with `eva things session start <duration>`."]
       : [
           "Nothing can be done now.",
-          ...(pick.heldBack > 0 ? [`${String(pick.heldBack)} Things wait for a Need that is not met now.`] : []),
+          ...(pick.heldBack === 1 ? ["1 Thing waits for a Need that is not met now."] : []),
+          ...(pick.heldBack > 1 ? [`${String(pick.heldBack)} Things wait for a Need that is not met now.`] : []),
         ];
   return { json, text };
 }
@@ -683,9 +684,9 @@ function needsOutput(needs: readonly { readonly name: string; readonly sentence:
 }
 
 function daysLeftText(daysLeft: number): string {
-  if (daysLeft < 0) return `${String(-daysLeft)} days late`;
   if (daysLeft === 0) return "due today";
-  return daysLeft === 1 ? "1 day left" : `${String(daysLeft)} days left`;
+  const days = Math.abs(daysLeft);
+  return `${days === 1 ? "1 day" : `${String(days)} days`} ${daysLeft < 0 ? "late" : "left"}`;
 }
 
 /** One JSON of everything that a page shows: the Things that are not finished or deleted, the session and more. */

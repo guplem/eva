@@ -85,7 +85,7 @@ export function WidgetsCard({ context }: { readonly context: SettingsContext }):
 
   const add = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (address.trim() === "") return;
+    if (adding || address.trim() === "") return;
     setAdding(true);
     await run(async () => {
       const added = await api.addWidget(address.trim());
@@ -143,7 +143,7 @@ export function WidgetsCard({ context }: { readonly context: SettingsContext }):
             className="primary"
             type="submit"
             aria-busy={adding}
-            aria-disabled={address.trim() === "" ? "true" : undefined}
+            aria-disabled={adding || address.trim() === "" ? "true" : undefined}
           >
             {adding && <ButtonSpinner />}
             Add
@@ -411,7 +411,7 @@ function WidgetActivation({
   };
 
   const approve = async (readOnly = false): Promise<void> => {
-    if (review === null || manifest === null || missing.length > 0) return;
+    if (review === null || manifest === null || missing.length > 0 || saving) return;
     setSaving(true);
     setProblem(null);
     setConflict(null);

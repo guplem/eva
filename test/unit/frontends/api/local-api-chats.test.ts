@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { recentTurnsWithSteps } from "../../../../src/frontends/api/session-list.ts";
 import type { SessionEvent } from "../../../../src/shared/events.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
@@ -507,6 +509,20 @@ describe("routes", () => {
     expect(missing.status).toBe(404);
   });
 
+  test("archives a chat until a time, and refuses a time that passed (#1521)", async () => {
+    const session = await json<{ id: string }>(
+      await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
+    );
+    const path = `/api/sessions/${session.id}/archive`;
+    const late = await call(path, { method: "POST", body: { archived: true, remindAt: "2020-01-01T09:00:00.000Z" } });
+    expect(late.status).toBe(400);
+    expect((await json<{ error: string }>(late)).error).toBe("Pick a time in the future.");
+    const remindAt = "2999-01-01T09:00:00.000Z";
+    const waits = await call(path, { method: "POST", body: { archived: true, remindAt } });
+    expect(await json<object>(waits)).toMatchObject({ archived: true, remindAt });
+    expect(await json<object[]>(await call("/api/sessions"))).toMatchObject([{ remindAt }]);
+  });
+
   test("the composer's chips set the engine before the first message, and the model at any time (#545)", async () => {
     const session = await json<{ id: string }>(
       await call("/api/sessions", { method: "POST", body: { mode: "assistant" } }),
@@ -562,6 +578,17 @@ describe("routes", () => {
       body: { effort: "default" },
     });
     expect((await json<{ effort: string }>(oldEffort)).effort).toBe("medium");
+  });
+
+  test("a new Project chat takes its model and its effort too (#1514)", async () => {
+    // A general project has no clone, so the chat needs no repository.
+    const { vaultPath } = await json<{ vaultPath: string }>(await call("/api/status"));
+    const folder = join(vaultPath, "Projects", "2026-02-03-0915-garden");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "AGENTS.md"), "---\ncreated: 2026-02-03T09:15\nstatus: active\ntype: general\n---\n");
+    const body = { mode: "project", projectId: "2026-02-03-0915-garden", model: "haiku", effort: "max" };
+    const made = await call("/api/sessions", { method: "POST", body });
+    expect(await json(made)).toMatchObject({ mode: "project", modelAlias: "haiku", effort: "max" });
   });
 
   test("reads the filter words in the search text, and a status parameter wins", async () => {

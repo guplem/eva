@@ -54,7 +54,9 @@
   color: var(--bad);
 }
 
+/* The muted text is enough: with the lower opacity of ui-base.css too, the row is hard to read. */
 .menu button[aria-disabled="true"] {
+  opacity: 1;
   color: var(--muted);
   cursor: default;
 }
@@ -94,6 +96,12 @@
   padding: var(--space-2) var(--space-2) var(--space-1);
   font-size: var(--text-sm);
   color: var(--muted);
+}
+
+/* The rows of a submenu keep one line each, so a label and its hint read as one row. */
+.menu.submenu {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-2));
 }
 
 /* A line between the parts of a long menu, such as the + menu of the message box. */

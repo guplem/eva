@@ -185,6 +185,8 @@ export function ProjectView({
   const openProjectRef = useRef<string | null>(null);
   openProjectRef.current = page?.project.id ?? null;
   const [pulling, setPulling] = useState<string | null>(null);
+  /** The projects, by id, whose new clone Eva makes now. */
+  const [cloning, setCloning] = useState<ReadonlySet<string>>(new Set());
   // Eva may check a chat with a model, reset a clone or clone every repository, which takes seconds.
   const [startingChat, setStartingChat] = useState(false);
   /** The clone whose Push sheet is open. */
@@ -364,6 +366,9 @@ export function ProjectView({
   };
 
   const newClone = async (project: Project): Promise<void> => {
+    // The core only queues a second call, so it would make a second clone.
+    if (cloning.has(project.id)) return;
+    setCloning((ids) => new Set([...ids, project.id]));
     setError(null);
     try {
       await api.newClone(project.id);
@@ -371,6 +376,8 @@ export function ProjectView({
       setListVersion((version) => version + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setCloning((ids) => new Set([...ids].filter((id) => id !== project.id)));
     }
   };
   newCloneRef.current = newClone;
@@ -720,6 +727,7 @@ export function ProjectView({
               onDetails={() => open({ kind: "details", project: page.project })}
               onSetup={() => open({ kind: "setup", project: page.project })}
               onNewClone={() => void newClone(page.project)}
+              makingClone={cloning.has(page.project.id)}
               specialistChats={specialistChats(page.project)}
               onOpenChat={(clone, picked, action) => {
                 if (action === undefined) clearAction();

@@ -1,7 +1,7 @@
 /**
  * The messages that the page shows before Eva stores them (#1053): a sent message, and the answer of a running turn.
  * The stored turn draws a new element in their place. Without this list, the new element plays its fade in again,
- * and the message blinks.
+ * and the message blinks. The list also holds the step lists that the person opened in a running answer (#1535).
  */
 
 /** The keys of the newest messages that wait for their stored copy, oldest first. */
@@ -16,6 +16,11 @@ export function sentKey(text: string): string {
 /** The key of the answer of the running turn of this session. */
 export function answerKey(sessionId: string): string {
   return `answer:${sessionId}`;
+}
+
+/** The key of the step list of this turn, while the person has it open in the running answer (#1535). */
+export function openListKey(sessionId: string, turnIndex: number): string {
+  return `list:${sessionId}:${String(turnIndex)}`;
 }
 
 /** Notes that the page shows the message `key`, and that a new element will take its place. */

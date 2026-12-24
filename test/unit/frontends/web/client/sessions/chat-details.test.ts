@@ -6,7 +6,6 @@ import {
   contextIsFull,
   contextShare,
   contextFigure,
-  engineLabel,
   branchForkPoint,
   chatLinks,
   formatTokenCount,
@@ -115,10 +114,8 @@ describe("contextFigure", () => {
   });
 });
 
-describe("engineLabel and titleCase", () => {
-  test("the panel names each engine as its maker does, and starts a model or a mode with a capital", () => {
-    expect(engineLabel("claude-code")).toBe("Claude Code");
-    expect(engineLabel("pi")).toBe("pi");
+describe("titleCase", () => {
+  test("starts a model or a mode with a capital", () => {
     expect(titleCase("sonnet")).toBe("Sonnet");
     expect(titleCase("assistant")).toBe("Assistant");
   });

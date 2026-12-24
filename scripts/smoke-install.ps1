@@ -198,7 +198,12 @@ try {
   $otherHome = Join-Path $env:APPDATA 'eva-other'
   New-Item -ItemType Directory -Path $otherHome | Out-Null
   Set-Content -Path (Join-Path $otherHome 'config.json') -Value '{}'
+  # A project clone with a file that no commit holds: the uninstall names it before it deletes (#1517).
+  $unsaved = Join-Path $otherHome 'vault\Projects\2026-01-31-0915-example-app\repos\clone-0\example-app'
+  git init -q $unsaved
+  Set-Content -Path (Join-Path $unsaved 'new.txt') -Value 'new'
   $output = Invoke-UninstallButton @('other', 'y')
+  Assert-That ($output.Contains($unsaved)) "The uninstall did not name the clone with unsaved work: $output"
   Assert-That (-not (Test-Path $otherHome)) "The other Eva stayed: $output"
   foreach ($path in $target, $script, $smokeHome, $appKey) { Assert-That (Test-Path $path) "The uninstall of the other Eva removed $path." }
 
@@ -231,7 +236,7 @@ try {
   }
 
   # The one-line uninstall deletes the folder of an Eva, then the program and its PATH entry.
-  # A stand-in gives the answers, as for winget above. Enter keeps each safe answer.
+  # A stand-in gives the answers, as for winget above. Each empty answer is Enter.
   # A fresh Windows user has no Run key until a program adds a start at logon.
   if (-not (Test-Path $runKey)) { New-Item -Path $runKey | Out-Null }
   New-ItemProperty -Path $runKey -Name 'Eva-smoke' -Value 'smoke' -Force | Out-Null

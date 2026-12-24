@@ -303,8 +303,9 @@ export const api = {
   /** A model names the chat of this branch, or the branch itself, from the turns of the branch (#996). */
   autoRename: (sessionId: string, target: "chat" | "fork"): Promise<SessionRecord> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/auto-rename`, { target }),
-  archive: (sessionId: string, archived: boolean): Promise<SessionRecord> =>
-    request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/archive`, { archived }),
+  /** With `remindAt`, an ISO time, the archived chat comes back by itself then (#1521). */
+  archive: (sessionId: string, archived: boolean, remindAt?: string): Promise<SessionRecord> =>
+    request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/archive`, { archived, remindAt }),
   unsentTexts: (): Promise<UnsentTexts> => request("GET", "/api/unsent-texts", undefined, { limit: quickRead }),
   /** A short text goes out also while the page hides. The browser refuses a long body with keepalive. */
   saveUnsentText: (

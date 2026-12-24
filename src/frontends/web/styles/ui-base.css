@@ -123,7 +123,7 @@ button.danger {
 }
 
 button:disabled,
-.more-picker > button[aria-disabled="true"] {
+button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }

@@ -93,7 +93,8 @@ export class VaultRemote {
     const rebase = await this.git.run(["rebase", "-q", "--autostash", `origin/${branch}`], localTimeoutMs);
     if (rebase.exitCode !== 0) {
       // The conflicted files tell a real conflict from a timeout or a git failure.
-      const conflicted = unmergedPaths(await this.git.statusEntries());
+      // Eva started this rebase just now, so she aborts it also when git cannot tell the files: an open one stops each sync.
+      const conflicted = unmergedPaths(await this.git.statusEntries().catch(() => []));
       await this.git.run(["rebase", "--abort"], localTimeoutMs);
       if (conflicted.length === 0) {
         this.state.update({ status: "error", lastError: `The rebase on the remote failed: ${firstLine(rebase)}` });
@@ -108,12 +109,21 @@ export class VaultRemote {
       this.merge.reportCommittedConflict(plan);
       return false;
     }
-    const unmerged = unmergedPaths(await this.git.statusEntries());
+    const hasNewStash = (await this.stashCount()) > stashesBefore;
+    let unmerged: string[];
+    try {
+      unmerged = unmergedPaths(await this.git.statusEntries());
+    } catch (error) {
+      // The next sync counts this stash as an old one, so its edits must go back now. With conflict markers in the
+      // files, git refuses, and the next sync finds the markers.
+      if (hasNewStash) await this.applyKeptStash();
+      throw error;
+    }
     if (unmerged.length > 0) {
       this.reportConflictMarkers(unmerged);
       return false;
     }
-    if ((await this.stashCount()) > stashesBefore) return this.applyKeptStash();
+    if (hasNewStash) return this.applyKeptStash();
     this.state.update({ status: "ok", lastError: null });
     return true;
   }

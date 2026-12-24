@@ -70,6 +70,30 @@ test("Project mode: search, a new clone with each repository and its branch, and
   }
 });
 
+test("a second tap on New clone waits for the first clone, so it makes no other clone", async ({ page }) => {
+  await logIn(page);
+  let calls = 0;
+  let answer = (): void => undefined;
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  // The page only counts the calls, so the demo project gets no clone from this test.
+  await page.route("**/clones", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    calls += 1;
+    await slow;
+    return route.fulfill({ status: 500, json: { error: "The demo makes no clone." } });
+  });
+  await openExampleApp(page);
+  const button = page.getByRole("button", { name: "New clone" });
+  await button.click();
+  await expect(page.getByRole("progressbar", { name: "Eva makes the new clone…" })).toBeVisible();
+  // Playwright waits for a button with aria-disabled to turn on, so the press is forced, as a person can press it.
+  await button.click({ force: true });
+  answer();
+  await expect(page.getByText("The demo makes no clone.")).toBeVisible();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  expect(calls).toBe(1);
+});
+
 test("a clone has one chat, so a second new chat starts in another clone, and a right click deletes a clone after a strong warning", async ({
   page,
 }) => {

@@ -14,6 +14,9 @@ export class ApiError extends Error {
   }
 }
 
+/** What a proxy answers when the server behind it does not. */
+export const gatewayErrors: ReadonlySet<number> = new Set([502, 503, 504]);
+
 /** Eva answers a quick request at once. Only a hung network takes longer. */
 const quickLimitMs = 20_000;
 

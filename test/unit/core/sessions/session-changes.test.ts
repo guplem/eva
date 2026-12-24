@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { assertPinnable } from "../../../../src/core/sessions/session-changes.ts";
-import { chatRecord, sessionParts, type SessionParts } from "../../../support/session-parts.ts";
+import { chatRecord, partsNow, sessionParts, type SessionParts } from "../../../support/session-parts.ts";
 
 let parts: SessionParts;
 beforeEach(() => {
@@ -94,4 +94,123 @@ test("a close takes every fork, but not while one works", () => {
   expect(changes.close("a")).toEqual(["a", "fork"]);
   expect(kinds()).toEqual(["session_closed", "session_closed"]);
   expect(() => changes.setModel("a", "haiku")).toThrow("This chat is closed");
+});
+
+describe("a chat that comes back at a time (#1521)", () => {
+  const soon = new Date(partsNow.getTime() + 30 * 60_000).toISOString();
+  let now: Date;
+  beforeEach(() => {
+    parts.dispose();
+    now = partsNow;
+    parts = sessionParts({ now: () => now });
+    parts.store.save(chatRecord("a", { turns: [{}, {}] }));
+    parts.store.save(chatRecord("new"));
+  });
+
+  test("waits in the archive until its time, then comes back unread with one reminder", () => {
+    const { changes, store, sent } = parts;
+    expect(changes.setArchived("a", true, soon)).toMatchObject({ archived: true, remindAt: soon });
+    changes.setArchived("a", true, soon);
+    changes.wakeReminders();
+    expect(store.get("a")?.archived).toBe(true);
+    now = new Date(soon);
+    changes.wakeReminders();
+    changes.wakeReminders();
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null, remindedAt: soon, seenTurns: 1 });
+    expect(sent).toMatchObject([
+      { kind: "session_archived", archived: true },
+      { kind: "session_archived", archived: false, remindedBranchId: "a" },
+      { kind: "session_seen", seenTurns: 1 },
+    ]);
+  });
+
+  test("marks the branch that the chat opens on, so the unread mark goes when the person opens it", () => {
+    const { changes, store, sent } = parts;
+    store.save(chatRecord("a", { turns: [{}, {}], lastTurnAt: "2026-10-14T10:00:00.000Z" }));
+    store.save(chatRecord("fork", { parentId: "a", turns: [{}], lastTurnAt: "2026-10-14T11:00:00.000Z" }));
+    changes.setArchived("a", true, soon);
+    now = new Date(soon);
+    changes.wakeReminders();
+    expect([store.get("a")?.seenTurns, store.get("fork")?.seenTurns]).toEqual([2, 0]);
+    expect(sent[1]).toMatchObject({ sessionId: "a", remindedBranchId: "fork" });
+  });
+
+  test("a new time replaces the old one, and Archive or Unarchive ends the reminder", () => {
+    const { changes } = parts;
+    const later = new Date(partsNow.getTime() + 60 * 60_000).toISOString();
+    changes.setArchived("a", true, soon);
+    expect(changes.setArchived("a", true, later).remindAt).toBe(later);
+    expect(changes.setArchived("a", true)).toMatchObject({ archived: true, remindAt: null });
+    changes.setArchived("a", true, soon);
+    expect(changes.setArchived("a", false)).toMatchObject({ archived: false, remindAt: null, remindedAt: null });
+  });
+
+  test("keeps the time in one form, and refuses a time that passed or is no time", () => {
+    const { changes } = parts;
+    expect(changes.setArchived("a", true, "2026-10-14T15:00:00+02:00").remindAt).toBe("2026-10-14T13:00:00.000Z");
+    for (const time of [partsNow.toISOString(), "someday"])
+      expect(() => changes.setArchived("new", true, time)).toThrow("Pick a time in the future.");
+    expect(parts.store.get("new")?.archived).toBe(false);
+  });
+
+  test("a message from Eva shows the chat and keeps the reminder", () => {
+    const { changes, store } = parts;
+    changes.setArchived("a", true, soon);
+    changes.showForMessage("a", false);
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: soon });
+    changes.showForMessage("a", false);
+    now = new Date(soon);
+    changes.wakeReminders();
+    expect(store.get("a")).toMatchObject({ remindAt: null, remindedAt: soon });
+  });
+
+  test("a message from the person ends the reminder", async () => {
+    const { changes, queue, store } = parts;
+    changes.setArchived("a", true, soon);
+    await queue.send("a", "The result", "eva");
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: soon });
+    changes.setArchived("a", true, soon);
+    await queue.send("a", "Hello", "api");
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
+  });
+
+  test("a retry that the person asked for ends the reminder, as their message does", async () => {
+    const { changes, queue, store } = parts;
+    changes.setArchived("a", true, soon);
+    await queue.send("a", "Try again", "eva", { fromPerson: true });
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
+  });
+
+  /** Fails the next save after the change in memory, as a full disk does. */
+  function failNextSave(): void {
+    const { store } = parts;
+    const save = store.save.bind(store);
+    store.save = (session): void => {
+      store.save = save;
+      store.keep(session);
+      throw new Error("The disk is full.");
+    };
+  }
+
+  test("a chat that fails to save tries again, and does not hold back the others", () => {
+    const { changes, store } = parts;
+    changes.setArchived("a", true, soon);
+    changes.setArchived("new", true, soon);
+    now = new Date(soon);
+    failNextSave();
+    changes.wakeReminders();
+    expect(store.list().map((chat) => chat.archived)).toEqual([true, false]);
+    expect(parts.logged.join()).toContain("could not bring back a chat");
+    changes.wakeReminders();
+    expect(store.get("a")).toMatchObject({ archived: false, remindedAt: soon });
+  });
+
+  test("a reminder that fails to save is set again by a second try", () => {
+    const { changes, store, sent } = parts;
+    failNextSave();
+    expect(() => changes.setArchived("a", true, soon)).toThrow("The disk is full.");
+    expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
+    changes.setArchived("a", true, soon);
+    expect(sent).toHaveLength(1);
+  });
 });

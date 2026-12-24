@@ -7,6 +7,7 @@ import {
   voicesOf,
   type VoiceInfo,
 } from "../../../../../../src/frontends/web/client/voice/read-aloud-voices.ts";
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 const voice = (name: string, lang: string, extra: Partial<VoiceInfo> = {}): VoiceInfo => ({
   id: name,
@@ -71,18 +72,10 @@ describe("chosenVoicesFrom", () => {
 });
 
 describe("the stored choices", () => {
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
-
-  function useStorage(storage: unknown): void {
-    Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-  }
+  afterEach(removeStorage);
 
   test("a browser keeps a voice for each language, and null forgets it", () => {
-    const items = new Map<string, string>();
-    useStorage({
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => items.set(key, value),
-    });
+    useStorage(new FakeStorage());
     saveChosenVoice("es", "Basic");
     saveChosenVoice("en", "Daniel");
     expect(readChosenVoices()).toEqual({ es: "Basic", en: "Daniel" });

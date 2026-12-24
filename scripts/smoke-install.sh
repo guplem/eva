@@ -138,7 +138,7 @@ grep -qF "To install later, run: sudo apt-get update && sudo apt-get install bub
 curl -fsSL file:///release/install.sh | sh
 command -v bwrap >/dev/null
 
-# The uninstall stops an Eva and deletes her folder, then the program. Enter keeps each safe answer.
+# The uninstall stops an Eva and deletes her folder, then the program. Each empty answer is Enter.
 mkdir -p "$HOME/.config/eva-smoke" "$HOME/.config/systemd/user"
 echo "{}" >"$HOME/.config/eva-smoke/config.json"
 touch "$HOME/.config/systemd/user/eva-smoke.service"
@@ -147,7 +147,12 @@ touch "$HOME/.config/systemd/user/eva-smoke.service"
 # profile for bubblewrap, the uninstall unloads Eva's profile first.
 echo "# Added by the Eva installer (#903)." | sudo tee /etc/apparmor.d/bwrap >/dev/null
 sudo truncate -s 0 /tmp/parser.log
-printf "\ny\n\ny\n" | sh /release/uninstall.sh
+# A project clone with a file that no commit holds: the uninstall names it before it deletes (#1517).
+unsaved="$HOME/.config/eva-smoke/vault/Projects/2026-01-31-0915-example-app/repos/clone-0/example-app"
+git init -q "$unsaved"
+touch "$unsaved/new.txt"
+printf "\ny\n\ny\n" | sh /release/uninstall.sh | tee /tmp/uninstall.log
+grep -qF "$unsaved" /tmp/uninstall.log
 test ! -e /etc/apparmor.d/bwrap
 grep -qx -- "-R /etc/apparmor.d/bwrap" /tmp/parser.log
 test ! -e "$HOME/.local/bin/eva"

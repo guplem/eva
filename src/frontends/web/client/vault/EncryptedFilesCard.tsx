@@ -191,7 +191,7 @@ function UnlockState({
   if (!status.unlocked) return <UnlockVaultForm hasKey={true} onUnlocked={onUnlocked} />;
   return (
     <div className="button-row">
-      <span className="status-pill done">This tab is unlocked</span>
+      <span className="status-pill ok">This tab is unlocked</span>
       <button className="ghost" onClick={onLock}>
         Lock
       </button>

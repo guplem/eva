@@ -65,6 +65,7 @@ function runnerOptions(): EvaWorkRunnerOptions {
     },
     isHub: () => hub,
     enabled: () => enabled,
+    closeOldAlerts: () => undefined,
     intervalMinutes: () => intervalMinutes,
     calendarPass: () => {
       calendarPasses++;

@@ -443,7 +443,7 @@ describe("remote access", () => {
     const deviceToken = answer.state === "allowed" ? answer.token : "";
     const device = { cookie: `eva_device=${deviceToken}`, "content-type": "application/json" };
     for (const path of ["/api/remote-access/install", "/api/remote-access/sign-in"])
-      expect((await remoteCall(path, { method: "POST", headers: device })).status).not.toBe(403);
+      expect((await remoteCall(path, { method: "POST", headers: device })).status).toBe(200);
   });
 
   test("with tailscale serve off, the actions answer that phone access is off", async () => {

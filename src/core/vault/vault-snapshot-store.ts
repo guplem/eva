@@ -5,7 +5,7 @@ import type { Logger } from "../../shared/logger.ts";
 import { keepsOldScratch, scratchFolders } from "../files/vault-files.ts";
 import { isProjectFileOfEva, isScratchFile, withheldReason } from "./vault-commit-rules.ts";
 import type { SecretFileGuard } from "./vault-commits.ts";
-import { firstLine, localTimeoutMs, pathsOnStdin, type GitResult, type VaultGit } from "./vault-git.ts";
+import { firstLine, localTimeoutMs, pathsOnStdin, type StatusEntry, type VaultGit } from "./vault-git.ts";
 import {
   changedLeftOut,
   parseDiffTree,
@@ -54,7 +54,14 @@ export class VaultSnapshotStore {
     // A snapshot holds a secret only encrypted, as a commit does (#707).
     const prepare = this.options.secrets?.round() ?? null;
     const oldScratch = keepsOldScratch(this.options.vaultPath);
-    for (const { path } of await this.git.statusEntries()) {
+    let entries: StatusEntry[];
+    try {
+      entries = await this.git.statusEntries();
+    } catch (error) {
+      // Without the list, the snapshot would miss the changes, and an undo would then restore old text.
+      return this.logSnapshotFailure("status", error instanceof Error ? error.message : String(error));
+    }
+    for (const { path } of entries) {
       // A folder entry is a repository inside the vault, which a commit does not take either.
       if (path.endsWith("/")) continue;
       if (isProjectFileOfEva(this.options.vaultPath, path)) continue;
@@ -83,14 +90,14 @@ export class VaultSnapshotStore {
       )
         return false;
       const tree = await this.git.run(["write-tree"], localTimeoutMs, environment);
-      if (tree.exitCode !== 0) return this.logSnapshotFailure("write-tree", tree);
+      if (tree.exitCode !== 0) return this.logSnapshotFailure("write-tree", firstLine(tree));
       const commit = await this.git.run(
         ["commit-tree", tree.stdout.trim(), "-F", "-"],
         localTimeoutMs,
         {},
         snapshotMessage([...leftOut.values()]),
       );
-      if (commit.exitCode !== 0) return this.logSnapshotFailure("commit-tree", commit);
+      if (commit.exitCode !== 0) return this.logSnapshotFailure("commit-tree", firstLine(commit));
       return await this.snapshotStep(["update-ref", ref, commit.stdout.trim()], {});
     } finally {
       rmSync(indexFile, { force: true });
@@ -252,13 +259,13 @@ export class VaultSnapshotStore {
     stdin?: string,
   ): Promise<boolean> {
     const result = await this.git.run(arguments_, localTimeoutMs, environment, stdin);
-    return result.exitCode === 0 || this.logSnapshotFailure(arguments_[0] ?? "", result);
+    return result.exitCode === 0 || this.logSnapshotFailure(arguments_[0] ?? "", firstLine(result));
   }
 
-  private logSnapshotFailure(name: string, result: GitResult): false {
+  private logSnapshotFailure(name: string, reason: string): false {
     this.options.logger?.log("warn", "Eva could not save a snapshot of the vault.", {
       step: name,
-      reason: firstLine(result),
+      reason,
     });
     return false;
   }

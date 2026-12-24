@@ -12,6 +12,7 @@ import {
   seedVariables,
   themeColours,
 } from "../../../../../../src/frontends/web/client/ui/appearance.ts";
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 describe("hexToOklch", () => {
   test("converts sRGB to OKLCH", () => {
@@ -71,19 +72,6 @@ describe("themeColours", () => {
   });
 });
 
-class FakeStorage {
-  public readonly items: Map<string, string>;
-  public constructor(initial: Record<string, string> = {}) {
-    this.items = new Map(Object.entries(initial));
-  }
-  public getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  public setItem(key: string, value: string): void {
-    this.items.set(key, value);
-  }
-}
-
 interface FakeMeta {
   media: string;
   content: string;
@@ -113,14 +101,10 @@ function fakeDocument(): {
   return { attributes, properties, metas };
 }
 
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
-
 describe("stored appearance", () => {
   beforeEach(() => useStorage(new FakeStorage()));
   afterEach(() => {
-    Reflect.deleteProperty(globalThis, "localStorage");
+    removeStorage();
     Reflect.deleteProperty(globalThis, "document");
   });
 

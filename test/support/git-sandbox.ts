@@ -67,15 +67,20 @@ function remoteTemplate(): string {
   runGit(seed, ["commit", "-q", "-m", "seed"]);
   runGit(seed, ["push", "-q", remote, "main"]);
   runGit(remote, ["symbolic-ref", "HEAD", "refs/heads/main"]);
-  process.once("exit", () => {
-    try {
-      rmSync(root, { recursive: true, force: true });
-    } catch {
-      // The operating system empties its temporary folder later.
-    }
-  });
   template = remote;
   return remote;
+}
+
+/** Removes the seeded remote. `file-watchdog.ts` calls it, because Bun fires no `exit` event in a test run. */
+export function removeGitTemplate(): void {
+  if (template === null) return;
+  const root = dirname(template);
+  template = null;
+  try {
+    rmSync(root, { recursive: true, force: true });
+  } catch {
+    // The operating system empties its temporary folder later.
+  }
 }
 
 /**

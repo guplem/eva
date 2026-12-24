@@ -142,8 +142,10 @@ export class VaultCommits {
     if (prepare === undefined) return;
     // A commit can hold a plain secret from before the password or a new pattern, so the tracked files count too.
     const tracked = await this.git.run(["ls-files", "-z"], localTimeoutMs);
+    // When git cannot tell the new files, they wait for the next commit, which encrypts each file that it takes.
+    const changed = await this.git.statusEntries().catch(() => []);
     const paths = new Set([
-      ...(await this.git.statusEntries()).map((entry) => entry.path),
+      ...changed.map((entry) => entry.path),
       ...(tracked.exitCode === 0 ? tracked.stdout.split("\0").filter((path) => path.length > 0) : []),
     ]);
     const oldScratch = keepsOldScratch(this.options.vaultPath);

@@ -3,6 +3,7 @@ import {
   answerKey,
   forgetShown,
   noteShown,
+  openListKey,
   sentKey,
   takeShown,
 } from "../../../../../../src/frontends/web/client/sessions/shown-messages.ts";
@@ -38,6 +39,13 @@ describe("shown messages", () => {
     expect(takeShown(sentKey("chat-1"))).toBe(false);
     expect(takeShown(answerKey("chat-2"))).toBe(false);
     expect(takeShown(answerKey("chat-1"))).toBe(true);
+  });
+
+  test("keeps the open step list of each turn apart, so only the answer of that turn opens its list", () => {
+    noteShown(openListKey("chat-1", 0));
+    expect(takeShown(answerKey("chat-1"))).toBe(false);
+    expect(takeShown(openListKey("chat-1", 1))).toBe(false);
+    expect(takeShown(openListKey("chat-1", 0))).toBe(true);
   });
 
   test("keeps only the newest messages, so the list never grows", () => {

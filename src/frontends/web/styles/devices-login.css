@@ -76,8 +76,7 @@
   height: 16px;
 }
 
-.login-copy,
-.login-ask-again {
+.login-copy {
   background: var(--chip);
   color: var(--ink);
   padding: 5px 12px;

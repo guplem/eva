@@ -432,6 +432,17 @@ describe("an event deleted in Google Calendar", () => {
     expect(things.get("id-1").thing.startDate?.hour).toBe(10);
   });
 
+  test("a Thing file that goes away takes its question with it, and a broken file keeps it (#1512)", async () => {
+    const { asked, calendar, things } = await deleted();
+    const file = join(vault, things.get("id-1").path);
+    writeFileSync(file, "---\nid: id-1\nstartDate: not a date\n---\n");
+    await calendar.pass();
+    expect(asked.size).toBe(1);
+    rmSync(file);
+    await calendar.pass();
+    expect(asked.size).toBe(0);
+  });
+
   test("restore: Eva creates the event again", async () => {
     const { asked, calendar, google, things } = await deleted();
     await calendar.answer("id-1", "restore");

@@ -7,33 +7,20 @@ import {
   saveSearchChoice,
   searchChoiceKey,
 } from "../../../../../../src/frontends/web/client/things/things-search-choice.ts";
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
-class MemoryStorage {
-  public readonly items = new Map<string, string>();
-  public getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  public setItem(key: string, value: string): void {
-    this.items.set(key, value);
-  }
-}
-
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
-
-afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+afterEach(removeStorage);
 
 describe("the choice of the Things page (#1440)", () => {
   test("stays as the person left it", () => {
-    useStorage(new MemoryStorage());
+    useStorage(new FakeStorage());
     expect(readSearchChoice()).toEqual(defaultSearchChoice);
     saveSearchChoice({ filters: ["archive:deleted"], sort: "updated" });
     expect(readSearchChoice()).toEqual({ filters: ["archive:deleted"], sort: "updated" });
   });
 
   test("a broken value or no storage gives the defaults, and a save never throws", () => {
-    const storage = new MemoryStorage();
+    const storage = new FakeStorage();
     storage.setItem(searchChoiceKey, "{not json");
     useStorage(storage);
     expect(readSearchChoice()).toEqual(defaultSearchChoice);

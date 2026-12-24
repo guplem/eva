@@ -5,8 +5,6 @@
  */
 import { EvaError } from "../../shared/errors.ts";
 
-export type ProjectIdPrecision = "minute" | "day" | "month" | "year";
-
 export interface ProjectCreationTime {
   readonly year: number;
   readonly month?: number;
@@ -18,7 +16,6 @@ export interface ProjectCreationTime {
 export interface ParsedProjectId {
   readonly id: string;
   readonly created: ProjectCreationTime;
-  readonly precision: ProjectIdPrecision;
   readonly slug: string;
 }
 
@@ -43,7 +40,7 @@ export function parseProjectId(folderName: string): ParsedProjectId | null {
   }
   if (!isValidCreationTime(created)) return null;
 
-  return { id: folderName, created, precision: precisionOf(created), slug };
+  return { id: folderName, created, slug };
 }
 
 /**
@@ -111,11 +108,4 @@ function isValidCreationTime(time: ProjectCreationTime): boolean {
   if (time.hour !== undefined && time.hour > 23) return false;
   if (time.minute !== undefined && time.minute > 59) return false;
   return true;
-}
-
-function precisionOf(time: ProjectCreationTime): ProjectIdPrecision {
-  if (time.minute !== undefined) return "minute";
-  if (time.day !== undefined) return "day";
-  if (time.month !== undefined) return "month";
-  return "year";
 }

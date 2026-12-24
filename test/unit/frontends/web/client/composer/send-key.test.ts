@@ -4,35 +4,22 @@ import {
   saveSendKeys,
   sendKeyHint,
 } from "../../../../../../src/frontends/web/client/composer/send-key.ts";
-
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
-
-/** A storage that keeps its items in a map, as a browser does. */
-function mapStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => items.set(key, value),
-    removeItem: (key: string) => items.delete(key),
-  } as unknown as Storage;
-}
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 const blocked = (): never => {
   throw new Error("blocked");
 };
 
 describe("send keys", () => {
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  afterEach(removeStorage);
 
   test("a new browser sends on Ctrl+Enter", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     expect(readSendKeys()).toEqual(["ctrl-enter"]);
   });
 
   test("a browser keeps the keys that the person chose, in a fixed order", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     saveSendKeys(["shift-enter", "ctrl-enter"]);
     expect(readSendKeys()).toEqual(["ctrl-enter", "shift-enter"]);
     saveSendKeys(["enter"]);
@@ -40,7 +27,7 @@ describe("send keys", () => {
   });
 
   test("a browser can keep no send key", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     saveSendKeys([]);
     expect(readSendKeys()).toEqual([]);
   });
@@ -52,7 +39,7 @@ describe("send keys", () => {
       ["enter", ["ctrl-enter", "enter"]],
       ["shift-enter", ["shift-enter"]],
     ] as const) {
-      const storage = mapStorage();
+      const storage = new FakeStorage();
       storage.setItem("eva.send-key", old);
       useStorage(storage);
       expect(readSendKeys()).toEqual([...keys]);
@@ -60,7 +47,7 @@ describe("send keys", () => {
   });
 
   test("a new choice wins over the old key", () => {
-    const storage = mapStorage();
+    const storage = new FakeStorage();
     storage.setItem("eva.send-key", "enter");
     useStorage(storage);
     saveSendKeys([]);
@@ -69,14 +56,14 @@ describe("send keys", () => {
 
   test("a broken stored value gives the default", () => {
     for (const broken of ["space", "[1]", '"enter"', "{", '["enter", "space"]']) {
-      const storage = mapStorage();
+      const storage = new FakeStorage();
       storage.setItem("eva.send-keys", broken);
       useStorage(storage);
       expect(readSendKeys()).toEqual(["ctrl-enter"]);
     }
     // A name that every object has, such as "toString", is no old choice either.
     for (const old of ["space", "toString", "constructor", "__proto__"]) {
-      const storage = mapStorage();
+      const storage = new FakeStorage();
       storage.setItem("eva.send-key", old);
       useStorage(storage);
       expect(readSendKeys()).toEqual(["ctrl-enter"]);

@@ -189,7 +189,7 @@ const supportWords: Readonly<Record<Exclude<PushSupport, "ready">, string>> = {
 /** The kinds in the order that the card lists them. Only the hub sends the alerts. */
 const kindWords: readonly { readonly kind: NotificationKind; readonly label: string; readonly hubOnly: boolean }[] = [
   { kind: "replies", label: "Eva answers, also at the end of a long task", hubOnly: false },
-  { kind: "schedules", label: "Eva's work finishes", hubOnly: false },
+  { kind: "schedules", label: "Eva's work finishes, or a chat comes back", hubOnly: false },
   { kind: "approvals", label: "Eva waits for your approval", hubOnly: false },
   { kind: "alerts", label: "Problems and their fixes", hubOnly: true },
 ];

@@ -97,6 +97,20 @@ describe("/chats: every chat of the instance (#9)", () => {
     expect(chatButtons()).toEqual([{ text: "Plan the garden", callback_data: `o:${kept}` }]);
   });
 
+  test("a chat that came back with a reminder goes first, as in the web app (#1521)", async () => {
+    const start = clock;
+    const back = await webChat("Write the letter");
+    clock = new Date(start.getTime() + 60_000);
+    const newer = await webChat("Plan the garden");
+    eva.sessions.setArchived(back, true, new Date(start.getTime() + 120_000).toISOString());
+    clock = new Date(start.getTime() + 180_000);
+    eva.sessions.wakeReminders();
+    const bot = createBot();
+    telegram.sendText(owner, "/chats");
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Pick a chat")));
+    expect(chatButtons().map((button) => button.callback_data)).toEqual([`o:${back}`, `o:${newer}`]);
+  });
+
   test("a press opens a topic with the last turns, and the topic continues the web chat", async () => {
     const sessionId = await webChat("one");
     for (const text of ["two", "three", "four"]) await eva.sessions.send(sessionId, text);

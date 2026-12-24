@@ -12,15 +12,14 @@ describe("parseProjectId", () => {
     expect(parseProjectId("2025-03-02-1015-example-app")).toEqual({
       id: "2025-03-02-1015-example-app",
       created: { year: 2025, month: 3, day: 2, hour: 10, minute: 15 },
-      precision: "minute",
       slug: "example-app",
     });
   });
 
   test("reads an id known only to the day, month or year", () => {
-    expect(parseProjectId("2019-03-15-tool")?.precision).toBe("day");
-    expect(parseProjectId("2019-03-tool")?.precision).toBe("month");
-    expect(parseProjectId("2019-tool")).toMatchObject({ precision: "year", created: { year: 2019 }, slug: "tool" });
+    expect(parseProjectId("2019-03-15-tool")?.created).toEqual({ year: 2019, month: 3, day: 15 });
+    expect(parseProjectId("2019-03-tool")?.created).toEqual({ year: 2019, month: 3 });
+    expect(parseProjectId("2019-tool")).toMatchObject({ created: { year: 2019 }, slug: "tool" });
   });
 
   test("keeps a slug that starts with digits", () => {

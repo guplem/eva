@@ -3,6 +3,7 @@
  * Assistant turn, commit and push after it, and an idle sweep. Nothing here ever
  * discards a change; a conflict stops the pushes and asks a person.
  */
+import { isEvaError } from "../../shared/errors.ts";
 import { VaultBranches } from "./vault-branches.ts";
 import { CommitSecrets } from "./vault-commit-secrets.ts";
 import { VaultCommits, type SecretFileGuard } from "./vault-commits.ts";
@@ -79,7 +80,7 @@ export class VaultSync {
 
   /** Brings the remote's commits in, before an Assistant turn. Local edits survive (autostash). */
   pull(): Promise<VaultSyncState> {
-    return this.serialize(async () => {
+    return this.syncStep(async () => {
       const branch = await this.branches.checkedDefaultBranch();
       if (branch === null) return this.state.current;
       const unmerged = unmergedPaths(await this.git.statusEntries());
@@ -97,7 +98,7 @@ export class VaultSync {
 
   /** Commits every change, then pushes. Called after each Assistant turn and by the idle sweep. */
   save(): Promise<VaultSyncState> {
-    return this.serialize(async () => {
+    return this.syncStep(async () => {
       const branch = await this.branches.checkedDefaultBranch();
       if (branch === null) return this.state.current;
       return this.remote.commitAndPush(branch);
@@ -106,12 +107,25 @@ export class VaultSync {
 
   /** The notes that conflict now, from git itself, so the list survives a restart. */
   conflicts(): Promise<VaultConflictReport> {
-    return this.serialize(() => this.noteConflicts.report());
+    return this.serialize(() =>
+      this.noteConflicts.report().catch((error: unknown) => {
+        if (!isEvaError(error, "git_failed")) throw error;
+        // Only an open conflict turns a failed read into an error: a clean vault raises no alert.
+        const reported = this.state.current.status === "conflict" ? this.reportGitFailure(error) : this.state.current;
+        return { state: reported, conflicts: [] };
+      }),
+    );
   }
 
   /** Applies a person's pick for one note. After the last note, Eva commits the result and pushes. */
   resolve(path: string, choice: ConflictChoice): Promise<ConflictResolution> {
-    return this.serialize(() => this.noteConflicts.resolve(path, choice));
+    return this.serialize(() =>
+      this.noteConflicts.resolve(path, choice).catch((error: unknown) => ({
+        state: this.reportGitFailure(error),
+        conflicts: [],
+        found: false,
+      })),
+    );
   }
 
   /**
@@ -151,7 +165,14 @@ export class VaultSync {
    * False when the commit failed.
    */
   commitAll(message: string): Promise<boolean> {
-    return this.serialize(async () => this.commits.commitChanges(await this.git.statusEntries(), false, message));
+    return this.serialize(async () => {
+      try {
+        return await this.commits.commitChanges(await this.git.statusEntries(), false, message);
+      } catch (error) {
+        this.reportGitFailure(error);
+        return false;
+      }
+    });
   }
 
   /** Encrypts each plain secret file now, with no commit, such as when the person adds a pattern (#707). */
@@ -185,6 +206,17 @@ export class VaultSync {
   /** Deletes the snapshots of a deleted chat, but those in `keep`, which a moved turn still names (issue 647). */
   deleteSnapshots(sessionId: string, keep: ReadonlySet<string> = new Set()): Promise<void> {
     return this.serialize(() => this.snapshots.deleteSnapshots(sessionId, keep));
+  }
+
+  /** A step whose answer is the state: a git that cannot tell the changes makes it an error, never "ok". */
+  private syncStep(operation: () => Promise<VaultSyncState>): Promise<VaultSyncState> {
+    return this.serialize(() => operation().catch((error: unknown) => this.reportGitFailure(error)));
+  }
+
+  /** Throws any other error again. */
+  private reportGitFailure(error: unknown): VaultSyncState {
+    if (!isEvaError(error, "git_failed")) throw error;
+    return this.state.update({ status: "error", lastError: error.message });
   }
 
   private serialize<Result>(operation: () => Promise<Result>): Promise<Result> {

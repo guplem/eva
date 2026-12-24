@@ -7,20 +7,7 @@ import {
   offerShows,
   readHiddenShare,
 } from "../../../../../../src/frontends/web/client/sessions/summary-offer.ts";
-
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
-
-/** A storage that keeps its items in a map, as a browser does. */
-function mapStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => items.set(key, value),
-    removeItem: (key: string) => items.delete(key),
-  } as unknown as Storage;
-}
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 const blocked = (): never => {
   throw new Error("blocked");
@@ -64,10 +51,10 @@ describe("offerShows", () => {
 });
 
 describe("the browser's own choice", () => {
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  afterEach(removeStorage);
 
   test("each chat keeps its own share, and another chat stays untouched", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     expect(readHiddenShare("chat-1")).toBeNull();
     hideOffer("chat-1", 78);
     expect(readHiddenShare("chat-1")).toBe(78);
@@ -75,7 +62,7 @@ describe("the browser's own choice", () => {
   });
 
   test("a chat that is no longer full forgets the choice, so it offers again when it fills", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     hideOffer("chat-1", 95);
     forgetOffer("chat-1");
     expect(readHiddenShare("chat-1")).toBeNull();

@@ -10,6 +10,7 @@ import {
   type PublicSettings,
   type UpdateStatus,
 } from "../api/api.ts";
+import { gatewayErrors } from "../api/request.ts";
 import { ChangelogDialog } from "./ChangelogDialog.tsx";
 import { Card, ChoiceChips, errorText, type SettingsContext } from "../settings/SettingsParts.tsx";
 import { ButtonSpinner, FactsSkeleton, ProgressBar } from "../ui/Loading.tsx";
@@ -53,8 +54,6 @@ const downloadPollMs = 1_000;
 const restartPollLimit = 60;
 /** Eva gives a download 10 minutes, so a lost answer waits a little longer than that. */
 const downloadPollLimit = 220;
-/** What a proxy answers when the server behind it does not. */
-const gatewayErrors = new Set([502, 503, 504]);
 
 /**
  * Eva's update status and the version dialog, for both cards: the Versions card names a newer

@@ -8,6 +8,7 @@ import {
   shownReplies,
   suggestionHint,
 } from "../../../../../../src/frontends/web/client/composer/suggested-replies.ts";
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 const answer = "Shall I go on?\n[[reply: Yes]]\n[[reply: No]]";
 const free = { kind: "assistant", closed: false, busy: false, newest: { answerText: answer, failure: null } } as const;
@@ -67,28 +68,16 @@ describe("shownReplies", () => {
 });
 
 describe("the choice of replies while typing (#1191)", () => {
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
-
-  function useStorage(storage: unknown): void {
-    Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-  }
-
-  function mapStorage(): Storage {
-    const items = new Map<string, string>();
-    return {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => items.set(key, value),
-    } as unknown as Storage;
-  }
+  afterEach(removeStorage);
 
   test("a new browser hides the replies when the person types, as before", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     expect(defaultRepliesWhileTyping).toBe("hide");
     expect(readRepliesWhileTyping()).toBe("hide");
   });
 
   test("a browser keeps the choice of the person", () => {
-    useStorage(mapStorage());
+    useStorage(new FakeStorage());
     saveRepliesWhileTyping("keep");
     expect(readRepliesWhileTyping()).toBe("keep");
     saveRepliesWhileTyping("hide");
@@ -96,7 +85,7 @@ describe("the choice of replies while typing (#1191)", () => {
   });
 
   test("a broken value or blocked storage gives the default", () => {
-    const storage = mapStorage();
+    const storage = new FakeStorage();
     storage.setItem("eva.replies-while-typing", "toString");
     useStorage(storage);
     expect(readRepliesWhileTyping()).toBe("hide");

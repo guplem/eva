@@ -192,6 +192,26 @@ describe("eva things (#1411)", () => {
     expect((await things("due-soon")).output).toContain("8 days left  ");
   });
 
+  test("due-soon says 1 day late, not 1 days late (#1514)", async () => {
+    const today = dayFromToday(0);
+    await json("add", "--name", "Yesterday", "--finish", dayFromToday(-1));
+    await json("add", "--name", "Before", "--finish", dayFromToday(-3));
+    const { output } = await things("due-soon");
+    if (dayFromToday(0) !== today) return;
+    expect(output).toContain("1 day late  ");
+    expect(output).toContain("3 days late  ");
+  });
+
+  test("next says how many Things wait for a Need, for one and for two (#1514)", async () => {
+    await json("needs", "add", "At home", "I am at home.");
+    await json("add", "--name", "One", "--need", "At home");
+    await json("session", "start", "1h");
+    await json("session", "change", "--unmet-need", "At home");
+    expect((await things("next")).output).toContain("1 Thing waits for a Need that is not met now.");
+    await json("add", "--name", "Two", "--need", "At home");
+    expect((await things("next")).output).toContain("2 Things wait for a Need that is not met now.");
+  });
+
   test("list hides a finished Thing, and --state shows it", async () => {
     const created = thingOf(await json("add", "--name", "Once"));
     await json("complete", created.id);

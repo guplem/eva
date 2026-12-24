@@ -77,6 +77,8 @@ export class SessionCreation {
       turns: [],
       seenTurns: 0,
       archived: false,
+      remindAt: null,
+      remindedAt: null,
       closed: false,
       continuedFrom: null,
       firstMessageDraft: null,

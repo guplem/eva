@@ -66,7 +66,7 @@ interface ActionSpec {
 }
 
 /**
- * Every subcommand. A script or a habit depends on each one, so `cliCommands` lists them, and
+ * Every subcommand. A script or a habit depends on each one, so
  * `scripts/check-stored-names.ts` fails a branch that removes one without a breaking commit.
  */
 export const thingsActions = {

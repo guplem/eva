@@ -113,8 +113,11 @@ export type EngineEventPayload =
    * the person marks the chat as unread (#1101).
    */
   | { readonly kind: "session_seen"; readonly seenTurns: number }
-  /** The person archived the chat, or brought it back to the chat list (issue 388). */
-  | { readonly kind: "session_archived"; readonly archived: boolean }
+  /**
+   * The person archived the chat, or brought it back to the chat list (issue 388). `remindedBranchId`: the chat came
+   * back at the time that the person chose (#1521), and this branch of it is unread. An older event has no field.
+   */
+  | { readonly kind: "session_archived"; readonly archived: boolean; readonly remindedBranchId?: string }
   /** Eva closed the chat to reuse its clone. It keeps its history, but takes no message (issue 521). */
   | { readonly kind: "session_closed" }
   /** The chat's next turn gets another model or effort, such as after a scheduled run (#1260). */

@@ -133,3 +133,27 @@ test("on a phone, the index of a Settings page is one row that follows the open 
   };
   await expect.poll(across).toBe(true);
 });
+
+test("a quiet danger button is red, and a button that is turned off looks turned off", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/settings/personalize/widgets");
+  const card = page.getByRole("region", { name: "Widgets", exact: true });
+  const colorOf = (locator: Locator): Promise<string> => locator.evaluate((element) => getComputedStyle(element).color);
+  const opacityOf = (locator: Locator): Promise<string> =>
+    locator.evaluate((element) => getComputedStyle(element).opacity);
+  const remove = card.getByRole("button", { name: "Remove" }).first();
+  const bad = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "var(--bad)";
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  });
+  expect(await colorOf(remove)).toBe(bad);
+  // The address is empty, so there is nothing to add.
+  const add = card.getByRole("button", { name: "Add", exact: true });
+  await expect(add).toHaveAttribute("aria-disabled", "true");
+  expect(await opacityOf(add)).toBe("0.5");
+  await card.getByLabel("Add a widget").fill("https://github.com/example/widget");
+  await expect.poll(() => opacityOf(add)).toBe("1");
+});

@@ -218,7 +218,15 @@ export function FilePreview({
           </>
         ) : (
           <>
-            <button className="ghost" onClick={() => setDraft(null)}>
+            <button
+              className="ghost"
+              onClick={() => {
+                // The error and the password form are about the save of this draft.
+                setProblem(null);
+                setLocked(false);
+                setDraft(null);
+              }}
+            >
               Cancel
             </button>
             <SaveButton className="primary" onSave={save} disabled={!unsaved || busy}>

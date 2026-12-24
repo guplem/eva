@@ -35,13 +35,11 @@ import {
   keyFingerprint,
   type VaultKeyFile,
 } from "./vault-crypto.ts";
-import type { PrepareFile } from "./vault-commit-rules.ts";
+import { maxScannedFileBytes, type PrepareFile } from "./vault-commit-rules.ts";
 import type { WithheldReason } from "./vault-sync-state.ts";
 
 /** Base64 adds about a third, and the commit limit is 50 MB: a bigger file stays out. */
 export const maxEncryptedBytes = 25 * 1024 * 1024;
-/** A `.env` over this size is not scanned, as the other files of the vault. */
-const maxScannedBytes = 1_000_000;
 
 export interface VaultSecretsOptions {
   readonly vaultPath: string;
@@ -224,7 +222,6 @@ function readHead(path: string): Uint8Array {
 
 /** A plain `.env` holds values that are safe to share. One with a known token shape holds a secret. */
 function plainEnvWithSecret(relativePath: string, path: string, size: number): boolean {
-  const name = basename(relativePath).toLowerCase();
-  if (!(name === ".env" || name.endsWith(".env")) || size > maxScannedBytes) return false;
+  if (!basename(relativePath).toLowerCase().endsWith(".env") || size > maxScannedFileBytes) return false;
   return containsSecretPattern(readFileSync(path, "utf8"));
 }

@@ -18,23 +18,7 @@ import {
   type CueDevices,
 } from "../../../../../../src/frontends/web/client/ui/cues.ts";
 import type { SessionEvent } from "../../../../../../src/shared/events.ts";
-
-class FakeStorage {
-  public readonly items: Map<string, string>;
-  public constructor(initial: Record<string, string> = {}) {
-    this.items = new Map(Object.entries(initial));
-  }
-  public getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  public setItem(key: string, value: string): void {
-    this.items.set(key, value);
-  }
-}
-
-function useStorage(storage: unknown): void {
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
-}
+import { FakeStorage, removeStorage, useStorage } from "../../../../../support/browser-storage.ts";
 
 interface FakeSound {
   readonly audio: AudioOutput;
@@ -316,7 +300,7 @@ describe("cueOfClick", () => {
 
 describe("stored levels", () => {
   beforeEach(() => useStorage(new FakeStorage()));
-  afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  afterEach(removeStorage);
 
   test("uses the defaults when the browser keeps nothing", () => {
     expect(readCueLevels()).toEqual(defaultCueLevels);

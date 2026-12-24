@@ -35,7 +35,11 @@ export class PersonalFacts {
     const vaultPath = this.options.vaultPath;
     if (vaultPath === null) return null;
     // The first commit never changes, so one git call serves every read.
-    this.vaultFirstCommit ??= firstCommitDay(vaultPath, this.options.runner, this.options.gitEnvironment);
+    this.vaultFirstCommit ??= firstCommitDay(vaultPath, this.options.runner, this.options.gitEnvironment).catch(() => {
+      // A git that could not start or took too long: the next read asks again, and this one goes on without the day.
+      this.vaultFirstCommit = null;
+      return null;
+    });
     const firstCommit = await this.vaultFirstCommit;
     const about = readAboutMe(vaultPath);
     // The most useful fact first: the new chat page asks for one at a time.

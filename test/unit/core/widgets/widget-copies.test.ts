@@ -7,6 +7,7 @@ import { WidgetCopies } from "../../../../src/core/widgets/widget-copies.ts";
 import { isEvaError } from "../../../../src/shared/errors.ts";
 import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
 import { createGitSandbox, gitEnvironment, gitHookTimeoutMs, type GitSandbox } from "../../../support/git-sandbox.ts";
+import { text } from "./widgets-support.ts";
 
 let sandbox: GitSandbox;
 let work: string;
@@ -20,10 +21,6 @@ function commit(files: Readonly<Record<string, string>>, message: string): strin
   sandbox.git(work, "commit", "-q", "-m", message);
   sandbox.git(work, "push", "-q", "origin", "main");
   return sandbox.git(work, "rev-parse", "HEAD");
-}
-
-function text(body: string | Uint8Array | undefined): string {
-  return typeof body === "string" ? body : Buffer.from(body ?? new Uint8Array()).toString();
 }
 
 beforeEach(() => {

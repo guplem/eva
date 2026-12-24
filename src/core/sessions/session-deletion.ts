@@ -241,6 +241,8 @@ function chatFields(branch: SessionRecord, heir: SessionRecord): Partial<Session
     source: branch.source,
     telegramTopicId: branch.telegramTopicId,
     archived: branch.archived,
+    remindAt: branch.remindAt,
+    remindedAt: branch.remindedAt,
     continuedFrom: branch.continuedFrom,
     firstMessageDraft: branch.firstMessageDraft,
     reportsTo: branch.reportsTo,

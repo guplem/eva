@@ -146,8 +146,12 @@ export class ThingCalendar {
    */
   private readonly pending: Map<string, { readonly link: EventLink | null; readonly base: EventLink | null }>;
 
+  /** The ids of the Things that Eva asked about, so a pass closes the question of one whose file is gone. */
+  private readonly asked: Set<string>;
+
   constructor(options: ThingCalendarOptions) {
     this.options = options;
+    this.asked = new Set();
     this.queue = Promise.resolve();
     this.known = null;
     this.lastAccess = null;
@@ -216,11 +220,12 @@ export class ThingCalendar {
           failure ??= failureMessage(error);
         }
       }
-      // A Thing file that is gone has no link to wait for, and no question left.
+      // A Thing file that is gone has no link to wait for, and no question left. A broken file still has both.
       const listed = new Set(list.things.map(({ thing }) => thing.id));
-      for (const id of this.pending.keys())
-        if (!listed.has(id)) {
+      for (const id of new Set([...this.pending.keys(), ...this.asked]))
+        if (list.broken.length === 0 && !listed.has(id)) {
           this.pending.delete(id);
+          this.asked.delete(id);
           this.options.alerts.close(calendarQuestionPrefix + id);
         }
       // An event of a Thing that is gone, or a second event of one Thing. A broken file may still name its event.
@@ -337,6 +342,7 @@ export class ThingCalendar {
     // A deleted event is no clear decision: Eva asks, and changes neither side until the answer.
     if (link !== null && event === null && choices.rebuild !== true) {
       this.options.alerts.ask(key, questionOf(thing.thing.name ?? ""));
+      if (thing.thing.id !== null) this.asked.add(thing.thing.id);
       return null;
     }
     const edited =

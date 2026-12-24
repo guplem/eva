@@ -137,8 +137,9 @@
   }
 }
 
-/* A waiting button is disabled, but its spinner must stay clear: the dim look says "not now", not "working". */
-button[aria-busy="true"]:disabled {
+/* A waiting button is off, but its spinner must stay clear: the dim look says "not now", not "working". */
+button[aria-busy="true"]:disabled,
+button[aria-busy="true"][aria-disabled="true"] {
   opacity: 1;
 }
 
@@ -419,9 +420,4 @@ button[aria-busy="true"]:disabled {
   .skeleton .message.user .skeleton-line {
     background: var(--panel);
   }
-}
-
-/* A bar in a notice takes the whole row, as its sentence would. */
-.settings-notice > .progress {
-  flex: 1;
 }

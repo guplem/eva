@@ -177,14 +177,10 @@ export function rootIdOf(chat: ChatLink, sessions: readonly ChatLink[]): string 
 }
 
 /** The chats that start a tree: no parent, newest first. */
-export function rootChats<S extends ChatLink & Pick<SessionRecord, "lastTurnAt" | "createdAt">>(
-  sessions: readonly S[],
-): S[] {
+export function rootChats<S extends ChatLink & ActivityFacts>(sessions: readonly S[]): S[] {
   return sessions
     .filter((session) => session.parentId === null)
-    .sort((first, second) =>
-      (second.lastTurnAt ?? second.createdAt).localeCompare(first.lastTurnAt ?? first.createdAt),
-    );
+    .sort((first, second) => activityOf(second).localeCompare(activityOf(first)));
 }
 
 /** A chat that can get a share from the Android share menu, and the branch that gets it (#1391). */
@@ -198,15 +194,24 @@ export interface ShareChoice<S> {
  * The chats of the share chooser (#1391): the chats of the Chats list, the newest first, that match the search. A
  * share goes to the box of the branch that the chat shows when it opens, because each branch has its own box.
  */
-export function shareChoices<
-  S extends ChatLink & Pick<SessionRecord, "mode" | "archived" | "title" | "lastTurnAt" | "createdAt">,
->(sessions: readonly S[], query: string): ShareChoice<S>[] {
+export function shareChoices<S extends ChatLink & ActivityFacts & Pick<SessionRecord, "mode" | "archived" | "title">>(
+  sessions: readonly S[],
+  query: string,
+): ShareChoice<S>[] {
   return rootChats(sessions.filter((session) => session.mode === "assistant"))
     .filter((chat) => !chat.archived && matchesSearch(chat.title, query))
     .map((chat) => ({ chat, branchId: firstShownBranch([chat, ...chatTree(chat, sessions).slice(1)]).id }));
 }
 
-/** The time that a list sorts and groups a chat by: its last turn, or its start. */
-export function chatActivity(chat: Pick<SessionRecord, "lastTurnAt" | "createdAt">): Date {
-  return new Date(chat.lastTurnAt ?? chat.createdAt);
+type ActivityFacts = Pick<SessionRecord, "lastTurnAt" | "createdAt" | "remindedAt">;
+
+/** The ISO time of the last turn, or of the start. A chat that came back with a reminder counts from then (#1521). */
+function activityOf(chat: ActivityFacts): string {
+  const last = chat.lastTurnAt ?? chat.createdAt;
+  return chat.remindedAt !== null && chat.remindedAt > last ? chat.remindedAt : last;
+}
+
+/** The time that a list sorts and groups a chat by. */
+export function chatActivity(chat: ActivityFacts): Date {
+  return new Date(activityOf(chat));
 }

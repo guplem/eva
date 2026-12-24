@@ -84,6 +84,58 @@ test("Archive moves a chat to the archived list, where it opens, and Unarchive b
   await expect(listed).toHaveCount(1);
 });
 
+test("Remind me later archives a chat until a time, and shows when it comes back (#1521)", async ({ page }) => {
+  await logIn(page);
+  const title = await newAnsweredChat(page, "A chat for another day");
+  const nav = page.getByRole("navigation", { name: "Chats" });
+  const listed = nav.locator(".list-item", { hasText: title });
+  await openList(page);
+  await listed.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: /^Actions of / });
+  await menu.getByRole("menuitem", { name: "Remind me later" }).click();
+  // The choices take the place of the menu, and Back brings it again.
+  await expect(menu.getByRole("menuitem", { name: "In 30 minutes" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Rename" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Back" }).click();
+  await expect(menu.getByRole("menuitem", { name: "Remind me later" })).toBeFocused();
+  // The arrow keys open and close the choices too.
+  await page.keyboard.press("ArrowRight");
+  await expect(menu.getByRole("menuitem", { name: "In 30 minutes" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(menu.getByRole("menuitem", { name: "Remind me later" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await menu.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await expect(listed).toHaveCount(0);
+
+  await nav.getByRole("button", { name: /^Archived \(/ }).click();
+  const waiting = nav.getByRole("region", { name: "Coming back" }).locator(".list-item", { hasText: title });
+  await expect(waiting).toContainText("Back tomorrow at 09:00");
+
+  // The menu of the open chat changes the time, and Eva refuses a time that passed.
+  await waiting.click();
+  await chooseFromMore(page, "Remind me later");
+  await page
+    .getByRole("menu", { name: "Chat actions" })
+    .getByRole("menuitem", { name: "Pick a date and time" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Remind me later" });
+  const field = dialog.getByLabel("Archive this chat until");
+  await field.fill("2020-01-01T09:00");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Pick a time in the future.")).toBeVisible();
+  await field.fill("2999-01-07T10:30");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await openList(page);
+  await expect(waiting).toContainText("Back on Mon 7 Jan at 10:30");
+
+  await waiting.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Unarchive" }).click();
+  await expect(waiting).toHaveCount(0);
+  await nav.getByRole("button", { name: "Back to the chats" }).click();
+  await expect(listed).toHaveCount(1);
+});
+
 test("Archive of the open chat shows the list on a phone, not another chat (#1237)", async ({ page }) => {
   await logIn(page);
   const title = await newAnsweredChat(page, "An open chat that leaves");

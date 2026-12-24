@@ -333,7 +333,7 @@ Eva can also tell a phone or a computer through the browser, with a system notif
 2. Tap **Turn on notifications**, and allow them in the browser's question.
 3. Pick when Eva tells this device:
    - **Eva answers:** her answer is ready, also at the end of a long task.
-   - **Eva's work finishes:** the chat of a reminder has its answer.
+   - **Eva's work finishes, or a chat comes back:** the chat of Eva's work has its answer, or a chat with **Remind me later** is back in your list.
    - **Eva waits for your approval:** a tool call needs your yes or no.
    - **Problems and their fixes:** the alerts above. Only the hub sends them.
 
@@ -419,6 +419,10 @@ A request from Eva's own computer can come from any program there, so only the t
 - **The end of a turn in Telegram:** Eva's last message of a turn makes a sound, and the earlier ones are silent. When a tool call came after her last text, or she wrote no text, she sends "Done." at the end. A turn that fails says why.
 - **Send on a bad connection:** a message that the web page cannot send stays in the chat. A slow send shows "Sending…" under it. After a failed try, "Not sent, trying again" shows while the page tries again: after 2, 5, 15, 30 and 60 seconds, and at once when the network comes back. The later messages of the chat wait behind it, so they keep their order. After the last try, or when Eva refuses the message, it says "Not sent". Press **Try again**: Eva runs the message once, even when an earlier try reached her. **Edit** puts its text and its files back in the message box, and they then go as a new message. A reload of the page keeps each unsent message in its chat. A message that was sending shows "Not sent, trying again", and goes again by itself. Eva still runs it once. A "Not sent" message still waits for **Try again**. Some cases still lose or repeat a message. Only the tab keeps the messages, so a closed tab loses them, and so can a phone that ends the page. A full or blocked browser storage keeps them only until the reload. And Eva forgets which messages she has when she restarts. A message can reach Eva just before a restart, and the page never gets the answer. Then that message can run twice.
 - **Rename or archive a chat:** pick **Rename** or **Archive** in the "More actions" menu (•••) of the chat, or right-click the chat in the list. On a phone, the archive of the open chat shows the list of chats. **Unarchive** brings an archived chat back.
+- **Remind me later:** to put a chat aside for some time, pick **Remind me later** in the same menus. Then pick when it comes back: in 30 minutes, 3 hours or 6 hours, tomorrow, next Saturday, next Monday, or your own date and time. A choice of a day means 09:00.
+  - Until then, the chat is in **Archived**, under **Coming back**, with the time of its return. Pick **Remind me later** again to change the time.
+  - At that time, the chat goes back to the top of the list as unread. Your devices get a notification, and the hub tells your Telegram chat. When Eva was off at that time, the chat comes back soon after she starts.
+  - A message that you send in the chat, or **Unarchive**, brings it back early and ends the reminder. An answer that Eva sends there by herself also brings it back, but the reminder still comes.
 - **Mark a chat as unread:** pick **Mark as unread** in the "More actions" menu (•••) of the chat. It marks the branch in view. You can also right-click a chat or a fork in the list, or a row of the branch map. On a chat in the list, it marks the main line.
   - The last answer of that branch shows as unread again on every device, as a reminder.
   - When you mark the open chat, the page leaves it. It also leaves when the marked answer is on the screen. Chats then opens the New chat page. Projects opens the project page.

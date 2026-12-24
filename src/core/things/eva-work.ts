@@ -3,8 +3,10 @@ import type { Logger } from "../../shared/logger.ts";
 import type { AlertCenter } from "../alerts/alert-center.ts";
 import { evaWorkProblem } from "../alerts/problem-rules.ts";
 import { upgradeIsOpen } from "../vault/vault-structure.ts";
-import { EvaWorkRunner, type EvaWorkListener, type ScheduledChatStarter } from "./eva-work-runner.ts";
+import { EvaWorkRunner, evaWorkFields, type EvaWorkListener, type ScheduledChatStarter } from "./eva-work-runner.ts";
 import type { ThingsService } from "./things-service.ts";
+
+const alertPrefix = "eva_work:";
 
 export interface EvaWorkOptions {
   readonly vaultPath: string | null;
@@ -49,8 +51,9 @@ export class EvaWork {
             write: (work) => this.write(vaultPath, work),
             intervalMinutes: options.intervalMinutes,
             calendarPass: options.calendarPass,
+            closeOldAlerts: (notTakenBack) => this.closeOldAlerts(things, notTakenBack),
             report: (thingId, name, failure) => {
-              options.alerts.report(`eva_work:${thingId}`, failure === null ? null : evaWorkProblem(name, failure));
+              options.alerts.report(alertPrefix + thingId, failure === null ? null : evaWorkProblem(name, failure));
             },
             ...(options.logger === undefined ? {} : { logger: options.logger }),
           });
@@ -77,6 +80,27 @@ export class EvaWork {
    */
   onRun(listener: EvaWorkListener): () => void {
     return this.runner?.subscribe(listener) ?? ((): void => undefined);
+  }
+
+  /**
+   * Only a run that works clears the alert of a failed Thing. One that is deleted, finished for good or off never
+   * runs again, so its alert goes here (#1512). It got no fix, so no "resolved" message comes. The alert is the only
+   * sign of a failed Thing that looks complete by mistake, so that one stays.
+   */
+  private closeOldAlerts(things: ThingsService, notTakenBack: ReadonlySet<string>): void {
+    const open = this.options.alerts.openAlerts().filter(({ key }) => key.startsWith(alertPrefix));
+    if (open.length === 0) return;
+    const { things: listed, broken } = things.list({ includeFinished: true });
+    // A file that Eva cannot read hides its id, so its alert would go with the problem still there.
+    if (broken.length > 0) return;
+    const unfinished = new Set(things.list().things.map(({ path }) => path));
+    const canRun = new Set(
+      listed
+        .filter(({ thing, path }) => unfinished.has(path) || (thing.id !== null && notTakenBack.has(thing.id)))
+        .filter(({ path }) => evaWorkFields(things.header(path)).enabled)
+        .flatMap(({ thing, path }) => [thing.id, path]),
+    );
+    for (const { key } of open) if (!canRun.has(key.slice(alertPrefix.length))) this.options.alerts.dismiss(key);
   }
 
   /**

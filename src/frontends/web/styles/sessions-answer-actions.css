@@ -156,9 +156,22 @@ button.ghost {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button.ghost:hover {
+  /* :where() adds no weight, so a component can still give its quiet button another hover. */
+  button.ghost:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--chip);
     color: var(--ink);
+  }
+}
+
+/* The quiet colour above wins over `button.danger` of ui-base.css, so a quiet danger button says its red again. */
+button.ghost.danger {
+  color: var(--bad);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.ghost.danger:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--bad-bg);
+    color: var(--bad);
   }
 }
 

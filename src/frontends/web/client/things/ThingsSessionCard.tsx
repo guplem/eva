@@ -366,7 +366,7 @@ function SessionDialog({
         <>
           <p className="session-facts">{thingFacts(active).join(" · ")}</p>
           {why !== null && (
-            <p className="callout warn" role="status">
+            <p className="callout warning" role="status">
               {why}
             </p>
           )}

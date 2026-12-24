@@ -12,6 +12,7 @@ import {
   type GuideStep,
 } from "../../../../core/remote-access/steps.ts";
 import { api, type RemoteAccess } from "../api/api.ts";
+import { copiedMs, copyText } from "../ui/CopyButton.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
 import { qrCodeShape } from "../ui/qr-code.ts";
@@ -48,19 +49,19 @@ export function RemoteAccessPanel({ initial }: { readonly initial: RemoteAccess 
     };
   }, [ready]);
 
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), copiedMs);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const run = (action: NonNullable<GuideStep["action"]>): void => {
     const call = action === "install" ? api.installTailscale() : api.signInToTailscale();
     call.then(setAccess).catch(showError);
   };
 
   const copy = (text: string): void => {
-    // The clipboard exists only on a secure page; a page through a plain http host name has none.
-    if (typeof navigator.clipboard === "undefined") {
-      showError(new Error("This browser cannot copy here. Copy the address by hand."));
-      return;
-    }
-    navigator.clipboard
-      .writeText(text)
+    copyText(text)
       .then(() => {
         setCopied(true);
       })

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { linkedSheetNames, readSheet, sheetFolder } from "../../../support/web-sheets.ts";
-import { readdirSync } from "node:fs";
+import { Glob } from "bun";
+import { linkedSheetNames, readLinkedSheets, readSheet, sheetFolder } from "../../../support/web-sheets.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Rules for every style sheet of the web app (issue 675). A rule that breaks one of them needs a
@@ -251,5 +253,25 @@ describe("the style sheets of the web app", () => {
     });
     const values = controls.flatMap(({ block }) => block.declarations).filter((d) => d.property === "touch-action");
     expect(values.map((declaration) => declaration.value)).toContain("manipulation");
+  });
+
+  test("each word that colours a callout or a status pill has a rule, so none of them shows plain", () => {
+    const css = readLinkedSheets();
+    const clientFolder = join(sheetFolder, "../client");
+    const without: string[] = [];
+    let found = 0;
+    for (const file of new Glob("**/*.tsx").scanSync(clientFolder)) {
+      const code = readFileSync(join(clientFolder, file), "utf8");
+      for (const [, base = "", words = ""] of code.matchAll(/className="(callout|status-pill) ([\w -]+)"/g)) {
+        for (const word of words.split(" ")) {
+          found += 1;
+          // `.callout.warning`, or a class of its own such as `.callout-action`.
+          if (!new RegExp(`(\\.${base}|[\\s,(])\\.${word}(?![\\w-])`).test(css))
+            without.push(`${file}: ${base} ${word}`);
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(50);
+    expect(without).toEqual([]);
   });
 });

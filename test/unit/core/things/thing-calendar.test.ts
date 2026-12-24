@@ -432,6 +432,13 @@ describe("an event deleted in Google Calendar", () => {
     expect(things.get("id-1").thing.startDate?.hour).toBe(10);
   });
 
+  test("a Thing file that goes away takes its question with it (#1512)", async () => {
+    const { asked, calendar, things } = await deleted();
+    rmSync(join(vault, things.get("id-1").path));
+    await calendar.pass();
+    expect(asked.size).toBe(0);
+  });
+
   test("restore: Eva creates the event again", async () => {
     const { asked, calendar, google, things } = await deleted();
     await calendar.answer("id-1", "restore");

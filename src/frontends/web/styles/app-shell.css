@@ -247,12 +247,6 @@ body:has(.app) {
   padding: var(--space-2);
 }
 
-.problem-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 .conflict-head {
   display: flex;
   gap: var(--space-4);

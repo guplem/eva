@@ -305,7 +305,7 @@ Each question shows the answer of Enter in `[brackets]`. Press Ctrl+C to stop at
 
 On Windows, Eva leaves the Installed apps at the end, after the `eva` program is gone. When you keep the program or another Eva, or when a step stops, she stays in the list. Then you can choose **Uninstall** again.
 
-The command never changes your vault on GitHub, or your own Claude Code settings in `~/.claude`. It also keeps the system packages that the install command added (git, curl, bubblewrap, socat and the OpenMP library), and the `PATH` lines that it added to your shell start files.
+The command never changes your vault on GitHub, or your own Claude Code settings in `~/.claude`. It also keeps the system packages that the install command added (git, curl, bubblewrap, socat, ripgrep and the OpenMP library), and the `PATH` lines that it added to your shell start files.
 
 Then do these steps outside the computer:
 

@@ -268,10 +268,6 @@ has_eva_profile() {
   [ -f "$eva_profile" ] && grep -q "$eva_profile_mark" "$eva_profile" 2>/dev/null
 }
 
-can_be_root() {
-  [ "$(id -u)" -eq 0 ] || command -v sudo >/dev/null 2>&1
-}
-
 # The AppArmor parser is in /usr/sbin or /sbin, which the PATH of a normal user can miss.
 apparmor_parser_path() {
   for candidate in "$(command -v apparmor_parser 2>/dev/null || true)" /usr/sbin/apparmor_parser /sbin/apparmor_parser; do

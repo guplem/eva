@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
 import { api, ApiError, type DeviceLoginRequest } from "../api/api.ts";
+import { gatewayErrors } from "../api/request.ts";
 import { Icon, type IconName } from "../ui/icons.tsx";
 import { loginFace } from "../visor/login-faces.ts";
 import { useSpecialDay } from "../visor/FestiveDay.tsx";
@@ -276,7 +277,7 @@ function TokenForm({
     } catch (caught) {
       // Only an answer of Eva can say that the token is wrong. With no connection, the token can be right.
       setError(
-        caught instanceof ApiError
+        caught instanceof ApiError && !gatewayErrors.has(caught.status)
           ? caught.message
           : "Eva did not answer. Check the connection to her computer, then try again.",
       );

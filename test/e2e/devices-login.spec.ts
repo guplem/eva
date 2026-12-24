@@ -28,10 +28,17 @@ test("a wrong token is refused, and the page asks again", async ({ page }) => {
 });
 
 test("a login with no connection does not blame the token", async ({ page }) => {
-  await page.route("**/api/login", (route) => route.abort());
+  // First the network is down. Then a proxy answers for an Eva that is down.
+  let isProxy = false;
+  await page.route("**/api/login", (route) => (isProxy ? route.fulfill({ status: 502, body: "" }) : route.abort()));
   await page.goto("/");
   await page.getByLabel(/Token/).fill("e2e-demo-token");
   await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Eva did not answer.");
+  isProxy = true;
+  const answer = page.waitForResponse("**/api/login");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await answer;
   await expect(page.getByRole("alert")).toContainText("Eva did not answer.");
 });
 

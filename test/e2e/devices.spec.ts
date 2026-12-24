@@ -8,7 +8,7 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("Settings: Use Eva from any device installs Tailscale, then shares the address", async ({ page }) => {
+test("Settings: Use Eva from any device installs Tailscale, then shares the address", async ({ page, context }) => {
   await logIn(page);
   await openSettings(page, "Access");
   const section = page.getByRole("region", { name: "Use Eva from any device" });
@@ -20,7 +20,11 @@ test("Settings: Use Eva from any device installs Tailscale, then shares the addr
   await expect(section.getByRole("link", { name: "https://eva.example-tailnet.ts.net" })).toBeVisible();
   await expect(section.getByRole("img", { name: "QR code of https://eva.example-tailnet.ts.net" })).toBeVisible();
   await expect(section).toContainText("owner@example.com");
-  await expect(section.getByRole("button", { name: "Copy" })).toBeVisible();
+  // "Copied" goes away again, so a second copy shows that it worked too.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await section.getByRole("button", { name: "Copy" }).click();
+  await expect(section.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Copy", exact: true })).toBeVisible();
 });
 
 test("Settings: Log out every device ends this login too", async ({ page }) => {

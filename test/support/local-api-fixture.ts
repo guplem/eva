@@ -10,6 +10,7 @@ import { idlePiLogin, type PiLogins } from "../../src/shared/pi-login.ts";
 import { fakeGh } from "./fake-gh.ts";
 import { FakeEngine, type FakeTurnScript } from "./fake-engine.ts";
 import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "./git-sandbox.ts";
+import { refuseLeftoverHomes } from "./leftover-homes.ts";
 
 // The tests of the local API share this fixture. They live in several files, so that no file
 // breaks the time limit of one test file on a small machine (#1157). A test file calls
@@ -106,6 +107,7 @@ export async function json<T>(response: Response): Promise<T> {
 
 /** Starts a new Eva and her local API before each test of the calling file, and stops them after it. */
 export function useLocalApiFixture(): void {
+  const homes: string[] = [];
   beforeAll(() => {
     githubApi = Bun.serve({
       hostname: "127.0.0.1",
@@ -127,6 +129,7 @@ export function useLocalApiFixture(): void {
   });
   afterAll(async () => {
     await githubApi.stop(true);
+    refuseLeftoverHomes(homes);
   });
 
   beforeEach(() => {
@@ -143,6 +146,7 @@ export function useLocalApiFixture(): void {
     sandbox.git(vault, "commit", "-q", "-m", "files");
     sandbox.git(vault, "push", "-q", "origin", "main");
     home = mkdtempSync(join(tmpdir(), "eva-api-"));
+    homes.push(home);
     turnScript = null;
     cloneDelayMs = 0;
     engine = new FakeEngine((request, turnNumber) =>
@@ -208,6 +212,9 @@ export function useLocalApiFixture(): void {
     await eva.idle();
     api.stop();
     eva.stop();
+    // The start encrypts the secret files, and an encryption checks the old versions, both in the background. The vault
+    // steps run one by one, so this one ends last.
+    await eva.vault.exclusive(() => undefined);
     sandbox.dispose();
     rmSync(home, { recursive: true, force: true });
   }, gitHookTimeoutMs);

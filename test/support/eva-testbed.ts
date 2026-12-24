@@ -8,7 +8,7 @@
  * changes `eva` and `clock` only through `setEva` and `setClock`.
  */
 import { afterAll, afterEach, beforeAll, beforeEach } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Eva } from "../../src/core/eva.ts";
@@ -24,6 +24,7 @@ import {
   gitHookTimeoutMs,
   prepareGitTemplate,
 } from "./git-sandbox.ts";
+import { refuseLeftoverHomes } from "./leftover-homes.ts";
 import { testVaultKeyText } from "./vault-key.ts";
 import { newestStructureVersion } from "../../src/core/vault/vault-structure.ts";
 import { lifeKindPlaces, lifeKinds } from "../../src/shared/life-kinds.ts";
@@ -138,10 +139,6 @@ export function useEvaTestbed(): void {
     rmSync(home, { recursive: true, force: true });
   }, gitHookTimeoutMs);
   afterAll(() => {
-    // Work that Eva started and no teardown waited for writes its state later, and so makes the folder again.
-    const left = homes.filter((folder) => existsSync(folder));
-    const files = left.flatMap((folder) => readdirSync(folder, { recursive: true, encoding: "utf8" }));
-    for (const folder of left) rmSync(folder, { recursive: true, force: true });
-    if (left.length > 0) throw new Error(`Eva wrote to a home after the end of its test: ${files.join(", ")}`);
+    refuseLeftoverHomes(homes);
   });
 }

@@ -125,6 +125,11 @@ describe("EvaWork", () => {
     failure = "The engine stopped.";
     await work.tick();
     expect(alerts.openProblems().join()).toContain("A vault upgrade runs now.");
+    // Eva could not take back the completion, so the Thing looks finished. Its alert stays, as the work never ran.
+    rmSync(join(vault, ".git"), { recursive: true });
+    clock = 10;
+    await work.tick();
+    expect(alerts.openProblems().join()).toContain("A vault upgrade runs now.");
   });
 
   test("with no vault, nothing runs", async () => {

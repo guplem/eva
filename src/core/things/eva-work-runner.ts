@@ -114,8 +114,11 @@ export interface EvaWorkRunnerOptions {
    * throws when Eva cannot write now: the Thing then waits for the next round.
    */
   readonly write: <Result>(work: () => Result) => Promise<Result>;
-  /** Closes the alert of each Thing that no later run can clear. Each round calls it before the runs. */
-  readonly closeOldAlerts: () => void;
+  /**
+   * Closes the alert of each Thing that no later run can clear. Each round calls it before the runs. It gets the ids
+   * of the Things that look complete only because Eva could not take back the completion of a failed run.
+   */
+  readonly closeOldAlerts: (notTakenBack: ReadonlySet<string>) => void;
   /** The failure of a run of the Thing, or null when it ran. */
   readonly report: (thingId: string, name: string, failure: string | null) => void;
   readonly logger?: Logger;
@@ -141,6 +144,7 @@ interface RunSteps {
 export class EvaWorkRunner {
   private readonly options: EvaWorkRunnerOptions;
   private readonly listeners: Set<EvaWorkListener>;
+  private readonly notTakenBack: Set<string>;
   private lastRound: number | null;
   private running: boolean;
   private runningThing: boolean;
@@ -148,6 +152,7 @@ export class EvaWorkRunner {
   constructor(options: EvaWorkRunnerOptions) {
     this.options = options;
     this.listeners = new Set();
+    this.notTakenBack = new Set();
     this.lastRound = null;
     this.running = false;
     this.runningThing = false;
@@ -194,7 +199,7 @@ export class EvaWorkRunner {
     }
     if (this.options.enabled() && this.options.isHub()) {
       try {
-        this.options.closeOldAlerts();
+        this.options.closeOldAlerts(this.notTakenBack);
       } catch (error) {
         this.options.logger?.log("warn", "Eva could not check the alerts of her work.", { reason: errorText(error) });
       }
@@ -274,6 +279,7 @@ export class EvaWorkRunner {
     } catch (error) {
       result = { failure: `Its run stopped: ${errorText(error)}`, done: false };
     }
+    this.notTakenBack.delete(id);
     if (result.failure !== null) return await this.takeBack(id, startedAt, result.failure);
     if (!result.done) return null;
     try {
@@ -298,6 +304,7 @@ export class EvaWorkRunner {
     } catch (error) {
       // A run can delete its own Thing: nothing is left to take back.
       if (isEvaError(error, "thing_not_found")) return failure;
+      this.notTakenBack.add(id);
       return `${failure} Eva could not take back its completion, so it waits for its next time: ${errorText(error)}`;
     }
   }

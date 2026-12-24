@@ -51,7 +51,7 @@ export class EvaWork {
             write: (work) => this.write(vaultPath, work),
             intervalMinutes: options.intervalMinutes,
             calendarPass: options.calendarPass,
-            closeOldAlerts: () => this.closeOldAlerts(things),
+            closeOldAlerts: (notTakenBack) => this.closeOldAlerts(things, notTakenBack),
             report: (thingId, name, failure) => {
               options.alerts.report(alertPrefix + thingId, failure === null ? null : evaWorkProblem(name, failure));
             },
@@ -84,16 +84,19 @@ export class EvaWork {
 
   /**
    * Only a run that works clears the alert of a failed Thing. One that is deleted, finished for good or off never
-   * runs again, so its alert goes here (#1512). It got no fix, so no "resolved" message comes.
+   * runs again, so its alert goes here (#1512). It got no fix, so no "resolved" message comes. The alert is the only
+   * sign of a failed Thing that looks complete by mistake, so that one stays.
    */
-  private closeOldAlerts(things: ThingsService): void {
+  private closeOldAlerts(things: ThingsService, notTakenBack: ReadonlySet<string>): void {
     const open = this.options.alerts.openAlerts().filter(({ key }) => key.startsWith(alertPrefix));
     if (open.length === 0) return;
-    const { things: listed, broken } = things.list();
+    const { things: listed, broken } = things.list({ includeFinished: true });
     // A file that Eva cannot read hides its id, so its alert would go with the problem still there.
     if (broken.length > 0) return;
+    const unfinished = new Set(things.list().things.map(({ path }) => path));
     const canRun = new Set(
       listed
+        .filter(({ thing, path }) => unfinished.has(path) || (thing.id !== null && notTakenBack.has(thing.id)))
         .filter(({ path }) => evaWorkFields(things.header(path)).enabled)
         .flatMap(({ thing, path }) => [thing.id, path]),
     );

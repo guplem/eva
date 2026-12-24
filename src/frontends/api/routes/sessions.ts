@@ -96,18 +96,17 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
   if (method === "GET" && url.pathname === "/api/turns") return json(eva.sessions.runningTurns());
   if (method === "POST" && url.pathname === "/api/sessions") {
     const input = newSessionSchema.parse(await request.json());
-    const engine = input.engine === undefined ? {} : { engine: input.engine };
-    if (input.mode === "assistant") {
-      const effort = input.effort === undefined ? {} : { effort: input.effort };
-      const model = input.model === undefined ? {} : { model: input.model };
-      return json(eva.chats.createAssistant({ source: "web", ...model, ...effort, ...engine }), 201);
-    }
+    const choices = {
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.engine === undefined ? {} : { engine: input.engine }),
+    };
+    if (input.mode === "assistant") return json(eva.chats.createAssistant({ source: "web", ...choices }), 201);
     if (input.projectId === undefined) return json({ error: "A Project chat needs a projectId." }, 400);
     const session = await eva.projectWork.createSession({
       projectId: input.projectId,
       source: "web",
-      ...(input.model === undefined ? {} : { model: input.model }),
-      ...engine,
+      ...choices,
       ...(input.clone === undefined ? {} : { cloneName: input.clone }),
     });
     return json(session, 201);

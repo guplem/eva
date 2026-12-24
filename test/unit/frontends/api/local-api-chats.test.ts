@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { recentTurnsWithSteps } from "../../../../src/frontends/api/session-list.ts";
 import type { SessionEvent } from "../../../../src/shared/events.ts";
 import { FakeEngine } from "../../../support/fake-engine.ts";
@@ -562,6 +562,14 @@ describe("routes", () => {
       body: { effort: "default" },
     });
     expect((await json<{ effort: string }>(oldEffort)).effort).toBe("medium");
+  });
+
+  test("a new Project chat takes its model and its effort too (#1514)", async () => {
+    // The project of the fixture has no real clone, so the core only gets the choices.
+    const createSession = spyOn(eva.projectWork, "createSession").mockRejectedValue(new Error("not part of this test"));
+    const body = { mode: "project", projectId: "p", model: "haiku", effort: "max" };
+    await call("/api/sessions", { method: "POST", body });
+    expect(createSession).toHaveBeenCalledWith({ projectId: "p", source: "web", model: "haiku", effort: "max" });
   });
 
   test("reads the filter words in the search text, and a status parameter wins", async () => {

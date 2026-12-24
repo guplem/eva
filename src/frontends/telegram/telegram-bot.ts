@@ -214,7 +214,8 @@ export class TelegramBot {
         sender: this.wiring.sender,
         state: this.state,
         saveState: () => {
-          this.saveState();
+          // After a stop, the state file belongs to the next bot, which does the open steps again.
+          if (!this.isStopped()) this.saveState();
         },
         ...(this.options.logger === undefined ? {} : { logger: this.options.logger }),
       });

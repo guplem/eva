@@ -59,6 +59,20 @@ test("a tap on a Thing file in Files opens the Thing view", async ({ page }) => 
   );
 });
 
+test("Try again after a failed read shows the Thing with no error", async ({ page }) => {
+  // The page can read the Thing more than once at the start, so each read fails until the tap.
+  let fails = true;
+  await page.route("**/api/things/thing?*", (route) =>
+    fails ? route.fulfill({ status: 500, json: { error: "The demo read failed." } }) : route.continue(),
+  );
+  await page.goto("/#/files/Projects/2025-03-02-1015-example-app/Write%20the%20release%20notes.thing.md");
+  await expect(page.getByRole("alert")).toContainText("The demo read failed.");
+  fails = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a case lists its Things", async ({ page }) => {
   await page.goto("/#/cases/2026-05-15-phone-repair");
   const things = page.getByRole("region", { name: "Things" });

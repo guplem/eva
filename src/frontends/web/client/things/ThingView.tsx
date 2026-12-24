@@ -52,7 +52,8 @@ export function ThingView({
   /** Gets each Thing that the view shows, such as for the title of its page. */
   readonly onShown?: (thing: ThingCard) => void;
 }): ReactElement {
-  const [details, setDetails] = useState<ThingDetails | "failed" | null>(null);
+  /** The Thing, or why Eva could not read it. The error of a read lives here, so the next read replaces it. */
+  const [details, setDetails] = useState<ThingDetails | Error | null>(null);
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loads, setLoads] = useState(0);
@@ -68,9 +69,7 @@ export function ThingView({
         }
       },
       (caught: unknown) => {
-        if (!isCurrent) return;
-        setDetails("failed");
-        setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed: false });
+        if (isCurrent) setDetails(caught instanceof Error ? caught : new Error(String(caught)));
       },
     );
     return () => {
@@ -92,7 +91,7 @@ export function ThingView({
   );
   // A change from a chat, `eva things` or another page (#1426). Files reads the newer file, as after Load again, so
   // Raw and Edit show it too. A form that the person types in stays: the view says that the Thing changed instead.
-  const shownVersion = details !== null && details !== "failed" ? details.version : null;
+  const shownVersion = details !== null && !(details instanceof Error) ? details.version : null;
   useEffect(() => {
     if (shownVersion === null) return undefined;
     newest.current = shownVersion;
@@ -120,17 +119,17 @@ export function ThingView({
       stop();
     };
   }, [path, owner, shownVersion, onChanged]);
-  const shownThing = details !== null && details !== "failed" ? details.thing : null;
+  const shownThing = details !== null && !(details instanceof Error) ? details.thing : null;
   useEffect(() => {
     if (shownThing !== null) onShown?.(shownThing);
   }, [shownThing, onShown]);
 
   if (details === null) return <FactsSkeleton label="Loading the Thing…" rows={6} />;
-  if (details === "failed")
+  if (details instanceof Error)
     return (
       <div role="alert" className="callout danger callout-action files-problem">
         <span>
-          {problem?.text ?? "Eva could not read this Thing."}{" "}
+          {details.message}{" "}
           {owner === "eva" ? "Fix its file in the vault, or ask Eva to." : "Choose Raw to read its text."}
         </span>
         <button onClick={() => setLoads((value) => value + 1)}>Try again</button>

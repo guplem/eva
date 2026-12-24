@@ -1,22 +1,20 @@
 /** A topic that the person deleted or closed: its chat moves to the main chat, and nothing is lost. */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { Eva } from "../../../../src/core/eva.ts";
-import { defaultConfig, homePaths } from "../../../../src/core/settings/home.ts";
-import { HttpTelegramApi } from "../../../../src/frontends/telegram/telegram-api.ts";
-import { TelegramBot } from "../../../../src/frontends/telegram/telegram-bot.ts";
 import { GoneTopics } from "../../../../src/frontends/telegram/telegram-gone-topics.ts";
 import { loadBotState, type BotState } from "../../../../src/frontends/telegram/telegram-state.ts";
-import { systemProcessRunner } from "../../../../src/shared/process-runner.ts";
-import { FakeEngine, type FakeTurnScript } from "../../../support/fake-engine.ts";
-import { fakeGh } from "../../../support/fake-gh.ts";
-import { FakeTelegram } from "../../../support/fake-telegram.ts";
-import { createGitSandbox, gitEnvironment, type GitSandbox, gitHookTimeoutMs } from "../../../support/git-sandbox.ts";
-import { testVaultKeyText } from "../../../support/vault-key.ts";
+import { FakeEngine } from "../../../support/fake-engine.ts";
+import {
+  createBot,
+  eva,
+  home,
+  owner,
+  settle,
+  startEvaWithoutModelCalls,
+  telegram,
+  useTelegramTestbed,
+} from "../../../support/telegram-command-testbed.ts";
 
-const owner = 4242;
 const goneLine = "is gone, so its messages come here.";
 
 describe("GoneTopics", () => {
@@ -70,61 +68,7 @@ describe("GoneTopics", () => {
 });
 
 describe("the bot", () => {
-  let sandbox: GitSandbox;
-  let home: string;
-  let telegram: FakeTelegram;
-  let eva: Eva;
-
-  function createEva(script?: FakeTurnScript): void {
-    const fallback = new FakeEngine(script);
-    // An approval's explanation fails, so no test sees an extra edit.
-    const engine = new FakeEngine((request) =>
-      request.mode === "model-call" ? [{ kind: "turn_failed", reason: "no login" }] : fallback.runTurn(request),
-    );
-    eva = new Eva({
-      paths: homePaths(home),
-      config: {
-        ...defaultConfig,
-        vaultPath: sandbox.root + "/vault",
-        timeZone: "UTC",
-        sync: { ...defaultConfig.sync, enabled: false },
-        chatNames: { ...defaultConfig.chatNames, enabled: false },
-      },
-      secrets: {},
-      engines: [engine],
-      runner: fakeGh(systemProcessRunner),
-      processEnvironment: gitEnvironment,
-      now: () => new Date("2026-10-14T10:30:00Z"),
-      basePrompt: "Base.",
-      gatherMs: 5,
-    });
-  }
-
-  function createBot(): TelegramBot {
-    return new TelegramBot({
-      api: new HttpTelegramApi({ token: telegram.token, baseUrl: telegram.baseUrl }),
-      eva,
-      statePath: join(home, "state", "telegram.json"),
-      allowedChatId: owner,
-      allowedUserId: null,
-      pairingCode: "PAIR-1234",
-      onPaired: () => undefined,
-      pollTimeoutSeconds: 0,
-      // These tests check the classic messages; telegram-rich.test.ts checks the rich ones.
-      classicMessages: () => true,
-      typingIntervalMs: 1000,
-      sleep: () => Promise.resolve(),
-    });
-  }
-
-  async function settle(bot: TelegramBot, until: () => boolean): Promise<void> {
-    const deadline = Date.now() + 20_000;
-    while (Date.now() < deadline && !until()) {
-      await bot.pollOnce();
-      await Bun.sleep(10);
-    }
-    if (!until()) throw new Error("the expected Telegram call never came");
-  }
+  useTelegramTestbed();
 
   /** The texts that reached the main chat. */
   function mainTexts(): string[] {
@@ -134,29 +78,8 @@ describe("the bot", () => {
       .map((call) => String(call.params["text"]));
   }
 
-  beforeEach(() => {
-    sandbox = createGitSandbox();
-    const vault = sandbox.clone("vault");
-    sandbox.write(vault, ".eva/assistant.md", "# You are Eva\n");
-    sandbox.write(vault, ".eva/vault-key.json", testVaultKeyText);
-    sandbox.write(vault, "Projects/.gitkeep", "");
-    sandbox.write(vault, "Life/About me.md", "---\nname: Alex\n---\n");
-    sandbox.git(vault, "add", "-A");
-    sandbox.git(vault, "commit", "-q", "-m", "eva");
-    sandbox.git(vault, "push", "-q", "origin", "main");
-    home = mkdtempSync(join(tmpdir(), "eva-tg-gone-"));
-    telegram = new FakeTelegram();
-  }, gitHookTimeoutMs);
-  afterEach(async () => {
-    await eva.idle();
-    eva.stop();
-    telegram.stop();
-    sandbox.dispose();
-    rmSync(home, { recursive: true, force: true });
-  }, gitHookTimeoutMs);
-
   test("an approval reaches the main chat, and its buttons work there", async () => {
-    createEva(async function* (request) {
+    startEvaWithoutModelCalls(async function* (request) {
       const answer = await request.requestApproval({ requestId: "", toolName: "Bash", summary: "git push" });
       yield* FakeEngine.answer(request, `answer: ${answer}`);
     });
@@ -179,7 +102,7 @@ describe("the bot", () => {
   });
 
   test("an answer reaches the main chat, and the chat goes on there", async () => {
-    createEva();
+    startEvaWithoutModelCalls();
     const bot = createBot();
     telegram.sendText(owner, "hello", 900);
     telegram.deleteTopicByPerson(900);
@@ -194,7 +117,7 @@ describe("the bot", () => {
   });
 
   test("a question reaches the main chat with its buttons", async () => {
-    createEva(async function* (request) {
+    startEvaWithoutModelCalls(async function* (request) {
       await request.askQuestions("AskUserQuestion", [
         {
           question: "Which one?",

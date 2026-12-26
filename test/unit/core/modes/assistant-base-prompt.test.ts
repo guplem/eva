@@ -211,6 +211,16 @@ describe("assistantBasePrompt", () => {
     expect(skill("eva-work")).not.toContain("Tell the prompt to only read, and to change nothing.");
   });
 
+  test("protects the relationship in a message to someone else, and turns firm only after a yes (#1557)", () => {
+    expect(assistantBasePrompt).toContain(
+      "**When you write to someone else for the person, protect the relationship.**",
+    );
+    expect(assistantBasePrompt).toContain("ask before you demand");
+    expect(assistantBasePrompt).toContain("write no reproach and no threat");
+    expect(assistantBasePrompt).toContain("only when the friendly way has clearly failed");
+    expect(assistantBasePrompt).toContain("use it only after the person says yes");
+  });
+
   test("names no person: the person's rules come from their vault", () => {
     expect(assistantBasePrompt).not.toMatch(/\b(he|she|his|her)\b/i);
   });

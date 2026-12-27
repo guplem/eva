@@ -13,6 +13,7 @@ import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ButtonSpinner, ListSkeleton } from "../ui/Loading.tsx";
 import { evaWorkAddressOf, thingsAddressOf } from "../app/navigation.ts";
+import { openNextIn } from "./thing-mode.ts";
 import type { ThingPlace } from "./thing-place.ts";
 import { blockText, shownDate, stateOf } from "./thing-form.ts";
 
@@ -180,7 +181,7 @@ export function ThingRow({
   );
 }
 
-/** A name, and the new Thing opens in its view, where the person sets the rest. */
+/** A name, and the new Thing opens in its form, where the person sets the rest. */
 export function NewThingForm({ place }: { readonly place: ThingPlace }): ReactElement {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -194,6 +195,7 @@ export function NewThingForm({ place }: { readonly place: ThingPlace }): ReactEl
           ? await api.changeThing({ action: "create", name: name.trim(), folder: place.folder, form: {} })
           : // A new Thing of Eva starts off: the person writes its prompt and its time rule, then turns it on.
             await api.changeThing({ action: "create", name: name.trim(), form: { enabled: false } }, "eva");
+      openNextIn(created.thing.path, "form");
       goTo(thingAddressOf(place, created.thing));
     } catch (caught) {
       showError(caught);

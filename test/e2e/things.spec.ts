@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { chooseFileView } from "./support/files.ts";
 import { logIn } from "./support/login.ts";
 
 /**
@@ -10,17 +11,16 @@ import { logIn } from "./support/login.ts";
 const project = "#/projects/2025-03-02-1015-example-app";
 
 /**
- * Checks the text of the open file in the Raw view, then goes back to the Thing view. Files reads the file again after
+ * Checks the text of the open file in the Raw view, then goes back to the form. Files reads the file again after
  * each change, so the check waits for the new text.
  */
 async function expectRaw(page: Page, texts: readonly string[], absent: readonly string[] = []): Promise<void> {
-  const views = page.getByRole("group", { name: "File view" });
-  await views.getByRole("button", { name: "Raw" }).click();
+  await chooseFileView(page, "Raw");
   const raw = page.locator(".files-text").first();
   await expect(raw).toBeVisible();
   for (const text of texts) await expect(raw).toContainText(text);
   for (const text of absent) await expect(raw).not.toContainText(text);
-  await views.getByRole("button", { name: "Formatted" }).click();
+  await chooseFileView(page, "Form");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -43,17 +43,19 @@ test("a project lists its open Things, says why one is blocked, and shows the co
 
   await blocked.click();
   await expect(page).toHaveURL(/#\/files\/Projects\/2025-03-02-1015-example-app\/Publish%20the%20release\.thing\.md$/);
-  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Publish the release" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
 });
 
-test("a tap on a Thing file in Files opens the Thing view", async ({ page }) => {
+test("a tap on a Thing file in Files opens its page, and Form opens its fields", async ({ page }) => {
   await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
   await page
     .getByRole("link", { name: /Write the release notes/ })
     .first()
     .click();
-  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Write the release notes" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toHaveCount(0);
+  await chooseFileView(page, "Form");
   await expect(page.getByRole("form", { name: "Fields of the Thing" }).getByLabel("Name")).toHaveValue(
     "Write the release notes",
   );
@@ -69,7 +71,7 @@ test("Try again after a failed read shows the Thing with no error", async ({ pag
   await expect(page.getByRole("alert")).toContainText("The demo read failed.");
   fails = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Write the release notes" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -323,7 +325,7 @@ test("the Things page lists every open Thing, searches, filters, sorts and opens
 
   await list.getByRole("link", { name: /^Renew the passport/ }).click();
   await expect(page).toHaveURL(/#\/files\/Life\/Things\/Renew%20the%20passport\.thing\.md$/);
-  await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Renew the passport" })).toBeVisible();
 
   // The page keeps the filters and the sort as the person left them.
   await page.goBack();

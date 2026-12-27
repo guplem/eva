@@ -318,6 +318,12 @@ sandbox.write(
   "Projects/2025-03-02-1015-example-app/Set up the project.thing.md",
   "---\nid: demo-setup\nimportance: mandatory\ndurationMin: 5m\ndurationMax: 30m\nrepetitions: 1\nrepetitionsUnit: total\ncompletionDates:\n  - 2025-03-03T10:00:00Z\n---\n",
 );
+// A Thing with most fields, for its page to read (#1570). Its completions are old, so it is ready on any day of a run.
+sandbox.write(
+  vault,
+  "Projects/2025-03-02-1015-example-app/Answer the beta testers.thing.md",
+  "---\nid: demo-beta-testers\nimportance: desirable\ndurationMin: 15m\ndurationMax: 45m\nstartDate: 2025-03-03T09:00:00Z\nfinishDate: 2099-06-30T16:00:00Z\nrepetitions: 3\nrepetitionsUnit: week\nwait: 1\nwaitUnit: day\nneeds: [At a computer, Quiet room]\ndependencies:\n  - thingId: demo-setup\n    completionCriteria: fullyFinished\ncompletionDates:\n  - 2025-03-04T10:00:00Z\n  - 2025-03-06T17:30:00Z\n---\n\nRead the new messages of the **beta group**, and answer each one:\n\n- Thank the person for the report.\n- Add each bug to the [list of bugs](https://example.com/bugs).\n- Say when the fix comes.\n",
+);
 sandbox.write(
   vault,
   "Life/Cases/2026-05-15-phone-repair/Take the phone to the shop.thing.md",

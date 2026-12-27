@@ -19,5 +19,15 @@ describe("the room of the bar of an open file (#1393)", () => {
 
   test("a bar that is not on the screen yet measures zero, and shows everything", () => {
     expect(fileBarRoom(0)).toBe("wide");
+    expect(fileBarRoom(0, 3)).toBe("wide");
+  });
+
+  test("the three modes of a Thing need more room for each step (#1570)", () => {
+    expect(fileBarRoom(580, 3)).toBe("wide");
+    expect(fileBarRoom(579, 3)).toBe("narrow");
+    expect(fileBarRoom(384, 3)).toBe("narrow");
+    expect(fileBarRoom(383, 3)).toBe("tight");
+    expect(fileBarRoom(336, 3)).toBe("tight");
+    expect(fileBarRoom(304, 3)).toBe("least");
   });
 });

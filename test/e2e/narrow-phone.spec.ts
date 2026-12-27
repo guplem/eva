@@ -138,6 +138,43 @@ test("the bar of a note keeps the Formatted / Raw control and Edit on the screen
   await expectNoSideScroll(page, "the editor", file.getByRole("textbox", { name: /^Text of / }));
 });
 
+test("the three modes of a Thing fit one row of the bar on a narrow phone (#1570)", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/files/Life/Things/Renew%20the%20passport.thing.md");
+  const file = page.getByRole("region", { name: "File text" });
+  const views = file.getByRole("group", { name: "File view" });
+  const shown: [string, Locator][] = [
+    ["Formatted", file.locator(".thing-facts")],
+    ["Form", file.getByRole("form", { name: "Fields of the Thing" })],
+    ["Raw", file.locator("pre.raw-text")],
+  ];
+  for (const [mode, content] of shown) {
+    const button = views.getByRole("button", { name: mode, exact: true });
+    if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expectNoSideScroll(page, mode, content);
+  }
+  // The bar shows less at each width, so it keeps one row at all of them.
+  const buttons = file.locator(".files-file-bar button");
+  for (const width of [320, 336, 351, 352, 375, 399, 400, 430]) {
+    await page.setViewportSize({ width, height: narrowPhone.height });
+    await expect
+      .poll(
+        () =>
+          buttons.evaluateAll((all) => {
+            const middles = all
+              .map((each) => each.getBoundingClientRect())
+              .filter((box) => box.height > 0)
+              .map((box) => Math.round(box.top + box.height / 2));
+            return Math.max(...middles) - Math.min(...middles);
+          }),
+        { message: `${String(width)} px`, timeout: 3000 },
+      )
+      .toBeLessThanOrEqual(2);
+  }
+  await expect(file.getByRole("button", { name: "Edit" })).toBeVisible();
+});
+
 /** Adds an element far below the screen, as a stray part of a page would, and tries to scroll the document to it. */
 async function scrollPastTheScreen(page: Page): Promise<{ scrolled: number; room: number }> {
   return page.evaluate(() => {

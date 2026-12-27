@@ -112,6 +112,107 @@
   gap: var(--space-2);
 }
 
+/* The page of a Thing to read (#1570): the title, the state, the description, then a tile for each fact. */
+.thing-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.thing-description {
+  font-size: var(--text-md);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.thing-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.thing-fact {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-input);
+  background: var(--chip);
+}
+
+.thing-fact dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.thing-fact dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.thing-fact-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.thing-fact-note.late {
+  color: var(--bad);
+}
+
+.thing-fact-note .icon,
+.thing-done .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.thing-part h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.thing-part ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.thing-part .thing-chips {
+  flex-flow: row wrap;
+}
+
+/* A long Need takes more than one line, so it never leaves a narrow phone. */
+.thing-chips > .pill {
+  flex: initial;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.thing-first > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.thing-done > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thing-done .icon {
+  color: var(--ok);
+}
+
 .thing-form {
   display: flex;
   flex-direction: column;

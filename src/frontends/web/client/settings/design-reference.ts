@@ -349,6 +349,7 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   shrink: "Make the file preview small again",
   wrap: "Wrap the long lines of a file",
   formatted: "Show the formatted view of a file",
+  form: "Show the form of a Thing",
   code: "Show the raw source of a file",
   star: "A favorite file or folder: filled when it is one",
   bookmark: "Save a page of a chat, so it stays after 7 days",

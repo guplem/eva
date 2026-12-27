@@ -1082,6 +1082,15 @@ a.files-entry[aria-current="true"] {
 }
 
 /* A narrow phone has no room for the size of the file in the bar. The list of the folder shows it. */
-.files-file-bar[data-room="tight"] > .files-size {
+.files-file-bar:is([data-room="tight"], [data-room="least"]) > .files-size {
   display: none;
+}
+
+/* The word stays for a screen reader. */
+.files-file-bar[data-room="least"] .files-action-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

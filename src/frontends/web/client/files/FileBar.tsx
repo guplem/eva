@@ -17,6 +17,7 @@ import { MoreMenu, type MenuItem } from "../ui/Menu.tsx";
 
 export function FileBar({
   size,
+  views = 2,
   large,
   onLarge,
   items,
@@ -25,6 +26,8 @@ export function FileBar({
   children,
 }: {
   readonly size: number;
+  /** How many choices the control of `lead` holds: a Thing has three (#1570). */
+  readonly views?: number;
   readonly large: boolean;
   readonly onLarge: (large: boolean) => void;
   /** The menu items of this file. The bar adds the copy item and the large item to their sections. */
@@ -59,7 +62,7 @@ export function FileBar({
   }, [copied]);
 
   const bar = useRef<HTMLDivElement>(null);
-  const room = useBarRoom(bar);
+  const room = useBarRoom(bar, views);
   const isPhone = useIsPhone();
   /** The Appearance setting changes on the Settings page, so the file reads it once, as it opens. */
   const [oneFolder] = useState(() => readAppearance().filesView === "single");
@@ -114,17 +117,17 @@ export function FileBar({
 }
 
 /** The room of the bar, from its width. A layout effect measures before the paint, so the bar never jumps. */
-function useBarRoom(bar: RefObject<HTMLDivElement | null>): FileBarRoom {
+function useBarRoom(bar: RefObject<HTMLDivElement | null>, views: number): FileBarRoom {
   const [room, setRoom] = useState<FileBarRoom>("wide");
   useLayoutEffect(() => {
     const element = bar.current;
     if (element === null) return;
-    const measure = (): void => setRoom(fileBarRoom(element.offsetWidth));
+    const measure = (): void => setRoom(fileBarRoom(element.offsetWidth, views));
     measure();
     // A turned phone, a dragged divider or a large file gives the bar a new width.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [bar]);
+  }, [bar, views]);
   return room;
 }

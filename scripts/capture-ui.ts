@@ -376,6 +376,19 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "home-pages",
+    // The menu of every page on the home page, each with its icon. A computer has the same pages in its rail.
+    show: async (page, view) => {
+      await page.evaluate(() => (window.location.hash = "#/home"));
+      if (view.device !== "phone") return;
+      await page.getByRole("button", { name: "All pages" }).click();
+      await page.getByRole("menu").waitFor();
+    },
+    after: async (page) => {
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
     name: "things-filters",
     // The filters of the Things page (#1440): beside the list on a computer, in a sheet on a phone.
     show: async (page, view) => {

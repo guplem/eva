@@ -220,9 +220,9 @@ export function parseArguments(argv: readonly string[]): CliCommand {
     (option) => option !== "--instance" && !(commandOptions.get(name ?? "") ?? []).includes(option),
   );
   if (unused === undefined) return command;
-  return usageError(
-    name === undefined ? `eva does not use ${unused} without a command.` : `eva ${name} does not use ${unused}.`,
-  );
+  if (name === undefined) return usageError(`eva does not use ${unused} without a command.`);
+  const hint = name === "work" ? " Put the request in quotes." : "";
+  return usageError(`eva ${name} does not use ${unused}.${hint}`);
 }
 
 function commandOf(
@@ -238,9 +238,11 @@ function commandOf(
     case "setup":
       if (rest[0] !== undefined) return unusedWord(name, rest[0]);
       return { command: "setup", instance, nonInteractive: switchesSeen.has("--non-interactive") };
+    case "help":
+      // `eva help chat` asks only to read, and the text covers each command.
+      return { command: "help", instance };
     case "doctor":
     case "status":
-    case "help":
     case "version":
     case "sync":
     case "hub":
@@ -287,6 +289,7 @@ function commandOf(
         return usageError(`Unknown engine ${engine}.`);
       const projectId = options.get("project");
       const clone = options.get("clone");
+      if (clone !== undefined && projectId === undefined) return usageError("--clone needs --project.");
       return {
         command: "chat",
         instance,
@@ -322,6 +325,7 @@ function usageError(message: string): CliCommand {
 function updateCommand(instance: string | undefined, checkOnly: boolean, rest: readonly string[]): CliCommand {
   const [word, ...extra] = rest;
   if (word === undefined) return { command: "update", instance, checkOnly, version: null };
+  if (checkOnly) return usageError("Use: eva update [version], or eva update --check");
   const version = word.replace(/^v/, "");
   if (extra.length > 0 || !/^\d+\.\d+\.\d+$/.test(version))
     return usageError("Use: eva update [version], such as 1.2.0");

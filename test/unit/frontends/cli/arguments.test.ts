@@ -88,7 +88,9 @@ describe("options and words that a command does not use (#1518)", () => {
     expect(message(["chat", "--non-interactive"])).toBe("eva chat does not use --non-interactive.");
     expect(message(["setup", "--check"])).toBe("eva setup does not use --check.");
     expect(message(["vault-upgrade", "undo", "--check"])).toBe("eva vault-upgrade does not use --check.");
-    expect(message(["work", "example-app", "fix", "it", "--check"])).toBe("eva work does not use --check.");
+    expect(message(["work", "example-app", "fix", "it", "--check"])).toBe(
+      "eva work does not use --check. Put the request in quotes.",
+    );
   });
 
   test("a command that takes no words refuses one", () => {
@@ -96,6 +98,15 @@ describe("options and words that a command does not use (#1518)", () => {
     expect(message(["chat", "hello", "there"])).toBe("eva chat does not use the word hello.");
     expect(message(["setup", "now"])).toBe("eva setup does not use the word now.");
     expect(message(["service", "install", "now"])).toBe("Use: eva service install");
+  });
+
+  test("an option that needs another one, or excludes a word, is refused without it", () => {
+    expect(message(["chat", "--clone", "clone-0"])).toBe("--clone needs --project.");
+    expect(message(["update", "1.2.0", "--check"])).toBe("Use: eva update [version], or eva update --check");
+  });
+
+  test("help shows the help, also with the name of a command", () => {
+    expect(parseArguments(["help", "chat"]).command).toBe("help");
   });
 
   test("each command still takes its own options, and --instance", () => {

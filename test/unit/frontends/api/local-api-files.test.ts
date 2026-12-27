@@ -64,8 +64,6 @@ describe("web routes", () => {
       place: {
         latitude: number;
         longitude: number;
-        lat: number;
-        lon: number;
         accuracy: number | null;
         source: string;
         at: string | null;
@@ -78,12 +76,9 @@ describe("web routes", () => {
       join(vaultPath, "Life", "About me.md"),
       "---\nplaces:\n  home: { city: San Francisco, lat: 37.77, lon: -122.42 }\n---\n",
     );
-    // The old names stay for one release, for a web app that loaded before the update (#689).
     expect((await json<Place>(await call("/api/location"))).place).toEqual({
       latitude: 37.77,
       longitude: -122.42,
-      lat: 37.77,
-      lon: -122.42,
       accuracy: null,
       source: "home",
       at: null,
@@ -98,23 +93,14 @@ describe("web routes", () => {
     expect(await json(sent)).toEqual({ saved: true });
     expect((await json<Place>(await call("/api/location"))).place).toMatchObject({
       latitude: 40.4,
-      lat: 40.4,
       accuracy: 30,
       source: "web",
     });
     expect((await json<{ nearHome: boolean | null }>(await call("/api/location"))).nearHome).toBe(false);
-    const old = await call("/api/location", {
-      method: "POST",
-      body: { lat: 40.5, lon: -3.7, accuracy: 30, takenAt: Date.parse("2026-10-14T10:30:00Z") },
-    });
-    expect(await json(old)).toEqual({ saved: true });
-    expect((await json<Place>(await call("/api/location"))).place).toMatchObject({ latitude: 40.5 });
-    expect((await call("/api/location", { method: "POST", body: { lat: 100, lon: 0, takenAt: 1 } })).status).toBe(400);
-    const mixed = await call("/api/location", {
-      method: "POST",
-      body: { lat: 40.6, longitude: -3.7, takenAt: Date.parse("2026-10-14T10:30:00Z") },
-    });
-    expect(mixed.status).toBe(200);
+    // The names from before #689.
+    expect((await call("/api/location", { method: "POST", body: { lat: 40.5, lon: -3.7, takenAt: 1 } })).status).toBe(
+      400,
+    );
     expect(
       (await call("/api/location", { method: "POST", body: { latitude: 0, longitude: 181, takenAt: 1 } })).status,
     ).toBe(400);

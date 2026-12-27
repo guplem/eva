@@ -37,6 +37,8 @@ Run these on the computer where Eva runs. Nine commands need Eva to run: `status
 | `eva help`                        | Shows every command. `eva --help` and `eva -h` do the same.                                                                                                                                                                                                  |
 | `eva --instance <name> <command>` | Runs the command for the Eva with this name, as `EVA_INSTANCE=<name>` does. Without it, `eva` asks which Eva, or uses the only one.                                                                                                                          |
 
+A command refuses an option or a word that it does not use, and does nothing. Put a request with such an option in quotes: `eva work example-app "add a --check option"`.
+
 In Telegram, type `/` to see these commands, each with a short note:
 
 | Command             | What it does                                                                                                                                                                                            |

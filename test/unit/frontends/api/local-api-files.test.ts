@@ -97,6 +97,9 @@ describe("web routes", () => {
       source: "web",
     });
     expect((await json<{ nearHome: boolean | null }>(await call("/api/location"))).nearHome).toBe(false);
+    expect(
+      (await call("/api/location", { method: "POST", body: { latitude: 100, longitude: 0, takenAt: 1 } })).status,
+    ).toBe(400);
     // The names from before #689.
     expect((await call("/api/location", { method: "POST", body: { lat: 40.5, lon: -3.7, takenAt: 1 } })).status).toBe(
       400,

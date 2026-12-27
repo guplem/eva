@@ -1,8 +1,9 @@
 /**
  * The rules of a case in `Life/Cases/` (#911): when it is open, its steps, its current step and its
  * deadline. The Cases page of the web app and the cases that Eva gives a widget (#971) both use
- * them, so both show the same case. `fields` holds what the YAML failsafe parser gives: every value
- * is text, a list or a map. A file of an older vault can lack a key, so each value falls back.
+ * them, so both show the same case. The pinned files of a chat use `isClosedCase` too. `fields` holds
+ * what the YAML failsafe parser gives: every value is text, a list or a map. A file of an older vault
+ * can lack a key, so each value falls back.
  * The days stay as written: each reader words them for the day it runs on.
  */
 
@@ -91,7 +92,7 @@ export function caseStepRules(fields: CaseFields): CaseStepRule[] {
 
 /** A date in `closed` ends a case. An older case, or one upgraded by hand, can say `status: closed` with no date. */
 export function isClosedCase(fields: CaseFields): boolean {
-  return textOf(fields["closed"]) !== null || textOf(fields["status"]) === "closed";
+  return textOf(fields["closed"]) !== null || textOf(fields["status"])?.toLowerCase() === "closed";
 }
 
 /** The step that a case waits on now, with its due day as written. */

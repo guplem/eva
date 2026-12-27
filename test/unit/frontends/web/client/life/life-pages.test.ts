@@ -143,6 +143,7 @@ describe("cases", () => {
     const old = entity("cases", "x", { status: "closed", closed: "", deadline: "2026-11-05", next: "Call the bank" });
     expect(matchesLifeFilter(old, "open")).toBe(false);
     expect(matchesLifeFilter(old, "closed")).toBe(true);
+    expect(matchesLifeFilter(entity("cases", "x", { status: "Closed" }), "closed")).toBe(true);
     expect(body(lifeCardOf(old, now), "cases")).toMatchObject({
       open: false,
       closed: null,

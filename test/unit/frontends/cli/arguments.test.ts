@@ -74,6 +74,62 @@ describe("a short flag in free text", () => {
   });
 });
 
+describe("options and words that a command does not use (#1518)", () => {
+  const message = (argv: readonly string[]): string | null => {
+    const parsed = parseArguments(argv);
+    return parsed.command === "usage-error" ? parsed.message : null;
+  };
+
+  test("a command refuses an option of another command", () => {
+    expect(message(["hub", "--check"])).toBe("eva hub does not use --check.");
+    expect(message(["sync", "--check"])).toBe("eva sync does not use --check.");
+    expect(message(["--check"])).toBe("eva does not use --check without a command.");
+    expect(message(["update", "--model", "fast"])).toBe("eva update does not use --model.");
+    expect(message(["chat", "--non-interactive"])).toBe("eva chat does not use --non-interactive.");
+    expect(message(["setup", "--check"])).toBe("eva setup does not use --check.");
+    expect(message(["vault-upgrade", "undo", "--check"])).toBe("eva vault-upgrade does not use --check.");
+    expect(message(["work", "example-app", "fix", "it", "--check"])).toBe(
+      "eva work does not use --check. Put the request in quotes.",
+    );
+  });
+
+  test("a command that takes no words refuses one", () => {
+    expect(message(["status", "foo"])).toBe("eva status does not use the word foo.");
+    expect(message(["chat", "hello", "there"])).toBe("eva chat does not use the word hello.");
+    expect(message(["setup", "now"])).toBe("eva setup does not use the word now.");
+    expect(message(["service", "install", "now"])).toBe("Use: eva service install");
+  });
+
+  test("an option that needs another one, or excludes a word, is refused without it", () => {
+    expect(message(["chat", "--clone", "clone-0"])).toBe("--clone needs --project.");
+    expect(message(["update", "1.2.0", "--check"])).toBe("Use: eva update [version], or eva update --check");
+  });
+
+  test("help shows the help, also with the name of a command", () => {
+    expect(parseArguments(["help", "chat"]).command).toBe("help");
+  });
+
+  test("each command still takes its own options, and --instance", () => {
+    for (const argv of [
+      ["setup", "--non-interactive"],
+      ["update", "--check"],
+      ["chat", "--project", "p", "--clone", "c", "--model", "fast", "--engine", "pi"],
+      ["supervise"],
+      [],
+    ])
+      expect(message([...argv, "--instance", "ana"])).toBeNull();
+  });
+
+  test("help and version win over an option that the command does not use", () => {
+    expect(parseArguments(["hub", "--check", "--help"]).command).toBe("help");
+    expect(parseArguments(["status", "foo", "--version"]).command).toBe("version");
+  });
+
+  test("an unknown command is named before its options", () => {
+    expect(message(["hubb", "--check"])).toBe("Unknown command hubb.");
+  });
+});
+
 describe("cliCommands", () => {
   test("lists each command of the usage text, and no other", () => {
     expect([...cliCommands].sort()).toEqual(usagePhrases());

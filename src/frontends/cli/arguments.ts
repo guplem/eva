@@ -156,6 +156,12 @@ const engines: readonly EngineName[] = ["claude-code", "pi"];
 export const switches: readonly string[] = ["--non-interactive", "--check"];
 /** Options that take a value. */
 export const valueOptions: readonly string[] = ["--instance", "--project", "--clone", "--model", "--engine"];
+/** The options that each command uses, besides `--instance`. A command that is not here uses none. */
+const commandOptions: ReadonlyMap<string, readonly string[]> = new Map([
+  ["setup", ["--non-interactive"]],
+  ["update", ["--check"]],
+  ["chat", ["--project", "--clone", "--model", "--engine"]],
+]);
 /** The flags that every command line tool knows. A person tries them first, anywhere on the line. */
 const helpFlags: readonly string[] = ["--help", "-h"];
 const versionFlags: readonly string[] = ["--version", "-v"];
@@ -207,21 +213,43 @@ export function parseArguments(argv: readonly string[]): CliCommand {
   if (helpFlags.some((flag) => switchesSeen.has(flag))) return { command: "help", instance };
   if (versionFlags.some((flag) => switchesSeen.has(flag))) return { command: "version", instance };
 
+  const command = commandOf(name, rest, options, switchesSeen);
+  if (command.command === "usage-error") return command;
+  // An ignored option hides a mistake: `eva hub --check` would claim the hub (#1518).
+  const unused = [...switchesSeen, ...[...options.keys()].map((option) => `--${option}`)].find(
+    (option) => option !== "--instance" && !(commandOptions.get(name ?? "") ?? []).includes(option),
+  );
+  if (unused === undefined) return command;
+  if (name === undefined) return usageError(`eva does not use ${unused} without a command.`);
+  const hint = name === "work" ? " Put the request in quotes." : "";
+  return usageError(`eva ${name} does not use ${unused}.${hint}`);
+}
+
+function commandOf(
+  name: string | undefined,
+  rest: readonly string[],
+  options: ReadonlyMap<string, string>,
+  switchesSeen: ReadonlySet<string>,
+): CliCommand {
+  const instance = options.get("instance");
   switch (name) {
     case undefined:
       return { command: "run", instance };
     case "setup":
+      if (rest[0] !== undefined) return unusedWord(name, rest[0]);
       return { command: "setup", instance, nonInteractive: switchesSeen.has("--non-interactive") };
+    case "help":
+      // `eva help chat` asks only to read, and the text covers each command.
+      return { command: "help", instance };
     case "doctor":
     case "status":
-    case "help":
     case "version":
     case "sync":
     case "hub":
     case "link":
     case "open":
     case "supervise":
-      return { command: name, instance };
+      return rest[0] === undefined ? { command: name, instance } : unusedWord(name, rest[0]);
     case "update":
       return updateCommand(instance, switchesSeen.has("--check"), rest);
     case "settings":
@@ -248,8 +276,11 @@ export function parseArguments(argv: readonly string[]): CliCommand {
         ? { command: "vault-places", instance }
         : usageError("Use: eva vault-places create");
     case "service":
-      return rest[0] === "install" ? { command: "service-install", instance } : usageError("Use: eva service install");
+      return rest.length === 1 && rest[0] === "install"
+        ? { command: "service-install", instance }
+        : usageError("Use: eva service install");
     case "chat": {
+      if (rest[0] !== undefined) return unusedWord(name, rest[0]);
       const modelWord = options.get("model");
       const model = modelWord === undefined ? null : modelWords.get(modelWord.toLowerCase());
       if (model === undefined) return usageError(`Unknown model ${modelWord ?? ""}.`);
@@ -258,6 +289,7 @@ export function parseArguments(argv: readonly string[]): CliCommand {
         return usageError(`Unknown engine ${engine}.`);
       const projectId = options.get("project");
       const clone = options.get("clone");
+      if (clone !== undefined && projectId === undefined) return usageError("--clone needs --project.");
       return {
         command: "chat",
         instance,
@@ -282,6 +314,10 @@ function settingsCommand(instance: string | undefined, rest: readonly string[]):
   return usageError("Use: eva settings, eva settings get <key>, or eva settings set <key> <value>");
 }
 
+function unusedWord(command: string, word: string): CliCommand {
+  return usageError(`eva ${command} does not use the word ${word}.`);
+}
+
 function usageError(message: string): CliCommand {
   return { command: "usage-error", message };
 }
@@ -289,6 +325,7 @@ function usageError(message: string): CliCommand {
 function updateCommand(instance: string | undefined, checkOnly: boolean, rest: readonly string[]): CliCommand {
   const [word, ...extra] = rest;
   if (word === undefined) return { command: "update", instance, checkOnly, version: null };
+  if (checkOnly) return usageError("Use: eva update [version], or eva update --check");
   const version = word.replace(/^v/, "");
   if (extra.length > 0 || !/^\d+\.\d+\.\d+$/.test(version))
     return usageError("Use: eva update [version], such as 1.2.0");

@@ -137,7 +137,18 @@ describe("cases", () => {
     );
     expect(old.open).toBe(true);
     expect(old.current).toEqual({ text: "Call the bank", waitingFor: "The bank", due: null });
-    expect(matchesLifeFilter(entity("cases", "x", { status: "closed" }), "open")).toBe(true);
+  });
+
+  test("an old `status: closed` closes a case with no date in `closed`, as in the chats (#1561)", () => {
+    const old = entity("cases", "x", { status: "closed", closed: "", deadline: "2026-11-05", next: "Call the bank" });
+    expect(matchesLifeFilter(old, "open")).toBe(false);
+    expect(matchesLifeFilter(old, "closed")).toBe(true);
+    expect(body(lifeCardOf(old, now), "cases")).toMatchObject({
+      open: false,
+      closed: null,
+      current: null,
+      deadline: null,
+    });
   });
 
   test("caseSteps marks each step done, current or to do, and reads odd steps tolerantly", () => {

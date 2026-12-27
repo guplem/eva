@@ -89,9 +89,9 @@ export function caseStepRules(fields: CaseFields): CaseStepRule[] {
   });
 }
 
+/** A date in `closed` ends a case. An older case, or one upgraded by hand, can say `status: closed` with no date. */
 export function isClosedCase(fields: CaseFields): boolean {
-  // An old vault may have a status key: only a date in `closed` ends a case.
-  return textOf(fields["closed"]) !== null;
+  return textOf(fields["closed"]) !== null || textOf(fields["status"]) === "closed";
 }
 
 /** The step that a case waits on now, with its due day as written. */

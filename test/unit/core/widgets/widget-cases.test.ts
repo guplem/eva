@@ -36,6 +36,7 @@ describe("openCases", () => {
     mkdirSync(join(vault, "Life/Cases"), { recursive: true });
     expect(openCases(vault)).toEqual([]);
     caseFile("2026-01-02-old-claim", ["closed: 2026-02-01"], "Old claim");
+    caseFile("2026-01-03-older-claim", ["status: closed"], "Older claim");
     expect(openCases(vault)).toEqual([]);
   });
 

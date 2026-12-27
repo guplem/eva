@@ -8,6 +8,7 @@
  */
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { isClosedCase } from "../../shared/case-rules.ts";
 import { containsSecretPattern } from "../../shared/redaction.ts";
 import { lastLocationKey } from "../vault/about-me.ts";
 import { frontMatterPattern, oneLineSummary, type Project } from "../projects/project-catalog.ts";
@@ -215,6 +216,7 @@ function aboutWords(file: PinnedFile, today: string): string[] {
     const status = periodStatus(file, today);
     return status === null ? [] : [status];
   }
+  if (file.kind === "case" && isClosedCase(file.fields)) return ["closed"];
   const steps = file.kind === "case" ? caseSteps(file.fields) : null;
   if (steps !== null) return stepsWords(file.fields, steps, today);
   const status = statusOf(file);
@@ -286,7 +288,6 @@ function currentStep(steps: readonly CaseStep[]): CaseStep | null {
  * dates. A date that a flag shows stays out, so each fact shows once.
  */
 function stepsWords(fields: Readonly<Record<string, unknown>>, steps: readonly CaseStep[], today: string): string[] {
-  if (stepsCaseClosed(fields)) return ["closed"];
   const current = currentStep(steps);
   const waitingFor = current?.waitingFor ?? null;
   const words = [waitingFor === null ? "open" : `waiting for ${waitingFor}`];
@@ -340,20 +341,13 @@ function deadlineFlags(fields: Readonly<Record<string, unknown>>, today: string)
 }
 
 /**
- * Only an open case is pinned by its status, or shows a flag. A case with steps is open until
- * `closed` holds a value. An old case is open while its `status` is open or waiting.
+ * Only an open case is pinned by its status, or shows a flag. A case with steps is open until it
+ * is closed. An old case also needs a `status` of open or waiting.
  */
 function isOpenCase(fields: Readonly<Record<string, unknown>>): boolean {
-  if (caseSteps(fields) !== null) return !stepsCaseClosed(fields);
+  if (isClosedCase(fields)) return false;
+  if (caseSteps(fields) !== null) return true;
   return (caseStatuses as readonly string[]).includes(textField(fields, "status") ?? "");
-}
-
-/**
- * True when a case with steps holds a `closed` date. A case that was upgraded by hand can still
- * hold its old `status: closed` with no date: it stays closed.
- */
-function stepsCaseClosed(fields: Readonly<Record<string, unknown>>): boolean {
-  return textField(fields, "closed") !== null || textField(fields, "status") === "closed";
 }
 
 function withText(flag: string, text: string | null): string {

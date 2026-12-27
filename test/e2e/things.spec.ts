@@ -281,8 +281,19 @@ test("the Things page lists every open Thing, searches, filters, sorts and opens
     "No project or case · 5 days left",
   );
   await expect(list.getByRole("link", { name: /^Write the release notes/ })).toContainText("example-app");
+  // A blocked Thing hides at the start (#1568).
+  await expect(list.getByRole("link", { name: /^Publish the release/ })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /Set up the project/ })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /Learn the banjo/ })).toHaveCount(0);
+
+  const filters = await filtersOf(page, isPhone);
+  const chosen = filters.locator('button[aria-pressed="true"]');
+  await expect(chosen).toHaveText([/^To do/, /^Not started/, /^Ongoing/, /^Not deleted/]);
+  await filters
+    .getByRole("group", { name: "Readiness" })
+    .getByRole("button", { name: /^Blocked \d/ })
+    .click();
+  if (isPhone) await page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "Close" }).click();
 
   // The search works by similarity, as in the original (#1450): the most similar Things show first.
   await page.getByRole("searchbox", { name: "Search the Things" }).fill("relase");
@@ -293,7 +304,7 @@ test("the Things page lists every open Thing, searches, filters, sorts and opens
   await expect(page.getByRole("status").filter({ hasText: "No Thing matches “xyzzy”" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search the Things" }).fill("");
 
-  const filters = await filtersOf(page, isPhone);
+  if (isPhone) await filtersOf(page, isPhone);
   await filters
     .getByRole("group", { name: "Completion" })
     .getByRole("button", { name: /^Done \d/ })
@@ -325,6 +336,8 @@ test("the Things card of a project opens the Things page with only that project 
   await expect(page).toHaveURL(/#\/things$/);
   const list = page.getByRole("region", { name: "Every Thing" });
   await expect(list.getByRole("link", { name: /^Write the release notes/ })).toBeVisible();
+  // The page of one project also shows its blocked Things (#1568).
+  await expect(list.getByRole("link", { name: /^Publish the release/ })).toContainText("Blocked");
   await expect(list.getByRole("link", { name: /^Renew the passport/ })).toHaveCount(0);
 });
 

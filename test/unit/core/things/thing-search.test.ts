@@ -4,6 +4,7 @@ import {
   defaultSearchFilters,
   durationBucketOf,
   importanceBucketOf,
+  openSearchFilters,
   searchFilterGroups,
   searchThings,
   type SearchChoice,
@@ -95,8 +96,20 @@ describe("searchThings", () => {
   const gone = card("Gone", { order: 3, deleted: true, completions: ["fullyFinished", "notStarted"] });
   const all = [open, later, done, gone];
 
-  test("the default filters show the open, not deleted Things, in the order of the prioritization", () => {
-    expect(names(searchThings(all, choice(defaultSearchFilters)).shown)).toEqual(["Later", "Open"]);
+  const paused = card("Paused", { order: 4, completion: "temporarilyFinished", completions: ["temporarilyFinished"] });
+
+  test("the default filters are To do, Not started, Ongoing and Not deleted, and nothing else (#1568)", () => {
+    expect(defaultSearchFilters).toEqual([
+      "state:ready",
+      "completion:notStarted",
+      "completion:ongoing",
+      "archive:notDeleted",
+    ]);
+    expect(names(searchThings([...all, paused], choice(defaultSearchFilters)).shown)).toEqual(["Open"]);
+  });
+
+  test("the open filters show each open, not deleted Thing, in the order of the prioritization", () => {
+    expect(names(searchThings([...all, paused], choice(openSearchFilters)).shown)).toEqual(["Later", "Open", "Paused"]);
   });
 
   test("two filters of one section widen the result", () => {
@@ -124,8 +137,8 @@ describe("searchThings", () => {
     expect(names(searchThings(all, choice(["completion:notStarted", "archive:deleted"])).shown)).toEqual(["Gone"]);
   });
 
-  test("Finished and Deleted show the Things that the defaults hide", () => {
-    const shown = searchThings(all, choice([...defaultSearchFilters, "completion:fullyFinished", "archive:deleted"]));
+  test("Finished and Deleted show the Things that the open filters hide", () => {
+    const shown = searchThings(all, choice([...openSearchFilters, "completion:fullyFinished", "archive:deleted"]));
     expect(names(shown.shown)).toEqual(["Later", "Open", "Done", "Gone"]);
   });
 
@@ -153,7 +166,7 @@ describe("searchThings", () => {
   });
 
   test("counts, for each filter, the shown Things that fit it, as the chips of the original", () => {
-    const { counts } = searchThings(all, choice(defaultSearchFilters));
+    const { counts } = searchThings(all, choice(openSearchFilters));
     expect(counts.get("state:ready")).toBe(1);
     expect(counts.get("state:blocked")).toBe(1);
     expect(counts.get("archive:deleted")).toBe(0);

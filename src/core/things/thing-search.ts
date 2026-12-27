@@ -53,8 +53,16 @@ export function durationBucketOf(minutes: number): DurationBucket {
   return "veryLong";
 }
 
-/** The filters that the page starts with: the open Things that are not deleted (decision 9 of the milestone). */
+/** The filters that the page starts with: what the person can do now (#1568). */
 export const defaultSearchFilters: readonly string[] = [
+  "state:ready",
+  "completion:notStarted",
+  "completion:ongoing",
+  "archive:notDeleted",
+];
+
+/** The filters of every open Thing that is not deleted, also a blocked one and one that is done for now. */
+export const openSearchFilters: readonly string[] = [
   "state:ready",
   "state:blocked",
   "completion:notStarted",

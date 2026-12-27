@@ -156,7 +156,7 @@ test("the three modes of a Thing fit one row of the bar on a narrow phone (#1570
   }
   // The bar shows less at each width, so it keeps one row at all of them.
   const buttons = file.locator(".files-file-bar button");
-  for (const width of [320, 336, 351, 352, 375, 399, 400, 430]) {
+  for (const width of [430, 400, 399, 375, 352, 351, 336, 320]) {
     await page.setViewportSize({ width, height: narrowPhone.height });
     await expect
       .poll(

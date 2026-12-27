@@ -38,8 +38,8 @@ test("a Thing opens as a page to read, with its fields in words and no input", a
   const fact = (label: string): ReturnType<Page["locator"]> =>
     file.locator(".thing-fact").filter({ has: page.locator("dt", { hasText: label }) });
   await expect(fact("When")).toContainText("From 3 Mar 2025, 09:00");
-  await expect(fact("Finish by")).toContainText("30 Jun 2099, 16:00");
-  await expect(fact("Finish by")).toContainText("years left");
+  await expect(fact("Repeats until")).toContainText("30 Jun 2099, 16:00");
+  await expect(fact("Repeats until")).toContainText("years left");
   await expect(fact("Takes")).toContainText("15 min to 45 min");
   await expect(fact("Importance")).toContainText("Desirable");
   await expect(fact("How often")).toContainText("3 times each week, with a wait of 1 day after each time");
@@ -51,7 +51,7 @@ test("a Thing opens as a page to read, with its fields in words and no input", a
   await expect(file.locator("input, textarea, select")).toHaveCount(0);
 
   const first = file.getByRole("region", { name: "Done first" });
-  await expect(first).toContainText("Done");
+  await expect(first.locator(".pill")).toHaveText("Done for good");
   await first.getByRole("link", { name: "Set up the project" }).click();
   await expect(file.getByRole("heading", { level: 2, name: "Set up the project" })).toBeVisible();
 });
@@ -63,6 +63,20 @@ test("a Thing with few fields says when it can be done, and leaves out the empty
   await expect(file.locator(".thing-fact").first()).toContainText("At any time");
   await expect(file.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
   await expect(file.getByRole("region", { name: "Needs" })).toHaveCount(0);
+});
+
+test("the bar of a Thing keeps one row in a narrow column of a computer", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone");
+  await page.goto(addressOf("Publish the release"));
+  const bar = page.locator(".files-file-bar");
+  await expect(bar).toBeVisible();
+  const oneRow = (await bar.boundingBox())?.height ?? 0;
+  for (const width of [1600, 1280, 1160, 1100, 1000, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(async () => (await bar.boundingBox())?.height, { message: String(width), timeout: 3000 })
+      .toBe(oneRow);
+  }
 });
 
 test("the page to read completes, rejects, deletes and restores a Thing", async ({ page }, testInfo) => {
@@ -110,6 +124,17 @@ test("Form asks about unsaved changes before each other mode, and Edit", async (
     // The form starts again from the file.
     await chooseFileView(page, "Form");
     await expect(description).toHaveValue("");
+
+    // The error of a failed save stays with the form (#1570).
+    const nameField = page.getByRole("form", { name: "Fields of the Thing" }).getByLabel("Name");
+    await nameField.fill("");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("A Thing needs a name.");
+    await chooseFileView(page, "Formatted");
+    await question.getByRole("button", { name: /^Discard/ }).click();
+    await expect(page.locator(".thing-facts")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await chooseFileView(page, "Form");
 
     await description.fill("By **year**");
     await chooseFileView(page, "Formatted");

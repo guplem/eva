@@ -60,7 +60,17 @@ export function FileText({
   const rawText = <RawText path={path} text={text} className="files-text" wrap={wrap} foldLinks={true} />;
   if (mode === "raw") return rawText;
   if (thing)
-    return <ThingView path={path} mode={mode} version={version} onChanged={onThingChanged} onGuard={onThingGuard} />;
+    return (
+      // Each mode reads the Thing again, so an error or a discarded change of the form never shows in the other one.
+      <ThingView
+        key={mode}
+        path={path}
+        mode={mode}
+        version={version}
+        onChanged={onThingChanged}
+        onGuard={onThingGuard}
+      />
+    );
   // A new text is a new table: a filter of the old one could name a column that is gone.
   if (table !== null) return <TableView key={text} table={table} wrap={wrap} />;
   if (view === "image") return <SvgImage key={text} path={path} text={text} />;

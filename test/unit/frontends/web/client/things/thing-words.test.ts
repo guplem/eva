@@ -3,9 +3,11 @@ import type { ThingCard } from "../../../../../../src/core/things/thing-requests
 import {
   durationWords,
   finishWords,
+  firstWords,
   frequencyWords,
   importanceWords,
   momentWords,
+  newestFirst,
   whenWords,
   windowWords,
 } from "../../../../../../src/frontends/web/client/things/thing-words.ts";
@@ -59,6 +61,7 @@ describe("the words of a Thing on its page (#1570)", () => {
     expect(windowWords("mon,wed,fri 18:00-20:00", null)).toBe("Mon, Wed and Fri, 18:00 to 20:00");
     expect(windowWords("mon,tue,wed,sat 18:00-20:00", null)).toBe("Mon to Wed and Sat, 18:00 to 20:00");
     expect(windowWords("mon,tue,wed,thu,fri,sat,sun 07:00-08:00", null)).toBe("Every day, 07:00 to 08:00");
+    expect(windowWords(" 09:00-17:00", null)).toBe("No day, 09:00 to 17:00");
   });
 
   test("a date shows the wall clock of the person, whatever the zone of the browser", () => {
@@ -80,6 +83,7 @@ describe("the words of a Thing on its page (#1570)", () => {
     const now = new Date("2026-12-20T23:30:00Z");
     const due = thing({ finishDate: "2026-12-22T10:00:00+01:00" });
     expect(finishWords(due, { now, zone: "UTC", clock: null })).toEqual({
+      label: "Finish by",
       date: "22 Dec 2026, 10:00",
       left: "2 days left",
       late: false,
@@ -89,6 +93,33 @@ describe("the words of a Thing on its page (#1570)", () => {
     const past = thing({ finishDate: "2026-12-19T10:00:00+01:00" });
     expect(finishWords(past, { now, zone: "UTC", clock: null })).toMatchObject({ left: "1 day late", late: true });
     expect(finishWords(base, { now, zone: "UTC", clock: null })).toBeNull();
+  });
+
+  test("the finish of a Thing with a rhythm is the end of its repetitions, not a deadline", () => {
+    const daily = thing({ finishDate: "2099-06-30T10:00:00Z", repetitionsUnit: "day" });
+    expect(finishWords(daily, { now: new Date(), zone: "UTC", clock: null })?.label).toBe("Repeats until");
+  });
+
+  test("a Thing to do first says its state, the choice of the form, and when it is gone", () => {
+    const first = {
+      thingId: "a",
+      name: "A",
+      path: "A.thing.md",
+      completionCriteria: "temporallyFinished",
+      completed: false,
+    };
+    expect(firstWords(first).text).toBe("Not done yet");
+    expect(firstWords({ ...first, completed: true }).text).toBe("Done");
+    expect(firstWords({ ...first, completionCriteria: "fullyFinished" }).text).toBe("Not done for good yet");
+    expect(firstWords({ ...first, path: null, completed: true })).toEqual({ text: "No longer exists", tone: "idle" });
+  });
+
+  test("the newest completion comes first, whatever the order of the file", () => {
+    expect(newestFirst(["2026-12-01T10:00:00Z", "2026-01-01T10:00:00Z", "2026-12-02T10:00:00Z"])).toEqual([
+      "2026-12-02T10:00:00Z",
+      "2026-12-01T10:00:00Z",
+      "2026-01-01T10:00:00Z",
+    ]);
   });
 
   test("the finish of a done or a deleted Thing counts no days", () => {

@@ -30,4 +30,12 @@ describe("the room of the bar of an open file (#1393)", () => {
     expect(fileBarRoom(336, 3)).toBe("tight");
     expect(fileBarRoom(304, 3)).toBe("least");
   });
+
+  test("the button that makes the file large takes room beside three modes, not beside two", () => {
+    expect(fileBarRoom(580, 3, true)).toBe("wide");
+    expect(fileBarRoom(448, 3, true)).toBe("narrow");
+    expect(fileBarRoom(447, 3, true)).toBe("tight");
+    expect(fileBarRoom(399, 3, true)).toBe("least");
+    expect(fileBarRoom(340, 2, true)).toBe("narrow");
+  });
 });

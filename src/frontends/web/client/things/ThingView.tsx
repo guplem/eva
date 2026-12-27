@@ -178,8 +178,7 @@ export function ThingView({
   };
   return (
     <ThingPage
-      // A new mode starts again too, so the form never comes back with changes that the person discarded.
-      key={`${mode}:${details.version}`}
+      key={details.version}
       details={details}
       mode={mode}
       busy={busy}

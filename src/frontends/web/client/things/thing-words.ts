@@ -2,7 +2,7 @@
  * The words of each field of a Thing, for its page to read (#1570). `thing-form.ts` holds the words of its state and
  * the texts of its form.
  */
-import type { ThingCard } from "../../../../core/things/thing-requests.ts";
+import type { ThingCard, ThingDetails } from "../../../../core/things/thing-requests.ts";
 import { importanceBucketOf } from "../../../../core/things/thing-search.ts";
 import { slotTime, type Clock } from "../../../../shared/time-format.ts";
 import { dateText } from "../projects/front-matter-facts.ts";
@@ -46,8 +46,9 @@ export function windowWords(text: string, clock: Clock | null): string {
   return `${daysWords(window.days)}, ${slotTime(window.start, clock)} to ${slotTime(window.end, clock)}`;
 }
 
-/** Three days in a row or more read as a span. */
+/** Three days in a row or more read as a span. A file written by hand can name no day: the Thing then waits forever. */
 function daysWords(days: readonly string[]): string {
+  if (days.length === 0) return "No day";
   if (days.length === dayChoices.length) return "Every day";
   const runs: string[][] = [];
   let open = false;
@@ -70,6 +71,8 @@ export function whenWords(thing: ThingCard, clock: Clock | null): string[] {
 }
 
 export interface FinishWords {
+  /** The date is a deadline only with a total of times. With a rhythm, the Thing stops coming back then. */
+  readonly label: "Finish by" | "Repeats until";
   readonly date: string;
   /** The days left, or null for a Thing that is done or deleted: nothing is late any more. */
   readonly left: string | null;
@@ -81,10 +84,28 @@ export function finishWords(
   at: { readonly now: Date; readonly zone: string; readonly clock: Clock | null },
 ): FinishWords | null {
   if (thing.finishDate === null) return null;
+  const label = thing.repetitionsUnit === "total" ? "Finish by" : "Repeats until";
   const date = momentWords(thing.finishDate, at.clock);
-  if (thing.deleted || thing.completion === "fullyFinished") return { date, left: null, late: false };
+  if (thing.deleted || thing.completion === "fullyFinished") return { label, date, left: null, late: false };
   // The Swedish form of a date is `YYYY-MM-DD`.
   const today = Date.parse(at.now.toLocaleDateString("sv-SE", { timeZone: at.zone }));
   const days = Math.round((Date.parse(thing.finishDate.slice(0, 10)) - today) / 86_400_000);
-  return { date, left: daysLeftWords(days), late: days < 0 };
+  return { label, date, left: daysLeftWords(days), late: days < 0 };
 }
+
+/** The state of a Thing to do first. "For good" is the choice of the form for a Thing that repeats. */
+export function firstWords(dependency: ThingDetails["thing"]["dependencies"][number]): {
+  readonly text: string;
+  readonly tone: "ok" | "warn" | "idle";
+} {
+  // The engine takes an erased Thing as done, so that it blocks nothing.
+  if (dependency.path === null) return { text: "No longer exists", tone: "idle" };
+  const forGood = dependency.completionCriteria === "fullyFinished" ? " for good" : "";
+  return dependency.completed
+    ? { text: `Done${forGood}`, tone: "ok" }
+    : { text: `Not done${forGood} yet`, tone: "warn" };
+}
+
+/** The completions with the newest first. A file written by hand can hold them in any order. */
+export const newestFirst = (dates: readonly string[]): string[] =>
+  dates.toSorted((a, b) => Date.parse(b) - Date.parse(a));

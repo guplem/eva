@@ -16,11 +16,14 @@ const wordChoice = 80;
 const iconChoice = 44;
 /** Below this width, a bar with more than two choices shows its actions as icons too. */
 const leastWidth = 336;
+/** The room of the button that makes the file large, which only a computer shows. Two choices leave space for it. */
+const largeButton = 64;
 
-export function fileBarRoom(width: number, views = 2): FileBarRoom {
+export function fileBarRoom(barWidth: number, views = 2, hasLarge = false): FileBarRoom {
   const more = views - 2;
   // A bar with no width is not laid out yet. It shows everything until it gets its width.
-  if (width === 0 || width >= wideWidth + more * wordChoice) return "wide";
+  if (barWidth === 0 || barWidth >= wideWidth + more * wordChoice) return "wide";
+  const width = more > 0 && hasLarge ? barWidth - largeButton : barWidth;
   if (width >= narrowWidth + more * iconChoice) return "narrow";
   return more > 0 && width < leastWidth ? "least" : "tight";
 }

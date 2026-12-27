@@ -10,7 +10,16 @@ import { MarkdownBody } from "../text/MarkdownBody.tsx";
 import { toWebHtml } from "../text/web-format.ts";
 import { displayFormat } from "../ui/display-format.ts";
 import { Icon } from "../ui/icons.tsx";
-import { durationWords, finishWords, frequencyWords, importanceWords, momentWords, whenWords } from "./thing-words.ts";
+import {
+  durationWords,
+  finishWords,
+  firstWords,
+  frequencyWords,
+  importanceWords,
+  momentWords,
+  newestFirst,
+  whenWords,
+} from "./thing-words.ts";
 
 /** The newest completions that show. The form holds every one. */
 const shownCompletions = 5;
@@ -19,7 +28,7 @@ export function ThingFacts({ details }: { readonly details: ThingDetails }): Rea
   const { thing } = details;
   const { clock } = displayFormat();
   const finish = finishWords(thing, { now: new Date(), zone: details.zone, clock });
-  const completions = [...thing.completionDates].reverse();
+  const completions = newestFirst(thing.completionDates);
   const older = completions.length - shownCompletions;
   return (
     <>
@@ -31,12 +40,12 @@ export function ThingFacts({ details }: { readonly details: ThingDetails }): Rea
       )}
       <dl className="thing-facts">
         <Fact label="When">
-          {whenWords(thing, clock).map((line) => (
-            <span key={line}>{line}</span>
+          {whenWords(thing, clock).map((line, index) => (
+            <span key={index}>{line}</span>
           ))}
         </Fact>
         {finish !== null && (
-          <Fact label="Finish by">
+          <Fact label={finish.label}>
             <span>{finish.date}</span>
             {finish.left !== null && (
               <span className={finish.late ? "thing-fact-note late" : "thing-fact-note"}>
@@ -67,10 +76,11 @@ export function ThingFacts({ details }: { readonly details: ThingDetails }): Rea
       {thing.dependencies.length > 0 && (
         <Part title="Done first">
           <ul className="thing-first">
-            {thing.dependencies.map((dependency) => {
+            {thing.dependencies.map((dependency, index) => {
+              const state = firstWords(dependency);
               const name = dependency.name ?? dependency.path?.split("/").pop() ?? dependency.thingId;
               return (
-                <li key={dependency.thingId}>
+                <li key={index}>
                   {dependency.path === null ? (
                     <span className="things-name">{name}</span>
                   ) : (
@@ -78,9 +88,7 @@ export function ThingFacts({ details }: { readonly details: ThingDetails }): Rea
                       {name}
                     </a>
                   )}
-                  <span className={`pill dot ${dependency.completed ? "ok" : "warn"}`}>
-                    {dependency.completed ? "Done" : "Not done yet"}
-                  </span>
+                  <span className={`pill dot ${state.tone}`}>{state.text}</span>
                 </li>
               );
             })}
@@ -90,8 +98,8 @@ export function ThingFacts({ details }: { readonly details: ThingDetails }): Rea
       {completions.length > 0 && (
         <Part title={completions.length === 1 ? "Done once" : `Done ${String(completions.length)} times`}>
           <ul className="thing-done">
-            {completions.slice(0, shownCompletions).map((date) => (
-              <li key={date}>
+            {completions.slice(0, shownCompletions).map((date, index) => (
+              <li key={index}>
                 <Icon name="check" /> {momentWords(date, clock)}
               </li>
             ))}

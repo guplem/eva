@@ -62,12 +62,12 @@ export function FileBar({
   }, [copied]);
 
   const bar = useRef<HTMLDivElement>(null);
-  const room = useBarRoom(bar, views);
   const isPhone = useIsPhone();
   /** The Appearance setting changes on the Settings page, so the file reads it once, as it opens. */
   const [oneFolder] = useState(() => readAppearance().filesView === "single");
   // A phone and the one folder view show no folder columns, so the file fills the page already.
   const canLarge = !isPhone && !oneFolder;
+  const room = useBarRoom(bar, views, canLarge);
   const largeLabel = large ? "Make the file small" : "Make the file large";
   const largeIcon = large ? "shrink" : "expand";
   const largeItem: MenuItem = { label: largeLabel, icon: largeIcon, group: "View", onChoose: () => onLarge(!large) };
@@ -117,17 +117,17 @@ export function FileBar({
 }
 
 /** The room of the bar, from its width. A layout effect measures before the paint, so the bar never jumps. */
-function useBarRoom(bar: RefObject<HTMLDivElement | null>, views: number): FileBarRoom {
+function useBarRoom(bar: RefObject<HTMLDivElement | null>, views: number, hasLarge: boolean): FileBarRoom {
   const [room, setRoom] = useState<FileBarRoom>("wide");
   useLayoutEffect(() => {
     const element = bar.current;
     if (element === null) return;
-    const measure = (): void => setRoom(fileBarRoom(element.offsetWidth, views));
+    const measure = (): void => setRoom(fileBarRoom(element.offsetWidth, views, hasLarge));
     measure();
     // A turned phone, a dragged divider or a large file gives the bar a new width.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [bar, views]);
+  }, [bar, views, hasLarge]);
   return room;
 }

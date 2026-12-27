@@ -46,6 +46,9 @@ describe("the choice of the Things page (#1440)", () => {
     useStorage(storage);
     storage.setItem(searchChoiceKey, JSON.stringify({ filters: oldDefault, sort: "updated" }));
     expect(readSearchChoice()).toEqual({ filters: defaultSearchFilters, sort: "updated" });
+    // A chip that the person turned on and off again moved its section to the end. The page looked the same.
+    storage.setItem(searchChoiceKey, JSON.stringify({ filters: oldDefault.toReversed(), sort: "priority" }));
+    expect(readSearchChoice()).toEqual(defaultSearchChoice);
   });
 
   test("a choice that an older page stored stays, also one near the old default (#1568)", () => {

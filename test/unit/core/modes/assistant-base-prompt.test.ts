@@ -221,6 +221,14 @@ describe("assistantBasePrompt", () => {
     expect(assistantBasePrompt).toContain("use it only after the person says yes");
   });
 
+  test("prefers the option that the vault says the person uses or likes, and says why when another fits better (#1566)", () => {
+    expect(assistantBasePrompt).toContain("**Prefer what the person already uses or likes.**");
+    expect(assistantBasePrompt).toContain("When several tools, services or products can do a task");
+    expect(assistantBasePrompt).toContain("if it covers every need of that moment");
+    expect(assistantBasePrompt).toContain("When it does not, propose another and say why.");
+    expect(assistantBasePrompt).toContain("Also say so when another option is clearly better.");
+  });
+
   test("names no person: the person's rules come from their vault", () => {
     expect(assistantBasePrompt).not.toMatch(/\b(he|she|his|her)\b/i);
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { defaultSearchFilters } from "../../../../../../src/core/things/thing-search.ts";
+import { defaultSearchFilters, openSearchFilters } from "../../../../../../src/core/things/thing-search.ts";
 import {
   defaultSearchChoice,
   placeChoice,
@@ -31,9 +31,49 @@ describe("the choice of the Things page (#1440)", () => {
     expect(() => saveSearchChoice(defaultSearchChoice)).not.toThrow();
   });
 
-  test("a page for one place keeps the default filters and adds that place", () => {
+  // The start of the page before #1568, which it wrote to the storage of each browser.
+  const oldDefault = [
+    "state:ready",
+    "state:blocked",
+    "completion:notStarted",
+    "completion:ongoing",
+    "completion:temporarilyFinished",
+    "archive:notDeleted",
+  ];
+
+  test("the old default, stored with no choice of the person, becomes the new one and keeps its sort (#1568)", () => {
+    const storage = new FakeStorage();
+    useStorage(storage);
+    storage.setItem(searchChoiceKey, JSON.stringify({ filters: oldDefault, sort: "updated" }));
+    expect(readSearchChoice()).toEqual({ filters: defaultSearchFilters, sort: "updated" });
+    // A chip that the person turned on and off again moved its section to the end. The page looked the same.
+    storage.setItem(searchChoiceKey, JSON.stringify({ filters: oldDefault.toReversed(), sort: "priority" }));
+    expect(readSearchChoice()).toEqual(defaultSearchChoice);
+  });
+
+  test("a choice that an older page stored stays, also one near the old default (#1568)", () => {
+    const storage = new FakeStorage();
+    useStorage(storage);
+    for (const filters of [
+      [],
+      oldDefault.slice(1),
+      [...oldDefault, "place:Projects/2026-01-01-1000-example-app"],
+      [...oldDefault, "completion:fullyFinished"],
+    ]) {
+      storage.setItem(searchChoiceKey, JSON.stringify({ filters, sort: "priority" }));
+      expect(readSearchChoice()).toEqual({ filters, sort: "priority" });
+    }
+  });
+
+  test("the filters of the old default stay when the person picks them on this page (#1568)", () => {
+    useStorage(new FakeStorage());
+    saveSearchChoice({ filters: oldDefault, sort: "priority" });
+    expect(readSearchChoice()).toEqual({ filters: oldDefault, sort: "priority" });
+  });
+
+  test("a page for one place shows every open Thing of it, also a blocked one (#1568)", () => {
     expect(placeChoice("Projects/2026-01-01-1000-example-app", "updated")).toEqual({
-      filters: [...defaultSearchFilters, "place:Projects/2026-01-01-1000-example-app"],
+      filters: [...openSearchFilters, "place:Projects/2026-01-01-1000-example-app"],
       sort: "updated",
     });
   });

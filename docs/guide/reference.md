@@ -626,7 +626,7 @@ Eva knows some files in every Assistant chat with no search. At the start of eac
 - `pinned: full` puts the whole file in the block. Keep such a file short.
 - `pinned: summary` puts the file's path and its summary in the block.
 - `pinned: false` keeps the file out of the block.
-- With no `pinned:` value, the status decides. Your active projects and your projects in use, your open cases (`Life/Cases/<folder>/Case.md`) and your open period (`Life/Periods/<folder>/Period.md`) each get a summary line. A case is open until its `closed` has a date. A period is open while its `to` is empty or not passed yet. An older case or period with a `status` key and no new key still counts by that status.
+- With no `pinned:` value, the status decides. Your active projects and your projects in use, your open cases (`Life/Cases/<folder>/Case.md`) and your open period (`Life/Periods/<folder>/Period.md`) each get a summary line. A case is open until its `closed` has a date. A period is open while its `to` is empty or not passed yet. An older case or period with a `status` key and no new key still counts by that status. A case with `status: closed` is closed, also with no date.
 
 How the block works:
 
@@ -783,7 +783,7 @@ Each feature stays off until you set it up. `eva doctor` shows which tools are m
   - When you update from an older Eva, each schedule in `.eva/schedules.json` becomes a Thing of Eva with the same id. Git keeps the old file.
 - **Life pages.** The web app has five pages for the notes in the `Life/` folder of your vault: **Cases**, **People**, **Inventory**, **Pets** and **Periods**. Each entity is one folder, such as `Life/Cases/<folder>/`, with a main file: `Case.md`, `Person.md`, `Item.md`, `Pet.md` or `Period.md`. Until you upgrade the vault structure to version 9, **Inventory** shows `Life/Objects/`, with `Object.md`.
   - Each page lists its entities as cards. A card shows facts from the front matter (the keys between the two `---` lines) of the main file. The search box matches the name, the aliases, the summary and the tags.
-  - **Cases** has the filters Open, Closed and All. A case is open until its `closed` key has a date. **Inventory** has Kept, Gone and All. Gone means the status `sold`, `gone` or `ended`. Every other status is Kept. A card shows what an item costs, from its `cost` key, such as "9.99 EUR a month". People, Pets and Periods have no filter.
+  - **Cases** has the filters Open, Closed and All. A case is open until its `closed` key has a date. An older case with `status: closed` is closed too. **Inventory** has Kept, Gone and All. Gone means the status `sold`, `gone` or `ended`. Every other status is Kept. A card shows what an item costs, from its `cost` key, such as "9.99 EUR a month". People, Pets and Periods have no filter.
   - Tap an entity to open its page. It shows its facts, the steps of a case, the Things of a case, the text of the main file and the files beside it. **Open in Files** opens its folder in the Files page.
   - A path of the vault in the text or in a fact can be a link. A path to a Life entity, such as `Life/People/Alex Example`, opens the page of that entity, when the entity exists. Another path of the vault opens the Files page, when it has no space or ends with a file extension, and the file or folder exists. Any other path stays text.
   - A step that is late shows in amber, with the words "Overdue by". A deadline that passed shows in red.

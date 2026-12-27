@@ -176,17 +176,18 @@ const cardBodies: Readonly<Record<LifeKind, (entity: LifeEntity, now: Date) => L
   cases: (entity, now) => {
     const steps = caseSteps(entity.fields, now);
     const done = steps.filter((step) => step.state === "done").length;
+    const open = !isClosedCase(entity);
     const closed = textOf(entity.fields["closed"]);
     return {
       kind: "cases",
-      open: closed === null,
+      open,
       closed: closed === null ? null : dayWords(closed),
       progress:
         steps.length === 0
           ? null
           : { done, total: steps.length, words: `${String(done)} of ${countOf(steps.length, "step")} done` },
       current: currentStepOf(entity, now),
-      deadline: closed === null ? deadlineOf(entity.fields["deadline"], now) : null,
+      deadline: open ? deadlineOf(entity.fields["deadline"], now) : null,
     };
   },
   people: (entity) => {

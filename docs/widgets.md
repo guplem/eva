@@ -260,7 +260,7 @@ An `eva-cases` input gives the widget the person's open cases. Eva reads them fr
   ]
   ```
 
-- `id` is the folder name of the case. A case is open until its `closed` key has a date.
+- `id` is the folder name of the case. A case is open until its `closed` key has a date. An older case with `status: closed` is closed too.
 - `path` is the folder of the case from the vault root, such as `Life/Cases/fix-the-bathroom-leak`. Give it to an `open` ask to show the case in Eva. An older Eva gives no `path`: build it from `id` then.
 - `nextStep`, `deadline`, `waitingFor`, `dueDate` and `cost` can be `null`. `stepsDone` and `stepsTotal` are `null` together, for a case with no list of steps.
 - A date is as the person wrote it: usually `YYYY-MM-DD`, but a month such as `2026-12` or a free text can come too. Show such a date as text.

@@ -446,6 +446,14 @@ describe("a case with steps (vault structure v7)", () => {
     expect(shown).toContain("- `Life/Cases/b-kept/Case.md` (case, closed)\n");
   });
 
+  test("a date in `closed` closes an old case with no steps, also when its `status` says open (#1561)", () => {
+    write("Life/Cases/a-closed/Case.md", "---\nstatus: open\nclosed: 2026-10-20\n---\n");
+    write("Life/Cases/b-kept/Case.md", "---\npinned: summary\nstatus: open\nclosed: 2026-10-20\n---\n");
+    const shown = text();
+    expect(shown).not.toContain("a-closed");
+    expect(shown).toContain("- `Life/Cases/b-kept/Case.md` (case, closed)\n");
+  });
+
   test("a case with a date in `closed` is not pinned by its status, and a pin of its own shows it as closed", () => {
     write("Life/Cases/a-closed/Case.md", `---\nclosed: 2026-10-20\nsteps:\n${answer("2026-11-01")}---\n`);
     write(

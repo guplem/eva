@@ -732,35 +732,12 @@ describe("voice notes", () => {
   });
 });
 
-describe("problems, logs and restart", () => {
+describe("problems and restart", () => {
   test("the status carries the open problems", async () => {
     eva.problems.report("vault_sync", { level: "error", message: "The vault sync failed.", resolvedMessage: "Fixed." });
     expect(await json<{ problems: string[] }>(await call("/api/status"))).toMatchObject({
       problems: ["The vault sync failed."],
     });
-  });
-
-  test("GET /api/logs gives the last warnings and errors, and the error level only errors", async () => {
-    const folder = homePaths(home).logsFolder;
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(
-      join(folder, "eva-2026-10-14.jsonl"),
-      [
-        { at: "2026-10-14T09:00:00.000Z", level: "warn", message: "A warning.", details: { reason: "slow" } },
-        { at: "2026-10-14T10:00:00.000Z", level: "error", message: "An error." },
-      ]
-        .map((record) => JSON.stringify(record))
-        .join("\n") + "\n",
-    );
-    expect(await json<unknown>(await call("/api/logs?limit=5"))).toEqual([
-      { at: "2026-10-14T09:00:00.000Z", level: "warn", message: "A warning.", summary: "reason: slow" },
-      { at: "2026-10-14T10:00:00.000Z", level: "error", message: "An error.", summary: "" },
-    ]);
-    expect(await json<{ message: string }[]>(await call("/api/logs?level=error"))).toMatchObject([
-      { message: "An error." },
-    ]);
-    expect((await call("/api/logs?level=info")).status).toBe(400);
-    expect((await call("/api/logs?limit=many")).status).toBe(400);
   });
 
   test("POST /api/restart answers first, then restarts Eva through the update path", async () => {

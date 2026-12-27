@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { api, ApiError, type BrowsedPath } from "../api/api.ts";
 import { goTo } from "../ui/back-layers.ts";
 import { copyText } from "../ui/CopyButton.tsx";
@@ -10,6 +10,7 @@ import { Icon } from "../ui/icons.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { RawEditor } from "../text/RawEditor.tsx";
 import { isThingFile } from "../things/thing-form.ts";
+import { forgetNextMode, nextModeOf, openNextIn, type FileMode } from "../things/thing-mode.ts";
 import type { AskFirst } from "../things/ThingView.tsx";
 import { Segmented } from "../ui/Segmented.tsx";
 import { parseTable } from "./table-view.ts";
@@ -19,7 +20,7 @@ import { UnlockVaultForm } from "../vault/VaultPasswordForms.tsx";
 import { draftOf, keepDraft, sameText, type Draft } from "./file-drafts.ts";
 import { openFileItems, type OpenFileItems } from "./file-actions.ts";
 import { BacklinksButton } from "./BacklinksButton.tsx";
-import { fileViews, FileText } from "./FileText.tsx";
+import { fileViews, FileText, thingViews } from "./FileText.tsx";
 
 export type ShownFile = Extract<BrowsedPath, { kind: "file" }>;
 
@@ -68,8 +69,15 @@ export function FilePreview({
   startEditing = false,
 }: FilePreviewProps): ReactElement {
   const files = source ?? plainSource(file.path);
-  /** True when the person chose the raw view of a file that also has a formatted view (#1393). */
-  const [raw, setRaw] = useState(false);
+  /** The view that the person chose, of a file that has more than its text (#1393). */
+  const [mode, setModeState] = useState<FileMode>(() => nextModeOf(file.path));
+  // A save that moves the Thing reads the mode after the leave question, before React draws it.
+  const newestMode = useRef(mode);
+  const setMode = (next: FileMode): void => {
+    newestMode.current = next;
+    setModeState(next);
+  };
+  useEffect(() => forgetNextMode(file.path), [file.path]);
   /** The edit, or null outside the editor. */
   const [draft, setDraftState] = useState<Draft | null>(
     () => draftOf(file.path) ?? (startEditing && file.editable ? { text: file.text, version: file.version } : null),
@@ -98,12 +106,12 @@ export function FilePreview({
   const page = view === "page" && source === undefined;
   // The Thing view reads the file through the Things routes, with no unlock, so an encrypted Thing has only its text.
   const thing = isThingFile(file.path) && source === undefined;
-  // Raw and Edit leave the Thing view, so they ask first about its unsaved form.
+  // Another mode and Edit leave the form of the Thing, so they ask first about its unsaved changes.
   const [thingAsk, setThingAskState] = useState<AskFirst | null>(null);
   const setThingAsk = useCallback((ask: AskFirst | null) => setThingAskState(() => ask), []);
   const askThing = (move: () => void): void => (thingAsk === null ? move() : thingAsk(move));
   // The editor shows only the source, so it offers no other view.
-  const twoViews =
+  const hasViews =
     draft === null && (view === "markdown" || view === "image" || table !== null || tree !== null || page || thing);
   // A text area wraps by itself, so the editor needs no wrap item.
   if (draft === null) {
@@ -170,19 +178,20 @@ export function FilePreview({
     <section className="files-pane files-preview files-file" aria-label="File text">
       <FileBar
         size={file.size}
+        views={thing ? thingViews.length : fileViews.length}
         large={large}
         onLarge={onLarge}
         items={items}
         // The text area of the editor copies by itself.
         copy={draft === null ? () => copyText(file.text) : null}
         lead={
-          twoViews
+          hasViews
             ? (compact) => (
                 <Segmented
                   label="File view"
-                  value={raw ? "raw" : "formatted"}
-                  choices={fileViews}
-                  onChange={(chosen) => askThing(() => setRaw(chosen === "raw"))}
+                  value={mode}
+                  choices={thing ? thingViews : fileViews}
+                  onChange={(chosen) => askThing(() => setMode(chosen))}
                   compact={compact}
                 />
               )
@@ -208,7 +217,7 @@ export function FilePreview({
                 }
               >
                 <Icon name="pen" />
-                Edit
+                <span className="files-action-word">Edit</span>
               </button>
             ) : (
               <span className="files-size">
@@ -274,7 +283,7 @@ export function FilePreview({
           tree={tree}
           page={page}
           thing={thing}
-          raw={raw}
+          mode={mode}
           wrap={wrap}
           onThingChanged={(changed) => {
             // After the next render, so the view of the saved Thing holds no unsaved form that would ask first. A save
@@ -282,7 +291,10 @@ export function FilePreview({
             const before = fileAddressOf(file.path);
             if (changed !== file.path)
               setTimeout(() => {
-                if (window.location.hash === before) goTo(fileAddressOf(changed));
+                if (window.location.hash !== before) return;
+                // The file opens again at its new path, in the mode that the person sees now.
+                openNextIn(changed, newestMode.current);
+                goTo(fileAddressOf(changed));
               }, 0);
             else void loadAgainQuietly();
           }}

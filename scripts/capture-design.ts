@@ -66,6 +66,17 @@ const planConflict = {
   theirs: "- [ ] Review pull request #42\n- [ ] Buy coffee\n",
 };
 
+/** Opens a Thing of the demo project in Files. */
+async function openThing(page: Page, name: string): Promise<void> {
+  await page.evaluate(
+    (hash) => {
+      window.location.hash = hash;
+    },
+    `#/files/Projects/2025-03-02-1015-example-app/${encodeURIComponent(name)}.thing.md`,
+  );
+  await page.locator(".files-file-bar").waitFor();
+}
+
 /** With no project open, the list shows on both sizes. A computer shows the home page beside it (#840). */
 async function openProjects(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -226,12 +237,19 @@ const scenes: readonly Scene<Demo>[] = [
   { name: "cases", show: (page) => openAddress(page, "#/cases", "Cases") },
   { name: "case", show: (page) => openAddress(page, "#/cases/2026-09-01-bumper-claim", "Bumper claim") },
   {
-    // The Thing view of a `.thing.md` file (#1412), with a dependency that blocks it.
+    // The page of a `.thing.md` file to read (#1570), with most fields.
     name: "thing",
     show: async (page) => {
-      await page.evaluate(() => {
-        window.location.hash = "#/files/Projects/2025-03-02-1015-example-app/Publish%20the%20release.thing.md";
-      });
+      await openThing(page, "Answer the beta testers");
+      await page.getByRole("heading", { level: 2, name: "Answer the beta testers" }).waitFor();
+    },
+  },
+  {
+    // The form of a Thing (#1412), with a dependency that blocks it.
+    name: "thing-form",
+    show: async (page) => {
+      await openThing(page, "Publish the release");
+      await page.getByRole("group", { name: "File view" }).getByRole("button", { name: "Form", exact: true }).click();
       await page.getByRole("form", { name: "Fields of the Thing" }).waitFor();
     },
   },

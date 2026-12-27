@@ -1,6 +1,6 @@
 /**
- * The view of a `.thing.md` file (#1412): its state, why it is blocked, its actions, and a form of every field.
- * The file explorer shows it as the formatted view of the file, so Raw and Edit still show the text. The core reads
+ * The view of a `.thing.md` file (#1412): its state, why it is blocked, its actions, and its fields. The file explorer
+ * shows the fields as a page to read or as a form (#1570). Raw and Edit show the text of the file. The core reads
  * and checks each value: the form sends only the fields that changed, with the version of the Thing. The page of
  * Eva's work shows the same view for a Thing of Eva, with the fields that only her Things have (#1417).
  */
@@ -27,6 +27,8 @@ import {
   DependenciesField,
 } from "./ThingFields.tsx";
 import { RejectDialog } from "./RejectDialog.tsx";
+import { ThingFacts } from "./ThingFacts.tsx";
+import type { FileMode } from "./thing-mode.ts";
 
 /** Runs [move] at once, or asks first about the unsaved form of the Thing. */
 export type AskFirst = (move: () => void) => void;
@@ -34,6 +36,7 @@ export type AskFirst = (move: () => void) => void;
 export function ThingView({
   path,
   owner = "person",
+  mode = "form",
   version,
   onChanged,
   onGuard,
@@ -43,6 +46,8 @@ export function ThingView({
   readonly path: string;
   /** Whose Thing: the person's, or one of Eva's work. */
   readonly owner?: ThingsOwner;
+  /** The page to read, or the form. Eva's work has only the form. */
+  readonly mode?: Exclude<FileMode, "raw">;
   /** The version of the file that the file explorer holds. A new one loads the Thing again. */
   readonly version: string;
   /** After each change: the file explorer reads the file again, at its new path after a rename. */
@@ -57,6 +62,14 @@ export function ThingView({
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loads, setLoads] = useState(0);
+  // An error belongs to the mode that shows it. An action that still runs goes on in the next mode, with its progress
+  // and its error. A Thing that changed elsewhere loads again, because its Load again button goes away.
+  const [problemMode, setProblemMode] = useState(mode);
+  if (mode !== problemMode) {
+    setProblemMode(mode);
+    setProblem(null);
+    if (problem?.changed === true) setLoads((value) => value + 1);
+  }
   // A new file loads the Thing again. The page keeps its key while the Thing is the same, such as after Eva writes
   // its calendar event, so a form that the person types in stays.
   useEffect(() => {
@@ -173,8 +186,10 @@ export function ThingView({
   };
   return (
     <ThingPage
-      key={details.version}
+      // A new mode starts from the Thing, so a discarded change of the form never comes back.
+      key={`${details.version}:${mode}`}
       details={details}
+      mode={mode}
       busy={busy}
       problem={problem}
       onLoadAgain={loadAgain}
@@ -186,6 +201,7 @@ export function ThingView({
 
 function ThingPage({
   details,
+  mode,
   busy,
   problem,
   onLoadAgain,
@@ -193,6 +209,7 @@ function ThingPage({
   run,
 }: {
   readonly details: ThingDetails;
+  readonly mode: Exclude<FileMode, "raw">;
   readonly busy: string | null;
   readonly problem: Problem;
   readonly onLoadAgain: () => void;
@@ -226,6 +243,7 @@ function ThingPage({
   const { evaWork } = thing;
   return (
     <div className="thing-view">
+      {mode === "formatted" && <h2 className="thing-title">{thing.name ?? thing.path.split("/").pop()}</h2>}
       <section className="thing-state" aria-label="State">
         <div className="thing-state-head">
           <span className={`pill dot ${state.tone}`}>{state.label}</span>
@@ -313,7 +331,8 @@ function ThingPage({
         )}
         {busy !== null && busy !== "save" && <ProgressBar label="Eva changes the Thing." />}
       </section>
-      {!thing.deleted && (
+      {mode === "formatted" && <ThingFacts details={details} />}
+      {mode === "form" && !thing.deleted && (
         <form
           className="thing-form"
           aria-label="Fields of the Thing"
@@ -360,7 +379,7 @@ function ThingPage({
           </div>
         </form>
       )}
-      <Completions details={details} busy={busy} run={act} />
+      {mode === "form" && <Completions details={details} busy={busy} run={act} />}
       {rejecting && (
         <RejectDialog
           details={details}

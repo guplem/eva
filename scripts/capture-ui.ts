@@ -375,6 +375,14 @@ const scenes: readonly Scene<undefined>[] = [
       await deleteChat(page, id);
     },
   },
+  // The three modes of a Thing in Files (#1570). An older demo has only the first and the last.
+  ...(["Formatted", "Form", "Raw"] as const).map((mode) => ({
+    name: `thing-${mode.toLowerCase()}`,
+    show: async (page: Page) => {
+      await openFile(page, "Projects/2025-03-02-1015-example-app/Publish%20the%20release.thing.md");
+      await page.getByRole("group", { name: "File view" }).getByRole("button", { name: mode, exact: true }).click();
+    },
+  })),
   {
     name: "home-pages",
     // The menu of every page on the home page, each with its icon. A computer has the same pages in its rail.

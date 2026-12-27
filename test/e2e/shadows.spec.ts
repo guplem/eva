@@ -114,11 +114,8 @@ test("No box that scrolls cuts the shadow of a card in it (issue 625)", async ({
     ["#/projects/stats", [page.getByRole("region", { name: "By month" })]],
     // An open project: its card in the list has a shadow (#892).
     ["#/projects/2025-03-02-1015-example-app", [page.locator(".project-page"), page.locator(".things-list")]],
-    // The Thing view of a `.thing.md` file (#1412).
-    [
-      "#/files/Projects/2025-03-02-1015-example-app/Write the release notes.thing.md",
-      [page.getByRole("form", { name: "Fields of the Thing" })],
-    ],
+    // The page of a `.thing.md` file (#1570).
+    ["#/files/Projects/2025-03-02-1015-example-app/Write the release notes.thing.md", [page.locator(".thing-facts")]],
     // Eva's work (#1417): the card of her Things, and the Thing view in a card.
     ["#/eva-work", [page.locator(".things-list")]],
     ["#/eva-work/demo-daily-summary", [page.getByRole("form", { name: "Fields of the Thing" })]],

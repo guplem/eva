@@ -300,6 +300,14 @@ const drawings = {
       <path d="M9 4.5v-1h6v1M9 10.5h6M9 14.5h4" />
     </>
   ),
+  /** Two fields, one with a word in it: the form of a Thing (#1570). */
+  form: (
+    <>
+      <rect x="3.5" y="4" width="17" height="6.5" rx="2" />
+      <rect x="3.5" y="13.5" width="17" height="6.5" rx="2" />
+      <path d="M7 7.25h4" />
+    </>
+  ),
   /** A box with a check: things to do. One large mark, so it does not read as the steps of `case` (#1569). */
   todo: (
     <>

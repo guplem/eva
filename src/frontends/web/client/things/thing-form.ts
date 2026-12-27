@@ -172,7 +172,8 @@ export function durationChoiceOf(minMinutes: number, maxMinutes: number): Durati
 
 /** A window of the core's text, such as `mon,tue 09:00-17:00`. */
 export function windowOf(text: string): ScheduleWindow {
-  const [days = "", times = ""] = text.trim().split(/\s+/u);
+  // A window with no day starts with the space, so the text keeps it.
+  const [days = "", times = ""] = text.split(/\s+/u);
   const [start = "", end = ""] = times.split("-");
   const names = dayChoices.map((day) => day.value as string);
   return { days: days.split(",").filter((day): day is DayName => names.includes(day)), start, end };

@@ -11,12 +11,12 @@ export async function chooseFileAction(page: Page, item: string): Promise<void> 
   await page.getByRole("menu", { name: "File actions" }).getByRole("menuitem", { name: item, exact: true }).click();
 }
 
-/** The Formatted / Raw control in the bar of the open file (#1393). */
+/** The control in the bar of the open file: Formatted and Raw (#1393), and Form for a Thing (#1570). */
 export function fileViews(page: Page): Locator {
   return page.getByRole("region", { name: "File text" }).getByRole("group", { name: "File view" });
 }
 
-/** Picks the Formatted or the Raw view of the open file (#1393). */
-export async function chooseFileView(page: Page, view: "Formatted" | "Raw"): Promise<void> {
+/** Picks a view of the open file. Only a Thing has Form. */
+export async function chooseFileView(page: Page, view: "Formatted" | "Form" | "Raw"): Promise<void> {
   await fileViews(page).getByRole("button", { name: view, exact: true }).click();
 }

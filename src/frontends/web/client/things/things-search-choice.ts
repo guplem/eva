@@ -23,7 +23,7 @@ export const searchChoiceKey = "eva.things-search";
 const defaultsNumber = 2;
 
 const isFirstDefault = (filters: readonly string[]): boolean =>
-  filters.length === openSearchFilters.length && filters.every((id, index) => id === openSearchFilters[index]);
+  filters.length === openSearchFilters.length && openSearchFilters.every((id) => filters.includes(id));
 
 export const defaultSearchChoice: StoredSearchChoice = { filters: defaultSearchFilters, sort: "priority" };
 

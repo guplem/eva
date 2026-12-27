@@ -2,7 +2,7 @@
  * How much room the bar of an open file has (#1393). The bar takes the width of the pane of the file, whatever it
  * holds, so its width decides what it shows. A column of the Files page and a phone are too narrow for the words
  * of the Formatted / Raw control, and a narrow phone is also too narrow for the size of the file. With the three
- * modes of a Thing, the narrowest phone has no room for the word of Edit either (#1570).
+ * modes of a Thing, the narrowest bar has no room for the word of Edit either (#1570).
  */
 export type FileBarRoom = "wide" | "narrow" | "tight" | "least";
 

@@ -145,6 +145,29 @@ test("Form asks about unsaved changes before each other mode, and Edit", async (
   }
 });
 
+test("an action that fails after a change of mode shows its error in the new mode", async ({ page }, testInfo) => {
+  const reference = await openNewThing(page, `Paint the fence ${testInfo.project.name}`);
+  try {
+    let answer = (): void => undefined;
+    const waits = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/things/change", async (route) => {
+      await waits;
+      await route.fulfill({ status: 500, json: { error: "internal", message: "The disk is full." } });
+    });
+    await page.getByRole("button", { name: "Complete", exact: true }).click();
+    await chooseFileView(page, "Form");
+    await expect(page.getByRole("form", { name: "Fields of the Thing" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reject", exact: true })).toBeDisabled();
+    answer();
+    await expect(page.locator(".thing-state").getByRole("alert")).toBeVisible();
+  } finally {
+    await page.unroute("**/api/things/change");
+    await page.request.post("/api/things/change", { data: { action: "delete", reference } });
+  }
+});
+
 test("a new name in Form keeps the form open at the new path, and the next open reads", async ({ page }, testInfo) => {
   const name = `Wash the bike ${testInfo.project.name}`;
   const renamed = `Clean the bike ${testInfo.project.name}`;

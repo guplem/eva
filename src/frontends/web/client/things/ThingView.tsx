@@ -62,6 +62,14 @@ export function ThingView({
   const [problem, setProblem] = useState<{ readonly text: string; readonly changed: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loads, setLoads] = useState(0);
+  // An error belongs to the mode that shows it. An action that still runs goes on in the next mode, with its progress
+  // and its error. A Thing that changed elsewhere loads again, because its Load again button goes away.
+  const [problemMode, setProblemMode] = useState(mode);
+  if (mode !== problemMode) {
+    setProblemMode(mode);
+    setProblem(null);
+    if (problem?.changed === true) setLoads((value) => value + 1);
+  }
   // A new file loads the Thing again. The page keeps its key while the Thing is the same, such as after Eva writes
   // its calendar event, so a form that the person types in stays.
   useEffect(() => {
@@ -178,7 +186,8 @@ export function ThingView({
   };
   return (
     <ThingPage
-      key={details.version}
+      // A new mode starts from the Thing, so a discarded change of the form never comes back.
+      key={`${details.version}:${mode}`}
       details={details}
       mode={mode}
       busy={busy}

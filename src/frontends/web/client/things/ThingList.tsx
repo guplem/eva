@@ -195,7 +195,8 @@ export function NewThingForm({ place }: { readonly place: ThingPlace }): ReactEl
           ? await api.changeThing({ action: "create", name: name.trim(), folder: place.folder, form: {} })
           : // A new Thing of Eva starts off: the person writes its prompt and its time rule, then turns it on.
             await api.changeThing({ action: "create", name: name.trim(), form: { enabled: false } }, "eva");
-      openNextIn(created.thing.path, "form");
+      // The page of Eva's work always shows the form, and Files must not open her Thing in it later.
+      if ("folder" in place) openNextIn(created.thing.path, "form");
       goTo(thingAddressOf(place, created.thing));
     } catch (caught) {
       showError(caught);

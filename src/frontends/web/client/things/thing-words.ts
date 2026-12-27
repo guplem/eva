@@ -90,7 +90,8 @@ export function finishWords(
   // The Swedish form of a date is `YYYY-MM-DD`.
   const today = Date.parse(at.now.toLocaleDateString("sv-SE", { timeZone: at.zone }));
   const days = Math.round((Date.parse(thing.finishDate.slice(0, 10)) - today) / 86_400_000);
-  return { label, date, left: daysLeftWords(days), late: days < 0 };
+  if (label === "Finish by" || days > 0) return { label, date, left: daysLeftWords(days), late: days < 0 };
+  return { label, date, left: days === 0 ? "Ends today" : "Ended", late: false };
 }
 
 /** The state of a Thing to do first. "For good" is the choice of the form for a Thing that repeats. */

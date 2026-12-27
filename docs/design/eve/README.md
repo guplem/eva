@@ -395,7 +395,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/thing-form-computer-light.webp) ![Phone](screenshots/thing-form-phone-light.webp)
 
-- Files shows a `.thing.md` file in three modes: Formatted, Form and Raw. Edit changes the text from each mode. On the narrowest phone, Edit shows its icon alone, so the bar keeps one row.
+- Files shows a `.thing.md` file in three modes: Formatted, Form and Raw. Edit changes the text from each mode. In the narrowest bar, Edit shows its icon alone, so the bar keeps one row.
 - Formatted and Form share the top: the state pill, why the Thing waits in a `warning` callout, and the actions. Complete is `primary`. Delete is `danger`.
 - Formatted is a page to read (`client/things/ThingFacts.tsx`), with no input. The title comes first, in `--text-xl`. After the actions come the description, a grid of facts on `--chip`, then the Needs, the Things to do first and the completions.
 - Each fact has its name in `--muted` and its value in words. A field with no value takes no space. "When" always shows, also as "At any time". A finish that passed takes `--bad`, with an icon and a word.

@@ -97,7 +97,10 @@ describe("the words of a Thing on its page (#1570)", () => {
 
   test("the finish of a Thing with a rhythm is the end of its repetitions, not a deadline", () => {
     const daily = thing({ finishDate: "2099-06-30T10:00:00Z", repetitionsUnit: "day" });
-    expect(finishWords(daily, { now: new Date(), zone: "UTC", clock: null })?.label).toBe("Repeats until");
+    const on = (day: string): unknown => finishWords(daily, { now: new Date(day), zone: "UTC", clock: null });
+    expect(on("2099-06-28T08:00:00Z")).toMatchObject({ label: "Repeats until", left: "2 days left", late: false });
+    expect(on("2099-06-30T08:00:00Z")).toMatchObject({ left: "Ends today", late: false });
+    expect(on("2099-07-02T08:00:00Z")).toMatchObject({ left: "Ended", late: false });
   });
 
   test("a Thing to do first says its state, the choice of the form, and when it is gone", () => {

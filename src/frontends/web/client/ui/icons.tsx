@@ -300,6 +300,13 @@ const drawings = {
       <path d="M9 4.5v-1h6v1M9 10.5h6M9 14.5h4" />
     </>
   ),
+  /** A box with a check: things to do. One large mark, so it does not read as the steps of `case` (#1569). */
+  todo: (
+    <>
+      <path d="M20.5 11.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5h9.5" />
+      <path d="M8.5 11.5l3.5 3.5L21 5.5" />
+    </>
+  ),
   /** A box with a lid: a chat that leaves the list but stays. */
   archive: (
     <>

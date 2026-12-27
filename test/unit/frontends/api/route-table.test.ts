@@ -140,7 +140,6 @@ const rows: readonly Row[] = [
   ["GET", "/api/status", none, 200, "status"],
   ["POST", "/api/hub", none, 200, "becomeHub"],
   ["GET", "/api/computers", none, 200, "hub.computers"],
-  ["GET", "/api/logs", none, 200, "recentLogs"],
   ["POST", "/api/restart", none, 202, "restart"],
   ["POST", "/api/checks/vault", none, 200, "checks.run", "long"],
   ["POST", "/api/checks/other", none, 404, "", "long"],

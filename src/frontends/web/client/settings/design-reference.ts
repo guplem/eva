@@ -356,6 +356,7 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   command: "Open the text actions and saved prompts of the message box",
   wand: "The text actions, which change the typed text",
   clipboard: "The saved prompts",
+  todo: "The Things page, things to do",
   archive: "Archive a chat, the archived chats",
   case: "The Cases Life page, a case and its steps",
   people: "The People Life page",

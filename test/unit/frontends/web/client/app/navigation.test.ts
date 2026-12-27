@@ -86,6 +86,10 @@ describe("addressOf", () => {
     ]);
   });
 
+  test("Things has the to-do icon, not the clipboard of the saved prompts (#1569)", () => {
+    expect(destinations.find((destination) => destination.id === "things")?.icon).toBe("todo");
+  });
+
   test("each Life page has a plain name and its own icon", () => {
     const life = destinations.filter((destination) =>
       ["cases", "people", "inventory", "pets", "periods"].includes(destination.id),

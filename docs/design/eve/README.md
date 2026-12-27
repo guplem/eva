@@ -402,6 +402,7 @@ Each page has a computer and a phone capture, in light and dark. The light captu
 
 ![Computer](screenshots/things-computer-light.webp) ![Phone](screenshots/things-phone-light.webp)
 
+- The icon is `todo`, a box with a check. The saved prompts take `clipboard`, and Cases takes `case`.
 - The page of every Thing has the layout of a Life page: the title with the count, then the tools (`client/things/ThingsPage.tsx`).
 - The tools are the search field of a Life page and a `Segmented` for the sort. The sort turns off while the person searches.
 - A computer shows the filters in a card beside the list. A phone shows a "Filters" button with the number of chosen filters, and the filters in a sheet.

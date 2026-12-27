@@ -13,7 +13,7 @@ export const destinations = [
   { id: "projects", label: "Projects", icon: "briefcase" },
   { id: "files", label: "Files", icon: "folder" },
   // Every Thing of the person, with the search and the filters of the original app (#1440).
-  { id: "things", label: "Things", icon: "clipboard" },
+  { id: "things", label: "Things", icon: "todo" },
   { id: "eva-work", label: evaWorkTitle, icon: "clock" },
   // The Life pages: one for each kind of entity in the vault's `Life/` folder (#911).
   { id: "cases", label: "Cases", icon: "case" },

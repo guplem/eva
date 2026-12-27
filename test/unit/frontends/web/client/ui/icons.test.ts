@@ -77,6 +77,7 @@ const designIcons: readonly IconName[] = [
   "command",
   "wand",
   "clipboard",
+  "todo",
   "archive",
   "case",
   "people",
@@ -142,6 +143,12 @@ describe("Icon", () => {
     expect(render("box")).not.toEqual(render("cube"));
     expect(render("case")).not.toEqual(render("clipboard"));
     expect(render("timeline")).not.toEqual(render("calendar"));
+  });
+
+  test("a box with a check says things to do, apart from the clipboard of the prompts and the steps of a case (#1569)", () => {
+    const todo = render("todo");
+    expect(todo.match(/<path /g)).toHaveLength(2);
+    for (const other of ["clipboard", "case", "check", "command"] as const) expect(todo).not.toEqual(render(other));
   });
 
   test("an icon without a name is hidden from a screen reader", () => {

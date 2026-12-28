@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { chooseFileAction, chooseFileView, fileViews } from "./support/files.ts";
+import { chooseFileAction, chooseFileView, fileViews, openFolderMenu } from "./support/files.ts";
 import { rightClickInView } from "./support/layout.ts";
 import { logIn } from "./support/login.ts";
 import { openSettings } from "./support/navigation.ts";
@@ -9,9 +9,9 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-/** Opens the "More actions" menu of the open folder, in the header, and picks an item. */
+/** Opens the menu of the open folder, from the header, and picks an item. */
 async function chooseFolderAction(page: Page, item: string): Promise<void> {
-  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await openFolderMenu(page);
   await page.getByRole("menu", { name: "Folder actions" }).getByRole("menuitem", { name: item, exact: true }).click();
 }
 

@@ -83,6 +83,18 @@
   }
 }
 
+/* With a mouse, a right click on the name opens the menu of the header, so its button hides (#1579).
+   The header keeps the height of a row with buttons. */
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .files-header {
+    min-height: var(--touch-target);
+  }
+
+  .files-header > .more-picker {
+    display: none;
+  }
+}
+
 /* A wide screen has room for the parents on the line of the name. */
 .files-trail {
   display: contents;

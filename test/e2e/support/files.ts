@@ -20,3 +20,16 @@ export function fileViews(page: Page): Locator {
 export async function chooseFileView(page: Page, view: "Formatted" | "Form" | "Raw"): Promise<void> {
   await fileViews(page).getByRole("button", { name: view, exact: true }).click();
 }
+
+/**
+ * Opens the menu of the open folder from the header of the Files page. With a mouse on a wide screen
+ * the header has no button, so a right click on the name opens it (#1579).
+ */
+export async function openFolderMenu(page: Page): Promise<void> {
+  const header = page.locator(".files-header");
+  await header.getByRole("heading", { level: 1 }).waitFor();
+  const button = header.getByRole("button", { name: "More actions" });
+  if ((page.viewportSize()?.width ?? 0) <= 760) await button.click();
+  else await header.getByRole("heading", { level: 1 }).click({ button: "right" });
+  await page.getByRole("menu", { name: "Folder actions" }).waitFor();
+}

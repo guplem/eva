@@ -363,6 +363,7 @@ test("Files: with a mouse, a right click on the name opens the folder menu, with
   const root = header.getByRole("heading", { name: "Vault" });
   await expect(page.getByRole("list", { name: "Contents of Vault" })).toBeVisible();
   await expect(header.getByRole("button", { name: "More actions" })).toBeHidden();
+  await expect(root).toHaveCSS("user-select", "text");
   const rootSearch = await search.boundingBox();
   // The vault folder has no row, so the name is its only element. The keyboard opens the menu too.
   await root.focus();

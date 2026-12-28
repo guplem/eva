@@ -93,6 +93,11 @@
   .files-header > .more-picker {
     display: none;
   }
+
+  /* A name with a menu stops text selection, for a long press. A mouse can still select it. */
+  .files-crumbs h1 {
+    user-select: text;
+  }
 }
 
 /* A wide screen has room for the parents on the line of the name. */

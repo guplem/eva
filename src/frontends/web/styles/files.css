@@ -58,6 +58,23 @@
   color: var(--muted);
 }
 
+/* On a wide screen the buttons of the header stay just after the name that they act on (#1577). The
+   path takes only its own width, and a long one wraps inside it. */
+@media (min-width: 761px) {
+  .files-header {
+    flex-wrap: nowrap;
+  }
+
+  .files-header > * {
+    flex-shrink: 0;
+  }
+
+  .files-header > .files-crumbs {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+}
+
 /* A wide screen has room for the parents on the line of the name. */
 .files-trail {
   display: contents;

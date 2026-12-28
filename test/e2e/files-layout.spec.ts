@@ -319,3 +319,28 @@ test("Files: on a phone, the parent folders take one line that shows the nearest
     (trailBox?.x ?? 0) + (trailBox?.width ?? 0) + 1,
   );
 });
+
+test("Files: on a wide screen, the header buttons are just after the name (#1577)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone keeps the buttons at the right edge.");
+  await logIn(page);
+  const path = page.getByRole("navigation", { name: "Folder path" });
+  const header = page.locator(".files-header");
+  const edges = async (left: Locator, right: Locator): Promise<number> => {
+    const before = await left.boundingBox();
+    const after = await right.boundingBox();
+    return (after?.x ?? Infinity) - ((before?.x ?? 0) + (before?.width ?? 0));
+  };
+  // The root has the shortest name, so a floor on the width of the path would show here first.
+  for (const [address, name] of [
+    ["/#/files", "Vault"],
+    ["/#/files/Projects", "Projects"],
+  ] as const) {
+    await page.goto(address);
+    const heading = path.getByRole("heading", { name });
+    const menu = header.getByRole("button", { name: "More actions" });
+    await expect(menu).toBeVisible();
+    const first = name === "Vault" ? menu : header.getByRole("button", { name: "Add to favorites" });
+    await expect(first).toBeVisible();
+    expect(await edges(heading, first)).toBeLessThan(24);
+  }
+});

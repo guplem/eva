@@ -432,7 +432,12 @@ async function openFile(page: Page, path: string): Promise<void> {
 /** Opens the menu of a folder of the demo vault, from the header of the Files page. */
 async function openFolderMenu(page: Page): Promise<void> {
   await page.evaluate(() => (window.location.hash = "#/files/Private"));
-  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  const header = page.locator(".files-header");
+  const button = header.getByRole("button", { name: "More actions" });
+  await header.getByRole("heading", { level: 1, name: "Private" }).waitFor();
+  // With a mouse on a wide screen the header has no button, so a right click on the name opens it.
+  if (await button.isVisible()) await button.click();
+  else await header.getByRole("heading", { level: 1 }).click({ button: "right" });
   await page.getByRole("menu", { name: "Folder actions" }).waitFor();
 }
 

@@ -330,19 +330,10 @@ test("Files: on a wide screen, the header buttons are just after the name (#1577
     const after = await right.boundingBox();
     return (after?.x ?? Infinity) - ((before?.x ?? 0) + (before?.width ?? 0));
   };
-  // The root has the shortest name, so a floor on the width of the path would show here first.
-  for (const [address, name] of [
-    ["/#/files", "Vault"],
-    ["/#/files/Projects", "Projects"],
-  ] as const) {
-    await page.goto(address);
-    const heading = path.getByRole("heading", { name });
-    const menu = header.getByRole("button", { name: "More actions" });
-    await expect(menu).toBeVisible();
-    const first = name === "Vault" ? menu : header.getByRole("button", { name: "Add to favorites" });
-    await expect(first).toBeVisible();
-    expect(await edges(heading, first)).toBeLessThan(24);
-  }
+  await page.goto("/#/files/Projects");
+  const star = header.getByRole("button", { name: "Add to favorites" });
+  await expect(star).toBeVisible();
+  expect(await edges(path.getByRole("heading", { name: "Projects" }), star)).toBeLessThan(24);
 });
 
 test("Files: on a wide screen, a real name under the name does not push the buttons away (#1577)", async ({
@@ -359,4 +350,32 @@ test("Files: on a wide screen, a real name under the name does not push the butt
   const date = await path.locator(".files-date").boundingBox();
   const button = await star.boundingBox();
   expect((button?.x ?? Infinity) - ((date?.x ?? 0) + (date?.width ?? 0))).toBeLessThan(24);
+});
+
+test("Files: with a mouse, a right click on the name opens the folder menu, with no button (#1579)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone keeps the button.");
+  await logIn(page);
+  await page.goto("/#/files");
+  const header = page.locator(".files-header");
+  const search = page.getByRole("searchbox", { name: "Search the vault" });
+  const root = header.getByRole("heading", { name: "Vault" });
+  await expect(page.getByRole("list", { name: "Contents of Vault" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "More actions" })).toBeHidden();
+  await expect(root).toHaveCSS("user-select", "text");
+  const rootSearch = await search.boundingBox();
+  // The vault folder has no row, so the name is its only element. The keyboard opens the menu too.
+  await root.focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Folder actions" });
+  await expect(menu.getByRole("menuitem", { name: "Download as zip" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await root.click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "New folder" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // With no button, the header keeps its height, so the page does not jump between folders.
+  await page.goto("/#/files/Projects");
+  await expect(header.getByRole("button", { name: "Add to favorites" })).toBeVisible();
+  expect((await search.boundingBox())?.y).toBe(rootSearch?.y);
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { chooseFileAction } from "./support/files.ts";
+import { chooseFileAction, openFolderMenu } from "./support/files.ts";
 import { logIn, token, vaultPassword } from "./support/login.ts";
 
 // A route handler can still run as its test ends, and its error then fails the next test.
@@ -187,7 +187,7 @@ test("Files: New secret file makes an encrypted file, and takes a private key af
   const path = `Private/${name}.eva-secret`;
   await logInAsDevice(page);
   await page.goto("/#/files/Private");
-  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await openFolderMenu(page);
   await page.getByRole("menu", { name: "Folder actions" }).getByRole("menuitem", { name: "New secret file" }).click();
   const dialog = page.getByRole("dialog", { name: "New secret file" });
   await expect(dialog).toContainText("adds .eva-secret to its name");
@@ -217,7 +217,7 @@ test("Files: New secret file makes an encrypted file, and takes a private key af
 test("Files: New secret file says why it is refused, and the dialog stays open (#1481)", async ({ page }, testInfo) => {
   await logIn(page);
   await page.goto("/#/files/Private");
-  await page.locator(".files-header").getByRole("button", { name: "More actions" }).click();
+  await openFolderMenu(page);
   await page.getByRole("menuitem", { name: "New secret file" }).click();
   const dialog = page.getByRole("dialog", { name: "New secret file" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(`${testInfo.project.name}-photo.png`);

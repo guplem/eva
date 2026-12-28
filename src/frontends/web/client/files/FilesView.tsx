@@ -17,7 +17,7 @@ import { fileAddressOf, filePathOf, isUnder, parentOf, pathCrumbs } from "../tex
 import { shownMediaOf } from "./file-kinds.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ProgressBar } from "../ui/Loading.tsx";
-import { MoreMenu } from "../ui/Menu.tsx";
+import { MoreMenu, useContextMenu } from "../ui/Menu.tsx";
 import { openInBrowserTab } from "../ui/new-tab.ts";
 import { Toast } from "../ui/Toast.tsx";
 import { draftOf, dropDrafts, hasDraftUnder, keepDraft, moveDrafts } from "./file-drafts.ts";
@@ -337,6 +337,13 @@ export function FilesView(): ReactElement {
           : null;
   // A secrets file that Eva shows as unreadable does not download either.
   const downloadable = last?.state !== "shown" || last.answer.kind !== "unreadable" || last.answer.downloadable;
+  const headerItems =
+    headerKind === null
+      ? []
+      : entryMenuItems({ ...factsOf(shownPath ?? path, openName, headerKind), downloadable }, actions);
+  const headerLabel = headerKind === "folder" ? "Folder actions" : "File actions";
+  // With a mouse, the name opens this menu and the button hides (#1579). The vault folder has no row.
+  const nameMenu = useContextMenu(headerItems, headerLabel);
   return (
     <div className="main">
       <div className={large ? "files-page large" : "files-page"}>
@@ -362,7 +369,12 @@ export function FilesView(): ReactElement {
                 ))}
               </span>
             )}
-            {lastCrumb !== undefined && <h1 aria-current="page">{lastCrumb.shown.name}</h1>}
+            {lastCrumb !== undefined && (
+              // The keyboard reaches the name, so the menu key and Shift+F10 open the menu too.
+              <h1 aria-current="page" {...(headerKind === null ? {} : { ...nameMenu.props, tabIndex: 0 })}>
+                {lastCrumb.shown.name}
+              </h1>
+            )}
             {lastDate !== null && <span className="pill files-date">{lastDate}</span>}
             {/* A touch screen shows no tooltip, so the real name stays in view under the smart one. */}
             {lastCrumb !== undefined && lastCrumb.shown.name !== lastCrumb.name && (
@@ -375,12 +387,8 @@ export function FilesView(): ReactElement {
           {shownPath !== null && shownPath !== "" && (
             <StarButton key={`star:${shownPath}`} path={shownPath} favorites={favorites} onChange={setFavorites} />
           )}
-          {headerKind !== null && (
-            <MoreMenu
-              items={entryMenuItems({ ...factsOf(shownPath ?? path, openName, headerKind), downloadable }, actions)}
-              label={headerKind === "folder" ? "Folder actions" : "File actions"}
-            />
-          )}
+          {headerKind !== null && <MoreMenu items={headerItems} label={headerLabel} />}
+          {nameMenu.menu}
         </div>
         {asking !== null && (
           <RenameDialog

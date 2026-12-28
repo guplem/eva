@@ -319,3 +319,44 @@ test("Files: on a phone, the parent folders take one line that shows the nearest
     (trailBox?.x ?? 0) + (trailBox?.width ?? 0) + 1,
   );
 });
+
+test("Files: on a wide screen, the header buttons are just after the name (#1577)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone keeps the buttons at the right edge.");
+  await logIn(page);
+  const path = page.getByRole("navigation", { name: "Folder path" });
+  const header = page.locator(".files-header");
+  const edges = async (left: Locator, right: Locator): Promise<number> => {
+    const before = await left.boundingBox();
+    const after = await right.boundingBox();
+    return (after?.x ?? Infinity) - ((before?.x ?? 0) + (before?.width ?? 0));
+  };
+  // The root has the shortest name, so a floor on the width of the path would show here first.
+  for (const [address, name] of [
+    ["/#/files", "Vault"],
+    ["/#/files/Projects", "Projects"],
+  ] as const) {
+    await page.goto(address);
+    const heading = path.getByRole("heading", { name });
+    const menu = header.getByRole("button", { name: "More actions" });
+    await expect(menu).toBeVisible();
+    const first = name === "Vault" ? menu : header.getByRole("button", { name: "Add to favorites" });
+    await expect(first).toBeVisible();
+    expect(await edges(heading, first)).toBeLessThan(24);
+  }
+});
+
+test("Files: on a wide screen, a real name under the name does not push the buttons away (#1577)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone keeps the buttons at the right edge.");
+  await logIn(page);
+  await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
+  const path = page.getByRole("navigation", { name: "Folder path" });
+  // The smart name takes the date from the folder, so the real name shows on a second line.
+  await expect(path.getByText("Real name:")).toBeAttached();
+  const star = page.locator(".files-header").getByRole("button", { name: "Add to favorites" });
+  await expect(star).toBeVisible();
+  const date = await path.locator(".files-date").boundingBox();
+  const button = await star.boundingBox();
+  expect((button?.x ?? Infinity) - ((date?.x ?? 0) + (date?.width ?? 0))).toBeLessThan(24);
+});

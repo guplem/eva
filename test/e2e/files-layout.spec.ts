@@ -344,3 +344,19 @@ test("Files: on a wide screen, the header buttons are just after the name (#1577
     expect(await edges(heading, first)).toBeLessThan(24);
   }
 });
+
+test("Files: on a wide screen, a real name under the name does not push the buttons away (#1577)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone keeps the buttons at the right edge.");
+  await logIn(page);
+  await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
+  const path = page.getByRole("navigation", { name: "Folder path" });
+  // The smart name takes the date from the folder, so the real name shows on a second line.
+  await expect(path.getByText("Real name:")).toBeAttached();
+  const star = page.locator(".files-header").getByRole("button", { name: "Add to favorites" });
+  await expect(star).toBeVisible();
+  const date = await path.locator(".files-date").boundingBox();
+  const button = await star.boundingBox();
+  expect((button?.x ?? Infinity) - ((date?.x ?? 0) + (date?.width ?? 0))).toBeLessThan(24);
+});

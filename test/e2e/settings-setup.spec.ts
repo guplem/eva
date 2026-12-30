@@ -295,3 +295,23 @@ test("two quick changes of the Google services both stay", async ({ page }) => {
   await group.getByRole("checkbox", { name: /Tasks/ }).click();
   await expect.poll(() => services).toEqual(["calendar", "contacts"]);
 });
+
+test("an unsaved change of a text action asks before the person leaves", async ({ page }) => {
+  await logIn(page);
+  await openSettings(page, "Personalize");
+  const card = page.getByRole("region", { name: "Message box menu" });
+  await card.getByRole("button", { name: "Edit Polish" }).click();
+  const prompt = card.getByRole("textbox", { name: "Prompt" });
+  const before = await prompt.inputValue();
+  await prompt.fill("A long prompt that the person typed");
+  await page.evaluate(() => {
+    window.location.hash = "#/settings/vault";
+  });
+  await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Stay" }).click();
+  await expect(prompt).toHaveValue("A long prompt that the person typed");
+  await prompt.fill(before);
+  await page.evaluate(() => {
+    window.location.hash = "#/settings/vault";
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vault and sync");
+});

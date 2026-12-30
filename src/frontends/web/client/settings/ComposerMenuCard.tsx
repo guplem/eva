@@ -8,6 +8,7 @@ import { api, ApiError, type ComposerMenuItems } from "../api/api.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ProgressBar } from "../ui/Loading.tsx";
 import { SaveButton } from "../ui/SaveButton.tsx";
+import { useLeaveGuard } from "../ui/UnsavedChangesDialog.tsx";
 import { Card, ChoiceChips, errorText, type SettingsContext } from "./SettingsParts.tsx";
 
 type Kind = "text-action" | "saved-prompt";
@@ -152,6 +153,8 @@ function ItemEditor({
   readonly notify: SettingsContext["notify"];
 }): ReactElement {
   const [draft, setDraft] = useState(initial);
+  /** The item as its file holds it. */
+  const [stored, setStored] = useState(initial);
   const [open, setOpen] = useState(initial.previousName === null);
   const isAction = kind === "text-action";
   const previousName = draft.previousName ?? undefined;
@@ -159,17 +162,24 @@ function ItemEditor({
   const save = async (): Promise<boolean> => {
     try {
       const rename = previousName === undefined ? {} : { previousName };
-      onSaved(
-        isAction
-          ? await api.saveTextAction({ name: draft.name, model: draft.model, prompt: draft.text, ...rename })
-          : await api.savePrompt({ name: draft.name, text: draft.text, ...rename }),
-      );
+      const items = isAction
+        ? await api.saveTextAction({ name: draft.name, model: draft.model, prompt: draft.text, ...rename })
+        : await api.savePrompt({ name: draft.name, text: draft.text, ...rename });
+      setStored(draft);
+      onSaved(items);
       return true;
     } catch (error) {
       notify(errorText(error));
       return false;
     }
   };
+  useLeaveGuard(
+    draft.name !== stored.name ||
+      draft.text !== stored.text ||
+      // A new item with only a model holds nothing to lose.
+      (previousName !== undefined && draft.model !== stored.model),
+    save,
+  );
   const remove = async (): Promise<void> => {
     if (previousName === undefined) {
       onRemoved(null);

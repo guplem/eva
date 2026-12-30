@@ -88,7 +88,10 @@ export function FilePreview({
   const [saved, setSaved] = useState(false);
   /** True when the core forgot the unlock of an encrypted file that this preview shows (#707). */
   const [locked, setLocked] = useState(false);
+  /** The text that the person sees, for a save that ends after they typed more. */
+  const newestDraft = useRef(draft);
   const setDraft = (next: Draft | null, onDisk = file.text): void => {
+    newestDraft.current = next;
     keepDraft(file.path, next === null ? null : { ...next, encrypted: source !== undefined }, onDisk);
     setDraftState(next);
   };
@@ -129,7 +132,16 @@ export function FilePreview({
     setBusy(true);
     setProblem(null);
     try {
-      onSaved(await files.save(draft.version, draft.text));
+      const answer = await files.save(draft.version, draft.text);
+      onSaved(answer);
+      const newest = newestDraft.current;
+      // A lock during the save dropped the decrypted text, and it must not come back.
+      const dropped = source !== undefined && draftOf(file.path) === undefined;
+      if (newest !== null && !dropped && answer.kind === "file" && !sameText(newest.text, draft.text)) {
+        // The person typed during the save: the editor stays open with the new text.
+        setDraft({ text: newest.text, version: answer.version }, answer.text);
+        return true;
+      }
       setDraft(null);
       setSaved(true);
       return true;

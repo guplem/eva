@@ -114,6 +114,14 @@ export function Conversation({
     (element: HTMLDivElement): void => {
       // A switch in a message scrolls the view to stay under the finger, so the hold must not pull it back.
       if (mode.current === "message" && keepsPlace(element)) mode.current = "free";
+      // A scroll can wait for its event while the chat renders, such as the scroll to a button that takes the focus.
+      // Only shorter content moves the view with nobody behind it, and that leaves it at its end.
+      const { top: lastTop, visible } = lastScroll.current;
+      const place = placeOf(element);
+      const isAtEnd = place.height - place.top - place.visible <= 1;
+      if (mode.current === "message" && !isGliding(element) && place.visible === visible) {
+        if (!samePlace(place.top, lastTop) && !isAtEnd) mode.current = "free";
+      }
       // The hold moves the view itself, so the browser must not also move it when the content above changes.
       element.style.overflowAnchor = mode.current === "message" ? "none" : "";
       const personMoves = fingerDown.current || performance.now() - lastWheel.current < wheelPauseMs;

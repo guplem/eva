@@ -68,6 +68,15 @@ test("an answer longer than the screen does not move the chat, until the person 
   await send(page, "tell me a saga");
   await expectAtTop(page);
   const { scroll } = await places(page);
+  // A scroll with no wheel and no finger, such as to a button that takes the focus, also stays while the answer grows.
+  await page.locator(".branches").evaluate((view) => {
+    view.scrollTop -= 60;
+  });
+  await page.waitForTimeout(300);
+  expect((await places(page)).scroll).toBe(scroll - 60);
+  await page.locator(".branches").evaluate((view) => {
+    view.scrollTop += 60;
+  });
   await expect.poll(async () => (await places(page)).room).toBeGreaterThan(200);
   expect((await places(page)).scroll).toBe(scroll);
   await expect(page.locator(".message.answer .answer-actions")).toHaveCount(2);

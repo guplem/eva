@@ -742,8 +742,13 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   // Long enough for the person to open another chat before the answer comes.
   if (lastLine.includes("slow")) await Bun.sleep(2_000);
   // Work that runs until the person stops it, so a test can look at a chat that works for as long as it needs (#1583).
-  if (lastLine.includes("without end") && !request.signal.aborted)
-    await new Promise((resolve) => request.signal.addEventListener("abort", resolve, { once: true }));
+  // The answer leaves out the message: a report that repeats it would start work without end in the asking chat.
+  if (lastLine.includes("without end")) {
+    if (!request.signal.aborted)
+      await new Promise((resolve) => request.signal.addEventListener("abort", resolve, { once: true }));
+    yield* FakeEngine.answer(request, "Stopped.");
+    return;
+  }
   yield* FakeEngine.answer(request, `**Echo ${String(turnNumber)}**: ${lastLine}`);
 });
 

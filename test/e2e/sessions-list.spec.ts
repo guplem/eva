@@ -395,9 +395,10 @@ test("a chat works while the Project chat that it gave work to runs, after its o
     await page.request.post(`/api/sessions/${work}/stop`, { data: {} });
   }
   // The result comes back as a card, and Eva answers it.
-  await expect(pill).toHaveCount(0);
   await expect(page.locator(".message.answer")).toHaveCount(3);
   await waitUntilIdle(page, id);
+  // On a phone the list covers the chat, so the chat can show as unread.
+  await expect(pill.filter({ hasText: "Working" })).toHaveCount(0);
   await page.request.post(`/api/sessions/${id}/seen`, { data: { turnCount: 2 } });
 });
 

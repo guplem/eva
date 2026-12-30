@@ -536,6 +536,7 @@ The pull requests of #161 and the owner chose these differences, each for the re
 | Settings in the phone tab bar                       | Eva's face is fixed. The person picks up to four other entries, and Settings can be one. | The visor opens the home page, which links to Settings. The person knows best which pages need a tap.  | #567, #761, #911 |
 | Problem notices at the top of each page             | The notification center behind the bell of the home page.                                | The owner found the notices too large. The visor counts the problems, and the center lists them.       | #567, #761       |
 | A "Create a project" suggestion in a new chat       | No project suggestion.                                                                   | The owner chose one way to make a project: the New project form, which can also create its repository. | #682             |
+| The "Working" pill of a chat is blue and glows      | It is grey, and its dot breathes. A blue ring shows an unread answer.                    | Blue calls the person. A chat that only works needs nothing from them.                                 | #1583            |
 | The "In use" pill has a glowing dot                 | The dot has no glow.                                                                     | A glow means that something runs now, as on a running step. A project in use runs nothing.             | #722             |
 
 ## Captures

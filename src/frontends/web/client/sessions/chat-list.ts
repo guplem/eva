@@ -75,7 +75,8 @@ export type WorkFacts = Pick<SessionRecord, "id" | "reportsTo"> & Pick<ListedSes
 
 /**
  * The ids of the sessions that work. A turn runs until the background tasks of its engine end, but the work that a
- * chat gives to a Project chat goes on after the turn. So the asking chat works until the result comes back (#1583).
+ * chat gives to a Project chat goes on after the turn. So the asking chat works until that work ends (#1583).
+ * The pill can then rest for a moment: Eva reads the state of the clone before she sends the result.
  * That work is the first turn of the Project chat: each later one is the person's own.
  */
 export function workingSessions(

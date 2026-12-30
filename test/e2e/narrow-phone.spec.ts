@@ -309,7 +309,10 @@ test.describe("with a touch screen", () => {
     });
     expect(rows).toBe(1);
     // A square of 40 px from the lower left corner of the switch takes the tap. The button at its left keeps its own.
-    // The chat still glides down to the new bubble, and until it rests, the lower corners can lie under the box or out of view.
+    // The message stays at the top of the chat (#1585), so the end of a long answer lies under the box. The person scrolls to it.
+    await page.locator(".branches").evaluate((view) => {
+      view.scrollTop = view.scrollHeight;
+    });
     const square = (): Promise<{ corners: boolean[]; neighbour: boolean }> =>
       toggle.evaluate((element) => {
         const box = element.getBoundingClientRect();

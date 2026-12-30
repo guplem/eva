@@ -201,6 +201,8 @@ export function PushCard({ context }: { readonly context: SettingsContext }): Re
   const [isHub, setIsHub] = useState(true);
   /** Undefined until the page knows whether this device gets notifications, and null when it gets none. */
   const [device, setDevice] = useState<OwnDevice | null | undefined>(undefined);
+  /** True when the check of this device failed, so the card offers a new try and does not wait for ever. */
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const { notify } = context;
 
@@ -210,9 +212,13 @@ export function PushCard({ context }: { readonly context: SettingsContext }): Re
       .pushKey()
       .then((key) => setIsHub(key.isHub))
       .catch(() => undefined);
+    setFailed(false);
     syncedDevice()
       .then(setDevice)
-      .catch((error: unknown) => notify(errorText(error)));
+      .catch((error: unknown) => {
+        setFailed(true);
+        notify(errorText(error));
+      });
   }, [support, notify]);
   useEffect(load, [load]);
 
@@ -278,6 +284,11 @@ export function PushCard({ context }: { readonly context: SettingsContext }): Re
     >
       {support !== "ready" ? (
         <div className="field-hint">{supportWords[support]}</div>
+      ) : device === undefined && failed ? (
+        <div role="alert" className="callout danger callout-action">
+          <span>Eva could not check this device.</span>
+          <button onClick={load}>Try again</button>
+        </div>
       ) : device === undefined ? (
         <ProgressBar label="Eva checks this device…" />
       ) : (

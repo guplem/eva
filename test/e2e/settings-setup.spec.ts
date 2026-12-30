@@ -271,3 +271,27 @@ test("the test of one setup step does not show on the page of another step", asy
   await expect(page.getByRole("button", { name: "Test An AI engine" })).toHaveAttribute("aria-busy", "false");
   release();
 });
+
+test("two quick changes of the Google services both stay", async ({ page }) => {
+  let services = ["calendar", "drive", "contacts", "tasks"];
+  await page.route("**/api/settings", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (route.request().method() === "PUT") {
+      ({ services } = (route.request().postDataJSON() as { google: { services: string[] } }).google);
+      return route.fulfill({ json: { saved: true, restartNeeded: false } });
+    }
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: { google: Record<string, unknown> } };
+    settings.config.google = { ...settings.config.google, services, email: null };
+    return route.fulfill({ response, json: settings });
+  });
+  await logIn(page);
+  await openSettings(page, "Connections");
+  const group = page.getByRole("group", { name: /Google services/ });
+  const drive = group.getByRole("checkbox", { name: /Drive/ });
+  // A click, not uncheck: the box shows the change only after the save.
+  await drive.click();
+  await expect(group.getByRole("checkbox", { name: /Tasks/ })).toBeDisabled();
+  await group.getByRole("checkbox", { name: /Tasks/ }).click();
+  await expect.poll(() => services).toEqual(["calendar", "contacts"]);
+});

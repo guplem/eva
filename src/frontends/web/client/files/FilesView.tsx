@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { api, type BrowsedPath, type Favorite } from "../api/api.ts";
 import { goTo } from "../ui/back-layers.ts";
+import { lastAddressOf, rememberPage } from "../app/last-pages.ts";
 import { readAppearance } from "../ui/appearance.ts";
 import { copyText } from "../ui/CopyButton.tsx";
 import { useDownload } from "./DownloadButton.tsx";
@@ -188,6 +189,20 @@ export function FilesView(): ReactElement {
   };
 
   /**
+   * Opens the new place of the open path when its entry left `from`. The old address names nothing now, so Back must
+   * not go there. The work can end after the person opened another page: that page stays, and the Files entry of the
+   * navigation gets the new place.
+   */
+  const leaveGonePath = (from: string, placeOf: (gone: string) => string): void => {
+    const shown = filePathOf(window.location.hash);
+    const last = shown ?? filePathOf(lastAddressOf("files"));
+    if (last === null || !isUnder(last, from)) return;
+    const next = fileAddressOf(placeOf(last));
+    if (shown === null) rememberPage(next);
+    else window.location.replace(next);
+  };
+
+  /**
    * Shows the new path of an entry after a rename or an encryption. When the open path was the entry
    * or inside it, the page opens its new path.
    */
@@ -204,8 +219,7 @@ export function FilesView(): ReactElement {
     read(parentOf(to) ?? "");
     // The core moves each favorite with its entry, and the open path may stay, so the star reads them again.
     api.favorites().then(setFavorites, () => undefined);
-    // The old address names nothing now, so Back must not go there.
-    if (isUnder(path, from)) window.location.replace(fileAddressOf(to + path.slice(from.length)));
+    leaveGonePath(from, (gone) => to + gone.slice(from.length));
   };
 
   const encrypt = async (entryPath: string, name: string): Promise<void> => {
@@ -253,8 +267,7 @@ export function FilesView(): ReactElement {
     read(folderPath);
     api.favorites().then(setFavorites, () => undefined);
     notify(`Deleted ${name}.`);
-    // The open entry is gone, so the page shows its folder, and Back does not lead to it.
-    if (isUnder(path, entryPath)) window.location.replace(fileAddressOf(folderPath));
+    leaveGonePath(entryPath, () => folderPath);
   };
 
   const actions: EntryActions = {

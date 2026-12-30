@@ -331,3 +331,30 @@ test("Files: text typed while a save runs stays in the editor, as unsaved text",
   await expect(file.getByRole("button", { name: "Edit" })).toBeVisible();
   expect(sent).toEqual(['{"first":1}', '{"first":1,"second":2}']);
 });
+
+test("Files: an encryption that ends after the person left the file does not pull them back", async ({ page }) => {
+  await logIn(page);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/vault/secrets/encrypt-file", async (route) => {
+    await held;
+    await route.fulfill({ json: { path: "Notes/settings.json.eva-secret" } });
+  });
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/#/files/Notes/settings.json");
+  await chooseFileAction(page, "Encrypt");
+  await expect(page.getByText("Encrypting and saving the file…").first()).toBeVisible();
+  await page.goto("/#/projects");
+  // The Files page is gone, and only its work goes on.
+  await expect(page.getByRole("region", { name: "File text" })).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/vault/secrets/encrypt-file");
+  release();
+  await answered;
+  // The Files entry of the navigation opens the new place of the file, not the address that is gone.
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("eva.lastPages")))
+    .toContain("settings.json.eva-secret");
+  await expect(page).toHaveURL(/#\/projects$/);
+});

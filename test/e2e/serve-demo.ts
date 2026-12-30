@@ -531,6 +531,18 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, `${words}More words to end it.`);
     return;
   }
+  // An answer that streams past the end of the screen, for the place of a sent message (#1585).
+  if (lastLine.includes("tell me a saga")) {
+    const parts = Array.from({ length: 70 }, (_, part) => `Part ${String(part + 1)} of the saga goes on.\n\n`);
+    for (const text of parts) {
+      yield { kind: "text_delta", text };
+      await Bun.sleep(50);
+    }
+    if (lastLine.includes("ask"))
+      await request.requestApproval({ requestId: "", toolName: "Bash", summary: "echo saga" });
+    yield* FakeEngine.answer(request, parts.join(""));
+    return;
+  }
   if (lastLine.includes("live vault link")) {
     // The approval holds the turn, so the test sees the live link before the stored one (#1205).
     const answer = `See \`Journal/2027-trips.md\`.\n\n${"Then read what it holds. ".repeat(8)}`;

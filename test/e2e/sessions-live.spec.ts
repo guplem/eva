@@ -319,7 +319,7 @@ test("a new chat that cannot reach Eva says so, and the message closes", async (
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("a long chat follows the newest message, unless the person scrolled up", async ({ page }) => {
+test("a person who scrolled up keeps the place, and a send brings the new message into view", async ({ page }) => {
   await logIn(page);
   await newChat(page);
   const composer = page.getByLabel("Message").first();
@@ -329,6 +329,7 @@ test("a long chat follows the newest message, unless the person scrolled up", as
   await expect(answer).toContainText("line 59");
   await expect(answer).toBeInViewport();
   await expect(composer).toBeInViewport();
+  await expect(answer.locator(".answer-actions")).toBeVisible();
 
   // The person scrolls up with the wheel while the glide of the send may still run (#943, #981). A wheel ends the
   // glide; a scrollTop set by code would not, and the glide would pull the chat down again.
@@ -351,6 +352,8 @@ test("a long chat follows the newest message, unless the person scrolled up", as
   expect(await branches.evaluate((element) => element.scrollTop)).toBeLessThan(nearTop);
   await composer.fill("one more");
   await page.getByRole("button", { name: "Send", exact: true }).first().click();
+  // The person's own message always goes to the top of the view (#1585).
   await expect(page.locator(".message.answer").nth(1)).toContainText("one more");
-  expect(await branches.evaluate((element) => element.scrollTop)).toBeLessThan(nearTop);
+  await expect(page.locator(".message.user").nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".message.answer").nth(1)).toBeInViewport();
 });

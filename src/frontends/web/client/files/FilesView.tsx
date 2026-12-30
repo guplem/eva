@@ -469,7 +469,15 @@ export function FilesView(): ReactElement {
           </div>
         )}
         {query.trim() !== "" ? (
-          <SearchResults query={query.trim()} inside={inside} smart={smart} />
+          <SearchResults
+            query={query.trim()}
+            inside={inside}
+            smart={smart}
+            onOpen={(found) => {
+              setQuery("");
+              goTo(fileAddressOf(found));
+            }}
+          />
         ) : (
           <>
             {!large && <FavoriteBar favorites={favorites} openPath={shownPath} smart={smart} onChange={setFavorites} />}

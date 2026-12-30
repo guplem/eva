@@ -22,10 +22,13 @@ export function SearchResults({
   query,
   inside,
   smart,
+  onOpen,
 }: {
   readonly query: string;
   readonly inside: boolean;
   readonly smart: boolean;
+  /** Opens a match. The link alone does nothing when its file is already open behind the results. */
+  readonly onOpen: (path: string) => void;
 }): ReactElement {
   const [search, setSearch] = useState<Search>({ state: "waiting" });
   useEffect(() => {
@@ -68,7 +71,7 @@ export function SearchResults({
       ) : (
         <ul className="files-list" aria-label="Search results">
           {matches.map((match) => (
-            <MatchRow key={match.path} match={match} smart={smart} />
+            <MatchRow key={match.path} match={match} smart={smart} onOpen={() => onOpen(match.path)} />
           ))}
         </ul>
       )}

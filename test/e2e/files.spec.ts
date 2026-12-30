@@ -305,3 +305,14 @@ test("Files: a file and a folder download from their menus, and a failed downloa
   await chooseFolderAction(page, "Download as zip");
   await expect(page.getByRole("alert").filter({ hasText: "larger than 200 MB" })).toBeVisible();
 });
+
+test("Files: a search result for the open file closes the search and shows the file", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/#/files/Notes/settings.json");
+  const file = page.getByRole("region", { name: "File text" });
+  await expect(file).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search the vault" }).fill("settings.json");
+  await page.getByRole("list", { name: "Search results" }).locator('a[href="#/files/Notes/settings.json"]').click();
+  await expect(file).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search the vault" })).toHaveValue("");
+});

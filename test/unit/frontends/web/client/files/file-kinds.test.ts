@@ -43,6 +43,14 @@ describe("nameEnds", () => {
     expect(nameEnds("Makefile")).toEqual({ head: "Make", tail: "file" });
   });
 
+  test("an emoji at the cut stays whole", () => {
+    for (const name of ["Holiday 🎉 summer", "Birthday 🎉 party.md", "🎉🎉", "🎉", "a🎉"]) {
+      const { head, tail } = nameEnds(name);
+      expect(head + tail).toBe(name);
+      expect(head.isWellFormed() && tail.isWellFormed()).toBe(true);
+    }
+  });
+
   test("the two parts always join to the whole name", () => {
     for (const name of ["", "x", "ab", ".env", "a long name with no extension at all", "report (1).docx"]) {
       const { head, tail } = nameEnds(name);

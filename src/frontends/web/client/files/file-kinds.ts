@@ -82,7 +82,10 @@ export function nameEnds(name: string): { readonly head: string; readonly tail: 
   const dot = name.lastIndexOf(".");
   const extension = dot > 0 ? name.length - dot : 0;
   const kept = Math.min(extension + tailLetters, Math.floor(name.length / 2));
-  return { head: name.slice(0, name.length - kept), tail: name.slice(name.length - kept) };
+  let cut = name.length - kept;
+  // An emoji takes two units of the text: a cut between them would show two broken characters.
+  if (/^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(name.slice(cut - 1, cut + 1))) cut -= 1;
+  return { head: name.slice(0, cut), tail: name.slice(cut) };
 }
 
 export interface Media {

@@ -196,7 +196,7 @@ export function SetupStepPage({
           </button>
         ))}
       </nav>
-      <StepHeader step={step} number={index + 1} total={steps.length} context={context} />
+      <StepHeader key={step.key} step={step} number={index + 1} total={steps.length} context={context} />
       <RestartCallout context={context} />
       <StepBody stepKey={step.key} context={context} />
       <div className="step-footer">

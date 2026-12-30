@@ -252,3 +252,22 @@ test("the page of a setup step sees by itself that the step is done", async ({ p
   done = true;
   await expect(header).not.toContainText("Eva sees each change by herself");
 });
+
+test("the test of one setup step does not show on the page of another step", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/checks/*", async (route) => {
+    await held;
+    await route.fulfill({ json: { ok: true, detail: "ok" } });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/setup/vault");
+  const button = page.locator(".step-header button[aria-label^='Test ']");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await page.getByRole("button", { name: /^Step \d+: An AI engine$/ }).click();
+  await expect(page.getByRole("button", { name: "Test An AI engine" })).toHaveAttribute("aria-busy", "false");
+  release();
+});

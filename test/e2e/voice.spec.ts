@@ -478,3 +478,66 @@ test("Read aloud deletes with one tap the voices of the languages that are off (
   await expect(unused).toHaveCount(0);
   expect(deleted.sort()).toEqual(["de_DE-thorsten-medium", "fr_FR-siwis-medium"]);
 });
+
+/** A microphone that opens after a moment, as a real one does, and keeps its tracks for the test. */
+async function slowMicrophone(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const holder = window as unknown as { tracks: MediaStreamTrack[] };
+    holder.tracks = [];
+    navigator.mediaDevices.getUserMedia = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      const output = context.createMediaStreamDestination();
+      tone.connect(output);
+      tone.start();
+      holder.tracks.push(...output.stream.getTracks());
+      return output.stream;
+    };
+  });
+  await page.route("**/api/status", async (route) => {
+    const response = await route.fetch();
+    const status = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...status, voiceNotes: true } });
+  });
+}
+
+test("a double tap on the microphone starts one recording, and Cancel turns the microphone off", async ({ page }) => {
+  await slowMicrophone(page);
+  await logIn(page);
+  await newChat(page);
+  await page.getByRole("button", { name: "Record a voice note" }).first().dblclick();
+  await expect(page.getByRole("status").filter({ hasText: /Recording \d:\d\d/ })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).first().click();
+  const tracks = (): Promise<string[]> =>
+    page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((track) => track.readyState));
+  await expect.poll(tracks).toEqual(["ended"]);
+});
+
+test("the words of a late voice note join the text that the person typed meanwhile", async ({ page }) => {
+  await slowMicrophone(page);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/transcribe\?note=/, async (route) => {
+    await held;
+    await route.fulfill({ json: { text: "Heard words" } });
+  });
+  await logIn(page);
+  await newChat(page);
+  const other = page.url();
+  await newChat(page);
+  const chat = page.url();
+  await page.getByRole("button", { name: "Record a voice note" }).first().click();
+  await page.getByRole("button", { name: "Stop the recording" }).click();
+  await expect(page.getByRole("progressbar", { name: "Eva turns the voice note into text" })).toBeVisible();
+  // The switch closes the box of the chat, and the way back opens a new one.
+  await page.goto(other);
+  const box = page.getByRole("textbox", { name: "Message" }).first();
+  await expect(box).toBeVisible();
+  await page.goto(chat);
+  await box.fill("Typed words");
+  release();
+  await expect(box).toHaveValue(/^Typed words\s+Heard words$/);
+});

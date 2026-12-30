@@ -120,10 +120,16 @@ export function Composer({
   const heardText = useRef(false);
   /** True when the text of the box holds words from a voice note, so read aloud can answer aloud. */
   const voiceInBox = useRef(false);
+  /**
+   * The text of this chat's box now. A late answer can find this box gone, after a switch of chat and back. The
+   * person then types in a new box, and only the store has that text.
+   */
+  const textNow = (): string =>
+    draftKey === undefined ? typed.current : (unsentTexts.find(draftKey) ?? summary ?? "");
   // The box can show another chat when Eva hears the note, so the text goes to the chat of the newest render.
   const hear = useRef((_heard: string): void => undefined);
   hear.current = (heard) => {
-    setText(withHeardText(typed.current, heard));
+    setText(withHeardText(textNow(), heard));
     heardText.current = true;
     voiceInBox.current = true;
   };
@@ -169,7 +175,8 @@ export function Composer({
     setRewriting(name);
     try {
       const { text: rewritten } = await api.runTextAction(name, session.engine, before);
-      if (run !== actionRun.current) return;
+      // Newer text wins: the rewrite of the old text would replace it.
+      if (run !== actionRun.current || textNow() !== before) return;
       setText(rewritten);
       setUndoText(before);
     } catch (caught) {

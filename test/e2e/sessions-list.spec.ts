@@ -324,6 +324,83 @@ test("a chat that answers while another chat is open shows as unread until the p
   await expect(slow.locator(".status-pill")).toHaveCount(0);
 });
 
+test("a chat that works shows a breathing pill, and a ring while an answer waits too (#1583)", async ({ page }) => {
+  await logIn(page);
+  // Both screen sizes share one demo server, so each size has its own chat.
+  const message = `water plants on the ${test.info().project.name}`;
+  await sendFirstMessage(page, message);
+  await expect(page.locator(".message.answer").first()).toContainText(message);
+  await waitUntilNewestChatSeen(page);
+  const id = page.url().replace(/^.*#\/chats\//, "");
+  await clickNewChat(page);
+  await waitUntilIdle(page, id);
+  await page.request.post(`/api/sessions/${id}/messages`, { data: { text: "go on without end" } });
+  await openList(page);
+  const item = page.locator(".sidebar .list-item", { hasText: message });
+  const pill = item.locator(".status-pill");
+  const dotMotion = (): Promise<string> =>
+    pill.evaluate((element) => getComputedStyle(element, "::before").animationName);
+  try {
+    await expect(pill).toHaveText("Working");
+    expect(await dotMotion()).toBe("pill-breathe");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await dotMotion()).toBe("none");
+
+    // The person marks the answer before this turn, so the chat works and is unread.
+    await rightClickInView(item);
+    await page
+      .getByRole("menu", { name: /^Actions of/ })
+      .getByRole("menuitem", { name: "Mark as unread" })
+      .click();
+    await expect(pill).toHaveText("Working, unread answer");
+    await expect(pill).not.toHaveCSS("box-shadow", "none");
+    await expect(item).toHaveClass(/\bunread\b/);
+    if (test.info().project.name === "phone") {
+      await page.getByRole("button", { name: "Close the list" }).click({ position: { x: 360, y: 200 } });
+      await expect(page.getByRole("button", { name: "Show the list (unread)" })).toBeVisible();
+      await openList(page);
+    }
+
+    // The person reads the open chat, so the ring goes away and the work stays.
+    await item.click();
+    await expect(page).toHaveURL(new RegExp(`#/chats/${id}$`));
+    await waitUntilNewestChatSeen(page);
+    await openList(page);
+    await expect(pill).toHaveText("Working");
+  } finally {
+    // The shared demo keeps no chat that works or is unread.
+    await page.request.post(`/api/sessions/${id}/stop`, { data: {} });
+    await waitUntilIdle(page, id);
+    await page.request.post(`/api/sessions/${id}/seen`, { data: { turnCount: 2 } });
+  }
+});
+
+test("a chat works while the Project chat that it gave work to runs, after its own answer (#1583)", async ({
+  page,
+}) => {
+  await logIn(page);
+  const message = `give work without end from the ${test.info().project.name}`;
+  await sendFirstMessage(page, message);
+  await expect(page.locator(".message.answer").first()).toContainText("Started the work.");
+  const id = page.url().replace(/^.*#\/chats\//, "");
+  // The turn of the asking chat ends here, and the work goes on.
+  await waitUntilIdle(page, id);
+  const sessions = (await (await page.request.get("/api/sessions")).json()) as { id: string; reportsTo: string }[];
+  const work = sessions.find((session) => session.reportsTo === id)?.id ?? "";
+  await openList(page);
+  const pill = page.locator(".sidebar .list-item", { hasText: message }).locator(".status-pill");
+  try {
+    await expect(pill).toHaveText("Working");
+  } finally {
+    await page.request.post(`/api/sessions/${work}/stop`, { data: {} });
+  }
+  // The result comes back as a card, and Eva answers it.
+  await expect(pill).toHaveCount(0);
+  await expect(page.locator(".message.answer")).toHaveCount(3);
+  await waitUntilIdle(page, id);
+  await page.request.post(`/api/sessions/${id}/seen`, { data: { turnCount: 2 } });
+});
+
 test("a read chat marked as unread leaves the page and shows as unread in the list (#1101)", async ({ page }) => {
   await logIn(page);
   // Both screen sizes share one demo server, so each size has its own chat.

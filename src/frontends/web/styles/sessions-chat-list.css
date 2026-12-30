@@ -147,14 +147,42 @@
   grid-column: 2;
 }
 
+/* All grey: blue calls the person, and here nothing waits for them. The dot breathes while Eva works, also in the background (#1583). */
 .status-pill.working {
-  background: var(--soft);
-  color: var(--soft-ink);
+  background: var(--chip);
+  color: var(--muted);
 }
 
 .status-pill.working::before {
+  animation: pill-breathe 2.4s infinite ease-in-out;
+}
+
+/* Eva works and an answer waits: a ring in the colour of the "Unread" dot. */
+.status-pill.working.has-unread {
+  color: var(--soft-ink);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.status-pill.working.has-unread::before {
   background: var(--accent);
-  box-shadow: 0 0 6px var(--glow);
+}
+
+@keyframes pill-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-pill.working::before {
+    animation: none;
+  }
 }
 
 .status-pill.needs-you {
@@ -162,7 +190,7 @@
   color: var(--warn-ink);
 }
 
-/* Like "Working", but the dot has no glow: nothing runs, a new answer waits. */
+/* The dot has no glow and stays still: nothing runs, a new answer waits. */
 .status-pill.unread {
   background: var(--soft);
   color: var(--soft-ink);

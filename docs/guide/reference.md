@@ -425,6 +425,11 @@ A request from Eva's own computer can come from any program there, so only the t
   - Until then, the chat is in **Archived**, under **Coming back**, with the time of its return. Pick **Remind me later** again to change the time.
   - At that time, the chat goes back to the top of the list as unread. Your devices get a notification. A chat on the hub also sends a line to your Telegram chat, with a button that opens the chat there. When Eva was off at that time, the chat comes back soon after she starts.
   - A message that you send in the chat, or **Unarchive**, brings it back early and ends the reminder. An answer that Eva sends there by herself also brings it back, but the reminder still comes.
+- **The state of a chat in the list:** a pill beside the chat says what goes on there.
+  - **Needs you:** Eva waits for your answer.
+  - **Working**, grey with a dot that breathes: Eva works there, also when only background tasks still run. A chat also shows it while a Project chat does the work that the chat gave it.
+  - **Working** with a blue ring: Eva works there, and an earlier answer or a fork is unread.
+  - **Unread:** an answer waits, and Eva is done.
 - **Mark a chat as unread:** pick **Mark as unread** in the "More actions" menu (•••) of the chat. It marks the branch in view. You can also right-click a chat or a fork in the list, or a row of the branch map. On a chat in the list, it marks the main line.
   - The last answer of that branch shows as unread again on every device, as a reminder.
   - When you mark the open chat, the page leaves it. It also leaves when the marked answer is on the screen. Chats then opens the New chat page. Projects opens the project page.

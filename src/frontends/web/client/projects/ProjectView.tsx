@@ -16,7 +16,15 @@ import {
 import { PushCloneDialog } from "./PushCloneDialog.tsx";
 import { Toast } from "../ui/Toast.tsx";
 import { useShownChat, type ChatApprovals } from "../sessions/ApprovalCard.tsx";
-import { chatState, chatTree, rootChats, rootIdOf, unreadChats, type ChatState } from "../sessions/chat-list.ts";
+import {
+  chatState,
+  chatTree,
+  rootChats,
+  rootIdOf,
+  unreadChats,
+  workingSessions,
+  type ChatState,
+} from "../sessions/chat-list.ts";
 import { useMarkSeen } from "../sessions/seen-chats.ts";
 import type { LiveState } from "../api/live-state.ts";
 import { seenPart, showsLastTurn } from "../sessions/branch-path.ts";
@@ -439,8 +447,9 @@ export function ProjectView({
   const approvalSessionIds = approvals.pending.map((approval) => approval.sessionId);
   const isWorking = (candidate: ListedSession): boolean =>
     chatTree(candidate, sessions).some((session) => live.steps[session.id] !== undefined);
+  const workingIds = workingSessions(sessions, (sessionId) => live.steps[sessionId] !== undefined);
   const stateOf = (candidate: ListedSession): ChatState =>
-    chatState(chatTree(candidate, sessions), (sessionId) => live.steps[sessionId] !== undefined, approvalSessionIds);
+    chatState(chatTree(candidate, sessions), (sessionId) => workingIds.has(sessionId), approvalSessionIds);
   // On a phone, the open list covers the chat.
   useMarkSeen(branch.id === null ? [] : seenPart(tree, branch.id), !sidebarOpen);
   // A project card says when one of its chats has an answer that the person did not see (#614).

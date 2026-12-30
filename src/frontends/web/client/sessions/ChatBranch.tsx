@@ -106,7 +106,7 @@ export function ChatBranch({
   const liveSteps = live.steps[session.id];
   const turnRuns = useTurnRuns(liveSteps !== undefined, turnCount);
   const nextTurnCount = sentTurnCount(turnCount, turnRuns);
-  const pending = keptPending(shownOutbox(sent, nextTurnCount), turnCount);
+  const pending = keptPending(shownOutbox(sent, turnCount, nextTurnCount), turnCount);
   const working = isWorking({ live: liveSteps !== undefined, turnRuns, pending, turnCount });
   const draft = live.drafts[session.id];
   const ended = live.endedSteps[session.id] ?? null;

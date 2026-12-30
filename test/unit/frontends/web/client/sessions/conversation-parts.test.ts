@@ -758,15 +758,23 @@ describe("shownOutbox", () => {
     ({ sessionId: "s1", text: state, id: state, turnCount, state, reason: null, retried: false }) as const;
 
   test("a message that Eva does not have yet is the next message of the chat, so no stored turn hides it", () => {
-    const shown = shownOutbox([entry("waiting", 0), entry("failed", 1), entry("sending", 3)], 2);
+    const shown = shownOutbox([entry("waiting", 0), entry("failed", 1), entry("sending", 3)], 1, 2);
     expect(shown.map((message) => message.turnCount)).toEqual([2, 2, 3]);
     expect(shown.map((message) => message.state)).toEqual(["waiting", "failed", "sending"]);
   });
 
   test("a sent message keeps its own turn count, so its stored turn hides it", () => {
-    expect(shownOutbox([entry("sent", 0)], 2)).toEqual([
+    expect(shownOutbox([entry("sent", 0)], 2, 2)).toEqual([
       { text: "sent", id: "sent", turnCount: 0, state: "sent", reason: null, retried: false },
     ]);
+  });
+
+  test("a message on its first way stays above the answer of a turn that just started (#1585)", () => {
+    // The turn runs one event before it names its messages. It is most likely the turn of this message.
+    expect(shownOutbox([entry("sending", 1)], 1, 2)[0]?.turnCount).toBe(1);
+    // A stored turn still never hides it.
+    expect(shownOutbox([entry("sending", 1)], 2, 2)[0]?.turnCount).toBe(2);
+    expect(shownOutbox([{ ...entry("sending", 1), retried: true }], 1, 2)[0]?.turnCount).toBe(2);
   });
 });
 

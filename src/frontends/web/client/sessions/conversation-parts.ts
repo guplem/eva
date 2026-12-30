@@ -343,13 +343,21 @@ export interface PendingMessage {
 /**
  * The outbox messages of a chat, as sent messages to show (#945). A message that Eva does not have
  * yet is the next message of the chat, so a stored turn never hides it. `nextTurnCount` is the
- * `sentTurnCount` of the chat now.
+ * `sentTurnCount` of the chat now. A turn runs one event before it names its messages. So a message on its
+ * first way stays where the send put it. Otherwise, it would show below its own answer for a frame (#1585).
  */
-export function shownOutbox(entries: readonly OutboxEntry[], nextTurnCount: number): readonly PendingMessage[] {
+export function shownOutbox(
+  entries: readonly OutboxEntry[],
+  storedTurnCount: number,
+  nextTurnCount: number,
+): readonly PendingMessage[] {
   return entries.map(({ text, id, turnCount, state, reason, retried }) => ({
     text,
     id,
-    turnCount: state === "sent" ? turnCount : Math.max(turnCount, nextTurnCount),
+    turnCount:
+      state === "sent"
+        ? turnCount
+        : Math.max(turnCount, state === "sending" && !retried ? storedTurnCount : nextTurnCount),
     state,
     reason,
     retried,

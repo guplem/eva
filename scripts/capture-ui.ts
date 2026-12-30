@@ -37,6 +37,41 @@ const views = [
 /** The screens that need steps before their capture. A pull request adds the scene of the screen that it changes. */
 const scenes: readonly Scene<undefined>[] = [
   {
+    name: "chat-states",
+    // The list with a chat that works, one that works and is unread, and one that is unread (#1583).
+    show: async (page) => {
+      const ids: string[] = [];
+      for (const { title, works, unread } of [
+        { title: "Garden notes", works: false, unread: true },
+        { title: "Book the train", works: true, unread: true },
+        { title: "Plan the week", works: true, unread: false },
+      ]) {
+        const created = await page.request.post(`${demoUrl}api/sessions`, { data: { mode: "assistant" } });
+        const { id } = (await created.json()) as { id: string };
+        ids.push(id);
+        await page.request.post(`${demoUrl}api/sessions/${id}/messages`, { data: { text: title } });
+        await waitForTurns(page, id);
+        await page.request.post(`${demoUrl}api/sessions/${id}/seen`, { data: { turnCount: unread ? 0 : 1 } });
+        if (works) {
+          await page.request.post(`${demoUrl}api/sessions/${id}/messages`, { data: { text: "go on without end" } });
+        }
+      }
+      await page.goto(`${demoUrl}#/chats/new`);
+      await page.reload();
+      const list = page.getByRole("button", { name: /^Show the list/ });
+      await page.getByRole("region", { name: "New chat", exact: true }).waitFor();
+      if (await list.isVisible()) await list.click();
+      await page.locator(".status-pill", { hasText: "Working" }).nth(1).waitFor();
+      return ids;
+    },
+    after: async (page, ids) => {
+      for (const id of ids as string[]) {
+        await page.request.post(`${demoUrl}api/sessions/${id}/stop`, { data: {} });
+        await deleteChat(page, id);
+      }
+    },
+  },
+  {
     name: "project-new-clone",
     // The wait for a new clone (#1509). Eva never gets the request, so the demo keeps its clones.
     show: async (page) => {
@@ -419,6 +454,21 @@ async function openReminderChat(page: Page): Promise<string> {
   await page.locator(".message.answer").first().waitFor();
   await page.getByRole("heading", { level: 1, name: "Ask Ana about the museum tickets" }).waitFor();
   return id;
+}
+
+/** Waits until the first turn of a chat ended and its vault sync too, so its answer is stored. */
+async function waitForTurns(page: Page, id: string): Promise<void> {
+  for (let tries = 0; tries < 100; tries += 1) {
+    const status = (await (await page.request.get(`${demoUrl}api/status`)).json()) as { busySessionIds: string[] };
+    const sessions = (await (await page.request.get(`${demoUrl}api/sessions`)).json()) as {
+      id: string;
+      turnCount: number;
+    }[];
+    const stored = sessions.some((session) => session.id === id && session.turnCount > 0);
+    if (stored && !status.busySessionIds.includes(id)) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("The first turn of the chat did not end.");
 }
 
 /** Opens a file of the demo vault on the Files page, and waits for its bar. */

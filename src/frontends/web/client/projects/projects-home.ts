@@ -499,7 +499,7 @@ export function todayLabel(now: Date): string {
 /** The fields of a chat that the home page reads. */
 type HomeChat = Pick<SessionRecord, "mode" | "archived" | "closed" | "lastTurnAt">;
 
-const stateOrder: readonly Exclude<ChatState, null>[] = ["needs-you", "working", "unread"];
+const stateOrder: readonly Exclude<ChatState, null>[] = ["needs-you", "working-unread", "working", "unread"];
 
 /** How many chats the Recent card lists. */
 const recentLength = 5;

@@ -524,13 +524,14 @@ describe("homeChats", () => {
     lastTurnAt: "2026-11-01T10:00:00Z",
     ...overrides,
   });
-  const states: Record<string, ChatState> = { b: "unread", c: "needs-you", d: "working" };
+  const states: Record<string, ChatState> = { b: "unread", c: "needs-you", d: "working", w: "working-unread" };
   const stateOf = (candidate: Chat): ChatState => states[candidate.id] ?? null;
 
-  test("puts the chats that wait first, then the running chats, then the unread chats", () => {
-    const chats = [chat("a"), chat("b"), chat("c"), chat("d")];
+  test("puts the chats that wait first, then the running chats, unread ones first, then the unread chats", () => {
+    const chats = [chat("a"), chat("b"), chat("c"), chat("d"), chat("w")];
     expect(homeChats(chats, stateOf).needsYou.map((item) => [item.chat.id, item.state])).toEqual([
       ["c", "needs-you"],
+      ["w", "working-unread"],
       ["d", "working"],
       ["b", "unread"],
     ]);

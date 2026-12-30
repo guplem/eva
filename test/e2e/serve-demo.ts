@@ -723,7 +723,7 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   if (request.mode === "assistant" && lastLine.includes("give work")) {
     await eva.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
-      request: "Fix the login bug.",
+      request: lastLine.includes("without end") ? "Tidy the code without end." : "Fix the login bug.",
       reportToSessionId: request.environment["EVA_SESSION_ID"] ?? null,
     });
     yield* FakeEngine.answer(request, "Started the work.");
@@ -741,6 +741,14 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   }
   // Long enough for the person to open another chat before the answer comes.
   if (lastLine.includes("slow")) await Bun.sleep(2_000);
+  // Work that runs until the person stops it, so a test can look at a chat that works for as long as it needs (#1583).
+  // The answer leaves out the message: a report that repeats it would start work without end in the asking chat.
+  if (lastLine.includes("without end")) {
+    if (!request.signal.aborted)
+      await new Promise((resolve) => request.signal.addEventListener("abort", resolve, { once: true }));
+    yield* FakeEngine.answer(request, "Stopped.");
+    return;
+  }
   yield* FakeEngine.answer(request, `**Echo ${String(turnNumber)}**: ${lastLine}`);
 });
 

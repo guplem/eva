@@ -12,10 +12,13 @@ import {
   chatTime,
   chatTree,
   groupChats,
+  isUnread,
   matchesSearch,
+  openChatState,
   rootChats,
   rootIdOf,
   shownChat,
+  workingSessions,
   type ChatState,
 } from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
@@ -139,6 +142,8 @@ export function AssistantView({
   // The list knows the turns that ran before this page loaded. The events know the newer ones.
   const isRunning = (sessionId: string): boolean =>
     sessionId in live.steps || sessions.some((session) => session.id === sessionId && session.running);
+  const workingIds = workingSessions(sessions, isRunning);
+  const isWorking = (sessionId: string): boolean => workingIds.has(sessionId);
   // The @ search shows first the projects with a Project chat that runs now (issue 657).
   const busy = busyProjects(sessions, (sessionId) => sessionId in live.steps);
   // Any root chat, and the chats list first, so a switch between the lists keeps the open chat.
@@ -237,15 +242,14 @@ export function AssistantView({
   // On a phone, the open list covers the chat.
   useMarkSeen(branch.id === null ? [] : seenPart(tree, branch.id), !sidebarOpen);
   const stateOf = (candidate: ListedSession): ChatState => {
-    const state = chatState(chatTree(candidate, sessions), isRunning, approvalSessionIds);
-    // The person reads the open chat now. Its mark reaches the core a moment later.
-    return state === "unread" && candidate.id === selected?.id && !sidebarOpen ? null : state;
+    const state = chatState(chatTree(candidate, sessions), isWorking, approvalSessionIds);
+    return candidate.id === selected?.id && !sidebarOpen ? openChatState(state) : state;
   };
   // A fork opens as a branch of its first chat, which holds the archive flag.
   const linkedId = linkedChat?.mode === "assistant" ? rootIdOf(linkedChat, sessions) : null;
   // A link can come before the list, so the linked record itself answers until then.
   const linkedArchived = (sessions.find((chat) => chat.id === linkedId) ?? linkedChat)?.archived === true;
-  const listHasUnread = active.some((candidate) => stateOf(candidate) === "unread");
+  const listHasUnread = active.some((candidate) => isUnread(stateOf(candidate)));
   const actionRequest = useChatActionRequest();
   const clearAction = actionRequest.clear;
 
@@ -344,13 +348,15 @@ export function AssistantView({
       onAction={(action) => select(chat.id, action)}
       archiveItems={[reminder.item(chat), archiveItem(chat)]}
       forks={chatForks(chatTree(chat, sessions)).map(({ session, name }) => {
-        const state = chatState([session], isRunning, approvalSessionIds);
+        const isShown = chat.id === selected?.id && session.id === branch.id;
+        const forkState = chatState([session], isWorking, approvalSessionIds);
+        const state = isShown && !sidebarOpen ? openChatState(forkState) : forkState;
         return {
           session,
           name,
           preview: chatPreview(session, state),
           state,
-          isShown: chat.id === selected?.id && session.id === branch.id,
+          isShown,
         };
       })}
       forksOpen={expandedIds.has(chat.id)}
@@ -541,7 +547,7 @@ function ChatItem({
   return (
     <>
       <button
-        className={`list-item chat-item${state === "unread" ? " unread" : ""}`}
+        className={`list-item chat-item${isUnread(state) ? " unread" : ""}`}
         aria-current={isSelected}
         data-chat-id={chat.id}
         {...tabLinkProps(assistantChatAddressOf(chat.id), onSelect)}
@@ -579,7 +585,7 @@ function ForkRow({ fork, onSelect }: { readonly fork: ForkItem; readonly onSelec
   return (
     <li>
       <button
-        className={`list-item chat-item chat-fork${fork.state === "unread" ? " unread" : ""}`}
+        className={`list-item chat-item chat-fork${isUnread(fork.state) ? " unread" : ""}`}
         aria-current={fork.isShown}
         onClick={onSelect}
         {...props}

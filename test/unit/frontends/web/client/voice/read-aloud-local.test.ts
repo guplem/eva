@@ -3,6 +3,7 @@ import {
   createLocalSpeech,
   createRoutingSpeech,
   type AudioLike,
+  type LocalSpeech,
   type LocalSpeechDeps,
 } from "../../../../../../src/frontends/web/client/voice/read-aloud-local.ts";
 import type { SpokenPart } from "../../../../../../src/frontends/web/client/voice/read-aloud-player.ts";
@@ -63,7 +64,7 @@ interface Setup {
   readonly asked: { text: string; language: string; signal: AbortSignal }[];
   readonly answer: (index: number, audio: Blob | null | Error) => void;
   readonly revoked: string[];
-  readonly speech: BrowserSpeech;
+  readonly speech: LocalSpeech;
 }
 
 function setup(): Setup {
@@ -116,6 +117,24 @@ function settle(): Promise<void> {
 }
 
 describe("createLocalSpeech", () => {
+  test("after a change of the voices, the same text asks Eva again, and the old audio is freed", async () => {
+    const { audio, asked, answer, revoked, speech } = setup();
+    speech.speak(part([]));
+    answer(0, new Blob(["old voice"]));
+    await settle();
+    audio.load();
+    speech.cancel();
+    speech.forget();
+    speech.speak(part([]));
+    expect(asked).toHaveLength(2);
+    answer(1, new Blob(["new voice"]));
+    await settle();
+    expect(audio.src).toBe("blob:2");
+    // The old audio leaves as the other parts do, when newer ones take its place.
+    for (const text of ["Uno.", "Dos.", "Tres."]) speech.prepare?.(part([], { text, whole: text }));
+    expect(revoked).toContain("blob:1");
+  });
+
   test("asks Eva for the audio of the whole part, plays it at the speed, and moves the word with the audio", async () => {
     const { audio, asked, answer, speech } = setup();
     const events: string[] = [];

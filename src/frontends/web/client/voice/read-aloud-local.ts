@@ -50,10 +50,18 @@ interface KeptPart {
   loaded: string | null;
 }
 
-export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
+export interface LocalSpeech extends BrowserSpeech {
+  /** The voices changed: the next reading of a kept part asks Eva for new audio. */
+  readonly forget: () => void;
+}
+
+export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
   const { audio } = deps;
-  /** By the language and the text of a part, oldest first. */
+  /** By `keyOf` a part, oldest first. */
   const kept = new Map<string, KeptPart>();
+  /** The number of changes of the voices. An old number in a key makes its audio leave as newer parts come. */
+  let voices = 0;
+  const keyOf = (text: string, language: string): string => `${String(voices)}\n${language}\n${text}`;
   /** The number of the newest speak. An older part's events change nothing. */
   let run = 0;
   let speakingKey: string | null = null;
@@ -69,7 +77,7 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
   };
 
   const partFor = (text: string, language: string): KeptPart => {
-    const key = `${language}\n${text}`;
+    const key = keyOf(text, language);
     const found = kept.get(key);
     if (found !== undefined) {
       // The newest use goes last, so a drop takes the part that waited longest.
@@ -143,7 +151,7 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
       audio.pause();
       // In the press of Read: Safari on iOS plays the audio later, when it arrives, only after a sound in a press.
       unlockNow();
-      const key = `${part.language}\n${part.whole}`;
+      const key = keyOf(part.whole, part.language);
       // A jump to another part: the parts that still wait for Eva would hold her queue before this one.
       if (!kept.has(key)) for (const [other, waitingPart] of kept) if (waitingPart.loaded === null) drop(other);
       speakingKey = key;
@@ -190,6 +198,9 @@ export function createLocalSpeech(deps: LocalSpeechDeps): BrowserSpeech {
     },
     stalled() {
       return !waiting && audio.paused;
+    },
+    forget() {
+      voices += 1;
     },
   };
 }

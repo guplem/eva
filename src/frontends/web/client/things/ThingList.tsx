@@ -12,7 +12,7 @@ import { useShowError } from "../ui/show-error.ts";
 import { fileAddressOf } from "../text/file-paths.ts";
 import { Icon } from "../ui/icons.tsx";
 import { ButtonSpinner, ListSkeleton } from "../ui/Loading.tsx";
-import { evaWorkAddressOf, thingsAddressOf } from "../app/navigation.ts";
+import { evaWorkAddressOf, evaWorkReferenceOf, thingsAddressOf } from "../app/navigation.ts";
 import { openNextIn } from "./thing-mode.ts";
 import type { ThingPlace } from "./thing-place.ts";
 import { blockText, shownDate, stateOf } from "./thing-form.ts";
@@ -21,8 +21,7 @@ const isEvaWork = (place: ThingPlace): boolean => "owner" in place;
 
 /** The page of a Thing: the page of Eva's work for her Things, or Files for the person's. */
 function thingAddressOf(place: ThingPlace, thing: { readonly id: string; readonly path: string }): string {
-  // A file with no id yet goes by its path.
-  return isEvaWork(place) ? evaWorkAddressOf(thing.id === "" ? thing.path : thing.id) : fileAddressOf(thing.path);
+  return isEvaWork(place) ? evaWorkAddressOf(evaWorkReferenceOf(thing)) : fileAddressOf(thing.path);
 }
 
 export function ThingList({ place }: { readonly place: ThingPlace }): ReactElement {

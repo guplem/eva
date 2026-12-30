@@ -3,11 +3,17 @@
  * the Things, and a Thing opens in the Thing view, with the fields that only a Thing of Eva has. It takes the place
  * of the Schedules page, so an old address of a schedule opens the Thing that came from it.
  */
-import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { ThingCard } from "../../../../core/things/thing-requests.ts";
 import { goUp, replaceAddress } from "../ui/back-layers.ts";
 import { BackButton } from "../app/MainNav.tsx";
-import { destinationOf, evaWorkAddressOf, evaWorkThingOf, evaWorkTitle } from "../app/navigation.ts";
+import {
+  destinationOf,
+  evaWorkAddressOf,
+  evaWorkReferenceOf,
+  evaWorkThingOf,
+  evaWorkTitle,
+} from "../app/navigation.ts";
 import { ThingList } from "./ThingList.tsx";
 import { ThingView } from "./ThingView.tsx";
 
@@ -53,12 +59,25 @@ function newAddress(hash: string, reference: string | null): void {
   if (hash !== address) replaceAddress(address);
 }
 
-function EvaWorkThing({ reference }: { readonly reference: string }): ReactElement {
+function EvaWorkThing({ reference: opened }: { readonly reference: string }): ReactElement {
+  /** The first change of a file with no id gives it one, and a new name can move the file: the page follows the Thing. */
+  const [reference, setReference] = useState(opened);
   const [version, setVersion] = useState(0);
   const [thing, setThing] = useState<ThingCard | null>(null);
   // The view runs these from effects, so each keeps one identity.
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   const noGuard = useCallback(() => undefined, []);
+  const latest = useRef(opened);
+  const onShown = useCallback((shown: ThingCard): void => {
+    setThing(shown);
+    const last = latest.current;
+    const next = evaWorkReferenceOf(shown);
+    if (next === last) return;
+    latest.current = next;
+    setReference(next);
+    // The person can leave during a save: the address of the other page stays.
+    if (evaWorkThingOf(window.location.hash) === last) replaceAddress(evaWorkAddressOf(next));
+  }, []);
   return (
     <>
       <div className="main-header life-entity-header">
@@ -77,7 +96,7 @@ function EvaWorkThing({ reference }: { readonly reference: string }): ReactEleme
             version={String(version)}
             onChanged={reload}
             onGuard={noGuard}
-            onShown={setThing}
+            onShown={onShown}
           />
         </section>
       </div>

@@ -9,6 +9,7 @@ import {
   destinations,
   destinationOf,
   evaWorkAddressOf,
+  evaWorkReferenceOf,
   evaWorkThingOf,
   thingsAddressOf,
   thingsPlaceOf,
@@ -247,6 +248,12 @@ describe("evaWorkThingOf and evaWorkAddressOf (#1417)", () => {
     expect(evaWorkThingOf(evaWorkAddressOf(path))).toBe(path);
   });
 
+  test("a file with no id goes by its path, because its first change gives it a real id", () => {
+    const path = ".eva/Things/Morning walk.thing.md";
+    expect(evaWorkReferenceOf({ id: `path:${path}`, path })).toBe(path);
+    expect(evaWorkReferenceOf({ id: "0f0e", path })).toBe("0f0e");
+  });
+
   test("a converted schedule keeps its id, so its old page and edit page open the Thing", () => {
     expect(evaWorkThingOf("#/schedules/morning%20walk")).toBe("morning walk");
     expect(evaWorkThingOf("#/schedules/morning%20walk/edit")).toBe("morning walk");
@@ -260,13 +267,6 @@ describe("evaWorkThingOf and evaWorkAddressOf (#1417)", () => {
   });
 });
 
-describe("currentPageName", () => {
-  test("gives the current name of a renamed page or Life kind, and any other name as it is", () => {
-    expect(currentPageName("schedules")).toBe("eva-work");
-    expect(currentPageName("objects")).toBe("inventory");
-    expect(currentPageName("files")).toBe("files");
-  });
-});
 describe("a broken address, such as a link that a message cut", () => {
   test("opens the page above it, and never throws", () => {
     expect(linkedChatIdOf("#/chat/%E0")).toBeNull();
@@ -275,6 +275,14 @@ describe("a broken address, such as a link that a message cut", () => {
     expect(projectRouteOf("#/projects/caf%C3")).toEqual({ kind: "list" });
     expect(projectRouteOf("#/projects/caf%C3/details")).toEqual({ kind: "list" });
     expect(projectRouteOf("#/projects/example-app/chat/%E0")).toEqual({ kind: "project", projectId: "example-app" });
+  });
+});
+
+describe("currentPageName", () => {
+  test("gives the current name of a renamed page or Life kind, and any other name as it is", () => {
+    expect(currentPageName("schedules")).toBe("eva-work");
+    expect(currentPageName("objects")).toBe("inventory");
+    expect(currentPageName("files")).toBe("files");
   });
 });
 

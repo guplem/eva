@@ -354,6 +354,13 @@ sandbox.write(
   ".eva/Things/Water the plants.thing.md",
   "---\nid: demo-water-plants\nimportance: mandatory\ndurationMin: 0m\ndurationMax: 5m\nenabled: false\ntext: Water the plants.\n---\n",
 );
+// A Thing that the person wrote by hand holds no id. Its first change stores one, so each browser run gets its own.
+for (const run of ["desktop", "phone"])
+  sandbox.write(
+    vault,
+    `.eva/Things/Handmade ${run}.thing.md`,
+    "---\nenabled: false\nstartDate: 2099-01-01\n---\nSay hello.\n",
+  );
 // The entities of the Life pages (#911). A date of 2099 stays in the future, and a date of 2025
 // has passed, so the open, waiting and overdue cases keep their state on any day of a run.
 const lifeSamples: Readonly<Record<string, string>> = {

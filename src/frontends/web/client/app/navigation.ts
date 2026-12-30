@@ -197,6 +197,14 @@ export function evaWorkAddressOf(reference: string | null): string {
   return reference === null ? addressOf("eva-work") : `${addressOf("eva-work")}/${encodeURIComponent(reference)}`;
 }
 
+/**
+ * What names a Thing of Eva's work in its address: its id, or its path while its file holds no id. The core then gives
+ * the id `path:<path>` for the moment, and the first change of the Thing stores a real one.
+ */
+export function evaWorkReferenceOf(thing: { readonly id: string; readonly path: string }): string {
+  return thing.id.startsWith("path:") ? thing.path : thing.id;
+}
+
 /** The page of a chat: in Chats for an Assistant chat, or in its project for a Project chat. */
 export function chatAddressOf(chat: { readonly id: string; readonly projectId: string | null }): string {
   if (chat.projectId === null) return assistantChatAddressOf(chat.id);

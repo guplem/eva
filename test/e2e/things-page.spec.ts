@@ -188,3 +188,27 @@ test("a new name in Form keeps the form open at the new path, and the next open 
     await page.request.post("/api/things/change", { data: { action: "delete", reference } });
   }
 });
+
+test("the fields of a Thing wait while a save runs, so no typed text is lost", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/things/change*", async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { error: "The demo saves nothing." } });
+  });
+  await page.goto("/#/things");
+  await page
+    .getByRole("link", { name: /release notes/ })
+    .first()
+    .click();
+  await chooseFileView(page, "Form");
+  const form = page.getByRole("form", { name: "Fields of the Thing" });
+  await form.getByLabel("Description").fill("one");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByLabel("Description")).toBeDisabled();
+  release();
+  await expect(form.getByLabel("Description")).toBeEnabled();
+  await expect(form.getByLabel("Description")).toHaveValue("one");
+});

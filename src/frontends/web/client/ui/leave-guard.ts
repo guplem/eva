@@ -33,6 +33,7 @@ interface Waiting {
 const guards = new Set<Guard>();
 let waiting: Waiting | null = null;
 const listeners = new Set<() => void>();
+const stayListeners = new Set<() => void>();
 /** True while a move that the person allowed runs, so it does not ask again. */
 let passing = false;
 
@@ -88,6 +89,21 @@ export function subscribeToLeave(listener: () => void): () => void {
   };
 }
 
+/** Runs `listener` each time the page stays, so the move that the question held never comes. */
+export function subscribeToStay(listener: () => void): () => void {
+  stayListeners.add(listener);
+  return () => {
+    stayListeners.delete(listener);
+  };
+}
+
+function stay(): false {
+  waiting = null;
+  notify();
+  for (const listener of stayListeners) listener();
+  return false;
+}
+
 /**
  * The person's answer. Save makes the move only when every save worked: a failed save keeps
  * the page, and the form shows why. True means that the move ran.
@@ -97,16 +113,12 @@ export async function answerLeave(answer: "save" | "discard" | "stay"): Promise<
   if (asked === null) return false;
   if (answer === "save") {
     for (const guard of asked.guards) {
-      if (guard.save === null || !(await guard.save())) {
-        waiting = null;
-        notify();
-        return false;
-      }
+      if (guard.save === null || !(await guard.save())) return stay();
     }
   }
+  if (answer === "stay") return stay();
   waiting = null;
   notify();
-  if (answer === "stay") return false;
   // Each form releases its guard when it closes or saves. A form that stays open keeps asking.
   passing = true;
   try {

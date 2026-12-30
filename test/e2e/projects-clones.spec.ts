@@ -300,3 +300,34 @@ test("Project mode: the repository setup shows each item's light; Fix runs a dir
   await expect(box).toHaveValue(/add git hooks/);
   await box.fill("");
 });
+
+test("Stay on unsaved changes makes no clone, also not at the next open of the project", async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name === "phone",
+    "A phone shows the list over the page, so the menu needs a wide screen.",
+  );
+  await logIn(page);
+  let clones = 0;
+  await page.route("**/clones", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    clones += 1;
+    return route.fulfill({ status: 500, json: { error: "The demo makes no clone." } });
+  });
+  await page.goto("/#/projects/2025-03-02-1015-example-app/details");
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("Another title");
+  const card = page.locator(".project-card", { hasText: "Example app" }).first();
+  await card.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "New clone" }).click();
+  await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Stay" }).click();
+  await title.fill("Example app");
+  await page.locator(".main-header").getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/example-app$/);
+  await expect(
+    page
+      .locator(".clone-card")
+      .first()
+      .or(page.getByText(/^No clones yet\./)),
+  ).toBeVisible();
+  expect(clones).toBe(0);
+});

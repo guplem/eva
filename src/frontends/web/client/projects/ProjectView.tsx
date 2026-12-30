@@ -54,6 +54,7 @@ import { ChatPanelLoading, ChatSkeleton } from "../sessions/ChatSkeleton.tsx";
 import { ListSkeleton } from "../ui/Loading.tsx";
 import { useOpenedTree } from "../sessions/opened-chats.ts";
 import { goTo, goUp } from "../ui/back-layers.ts";
+import { subscribeToStay } from "../ui/leave-guard.ts";
 import { linkedChatIdOf, projectAddressOf, projectRouteOf, type ProjectRoute } from "../app/navigation.ts";
 import { chatKind, chatKindName } from "../../../../shared/chat-kind.ts";
 import { type LoadedClones, type Page, routeOfPage } from "./shown-page.ts";
@@ -260,6 +261,13 @@ export function ProjectView({
 
   /** The project whose page must make a new clone once it shows. Stay on unsaved changes makes none. */
   const cloneOnOpen = useRef<Project | null>(null);
+  useEffect(
+    () =>
+      subscribeToStay(() => {
+        cloneOnOpen.current = null;
+      }),
+    [],
+  );
   const newCloneRef = useRef<(project: Project) => Promise<void>>(() => Promise.resolve());
   const show = useCallback((next: Page | null): void => {
     setError(null);

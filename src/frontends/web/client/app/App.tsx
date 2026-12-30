@@ -24,6 +24,7 @@ import { approvalNoticeWords, approvalPlace, approvalsOutside } from "../session
 import { AssistantView } from "../sessions/AssistantView.tsx";
 import { unsentTexts } from "../composer/page-unsent-texts.ts";
 import { outbox } from "../composer/page-outbox.ts";
+import { useFirstRead } from "./first-read-hook.ts";
 import { receivePageEvent } from "./page-events.ts";
 import { notificationMarks } from "../alerts/notification-marks.ts";
 import { usePageReturn } from "./page-return-hook.ts";
@@ -333,9 +334,7 @@ function EvaApp({ loginNotice }: { readonly loginNotice: string | null }): React
     return reading;
   }, []);
 
-  useEffect(() => {
-    void refreshSessions();
-  }, [refreshSessions]);
+  useFirstRead(authenticated === null && refusal === null, refreshSessions);
 
   /**
    * A message from the home page made a chat: Chats opens it, as it opens a linked chat. The chat then takes the

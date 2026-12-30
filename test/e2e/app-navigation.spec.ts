@@ -295,3 +295,16 @@ test("a broken address, such as a link that a message cut, opens a page and neve
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   }
 });
+
+test("a first read that fails tries again, so the page does not load for ever", async ({ page }) => {
+  await logIn(page);
+  let reads = 0;
+  await page.route("**/api/sessions", async (route) => {
+    reads += 1;
+    if (reads === 1) return route.fulfill({ status: 503, json: { error: "Eva starts." } });
+    return route.fallback();
+  });
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(reads).toBeGreaterThan(1);
+});

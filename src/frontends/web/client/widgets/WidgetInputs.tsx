@@ -193,7 +193,8 @@ function InputField({
       <span className="field-label">{label}</span>
       <input
         type={input.type === "number" ? "number" : input.type === "url" ? "url" : "text"}
-        value={value === undefined || typeof value === "boolean" ? "" : String(value)}
+        // A number stays a number: as text, "1.0" would turn into "1" while the person types "1.05".
+        value={value === undefined || typeof value === "boolean" ? "" : value}
         autoComplete="off"
         onChange={(event) => {
           const text = event.target.value;

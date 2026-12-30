@@ -37,6 +37,18 @@ const views = [
 /** The screens that need steps before their capture. A pull request adds the scene of the screen that it changes. */
 const scenes: readonly Scene<undefined>[] = [
   {
+    name: "sent-message",
+    // A chat longer than the screen, just after one more message and its short answer (#1585).
+    show: async (page) => {
+      await newChat(page);
+      await send(page, Array.from({ length: 40 }, (_, line) => `Line ${String(line + 1)} of the notes.`).join("\n\n"));
+      await page.locator(".message.answer .answer-actions").first().waitFor();
+      await send(page, "What is next?");
+      await page.locator(".message.answer .answer-actions").nth(1).waitFor();
+      await page.waitForTimeout(1_000);
+    },
+  },
+  {
     name: "chat-states",
     // The list with a chat that works, one that works and is unread, and one that is unread (#1583).
     show: async (page) => {

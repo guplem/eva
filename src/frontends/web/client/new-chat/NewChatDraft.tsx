@@ -14,6 +14,7 @@ import { newMessageId } from "../sessions/conversation-parts.ts";
 import { useShowError } from "../ui/show-error.ts";
 import { ShowListButton } from "../app/MainNav.tsx";
 import { outbox } from "../composer/page-outbox.ts";
+import { noteSend } from "../sessions/send-room.ts";
 import { ChatSuggestions, NewChatGreeting, NewChatSetup } from "./NewChatGreeting.tsx";
 import { goTo } from "../ui/back-layers.ts";
 import { withFixRequest, withProjectMention } from "../composer/mentions.ts";
@@ -220,6 +221,8 @@ export function NewChatDraft({ page, blocker, voiceNotes, onStarted }: NewChatDr
         return false;
       }
       // The outbox sends the message, and tries again on a bad connection (#945).
+      // A person who left this page opens the chat later, and then it shows its end as any chat does.
+      if (open.current) noteSend(chat.id);
       outbox.add({ sessionId: chat.id, text: message, id: newMessageId(), turnCount: 0 });
       try {
         await onStarted(chat, () => open.current);

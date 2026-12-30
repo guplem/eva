@@ -50,6 +50,7 @@ import { type DeliveryActions, deliveryOf, UserMessage } from "./UserMessage.tsx
 import { ProjectReportCard } from "./ProjectReportCard.tsx";
 import { TurnNotes } from "./TurnNotes.tsx";
 import { StoredAnswer, LiveAnswer } from "./Answers.tsx";
+import { noteSend } from "./send-room.ts";
 import { useTurnEndNotice, useTurnRuns, useStartTime } from "./turn-hooks.ts";
 
 export function ChatBranch({
@@ -106,7 +107,7 @@ export function ChatBranch({
   const liveSteps = live.steps[session.id];
   const turnRuns = useTurnRuns(liveSteps !== undefined, turnCount);
   const nextTurnCount = sentTurnCount(turnCount, turnRuns);
-  const pending = keptPending(shownOutbox(sent, nextTurnCount), turnCount);
+  const pending = keptPending(shownOutbox(sent, turnCount, nextTurnCount), turnCount);
   const working = isWorking({ live: liveSteps !== undefined, turnRuns, pending, turnCount });
   const draft = live.drafts[session.id];
   const ended = live.endedSteps[session.id] ?? null;
@@ -153,6 +154,7 @@ export function ChatBranch({
 
   // The outbox sends the message, and tries again on a bad connection. So the box clears at once.
   const send = (message: string): Promise<boolean> => {
+    noteSend(session.id);
     outbox.add({ sessionId: session.id, text: message, id: newMessageId(), turnCount: nextTurnCount });
     return Promise.resolve(true);
   };

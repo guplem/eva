@@ -99,6 +99,13 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
       const active = isMorphing() ? running : null;
       const shown = active === null ? target : sizeOf(element);
       const time = active?.currentTime ?? null;
+      const view = element.closest(".branches");
+      const scroll = view?.scrollTop ?? 0;
+      // The measure below can make the chat shorter for a moment, and the browser then pulls the scroll up. That move
+      // would look like the person's, and the chat would stop to follow its end (#1585).
+      const keepScroll = (): void => {
+        if (view !== null && view.scrollTop !== scroll) view.scrollTop = scroll;
+      };
       active?.cancel();
       release();
       const natural = sizeOf(element);
@@ -108,12 +115,14 @@ export function useBubbleMorph(ref: RefObject<HTMLElement | null>, handoff: Morp
       if (active !== null && typeof time === "number" && typeof now === "number" && !sizeChanged(natural, target)) {
         free = holdParts(element);
         active.startTime = now - time;
+        keepScroll();
         return;
       }
       target = natural;
       running = null;
       if (skip) return;
       if (sizeChanged(shown, natural)) start(shown, natural);
+      keepScroll();
     });
     watcher.observe(element, { childList: true, subtree: true, characterData: true });
     // A change of the window, or an image that loads, resizes the bubble with no mutation. The bubble takes that size

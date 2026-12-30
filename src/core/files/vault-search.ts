@@ -5,7 +5,7 @@
  */
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { maxShownBytes, noWait, projectTitleIn, textOf } from "./file-browser.ts";
+import { maxShownBytes, noWait, projectTitleIn, sniffBytes, textOf } from "./file-browser.ts";
 import { encryptedState } from "../vault/vault-crypto.ts";
 import { isEncryptedOnDisk, secretMatcherOf } from "./secret-paths.ts";
 import { isClonePath } from "./vault-files.ts";
@@ -53,7 +53,7 @@ export function searchVault(
   const root = realpathSync(vaultPath);
   const secrets = secretMatcherOf(root);
   const matches: SearchMatch[] = [];
-  const budget = { entries: maxVisitedEntries, bytes: maxReadBytes };
+  const budget = { entries: maxVisitedEntries, bytes: maxReadBytes, skipped: false };
   const queue: string[] = [""];
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
     for (const entry of sortedEntries(join(root, folder))) {
@@ -78,7 +78,14 @@ export function searchVault(
       if (entry.kind === "folder") queue.push(path);
     }
   }
-  return { matches, complete: true };
+  return { matches, complete: !budget.skipped };
+}
+
+/** The bytes that one walk may still read. */
+export interface ReadBudget {
+  bytes: number;
+  /** True once a text did not fit, so the walk did not see the whole vault. */
+  skipped: boolean;
 }
 
 /** Folders first, then files, each by name, as the folder list shows them. Links and special files are left out. */
@@ -114,7 +121,7 @@ function textMatch(
   path: string,
   name: string,
   needle: string,
-  budget: { bytes: number },
+  budget: ReadBudget,
   redact: (text: string) => string,
 ): SearchMatch | null {
   const lines = plainLinesOf(file, budget);
@@ -132,16 +139,31 @@ function textMatch(
  * The lines of a plain text file, or null for a file that is too large for the budget, binary or
  * encrypted. The read goes through the open file, so a pipe never blocks.
  */
-export function plainLinesOf(file: string, budget: { bytes: number }): string[] | null {
+export function plainLinesOf(file: string, budget: ReadBudget): string[] | null {
   let text: string | null;
   try {
     const handle = openSync(file, constants.O_RDONLY | noWait);
     try {
       const stats = fstatSync(handle);
-      if (!stats.isFile() || stats.size > maxShownBytes || stats.size > budget.bytes) return null;
-      budget.bytes -= stats.size;
+      if (!stats.isFile() || stats.size > maxShownBytes) return null;
+      if (budget.bytes <= 0) {
+        budget.skipped = true;
+        return null;
+      }
+      // The start tells a binary file, so a folder of photos does not use up the budget.
+      const start = Buffer.alloc(Math.min(stats.size, sniffBytes));
+      const started = readSync(handle, start, 0, start.length, 0);
+      budget.bytes -= started;
+      if (start.subarray(0, started).includes(0)) return null;
+      const rest = stats.size - started;
+      if (rest > budget.bytes) {
+        budget.skipped = true;
+        return null;
+      }
+      budget.bytes -= rest;
       const bytes = Buffer.alloc(stats.size);
-      const read = bytes.subarray(0, readSync(handle, bytes, 0, stats.size, 0));
+      start.copy(bytes, 0, 0, started);
+      const read = bytes.subarray(0, started + (rest > 0 ? readSync(handle, bytes, started, rest, started) : 0));
       // An encrypted file holds no words of its own, and any name can hold one, such as a conflict copy.
       if (encryptedState(read) !== "plain") return null;
       text = textOf(read);

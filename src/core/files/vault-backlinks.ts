@@ -14,6 +14,7 @@ import {
   maxVisitedEntries,
   plainLinesOf,
   sortedEntries,
+  type ReadBudget,
 } from "./vault-search.ts";
 
 export interface Backlink {
@@ -66,7 +67,7 @@ export function findBacklinks(vaultPath: string, target: string, redact: (text: 
   const root = realpathSync(vaultPath);
   const secrets = secretMatcherOf(root);
   const links: Backlink[] = [];
-  const budget = { bytes: maxReadBytes };
+  const budget: ReadBudget = { bytes: maxReadBytes, skipped: false };
   let entries = maxVisitedEntries;
   const queue: string[] = [""];
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
@@ -86,7 +87,7 @@ export function findBacklinks(vaultPath: string, target: string, redact: (text: 
       if (links.length >= maxSearchMatches) return { links, complete: false };
     }
   }
-  return { links, complete: true };
+  return { links, complete: !budget.skipped };
 }
 
 /** A macOS name can come in the other Unicode form, so `é` compares equal in both forms. */
@@ -99,7 +100,7 @@ function linkIn(
   path: string,
   name: string,
   place: Place,
-  budget: { bytes: number },
+  budget: ReadBudget,
   redact: (text: string) => string,
 ): Backlink | null {
   const lines = plainLinesOf(file, budget);

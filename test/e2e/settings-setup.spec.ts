@@ -216,3 +216,39 @@ test("Setup: a person who does not use Telegram skips its step, which stays in t
   await openSettings(page, "Connections");
   await expect(page.getByRole("region", { name: "Telegram", exact: true })).toBeVisible();
 });
+
+test("a return to the page shows what changed in the setup meanwhile, such as a paired Telegram bot", async ({
+  page,
+}) => {
+  let paired = false;
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as Record<string, unknown>;
+    const telegram = { paired, pairingCode: paired ? null : "EVA-1A2B3C4D" };
+    await route.fulfill({ response, json: { ...setup, telegram } });
+  });
+  await logIn(page);
+  await openSettings(page, "Connections");
+  await expect(page.getByText(/Telegram is not paired yet/)).toBeVisible();
+  paired = true;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText(/Telegram is not paired yet/)).toHaveCount(0);
+});
+
+test("the page of a setup step sees by itself that the step is done", async ({ page }) => {
+  let done = false;
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as { progress: { key: string }[] };
+    const progress = setup.progress.map((step) =>
+      step.key === "remoteAccess" ? { ...step, state: done ? "done" : "missing", lastCheck: null } : step,
+    );
+    await route.fulfill({ response, json: { ...setup, progress } });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/setup/remoteAccess");
+  const header = page.locator(".step-header");
+  await expect(header).toContainText("Eva sees each change by herself");
+  done = true;
+  await expect(header).not.toContainText("Eva sees each change by herself");
+});

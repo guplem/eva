@@ -112,8 +112,13 @@ self.addEventListener("notificationclick", (event) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
       const open = windows.find((each) => new URL(each.url).origin === self.location.origin);
       if (open === undefined) return self.clients.openWindow(url);
-      await open.navigate(url);
-      return open.focus();
+      try {
+        await open.navigate(url);
+        return await open.focus();
+      } catch {
+        // After a hard reload, no worker controls the page, so the browser refuses the move.
+        return self.clients.openWindow(url);
+      }
     }),
   );
 });

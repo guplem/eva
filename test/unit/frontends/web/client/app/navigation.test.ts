@@ -267,6 +267,16 @@ describe("currentPageName", () => {
     expect(currentPageName("files")).toBe("files");
   });
 });
+describe("a broken address, such as a link that a message cut", () => {
+  test("opens the page above it, and never throws", () => {
+    expect(linkedChatIdOf("#/chat/%E0")).toBeNull();
+    expect(assistantChatIdOf("#/chats/%E0")).toBeNull();
+    expect(evaWorkThingOf("#/eva-work/Projects%2")).toBeNull();
+    expect(projectRouteOf("#/projects/caf%C3")).toEqual({ kind: "list" });
+    expect(projectRouteOf("#/projects/caf%C3/details")).toEqual({ kind: "list" });
+    expect(projectRouteOf("#/projects/example-app/chat/%E0")).toEqual({ kind: "project", projectId: "example-app" });
+  });
+});
 
 describe("chatAddressOf (#935)", () => {
   test("an Assistant chat opens in Chats", () => {

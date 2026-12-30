@@ -278,3 +278,20 @@ test("the nav visor names the approval that waits, and a tap opens the home page
   await expect(visor).not.toHaveClass(/e-firm/);
   await expect(visor).toHaveClass(/e-firm/, { timeout: 5000 });
 });
+
+test("a broken address, such as a link that a message cut, opens a page and never an empty screen", async ({
+  page,
+}) => {
+  await logIn(page);
+  for (const address of [
+    "#/projects/caf%C3",
+    "#/chats/%E0",
+    "#/chat/%E0",
+    "#/eva-work/a%2",
+    "#/settings/engines/%E0",
+  ]) {
+    await page.goto(`/${address}`);
+    await page.reload();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  }
+});

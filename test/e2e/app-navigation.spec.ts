@@ -308,3 +308,23 @@ test("a first read that fails tries again, so the page does not load for ever", 
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   expect(reads).toBeGreaterThan(1);
 });
+
+test("Tab stays in an open dialog, and a close gives the focus back to its opener", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await logIn(page);
+  await page.goto("/#/things");
+  const opener = page.getByRole("button", { name: /^Filters/ });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  // From the last part to the first, and back.
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).not.toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

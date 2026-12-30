@@ -2,8 +2,9 @@
  * The shared dialog: a modal box with a close button. A computer always shows a box, and a phone
  * shows the form that `phoneDialogForm` picks. Escape and the Back button close only the top dialog.
  */
-import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useBackLayer } from "./back-layer-hook.ts";
+import { keepTabInside, returnFocus } from "./dialog-focus.ts";
 import { exitFade, openDialogSelector } from "./exit-fade.ts";
 
 /**
@@ -43,6 +44,8 @@ export function Dialog({
   readonly wide?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
+  // Read at the first render, before a field of the dialog takes the focus.
+  const [opener] = useState(() => document.activeElement);
   const close = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // Refs, so a change of `closeDisabled` or a new `onClose` does not reopen the Escape listener or its focus. A parent
@@ -59,17 +62,24 @@ export function Dialog({
     // An Escape that opened this dialog, such as in a rename field, must not close it at once.
     const openedAt = performance.now();
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.timeStamp < openedAt) return;
+      if ((event.key !== "Escape" && event.key !== "Tab") || event.timeStamp < openedAt) return;
       // One Escape closes only the top dialog, such as the unsaved changes question over a form.
       const dialogs = document.querySelectorAll(openDialogSelector);
-      if (dialogs[dialogs.length - 1] !== box.current) return;
+      if (box.current === null || dialogs[dialogs.length - 1] !== box.current) return;
+      if (event.key === "Tab") {
+        keepTabInside(event, box.current);
+        return;
+      }
       // The sheet forms, such as Push, listen on the window, after the document: they must not close too.
       event.stopPropagation();
       if (!disabled.current) closing.current();
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      returnFocus(opener);
+    };
+  }, [opener]);
   return (
     <div
       ref={exitFade}

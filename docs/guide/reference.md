@@ -403,6 +403,7 @@ A request from Eva's own computer can come from any program there, so only the t
   - When you are logged out, the share waits in the browser. The sheet shows after you log in.
   - The share needs the app's background worker. At the first open of the app, and at the first share after an update of Eva, the worker can be missing. Then Eva opens without the shared items: share again.
 - **Add a link to your text:** in the message box of a web chat, select some text, then paste a web link. The text becomes a Markdown link, such as `[the docs](https://example.com)`. Undo gives back the text. A selection with a line break or a square bracket gets the normal paste.
+- **Read an answer from its start:** when you send a message in a web chat, it moves to the top of the screen, and Eva's answer grows below it. The chat does not scroll on its own, also when the answer is longer than the screen. Only a new request for permission below the screen comes into view. To follow the newest text while Eva writes, scroll to the end of the chat.
 - **A long message:** the text grows to 3 to 10 lines, by the height of the screen, then scrolls. Drag the handle on top of the box to choose another height, and double-click it to go back. On a phone, the text always has room for 3 lines before it scrolls. The arrows button at the top right of the box opens a large editor. **Send** works from it too.
 - **Stop a turn:** while Eva works, the **Send** button becomes **Stop**. In Telegram, send `/stop`. A message that you send while Eva works waits in line, and goes in her next turn. Stop keeps it: `/stop` says so, and a second `/stop` stops that turn too. In the web app, it shows in a dashed outline, with "Waiting for Eva to finish" under it, until she starts on it. Press **Cancel** to take it back, or **Edit** to put its text and its files back in the message box. When she already started on it, the message stays, and a notice says so.
 - **Messages in Telegram:**
@@ -425,6 +426,11 @@ A request from Eva's own computer can come from any program there, so only the t
   - Until then, the chat is in **Archived**, under **Coming back**, with the time of its return. Pick **Remind me later** again to change the time.
   - At that time, the chat goes back to the top of the list as unread. Your devices get a notification. A chat on the hub also sends a line to your Telegram chat, with a button that opens the chat there. When Eva was off at that time, the chat comes back soon after she starts.
   - A message that you send in the chat, or **Unarchive**, brings it back early and ends the reminder. An answer that Eva sends there by herself also brings it back, but the reminder still comes.
+- **The state of a chat in the list:** a pill beside the chat says what goes on there.
+  - **Needs you:** Eva waits for your answer.
+  - **Working**, grey with a dot that breathes: Eva works there, also when only background tasks still run. A chat also shows it while a Project chat does the work that the chat gave it.
+  - **Working** with a blue ring: Eva works there, and an earlier answer or a fork is unread.
+  - **Unread:** an answer waits, and Eva is done.
 - **Mark a chat as unread:** pick **Mark as unread** in the "More actions" menu (•••) of the chat. It marks the branch in view. You can also right-click a chat or a fork in the list, or a row of the branch map. On a chat in the list, it marks the main line.
   - The last answer of that branch shows as unread again on every device, as a reminder.
   - When you mark the open chat, the page leaves it. It also leaves when the marked answer is on the screen. Chats then opens the New chat page. Projects opens the project page.

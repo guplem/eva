@@ -538,6 +538,18 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
     yield* FakeEngine.answer(request, `${words}More words to end it.`);
     return;
   }
+  // An answer that streams past the end of the screen, for the place of a sent message (#1585).
+  if (lastLine.includes("tell me a saga")) {
+    const parts = Array.from({ length: 70 }, (_, part) => `Part ${String(part + 1)} of the saga goes on.\n\n`);
+    for (const text of parts) {
+      yield { kind: "text_delta", text };
+      await Bun.sleep(50);
+    }
+    if (lastLine.includes("ask"))
+      await request.requestApproval({ requestId: "", toolName: "Bash", summary: "echo saga" });
+    yield* FakeEngine.answer(request, parts.join(""));
+    return;
+  }
   if (lastLine.includes("live vault link")) {
     // The approval holds the turn, so the test sees the live link before the stored one (#1205).
     const answer = `See \`Journal/2027-trips.md\`.\n\n${"Then read what it holds. ".repeat(8)}`;
@@ -730,7 +742,7 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   if (request.mode === "assistant" && lastLine.includes("give work")) {
     await eva.projectWork.start({
       projectId: "2025-03-02-1015-example-app",
-      request: "Fix the login bug.",
+      request: lastLine.includes("without end") ? "Tidy the code without end." : "Fix the login bug.",
       reportToSessionId: request.environment["EVA_SESSION_ID"] ?? null,
     });
     yield* FakeEngine.answer(request, "Started the work.");
@@ -748,6 +760,14 @@ const engine = new FakeEngine(async function* (request, turnNumber) {
   }
   // Long enough for the person to open another chat before the answer comes.
   if (lastLine.includes("slow")) await Bun.sleep(2_000);
+  // Work that runs until the person stops it, so a test can look at a chat that works for as long as it needs (#1583).
+  // The answer leaves out the message: a report that repeats it would start work without end in the asking chat.
+  if (lastLine.includes("without end")) {
+    if (!request.signal.aborted)
+      await new Promise((resolve) => request.signal.addEventListener("abort", resolve, { once: true }));
+    yield* FakeEngine.answer(request, "Stopped.");
+    return;
+  }
   yield* FakeEngine.answer(request, `**Echo ${String(turnNumber)}**: ${lastLine}`);
 });
 

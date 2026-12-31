@@ -90,9 +90,19 @@ export function useArchiveItem(onDone: (chat: ChatFacts) => Promise<void>): (cha
   });
 }
 
-/** The state of a chat in a list, as a word on a pill with a dot. No state shows no pill. */
+/**
+ * The state of a chat in a list, as a word on a pill with a dot. No state shows no pill. A ring around
+ * "Working" shows an unread answer, and a screen reader hears it (#1583).
+ */
 export function ChatStatePill({ state }: { readonly state: ChatState }): ReactElement | null {
-  return state === null ? null : <span className={`status-pill ${state}`}>{chatStateLabels[state]}</span>;
+  if (state === null) return null;
+  const both = state === "working-unread";
+  return (
+    <span className={`status-pill ${both ? "working has-unread" : state}`}>
+      {chatStateLabels[state]}
+      {both && <span className="visually-hidden">, unread answer</span>}
+    </span>
+  );
 }
 
 /** The phone breakpoint of the `max-width: 760px` rules in `styles/`. */

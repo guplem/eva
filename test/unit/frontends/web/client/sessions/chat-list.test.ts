@@ -7,13 +7,17 @@ import {
   chatForks,
   chatTime,
   groupChats,
+  isUnread,
   matchesSearch,
+  openChatState,
   rootChats,
   rootIdOf,
   shareChoices,
   shownChat,
   chatTree,
   unreadChats,
+  workingSessions,
+  type WorkFacts,
 } from "../../../../../../src/frontends/web/client/sessions/chat-list.ts";
 import type { SessionRecord } from "../../../../../../src/core/sessions/session-store.ts";
 
@@ -131,8 +135,13 @@ describe("chatState", () => {
     expect(chatState([unseen("root"), seen("fork")], running, ["fork"])).toBe("needs-you");
   });
 
-  test("a running turn in the chat or a fork shows that Eva works, also with an unseen answer", () => {
-    expect(chatState([unseen("root"), seen("fork")], running, ["other"])).toBe("working");
+  test("a running turn in the chat or a fork shows that Eva works", () => {
+    expect(chatState([seen("root"), seen("fork")], running, ["other"])).toBe("working");
+  });
+
+  test("a chat that works and has an unseen answer, in the chat or a fork, shows both (#1583)", () => {
+    expect(chatState([unseen("root"), seen("fork")], running, ["other"])).toBe("working-unread");
+    expect(chatState([seen("root"), unseen("fork")], running, ["other"])).toBe("working-unread");
   });
 
   test("an answer that the person did not see in the chat or a fork makes the chat unread (issue 381)", () => {
@@ -147,6 +156,51 @@ describe("chatState", () => {
     const evas = { ...unseen("root"), reportsTo: "asking" };
     expect(chatState([evas], running, [])).toBeNull();
     expect(chatState([evas, unseen("side")], running, [])).toBe("unread");
+  });
+});
+
+describe("workingSessions", () => {
+  const session = (id: string, reportsTo: string | null, turnCount: number): WorkFacts => ({
+    id,
+    reportsTo,
+    turnCount,
+  });
+  const runs =
+    (...ids: string[]) =>
+    (id: string): boolean =>
+      ids.includes(id);
+
+  test("holds each chat whose turn runs", () => {
+    const sessions = [session("a", null, 1), session("b", null, 0)];
+    expect([...workingSessions(sessions, runs("b"))]).toEqual(["b"]);
+  });
+
+  test("a chat works too while the Project chat that it gave work to runs, after its own turn ended (#1583)", () => {
+    const sessions = [session("asking", null, 1), session("work", "asking", 0)];
+    expect(workingSessions(sessions, runs("work")).has("asking")).toBe(true);
+    expect(workingSessions(sessions, runs()).has("asking")).toBe(false);
+  });
+
+  test("a later turn of that Project chat is the person's own, so the asking chat rests", () => {
+    const sessions = [session("asking", null, 1), session("work", "asking", 1)];
+    expect([...workingSessions(sessions, runs("work"))]).toEqual(["work"]);
+  });
+});
+
+describe("openChatState", () => {
+  test("the chat on screen is never unread, but it still works or needs the person (#1583)", () => {
+    expect(openChatState("unread")).toBeNull();
+    expect(openChatState("working-unread")).toBe("working");
+    expect(openChatState("working")).toBe("working");
+    expect(openChatState("needs-you")).toBe("needs-you");
+    expect(openChatState(null)).toBeNull();
+  });
+});
+
+describe("isUnread", () => {
+  test("holds for an unread chat, also while Eva works in it (#1583)", () => {
+    const states = [null, "needs-you", "working", "working-unread", "unread"] as const;
+    expect(states.filter(isUnread)).toEqual(["working-unread", "unread"]);
   });
 });
 

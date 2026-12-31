@@ -11,10 +11,10 @@ import { displayFormat } from "../ui/display-format.ts";
 export type ChatGroup = "Today" | "This week" | "Older";
 
 /**
- * "Needs you" wins over "Working": the turn waits for the approval. "Working" wins over "Unread":
- * the answer that the person did not see is not the last one.
+ * "Needs you" wins over "Working": the turn waits for the approval. "Working" covers foreground and background
+ * work (`workingSessions`). It keeps an unread answer of an earlier turn or a fork (#1583).
  */
-export type ChatState = "needs-you" | "working" | "unread" | null;
+export type ChatState = "needs-you" | "working" | "working-unread" | "unread" | null;
 
 const dayMs = 24 * 60 * 60 * 1000;
 // Fixed English names: the rest of the page is in English, whatever the browser's language.
@@ -56,7 +56,9 @@ export function chatTime(at: Date, now: Date, clock: Clock | null = displayForma
 export function chatPreview(chat: Pick<ListedSession, "lastTurn">, state: ChatState = null): string {
   if (state === "needs-you") return "Eva waits for your answer";
   const last = chat.lastTurn;
-  if (last === null) return state === "working" ? "Eva is working on it" : "No messages yet";
+  // In a chat that is also unread, the unseen answer is in a fork, and the chat itself has no turn yet.
+  if (last === null)
+    return state === "working" || state === "working-unread" ? "Eva is working on it" : "No messages yet";
   const line = oneLine(last.failure ?? "") || oneLine(shownAnswerText(last.answerText)) || oneLine(turnLine(last));
   if (line === "") return "No messages yet";
   // By code point, so the cut never splits an emoji.
@@ -68,6 +70,28 @@ function oneLine(text: string): string {
   return plainLine(text, previewLength * 4);
 }
 
+/** What tells whether a session does work, or waits for the work that it gave to a Project chat. */
+export type WorkFacts = Pick<SessionRecord, "id" | "reportsTo"> & Pick<ListedSession, "turnCount">;
+
+/**
+ * The ids of the sessions that work. A turn runs until the background tasks of its engine end, but the work that a
+ * chat gives to a Project chat goes on after the turn. So the asking chat works until that work ends (#1583).
+ * The pill can then rest for a moment: Eva reads the state of the clone before she sends the result.
+ * That work is the first turn of the Project chat: each later one is the person's own.
+ */
+export function workingSessions(
+  sessions: readonly WorkFacts[],
+  isRunning: (sessionId: string) => boolean,
+): ReadonlySet<string> {
+  return new Set(
+    sessions
+      .filter((session) => isRunning(session.id))
+      .flatMap((session) =>
+        session.reportsTo === null || session.turnCount > 0 ? [session.id] : [session.id, session.reportsTo],
+      ),
+  );
+}
+
 /** The state of a chat and its forks. Any session of the tree counts. */
 export function chatState(
   tree: readonly (Pick<SessionRecord, "id"> & UnseenFacts)[],
@@ -75,8 +99,19 @@ export function chatState(
   approvalSessionIds: readonly string[],
 ): ChatState {
   if (tree.some((session) => approvalSessionIds.includes(session.id))) return "needs-you";
-  if (tree.some((session) => isRunning(session.id))) return "working";
-  return tree.some(hasUnseenTurns) ? "unread" : null;
+  const unread = tree.some(hasUnseenTurns);
+  if (tree.some((session) => isRunning(session.id))) return unread ? "working-unread" : "working";
+  return unread ? "unread" : null;
+}
+
+/** The state of the chat on screen. The person reads it now, and its mark reaches the core a moment later. */
+export function openChatState(state: ChatState): ChatState {
+  if (state === "working-unread") return "working";
+  return state === "unread" ? null : state;
+}
+
+export function isUnread(state: ChatState): boolean {
+  return state === "unread" || state === "working-unread";
 }
 
 /**
@@ -139,6 +174,7 @@ export function groupChats<Chat>(
 export const chatStateLabels: Record<NonNullable<ChatState>, string> = {
   "needs-you": "Needs you",
   working: "Working",
+  "working-unread": "Working",
   unread: "Unread",
 };
 

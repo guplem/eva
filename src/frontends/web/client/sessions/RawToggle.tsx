@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
-import { scrollToKeepPlace } from "../composer/send-glide.ts";
+import { scrollToKeepPlace } from "./send-room.ts";
 import { skipNextMorph } from "./bubble-morph-player.ts";
 import { Icon } from "../ui/icons.tsx";
 
@@ -27,7 +27,7 @@ export function RawToggle({
     placeBefore.current = null;
     if (element === null || before === null) return;
     const moved = element.getBoundingClientRect().top - before.top;
-    const view = element.closest(".branches");
+    const view = element.closest<HTMLElement>(".branches");
     if (view !== null) scrollToKeepPlace(view, moved, before.scroll);
   }, [raw]);
   return (

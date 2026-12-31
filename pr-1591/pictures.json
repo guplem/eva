@@ -8,5 +8,9 @@
     "caption": "Menu of an open chat, phone: Archive fork",
     "now": "24d4dea6.webp",
     "before": "24d4dea6-before.webp"
+  },
+  {
+    "caption": "Archived list, computer: an archived fork has its own row",
+    "now": "1cd1a884.webp"
   }
 ]

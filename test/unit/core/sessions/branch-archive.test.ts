@@ -110,12 +110,52 @@ describe("a reminder of one branch", () => {
     expect(sent.at(-2)).toMatchObject({ sessionId: "main", remindedBranchId: "main" });
   });
 
+  test("ends when the person archives the branch again as the last one, with no reminder", () => {
+    const { changes, store } = parts;
+    changes.setBranchArchived("one", true, at(60));
+    changes.showForMessage("one", false);
+    changes.setBranchArchived("main", true);
+    changes.setBranchArchived("two", true);
+    changes.setBranchArchived("one", true);
+    expect(store.get("one")?.branchRemindAt).toBeNull();
+    now = new Date(at(60));
+    changes.wakeReminders();
+    expect(archived()).toContain("chat");
+  });
+
+  test("of a branch and of its chat at one time come once each, also when the branch is stored first", () => {
+    parts.dispose();
+    parts = sessionParts({ now: () => now });
+    const { changes, store, sent } = parts;
+    store.save(chatRecord("one", { parentId: "main", turns: [{}] }));
+    store.save(chatRecord("main", { turns: [{}] }));
+    changes.setBranchArchived("one", true, at(60));
+    changes.setArchived("main", true, at(60));
+    now = new Date(at(60));
+    changes.wakeReminders();
+    changes.wakeReminders();
+    expect(archived()).toEqual([]);
+    const reminded = sent.flatMap((event) =>
+      event.kind === "session_archived" && event.remindedBranchId !== undefined ? [event.remindedBranchId] : [],
+    );
+    expect(reminded).toEqual(["one", "main"]);
+  });
+
   test("also shows the chat when the person archived it after the branch came back early", () => {
-    const { changes } = parts;
+    const { changes, store } = parts;
     changes.setBranchArchived("one", true, at(60));
     changes.showForMessage("one", false);
     changes.setArchived("main", true);
     now = new Date(at(60));
+    // A full disk must not lose the reminder: the next minute tries again.
+    const save = store.save.bind(store);
+    store.save = (session): void => {
+      store.save = save;
+      store.keep(session);
+      throw new Error("The disk is full.");
+    };
+    changes.wakeReminders();
+    expect(archived()).toEqual(["chat"]);
     changes.wakeReminders();
     expect(archived()).toEqual([]);
   });

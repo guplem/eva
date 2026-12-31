@@ -179,6 +179,18 @@ describe("delete one branch (issue 647)", () => {
     expect(manager.get(first.id).branchArchived).toBe(true);
   });
 
+  test("a delete in an archived chat keeps the reminder of the branch that stays (#1589)", async () => {
+    const manager = createManager(new FakeEngine());
+    const root = newAssistantSession(manager);
+    await manager.send(root, "one");
+    const fork = manager.fork(root, manager.get(root).turns[0]!.lastMessageId!);
+    const remindAt = "2999-01-01T09:00:00.000Z";
+    manager.setBranchArchived(root, true, remindAt);
+    manager.setArchived(root, true);
+    manager.deleteBranch(fork.id);
+    expect(manager.get(root)).toMatchObject({ archived: true, remindAt, branchArchived: false });
+  });
+
   test("the main line in the list goes, and its archived heir takes the chat to the archive (#1589)", async () => {
     const manager = createManager(new FakeEngine());
     const { root, first, second } = await chatWithForks(manager);

@@ -194,7 +194,7 @@ export class SessionDeletion {
     if (newest === undefined || branches.some((branch) => !branch.branchArchived)) return;
     this.options.store.save({ ...newest, branchArchived: false, branchRemindAt: null });
     const chat = this.tree.chatOf(sessionId);
-    if (!chat.archived) this.options.store.save({ ...chat, archived: true, remindAt: newest.branchRemindAt });
+    this.options.store.save({ ...chat, archived: true, remindAt: chat.remindAt ?? newest.branchRemindAt });
   }
 
   private dropRecord(id: string): void {

@@ -18,6 +18,19 @@ const focusable = [
   "[tabindex]",
 ].join(", ");
 
+/**
+ * Makes a stop of each long text that scrolls and holds no other stop, so the arrow keys can move it. Chrome stops
+ * there by itself and Safari does not, so the attribute gives each browser the same stops.
+ */
+function stopAtScrollingText(box: HTMLElement): void {
+  for (const element of box.querySelectorAll<HTMLElement>("*")) {
+    if (element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth) continue;
+    if (element.matches(focusable) || element.querySelector(focusable) !== null) continue;
+    const { overflowX, overflowY } = getComputedStyle(element);
+    if (/auto|scroll/.test(overflowX + overflowY)) element.tabIndex = 0;
+  }
+}
+
 /** The parts of the box that Tab stops at, in order. Tab stops at one radio button of a group: the chosen one. */
 function tabStops(box: HTMLElement): HTMLElement[] {
   return [...box.querySelectorAll<HTMLElement>(focusable)].filter((element) => {
@@ -30,6 +43,7 @@ function tabStops(box: HTMLElement): HTMLElement[] {
 /** Moves Tab from the last part of the box to the first, and back with Shift. */
 export function keepTabInside(event: KeyboardEvent, box: HTMLElement): void {
   if (event.key !== "Tab" || event.defaultPrevented) return;
+  stopAtScrollingText(box);
   const stops = tabStops(box);
   const first = stops[0];
   const last = stops[stops.length - 1];

@@ -127,11 +127,13 @@ export class TelegramChats {
       ...(left > 0 ? [`…and ${String(left)} more. Add words to search, such as /chats gym.`] : []),
     ].join("\n");
     await sender.send(chatId, topicId, text, {
-      inline_keyboard: matching
-        .slice(0, chatListLimit)
-        .map((chat) => [
-          { text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`, callback_data: `o:${chat.id}` },
-        ]),
+      inline_keyboard: matching.slice(0, chatListLimit).map((chat) => [
+        {
+          text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`,
+          // A press must not open a main line that the person archived alone (#1589).
+          callback_data: `o:${eva.sessions.openBranchOf(chat.id).id}`,
+        },
+      ]),
     });
   }
 
@@ -146,6 +148,8 @@ export class TelegramChats {
       await sender.send(chatId, topicId, "That chat no longer exists.");
       return;
     }
+    // A fork keeps an old copy of the title (#1589).
+    const { title } = this.options.eva.sessions.chatOf(sessionId);
     const bound = targetOf(this.options.state, sessionId, this.options.pairedChat());
     if (bound !== null) {
       await sender.send(
@@ -153,16 +157,16 @@ export class TelegramChats {
         topicId,
         bound.topicId === null
           ? "This chat already continues in the main chat."
-          : `This chat already has its topic: ${topicName(bound.chatId, bound.topicId, session.title, this.options.username())}.`,
+          : `This chat already has its topic: ${topicName(bound.chatId, bound.topicId, title, this.options.username())}.`,
       );
       return;
     }
-    const opened = await this.openTopicFor(chatId, sessionId, session.title);
+    const opened = await this.openTopicFor(chatId, sessionId, title);
     if (opened.kind === "opened") {
       await sender.send(
         chatId,
         topicId,
-        `This chat continues in ${topicName(chatId, opened.topicId, session.title, this.options.username())}.`,
+        `This chat continues in ${topicName(chatId, opened.topicId, title, this.options.username())}.`,
       );
       return;
     }
@@ -191,7 +195,7 @@ export class TelegramChats {
       await sender.send(
         chatId,
         null,
-        `The main chat now continues “${session.title}”. The chat before it stays in the web app and in /chats.`,
+        `The main chat now continues “${title}”. The chat before it stays in the web app and in /chats.`,
       );
       await this.showHistory(chatId, null, sessionId, opened.history);
     } finally {

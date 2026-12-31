@@ -2,7 +2,14 @@
 import { chatActivityTime, type ChatActivityFacts } from "../../../../shared/chat-activity.ts";
 import { shownAnswerText } from "../../../../shared/file-markers.ts";
 import type { ListedSession, SessionRecord } from "../api/api.ts";
-import { branchNames, firstShownBranch, hasUnseenTurns, type BranchSession, type UnseenFacts } from "./branch-path.ts";
+import {
+  branchesInList,
+  branchNames,
+  firstShownBranch,
+  hasUnseenTurns,
+  type BranchSession,
+  type UnseenFacts,
+} from "./branch-path.ts";
 import { plainLine } from "../../../../shared/plain-line.ts";
 import { turnLine } from "../../../../shared/project-report.ts";
 import { clockTime, type Clock } from "../../../../shared/time-format.ts";
@@ -116,13 +123,13 @@ export function isUnread(state: ChatState): boolean {
 
 /**
  * The first chats whose tree has an answer that the person did not see, for the badges of the
- * main navigation and the project list (#614). An archived chat waits apart, so it does not count.
- * Neither does the chat on screen: the person reads it now, and its mark reaches the core a moment later.
+ * main navigation and the project list (#614). An archived chat or branch waits apart, so it does not count.
+ * Neither does the chat on screen: the person reads it now, and its mark reaches the core a moment later. A chat that
+ * shows an archived branch is not on screen for the list (#1589).
  */
-export function unreadChats<S extends Pick<SessionRecord, "id" | "parentId" | "archived"> & UnseenFacts>(
-  sessions: readonly S[],
-  shownIds: readonly string[],
-): S[] {
+export function unreadChats<
+  S extends Pick<SessionRecord, "id" | "parentId" | "archived"> & Pick<BranchSession, "branchArchived"> & UnseenFacts,
+>(sessions: readonly S[], shownIds: readonly string[]): S[] {
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const rootOf = (session: S): S => {
     let root = session;
@@ -137,12 +144,12 @@ export function unreadChats<S extends Pick<SessionRecord, "id" | "parentId" | "a
   const shownRoots = new Set(
     shownIds.flatMap((id) => {
       const shown = byId.get(id);
-      return shown === undefined ? [] : [rootOf(shown).id];
+      return shown === undefined || shown.branchArchived === true ? [] : [rootOf(shown).id];
     }),
   );
   const unread = new Map<string, S>();
   for (const session of sessions) {
-    if (!hasUnseenTurns(session)) continue;
+    if (session.branchArchived === true || !hasUnseenTurns(session)) continue;
     const root = rootOf(session);
     if (!root.archived && !shownRoots.has(root.id)) unread.set(root.id, root);
   }
@@ -178,13 +185,17 @@ export const chatStateLabels: Record<NonNullable<ChatState>, string> = {
   unread: "Unread",
 };
 
-/** The branches that a chat lists under its row, by name. A chat with no fork lists none. */
-export function chatForks<S extends Pick<BranchSession, "id" | "forkName">>(
+/**
+ * The branches that a chat lists under its row, by name. A chat with one branch in the list shows none: its row opens
+ * that branch. A branch that the person archived alone has a row of its own in the archived list (#1589).
+ */
+export function chatForks<S extends Pick<BranchSession, "id" | "forkName" | "branchArchived">>(
   tree: readonly S[],
 ): { readonly session: S; readonly name: string }[] {
-  if (tree.length < 2) return [];
+  const listed = branchesInList(tree);
+  if (listed.length < 2) return [];
   const names = branchNames(tree);
-  return tree.map((session) => ({ session, name: names.get(session.id) ?? "" }));
+  return listed.map((session) => ({ session, name: names.get(session.id) ?? "" }));
 }
 
 /** The facts that link a chat to its forks. */
@@ -218,6 +229,77 @@ export function rootChats<S extends ChatLink & ChatActivityFacts>(sessions: read
   return sessions
     .filter((session) => session.parentId === null)
     .sort((first, second) => chatActivityTime(second).localeCompare(chatActivityTime(first)));
+}
+
+/** The branch whose last message a chat shows in the list: the main line, or the newest one when it is archived. */
+export function listedBranch<S extends ChatLink & Pick<BranchSession, "lastTurnAt" | "createdAt" | "branchArchived">>(
+  root: S,
+  sessions: readonly S[],
+): S {
+  return root.branchArchived === true ? firstShownBranch([root, ...descendantsOf(root.id, sessions)]) : root;
+}
+
+/** One row of the archived list: a whole chat, or one branch that the person archived alone (#1589). */
+export interface ArchivedRow<S> {
+  /** The first chat, which gives the title. */
+  readonly chat: S;
+  /** The branch that the row opens, or null for a whole chat. */
+  readonly branch: S | null;
+  /** The name of the branch, or null for a whole chat. */
+  readonly name: string | null;
+  readonly remindAt: string | null;
+}
+
+/** The rows of the archived list, the newest activity first. `roots` are the first chats of Chats. */
+export function archivedRows<
+  S extends ChatLink &
+    ChatActivityFacts &
+    Pick<SessionRecord, "archived" | "remindAt" | "branchRemindAt"> &
+    Pick<BranchSession, "forkName" | "branchArchived">,
+>(roots: readonly S[], sessions: readonly S[]): ArchivedRow<S>[] {
+  const rows = roots.flatMap((chat): ArchivedRow<S>[] => {
+    const tree = chatTree(chat, sessions);
+    const names = branchNames(tree);
+    return [
+      ...(chat.archived ? [{ chat, branch: null, name: null, remindAt: chat.remindAt }] : []),
+      ...tree
+        .filter((branch) => branch.branchArchived === true)
+        .map((branch) => ({ chat, branch, name: names.get(branch.id) ?? "", remindAt: branch.branchRemindAt })),
+    ];
+  });
+  const timeOf = (row: ArchivedRow<S>): string => chatActivityTime(row.branch ?? row.chat);
+  return rows.sort((first, second) => timeOf(second).localeCompare(timeOf(first)));
+}
+
+/** What the archive items of a menu change: a whole chat, or one branch of it (#1589). */
+export interface ArchiveTarget {
+  readonly sessionId: string;
+  readonly onlyBranch: boolean;
+  readonly archived: boolean;
+  readonly remindAt: string | null;
+}
+
+export function chatArchiveTarget(chat: Pick<SessionRecord, "id" | "archived" | "remindAt">): ArchiveTarget {
+  return { sessionId: chat.id, onlyBranch: false, archived: chat.archived, remindAt: chat.remindAt };
+}
+
+/**
+ * What the archive items of one branch change. A branch that is alone in the list stands for its whole chat, and so does
+ * a branch of an archived chat. A branch that the person archived alone stays apart, also in an archived chat.
+ */
+export function branchArchiveTarget<
+  S extends ChatLink & Pick<SessionRecord, "archived" | "remindAt" | "branchArchived" | "branchRemindAt">,
+>(branch: S, sessions: readonly S[]): ArchiveTarget {
+  const rootId = rootIdOf(branch, sessions);
+  const root = sessions.find((session) => session.id === rootId) ?? branch;
+  const alone = branchesInList(chatTree(root, sessions)).length < 2;
+  if (!branch.branchArchived && (root.archived || alone)) return chatArchiveTarget(root);
+  return {
+    sessionId: branch.id,
+    onlyBranch: true,
+    archived: branch.branchArchived,
+    remindAt: branch.branchRemindAt,
+  };
 }
 
 /**
@@ -255,7 +337,10 @@ export interface ShareChoice<S> {
  * share goes to the box of the branch that the chat shows when it opens, because each branch has its own box.
  */
 export function shareChoices<
-  S extends ChatLink & ChatActivityFacts & Pick<SessionRecord, "mode" | "archived" | "title">,
+  S extends ChatLink &
+    ChatActivityFacts &
+    Pick<SessionRecord, "mode" | "archived" | "title"> &
+    Pick<BranchSession, "branchArchived">,
 >(sessions: readonly S[], query: string): ShareChoice<S>[] {
   return rootChats(sessions.filter((session) => session.mode === "assistant"))
     .filter((chat) => !chat.archived && matchesSearch(chat.title, query))

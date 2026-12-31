@@ -1,10 +1,13 @@
 /** Assistant mode: chats in the sidebar, the conversation, background tasks. */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import { api, type ChatBlocker, type ChatFacts, type ListedSession, type SessionRecord } from "../api/api.ts";
+import { api, type ChatBlocker, type ListedSession, type SessionRecord } from "../api/api.ts";
 import { ChatPages, useChatPageState } from "../pages/page-context.ts";
 import { PinnedBar, PinnedColumn, turnsKey, usePinnedLayout } from "../pages/PinnedPage.tsx";
 import { useShownChat, type ChatApprovals } from "./ApprovalCard.tsx";
 import {
+  archivedRows,
+  branchArchiveTarget,
+  chatArchiveTarget,
   chatForks,
   chatPreview,
   chatState,
@@ -13,12 +16,14 @@ import {
   chatTree,
   groupChats,
   isUnread,
+  listedBranch,
   matchesSearch,
   openChatState,
   rootChats,
   rootIdOf,
   shownChat,
   workingSessions,
+  type ArchivedRow,
   type ChatState,
 } from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
@@ -26,7 +31,8 @@ import { useOpenedTree } from "./opened-chats.ts";
 import { ChatPanelLoading, ChatSkeleton } from "./ChatSkeleton.tsx";
 import { latestId, type LiveState } from "../api/live-state.ts";
 import { chatSubtitle } from "./chat-details.ts";
-import { seenPart, showsLastTurn } from "./branch-path.ts";
+import { BranchArchiveItems } from "./branch-archive.ts";
+import { branchesInList, firstShownBranch, seenPart, showsLastTurn } from "./branch-path.ts";
 import { BranchesButton, useBranchStates, useForkMenu, useShownBranch } from "./Branches.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { Icon } from "../ui/icons.tsx";
@@ -50,7 +56,7 @@ import { assistantChatAddressOf, assistantChatIdOf, linkedChatIdOf, newChatPageI
 import { setReloadAddress } from "../app/page-freshness.ts";
 import { tabLinkProps } from "../ui/new-tab.ts";
 import { goTo, replaceAddress } from "../ui/back-layers.ts";
-import { useRemindItem } from "./ChatReminder.tsx";
+import { useRemindItem, type ArchiveDone } from "./ChatReminder.tsx";
 import { waitingChats } from "./chat-reminders.ts";
 import { snoozeLabel } from "../alerts/notification-center.ts";
 import { LeaveMarkedChat, useMarkUnreadItem } from "./mark-unread.ts";
@@ -93,9 +99,9 @@ export function AssistantView({
   const approvalSessionIds = approvals.pending.map((approval) => approval.sessionId);
   const roots = rootChats(sessions.filter((session) => session.mode === "assistant"));
   const active = roots.filter((chat) => !chat.archived);
-  const archivedCount = roots.length - active.length;
+  // Whole chats, and the branches that the person archived alone (#1589).
+  const archived = archivedRows(roots, sessions);
   const [showArchived, setShowArchived] = useState(false);
-  const chats = showArchived ? roots.filter((chat) => chat.archived) : active;
   // The address names the open chat, so Back goes to the chat or the list before.
   const [selectedId, setSelectedId] = useState(() => assistantChatIdOf(window.location.hash));
   useEffect(() => {
@@ -108,10 +114,20 @@ export function AssistantView({
   }, []);
   const [query, setQuery] = useState("");
   const isPhone = useIsPhone();
-  /** An archived chat leaves the page, so the list opens another one. */
-  const afterArchive = async (chat: ChatFacts): Promise<void> => {
+  /** The branch on screen now. A request that ends later reads it, not the branch of its own render. */
+  const shownNow = useRef<{ readonly id: string | null; readonly leave: () => void }>({
+    id: null,
+    leave: () => undefined,
+  });
+  /** An archived chat leaves the page, so the list opens another one. An archived branch leaves it to another branch. */
+  const afterArchive: ArchiveDone = async (target, isArchived) => {
+    if (isArchived && target.onlyBranch && shownNow.current.id === target.sessionId) {
+      // As for a chat below: the list opens first, so the branch behind it is never marked as seen.
+      if (isPhone) onShowList();
+      shownNow.current.leave();
+    }
     // The address, not this render: the person may have opened another chat while the request ran.
-    if (chat.archived && assistantChatIdOf(window.location.hash) === chat.id) {
+    if (isArchived && !target.onlyBranch && assistantChatIdOf(window.location.hash) === target.sessionId) {
       setSelectedId(null);
       replaceAddress(assistantChatAddressOf(null));
       // A phone shows one chat at a time, so another chat in its place looks like no archive (#1237).
@@ -121,9 +137,14 @@ export function AssistantView({
     await onChanged();
   };
   const archiveItem = useArchiveItem(afterArchive);
-  const reminder = useRemindItem(afterArchive, (chat) =>
-    listRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(chat.id)}"]`)?.focus(),
-  );
+  const reminder = useRemindItem(afterArchive, ({ sessionId }) => focusRow("data-chat-id", sessionId));
+  const branchReminder = useRemindItem(afterArchive, ({ sessionId }) => focusRow("data-branch-id", sessionId));
+  const branchArchiveItems = (branchId: string): MenuItem[] => {
+    const branch = sessions.find((session) => session.id === branchId);
+    if (branch === undefined) return [];
+    const target = branchArchiveTarget(branch, sessions);
+    return [branchReminder.item(target), archiveItem(target)];
+  };
   /** Switches the sidebar between the chats and the archived chats. The open chat stays open. */
   const showList = (archived: boolean): void => {
     setShowArchived(archived);
@@ -137,7 +158,12 @@ export function AssistantView({
     () => setShowArchived(true),
   );
   // The turn start lists the new chat, and the chat then opens before its turn is stored.
-  const shown = chats.filter((chat) => matchesSearch(chat.title, query));
+  const shown = active.filter((chat) => matchesSearch(chat.title, query));
+  const shownRows = archived.filter(
+    ({ chat, name }) => matchesSearch(chat.title, query) || (name !== null && matchesSearch(name, query)),
+  );
+  const isListEmpty = showArchived ? archived.length === 0 : active.length === 0;
+  const hasNoMatch = showArchived ? shownRows.length === 0 : shown.length === 0;
   const now = new Date();
   // The list knows the turns that ran before this page loaded. The events know the newer ones.
   const isRunning = (sessionId: string): boolean =>
@@ -163,7 +189,12 @@ export function AssistantView({
     drafting || (keptId === newChatPageId && !hasNamed)
       ? undefined
       : // An archived chat must leave the page, so the archived list gives a chat only when there is no other.
-        shownChat({ roots, listed: active.length > 0 ? active : chats, namedIds, keptIds: idsNow(keptId) });
+        shownChat({
+          roots,
+          listed: active.length > 0 || !showArchived ? active : roots,
+          namedIds,
+          keptIds: idsNow(keptId),
+        });
   const nextKeptId = drafting || hasNamed ? null : (selected?.id ?? newChatPageId);
   if (nextKeptId !== (kept?.id ?? null) || (kept !== null && kept.under !== selectedId))
     setKept(nextKeptId === null ? null : { under: selectedId, id: nextKeptId });
@@ -187,6 +218,19 @@ export function AssistantView({
   // A fork that the person picks in the list opens like a link to it.
   const [pickedBranchId, setPickedBranchId] = useState<string | null>(null);
   const branch = useShownBranch(tree, linkedChat?.id ?? pickedBranchId, live.heirs);
+  useEffect(() => {
+    shownNow.current = {
+      id: branch.id,
+      leave: () => {
+        const [next, ...others] = branchesInList(tree).filter((session) => session.id !== branch.id);
+        if (next !== undefined) branch.show(firstShownBranch([next, ...others]).id);
+      },
+    };
+    // A request that ends after the person left Chats must not open the list on another page.
+    return () => {
+      shownNow.current = { id: null, leave: () => undefined };
+    };
+  });
   useEffect(() => {
     // The address names the fork that took the place of the deleted first branch, so a reload opens it.
     if (selectedNow === null || selectedNow === selectedId || selected?.id !== selectedNow) return;
@@ -241,14 +285,24 @@ export function AssistantView({
   useShownChat(approvals.onShowChat, branch.id === null ? [] : [branch.id]);
   // On a phone, the open list covers the chat.
   useMarkSeen(branch.id === null ? [] : seenPart(tree, branch.id), !sidebarOpen);
+  const isBranchArchived = (id: string | null): boolean =>
+    sessions.some((session) => session.id === id && session.branchArchived);
+  // The page shows a branch that has a row of its own in the archived list, so the row of its chat is not the open one.
+  const showsArchivedBranch = isBranchArchived(branch.id);
   const stateOf = (candidate: ListedSession): ChatState => {
-    const state = chatState(chatTree(candidate, sessions), isWorking, approvalSessionIds);
-    return candidate.id === selected?.id && !sidebarOpen ? openChatState(state) : state;
+    const state = chatState(branchesInList(chatTree(candidate, sessions)), isWorking, approvalSessionIds);
+    return candidate.id === selected?.id && !showsArchivedBranch && !sidebarOpen ? openChatState(state) : state;
+  };
+  const branchStateOf = (session: ListedSession): ChatState => {
+    const state = chatState([session], isWorking, approvalSessionIds);
+    return session.id === branch.id && !sidebarOpen ? openChatState(state) : state;
   };
   // A fork opens as a branch of its first chat, which holds the archive flag.
   const linkedId = linkedChat?.mode === "assistant" ? rootIdOf(linkedChat, sessions) : null;
   // A link can come before the list, so the linked record itself answers until then.
-  const linkedArchived = (sessions.find((chat) => chat.id === linkedId) ?? linkedChat)?.archived === true;
+  const linkedArchived =
+    (sessions.find((chat) => chat.id === linkedId) ?? linkedChat)?.archived === true ||
+    (sessions.find((chat) => chat.id === linkedChat?.id) ?? linkedChat)?.branchArchived === true;
   const listHasUnread = active.some((candidate) => isUnread(stateOf(candidate)));
   const actionRequest = useChatActionRequest();
   const clearAction = actionRequest.clear;
@@ -266,6 +320,13 @@ export function AssistantView({
     if (chatId === selected?.id) branch.show(branchId);
     else setPickedBranchId(branchId);
     select(chatId);
+  };
+
+  /** Opens a chat from its row. An open chat stays on its branch, but not on one that has a row of its own. */
+  const selectChat = (chat: ListedSession): void => {
+    if (chat.id === selected?.id && showsArchivedBranch)
+      selectBranch(chat.id, firstShownBranch([chat, ...chatTree(chat, sessions).slice(1)]).id);
+    else select(chat.id);
   };
 
   useEffect(() => {
@@ -335,28 +396,27 @@ export function AssistantView({
   };
 
   // The archived chats that come back at a time go first (#1521).
-  const { waiting, others } = showArchived ? waitingChats(shown) : { waiting: [], others: shown };
+  const { waiting, others } = waitingChats(shownRows);
   const chatItem = (chat: ListedSession): ReactElement => (
     <ChatItem
       key={chat.id}
       chat={chat}
+      lead={listedBranch(chat, sessions)}
       time={chatTime(chatActivity(chat), now)}
       returns={chat.archived && chat.remindAt !== null ? snoozeLabel(chat.remindAt, now) : null}
       state={stateOf(chat)}
-      isSelected={chat.id === selected?.id}
-      onSelect={() => select(chat.id)}
+      isSelected={chat.id === selected?.id && !showsArchivedBranch}
+      onSelect={() => selectChat(chat)}
       onAction={(action) => select(chat.id, action)}
-      archiveItems={[reminder.item(chat), archiveItem(chat)]}
+      archiveItems={[reminder.item(chatArchiveTarget(chat)), archiveItem(chatArchiveTarget(chat))]}
       forks={chatForks(chatTree(chat, sessions)).map(({ session, name }) => {
-        const isShown = chat.id === selected?.id && session.id === branch.id;
-        const forkState = chatState([session], isWorking, approvalSessionIds);
-        const state = isShown && !sidebarOpen ? openChatState(forkState) : forkState;
+        const state = branchStateOf(session);
         return {
           session,
           name,
           preview: chatPreview(session, state),
           state,
-          isShown,
+          isShown: session.id === branch.id,
         };
       })}
       forksOpen={expandedIds.has(chat.id)}
@@ -364,139 +424,170 @@ export function AssistantView({
       onSelectFork={(branchId) => selectBranch(chat.id, branchId)}
     />
   );
+  const archivedItem = ({ chat, branch: archivedBranch, name }: ArchivedRow<ListedSession>): ReactElement =>
+    archivedBranch === null ? (
+      chatItem(chat)
+    ) : (
+      <ArchivedBranchItem
+        key={`branch-${archivedBranch.id}`}
+        branch={archivedBranch}
+        title={chat.title}
+        name={name ?? ""}
+        time={chatTime(chatActivity(archivedBranch), now)}
+        returns={archivedBranch.branchRemindAt === null ? null : snoozeLabel(archivedBranch.branchRemindAt, now)}
+        state={branchStateOf(archivedBranch)}
+        isShown={archivedBranch.id === branch.id}
+        onSelect={() => selectBranch(chat.id, archivedBranch.id)}
+      />
+    );
+  const inGroups = showArchived
+    ? groupChats(others, (row) => chatActivity(row.branch ?? row.chat), now).map(({ group, chats: rows }) => ({
+        group,
+        items: rows.map(archivedItem),
+      }))
+    : groupChats(shown, chatActivity, now).map(({ group, chats }) => ({ group, items: chats.map(chatItem) }));
 
   return (
     <LeaveMarkedChat.Provider value={leaveMarked}>
-      <ChatPages.Provider value={pages}>
-        <div
-          ref={layoutRef}
-          className={`layout${pinnedColumn ? " has-pinned" : ""}${detailsOverPin ? " details-over-pin" : ""}`}
-        >
-          <nav className={`sidebar has-list${sidebarOpen ? " open" : ""}`} aria-label="Chats">
-            <div className="sidebar-list" ref={listRef}>
-              <div className="chat-list-header">
-                {showArchived ? (
-                  <>
-                    <BackButton label="Back to the chats" onClick={() => showList(false)} />
-                    <h2>
-                      <Icon name="archive" /> Archived
-                    </h2>
-                  </>
-                ) : (
-                  <>
-                    <h2>Chats</h2>
-                    {/* "New" is short for the header; the name says what it makes. */}
-                    <button className="primary wide-only" aria-label="New chat" onClick={newChat}>
-                      <Icon name="plus" /> New
-                    </button>
-                  </>
+      <BranchArchiveItems.Provider value={branchArchiveItems}>
+        <ChatPages.Provider value={pages}>
+          <div
+            ref={layoutRef}
+            className={`layout${pinnedColumn ? " has-pinned" : ""}${detailsOverPin ? " details-over-pin" : ""}`}
+          >
+            <nav className={`sidebar has-list${sidebarOpen ? " open" : ""}`} aria-label="Chats">
+              <div className="sidebar-list" ref={listRef}>
+                <div className="chat-list-header">
+                  {showArchived ? (
+                    <>
+                      <BackButton label="Back to the chats" onClick={() => showList(false)} />
+                      <h2>
+                        <Icon name="archive" /> Archived
+                      </h2>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Chats</h2>
+                      {/* "New" is short for the header; the name says what it makes. */}
+                      <button className="primary wide-only" aria-label="New chat" onClick={newChat}>
+                        <Icon name="plus" /> New
+                      </button>
+                    </>
+                  )}
+                </div>
+                <ChatSearchField query={query} onChange={setQuery} />
+                {!isListEmpty && hasNoMatch && <span className="chip">No chat matches.</span>}
+                {showArchived && isListEmpty && <span className="chip">No archived chat.</span>}
+                {showArchived && waiting.length > 0 && (
+                  <section className="chat-group" aria-label="Coming back">
+                    <h3>Coming back</h3>
+                    {waiting.map(archivedItem)}
+                  </section>
+                )}
+                {inGroups.map(({ group, items }) => (
+                  <section key={group} className="chat-group" aria-label={group}>
+                    <h3>{group}</h3>
+                    {items}
+                  </section>
+                ))}
+                {!showArchived && archived.length > 0 && (
+                  <button className="ghost archived-link" onClick={() => showList(true)}>
+                    {/* "Archived", not "Archived chats": the Chats button of the main menu keeps a name of its own. */}
+                    <Icon name="archive" /> Archived ({archived.length})
+                  </button>
                 )}
               </div>
-              <ChatSearchField query={query} onChange={setQuery} />
-              {chats.length > 0 && shown.length === 0 && <span className="chip">No chat matches.</span>}
-              {showArchived && chats.length === 0 && <span className="chip">No archived chat.</span>}
-              {waiting.length > 0 && (
-                <section className="chat-group" aria-label="Coming back">
-                  <h3>Coming back</h3>
-                  {waiting.map(chatItem)}
-                </section>
+              {/* A phone keeps the button at the foot of the list, in reach of the thumb. */}
+              {!showArchived && (
+                <div className="chat-list-footer phone-only">
+                  <button className="primary large" onClick={newChat}>
+                    <Icon name="plus" /> New chat
+                  </button>
+                </div>
               )}
-              {groupChats(others, chatActivity, now).map(({ group, chats: inGroup }) => (
-                <section key={group} className="chat-group" aria-label={group}>
-                  <h3>{group}</h3>
-                  {inGroup.map(chatItem)}
-                </section>
-              ))}
-              {!showArchived && archivedCount > 0 && (
-                <button className="ghost archived-link" onClick={() => showList(true)}>
-                  {/* "Archived", not "Archived chats": the Chats button of the main menu keeps a name of its own. */}
-                  <Icon name="archive" /> Archived ({archivedCount})
-                </button>
-              )}
-            </div>
-            {/* A phone keeps the button at the foot of the list, in reach of the thumb. */}
-            {!showArchived && (
-              <div className="chat-list-footer phone-only">
-                <button className="primary large" onClick={newChat}>
-                  <Icon name="plus" /> New chat
-                </button>
-              </div>
-            )}
-          </nav>
-          {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close the list" onClick={onNavigate} />}
-          <main className="main">
-            <BusyProjects.Provider value={busy}>
-              {selected === undefined ? (
-                <NewChatDraft
-                  page={{ kind: "new-chat", onShowList, listHasUnread, sessions, onShared: openSharedChat }}
-                  blocker={blocker}
-                  voiceNotes={voiceNotes}
-                  onStarted={openNewChat}
-                />
-              ) : (
-                <>
-                  <ChatHeader
-                    key={actionRequest.headerProps(selected.id).key}
-                    startWith={actionRequest.headerProps(selected.id).startWith}
-                    chat={selected}
-                    details={chat}
-                    subtitle={chatSubtitle(
-                      selected,
-                      tree.some((session) => isRunning(session.id)),
-                    )}
-                    onShowList={onShowList}
-                    listHasUnread={listHasUnread}
-                    onArchived={afterArchive}
-                    panelShown={detailsShown}
-                    extra={<BranchesButton tree={tree} shown={branch} states={states} />}
-                    onTogglePanel={toggleDetails}
-                    onChanged={onChanged}
+            </nav>
+            {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close the list" onClick={onNavigate} />}
+            <main className="main">
+              <BusyProjects.Provider value={busy}>
+                {selected === undefined ? (
+                  <NewChatDraft
+                    page={{ kind: "new-chat", onShowList, listHasUnread, sessions, onShared: openSharedChat }}
+                    blocker={blocker}
+                    voiceNotes={voiceNotes}
+                    onStarted={openNewChat}
                   />
-                  {openedTree === null ? (
-                    <ChatSkeleton />
-                  ) : (
-                    <Conversation
-                      root={tree[0] ?? { ...selected, turns: [] }}
-                      tree={tree}
-                      shown={branch}
-                      sessions={sessions}
-                      live={live}
+                ) : (
+                  <>
+                    <ChatHeader
+                      key={actionRequest.headerProps(selected.id).key}
+                      startWith={actionRequest.headerProps(selected.id).startWith}
+                      chat={selected}
+                      details={chat}
+                      subtitle={chatSubtitle(
+                        selected,
+                        tree.some((session) => isRunning(session.id)),
+                      )}
+                      onShowList={onShowList}
+                      listHasUnread={listHasUnread}
+                      onArchived={afterArchive}
+                      panelShown={detailsShown}
+                      extra={<BranchesButton tree={tree} shown={branch} states={states} />}
+                      onTogglePanel={toggleDetails}
                       onChanged={onChanged}
-                      approvals={approvals}
-                      blocker={blocker}
-                      voiceNotes={voiceNotes}
-                      aboveComposer={
-                        pinnedPath !== null && pinnedLayout.place === "bar" ? (
-                          <PinnedBar path={pinnedPath} />
-                        ) : undefined
-                      }
                     />
-                  )}
-                </>
-              )}
-            </BusyProjects.Provider>
-          </main>
-          {pinnedColumn && (
-            <PinnedColumn
-              path={pinnedPath}
-              width={pinnedLayout.width}
-              maxWidth={() => pinnedLayout.maxWidth}
-              onWidth={pinnedLayout.onWidth}
-            />
-          )}
-          {/* The inspector is about one chat, so a new chat draft has none. */}
-          {selected !== undefined &&
-            (openedTree === null ? (
-              // A panel that slides in skips its skeleton, so it slides only once.
-              detailsShown && !panelEnters && <ChatPanelLoading />
-            ) : (
-              <ChatPanel shown={detailsShown} enters={panelEnters} {...chat} />
-            ))}
-          {reminder.dialog}
-        </div>
-      </ChatPages.Provider>
+                    {openedTree === null ? (
+                      <ChatSkeleton />
+                    ) : (
+                      <Conversation
+                        root={tree[0] ?? { ...selected, turns: [] }}
+                        tree={tree}
+                        shown={branch}
+                        sessions={sessions}
+                        live={live}
+                        onChanged={onChanged}
+                        approvals={approvals}
+                        blocker={blocker}
+                        voiceNotes={voiceNotes}
+                        aboveComposer={
+                          pinnedPath !== null && pinnedLayout.place === "bar" ? (
+                            <PinnedBar path={pinnedPath} />
+                          ) : undefined
+                        }
+                      />
+                    )}
+                  </>
+                )}
+              </BusyProjects.Provider>
+            </main>
+            {pinnedColumn && (
+              <PinnedColumn
+                path={pinnedPath}
+                width={pinnedLayout.width}
+                maxWidth={() => pinnedLayout.maxWidth}
+                onWidth={pinnedLayout.onWidth}
+              />
+            )}
+            {/* The inspector is about one chat, so a new chat draft has none. */}
+            {selected !== undefined &&
+              (openedTree === null ? (
+                // A panel that slides in skips its skeleton, so it slides only once.
+                detailsShown && !panelEnters && <ChatPanelLoading />
+              ) : (
+                <ChatPanel shown={detailsShown} enters={panelEnters} {...chat} />
+              ))}
+            {reminder.dialog}
+            {branchReminder.dialog}
+          </div>
+        </ChatPages.Provider>
+      </BranchArchiveItems.Provider>
     </LeaveMarkedChat.Provider>
   );
+}
+
+/** Gives the focus back to a row that the page shows. A closed list and its rows take no focus. */
+function focusRow(attribute: "data-chat-id" | "data-branch-id", sessionId: string): void {
+  const rows = document.querySelectorAll<HTMLElement>(`[${attribute}="${CSS.escape(sessionId)}"]`);
+  [...rows].find((row) => row.checkVisibility())?.focus();
 }
 
 /** One branch of a chat in the list. */
@@ -511,6 +602,7 @@ interface ForkItem {
 /** One chat in the list: the title, the time, one line of the last message, and its state. */
 function ChatItem({
   chat,
+  lead,
   time,
   returns,
   state,
@@ -524,6 +616,8 @@ function ChatItem({
   onSelectFork,
 }: {
   readonly chat: ListedSession;
+  /** The branch that gives the last message, and that Mark as unread marks. */
+  readonly lead: ListedSession;
   readonly time: string;
   /** When an archived chat comes back, in words, or null. */
   readonly returns: string | null;
@@ -541,7 +635,7 @@ function ChatItem({
 }): ReactElement {
   const markUnreadItem = useMarkUnreadItem();
   const { props, menu } = useContextMenu(
-    chatListItems(onSelect, onAction, [...markUnreadItem(chat), ...archiveItems]),
+    chatListItems(onSelect, onAction, [...markUnreadItem(lead), ...archiveItems]),
     `Actions of “${chat.title}”`,
   );
   return (
@@ -553,12 +647,8 @@ function ChatItem({
         {...tabLinkProps(assistantChatAddressOf(chat.id), onSelect)}
         {...props}
       >
-        <ChatItemText chat={chat} time={time} state={state} />
-        {returns !== null && (
-          <span className="chat-item-returns">
-            <Icon name="clock" /> {returns}
-          </span>
-        )}
+        <ChatItemText chat={{ ...chat, lastTurn: lead.lastTurn }} time={time} state={state} />
+        <ReturnTime returns={returns} />
         <ChatStatePill state={state} />
       </button>
       {/* A sibling of the row, not a child: a button cannot hold a button. */}
@@ -579,6 +669,59 @@ function ChatItem({
   );
 }
 
+/** When an archived chat or branch comes back. */
+function ReturnTime({ returns }: { readonly returns: string | null }): ReactElement | null {
+  if (returns === null) return null;
+  return (
+    <span className="chat-item-returns">
+      <Icon name="clock" /> {returns}
+    </span>
+  );
+}
+
+/** One branch in the archived list (#1589): the title of its chat, then its own name. It has the branch menu. */
+function ArchivedBranchItem({
+  branch,
+  title,
+  name,
+  time,
+  returns,
+  state,
+  isShown,
+  onSelect,
+}: {
+  readonly branch: ListedSession;
+  /** The title of the chat: a fork keeps an old copy of it. */
+  readonly title: string;
+  readonly name: string;
+  readonly time: string;
+  readonly returns: string | null;
+  readonly state: ChatState;
+  readonly isShown: boolean;
+  readonly onSelect: () => void;
+}): ReactElement {
+  const { props, parts } = useForkMenu(branch, name, onSelect);
+  return (
+    <>
+      <button
+        className={`list-item chat-item${isUnread(state) ? " unread" : ""}`}
+        aria-current={isShown}
+        data-branch-id={branch.id}
+        onClick={onSelect}
+        {...props}
+      >
+        <ChatItemText chat={{ ...branch, title }} time={time} state={state} />
+        <span className="chat-item-branch">
+          <Icon name="branch" /> {name}
+        </span>
+        <ReturnTime returns={returns} />
+        <ChatStatePill state={state} />
+      </button>
+      {parts}
+    </>
+  );
+}
+
 /** One branch under a chat in the list, with the branch menu. The main line has it too (issue 647). */
 function ForkRow({ fork, onSelect }: { readonly fork: ForkItem; readonly onSelect: () => void }): ReactElement {
   const { props, parts } = useForkMenu(fork.session, fork.name, onSelect);
@@ -587,6 +730,7 @@ function ForkRow({ fork, onSelect }: { readonly fork: ForkItem; readonly onSelec
       <button
         className={`list-item chat-item chat-fork${isUnread(fork.state) ? " unread" : ""}`}
         aria-current={fork.isShown}
+        data-branch-id={fork.session.id}
         onClick={onSelect}
         {...props}
       >

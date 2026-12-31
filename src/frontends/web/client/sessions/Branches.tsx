@@ -3,7 +3,7 @@
  * branch map, and on a phone the header button that opens the map in a bottom sheet.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { api, type ChatFacts, type OpenedSession, type SessionRecord } from "../api/api.ts";
 import {
   branchMap,
@@ -23,6 +23,7 @@ import { Icon } from "../ui/icons.tsx";
 import { latestId, type LiveState } from "../api/live-state.ts";
 import { useContextMenu, type ContextMenuProps, type MenuItem } from "../ui/Menu.tsx";
 import { useMarkUnreadItem } from "./mark-unread.ts";
+import { BranchArchiveItems, closingFirst, useBranchArchiveItems } from "./branch-archive.ts";
 import { branchRowActions, type BranchRowAction } from "./answer-actions.ts";
 import type { AnswerActions } from "./AnswerActions.tsx";
 import { useCopyToast } from "../ui/CopyButton.tsx";
@@ -90,8 +91,11 @@ export function useShownBranch(
 
   const [root, ...rest] = tree;
   const choiceId = choice === null ? null : latestId(choice.id, heirs);
+  // The heir of a deleted branch can be archived (#1589). The page then shows a branch that is in the list.
   const chosen =
-    choice !== null && latestId(choice.rootId, heirs) === rootId && tree.some((session) => session.id === choiceId);
+    choice !== null &&
+    latestId(choice.rootId, heirs) === rootId &&
+    tree.some((session) => session.id === choiceId && (choiceId === choice.id || !session.branchArchived));
   const id = chosen ? choiceId : root === undefined ? null : firstShownBranch([root, ...rest]).id;
   return { id, show, focus };
 }
@@ -214,6 +218,7 @@ export function BranchMap({
           fork={tree.find((session) => session.id === row.sessionId)}
           forkName={names.get(row.sessionId) ?? "the fork"}
           state={lastRows.get(row.sessionId) === row.key ? states.get(row.sessionId) : undefined}
+          isTip={lastRows.get(row.sessionId) === row.key}
           onPick={onPick}
           answers={answers}
         />
@@ -237,8 +242,8 @@ function scrollToEnd(row: HTMLElement): void {
 }
 
 /**
- * The context menu of a branch: Open when the place gives it, then Rename, Rename automatically, Mark as unread
- * and Delete fork (issues 637, 647, 996, 1101).
+ * The context menu of a branch: Open when the place gives it, then Rename, Rename automatically, Mark as unread,
+ * Remind me later and Archive fork in Chats, and Delete fork (issues 637, 647, 996, 1101, 1589).
  * A row of the branch map puts the actions of its turn first (#990): `turnItems` then gives them,
  * and each part gets a heading. Spread `props` on the fork's element, and draw `parts` next to it.
  * With no fork, the element keeps the browser's menu, as it has no Eva action.
@@ -260,11 +265,12 @@ export function useForkMenu(
   // The fork_named event reloads the list, on this page and on every other one.
   const autoRename = useAutoRename(() => Promise.resolve());
   const markUnreadItem = useMarkUnreadItem();
+  const archiveItems = useBranchArchiveItems();
   const forkItems: MenuItem[] = [
     ...(onOpen === undefined ? [] : [{ label: "Open", icon: "chat" as const, onChoose: onOpen }]),
     { label: "Rename", icon: "pen", onChoose: () => setAsking("rename") },
     ...(fork === undefined ? [] : [autoRename.item(fork.id, "fork")]),
-    ...(fork === undefined ? [] : markUnreadItem(fork)),
+    ...(fork === undefined ? [] : [...markUnreadItem(fork), ...archiveItems(fork.id)]),
     { label: "Delete fork", icon: "trash", danger: true, onChoose: () => setAsking("delete") },
   ];
   const items: MenuItem[] =
@@ -327,6 +333,7 @@ function BranchRow({
   fork,
   forkName,
   state,
+  isTip,
   onPick,
   answers,
 }: {
@@ -335,6 +342,8 @@ function BranchRow({
   readonly fork: SessionRecord | undefined;
   readonly forkName: string;
   readonly state: BranchState | undefined;
+  /** The last row of its branch, which says that the branch is archived. */
+  readonly isTip: boolean;
   readonly onPick: (row: MapRow) => void;
   readonly answers: AnswerActions | undefined;
 }): ReactElement {
@@ -377,6 +386,7 @@ function BranchRow({
         className={row.onPath ? "branch-row on-path" : "branch-row"}
         aria-current={row.current ? "true" : undefined}
         data-tooltip={`${row.text} · ${row.label}`}
+        data-branch-id={isTip ? row.sessionId : undefined}
         onClick={() => onPick(row)}
         {...menuProps}
       >
@@ -388,6 +398,7 @@ function BranchRow({
         {state !== undefined && (
           <span className={`pill dot ${state === "waiting" ? "warn" : "idle"}`}>{stateTags[state]}</span>
         )}
+        {isTip && fork?.branchArchived === true && <span className="pill">Archived</span>}
       </button>
     </li>
   );
@@ -453,6 +464,7 @@ export function BranchesButton({
     setOpen(false);
     button.current?.focus();
   }, []);
+  const archiveItems = useBranchArchiveItems();
   if (!isPhone || tree.length < 2 || shown.id === null) return null;
   const shownId = shown.id;
   const waiting = [...states.values()].includes("waiting");
@@ -473,15 +485,20 @@ export function BranchesButton({
           <div className="branches-sheet">
             <h2>Branches</h2>
             <p className="branches-sheet-hint">Tap a branch to show it. Each one keeps its own answers.</p>
-            <BranchMap
-              tree={tree}
-              shownId={shownId}
-              states={states}
-              onPick={(row) => {
-                pickRow(shown, shownId, row);
-                close();
-              }}
-            />
+            <BranchArchiveItems.Provider
+              // An archive opens the list. The history entry of the sheet must go before that.
+              value={(branchId) => closingFirst(archiveItems(branchId), () => flushSync(close))}
+            >
+              <BranchMap
+                tree={tree}
+                shownId={shownId}
+                states={states}
+                onPick={(row) => {
+                  pickRow(shown, shownId, row);
+                  close();
+                }}
+              />
+            </BranchArchiveItems.Provider>
           </div>
         </Dialog>
       )}

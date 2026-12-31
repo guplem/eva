@@ -6,7 +6,7 @@ import type { Redactor } from "../../shared/redaction.ts";
 import type { SessionEvents } from "./session-events.ts";
 import type { SessionRuntimes } from "./session-runtimes.ts";
 import type { SessionRecord, SessionStore } from "./session-store.ts";
-import { assertOpen, type SessionTree } from "./session-tree.ts";
+import { assertOpen, branchesOf, newestOf, type SessionTree } from "./session-tree.ts";
 
 export interface SessionChangesOptions {
   readonly store: SessionStore;
@@ -138,12 +138,16 @@ export class SessionChanges {
   }
 
   /**
-   * Moves a chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it.
+   * Moves a whole chat to the archive, or brings it back. The web app archives the root chat, and its forks follow it.
+   * A branch that the person archived alone stays in the archive.
    * With `remindAt`, the archived chat comes back by itself at that time (#1521). Without it, no reminder stays.
    */
   setArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
-    const session = this.tree.get(sessionId);
     const due = archived && remindAt !== null ? this.futureTime(remindAt) : null;
+    // An answer from Eva brings a branch back and keeps its reminder. This new choice of the person replaces it.
+    for (const branch of archived ? branchesOf(this.tree, sessionId) : [])
+      if (!branch.branchArchived) this.showBranch(branch, null);
+    const session = this.tree.get(sessionId);
     if (session.archived === archived && session.remindAt === due) return session;
     const updated = { ...session, archived, remindAt: due };
     this.saveOrKeep(session, updated);
@@ -152,11 +156,64 @@ export class SessionChanges {
   }
 
   /**
-   * Brings an archived chat back for a new message. Only a message from the person ends its reminder: a result
-   * that Eva sends must not lose the time that the person chose.
+   * Moves one branch of a chat to the archive, or brings it back (#1589). The last branch that is not archived takes
+   * the whole chat with it, so no chat in the list is empty.
    */
-  showForMessage(sessionId: string, fromPerson: boolean): void {
-    const session = this.tree.get(sessionId);
+  setBranchArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
+    const branch = this.tree.get(sessionId);
+    if (!archived) {
+      this.showBranch(branch, null);
+      return this.tree.get(sessionId);
+    }
+    const others = branchesOf(this.tree, sessionId).filter((other) => other.id !== branch.id && !other.branchArchived);
+    if (!branch.branchArchived && others.length === 0) {
+      this.setArchived(this.tree.chatOf(sessionId).id, true, remindAt);
+      return this.tree.get(sessionId);
+    }
+    const due = remindAt === null ? null : this.futureTime(remindAt);
+    if (branch.branchArchived && branch.branchRemindAt === due) return branch;
+    const updated = { ...branch, branchArchived: true, branchRemindAt: due };
+    this.saveOrKeep(branch, updated);
+    this.events.emit(sessionId, { kind: "session_archived", archived: true });
+    return updated;
+  }
+
+  /**
+   * Takes one branch out of the archive. In a chat that is archived as a whole, only this branch comes back: the
+   * others then wait in the archive on their own, and the newest of them keeps the reminder of the chat.
+   */
+  private showBranch(branch: SessionRecord, remindAt: string | null): void {
+    if (!branch.branchArchived) {
+      if (branch.branchRemindAt !== remindAt) this.saveOrKeep(branch, { ...branch, branchRemindAt: remindAt });
+      return;
+    }
+    const chat = this.tree.chatOf(branch.id);
+    if (chat.archived) {
+      const others = branchesOf(this.tree, branch.id).filter((other) => !other.branchArchived);
+      const newest = newestOf(others);
+      for (const other of others)
+        this.saveOrKeep(other, {
+          ...other,
+          branchArchived: true,
+          branchRemindAt: other.id === newest?.id ? chat.remindAt : null,
+        });
+      const shown = this.tree.get(chat.id);
+      this.saveOrKeep(shown, { ...shown, archived: false, remindAt: null });
+    }
+    const current = this.tree.get(branch.id);
+    this.saveOrKeep(current, { ...current, branchArchived: false, branchRemindAt: remindAt });
+    this.events.emit(branch.id, { kind: "session_archived", archived: false });
+  }
+
+  /**
+   * Brings an archived chat, or the archived branch, back for a new message in this branch. Only a message from the
+   * person ends its reminder: a result that Eva sends must not lose the time that the person chose.
+   */
+  showForMessage(branchId: string, fromPerson: boolean): void {
+    const branch = this.tree.get(branchId);
+    this.showBranch(branch, fromPerson ? null : branch.branchRemindAt);
+    const session = this.tree.chatOf(branchId);
+    const sessionId = session.id;
     if (fromPerson) {
       this.setArchived(sessionId, false);
       return;
@@ -167,14 +224,16 @@ export class SessionChanges {
   }
 
   /**
-   * Brings back each chat whose reminder is due, with an unseen answer, so the list and the notification show it
+   * Brings back each chat or branch whose reminder is due, with an unseen answer, so the list and the notification show it
    * until the person opens it. A time that passed while Eva was off counts too.
    */
   wakeReminders(): void {
-    for (const { id, remindAt } of this.tree.list()) {
-      if (remindAt === null || Date.parse(remindAt) > this.options.now().getTime()) continue;
+    const isDue = (at: string | null): boolean => at !== null && Date.parse(at) <= this.options.now().getTime();
+    for (const { id } of this.tree.list()) {
       try {
-        this.bringBack(id);
+        // Each return can move the reminder of another branch, so read the record at its turn.
+        if (isDue(this.tree.get(id).remindAt)) this.bringBack(id);
+        if (isDue(this.tree.get(id).branchRemindAt)) this.bringBranchBack(id);
       } catch (error) {
         // Such as a full disk. The next minute tries again.
         this.options.logger?.log("warn", "Eva could not bring back a chat at its time.", {
@@ -194,15 +253,28 @@ export class SessionChanges {
     this.markUnread(branch.id);
   }
 
+  private bringBranchBack(branchId: string): void {
+    const chat = this.tree.chatOf(branchId);
+    // The list sorts by the first chat, so the chat of the branch goes to the top. The reminder goes only after this
+    // save, so a full disk does not lose it.
+    this.saveOrKeep(chat, { ...chat, remindedAt: this.options.now().toISOString() });
+    this.showBranch(this.tree.get(branchId), null);
+    this.events.emit(chat.id, {
+      kind: "session_archived",
+      archived: false,
+      remindedBranchId: branchId,
+      onlyBranch: true,
+    });
+    this.markUnread(branchId);
+  }
+
   /**
-   * The branch with the newest turn. The web app opens the chat on it, so an unseen turn there gets seen. A newer
+   * The branch with the newest turn, not an archived one. The web app opens the chat on it, so an unseen turn there gets seen. A newer
    * fork with no turn opens in its place, but it has no turn to mark: the notification opens this branch.
    */
   private newestBranch(sessionId: string): SessionRecord {
-    return this.tree
-      .treeOf(sessionId)
-      .map((id) => this.tree.get(id))
-      .reduce((newest, branch) => ((branch.lastTurnAt ?? "") > (newest.lastTurnAt ?? "") ? branch : newest));
+    const branches = branchesOf(this.tree, sessionId);
+    return newestOf(branches.filter((branch) => !branch.branchArchived)) ?? this.tree.get(sessionId);
   }
 
   /**
@@ -216,6 +288,12 @@ export class SessionChanges {
       this.options.store.keep(session);
       throw error;
     }
+  }
+
+  /** The branch that a front end with no branches opens for a chat: the main line, or the newest one when it is archived. */
+  openBranchOf(chatId: string): SessionRecord {
+    const chat = this.tree.get(chatId);
+    return chat.branchArchived ? this.newestBranch(chatId) : chat;
   }
 
   /** The time in the stored form. */

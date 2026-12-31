@@ -84,6 +84,31 @@ const scenes: readonly Scene<undefined>[] = [
     },
   },
   {
+    name: "archived-fork",
+    // The archived list with one branch of a chat, and the branch open (#1589).
+    show: async (page) => {
+      const id = await chatWithArchivedFork(page);
+      await page.locator(".sidebar .chat-item", { hasText: "Plan the garden" }).first().click();
+      const list = page.getByRole("button", { name: /^Show the list/ });
+      if (await list.isVisible()) await list.click();
+      return id;
+    },
+    after: async (page, id) => deleteChat(page, id),
+  },
+  {
+    name: "archive-fork-menu",
+    // The menu of an open chat that shows a fork (#1589).
+    show: async (page) => {
+      const id = await chatWithForks(page);
+      await page.goto(`${demoUrl}#/chats/${id}`);
+      await page.reload();
+      await page.getByRole("group", { name: "Branches after answer 1" }).waitFor();
+      await page.getByRole("button", { name: "More actions" }).click();
+      return id;
+    },
+    after: async (page, id) => deleteChat(page, id),
+  },
+  {
     name: "project-new-clone",
     // The wait for a new clone (#1509). Eva never gets the request, so the demo keeps its clones.
     show: async (page) => {
@@ -545,6 +570,46 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+/** A chat with the main line and two forks, each with its own answer (#1589). */
+async function chatWithForks(page: Page): Promise<string> {
+  const created = await page.request.post(`${demoUrl}api/sessions`, { data: { mode: "assistant" } });
+  const { id } = (await created.json()) as { id: string };
+  await page.request.post(`${demoUrl}api/sessions/${id}/messages`, { data: { text: "Plan the garden" } });
+  await waitForTurns(page, id);
+  const chat = (await (await page.request.get(`${demoUrl}api/sessions/${id}`)).json()) as {
+    turns: { lastMessageId: string }[];
+  };
+  for (const text of ["With a small pond", "With fruit trees"]) {
+    const forked = await page.request.post(`${demoUrl}api/sessions/${id}/fork`, {
+      data: { atMessageId: chat.turns[0]?.lastMessageId },
+    });
+    const { session: fork } = (await forked.json()) as { session: { id: string } };
+    await page.request.post(`${demoUrl}api/sessions/${fork.id}/messages`, { data: { text } });
+    await waitForTurns(page, fork.id);
+  }
+  return id;
+}
+
+/** The same chat with its newest fork archived, and the archived list open. */
+async function chatWithArchivedFork(page: Page): Promise<string> {
+  const id = await chatWithForks(page);
+  const sessions = (await (await page.request.get(`${demoUrl}api/sessions`)).json()) as {
+    id: string;
+    parentId: string | null;
+  }[];
+  const fork = sessions.filter((session) => session.parentId === id).at(-1);
+  await page.request.post(`${demoUrl}api/sessions/${fork?.id ?? ""}/archive`, {
+    data: { archived: true, onlyBranch: true },
+  });
+  await page.goto(`${demoUrl}#/chats/${id}`);
+  await page.reload();
+  await page.getByRole("group", { name: "Branches after answer 1" }).waitFor();
+  const list = page.getByRole("button", { name: /^Show the list/ });
+  if (await list.isVisible()) await list.click();
+  await page.getByRole("button", { name: /^Archived \(/ }).click();
+  return id;
 }
 
 /** The home page with no Things session: a session that an earlier scene started ends first. */

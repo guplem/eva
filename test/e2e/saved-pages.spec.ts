@@ -221,12 +221,12 @@ test("a saved page that Eva does not show any more can still be removed from the
   await composer.fill("spoil the stroll spoiled-stroll");
   await composer.press("Control+Enter");
   await expect(page.locator(".message.answer").getByText("The stroll took a token.")).toBeVisible();
-  await expect(answer.locator(".page-note")).toContainText("holds a secret");
   // The new message is at the top of the chat (#1585), so the person goes back up to the page. A page out of view does not load.
   await expect(page.locator(".send-morph")).toHaveCount(0);
   await page.locator(".branches").evaluate((view) => {
     view.scrollTop = 0;
   });
+  await expect(answer.locator(".page-note")).toContainText("holds a secret");
   await answer.getByRole("button", { name: "Remove the saved page" }).click();
   await page
     .getByRole("dialog", { name: "Remove spoiled-stroll?" })

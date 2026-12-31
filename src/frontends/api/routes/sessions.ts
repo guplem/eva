@@ -63,8 +63,12 @@ const unsentTextSchema = z.object({
 const newChatTextKey = "new-chat";
 /** A chat id, or the key of the New chat page. */
 const unsentTextKeySchema = z.string().regex(/^[\w-]{1,128}$/);
-/** With `remindAt`, the archived chat comes back at that time (#1521). */
-const archiveSchema = z.object({ archived: z.boolean(), remindAt: z.string().max(100).optional() });
+/** With `remindAt`, the archived chat comes back at that time (#1521). With `onlyBranch`, the other branches stay (#1589). */
+const archiveSchema = z.object({
+  archived: z.boolean(),
+  remindAt: z.string().max(100).optional(),
+  onlyBranch: z.boolean().optional(),
+});
 /** The core checks that the answers fit the questions. The bounds keep a wild request small. */
 const approvalAnswerSchema = z.object({
   answer: z.enum(["allow", "deny", "always"]),
@@ -222,7 +226,8 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
     }
     if (action === "unread") return json(eva.sessions.markUnread(sessionId));
     if (action === "archive") {
-      const { archived, remindAt } = archiveSchema.parse(await request.json());
+      const { archived, remindAt, onlyBranch } = archiveSchema.parse(await request.json());
+      if (onlyBranch === true) return json(eva.sessions.setBranchArchived(sessionId, archived, remindAt ?? null));
       return json(eva.sessions.setArchived(sessionId, archived, remindAt ?? null));
     }
     if (action === "model") {

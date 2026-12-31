@@ -190,7 +190,17 @@ export class SessionManager {
     return this.changes.setArchived(sessionId, archived, remindAt);
   }
 
-  /** Brings back each chat whose reminder is due. Eva calls it once a minute. */
+  /** Moves one branch of a chat to the archive, or brings it back (#1589). The other branches stay. */
+  setBranchArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
+    return this.changes.setBranchArchived(sessionId, archived, remindAt);
+  }
+
+  /** The branch that a front end with no branches opens for a chat (#1589). */
+  openBranchOf(chatId: string): SessionRecord {
+    return this.changes.openBranchOf(chatId);
+  }
+
+  /** Brings back each chat or branch whose reminder is due. Eva calls it once a minute. */
   wakeReminders(): void {
     this.changes.wakeReminders();
   }

@@ -220,6 +220,8 @@ test("a right click on any row of the branch map gives the actions of its turn a
     "Rename",
     "Rename automatically",
     "Mark as unread",
+    "Remind me later",
+    "Archive fork",
     "Delete fork",
   ]);
 

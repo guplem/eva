@@ -107,6 +107,10 @@ export type SessionChange =
 
 /** Everything that the session card of the home page shows. It never writes. */
 export function sessionCard(things: ThingsService): SessionCard {
+  return things.atOneMoment(() => sessionCardNow(things));
+}
+
+function sessionCardNow(things: ThingsService): SessionCard {
   const overview = things.overview();
   const view = things.session();
   const { session } = view;

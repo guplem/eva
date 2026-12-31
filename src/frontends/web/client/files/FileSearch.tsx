@@ -22,10 +22,13 @@ export function SearchResults({
   query,
   inside,
   smart,
+  onOpen,
 }: {
   readonly query: string;
   readonly inside: boolean;
   readonly smart: boolean;
+  /** Opens a match. The link alone does nothing when its file is already open behind the results. */
+  readonly onOpen: (path: string) => void;
 }): ReactElement {
   const [search, setSearch] = useState<Search>({ state: "waiting" });
   useEffect(() => {
@@ -61,20 +64,22 @@ export function SearchResults({
     <div className="files-pane files-search-results">
       {matches.length === 0 ? (
         <div className="empty">
-          {inside
-            ? "No file or folder holds this text."
-            : "No file or folder has this name. Try a search inside files."}
+          {!complete
+            ? "Eva found no match in the part of the vault that she searched."
+            : inside
+              ? "No file or folder holds this text."
+              : "No file or folder has this name. Try a search inside files."}
         </div>
       ) : (
         <ul className="files-list" aria-label="Search results">
           {matches.map((match) => (
-            <MatchRow key={match.path} match={match} smart={smart} />
+            <MatchRow key={match.path} match={match} smart={smart} onOpen={() => onOpen(match.path)} />
           ))}
         </ul>
       )}
       {!complete && (
         <div role="status" className="callout">
-          Eva stopped at the first matches. Type more words to find fewer.
+          Eva stopped before the end of the vault, so more files can match. Type more words to find fewer.
         </div>
       )}
     </div>

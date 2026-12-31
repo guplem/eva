@@ -147,6 +147,9 @@ export interface CueDevices {
   readonly vibrate: ((pattern: number[]) => unknown) | undefined;
 }
 
+/** A sound that waited longer than this for the browser is old news, so it does not play. */
+const lateCueMs = 1_000;
+
 /** Plays one cue at the given levels. A failure stays silent: a sound is never worth an error. */
 export function playCue(
   cue: Cue,
@@ -165,9 +168,20 @@ export function playCue(
     if (gain === 0) return;
     const audio = devices.audio();
     if (audio === null) return;
-    // A browser starts audio suspended until the person touches the page.
-    if (audio.state === "suspended") void audio.resume().catch(() => undefined);
-    playVoices(audio, paletteOf(palette), cue, gain);
+    const play = (): void => playVoices(audio, paletteOf(palette), cue, gain);
+    if (audio.state !== "suspended") {
+      play();
+      return;
+    }
+    // A browser starts audio suspended until the person touches the page. Its clock stands still until then, so the
+    // sounds of an hour would all play together at the first tap.
+    const askedAt = Date.now();
+    audio
+      .resume()
+      .then(() => {
+        if (Date.now() - askedAt < lateCueMs) play();
+      })
+      .catch(() => undefined);
   } catch {
     // The page works the same without the cue.
   }

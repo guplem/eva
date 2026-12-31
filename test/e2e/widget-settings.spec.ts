@@ -116,3 +116,28 @@ test("a second press sends no second request, to add a widget or to approve one"
   await expect(address).toHaveValue("");
   expect(sent).toEqual(["add", "approve"]);
 });
+
+test("a number input keeps each digit that the person types, such as 1.05", async ({ page }) => {
+  await logIn(page);
+  const saved: unknown[] = [];
+  const [first] = review.manifest.inputs;
+  const input = { ...first, id: "rate", type: "number", label: "Rate", default: undefined };
+  const numbers = { ...review, manifest: { ...review.manifest, inputs: [input] }, values: { rate: 2 } };
+  await page.route("**/api/widgets", (route) => route.fulfill({ json: [widget] }));
+  await page.route("**/api/widgets/check", (route) => route.fulfill({ json: [widget] }));
+  await page.route(`**/api/widgets/${widget.id}/review`, (route) => route.fulfill({ json: numbers }));
+  await page.route(`**/api/widgets/${widget.id}/approve`, async (route) => {
+    saved.push(route.request().postDataJSON());
+    await route.fulfill({ json: [widget] });
+  });
+  await page.goto("/#/settings/personalize/widgets");
+  await page.getByRole("list", { name: "Widgets" }).getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings of Agenda" });
+  const field = dialog.getByLabel("Rate");
+  await field.press("ControlOrMeta+a");
+  await field.pressSequentially("1.05");
+  await expect(field).toHaveValue("1.05");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual([{ commit, values: { rate: 1.05 } }]);
+});

@@ -138,6 +138,32 @@ test("Files: an encrypted file shows a lock, opens with the vault password, save
   await expect(page.getByText("This file is encrypted.")).toBeVisible();
 });
 
+test("Files: an undo while an encrypted file saves stays in the editor", async ({ page }, testInfo) => {
+  const path = `Private/${testInfo.project.name}.secrets`;
+  await logInAsDevice(page);
+  await page.goto(`/#/files/${path}`);
+  await page.getByLabel("Vault password").fill(vaultPassword);
+  await page.getByRole("button", { name: "Unlock" }).click();
+  const file = page.getByRole("region", { name: "File text" });
+  await file.getByRole("button", { name: "Edit" }).click();
+  const box = file.getByLabel(`Text of ${path}`);
+  const before = await box.inputValue();
+  const held = Promise.withResolvers<undefined>();
+  await page.route("**/api/**", async (route) => {
+    if (route.request().method() === "PUT") await held.promise;
+    await route.continue();
+  });
+  await box.fill("API_KEY=other-value\n");
+  await file.getByRole("button", { name: "Save", exact: true }).click();
+  await box.fill(before);
+  held.resolve(undefined);
+  await expect(file.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await expect(box).toHaveValue(before);
+  // This save also gives the file its first text back, for the other tests.
+  await file.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(file.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+});
+
 for (const [end, saved] of [
   [".eva-secret", ""],
   [".secrets", ".secrets"],

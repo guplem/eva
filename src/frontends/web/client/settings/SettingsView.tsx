@@ -8,6 +8,7 @@ import { AccessSection } from "../devices/AccessSection.tsx";
 import { DevicesSection } from "../devices/DevicesSection.tsx";
 import { api, type EvaSetupState, type EvaStatus, type ProgressStep, type PublicSettings } from "../api/api.ts";
 import { Dialog } from "../ui/Dialog.tsx";
+import { useSetupWatch } from "./setup-watch-hook.ts";
 import { ConnectionsSection } from "./ConnectionsSection.tsx";
 import { DesignReference } from "./DesignReference.tsx";
 import { DeveloperSection } from "./DeveloperSection.tsx";
@@ -193,6 +194,17 @@ export function SettingsView({
       .catch((error: unknown) => notify(errorText(error)));
     loadSettings();
   }, [loadSettings, notify]);
+
+  const openStep = route.section === "setup" ? setup?.progress.find((step) => step.key === route.item) : undefined;
+  useSetupWatch({
+    stepWaits: openStep !== undefined && openStep.state !== "done",
+    reload: reloadSetup,
+    onRead: (fresh) => {
+      setSetup(fresh);
+      // The badge of the navigation and the open problems follow a step that is done now.
+      if (fresh.progress.find((step) => step.key === openStep?.key)?.state === "done") reloadSetup();
+    },
+  });
 
   if (settings === null)
     return loadError === null ? (

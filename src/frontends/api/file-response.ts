@@ -62,7 +62,7 @@ const activeViewTypes: ReadonlySet<string> = new Set(["text/html; charset=utf-8"
  * they run no script, and a browser refuses its PDF viewer in a sandbox. Markdown, JSON and any other
  * text show as plain text, and `nosniff` keeps them from running as a page.
  */
-export function viewResponse(download: VaultDownload): Response {
+export function viewResponse(download: VaultDownload, range: string | null): Response {
   const extension = /\.([^.]+)$/.exec(download.name)?.[1]?.toLowerCase() ?? "";
   const known = viewTypes[extension];
   const type = known ?? (textOf(download.bytes) === null ? null : "text/plain; charset=utf-8");
@@ -75,7 +75,29 @@ export function viewResponse(download: VaultDownload): Response {
     response.headers.get("content-disposition")?.replace(/^attachment;/, "inline;") ?? "inline",
   );
   if (activeViewTypes.has(type)) response.headers.set("content-security-policy", vaultFilePolicy());
+  if (/^(?:audio|video)\//.test(type)) return partResponse(download.bytes, response.headers, range);
   return response;
+}
+
+/**
+ * A media file, or the part of it that the browser asks for: with no parts, the player cannot move to another time.
+ * A range that Eva does not serve, such as two parts at once, gives the whole file, as the standard allows.
+ */
+function partResponse(bytes: VaultDownload["bytes"], headers: Headers, range: string | null): Response {
+  headers.set("accept-ranges", "bytes");
+  const size = bytes.byteLength;
+  const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/.exec(range ?? "") ?? [];
+  if ((from === "" && to === "") || (from !== "" && to !== "" && Number(from) > Number(to)))
+    return new Response(bytes, { headers });
+  // `-500` asks for the last 500 bytes.
+  const start = from === "" ? Math.max(0, size - Number(to)) : Number(from);
+  const end = from === "" || to === "" ? size - 1 : Math.min(Number(to), size - 1);
+  if (start >= size) {
+    headers.set("content-range", `bytes */${String(size)}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("content-range", `bytes ${String(start)}-${String(end)}/${String(size)}`);
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers });
 }
 
 /** The RFC 5987 form of a header value: `encodeURIComponent` leaves `'`, `(`, `)` and `*` as they are. */

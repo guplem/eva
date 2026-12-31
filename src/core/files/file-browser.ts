@@ -71,7 +71,7 @@ export type BrowsedPath =
 /** A phone shows 1 MB of text slowly already, and a project file has the same limit. */
 export const maxShownBytes = 1_000_000;
 /** Git looks at the same amount to tell text from binary. */
-const sniffBytes = 8_000;
+export const sniffBytes = 8_000;
 /** Git data is not for people to read, and can hold a remote's token. */
 const hiddenName = ".git";
 /** Windows has no such flag, and no named pipe in a folder either. */

@@ -28,7 +28,7 @@ interface FakeWorker {
   readonly click: (url: string) => Promise<void>;
 }
 
-function worker(alerts: () => unknown[], endpoint: string | null = null): FakeWorker {
+function worker(alerts: () => unknown[], endpoint: string | null = null, windows: unknown[] = []): FakeWorker {
   const reads: { method: string; body: unknown }[] = [];
   const listeners = new Map<string, Listener>();
   const shown: Shown[] = [];
@@ -39,7 +39,7 @@ function worker(alerts: () => unknown[], endpoint: string | null = null): FakeWo
     skipWaiting: () => undefined,
     clients: {
       claim: () => Promise.resolve(),
-      matchAll: () => Promise.resolve([]),
+      matchAll: () => Promise.resolve(windows),
       openWindow: (url: string) => opened.push(url),
     },
     registration: {
@@ -94,6 +94,22 @@ const alert = (seq: number, key: string, level = "warn"): Record<string, unknown
 });
 
 describe("the service worker", () => {
+  test("a tap moves the open page, and opens a new one when the worker may not move it, as after a hard reload", async () => {
+    const moved: string[] = [];
+    const page = (navigate: (url: string) => Promise<void>): unknown => ({
+      url: "https://eva.example.ts.net/#/chats",
+      navigate,
+      focus: () => Promise.resolve(moved.push("focus")),
+    });
+    const open = worker(() => [], null, [page((url) => Promise.resolve(void moved.push(url)))]);
+    await open.click("/#/things");
+    expect(moved).toEqual(["/#/things", "focus"]);
+    expect(open.opened).toEqual([]);
+    const refused = worker(() => [], null, [page(() => Promise.reject(new TypeError("not the active worker")))]);
+    await refused.click("/#/things");
+    expect(refused.opened).toEqual(["/#/things"]);
+  });
+
   test("shows each new alert once, also when two come close together", async () => {
     let list = [alert(2, "vault_sync"), alert(1, "eva_work:lunch walk", "error")];
     const sw = worker(() => list);

@@ -394,3 +394,18 @@ test("a failure that Settings fixes offers the way there", async ({ page }) => {
   // An engine failure names no engine, so Settings opens its AI engines page (#799).
   await expect(page).toHaveURL(/#\/settings\/engines$/);
 });
+
+test("the notifications card offers a new try when it cannot check this device", async ({ page }) => {
+  // The browser of a test says no to notifications, and then the card checks nothing.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    navigator.serviceWorker.getRegistration = () => Promise.reject(new Error("No worker."));
+    Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.reject(new Error("No worker.")) });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/devices/notifications");
+  const card = page.getByRole("region", { name: "Notifications on this device" });
+  await expect(card.getByRole("alert")).toContainText("Eva could not check this device.");
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(card.getByRole("progressbar")).toHaveCount(0);
+});

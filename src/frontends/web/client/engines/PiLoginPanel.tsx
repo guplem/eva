@@ -190,7 +190,7 @@ function PiLoginSteps({
       if (ended.current) return;
       ended.current = true;
       setAnswer("");
-      context.notify(`pi is logged in to ${provider?.name ?? next.provider ?? "the provider"}.`);
+      context.noteAndReload(`pi is logged in to ${provider?.name ?? next.provider ?? "the provider"}.`);
       context.reloadSettings();
       onDone();
       return;

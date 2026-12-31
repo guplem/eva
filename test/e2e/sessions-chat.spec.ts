@@ -112,6 +112,13 @@ test("the chat details list the context, and a tap shows a part's whole text (is
   if (test.info().project.name === "desktop") expect((await part.boundingBox())?.width ?? 0).toBeGreaterThan(700);
   await part.getByRole("button", { name: "Close" }).click();
   await expect(part).toHaveCount(0);
+
+  // A text that scrolls is a stop of Tab, so the arrow keys can move it.
+  await prompt.getByRole("button", { name: "Eva's prompt" }).click();
+  const long = page.getByRole("dialog", { name: "Eva's prompt" });
+  await long.getByRole("button", { name: "Copy" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(long.locator("pre")).toBeFocused();
 });
 
 test("the address #/chat/<id> opens that Assistant chat, as a link from Telegram does", async ({ page }) => {

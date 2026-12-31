@@ -346,6 +346,11 @@ export class ThingsService {
     return this.reader.find(this.reader.read(), id);
   }
 
+  /** Runs [view], which only reads and does not wait, with one read of the files for everything that it asks. */
+  atOneMoment<T>(view: () => T): T {
+    return this.reader.atOneMoment(view);
+  }
+
   /** Every Thing, also a finished and a deleted one, with what a view of them needs. It never writes. */
   overview(): ThingsOverview {
     const state = this.reader.read();

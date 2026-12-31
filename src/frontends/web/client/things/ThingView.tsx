@@ -341,34 +341,37 @@ function ThingPage({
             if (unsaved) void save();
           }}
         >
-          <label className="field">
-            <span className="field-label">Name</span>
-            <input
-              value={draft.name}
-              readOnly={!details.editable.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-            {!details.editable.name && <ReadOnlyHint />}
-          </label>
-          <label className="field">
-            <span className="field-label">{evaWork === null ? "Description" : "Prompt"}</span>
-            {evaWork !== null && <span className="field-hint">{promptHint(evaWork)}</span>}
-            <textarea
-              rows={evaWork === null ? 3 : 6}
-              value={draft.description}
-              readOnly={!details.editable.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            />
-            {!details.editable.description && <ReadOnlyHint />}
-          </label>
-          {evaWork !== null && <EvaWorkFields draft={draft} onChange={setDraft} />}
-          <DurationField draft={draft} onChange={setDraft} />
-          <ImportanceField draft={draft} onChange={setDraft} />
-          <NeedsField draft={draft} details={details} onChange={setDraft} />
-          <FrequencyField draft={draft} onChange={setDraft} />
-          <DatesField draft={draft} onChange={setDraft} />
-          <ScheduleField draft={draft} onChange={setDraft} />
-          <DependenciesField draft={draft} details={details} onChange={setDraft} />
+          {/* The answer of a save starts the form again from the saved Thing, so text typed meanwhile would be lost. */}
+          <fieldset className="card-fields" disabled={busy !== null}>
+            <label className="field">
+              <span className="field-label">Name</span>
+              <input
+                value={draft.name}
+                readOnly={!details.editable.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
+              {!details.editable.name && <ReadOnlyHint />}
+            </label>
+            <label className="field">
+              <span className="field-label">{evaWork === null ? "Description" : "Prompt"}</span>
+              {evaWork !== null && <span className="field-hint">{promptHint(evaWork)}</span>}
+              <textarea
+                rows={evaWork === null ? 3 : 6}
+                value={draft.description}
+                readOnly={!details.editable.description}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+              {!details.editable.description && <ReadOnlyHint />}
+            </label>
+            {evaWork !== null && <EvaWorkFields draft={draft} onChange={setDraft} />}
+            <DurationField draft={draft} onChange={setDraft} />
+            <ImportanceField draft={draft} onChange={setDraft} />
+            <NeedsField draft={draft} details={details} onChange={setDraft} />
+            <FrequencyField draft={draft} onChange={setDraft} />
+            <DatesField draft={draft} onChange={setDraft} />
+            <ScheduleField draft={draft} onChange={setDraft} />
+            <DependenciesField draft={draft} details={details} onChange={setDraft} />
+          </fieldset>
           <div className="button-row">
             <button type="button" className="ghost" disabled={!unsaved} onClick={() => setDraft(draftOf(thing))}>
               Cancel

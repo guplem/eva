@@ -9,6 +9,7 @@ import {
   destinations,
   destinationOf,
   evaWorkAddressOf,
+  evaWorkReferenceOf,
   evaWorkThingOf,
   thingsAddressOf,
   thingsPlaceOf,
@@ -247,6 +248,12 @@ describe("evaWorkThingOf and evaWorkAddressOf (#1417)", () => {
     expect(evaWorkThingOf(evaWorkAddressOf(path))).toBe(path);
   });
 
+  test("a file with no id goes by its path, because its first change gives it a real id", () => {
+    const path = ".eva/Things/Morning walk.thing.md";
+    expect(evaWorkReferenceOf({ id: `path:${path}`, path })).toBe(path);
+    expect(evaWorkReferenceOf({ id: "0f0e", path })).toBe("0f0e");
+  });
+
   test("a converted schedule keeps its id, so its old page and edit page open the Thing", () => {
     expect(evaWorkThingOf("#/schedules/morning%20walk")).toBe("morning walk");
     expect(evaWorkThingOf("#/schedules/morning%20walk/edit")).toBe("morning walk");
@@ -257,6 +264,17 @@ describe("evaWorkThingOf and evaWorkAddressOf (#1417)", () => {
     expect(evaWorkThingOf("#/projects/morning")).toBeNull();
     expect(evaWorkThingOf("#/eva-work/morning/more")).toBeNull();
     expect(evaWorkThingOf("#/schedules/morning/more")).toBeNull();
+  });
+});
+
+describe("a broken address, such as a link that a message cut", () => {
+  test("opens the page above it, and never throws", () => {
+    expect(linkedChatIdOf("#/chat/%E0")).toBeNull();
+    expect(assistantChatIdOf("#/chats/%E0")).toBeNull();
+    expect(evaWorkThingOf("#/eva-work/Projects%2")).toBeNull();
+    expect(projectRouteOf("#/projects/caf%C3")).toEqual({ kind: "list" });
+    expect(projectRouteOf("#/projects/caf%C3/details")).toEqual({ kind: "list" });
+    expect(projectRouteOf("#/projects/example-app/chat/%E0")).toEqual({ kind: "project", projectId: "example-app" });
   });
 });
 

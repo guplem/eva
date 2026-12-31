@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, setSystemTime } from "bun:test";
 import {
   canVibrate,
   cueOfClick,
@@ -31,7 +31,7 @@ interface FakeSound {
   readonly resumed: number;
 }
 
-function fakeAudio(state = "running"): FakeSound {
+function fakeAudio(state = "running", woken: Promise<void> = Promise.resolve()): FakeSound {
   const record = { pitches: [] as number[], peaks: [] as number[], made: [] as string[], resumed: 0 };
   const param = (
     onSet: (value: number) => void = () => undefined,
@@ -56,7 +56,7 @@ function fakeAudio(state = "running"): FakeSound {
     sampleRate: 100,
     resume: () => {
       record.resumed += 1;
-      return Promise.resolve();
+      return woken;
     },
     createOscillator: () =>
       node("oscillator", {
@@ -215,10 +215,28 @@ describe("playCue", () => {
     expect(vibrations).toEqual([]);
   });
 
-  test("wakes audio that the browser keeps suspended", () => {
+  test("wakes audio that the browser keeps suspended, and then plays", async () => {
     const sound = fakeAudio("suspended");
-    playCue("tap", defaultCueLevels, { audio: () => sound.audio, vibrate: undefined });
+    playCue("tap", defaultCueLevels, silentPhone(sound));
     expect(sound.resumed).toBe(1);
+    await Bun.sleep(0);
+    expect(sound.pitches.length).toBeGreaterThan(0);
+  });
+
+  test("a sound from before the first tap is dropped, so old sounds never play together", async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const sound = fakeAudio("suspended", promise);
+    setSystemTime(new Date("2026-01-01T10:00:00Z"));
+    try {
+      playCue("answer", defaultCueLevels, silentPhone(sound));
+      setSystemTime(new Date("2026-01-01T10:05:00Z"));
+      resolve(undefined);
+      await promise;
+      await Bun.sleep(0);
+    } finally {
+      setSystemTime();
+    }
+    expect(sound.pitches).toEqual([]);
   });
 
   test("a browser with no audio or a broken one stays silent and throws nothing", () => {

@@ -38,12 +38,30 @@ export interface ThingsReaderOptions {
 /**
  * Owns every read of the Thing files, the Needs and the session of one owner, and joins them into one `ThingsState`.
  * It keeps nothing between two reads, so each read sees the files as they are now. It never writes.
+ * Only `atOneMoment` shares one read, for the time of its call.
  */
 export class ThingsReader {
   private readonly options: ThingsReaderOptions;
+  /** The shared read of `atOneMoment`. Undefined outside it, and null until its first read. */
+  private shared: ThingsState | null | undefined;
 
   constructor(options: ThingsReaderOptions) {
     this.options = options;
+    this.shared = undefined;
+  }
+
+  /**
+   * Runs [view], which only reads and does not wait, with one read of the files for all its reads. A scan of every
+   * Thing takes a while, and the core does nothing else meanwhile. The view also shows one moment.
+   */
+  atOneMoment<T>(view: () => T): T {
+    if (this.shared !== undefined) return view();
+    this.shared = null;
+    try {
+      return view();
+    } finally {
+      this.shared = undefined;
+    }
   }
 
   /** The folder of the owner's own files: the Needs, the session, and the Things with no project or case. */
@@ -52,6 +70,12 @@ export class ThingsReader {
   }
 
   read(): ThingsState {
+    if (this.shared === undefined) return this.readFiles();
+    this.shared ??= this.readFiles();
+    return this.shared;
+  }
+
+  private readFiles(): ThingsState {
     const zone = this.options.timeZone();
     const now = ZonedDate.fromMicroseconds(this.options.clock.now().getTime() * 1000, zone);
     const scan = scanThings({

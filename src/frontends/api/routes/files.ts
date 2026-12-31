@@ -42,7 +42,7 @@ async function route({ request, url, method, parts, eva }: RouteContext): Promis
   }
   // A vault file as the browser shows it, for "Open in a new tab" on the Files page (#1371).
   if (method === "GET" && parts[0] === "vault")
-    return viewResponse(eva.files.view(parts.slice(1).map(decodeURIComponent).join("/")));
+    return viewResponse(eva.files.view(parts.slice(1).map(decodeURIComponent).join("/")), request.headers.get("range"));
   if (method === "GET" && url.pathname === "/api/files/download")
     return downloadResponse(eva.files.download(url.searchParams.get("path") ?? ""));
   if (method === "GET" && url.pathname === "/api/files/thumbnail") {

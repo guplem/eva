@@ -295,6 +295,29 @@ describe("web routes", () => {
     expect((await call(`/api/files/thumbnail?path=${encodeURIComponent("../")}`)).status).toBe(404);
   });
 
+  test("files: a browser reads a part of an audio or video file, so the person can move in it", async () => {
+    const vault = eva.status().vaultPath ?? "";
+    writeFileSync(join(vault, "talk.mp3"), "0123456789");
+    const read = async (range?: string): Promise<[number, string | null, string]> => {
+      const answer = await call("/vault/talk.mp3", range === undefined ? {} : { headers: { ...headers(), range } });
+      return [answer.status, answer.headers.get("content-range"), await answer.text()];
+    };
+    expect((await call("/vault/talk.mp3")).headers.get("accept-ranges")).toBe("bytes");
+    expect(await read()).toEqual([200, null, "0123456789"]);
+    expect(await read("bytes=0-")).toEqual([206, "bytes 0-9/10", "0123456789"]);
+    expect(await read("bytes=2-4")).toEqual([206, "bytes 2-4/10", "234"]);
+    expect(await read("bytes=8-99")).toEqual([206, "bytes 8-9/10", "89"]);
+    expect(await read("bytes=-3")).toEqual([206, "bytes 7-9/10", "789"]);
+    expect(await read("bytes=10-")).toEqual([416, "bytes */10", ""]);
+    expect(await read("bytes=-0")).toEqual([416, "bytes */10", ""]);
+    // A form that Eva does not serve in parts gives the whole file, as the standard allows.
+    for (const other of ["bytes=0-1,4-5", "bytes=4-2", "bytes=-", "lines=1-2"])
+      expect(await read(other)).toEqual([200, null, "0123456789"]);
+    // A text never comes in parts.
+    writeFileSync(join(vault, "talk.md"), "0123456789");
+    expect((await call("/vault/talk.md", { headers: { ...headers(), range: "bytes=2-4" } })).status).toBe(200);
+  });
+
   test("files: a vault address shows a file as the browser renders it, and an HTML page has no origin (#1371)", async () => {
     const vault = eva.status().vaultPath ?? "";
     mkdirSync(join(vault, ".eva", "pages"), { recursive: true });

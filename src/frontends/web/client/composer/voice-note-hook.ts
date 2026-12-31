@@ -99,13 +99,20 @@ export function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
     }
   };
 
+  /** True while the browser opens the microphone, which can take seconds. */
+  const starting = useRef(false);
   const start = async (): Promise<void> => {
+    // A second tap while the browser opens the microphone would start a second recording that nothing stops.
+    if (starting.current || recorder.current !== null) return;
+    starting.current = true;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       showError(new Error("The browser does not let Eva use the microphone. Allow it in the site settings."));
       return;
+    } finally {
+      starting.current = false;
     }
     // The person can leave the chat while the browser asks for the microphone (#1072).
     if (isGone.current) {
@@ -122,9 +129,16 @@ export function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
       if (keep.current) void transcribe(new Blob(chunks, { type: started.mimeType }));
       else setState({ phase: "idle" });
     });
-    recorder.current = started;
     keep.current = false;
-    started.start();
+    try {
+      started.start();
+    } catch {
+      // The microphone can go away just before the start. No "stop" event comes then, so clean up here.
+      for (const track of stream.getTracks()) track.stop();
+      showError(new Error("The microphone stopped before the recording began. Try again."));
+      return;
+    }
+    recorder.current = started;
     setState({ phase: "recording", elapsedMs: 0 });
   };
 

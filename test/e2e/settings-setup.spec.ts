@@ -216,3 +216,104 @@ test("Setup: a person who does not use Telegram skips its step, which stays in t
   await openSettings(page, "Connections");
   await expect(page.getByRole("region", { name: "Telegram", exact: true })).toBeVisible();
 });
+
+test("a return to the page shows what changed in the setup meanwhile, such as a paired Telegram bot", async ({
+  page,
+}) => {
+  let paired = false;
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as Record<string, unknown>;
+    const telegram = { paired, pairingCode: paired ? null : "EVA-1A2B3C4D" };
+    await route.fulfill({ response, json: { ...setup, telegram } });
+  });
+  await logIn(page);
+  await openSettings(page, "Connections");
+  await expect(page.getByText(/Telegram is not paired yet/)).toBeVisible();
+  paired = true;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText(/Telegram is not paired yet/)).toHaveCount(0);
+});
+
+test("the page of a setup step sees by itself that the step is done", async ({ page }) => {
+  let done = false;
+  await page.route("**/api/settings/setup", async (route) => {
+    const response = await route.fetch();
+    const setup = (await response.json()) as { progress: { key: string }[] };
+    const progress = setup.progress.map((step) =>
+      step.key === "remoteAccess" ? { ...step, state: done ? "done" : "missing", lastCheck: null } : step,
+    );
+    await route.fulfill({ response, json: { ...setup, progress } });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/setup/remoteAccess");
+  const header = page.locator(".step-header");
+  await expect(header).toContainText("Eva sees each change by herself");
+  done = true;
+  await expect(header).not.toContainText("Eva sees each change by herself");
+});
+
+test("the test of one setup step does not show on the page of another step", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/checks/*", async (route) => {
+    await held;
+    await route.fulfill({ json: { ok: true, detail: "ok" } });
+  });
+  await logIn(page);
+  await page.goto("/#/settings/setup/vault");
+  const button = page.locator(".step-header button[aria-label^='Test ']");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await page.getByRole("button", { name: /^Step \d+: An AI engine$/ }).click();
+  await expect(page.getByRole("button", { name: "Test An AI engine" })).toHaveAttribute("aria-busy", "false");
+  release();
+});
+
+test("two quick changes of the Google services both stay", async ({ page }) => {
+  let services = ["calendar", "drive", "contacts", "tasks"];
+  const save = Promise.withResolvers<undefined>();
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PUT") {
+      await save.promise;
+      ({ services } = (route.request().postDataJSON() as { google: { services: string[] } }).google);
+      return route.fulfill({ json: { saved: true, restartNeeded: false } });
+    }
+    const response = await route.fetch();
+    const settings = (await response.json()) as { config: { google: Record<string, unknown> } };
+    settings.config.google = { ...settings.config.google, services, email: null };
+    return route.fulfill({ response, json: settings });
+  });
+  await logIn(page);
+  await openSettings(page, "Connections");
+  const group = page.getByRole("group", { name: /Google services/ });
+  const drive = group.getByRole("checkbox", { name: /Drive/ });
+  // A click, not uncheck: the box shows the change only after the save.
+  await drive.click();
+  await expect(group.getByRole("checkbox", { name: /Tasks/ })).toBeDisabled();
+  save.resolve(undefined);
+  await group.getByRole("checkbox", { name: /Tasks/ }).click();
+  await expect.poll(() => services).toEqual(["calendar", "contacts"]);
+});
+
+test("an unsaved change of a text action asks before the person leaves", async ({ page }) => {
+  await logIn(page);
+  await openSettings(page, "Personalize");
+  const card = page.getByRole("region", { name: "Message box menu" });
+  await card.getByRole("button", { name: "Edit Polish" }).click();
+  const prompt = card.getByRole("textbox", { name: "Prompt" });
+  const before = await prompt.inputValue();
+  await prompt.fill("A long prompt that the person typed");
+  await page.evaluate(() => {
+    window.location.hash = "#/settings/vault";
+  });
+  await page.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Stay" }).click();
+  await expect(prompt).toHaveValue("A long prompt that the person typed");
+  await prompt.fill(before);
+  await page.evaluate(() => {
+    window.location.hash = "#/settings/vault";
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vault and sync");
+});

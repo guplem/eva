@@ -3,6 +3,17 @@ import { chatIdNamed, newAnsweredChat, waitUntilIdle } from "./support/chat.ts";
 import { logIn } from "./support/login.ts";
 import { chooseFromMore, openList } from "./support/navigation.ts";
 
+/** Waits for the stored answers of a branch. A branch is also idle just before its turn starts. */
+async function waitUntilAnswered(page: Page, sessionId: string, count: number): Promise<void> {
+  await expect
+    .poll(async () => {
+      const session = (await (await page.request.get(`/api/sessions/${sessionId}`)).json()) as { turns: unknown[] };
+      return session.turns.length;
+    })
+    .toBe(count);
+  await waitUntilIdle(page, sessionId);
+}
+
 /** Opens a chat with the main line and two forks of its answer, each with its own answer. The second fork shows. */
 async function openChatWithForks(
   page: Page,
@@ -21,9 +32,10 @@ async function openChatWithForks(
     });
     const { id } = ((await forked.json()) as { session: { id: string } }).session;
     await page.request.post(`/api/sessions/${id}/messages`, { data: { text } });
-    await waitUntilIdle(page, id);
+    await waitUntilAnswered(page, id, 1);
     forkIds.push(id);
   }
+  await page.goto(`/#/chats/${chatId}`);
   await page.reload();
   await expect(page.getByRole("group", { name: "Branches after answer 1" })).toContainText("Fork 2 · 3 of 3");
   return { title: shownTitle, chatId, forkIds };
@@ -127,7 +139,7 @@ test("a chat with an archived main line stays in the list and opens on a fork, a
 
   // A message in one archived branch brings back only that branch.
   await page.request.post(`/api/sessions/${forkIds[1]!}/messages`, { data: { text: "One more thing" } });
-  await waitUntilIdle(page, forkIds[1]!);
+  await waitUntilAnswered(page, forkIds[1]!, 2);
   await expect(listed).toHaveCount(2);
   await nav.getByRole("button", { name: "Back to the chats" }).click();
   await expect(listed).toHaveCount(1);

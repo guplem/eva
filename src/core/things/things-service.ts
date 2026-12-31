@@ -316,7 +316,11 @@ export class ThingsService {
 
   /** Every key of the header of the Thing, with one read of its file. */
   header(reference: string): Readonly<Record<string, unknown>> {
-    const entry = this.reader.find(this.reader.read(), reference);
+    return this.headerOf(this.reader.find(this.reader.read(), reference));
+  }
+
+  /** The header of an entry that the caller already has, so a list reads one file for each and scans no folder again. */
+  headerOf(entry: ThingEntry): Readonly<Record<string, unknown>> {
     return readHeader(this.reader.readThingText(entry));
   }
 

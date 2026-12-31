@@ -2,9 +2,11 @@
  * The state of each Thing file, for the mark that the file lists show in place of a type badge (#1590). A list of files
  * needs no more, so the answer leaves out the names, the descriptions and the dates.
  */
-import { evaWorkOf, sessionMinutesLeft } from "./thing-requests.ts";
+import { evaWorkFields } from "./eva-work-runner.ts";
+import { sessionMinutesLeft } from "./thing-requests.ts";
 import { viewThing, type ThingView } from "./thing-view.ts";
-import type { ThingsService } from "./things-service.ts";
+import type { ThingEntry } from "./thing-scan.ts";
+import type { ThingsOverview, ThingsService } from "./things-service.ts";
 
 /** The part of a Thing that decides the word of its state. */
 export type ThingStateFacts = Pick<ThingView, "state" | "blockReason" | "completion" | "deleted" | "unmetNeeds">;
@@ -24,17 +26,20 @@ export interface ThingFileStates {
 }
 
 export function thingFileStates(person: ThingsService, ofEva: ThingsService): ThingFileStates {
-  const overviews = [person, ofEva].map((things) => ({ things, overview: things.overview() }));
+  // Each overview scans a vault folder, and the file lists ask often, so each owner has one.
+  const personOverview = person.overview();
+  const evaOverview = ofEva.overview();
+  const stateIn = (overview: ThingsOverview, entry: ThingEntry, off: boolean): ThingFileState => {
+    const { path, state, blockReason, completion, deleted, unmetNeeds } = viewThing(overview, entry);
+    return { path, state, blockReason, completion, deleted, unmetNeeds, off };
+  };
   return {
-    things: overviews.flatMap(({ things, overview }) =>
-      overview.entries.map((entry): ThingFileState => {
-        const { path, state, blockReason, completion, deleted, unmetNeeds } = viewThing(overview, entry);
-        const off = evaWorkOf(things, path)?.enabled === false;
-        return { path, state, blockReason, completion, deleted, unmetNeeds, off };
-      }),
-    ),
-    broken: overviews.flatMap(({ overview }) => overview.broken.map(({ path }) => path)),
-    sessionMinutesLeft: sessionMinutesLeft(person.overview()),
+    things: [
+      ...personOverview.entries.map((entry) => stateIn(personOverview, entry, false)),
+      ...evaOverview.entries.map((entry) => stateIn(evaOverview, entry, !evaWorkFields(ofEva.headerOf(entry)).enabled)),
+    ],
+    broken: [...personOverview.broken, ...evaOverview.broken].map(({ path }) => path),
+    sessionMinutesLeft: sessionMinutesLeft(personOverview),
   };
 }
 

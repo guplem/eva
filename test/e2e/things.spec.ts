@@ -69,6 +69,35 @@ test("a folder in Files marks each Thing with its state, and a change shows with
   await expect(markOf(name)).toHaveAccessibleName("Thing: Deleted");
 });
 
+test("a raw save changes the mark of a Thing with no reload, and the search shows the same mark (#1590)", async ({
+  page,
+}, info) => {
+  const folder = "Projects/2025-03-02-1015-example-app";
+  const name = `Rewrite me ${info.project.name}`;
+  await page.request.post("/api/things/change", { data: { action: "create", name, folder, form: {} } });
+  await page.goto(`/#/files/${folder}`);
+  const row = page.getByRole("list", { name: /^Contents of / }).getByRole("link", { name });
+  await expect(row.getByRole("img")).toHaveAccessibleName("Thing: Ready");
+  await row.click();
+  const file = page.getByRole("region", { name: "File text" });
+  await file.getByRole("button", { name: "Edit" }).click();
+  await file
+    .getByRole("textbox", { name: /^Text of / })
+    .fill("---\nrepetitions: 1\nrepetitionsUnit: total\ncompletionDates: [2025-03-03T10:00:00Z]\n---\n");
+  await file.getByRole("button", { name: "Save" }).click();
+  await expect(file.getByRole("textbox", { name: /^Text of / })).toHaveCount(0);
+  // A phone shows one column, so the person goes back to the folder first.
+  if (info.project.name === "phone") await page.getByRole("link", { name: "Up one folder" }).click();
+  await expect(row.getByRole("img")).toHaveAccessibleName("Thing: Done");
+
+  await page.getByRole("searchbox", { name: "Search the vault" }).fill(name);
+  const found = page.getByRole("list", { name: "Search results" }).getByRole("link", { name });
+  await expect(found.getByRole("img")).toHaveAccessibleName("Thing: Done");
+  await page.request.post("/api/things/change", {
+    data: { action: "delete", reference: `${folder}/${name}.thing.md` },
+  });
+});
+
 test("a tap on a Thing file in Files opens its page, and Form opens its fields", async ({ page }) => {
   await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
   await page

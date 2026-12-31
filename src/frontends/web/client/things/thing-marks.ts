@@ -28,8 +28,8 @@ const signs: Readonly<Record<ThingStateLabel, IconName | null>> = {
 export function markOf(state: MarkState): Mark {
   if (state === null) return { words: "Thing", sign: null, tone: "unknown" };
   if (state === "broken") return { words: "Thing: Eva cannot read it", sign: "alert", tone: "failed" };
-  // Off comes before the state, as in the row of a Things list.
-  if (state.off) return { words: "Thing: Off", sign: "pause", tone: "idle" };
+  // Off comes before the state, as in the row of a Things list. A deleted Thing is no longer on or off.
+  if (state.off && !state.deleted) return { words: "Thing: Off", sign: "pause", tone: "idle" };
   const { label, tone } = stateOf(state);
   return { words: `Thing: ${label}`, sign: signs[label], tone };
 }

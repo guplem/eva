@@ -38,6 +38,10 @@ describe("markOf (#1590)", () => {
     expect(new Set(marks.map((mark) => mark.sign)).size).toBe(marks.length);
   });
 
+  test("a deleted Thing of Eva shows Deleted, also when it was off", () => {
+    expect(markOf({ ...ready, off: true, deleted: true }).words).toBe("Thing: Deleted");
+  });
+
   test("a file whose state Eva does not know says only that it is a Thing", () => {
     expect(markOf(null)).toEqual({ words: "Thing", sign: null, tone: "unknown" });
   });

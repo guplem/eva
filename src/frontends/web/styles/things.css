@@ -1,5 +1,6 @@
 /*
- * The Things of the web app (#1412): the card of a project or a case page, and the Thing view in Files.
+ * The Things of the web app (#1412): the card of a project or a case page, the Thing view in Files, and the mark of a
+ * Thing in each list of files.
  * The card reuses the list of the case files. The view reuses the fields of the settings forms.
  */
 

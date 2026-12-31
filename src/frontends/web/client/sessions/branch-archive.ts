@@ -8,3 +8,18 @@ export const BranchArchiveItems = createContext<(branchId: string) => readonly M
 export function useBranchArchiveItems(): (branchId: string) => readonly MenuItem[] {
   return useContext(BranchArchiveItems);
 }
+
+/** The same items, but each choice first closes the sheet that shows them. An item with choices only opens them. */
+export function closingFirst(items: readonly MenuItem[], close: () => void): MenuItem[] {
+  return items.map((item) =>
+    item.items === undefined
+      ? {
+          ...item,
+          onChoose: () => {
+            close();
+            item.onChoose();
+          },
+        }
+      : { ...item, items: closingFirst(item.items, close) },
+  );
+}

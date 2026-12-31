@@ -66,20 +66,36 @@ test("Archive of a fork in view keeps the other branches, and the fork gets a ro
   await page.request.delete(`/api/sessions/${chatId}`);
 });
 
-test("on a phone, Archive fork in the sheet of the branch map keeps the sheet open (#1589)", async ({ page }) => {
+test("on a phone, an archive in the sheet of the branch map closes the sheet and shows the list (#1589)", async ({
+  page,
+}) => {
   test.skip(test.info().project.name !== "phone", "Only a phone has the sheet.");
   await logIn(page);
-  const { chatId } = await openChatWithForks(page, "Archive in the sheet");
-  await page.getByRole("button", { name: /^Branches, 3/ }).click();
+  const { title, chatId } = await openChatWithForks(page, "Archive in the sheet");
   const sheet = page.getByRole("dialog", { name: "Branches" });
-  const row = sheet.getByRole("button", { name: /Fork 2 · answer 2/ });
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Archive fork" }).click();
-  await expect(row).toContainText("Archived");
-  await expect(sheet.getByRole("button", { name: /Fork 1 · answer 2/ })).toHaveAttribute("aria-current", "true");
-  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+  const closeList = page.getByRole("button", { name: "Close the list" });
+  const listed = page.getByRole("navigation", { name: "Chats" }).locator(".list-item", { hasText: title });
+  const archiveInSheet = async (row: RegExp, item: string): Promise<void> => {
+    await page.getByRole("button", { name: /^Branches, 3/ }).click();
+    await sheet.getByRole("button", { name: row }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(closeList).toBeVisible();
+  };
+  await archiveInSheet(/Fork 2 · answer 2/, "Archive fork");
+  await expect(listed).toHaveCount(1);
+  // One Back closes the list, and the chat shows a branch that is in the list.
   await page.goBack();
-  await expect(sheet).toBeHidden();
+  await expect(closeList).toHaveCount(0);
+  const point = page.getByRole("group", { name: "Branches after answer 1" });
+  await expect(point).toContainText("Fork 1 · 2 of 3");
+  await archiveInSheet(/Fork 1 · answer 2/, "Archive fork");
+  await page.goBack();
+  await expect(point).toContainText("Main line · 1 of 3");
+  // The last branch in the list takes the chat along.
+  await archiveInSheet(/Main line · answer 1/, "Archive");
+  await expect(listed).toHaveCount(0);
+  await expect(page).not.toHaveURL(new RegExp(chatId));
   await page.request.delete(`/api/sessions/${chatId}`);
 });
 

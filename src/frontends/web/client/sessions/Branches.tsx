@@ -3,7 +3,7 @@
  * branch map, and on a phone the header button that opens the map in a bottom sheet.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { api, type ChatFacts, type OpenedSession, type SessionRecord } from "../api/api.ts";
 import {
   branchMap,
@@ -23,7 +23,7 @@ import { Icon } from "../ui/icons.tsx";
 import { latestId, type LiveState } from "../api/live-state.ts";
 import { useContextMenu, type ContextMenuProps, type MenuItem } from "../ui/Menu.tsx";
 import { useMarkUnreadItem } from "./mark-unread.ts";
-import { useBranchArchiveItems } from "./branch-archive.ts";
+import { BranchArchiveItems, closingFirst, useBranchArchiveItems } from "./branch-archive.ts";
 import { branchRowActions, type BranchRowAction } from "./answer-actions.ts";
 import type { AnswerActions } from "./AnswerActions.tsx";
 import { useCopyToast } from "../ui/CopyButton.tsx";
@@ -464,6 +464,7 @@ export function BranchesButton({
     setOpen(false);
     button.current?.focus();
   }, []);
+  const archiveItems = useBranchArchiveItems();
   if (!isPhone || tree.length < 2 || shown.id === null) return null;
   const shownId = shown.id;
   const waiting = [...states.values()].includes("waiting");
@@ -484,15 +485,20 @@ export function BranchesButton({
           <div className="branches-sheet">
             <h2>Branches</h2>
             <p className="branches-sheet-hint">Tap a branch to show it. Each one keeps its own answers.</p>
-            <BranchMap
-              tree={tree}
-              shownId={shownId}
-              states={states}
-              onPick={(row) => {
-                pickRow(shown, shownId, row);
-                close();
-              }}
-            />
+            <BranchArchiveItems.Provider
+              // An archive opens the list. The history entry of the sheet must go before that.
+              value={(branchId) => closingFirst(archiveItems(branchId), () => flushSync(close))}
+            >
+              <BranchMap
+                tree={tree}
+                shownId={shownId}
+                states={states}
+                onPick={(row) => {
+                  pickRow(shown, shownId, row);
+                  close();
+                }}
+              />
+            </BranchArchiveItems.Provider>
           </div>
         </Dialog>
       )}

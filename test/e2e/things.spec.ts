@@ -47,6 +47,28 @@ test("a project lists its open Things, says why one is blocked, and shows the co
   await expect(page.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
 });
 
+test("a folder in Files marks each Thing with its state, and a change shows with no reload (#1590)", async ({
+  page,
+}, info) => {
+  const folder = "Projects/2025-03-02-1015-example-app";
+  const name = `Mark me ${info.project.name}`;
+  const post = (data: unknown): Promise<unknown> => page.request.post("/api/things/change", { data });
+  await post({ action: "create", name, folder, form: {} });
+  await page.goto(`/#/files/${folder}`);
+  const list = page.getByRole("list", { name: /^Contents of / }).last();
+  const markOf = (thing: string): Locator => list.getByRole("link", { name: thing }).getByRole("img");
+  await expect(markOf("Publish the release")).toHaveAccessibleName("Thing: Blocked");
+  await expect(markOf("Set up the project")).toHaveAccessibleName("Thing: Done");
+  await expect(markOf(name)).toHaveAccessibleName("Thing: Ready");
+  // The mark says that the file is a Thing, so the row drops the whole end of the name.
+  await expect(list.getByRole("link", { name }).locator(".files-name-text")).toHaveText(name);
+  await expect(list.getByRole("link", { name: "AGENTS.md" }).locator(".files-badge")).toHaveText("MD");
+  await post({ action: "complete", reference: `${folder}/${name}.thing.md` });
+  await expect(markOf(name)).toHaveAccessibleName(/^Thing: Done/);
+  await post({ action: "delete", reference: `${folder}/${name}.thing.md` });
+  await expect(markOf(name)).toHaveAccessibleName("Thing: Deleted");
+});
+
 test("a tap on a Thing file in Files opens its page, and Form opens its fields", async ({ page }) => {
   await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
   await page

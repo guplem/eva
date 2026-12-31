@@ -4,6 +4,7 @@
  */
 import type { ThingBlockReason, TimePeriod } from "../../../../core/things/engine/models.ts";
 import type { ThingCard, ThingForm } from "../../../../core/things/thing-requests.ts";
+import type { ThingStateFacts } from "../../../../core/things/thing-states.ts";
 import { modelAliases, modelTierName } from "../../../../shared/engine-port.ts";
 
 export type ImportanceLevel = "negligible" | "desirable" | "mandatory" | "critical";
@@ -186,8 +187,10 @@ export function windowText(window: ScheduleWindow): string {
 
 export type StateTone = "ok" | "warn" | "idle" | "failed";
 
+export type ThingStateLabel = "Ready" | "Waiting" | "Blocked" | "Done for now" | "Done" | "Deleted";
+
 /** The state of a Thing in one word, with the tone of its pill. */
-export function stateOf(thing: ThingCard): { readonly label: string; readonly tone: StateTone } {
+export function stateOf(thing: ThingStateFacts): { readonly label: ThingStateLabel; readonly tone: StateTone } {
   if (thing.deleted) return { label: "Deleted", tone: "failed" };
   if (thing.completion === "fullyFinished") return { label: "Done", tone: "idle" };
   if (thing.completion === "temporarilyFinished") return { label: "Done for now", tone: "idle" };
@@ -272,7 +275,10 @@ export const rejectionReasons = [
 export type RejectionReason = (typeof rejectionReasons)[number]["value"];
 
 /** True for the file of a Thing, which the file explorer shows in the Thing view. */
-export const isThingFile = (path: string): boolean => path.toLowerCase().endsWith(".thing.md");
+export const isThingFile = (path: string): boolean => path.toLowerCase().endsWith(thingEnd);
+
+/** The end of the name of a Thing file. */
+export const thingEnd = ".thing.md";
 
 /**
  * The hint under the prompt of a Thing of Eva. The box holds the whole prompt that runs (#1442). For a standard

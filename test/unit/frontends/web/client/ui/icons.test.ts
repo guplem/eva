@@ -33,6 +33,7 @@ const designIcons: readonly IconName[] = [
   "laptop",
   "alert",
   "wifi-off",
+  "ban",
   "download",
   "copy",
   "sun",

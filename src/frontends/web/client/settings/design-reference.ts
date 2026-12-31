@@ -312,6 +312,7 @@ export const iconUses: Readonly<Record<IconName, string>> = {
   laptop: "A computer, a device",
   alert: "A problem",
   "wifi-off": "No connection",
+  ban: "A Thing that is blocked",
   download: "Updates, download",
   copy: "Copy",
   sun: "Light theme",

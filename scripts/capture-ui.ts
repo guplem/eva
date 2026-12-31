@@ -422,6 +422,14 @@ const scenes: readonly Scene<undefined>[] = [
       await deleteChat(page, id);
     },
   },
+  // A folder with Things in several states, and a note (#1590).
+  {
+    name: "files-things",
+    show: async (page) => {
+      await page.evaluate(() => (window.location.hash = "#/files/Projects/2025-03-02-1015-example-app"));
+      await page.getByRole("link", { name: /Publish the release/ }).waitFor();
+    },
+  },
   // The three modes of a Thing in Files (#1570). An older demo has only the first and the last.
   ...(["Formatted", "Form", "Raw"] as const).map((mode) => ({
     name: `thing-${mode.toLowerCase()}`,

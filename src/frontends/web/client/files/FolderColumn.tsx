@@ -224,7 +224,11 @@ function FolderList({
                 current={entry.name === openChild}
                 realName={realName}
               >
-                {entry.kind === "folder" ? <Icon name="folder" /> : <FileIcon name={entry.name} />}
+                {entry.kind === "folder" ? (
+                  <Icon name="folder" />
+                ) : (
+                  <FileIcon name={entry.name} path={childPath(path, entry.name)} />
+                )}
                 <FileName shown={shown} spoken={spoken} />
                 {entry.size !== null && <span className="files-size">{sizeWords(entry.size)}</span>}
               </EntryLink>

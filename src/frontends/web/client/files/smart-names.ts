@@ -4,6 +4,7 @@
  */
 import { months } from "../sessions/chat-list.ts";
 import { fileBadgeOf } from "./file-kinds.ts";
+import { isThingFile, thingEnd } from "../things/thing-form.ts";
 import { clockTime } from "../../../../shared/time-format.ts";
 import { displayFormat } from "../ui/display-format.ts";
 
@@ -16,7 +17,7 @@ export interface SmartName {
 export interface SmartNameOptions {
   /** The project title that the core sends for a project folder. */
   readonly title?: string | undefined;
-  /** True where a type badge shows the extension, so the name can drop it. */
+  /** True where a type badge or the mark of a Thing shows the extension, so the name can drop it. */
   readonly badge?: boolean;
 }
 
@@ -36,13 +37,18 @@ const datePatterns = [
 const letter = /\p{L}/u;
 
 export function smartName(real: string, options: SmartNameOptions): SmartName {
-  // A dot at the start, as in ".env", is no extension: the name would be empty.
-  const dot = real.lastIndexOf(".");
-  const base = options.badge === true && dot > 0 && fileBadgeOf(real) !== null ? real.slice(0, dot) : real;
+  const base = options.badge === true ? withoutEnd(real) : real;
   const dated = splitDate(base);
   const title = options.title?.trim() ?? "";
   if (title !== "") return { name: title, date: dated?.date ?? null };
   return dated ?? { name: base, date: null };
+}
+
+/** The name without the end that its badge shows. A dot at the start, as in ".env", is no extension: the name would be empty. */
+function withoutEnd(real: string): string {
+  if (isThingFile(real) && real.length > thingEnd.length) return real.slice(0, -thingEnd.length);
+  const dot = real.lastIndexOf(".");
+  return dot > 0 && fileBadgeOf(real) !== null ? real.slice(0, dot) : real;
 }
 
 /** "2 Mar 2026" for "2 Mar 2026, 10:15" or "2 Mar 2026, 10:15 AM": a list row has little room, and the header shows the time. */

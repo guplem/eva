@@ -33,6 +33,7 @@ import { smartName } from "./smart-names.ts";
 import { type Answer, type MenuOf, Column } from "./FolderColumn.tsx";
 import { SearchResults } from "./FileSearch.tsx";
 import { StarButton, FavoriteBar } from "./FavoriteBar.tsx";
+import { refreshThingMarks } from "../things/ThingMark.tsx";
 
 /** The dialog that asks for a name: a new file or folder in a folder, or a new name for an entry. */
 type Asking =
@@ -116,6 +117,9 @@ export function FilesView(): ReactElement {
         ),
     );
   }, []);
+
+  // A save, a rename or a delete here can change the state of any Thing, and sends no `things_changed`.
+  useEffect(refreshThingMarks, [answers]);
 
   const crumbs = pathCrumbs(path);
   // The root keeps its name "Vault": it has no real name to tidy.

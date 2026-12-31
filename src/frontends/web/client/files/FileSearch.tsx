@@ -112,7 +112,7 @@ export function MatchRow({
               }
         }
       >
-        {match.kind === "folder" ? <Icon name="folder" /> : <FileIcon name={match.name} />}
+        {match.kind === "folder" ? <Icon name="folder" /> : <FileIcon name={match.name} path={match.path} />}
         <span className="files-search-match">
           <span className="files-search-name">
             <FileName shown={shown} spoken={spoken} />

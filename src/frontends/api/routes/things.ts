@@ -100,6 +100,7 @@ async function route({ request, url, method, eva }: RouteContext): Promise<Respo
     return json(eva.things.list(folder, url.searchParams.get("finished") === "true", owner));
   }
   if (method === "GET" && url.pathname === "/api/things/all") return json(eva.things.search());
+  if (method === "GET" && url.pathname === "/api/things/states") return json(eva.things.fileStates());
   if (method === "GET" && url.pathname === "/api/things/thing") {
     const owner = thingsOwnerSchema.parse(url.searchParams.get("owner") ?? "person");
     const reference = url.searchParams.get("ref");

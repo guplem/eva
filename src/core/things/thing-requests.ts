@@ -191,11 +191,14 @@ export function cardOf(
   const view = viewThing(overview, entry, availableTime);
   return {
     ...view,
-    // Rounded down: 19.5 minutes left must not read as 20 for a Thing of 20 minutes.
-    sessionMinutesLeft: overview.remaining > 0 ? Math.floor(overview.remaining / duration({ minutes: 1 })) : null,
+    sessionMinutesLeft: sessionMinutesLeft(overview),
     evaWork: shownEvaWork(evaWork, entry.thing.description),
   };
 }
+
+/** The whole minutes left in the session, or null when none runs. Rounded down: 19.5 minutes must not read as 20 for a Thing of 20 minutes. */
+export const sessionMinutesLeft = (overview: ThingsOverview): number | null =>
+  overview.remaining > 0 ? Math.floor(overview.remaining / duration({ minutes: 1 })) : null;
 
 /** A Thing with the defaults of the original, for the durations of a new Thing. */
 const newThing = new Thing({ groupId: "" });

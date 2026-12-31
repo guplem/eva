@@ -16,6 +16,7 @@ import { Segmented } from "../ui/Segmented.tsx";
 import { parseTable } from "./table-view.ts";
 import { parseTree } from "./tree-view.ts";
 import { SaveButton } from "../ui/SaveButton.tsx";
+import { onUnlockForgotten } from "../vault/vault-unlock.ts";
 import { UnlockVaultForm } from "../vault/VaultPasswordForms.tsx";
 import { draftOf, keepDraft, sameText, type Draft } from "./file-drafts.ts";
 import { openFileItems, type OpenFileItems } from "./file-actions.ts";
@@ -131,12 +132,16 @@ export function FilePreview({
     if (draft === null) return false;
     setBusy(true);
     setProblem(null);
+    // A lock during the save drops the decrypted text, and it must not come back.
+    const unlock = { forgotten: false };
+    const stopListening = onUnlockForgotten(() => {
+      unlock.forgotten = true;
+    });
     try {
       const answer = await files.save(draft.version, draft.text);
       onSaved(answer);
       const newest = newestDraft.current;
-      // A lock during the save dropped the decrypted text, and it must not come back.
-      const dropped = source !== undefined && draftOf(file.path) === undefined;
+      const dropped = source !== undefined && unlock.forgotten;
       if (newest !== null && !dropped && answer.kind === "file" && !sameText(newest.text, draft.text)) {
         // The person typed during the save: the editor stays open with the new text.
         setDraft({ text: newest.text, version: answer.version }, answer.text);
@@ -151,6 +156,7 @@ export function FilePreview({
       setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed });
       return false;
     } finally {
+      stopListening();
       setBusy(false);
     }
   };

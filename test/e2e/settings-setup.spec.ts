@@ -274,9 +274,10 @@ test("the test of one setup step does not show on the page of another step", asy
 
 test("two quick changes of the Google services both stay", async ({ page }) => {
   let services = ["calendar", "drive", "contacts", "tasks"];
+  const save = Promise.withResolvers<undefined>();
   await page.route("**/api/settings", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
     if (route.request().method() === "PUT") {
+      await save.promise;
       ({ services } = (route.request().postDataJSON() as { google: { services: string[] } }).google);
       return route.fulfill({ json: { saved: true, restartNeeded: false } });
     }
@@ -292,6 +293,7 @@ test("two quick changes of the Google services both stay", async ({ page }) => {
   // A click, not uncheck: the box shows the change only after the save.
   await drive.click();
   await expect(group.getByRole("checkbox", { name: /Tasks/ })).toBeDisabled();
+  save.resolve(undefined);
   await group.getByRole("checkbox", { name: /Tasks/ }).click();
   await expect.poll(() => services).toEqual(["calendar", "contacts"]);
 });

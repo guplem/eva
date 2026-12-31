@@ -129,9 +129,16 @@ export function useVoiceNote(deliver: (heard: string) => void): VoiceNote {
       if (keep.current) void transcribe(new Blob(chunks, { type: started.mimeType }));
       else setState({ phase: "idle" });
     });
-    recorder.current = started;
     keep.current = false;
-    started.start();
+    try {
+      started.start();
+    } catch {
+      // The microphone can go away just before the start. No "stop" event comes then, so clean up here.
+      for (const track of stream.getTracks()) track.stop();
+      showError(new Error("The microphone stopped before the recording began. Try again."));
+      return;
+    }
+    recorder.current = started;
     setState({ phase: "recording", elapsedMs: 0 });
   };
 

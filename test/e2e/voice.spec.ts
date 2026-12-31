@@ -541,3 +541,24 @@ test("the words of a late voice note join the text that the person typed meanwhi
   release();
   await expect(box).toHaveValue(/^Typed words\s+Heard words$/);
 });
+
+test("a microphone that goes away before the recording starts says so, and the next tap records", async ({ page }) => {
+  await slowMicrophone(page);
+  await page.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(MediaRecorder.prototype, "start");
+    MediaRecorder.prototype.start = () => {
+      if (real !== undefined) Object.defineProperty(MediaRecorder.prototype, "start", real);
+      throw new DOMException("The stream is inactive.", "NotSupportedError");
+    };
+  });
+  await logIn(page);
+  await newChat(page);
+  const record = page.getByRole("button", { name: "Record a voice note" }).first();
+  await record.click();
+  await expect(page.getByText("The microphone stopped before the recording began.").first()).toBeVisible();
+  // On a phone, the message covers the button.
+  await page.getByRole("button", { name: "Close the message" }).click();
+  await record.click();
+  await expect(page.getByRole("status").filter({ hasText: /Recording \d:\d\d/ })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).first().click();
+});

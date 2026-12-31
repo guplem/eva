@@ -15,6 +15,20 @@ export interface SessionTreeOptions {
   readonly store: SessionStore;
 }
 
+/** Every branch of the chat that a branch belongs to, the first chat first. */
+export function branchesOf(tree: SessionTree, sessionId: string): SessionRecord[] {
+  return tree.treeOf(tree.chatOf(sessionId).id).map((id) => tree.get(id));
+}
+
+/** The branch with the newest turn. The first one wins a tie. */
+export function newestOf(branches: readonly SessionRecord[]): SessionRecord | undefined {
+  return branches.reduce<SessionRecord | undefined>(
+    (newest, branch) =>
+      newest === undefined || (branch.lastTurnAt ?? "") > (newest.lastTurnAt ?? "") ? branch : newest,
+    undefined,
+  );
+}
+
 /** Reads the chats and the tree of their branches. It owns no state, and it changes no record. */
 export class SessionTree {
   private readonly options: SessionTreeOptions;

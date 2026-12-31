@@ -63,6 +63,8 @@ export function session(overrides: Partial<SessionRecord> = {}): SessionRecord {
     seenTurns: 0,
     archived: false,
     remindAt: null,
+    branchArchived: false,
+    branchRemindAt: null,
     remindedAt: null,
     closed: false,
     continuedFrom: null,

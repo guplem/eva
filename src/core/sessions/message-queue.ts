@@ -190,7 +190,7 @@ export class MessageQueue {
     assertOpen(this.tree.get(sessionId));
     // A new answer must not hide in the archive. A retry has the origin of Eva, but the person asked for it.
     const fromPerson = origin === "api" || origin === "telegram" || options.fromPerson === true;
-    this.changes.showForMessage(this.tree.chatOf(sessionId).id, fromPerson);
+    this.changes.showForMessage(sessionId, fromPerson);
     this.names.nameByFirstLine(sessionId, text);
     const runtime = this.runtimes.of(sessionId);
     const batch = runtime.pending ?? createBatch();

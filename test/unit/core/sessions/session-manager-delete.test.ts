@@ -161,6 +161,34 @@ describe("delete one branch (issue 647)", () => {
     expect(createManager(new FakeEngine(), { firstId: 100 }).list()).toHaveLength(2);
   });
 
+  test("a delete that leaves only archived branches archives the whole chat (#1589)", async () => {
+    const manager = createManager(new FakeEngine());
+    const { root, first, second } = await chatWithForks(manager);
+    const remindAt = "2999-01-01T09:00:00.000Z";
+    manager.setBranchArchived(first.id, true);
+    manager.setBranchArchived(root.id, true, remindAt);
+    // Only the second fork is in the list.
+    manager.deleteBranch(second.id);
+    // The chat goes to the archive on one branch, which keeps its reminder.
+    expect(manager.get(root.id)).toMatchObject({
+      archived: true,
+      remindAt,
+      branchArchived: false,
+      branchRemindAt: null,
+    });
+    expect(manager.get(first.id).branchArchived).toBe(true);
+  });
+
+  test("the main line in the list goes, and its archived heir takes the chat to the archive (#1589)", async () => {
+    const manager = createManager(new FakeEngine());
+    const { root, first, second } = await chatWithForks(manager);
+    manager.setBranchArchived(first.id, true);
+    manager.setBranchArchived(second.id, true);
+    manager.deleteBranch(root.id);
+    expect(manager.get(first.id)).toMatchObject({ parentId: null, archived: true, branchArchived: false });
+    expect(manager.get(second.id).branchArchived).toBe(true);
+  });
+
   test("two later forks share the turns between them once: the later one forks from the earlier one", async () => {
     const manager = createManager(new FakeEngine());
     const { root, first, second } = await chatWithForks(manager);

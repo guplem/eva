@@ -185,6 +185,7 @@ const rows: readonly Row[] = [
     200,
     "sessions.setArchived",
   ],
+  ["POST", "/api/sessions/s1/archive", { archived: true, onlyBranch: true }, 200, "sessions.setBranchArchived"],
   ["POST", "/api/sessions/s1/model", { model: "opus" }, 200, "sessions.setModel"],
   ["POST", "/api/sessions/s1/effort", { effort: "default" }, 200, "sessions.get chats.defaults sessions.setEffort"],
   ["POST", "/api/sessions/s1/engine", { engine: "pi" }, 200, "sessions.setEngine"],

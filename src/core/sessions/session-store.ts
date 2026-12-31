@@ -156,6 +156,13 @@ export const sessionSchema = z
      * earlier, and the time stays. An older Eva drops the field, so the chat stays archived.
      */
     remindAt: z.iso.datetime().nullable().default(null).catch(null),
+    /**
+     * True when the person archived only this branch (#1589), also the main line. `archived` on the first chat covers
+     * the whole chat. A chat always has a branch that is not archived. An older Eva drops both fields, and shows the branch.
+     */
+    branchArchived: z.boolean().default(false).catch(false),
+    /** When the archived branch comes back with a reminder, or null. It works as `remindAt` does for a chat. */
+    branchRemindAt: z.iso.datetime().nullable().default(null).catch(null),
     /** The last time that the chat came back with a reminder, so the list shows it by that time. Null for none. */
     remindedAt: z.iso.datetime().nullable().default(null).catch(null),
     /**

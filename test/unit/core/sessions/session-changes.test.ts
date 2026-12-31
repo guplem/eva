@@ -181,6 +181,17 @@ describe("a chat that comes back at a time (#1521)", () => {
     expect(store.get("a")).toMatchObject({ archived: false, remindAt: null });
   });
 
+  test("a chat that comes back marks its newest branch that is not archived alone (#1589)", () => {
+    const { changes, store, sent } = parts;
+    store.save(chatRecord("fork", { parentId: "a", turns: [{}], lastTurnAt: "2026-10-14T11:00:00.000Z" }));
+    changes.setBranchArchived("fork", true);
+    changes.setArchived("a", true, soon);
+    now = new Date(soon);
+    changes.wakeReminders();
+    expect(sent[2]).toMatchObject({ sessionId: "a", remindedBranchId: "a" });
+    expect(store.get("fork")).toMatchObject({ branchArchived: true, seenTurns: 1 });
+  });
+
   /** Fails the next save after the change in memory, as a full disk does. */
   function failNextSave(): void {
     const { store } = parts;

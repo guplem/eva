@@ -5,7 +5,7 @@ import type { RunningTurns } from "./running-turns.ts";
 import type { SessionEvents } from "./session-events.ts";
 import type { SessionRuntimes } from "./session-runtimes.ts";
 import type { SessionRecord, SessionStore } from "./session-store.ts";
-import type { SessionTree, Turn } from "./session-tree.ts";
+import { branchesOf, newestOf, type SessionTree, type Turn } from "./session-tree.ts";
 import type { StepDetailsStore } from "./step-details-store.ts";
 import type { TurnSnapshots } from "./turn-snapshots.ts";
 
@@ -59,7 +59,9 @@ export class SessionDeletion {
       throw new EvaError("session_busy", "Eva is still working in this chat. Try again when she finishes.");
     for (const id of options.forgetSnapshots === false ? [] : ids) this.snapshots.forgetSnapshots(this.tree.get(id));
     const moved = new Map(ids.map((id) => [id, this.tree.get(id).turns]));
+    const chatId = this.tree.chatOf(sessionId).id;
     for (const id of ids) this.dropRecord(id);
+    if (chatId !== sessionId) this.archiveIfNoBranchShows(chatId);
     // Only after the whole tree is gone: a front end that reloads the list must not find a fork.
     for (const id of ids)
       this.events.emit(id, { kind: "session_deleted", ...this.snapshotsOf(id, moved.get(id) ?? []) });
@@ -149,6 +151,7 @@ export class SessionDeletion {
     for (const { id, end } of receivers) if (end >= 0) this.options.stepDetails?.copy(branch.id, id);
     this.snapshots.forgetSnapshots({ ...branch, turns: branch.turns.slice(kept + 1) }, this.pendingRestores());
     this.dropRecord(branch.id);
+    this.archiveIfNoBranchShows(heir.id);
     this.events.emit(branch.id, {
       kind: "session_deleted",
       heirId: heir.id,
@@ -179,6 +182,19 @@ export class SessionDeletion {
     return new Set(
       this.tree.list().flatMap((session) => (session.pendingRestore === null ? [] : [session.pendingRestore])),
     );
+  }
+
+  /**
+   * When the last branch in the list goes, only branches that the person archived alone stay (#1589). The whole chat
+   * then goes to the archive, on its newest branch, so the list shows no empty chat.
+   */
+  private archiveIfNoBranchShows(sessionId: string): void {
+    const branches = branchesOf(this.tree, sessionId);
+    const newest = newestOf(branches);
+    if (newest === undefined || branches.some((branch) => !branch.branchArchived)) return;
+    this.options.store.save({ ...newest, branchArchived: false, branchRemindAt: null });
+    const chat = this.tree.chatOf(sessionId);
+    if (!chat.archived) this.options.store.save({ ...chat, archived: true, remindAt: newest.branchRemindAt });
   }
 
   private dropRecord(id: string): void {

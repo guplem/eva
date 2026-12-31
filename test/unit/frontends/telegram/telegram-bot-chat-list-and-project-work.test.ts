@@ -97,6 +97,16 @@ describe("/chats: every chat of the instance (#9)", () => {
     expect(chatButtons()).toEqual([{ text: "Plan the garden", callback_data: `o:${kept}` }]);
   });
 
+  test("opens a fork when the person archived only the main line (#1589)", async () => {
+    const chat = await webChat("Plan the garden");
+    const fork = eva.sessions.fork(chat, eva.sessions.get(chat).turns[0]?.lastMessageId ?? "");
+    eva.sessions.setBranchArchived(chat, true);
+    const bot = createBot();
+    telegram.sendText(owner, "/chats");
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Pick a chat")));
+    expect(chatButtons()).toEqual([{ text: "Plan the garden", callback_data: `o:${fork.id}` }]);
+  });
+
   test("a chat that came back with a reminder goes first, as in the web app (#1521)", async () => {
     const start = clock;
     const back = await webChat("Write the letter");

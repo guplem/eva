@@ -86,14 +86,22 @@ export class TelegramAlerts {
     );
   }
 
-  /** The person archived a chat until now (#1521): the main chat says that it is back in the list. */
-  async sendReminder(sessionId: string): Promise<void> {
+  /**
+   * The person archived a chat until now (#1521): the main chat says that it is back in the list. `branchId` names the
+   * one branch of the chat that came back (#1589), or null for the whole chat.
+   */
+  async sendReminder(sessionId: string, branchId: string | null): Promise<void> {
     const pairedChat = this.options.pairedChat();
     if (pairedChat === null) return;
     const { title } = this.options.eva.sessions.get(sessionId);
-    await this.options.sender.send(pairedChat, null, `Reminder: the chat "${title}" is back in your list.`, {
-      inline_keyboard: [[{ text: "Open the chat here", callback_data: `o:${sessionId}` }]],
-    });
+    await this.options.sender.send(
+      pairedChat,
+      null,
+      `Reminder: ${branchId === null ? "the chat" : "a branch of the chat"} "${title}" is back in your list.`,
+      {
+        inline_keyboard: [[{ text: "Open the chat here", callback_data: `o:${branchId ?? sessionId}` }]],
+      },
+    );
   }
 
   /**

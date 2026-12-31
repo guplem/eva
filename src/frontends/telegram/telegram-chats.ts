@@ -127,11 +127,13 @@ export class TelegramChats {
       ...(left > 0 ? [`…and ${String(left)} more. Add words to search, such as /chats gym.`] : []),
     ].join("\n");
     await sender.send(chatId, topicId, text, {
-      inline_keyboard: matching
-        .slice(0, chatListLimit)
-        .map((chat) => [
-          { text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`, callback_data: `o:${chat.id}` },
-        ]),
+      inline_keyboard: matching.slice(0, chatListLimit).map((chat) => [
+        {
+          text: `${chatLabel(chat, projects)}${chat.title}${stateOf(chat.id)}`,
+          // A press must not open a main line that the person archived alone (#1589).
+          callback_data: `o:${eva.sessions.openBranchOf(chat.id).id}`,
+        },
+      ]),
     });
   }
 

@@ -75,6 +75,23 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
+  test("one branch that comes back opens from its reminder (#1589)", async () => {
+    const bot = createBot();
+    const chat = eva.chats.createAssistant({ source: "web" });
+    await eva.sessions.send(chat.id, "Plan the garden");
+    const fork = eva.sessions.fork(chat.id, eva.sessions.get(chat.id).turns[0]?.lastMessageId ?? "");
+    eva.sessions.setBranchArchived(fork.id, true, new Date(clock.getTime() + 60_000).toISOString());
+    clock = new Date(clock.getTime() + 60_000);
+    eva.sessions.wakeReminders();
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Reminder")));
+    expect(telegram.sentTexts()).toContain(
+      `Reminder: a branch of the chat "${eva.sessions.get(chat.id).title}" is back in your list.`,
+    );
+    const buttons = telegram.callsTo("sendMessage").map((call) => JSON.stringify(call.params["reply_markup"]));
+    expect(buttons.join()).toContain(`o:${fork.id}`);
+    await bot.stop();
+  });
+
   test("the vault structure news has a button, and the button starts the upgrade in a new chat (#773)", async () => {
     const bot = createBot();
     eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });

@@ -56,6 +56,14 @@ describe("smartName: the extension", () => {
     expect(smartName(".env", { badge: true })).toEqual({ name: ".env", date: null });
     expect(smartName("Makefile", { badge: true })).toEqual({ name: "Makefile", date: null });
   });
+
+  test("the whole end of a Thing goes where its mark shows (#1590)", () => {
+    expect(smartName("Paint.thing.md", { badge: true })).toEqual({ name: "Paint", date: null });
+    expect(smartName("2026-03-02 Paint.THING.md", { badge: true })).toEqual({ name: "Paint", date: "2 Mar 2026" });
+    expect(smartName("Paint.thing.md", {})).toEqual({ name: "Paint.thing.md", date: null });
+    // With no name before its end, the row would show nothing.
+    expect(smartName(".thing.md", { badge: true })).toEqual({ name: ".thing", date: null });
+  });
 });
 
 describe("smartName: a project folder", () => {

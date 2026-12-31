@@ -330,6 +330,7 @@ const rows: readonly Row[] = [
   // things
   ["GET", "/api/things?folder=a", none, 200, "things.list"],
   ["GET", "/api/things/all", none, 200, "things.search"],
+  ["GET", "/api/things/states", none, 200, "things.fileStates"],
   ["GET", "/api/things/thing?ref=a", none, 200, "things.details"],
   ["POST", "/api/things/change", { action: "edit", ...change }, 200, "things.change"],
   ["GET", "/api/things/session", none, 200, "things.session"],

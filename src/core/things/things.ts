@@ -22,6 +22,7 @@ import {
   type ThingSearchAnswer,
 } from "./thing-requests.ts";
 import type { ThingEntry, ThingsOwner } from "./thing-scan.ts";
+import { redactThingFileStates, thingFileStates, type ThingFileStates } from "./thing-states.ts";
 import { thingsChangedEvent, type ThingsChangedEvent, type ThingsReport } from "./things-changed.ts";
 import { ThingsService } from "./things-service.ts";
 
@@ -128,6 +129,12 @@ export class Things {
       ownFolder: answer.ownFolder,
       needs: answer.needs.map(redact),
     };
+  }
+
+  /** The state of each Thing file, the person's and Eva's, for the lists of files (#1590). */
+  fileStates(): ThingFileStates {
+    const states = thingFileStates(this.service("person"), this.service("eva"));
+    return redactThingFileStates(states, (text) => this.options.redact(text));
   }
 
   /** The view of one Thing, by id or vault path, with what its form offers (#1412). */

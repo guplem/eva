@@ -69,7 +69,7 @@ function FileChip({ file, download }: { readonly file: ChatFile; readonly downlo
   if (download && file.path !== null) return <DownloadButton path={file.path} folder={false} label={file.name} />;
   const inside = (
     <>
-      <FileIcon name={file.name} />
+      <FileIcon name={file.name} path={file.path} />
       <span className="download-name">{file.name}</span>
     </>
   );

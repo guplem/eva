@@ -46,6 +46,7 @@ import type {
 import type { SessionCard, SessionChange } from "../../../../core/things/session-requests.ts";
 import type { ThingsChangedEvent } from "../../../../core/things/things-changed.ts";
 import type { ThingsOwner } from "../../../../core/things/thing-scan.ts";
+import type { ThingFileStates } from "../../../../core/things/thing-states.ts";
 import type { ThingPlace } from "../things/thing-place.ts";
 import type { LifeKind } from "../../../../shared/life-kinds.ts";
 import type { CloneFetch } from "../../../../core/projects/clone-updates.ts";
@@ -616,6 +617,8 @@ export const api = {
     ),
   /** Every Thing of the person, also a finished and a deleted one, for the Things page (#1440). */
   allThings: (): Promise<ThingSearchAnswer> => request("GET", "/api/things/all"),
+  /** The state of each Thing file, for the lists of files (#1590). */
+  thingStates: (): Promise<ThingFileStates> => request("GET", "/api/things/states"),
   thing: (reference: string, owner: ThingsOwner = "person"): Promise<ThingDetails> =>
     request("GET", `/api/things/thing?ref=${encodeURIComponent(reference)}${ownerQuery(owner)}`),
   changeThing: (change: ThingChange, owner: ThingsOwner = "person"): Promise<ThingDetails> =>

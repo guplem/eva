@@ -607,6 +607,16 @@ Where each thing to do goes is Eva's standard, the same for every person: _Thing
   - Each row shows the name, the state, the place, and the days left to the finish. Tap a row to open the Thing.
   - The page keeps the filters and the sort as you left them, in this browser.
   - Add a Thing at the foot of the list. It goes to `Life/Things/`.
+- **In the lists of files,** a Thing has a checkbox where another file has its type, such as "MD" or "PDF". The sign in the checkbox shows the state. On a computer, hold the pointer on it to read the state in words:
+  - Empty: **Ready**.
+  - A clock: **Waiting**, such as for its start date.
+  - A barred circle: **Blocked**, such as by another Thing or by a Need that is not met.
+  - A turning arrow: **Done for now**. It comes back later.
+  - A check: **Done**.
+  - A cross: **Deleted**.
+  - Two bars: a Thing of Eva that is **Off**.
+  - A warning sign: Eva cannot read the file. Open it to fix its text.
+  - A dashed checkbox: Eva does not know the state, such as for a file in a clone.
 - **Tap a Thing** to open it in Files. The bar of a `.thing.md` file has three modes:
   - **Formatted** opens first. It is a page to read: the title, the state, the description, and each field that has a value, in words. It always says when you can do the Thing, how long it takes and how often it comes.
   - **Form** has every field to change. Tap **Save** to keep your changes. Eva asks first when you leave the form with changes that you did not save.

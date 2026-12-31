@@ -1,5 +1,6 @@
 /*
- * The Things of the web app (#1412): the card of a project or a case page, and the Thing view in Files.
+ * The Things of the web app (#1412): the card of a project or a case page, the Thing view in Files, and the mark of a
+ * Thing in each list of files.
  * The card reuses the list of the case files. The view reuses the fields of the settings forms.
  */
 
@@ -448,4 +449,45 @@
   .things-search-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/*
+ * The mark of a Thing in a list of files (#1590): a checkbox, where another file shows its type badge. The sign says
+ * the state, and the colour repeats it. The margin gives it the width of a badge, so the names line up.
+ */
+.thing-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-inline: 5px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+span.thing-mark .icon {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  color: inherit;
+  stroke-width: 2.6;
+}
+
+.thing-mark.ok {
+  color: var(--ok);
+}
+
+.thing-mark.warn {
+  color: var(--warn);
+}
+
+.thing-mark.failed {
+  color: var(--bad);
+}
+
+.thing-mark.unknown {
+  border-style: dashed;
 }

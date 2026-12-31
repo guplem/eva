@@ -47,6 +47,57 @@ test("a project lists its open Things, says why one is blocked, and shows the co
   await expect(page.getByRole("status").filter({ hasText: "It waits for" })).toBeVisible();
 });
 
+test("a folder in Files marks each Thing with its state, and a change shows with no reload (#1590)", async ({
+  page,
+}, info) => {
+  const folder = "Projects/2025-03-02-1015-example-app";
+  const name = `Mark me ${info.project.name}`;
+  const post = (data: unknown): Promise<unknown> => page.request.post("/api/things/change", { data });
+  await post({ action: "create", name, folder, form: {} });
+  await page.goto(`/#/files/${folder}`);
+  const list = page.getByRole("list", { name: /^Contents of / }).last();
+  const markOf = (thing: string): Locator => list.getByRole("link", { name: thing }).getByRole("img");
+  await expect(markOf("Publish the release")).toHaveAccessibleName("Thing: Blocked");
+  await expect(markOf("Set up the project")).toHaveAccessibleName("Thing: Done");
+  await expect(markOf(name)).toHaveAccessibleName("Thing: Ready");
+  // The mark says that the file is a Thing, so the row drops the whole end of the name.
+  await expect(list.getByRole("link", { name }).locator(".files-name-text")).toHaveText(name);
+  await expect(list.getByRole("link", { name: "AGENTS.md" }).locator(".files-badge")).toHaveText("MD");
+  await post({ action: "complete", reference: `${folder}/${name}.thing.md` });
+  await expect(markOf(name)).toHaveAccessibleName(/^Thing: Done/);
+  await post({ action: "delete", reference: `${folder}/${name}.thing.md` });
+  await expect(markOf(name)).toHaveAccessibleName("Thing: Deleted");
+});
+
+test("a raw save changes the mark of a Thing with no reload, and the search shows the same mark (#1590)", async ({
+  page,
+}, info) => {
+  const folder = "Projects/2025-03-02-1015-example-app";
+  const name = `Rewrite me ${info.project.name}`;
+  await page.request.post("/api/things/change", { data: { action: "create", name, folder, form: {} } });
+  await page.goto(`/#/files/${folder}`);
+  const row = page.getByRole("list", { name: /^Contents of / }).getByRole("link", { name });
+  await expect(row.getByRole("img")).toHaveAccessibleName("Thing: Ready");
+  await row.click();
+  const file = page.getByRole("region", { name: "File text" });
+  await file.getByRole("button", { name: "Edit" }).click();
+  await file
+    .getByRole("textbox", { name: /^Text of / })
+    .fill("---\nrepetitions: 1\nrepetitionsUnit: total\ncompletionDates: [2025-03-03T10:00:00Z]\n---\n");
+  await file.getByRole("button", { name: "Save" }).click();
+  await expect(file.getByRole("textbox", { name: /^Text of / })).toHaveCount(0);
+  // A phone shows one column, so the person goes back to the folder first.
+  if (info.project.name === "phone") await page.getByRole("link", { name: "Up one folder" }).click();
+  await expect(row.getByRole("img")).toHaveAccessibleName("Thing: Done");
+
+  await page.getByRole("searchbox", { name: "Search the vault" }).fill(name);
+  const found = page.getByRole("list", { name: "Search results" }).getByRole("link", { name });
+  await expect(found.getByRole("img")).toHaveAccessibleName("Thing: Done");
+  await page.request.post("/api/things/change", {
+    data: { action: "delete", reference: `${folder}/${name}.thing.md` },
+  });
+});
+
 test("a tap on a Thing file in Files opens its page, and Form opens its fields", async ({ page }) => {
   await page.goto("/#/files/Projects/2025-03-02-1015-example-app");
   await page

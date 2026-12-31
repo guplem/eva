@@ -104,6 +104,14 @@ describe("Things", () => {
     expect(things.details("call").thing.name).toBe("Call ****");
   });
 
+  test("the states of the files hide a secret, and a vault that is gone says so (#1590)", async () => {
+    put("Life/Things/Call.thing.md", "---\nid: call\nneeds: [secret]\n---\n");
+    put("Life/Things/Session.md", "---\nunmetNeeds: [secret]\n---\n");
+    const things = make();
+    expect(things.fileStates().things).toMatchObject([{ path: "Life/Things/Call.thing.md", unmetNeeds: ["****"] }]);
+    expect(await codeOf(() => make(null).fileStates())).toBe("vault_not_found");
+  });
+
   test("a change of the session answers the new card and tells the pages", async () => {
     const things = make();
     const card = await things.changeSession({ action: "start", until: "23:59", unmetNeeds: [] });

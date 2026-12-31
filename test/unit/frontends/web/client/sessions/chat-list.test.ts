@@ -4,7 +4,10 @@ import {
   chatGroup,
   chatPreview,
   chatState,
+  archivedRows,
+  branchArchiveTarget,
   chatForks,
+  listedBranch,
   chatTime,
   groupChats,
   isUnread,
@@ -238,6 +241,11 @@ describe("unreadChats", () => {
     ];
     expect(unreadChats(sessions, ["shown-fork"])).toEqual([]);
   });
+
+  test("leaves out the unseen answer of a branch that the person archived alone (#1589)", () => {
+    const sessions = [chat("forked"), { ...chat("fork", { parentId: "forked", seenTurns: 0 }), branchArchived: true }];
+    expect(unreadChats(sessions, [])).toEqual([]);
+  });
 });
 
 describe("matchesSearch", () => {
@@ -436,5 +444,77 @@ describe("shownChat", () => {
 
   test("no chat gives none", () => {
     expect(shownChat({ roots: [], listed: [], namedIds: ["a"], keptIds: ["a"] })).toBeUndefined();
+  });
+});
+
+describe("branches that the person archived alone (#1589)", () => {
+  type Listed = Pick<
+    SessionRecord,
+    | "id"
+    | "parentId"
+    | "createdAt"
+    | "lastTurnAt"
+    | "remindedAt"
+    | "archived"
+    | "remindAt"
+    | "branchArchived"
+    | "branchRemindAt"
+    | "forkName"
+  >;
+  const branch = (id: string, fields: Partial<Listed> = {}): Listed => ({
+    id,
+    parentId: id === "main" ? null : "main",
+    createdAt: "2026-10-01T10:00:00.000Z",
+    lastTurnAt: null,
+    remindedAt: null,
+    archived: false,
+    remindAt: null,
+    branchArchived: false,
+    branchRemindAt: null,
+    forkName: null,
+    ...fields,
+  });
+  const main = branch("main");
+  const one = branch("one", { branchArchived: true, branchRemindAt: "2999-01-01T09:00:00.000Z" });
+  const two = branch("two", { lastTurnAt: "2026-10-02T10:00:00.000Z" });
+
+  test("leave the branches under the chat, and the others keep their names", () => {
+    expect(chatForks([main, one, two]).map(({ name }) => name)).toEqual(["Main line", "Fork 2"]);
+    expect(chatForks([main, one])).toEqual([]);
+  });
+
+  test("have rows of their own beside the archived chats, the newest first", () => {
+    const other = branch("other", { parentId: null, archived: true, lastTurnAt: "2026-10-05T10:00:00.000Z" });
+    const rows = archivedRows([main, other], [main, one, two, other]);
+    expect(rows.map(({ chat, name, remindAt }) => [chat.id, name, remindAt])).toEqual([
+      ["other", null, null],
+      ["main", "Fork 1", one.branchRemindAt],
+    ]);
+  });
+
+  test("an archived main line leaves the last message of its chat to the newest branch", () => {
+    expect(listedBranch(main, [main, two]).id).toBe("main");
+    const archivedMain = branch("main", { branchArchived: true });
+    expect(listedBranch(archivedMain, [archivedMain, one, two]).id).toBe("two");
+  });
+
+  test("the archive items change one branch, or the chat when no other branch is in the list", () => {
+    const targetOf = (id: string, sessions: Listed[]): unknown[] => {
+      const { sessionId, onlyBranch, archived } = branchArchiveTarget(
+        sessions.find((session) => session.id === id)!,
+        sessions,
+      );
+      return [sessionId, onlyBranch, archived];
+    };
+    expect(targetOf("two", [main, one, two])).toEqual(["two", true, false]);
+    expect(targetOf("main", [main, one, two])).toEqual(["main", true, false]);
+    expect(targetOf("one", [main, one, two])).toEqual(["one", true, true]);
+    // The only branch in the list stands for the chat.
+    expect(targetOf("main", [main, one])).toEqual(["main", false, false]);
+    expect(targetOf("two", [branch("main", { branchArchived: true }), two])).toEqual(["main", false, false]);
+    // In an archived chat, only a branch archived alone has its own item.
+    const archivedChat = branch("main", { archived: true });
+    expect(targetOf("two", [archivedChat, one, two])).toEqual(["main", false, true]);
+    expect(targetOf("one", [archivedChat, one, two])).toEqual(["one", true, true]);
   });
 });

@@ -7,6 +7,7 @@ import {
   branchesAfter,
   branchesAtStart,
   firstShownBranch,
+  switcherNames,
   pathOf,
   pickedBranch,
   seenPart,
@@ -150,6 +151,36 @@ describe("firstShownBranch", () => {
     const old = { ...main, lastTurnAt: "2026-10-21T10:00:00.000Z" };
     expect(firstShownBranch([old, busy]).id).toBe("busy");
     expect(firstShownBranch([{ ...old, lastTurnAt: "2026-10-23T10:00:00.000Z" }, busy]).id).toBe("main");
+  });
+});
+
+describe("a branch that the person archived alone (#1589)", () => {
+  interface Dated {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly lastTurnAt: string | null;
+    readonly branchArchived: boolean;
+  }
+  const branch = (id: string, day: number, branchArchived: boolean): Dated => ({
+    id,
+    createdAt: `2026-10-0${String(day)}T10:00:00.000Z`,
+    lastTurnAt: null,
+    branchArchived,
+  });
+
+  test("does not open with its chat, also when it is the newest", () => {
+    const main = branch("main", 1, false);
+    expect(firstShownBranch([main, branch("one", 2, false), branch("two", 3, true)]).id).toBe("one");
+    expect(firstShownBranch([branch("main", 1, true), branch("one", 2, false)]).id).toBe("one");
+    // A damaged list with no branch left still opens.
+    expect(firstShownBranch([branch("main", 1, true)]).id).toBe("main");
+  });
+
+  test("says so at a fork point", () => {
+    expect([...switcherNames([branch("main", 1, true), branch("one", 2, false)]).values()]).toEqual([
+      "Main line (archived)",
+      "Fork 1",
+    ]);
   });
 });
 

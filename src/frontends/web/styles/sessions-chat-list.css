@@ -124,6 +124,15 @@
   color: var(--muted);
 }
 
+/* The name of a branch that the person archived alone, under the title of its chat (#1589). */
+.chat-item-branch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+}
+
 /* When an archived chat comes back: the fact that the person looks for, so it is stronger than the preview. */
 .chat-item-returns {
   display: flex;

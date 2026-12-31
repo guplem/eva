@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { api, type ChatFacts } from "../api/api.ts";
-import { chatStateLabels, type ChatState } from "./chat-list.ts";
+import { branchArchiveTarget, chatStateLabels, type ArchiveTarget, type ChatState } from "./chat-list.ts";
 import { ChatInfoSheet, chatPanelId, type ChatProps } from "./ChatPanel.tsx";
 import { useShowError } from "../ui/show-error.ts";
 import { Icon } from "../ui/icons.tsx";
@@ -15,7 +15,7 @@ import { Toast } from "../ui/Toast.tsx";
 import { BackButton, ShowListButton } from "../app/MainNav.tsx";
 import { MoreMenu, type MenuItem } from "../ui/Menu.tsx";
 import { useMarkUnreadItem } from "./mark-unread.ts";
-import { useRemindItem } from "./ChatReminder.tsx";
+import { useRemindItem, type ArchiveDone } from "./ChatReminder.tsx";
 import { compactLabel, SummaryChatQuestion } from "./SummaryChatQuestion.tsx";
 import { useLeaveGuard } from "../ui/UnsavedChangesDialog.tsx";
 import { useEscape } from "../ui/back-layer-hook.ts";
@@ -73,18 +73,18 @@ export function chatListItems(
 }
 
 /**
- * "Archive" for a chat in the list, "Unarchive" for an archived one. `onDone` gets the changed chat.
- * A failure shows as a toast.
+ * "Archive" for a chat in the list, "Unarchive" for an archived one. For one branch of a chat, the label names the fork,
+ * as "Delete fork" does (#1589). `onDone` runs after the change. A failure shows as a toast.
  */
-export function useArchiveItem(onDone: (chat: ChatFacts) => Promise<void>): (chat: ChatFacts) => MenuItem {
+export function useArchiveItem(onDone: ArchiveDone): (target: ArchiveTarget) => MenuItem {
   const showError = useShowError();
-  return (chat) => ({
-    label: chat.archived ? "Unarchive" : "Archive",
+  return (target) => ({
+    label: `${target.archived ? "Unarchive" : "Archive"}${target.onlyBranch ? " fork" : ""}`,
     icon: "archive",
     onChoose: () => {
       api
-        .archive(chat.id, !chat.archived)
-        .then(onDone)
+        .archive(target.sessionId, !target.archived, { onlyBranch: target.onlyBranch })
+        .then(() => onDone(target, !target.archived))
         .catch((caught: unknown) => showError(caught));
     },
   });
@@ -137,8 +137,8 @@ interface ChatHeaderProps {
   readonly onChanged: () => Promise<void>;
   /** An action that the header starts with, asked from the chat's context menu in a list. */
   readonly startWith?: ChatAction | null;
-  /** Given when the chat's list keeps archived chats apart: the menu then has Remind me later and Archive, and this runs after them. */
-  readonly onArchived?: (chat: ChatFacts) => Promise<void>;
+  /** Given when the chat's list keeps archived chats apart: the menu then has Remind me later and Archive of the branch on screen, and this runs after them. */
+  readonly onArchived?: ArchiveDone;
 }
 
 export function ChatHeader({
@@ -190,7 +190,12 @@ export function ChatHeader({
   // The branch on screen: its last answer is the one that the person just read.
   const shown = details.tree.find((session) => session.id === (details.shownId ?? chat.id));
   if (shown !== undefined) items.push(...markUnreadItem({ ...shown, turnCount: shown.turns.length }));
-  if (onArchived !== undefined) items.push(reminder.item(chat), archiveItem(chat));
+  if (onArchived !== undefined) {
+    // The branch on screen too: the person wants to keep the others (#1589). The list, not the open tree, has the flags.
+    const branch = details.sessions.find((session) => session.id === shown?.id) ?? chat;
+    const target = branchArchiveTarget(branch, details.sessions);
+    items.push(reminder.item(target), archiveItem(target));
+  }
   items.push({ label: "Delete chat", icon: "trash", danger: true, onChoose: () => setAsking(true) });
 
   return (

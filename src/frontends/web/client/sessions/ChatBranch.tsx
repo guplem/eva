@@ -6,7 +6,7 @@ import { approvalPlace } from "./approvals.ts";
 import {
   branchesAfter,
   branchesAtStart,
-  branchNames,
+  switcherNames,
   pathOf,
   stepKey,
   type BranchState,
@@ -96,7 +96,7 @@ export function ChatBranch({
   /** The answer whose tasks the dialog shows, or "running" for the tasks of the running turn. */
   const [shownTasks, setShownTasks] = useState<PathStep<SessionRecord> | "running" | null>(null);
   const path = pathOf(session, tree);
-  const names = branchNames(tree);
+  const names = switcherNames(tree);
   const start = branchesAtStart(session, tree);
   const closeTasks = useCallback(() => setShownTasks(null), []);
   const historyNote = historyNotice(session);

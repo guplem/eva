@@ -303,9 +303,16 @@ export const api = {
   /** A model names the chat of this branch, or the branch itself, from the turns of the branch (#996). */
   autoRename: (sessionId: string, target: "chat" | "fork"): Promise<SessionRecord> =>
     request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/auto-rename`, { target }),
-  /** With `remindAt`, an ISO time, the archived chat comes back by itself then (#1521). */
-  archive: (sessionId: string, archived: boolean, remindAt?: string): Promise<SessionRecord> =>
-    request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/archive`, { archived, remindAt }),
+  /**
+   * With `remindAt`, an ISO time, the archived chat comes back by itself then (#1521). With `onlyBranch`, the other
+   * branches of the chat stay as they are (#1589).
+   */
+  archive: (
+    sessionId: string,
+    archived: boolean,
+    options: { readonly remindAt?: string; readonly onlyBranch?: boolean } = {},
+  ): Promise<SessionRecord> =>
+    request("POST", `/api/sessions/${encodeURIComponent(sessionId)}/archive`, { archived, ...options }),
   unsentTexts: (): Promise<UnsentTexts> => request("GET", "/api/unsent-texts", undefined, { limit: quickRead }),
   /** A short text goes out also while the page hides. The browser refuses a long body with keepalive. */
   saveUnsentText: (

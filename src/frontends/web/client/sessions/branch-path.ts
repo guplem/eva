@@ -16,6 +16,8 @@ export interface BranchSession {
   readonly lastTurnAt: string | null;
   /** The name that the person gave a fork, or null. */
   readonly forkName?: string | null;
+  /** True when the person archived only this branch (#1589). */
+  readonly branchArchived?: boolean;
 }
 
 /** One turn of a path, with the session that owns it, so Retry and Fork act on that session. */
@@ -125,12 +127,28 @@ export function branchNames(tree: readonly Pick<BranchSession, "id" | "forkName"
   );
 }
 
-/** The branch that a chat shows when it opens: the one with the newest activity. */
-export function firstShownBranch<S extends Pick<BranchSession, "lastTurnAt" | "createdAt">>(
+/** The names for a fork point: an archived branch stays in reach there, so its name says where it is (#1589). */
+export function switcherNames(
+  tree: readonly Pick<BranchSession, "id" | "forkName" | "branchArchived">[],
+): Map<string, string> {
+  const names = branchNames(tree);
+  for (const { id, branchArchived } of tree)
+    if (branchArchived === true) names.set(id, `${names.get(id) ?? ""} (archived)`);
+  return names;
+}
+
+/** The branches that the person did not archive alone (#1589). The archive of a whole chat does not count. */
+export function branchesInList<S extends Pick<BranchSession, "branchArchived">>(tree: readonly S[]): S[] {
+  return tree.filter((session) => session.branchArchived !== true);
+}
+
+/** The branch that a chat shows when it opens: the one with the newest activity that is not archived. */
+export function firstShownBranch<S extends Pick<BranchSession, "lastTurnAt" | "createdAt" | "branchArchived">>(
   tree: readonly [S, ...S[]],
 ): S {
   const activity = (session: S): string => session.lastTurnAt ?? session.createdAt;
-  return tree.reduce((newest, session) => (activity(session) > activity(newest) ? session : newest));
+  const [first = tree[0], ...others] = branchesInList(tree);
+  return others.reduce((newest, session) => (activity(session) > activity(newest) ? session : newest), first);
 }
 
 /** How a lane looks in one half of a row: no line, a plain line, or the accent of the shown path. */
@@ -313,7 +331,7 @@ export function showsLastTurn(tree: readonly BranchSession[], shownId: string, s
 /**
  * The state of each branch that waits for the person, runs a turn, or has an answer that the
  * person did not see. A request comes first, as it stops the turn. The shown branch is never
- * unread: the page shows its answers.
+ * unread: the page shows its answers. An archived branch does not call the person either.
  */
 export function branchStates(
   tree: readonly (BranchSession & UnseenFacts)[],
@@ -325,7 +343,8 @@ export function branchStates(
     tree.flatMap((session): [string, BranchState][] => {
       if (waitingIds.has(session.id)) return [[session.id, "waiting"]];
       if (runningIds.has(session.id)) return [[session.id, "running"]];
-      if (session.id !== shownId && hasUnseenTurns(session)) return [[session.id, "unread"]];
+      if (session.id !== shownId && session.branchArchived !== true && hasUnseenTurns(session))
+        return [[session.id, "unread"]];
       return [];
     }),
   );

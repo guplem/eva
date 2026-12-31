@@ -66,6 +66,23 @@ test("Archive of a fork in view keeps the other branches, and the fork gets a ro
   await page.request.delete(`/api/sessions/${chatId}`);
 });
 
+test("on a phone, Archive fork in the sheet of the branch map keeps the sheet open (#1589)", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "Only a phone has the sheet.");
+  await logIn(page);
+  const { chatId } = await openChatWithForks(page, "Archive in the sheet");
+  await page.getByRole("button", { name: /^Branches, 3/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Branches" });
+  const row = sheet.getByRole("button", { name: /Fork 2 · answer 2/ });
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive fork" }).click();
+  await expect(row).toContainText("Archived");
+  await expect(sheet.getByRole("button", { name: /Fork 1 · answer 2/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Close the list" })).toHaveCount(0);
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await page.request.delete(`/api/sessions/${chatId}`);
+});
+
 test("a chat with an archived main line stays in the list and opens on a fork, and the last branch takes it along (#1589)", async ({
   page,
 }) => {

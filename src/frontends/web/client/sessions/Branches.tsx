@@ -91,8 +91,11 @@ export function useShownBranch(
 
   const [root, ...rest] = tree;
   const choiceId = choice === null ? null : latestId(choice.id, heirs);
+  // The heir of a deleted branch can be archived (#1589). The page then shows a branch that is in the list.
   const chosen =
-    choice !== null && latestId(choice.rootId, heirs) === rootId && tree.some((session) => session.id === choiceId);
+    choice !== null &&
+    latestId(choice.rootId, heirs) === rootId &&
+    tree.some((session) => session.id === choiceId && (choiceId === choice.id || !session.branchArchived));
   const id = chosen ? choiceId : root === undefined ? null : firstShownBranch([root, ...rest]).id;
   return { id, show, focus };
 }
@@ -383,7 +386,7 @@ function BranchRow({
         className={row.onPath ? "branch-row on-path" : "branch-row"}
         aria-current={row.current ? "true" : undefined}
         data-tooltip={`${row.text} · ${row.label}`}
-        data-chat-id={isTip ? row.sessionId : undefined}
+        data-branch-id={isTip ? row.sessionId : undefined}
         onClick={() => onPick(row)}
         {...menuProps}
       >

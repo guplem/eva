@@ -124,7 +124,8 @@ export function isUnread(state: ChatState): boolean {
 /**
  * The first chats whose tree has an answer that the person did not see, for the badges of the
  * main navigation and the project list (#614). An archived chat or branch waits apart, so it does not count.
- * Neither does the chat on screen: the person reads it now, and its mark reaches the core a moment later.
+ * Neither does the chat on screen: the person reads it now, and its mark reaches the core a moment later. A chat that
+ * shows an archived branch is not on screen for the list (#1589).
  */
 export function unreadChats<
   S extends Pick<SessionRecord, "id" | "parentId" | "archived"> & Pick<BranchSession, "branchArchived"> & UnseenFacts,
@@ -143,7 +144,7 @@ export function unreadChats<
   const shownRoots = new Set(
     shownIds.flatMap((id) => {
       const shown = byId.get(id);
-      return shown === undefined ? [] : [rootOf(shown).id];
+      return shown === undefined || shown.branchArchived === true ? [] : [rootOf(shown).id];
     }),
   );
   const unread = new Map<string, S>();

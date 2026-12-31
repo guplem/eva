@@ -24,6 +24,7 @@ import {
   shownChat,
   workingSessions,
   type ArchivedRow,
+  type ArchiveTarget,
   type ChatState,
 } from "./chat-list.ts";
 import { useMarkSeen } from "./seen-chats.ts";
@@ -120,10 +121,10 @@ export function AssistantView({
     leave: () => undefined,
   });
   /** An archived chat leaves the page, so the list opens another one. An archived branch leaves it to another branch. */
-  const afterArchive: ArchiveDone = async (target, isArchived) => {
+  const leaveArchived = async (target: ArchiveTarget, isArchived: boolean, showsList: boolean): Promise<void> => {
     if (isArchived && target.onlyBranch && shownNow.current.id === target.sessionId) {
       // As for a chat below: the list opens first, so the branch behind it is never marked as seen.
-      if (isPhone) onShowList();
+      if (showsList) onShowList();
       shownNow.current.leave();
     }
     // The address, not this render: the person may have opened another chat while the request ran.
@@ -132,20 +133,23 @@ export function AssistantView({
       replaceAddress(assistantChatAddressOf(null));
       // A phone shows one chat at a time, so another chat in its place looks like no archive (#1237).
       // The list opens before the refresh, so the chat behind it is never marked as seen.
-      if (isPhone) onShowList();
+      if (showsList) onShowList();
     }
     await onChanged();
   };
+  const afterArchive: ArchiveDone = (target, isArchived) => leaveArchived(target, isArchived, isPhone);
+  // The menu of a branch is in the open list, or in the sheet with the branch map. The sheet stays open and shows the
+  // change, so no list opens behind it.
+  const afterBranchArchive: ArchiveDone = (target, isArchived) => leaveArchived(target, isArchived, false);
   const archiveItem = useArchiveItem(afterArchive);
-  const reminder = useRemindItem(afterArchive, ({ sessionId }) =>
-    // The list comes first in the layout, then the branch map.
-    layoutRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(sessionId)}"]`)?.focus(),
-  );
+  const archiveBranchItem = useArchiveItem(afterBranchArchive);
+  const reminder = useRemindItem(afterArchive, ({ sessionId }) => focusRow("data-chat-id", sessionId));
+  const branchReminder = useRemindItem(afterBranchArchive, ({ sessionId }) => focusRow("data-branch-id", sessionId));
   const branchArchiveItems = (branchId: string): MenuItem[] => {
     const branch = sessions.find((session) => session.id === branchId);
     if (branch === undefined) return [];
     const target = branchArchiveTarget(branch, sessions);
-    return [reminder.item(target), archiveItem(target)];
+    return [branchReminder.item(target), archiveBranchItem(target)];
   };
   /** Switches the sidebar between the chats and the archived chats. The open chat stays open. */
   const showList = (archived: boolean): void => {
@@ -227,6 +231,10 @@ export function AssistantView({
         const [next, ...others] = branchesInList(tree).filter((session) => session.id !== branch.id);
         if (next !== undefined) branch.show(firstShownBranch([next, ...others]).id);
       },
+    };
+    // A request that ends after the person left Chats must not open the list on another page.
+    return () => {
+      shownNow.current = { id: null, leave: () => undefined };
     };
   });
   useEffect(() => {
@@ -574,11 +582,18 @@ export function AssistantView({
                 <ChatPanel shown={detailsShown} enters={panelEnters} {...chat} />
               ))}
             {reminder.dialog}
+            {branchReminder.dialog}
           </div>
         </ChatPages.Provider>
       </BranchArchiveItems.Provider>
     </LeaveMarkedChat.Provider>
   );
+}
+
+/** Gives the focus back to a row that the page shows. A closed list and its rows take no focus. */
+function focusRow(attribute: "data-chat-id" | "data-branch-id", sessionId: string): void {
+  const rows = document.querySelectorAll<HTMLElement>(`[${attribute}="${CSS.escape(sessionId)}"]`);
+  [...rows].find((row) => row.checkVisibility())?.focus();
 }
 
 /** One branch of a chat in the list. */
@@ -697,7 +712,7 @@ function ArchivedBranchItem({
       <button
         className={`list-item chat-item${isUnread(state) ? " unread" : ""}`}
         aria-current={isShown}
-        data-chat-id={branch.id}
+        data-branch-id={branch.id}
         onClick={onSelect}
         {...props}
       >
@@ -721,7 +736,7 @@ function ForkRow({ fork, onSelect }: { readonly fork: ForkItem; readonly onSelec
       <button
         className={`list-item chat-item chat-fork${isUnread(fork.state) ? " unread" : ""}`}
         aria-current={fork.isShown}
-        data-chat-id={fork.session.id}
+        data-branch-id={fork.session.id}
         onClick={onSelect}
         {...props}
       >

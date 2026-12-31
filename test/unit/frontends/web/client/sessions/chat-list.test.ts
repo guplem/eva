@@ -245,6 +245,9 @@ describe("unreadChats", () => {
   test("leaves out the unseen answer of a branch that the person archived alone (#1589)", () => {
     const sessions = [chat("forked"), { ...chat("fork", { parentId: "forked", seenTurns: 0 }), branchArchived: true }];
     expect(unreadChats(sessions, [])).toEqual([]);
+    // The page shows the archived branch, so the row of the chat says that another branch has an answer.
+    const other = chat("other-fork", { parentId: "forked", seenTurns: 0 });
+    expect(unreadChats([...sessions, other], ["fork"]).map((each) => each.id)).toEqual(["forked"]);
   });
 });
 

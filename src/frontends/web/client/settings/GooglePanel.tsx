@@ -19,6 +19,7 @@ import { LoggedIn } from "./LoggedIn.tsx";
 import { restartNote } from "../app/notes.ts";
 import { stepMark } from "./setup-summary.ts";
 import { ToolInstallButton } from "../engines/ToolInstallButton.tsx";
+import { ProgressBar } from "../ui/Loading.tsx";
 import { useLeaveGuard } from "../ui/UnsavedChangesDialog.tsx";
 import {
   Card,
@@ -40,6 +41,7 @@ export function GooglePanel({ context }: { readonly context: SettingsContext }):
   const [address, setAddress] = useState("");
   // One request at a time: a double tap would start a second login and end the first one.
   const [busy, setBusy] = useState(false);
+  const [savingServices, setSavingServices] = useState(false);
   // Finish ends a login, so the question offers no save. While it runs, the guard waits.
   useLeaveGuard(address.trim() !== "" && !busy, null);
   const steps = googleSetupSteps(google.services);
@@ -86,10 +88,16 @@ export function GooglePanel({ context }: { readonly context: SettingsContext }):
 
   /** A new service needs its API on and a new login, because the old login lacks its access. */
   const changeServices = async (services: readonly GoogleService[]): Promise<void> => {
-    if ((await saveNow({ google: { services } })) && google.email !== null)
-      onChanged(
-        "Saved. Turn on the API of each new service above, log in to Google again below, then press Restart Eva.",
-      );
+    // One change at a time: each save holds the whole list, so a second one would undo the first.
+    setSavingServices(true);
+    try {
+      if ((await saveNow({ google: { services } })) && google.email !== null)
+        onChanged(
+          "Saved. Turn on the API of each new service above, log in to Google again below, then press Restart Eva.",
+        );
+    } finally {
+      setSavingServices(false);
+    }
   };
 
   const card = (children: ReactNode): ReactElement => (
@@ -137,7 +145,11 @@ export function GooglePanel({ context }: { readonly context: SettingsContext }):
             <GoogleStepView title={step.title} text={step.text} links={step.links} />
             {/* The services sit in step 1, because they decide which API links it shows. */}
             {index === 0 && (
-              <GoogleServiceFields services={google.services} onChange={(services) => void changeServices(services)} />
+              <GoogleServiceFields
+                services={google.services}
+                busy={savingServices}
+                onChange={(services) => void changeServices(services)}
+              />
             )}
             {/* The client fields sit in step 3, so the numbers match the ones that the Google check names. */}
             {index === 2 && (
@@ -207,9 +219,11 @@ export function GooglePanel({ context }: { readonly context: SettingsContext }):
 /** One box for each Google service. Only the services that are on get access and an API link. */
 function GoogleServiceFields({
   services,
+  busy,
   onChange,
 }: {
   readonly services: readonly GoogleService[];
+  readonly busy: boolean;
   readonly onChange: (services: readonly GoogleService[]) => void;
 }): ReactElement {
   const all = Object.keys(googleAccessLevels) as GoogleService[];
@@ -223,11 +237,13 @@ function GoogleServiceFields({
           <input
             type="checkbox"
             checked={services.includes(service)}
+            disabled={busy}
             onChange={(event) => onChange(withGoogleService(services, service, event.target.checked))}
           />
           <span>{googleServiceLabels[service]}</span>
         </label>
       ))}
+      {busy && <ProgressBar label="Saving…" />}
     </div>
   );
 }

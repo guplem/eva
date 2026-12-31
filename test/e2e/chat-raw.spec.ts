@@ -162,6 +162,49 @@ test("the menus of the message box show over its coloured text", async ({ page }
   await box.fill("");
 });
 
+test("a tap on Raw text while the chat still glides to a sent message keeps the switch at its place", async ({
+  page,
+}) => {
+  await logIn(page);
+  await newChat(page);
+  const box = messageBox(page);
+  for (const [index, words] of [
+    "a first warm-up note",
+    "a second warm-up note",
+    "show me the tour of marks",
+  ].entries()) {
+    // A slow glide, so the answer is there and its switch takes a tap before the glide ends.
+    if (index === 2) await page.addStyleTag({ content: ".branches { --dur-morph: 3000ms; }" });
+    await box.fill(words);
+    await box.press("Control+Enter");
+    await expect(page.locator(".message.answer .answer-actions")).toHaveCount(index + 1);
+  }
+  const toggle = page
+    .locator(".message.answer")
+    .filter({ hasText: "Trip plan" })
+    .first()
+    .getByRole("button", { name: "Raw text" });
+  // The answer grows to its size first, and that moves the switch too.
+  await expect
+    .poll(() =>
+      page.evaluate(() => [...document.querySelectorAll(".message")].flatMap((m) => m.getAnimations()).length),
+    )
+    .toBe(0);
+  const places = await toggle.evaluate(async (element: HTMLElement) => {
+    const top = (): number => element.getBoundingClientRect().top;
+    const before = top();
+    element.click();
+    const after: number[] = [];
+    // Past the end of the glide.
+    for (const end = performance.now() + 3_200; performance.now() < end;) {
+      await new Promise((done) => requestAnimationFrame(done));
+      after.push(top());
+    }
+    return { before, furthest: Math.max(...after.map((place) => Math.abs(place - before))) };
+  });
+  expect(places.furthest).toBeLessThan(1.5);
+});
+
 test("the Raw text switch stays at its place on the screen, also when the chat is scrolled up", async ({ page }) => {
   await logIn(page);
   await newChat(page);

@@ -3,6 +3,7 @@
  * has an address, so the back button and a reload work.
  */
 import { currentLifeKindName } from "../../../../shared/life-kinds.ts";
+import { decodedPart } from "../text/decoded-part.ts";
 import type { IconName } from "../ui/icons.tsx";
 
 /** The name of the page of Eva's work, which also names it in the navigation (#1417). */
@@ -95,7 +96,7 @@ export function addressOf(destination: Destination): string {
 /** The chat that the address names, as `#/chat/<id>`: Telegram links to a chat this way. */
 export function linkedChatIdOf(hash: string): string | null {
   const match = /^#\/chat\/([^/]+)$/.exec(hash);
-  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+  return match?.[1] === undefined ? null : decodedPart(match[1]);
 }
 
 /**
@@ -125,7 +126,7 @@ export const newChatPageId = "new";
 /** The open chat of Chats, as `#/chats/<id>`. Null for `#/chats`: the newest chat opens. */
 export function assistantChatIdOf(hash: string): string | null {
   const match = /^#\/chats\/([^/]+)$/.exec(hash);
-  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+  return match?.[1] === undefined ? null : decodedPart(match[1]);
 }
 
 export function assistantChatAddressOf(chatId: string | null): string {
@@ -164,8 +165,10 @@ export function projectRouteOf(hash: string): ProjectRoute {
   const match = /^#\/projects\/([^/]+)(?:\/(details|setup|chat\/([^/]+)))?$/.exec(hash);
   const projectId = match?.[1];
   if (match === null || projectId === undefined) return { kind: "list" };
-  const id = decodeURIComponent(projectId);
-  if (match[3] !== undefined) return { kind: "chat", projectId: id, chatId: decodeURIComponent(match[3]) };
+  const id = decodedPart(projectId);
+  if (id === null) return { kind: "list" };
+  const chatId = match[3] === undefined ? null : decodedPart(match[3]);
+  if (chatId !== null) return { kind: "chat", projectId: id, chatId };
   if (match[2] === "details" || match[2] === "setup") return { kind: match[2], projectId: id };
   return { kind: "project", projectId: id };
 }
@@ -186,12 +189,20 @@ export function projectAddressOf(route: ProjectRoute): string {
 export function evaWorkThingOf(hash: string): string | null {
   const match = /^#\/(?:eva-work\/([^/]+)|schedules\/([^/]+)(?:\/edit)?)$/.exec(hash);
   const reference = match?.[1] ?? match?.[2];
-  return reference === undefined ? null : decodeURIComponent(reference);
+  return reference === undefined ? null : decodedPart(reference);
 }
 
 /** The address of a Thing of Eva's work by its id or its path, or of the list for null. */
 export function evaWorkAddressOf(reference: string | null): string {
   return reference === null ? addressOf("eva-work") : `${addressOf("eva-work")}/${encodeURIComponent(reference)}`;
+}
+
+/**
+ * What names a Thing of Eva's work in its address: its id, or its path while its file holds no id. The core then gives
+ * the id `path:<path>` for the moment, and the first change of the Thing stores a real one.
+ */
+export function evaWorkReferenceOf(thing: { readonly id: string; readonly path: string }): string {
+  return thing.id.startsWith("path:") ? thing.path : thing.id;
 }
 
 /** The page of a chat: in Chats for an Assistant chat, or in its project for a Project chat. */
@@ -206,13 +217,8 @@ export function chatAddressOf(chat: { readonly id: string; readonly projectId: s
  */
 export function thingsPlaceOf(hash: string): string | null {
   const match = /^#\/things\/([^/]+)$/.exec(hash);
-  if (match?.[1] === undefined) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    // A broken address, such as a cut link, opens the page as the person left it.
-    return null;
-  }
+  // A broken address, such as a cut link, opens the page as the person left it.
+  return match?.[1] === undefined ? null : decodedPart(match[1]);
 }
 
 export function thingsAddressOf(folder: string | null): string {

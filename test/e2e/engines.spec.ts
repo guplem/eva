@@ -411,3 +411,43 @@ test("Settings: a done Claude Code login shows as logged in, and logs out after 
   await expect(page.getByRole("button", { name: "Start the login" })).toBeVisible();
   expect(removed).toEqual(["DELETE"]);
 });
+
+test("a login of pi updates the setup, so its step does not still ask for an engine", async ({ page }) => {
+  let loggedIn = false;
+  const waiting = {
+    status: "waiting",
+    provider: "openrouter",
+    link: null,
+    question: { message: "Enter the key", kind: "secret", placeholder: "", choices: [] },
+    progress: null,
+    error: null,
+  };
+  await page.route("**/api/engines/pi/providers", (route) =>
+    route.fulfill({
+      json: [{ id: "openrouter", name: "OpenRouter", methods: ["api_key"], subscription: false, loggedIn }],
+    }),
+  );
+  await page.route("**/api/engines/pi/login", (route) =>
+    route.fulfill({
+      json: route.request().method() === "POST" ? waiting : { ...waiting, status: "idle", question: null },
+    }),
+  );
+  await page.route("**/api/engines/pi/login/answer", async (route) => {
+    loggedIn = true;
+    await route.fulfill({ json: { ...waiting, status: "done", question: null } });
+  });
+  let readsAfterLogin = 0;
+  await page.route("**/api/settings/setup", async (route) => {
+    if (loggedIn) readsAfterLogin += 1;
+    const response = await route.fetch();
+    const setup = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...setup, installedEngines: ["pi"] } });
+  });
+  await logIn(page);
+  await openSettings(page, "AI engines");
+  const card = page.getByRole("region", { name: "pi", exact: true });
+  await card.getByRole("button", { name: "Log in", exact: true }).click();
+  await card.getByLabel("Enter the key").fill("a-key");
+  await card.getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => readsAfterLogin).toBeGreaterThan(0);
+});

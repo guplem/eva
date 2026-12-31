@@ -278,3 +278,53 @@ test("the nav visor names the approval that waits, and a tap opens the home page
   await expect(visor).not.toHaveClass(/e-firm/);
   await expect(visor).toHaveClass(/e-firm/, { timeout: 5000 });
 });
+
+test("a broken address, such as a link that a message cut, opens a page and never an empty screen", async ({
+  page,
+}) => {
+  await logIn(page);
+  for (const address of [
+    "#/projects/caf%C3",
+    "#/chats/%E0",
+    "#/chat/%E0",
+    "#/eva-work/a%2",
+    "#/settings/engines/%E0",
+  ]) {
+    await page.goto(`/${address}`);
+    await page.reload();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  }
+});
+
+test("a first read that fails tries again, so the page does not load for ever", async ({ page }) => {
+  await logIn(page);
+  let reads = 0;
+  await page.route("**/api/sessions", async (route) => {
+    reads += 1;
+    if (reads === 1) return route.fulfill({ status: 503, json: { error: "Eva starts." } });
+    return route.fallback();
+  });
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(reads).toBeGreaterThan(1);
+});
+
+test("Tab stays in an open dialog, and a close gives the focus back to its opener", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await logIn(page);
+  await page.goto("/#/things");
+  const opener = page.getByRole("button", { name: /^Filters/ });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  // From the last part to the first, and back.
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).not.toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

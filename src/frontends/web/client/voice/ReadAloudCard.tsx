@@ -25,6 +25,7 @@ import {
 import { Icon } from "../ui/icons.tsx";
 import {
   canReadAloud,
+  forgetReadAudio,
   previewVoice,
   refusePreview,
   stopPreview,
@@ -466,6 +467,15 @@ function LocalVoices({
     done: speechVoiceDone,
   });
   const { state, note, problem } = downloads;
+  // The voices that read now, as one text: a read of the list during a download gives a new list of the same voices.
+  const reading =
+    typeof state === "string"
+      ? state
+      : state.voices
+          .filter((voice) => voice.inUse)
+          .map((voice) => voice.id)
+          .join();
+  useEffect(forgetReadAudio, [reading]);
   const [installing, setInstalling] = useState(false);
   const [installNote, setInstallNote] = useState<Note | null>(null);
   const [deletingUnused, setDeletingUnused] = useState(false);

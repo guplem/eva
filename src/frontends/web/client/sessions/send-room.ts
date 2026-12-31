@@ -3,6 +3,7 @@
  * reach the top of the view before an answer exists. The answer then grows into that free room, and neither the
  * height of the content nor the scroll changes until it is longer than the view.
  */
+import { stopGlide } from "../composer/send-glide.ts";
 import { messageScroll } from "./chat-place.ts";
 
 /** The chats with a send that no view has shown yet. The first message of a new chat waits for the chat's own page. */
@@ -85,6 +86,8 @@ const keptPlaces = new WeakSet<Element>();
  * itself, and that move is no scroll of the person either.
  */
 export function scrollToKeepPlace(box: HTMLElement, top: number, scrollBefore: number): void {
+  // The glide of a send still runs for a moment after the chat looks still. Its last frame would pull the view back.
+  if (top !== 0) stopGlide(box);
   const target = box.scrollTop + top;
   // The text grew into the free room of a send, so the view has no scroll left to follow it.
   const hasRoom = (branchOf(box)?.style.minHeight ?? "") !== "";

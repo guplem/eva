@@ -7,6 +7,7 @@ import {
   isAskingToLeave,
   leaveQuestion,
   subscribeToLeave,
+  subscribeToStay,
   watchLeaving,
   type LeaveHold,
   type LeaveWindow,
@@ -103,6 +104,30 @@ describe("answerLeave", () => {
     expect(moved).toBe(false);
     expect(isAskingToLeave()).toBe(false);
     expect(hasUnsavedChanges()).toBe(true);
+  });
+
+  test("tells a listener when the person stays, so what the move wanted goes too", async () => {
+    let stays = 0;
+    const stop = subscribeToStay(() => (stays += 1));
+    let saved = false;
+    hold(() => Promise.resolve(saved));
+    askToLeave(() => undefined);
+    await answerLeave("stay");
+    expect(stays).toBe(1);
+    // A failed save keeps the page too.
+    askToLeave(() => undefined);
+    await answerLeave("save");
+    expect(stays).toBe(2);
+    saved = true;
+    askToLeave(() => undefined);
+    await answerLeave("save");
+    askToLeave(() => undefined);
+    await answerLeave("discard");
+    expect(stays).toBe(2);
+    stop();
+    askToLeave(() => undefined);
+    await answerLeave("stay");
+    expect(stays).toBe(2);
   });
 
   test("Discard makes the move without a save, and the move itself asks no more", async () => {

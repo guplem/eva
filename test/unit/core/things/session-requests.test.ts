@@ -81,6 +81,29 @@ describe("untilLength", () => {
 });
 
 describe("sessionCard", () => {
+  test("reads the files once, so it is quick and shows one moment", () => {
+    let reads = 0;
+    const things = new ThingsService({
+      vaultPath: vault,
+      owner: "person",
+      clock: { now: () => now },
+      // Each read of the files asks for the zone once.
+      timeZone: () => {
+        reads += 1;
+        return zone;
+      },
+      newId: () => `id-${String(++ids)}`,
+    });
+    things.create({ name: "Water the plants", folder: project });
+    things.startSession(duration({ minutes: 90 }));
+    reads = 0;
+    expect(sessionCard(things).active?.name).toBe("Water the plants");
+    expect(reads).toBe(1);
+    // The next card reads the files again.
+    things.create({ name: "Call the bank", folder: project });
+    expect(sessionCard(things).next.thing?.name).toBe("Call the bank");
+  });
+
   test("with no session, it says so, and offers the end of the last session as the default", () => {
     const things = service();
     things.create({ name: "Water the plants", folder: project });

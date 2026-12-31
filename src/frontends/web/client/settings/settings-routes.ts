@@ -3,6 +3,7 @@
  * Pure, so a test covers the addresses and the search without a browser.
  */
 import type { ProgressStep } from "../api/api.ts";
+import { decodedPart } from "../text/decoded-part.ts";
 
 export type SectionId =
   | "setup"
@@ -125,7 +126,8 @@ export function parseSettingsHash(hash: string): SettingsRoute {
   const known = settingsSections.find((each) => each.id === section);
   if (known === undefined) return settingsHome;
   // A guide item has two parts, a doc and a heading. Another section reads only the first part, as before.
-  const item = (known.id === "guide" ? parts : parts.slice(0, 1)).map(decodeURIComponent).join("/");
+  const decoded = (known.id === "guide" ? parts : parts.slice(0, 1)).map(decodedPart);
+  const item = decoded.includes(null) ? "" : decoded.join("/");
   if (item === "") return { section: known.id, item: null };
   const moved = known.id === "access" ? movedCards.get(item) : undefined;
   return { section: moved ?? known.id, item };

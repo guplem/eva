@@ -265,3 +265,41 @@ test("the message box menu polishes the typed text, puts a saved prompt at the c
   await expect(card.getByText("Polish", { exact: true })).toBeVisible();
   await expect(card.getByText("Summary", { exact: true })).toBeVisible();
 });
+
+test("a rewrite that comes after the person left the chat and typed again never replaces the new text", async ({
+  page,
+}) => {
+  await logIn(page);
+  await newChat(page);
+  const other = page.url();
+  await newChat(page);
+  const chat = page.url();
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/composer-menu/text-actions/run", async (route) => {
+    await held;
+    await route.fulfill({ json: { text: "The rewrite" } });
+  });
+  const box = page.getByRole("textbox", { name: "Message" }).first();
+  await box.fill("old text");
+  await page
+    .getByRole("button", { name: /^(Text actions and saved prompts|Attach and settings)$/ })
+    .first()
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Polish" })
+    .or(page.getByRole("button", { name: "Polish" }))
+    .click();
+  await page.goto(other);
+  await expect(box).toHaveValue("");
+  await page.goto(chat);
+  await expect(box).toHaveValue("old text");
+  await box.fill("old text and new words");
+  const answered = page.waitForResponse("**/api/composer-menu/text-actions/run");
+  release();
+  await answered;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(box).toHaveValue("old text and new words");
+});

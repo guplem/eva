@@ -66,7 +66,11 @@ export function BacklinksButton({ path, smart }: { readonly path: string; readon
           )}
           {backlinks.state === "shown" &&
             (backlinks.result.links.length === 0 ? (
-              <p className="empty">No note links to this file.</p>
+              <p className="empty">
+                {backlinks.result.complete
+                  ? "No note links to this file."
+                  : "Eva found no link in the part of the vault that she searched."}
+              </p>
             ) : (
               <ul className="files-list files-backlinks-list" aria-label="Notes that link here">
                 {backlinks.result.links.map((link) => (

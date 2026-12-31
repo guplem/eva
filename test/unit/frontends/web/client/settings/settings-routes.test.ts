@@ -15,6 +15,13 @@ import {
 } from "../../../../../../src/frontends/web/client/settings/settings-routes.ts";
 import { isSettingKey, sharedSettingKeys } from "../../../../../../src/core/settings/settings.ts";
 
+describe("a broken address, such as a link that a message cut", () => {
+  test("opens its section, and never throws", () => {
+    expect(parseSettingsHash("#/settings/engines/%E0")).toEqual({ section: "engines", item: null });
+    expect(parseSettingsHash("#/settings/guide/setup/caf%C3")).toEqual({ section: "guide", item: null });
+  });
+});
+
 describe("sameSettingsPage", () => {
   test("a link to a card keeps the section's page", () => {
     expect(sameSettingsPage("#/settings/engines", "#/settings/engines/pi")).toBe(true);

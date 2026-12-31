@@ -169,3 +169,10 @@ describe("findBacklinks: what Eva never reads", () => {
     expect(pathsOf("../outside.md")).toEqual([]);
   });
 });
+
+test("the backlinks say that they are not complete when a note does not fit in the read limit", () => {
+  const text = "a".repeat(990_000);
+  for (let index = 0; index < 51; index += 1) write(`Logs/${String(index)}.md`, text);
+  write("Zoo/note.md", `${"b".repeat(700_000)}\n[[Small steps]]\n`);
+  expect(findBacklinks(vault, target, keep)).toEqual({ links: [], complete: false });
+});

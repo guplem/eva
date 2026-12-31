@@ -115,6 +115,23 @@ describe("searchVault: contents", () => {
     expect(text.endsWith("…")).toBe(true);
   });
 
+  test("a folder of photos takes little of the read limit, so a later note is found", () => {
+    const photo = new Uint8Array(990_000).fill(65);
+    photo[10] = 0;
+    for (let index = 0; index < 55; index += 1) write(`Album/${String(index)}.jpg`, photo);
+    write("Zoo/note.md", "the needle\n");
+    const result = searchVault(vault, "needle", { contents: true }, keep);
+    expect(result.matches.map((match) => match.path)).toEqual(["Zoo/note.md"]);
+    expect(result.complete).toBe(true);
+  });
+
+  test("says that it is not complete when a text does not fit in the read limit", () => {
+    const text = "a".repeat(990_000);
+    for (let index = 0; index < 51; index += 1) write(`Logs/${String(index)}.txt`, text);
+    write("Zoo/note.md", `${"b".repeat(700_000)}\nthe needle\n`);
+    expect(searchVault(vault, "needle", { contents: true }, keep)).toEqual({ matches: [], complete: false });
+  });
+
   test("stops at the match limit and says so", () => {
     for (let index = 0; index <= maxSearchMatches; index += 1) write(`many/note-${String(index)}.md`, "x");
     const result = searchVault(vault, "note-", { contents: false }, keep);

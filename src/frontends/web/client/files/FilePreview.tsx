@@ -16,6 +16,7 @@ import { Segmented } from "../ui/Segmented.tsx";
 import { parseTable } from "./table-view.ts";
 import { parseTree } from "./tree-view.ts";
 import { SaveButton } from "../ui/SaveButton.tsx";
+import { onUnlockForgotten } from "../vault/vault-unlock.ts";
 import { UnlockVaultForm } from "../vault/VaultPasswordForms.tsx";
 import { draftOf, keepDraft, sameText, type Draft } from "./file-drafts.ts";
 import { openFileItems, type OpenFileItems } from "./file-actions.ts";
@@ -88,7 +89,10 @@ export function FilePreview({
   const [saved, setSaved] = useState(false);
   /** True when the core forgot the unlock of an encrypted file that this preview shows (#707). */
   const [locked, setLocked] = useState(false);
+  /** The text that the person sees, for a save that ends after they typed more. */
+  const newestDraft = useRef(draft);
   const setDraft = (next: Draft | null, onDisk = file.text): void => {
+    newestDraft.current = next;
     keepDraft(file.path, next === null ? null : { ...next, encrypted: source !== undefined }, onDisk);
     setDraftState(next);
   };
@@ -128,8 +132,21 @@ export function FilePreview({
     if (draft === null) return false;
     setBusy(true);
     setProblem(null);
+    // A lock during the save drops the decrypted text, and it must not come back.
+    const unlock = { forgotten: false };
+    const stopListening = onUnlockForgotten(() => {
+      unlock.forgotten = true;
+    });
     try {
-      onSaved(await files.save(draft.version, draft.text));
+      const answer = await files.save(draft.version, draft.text);
+      onSaved(answer);
+      const newest = newestDraft.current;
+      const dropped = source !== undefined && unlock.forgotten;
+      if (newest !== null && !dropped && answer.kind === "file" && !sameText(newest.text, draft.text)) {
+        // The person typed during the save: the editor stays open with the new text.
+        setDraft({ text: newest.text, version: answer.version }, answer.text);
+        return true;
+      }
       setDraft(null);
       setSaved(true);
       return true;
@@ -139,6 +156,7 @@ export function FilePreview({
       setProblem({ text: caught instanceof Error ? caught.message : String(caught), changed });
       return false;
     } finally {
+      stopListening();
       setBusy(false);
     }
   };

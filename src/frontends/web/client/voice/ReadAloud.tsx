@@ -8,7 +8,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { readAloudSpeeds } from "../../../../shared/read-aloud.ts";
 import { api } from "../api/api.ts";
 import { Icon } from "../ui/icons.tsx";
-import { createLocalSpeech, createRoutingSpeech, silentWave, type AudioLike } from "./read-aloud-local.ts";
+import {
+  createLocalSpeech,
+  createRoutingSpeech,
+  silentWave,
+  type AudioLike,
+  type LocalSpeech,
+} from "./read-aloud-local.ts";
 import { VoicePreview, type PreviewAudio, type PreviewRequest, type PreviewState } from "./read-aloud-preview.ts";
 import { ReadAloudPlayer, type PlayerState } from "./read-aloud-player.ts";
 import {
@@ -90,9 +96,9 @@ const browserSpeech: BrowserSpeech = canReadAloud()
 if (canReadAloud()) speechSynthesis.getVoices();
 
 /** A voice on Eva's computer (#1253): Eva makes the audio, and one audio element of the page plays it. */
-const localSpeech: BrowserSpeech =
+const localSpeech: LocalSpeech =
   typeof Audio === "undefined"
-    ? silentSpeech
+    ? { ...silentSpeech, forget: () => undefined }
     : createLocalSpeech({
         // The DOM types name the event types in full. This is the same object, seen through the seam.
         audio: new Audio() as unknown as AudioLike,
@@ -100,6 +106,11 @@ const localSpeech: BrowserSpeech =
         urlOf: (blob) => URL.createObjectURL(blob),
         revoke: (url) => URL.revokeObjectURL(url),
       });
+
+/** The voices on Eva's computer changed, so the audio that the page keeps can have an old voice. */
+export function forgetReadAudio(): void {
+  localSpeech.forget();
+}
 
 /** The voice of each part, by the engine of the settings. */
 const speech = createRoutingSpeech(localSpeech, browserSpeech, () => readAloudSettings().engine);

@@ -101,3 +101,21 @@ test("an old address of the Schedules page opens Eva's work, and a schedule's id
     "true",
   );
 });
+
+test("a Thing of Eva whose file has no id stays open after its first change", async ({ page }, testInfo) => {
+  const name = `Handmade ${testInfo.project.name}`;
+  await logIn(page);
+  await page.goto("/#/eva-work");
+  await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+  const toggle = page.getByRole("switch", { name: `Run ${name}` });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // The address holds the new id, so a reload opens the Thing too.
+  await expect(page).toHaveURL(/#\/eva-work\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+});

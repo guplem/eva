@@ -93,13 +93,16 @@ export class TelegramAlerts {
   async sendReminder(sessionId: string, branchId: string | null): Promise<void> {
     const pairedChat = this.options.pairedChat();
     if (pairedChat === null) return;
-    const { title } = this.options.eva.sessions.get(sessionId);
+    const { sessions } = this.options.eva;
+    const { title } = sessions.get(sessionId);
     await this.options.sender.send(
       pairedChat,
       null,
       `Reminder: ${branchId === null ? "the chat" : "a branch of the chat"} "${title}" is back in your list.`,
       {
-        inline_keyboard: [[{ text: "Open the chat here", callback_data: `o:${branchId ?? sessionId}` }]],
+        inline_keyboard: [
+          [{ text: "Open the chat here", callback_data: `o:${branchId ?? sessions.openBranchOf(sessionId).id}` }],
+        ],
       },
     );
   }

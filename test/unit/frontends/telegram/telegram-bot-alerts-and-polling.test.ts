@@ -92,6 +92,26 @@ describe("alerts, logs and restart", () => {
     await bot.stop();
   });
 
+  test("a chat with an archived main line opens a branch in the list from its reminder (#1589)", async () => {
+    const bot = createBot();
+    const chat = eva.chats.createAssistant({ source: "web" });
+    await eva.sessions.send(chat.id, "Plan the garden");
+    const fork = eva.sessions.fork(chat.id, eva.sessions.get(chat.id).turns[0]?.lastMessageId ?? "");
+    eva.sessions.rename(chat.id, "Garden");
+    eva.sessions.setBranchArchived(chat.id, true);
+    eva.sessions.setArchived(chat.id, true, new Date(clock.getTime() + 60_000).toISOString());
+    clock = new Date(clock.getTime() + 60_000);
+    eva.sessions.wakeReminders();
+    await settle(bot, () => telegram.sentTexts().some((text) => text.startsWith("Reminder")));
+    const buttons = telegram.callsTo("sendMessage").map((call) => JSON.stringify(call.params["reply_markup"]));
+    expect(buttons.join()).toContain(`o:${fork.id}`);
+    // The topic of the fork gets the title of the chat now, not the copy from the time of the fork.
+    telegram.pressButton(owner, `o:${fork.id}`);
+    await settle(bot, () => telegram.callsTo("createForumTopic").length > 0);
+    expect(telegram.callsTo("createForumTopic")[0]?.params["name"]).toBe("Garden");
+    await bot.stop();
+  });
+
   test("the vault structure news has a button, and the button starts the upgrade in a new chat (#773)", async () => {
     const bot = createBot();
     eva.reportStartMigrations({ machine: { kind: "done", applied: [], later: [] }, vault: null });

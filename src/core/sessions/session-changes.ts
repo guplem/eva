@@ -143,8 +143,11 @@ export class SessionChanges {
    * With `remindAt`, the archived chat comes back by itself at that time (#1521). Without it, no reminder stays.
    */
   setArchived(sessionId: string, archived: boolean, remindAt: string | null = null): SessionRecord {
-    const session = this.tree.get(sessionId);
     const due = archived && remindAt !== null ? this.futureTime(remindAt) : null;
+    // An answer from Eva brings a branch back and keeps its reminder. This new choice of the person replaces it.
+    for (const branch of archived ? branchesOf(this.tree, sessionId) : [])
+      if (!branch.branchArchived) this.showBranch(branch, null);
+    const session = this.tree.get(sessionId);
     if (session.archived === archived && session.remindAt === due) return session;
     const updated = { ...session, archived, remindAt: due };
     this.saveOrKeep(session, updated);
@@ -164,8 +167,6 @@ export class SessionChanges {
     }
     const others = branchesOf(this.tree, sessionId).filter((other) => other.id !== branch.id && !other.branchArchived);
     if (!branch.branchArchived && others.length === 0) {
-      // An answer from Eva can leave an old reminder of the branch. The new choice of the person replaces it.
-      this.showBranch(branch, null);
       this.setArchived(this.tree.chatOf(sessionId).id, true, remindAt);
       return this.tree.get(sessionId);
     }
@@ -254,11 +255,9 @@ export class SessionChanges {
 
   private bringBranchBack(branchId: string): void {
     const chat = this.tree.chatOf(branchId);
-    // The list sorts by the first chat, so the chat of the branch goes to the top. When an answer from Eva brought the
-    // branch back before, and the person then archived the whole chat, the whole chat comes back. The reminder goes only
-    // after this save, so a full disk does not lose it.
-    const archived = chat.archived && this.tree.get(branchId).branchArchived;
-    this.saveOrKeep(chat, { ...chat, archived, remindedAt: this.options.now().toISOString() });
+    // The list sorts by the first chat, so the chat of the branch goes to the top. The reminder goes only after this
+    // save, so a full disk does not lose it.
+    this.saveOrKeep(chat, { ...chat, remindedAt: this.options.now().toISOString() });
     this.showBranch(this.tree.get(branchId), null);
     this.events.emit(chat.id, {
       kind: "session_archived",

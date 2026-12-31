@@ -118,6 +118,13 @@ describe("a reminder of one branch", () => {
     changes.setBranchArchived("two", true);
     changes.setBranchArchived("one", true);
     expect(store.get("one")?.branchRemindAt).toBeNull();
+    // The archive of the whole chat is a new choice too.
+    changes.setBranchArchived("one", false);
+    changes.setBranchArchived("two", false);
+    changes.setBranchArchived("one", true, at(60));
+    changes.showForMessage("one", false);
+    changes.setArchived("main", true);
+    expect(store.get("one")?.branchRemindAt).toBeNull();
     now = new Date(at(60));
     changes.wakeReminders();
     expect(archived()).toContain("chat");
@@ -141,13 +148,10 @@ describe("a reminder of one branch", () => {
     expect(reminded).toEqual(["one", "main"]);
   });
 
-  test("also shows the chat when the person archived it after the branch came back early", () => {
+  test("comes again after a full disk stopped it", () => {
     const { changes, store } = parts;
     changes.setBranchArchived("one", true, at(60));
-    changes.showForMessage("one", false);
-    changes.setArchived("main", true);
     now = new Date(at(60));
-    // A full disk must not lose the reminder: the next minute tries again.
     const save = store.save.bind(store);
     store.save = (session): void => {
       store.save = save;
@@ -155,7 +159,7 @@ describe("a reminder of one branch", () => {
       throw new Error("The disk is full.");
     };
     changes.wakeReminders();
-    expect(archived()).toEqual(["chat"]);
+    expect(archived()).toEqual(["one"]);
     changes.wakeReminders();
     expect(archived()).toEqual([]);
   });
